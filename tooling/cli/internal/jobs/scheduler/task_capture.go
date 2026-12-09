@@ -890,6 +890,9 @@ func (s *Scheduler) lookupDeclaredEntry(
 			s.renderer.JobStart(job)
 			return "", &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: err.Error()}}, noop
 		}
+		if s.answerOnly != nil {
+			return "", s.notAnswered(job, "the task has no key"), noop
+		}
 		return "", nil, noop
 	}
 
@@ -902,7 +905,13 @@ func (s *Scheduler) lookupDeclaredEntry(
 	entryKey, ok := s.lookupEntryKey(job, hash)
 	if !ok {
 		s.keyTrace.started(job, hash, false)
+		if s.answerOnly != nil {
+			return hash, s.notAnswered(job, "the task has no entry key"), noop
+		}
 		return hash, nil, noop
+	}
+	if s.answerOnly != nil {
+		return s.lookupAnswerOnly(ctx, job, hash, entryKey, mu, hashes)
 	}
 
 	// A consumer that already missed at this key before its lazy producer ran
@@ -1021,4 +1030,40 @@ func (c declaredCoalescer) restore(ctx context.Context, hash string) *JobResult 
 		return nil
 	}
 	return c.scheduler.restoreDeclaredCacheHit(ctx, c.job, c.key, entry, c.mu, c.hashes)
+}
+
+// lookupAnswerOnly is lookupDeclaredEntry for a settling run (answer_only.go):
+// the task is served from its local entry only when that entry's restore
+// leaves the tree as it stands, and is not answered otherwise. It never asks
+// a remote cache, replays no recorded failure and claims no lease.
+func (s *Scheduler) lookupAnswerOnly(
+	ctx context.Context,
+	job *ScheduledJob,
+	hash, entryKey string,
+	mu *sync.Mutex,
+	hashes map[string]string,
+) (string, *JobResult, func()) {
+	noop := func() {}
+	restoreStarted := time.Now()
+	entry, err := s.cache.LookupTaskEntry(entryKey)
+	s.keyTrace.started(job, hash, false)
+	if err != nil || entry == nil {
+		s.cacheStats.RecordLocalRestoreVerify(restoreStarted, time.Now())
+		s.cacheStats.RecordLocalMiss()
+		return hash, s.notAnswered(job, "no local entry"), noop
+	}
+	if !s.answerOnly.restoreHolds(job, entry) {
+		s.cacheStats.RecordLocalRestoreVerify(restoreStarted, time.Now())
+		return hash, s.notAnswered(job, "serving the entry would write the tree"), noop
+	}
+	result := s.restoreDeclaredCacheHit(ctx, job, hash, entry, mu, hashes)
+	s.cacheStats.RecordLocalRestoreVerify(restoreStarted, time.Now())
+	if result == nil {
+		return hash, s.notAnswered(job, "the entry did not serve the task"), noop
+	}
+	s.witnessServed(job, entry.Witness)
+	s.keyTrace.started(job, hash, true)
+	s.waits.restore(job, restoreStarted)
+	s.cacheStats.RecordLocalHit()
+	return hash, result, noop
 }

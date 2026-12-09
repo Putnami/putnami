@@ -131,6 +131,15 @@ type Client struct {
 	runContext           RunContext
 	runPrepared          bool
 	runCollectionAllowed bool
+	// silent says the client collects and sends nothing (Silent).
+	silent bool
+}
+
+// Silent returns a client that collects, records and sends nothing, whatever
+// the consent: the client of a run that is no run of the user's, such as a
+// machine worker's settling run.
+func Silent() *Client {
+	return &Client{config: &Config{}, silent: true}
 }
 
 // NewClient creates a telemetry client. It reads the config from the user's
@@ -208,6 +217,9 @@ func (c *Client) PrepareRun() bool {
 }
 
 func (c *Client) prepareRunAt(now time.Time) bool {
+	if c.silent {
+		return false
+	}
 	c.mu.Lock()
 	c.runPrepared = true
 	c.runCollectionAllowed = false
@@ -326,6 +338,9 @@ func runMonth(now time.Time) string {
 // CanCollect reports whether this client may collect for the active run. It
 // re-reads the config so a lifecycle hook's `telemetry off` still wins.
 func (c *Client) CanCollect() bool {
+	if c.silent {
+		return false
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.refreshConfigLocked()
@@ -352,6 +367,9 @@ func (c *Client) DeliversBeforeExit() bool {
 // CanDeliver reports whether this run may send buffered events: a prepared
 // run that collects.
 func (c *Client) CanDeliver() bool {
+	if c.silent {
+		return false
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.refreshConfigLocked()

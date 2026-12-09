@@ -60,7 +60,35 @@ func Work(run RunFunc) int {
 	}
 	admitter := newCPUAdmitter(func(msg control) error { return ctrl.send(msg) })
 	runs := readControl(ctrl, admitter)
-	for next := range runs {
+	held := func() bool {
+		// What the worker holds once the run's garbage is collected and
+		// returned is what the budget counts.
+		var mem runtime.MemStats
+		runtime.ReadMemStats(&mem)
+		return ctrl.send(control{Op: "held", HeldBytes: mem.HeapInuse}) == nil
+	}
+	var pending *pendingSettle
+	for {
+		var next forwarded
+		var ok bool
+		if pending != nil {
+			// While it waits for a request, the worker settles the run it
+			// could not hold; a request that arrives stops the settling run
+			// and is served once it returned (settle_unix.go).
+			var arrived bool
+			next, arrived, ok, pending = settleUntilRequest(run, pending, runs)
+			if ok && !arrived {
+				if !held() {
+					return 0
+				}
+				continue
+			}
+		} else {
+			next, ok = <-runs
+		}
+		if !ok {
+			return 0 // the supervisor closed the channel
+		}
 		req, files := next.req, next.files
 		if len(files) != 4 {
 			closeAll(files)
@@ -73,24 +101,16 @@ func Work(run RunFunc) int {
 		if asksForCPU(req) {
 			currentAdmitter.Store(admitter)
 		}
-		serve(run, req, files, func() {
+		pending = serve(run, req, files, func() {
 			currentAdmitter.Store(nil)
 			var mem runtime.MemStats
 			runtime.ReadMemStats(&mem)
 			ctrlErr = ctrl.send(control{Op: "done", HeldBytes: mem.HeapInuse})
 		})
-		if ctrlErr != nil {
-			return 0
-		}
-		// What the worker holds once the run's garbage is collected and
-		// returned (serve ends with it) is what the budget counts.
-		var mem runtime.MemStats
-		runtime.ReadMemStats(&mem)
-		if ctrl.send(control{Op: "held", HeldBytes: mem.HeapInuse}) != nil {
+		if ctrlErr != nil || !held() {
 			return 0
 		}
 	}
-	return 0 // the supervisor closed the channel
 }
 
 // forwarded is a run request a supervisor forwarded, with its descriptors.
@@ -130,8 +150,9 @@ func readControl(ctrl *conn, admitter *cpuAdmitter) <-chan forwarded {
 
 // serve runs one request: files are the client's stdin, stdout, stderr and
 // its connection. free tells the supervisor the worker is idle; serve calls
-// it once, before the client learns the exit code.
-func serve(run RunFunc, req request, files []*os.File, free func()) {
+// it once, before the client learns the exit code. It returns the run the
+// worker settles next, or nil.
+func serve(run RunFunc, req request, files []*os.File, free func()) (settle *pendingSettle) {
 	defer closeAll(files)
 	freed := false
 	release := func() {
@@ -228,7 +249,7 @@ func serve(run RunFunc, req request, files []*os.File, free func()) {
 	}
 	finished := make(chan struct{})
 	go listen(client, stop, finished)
-	check, decision := beforeRun(req)
+	check, decision := beforeRun(req, false)
 	code := run(ctx, req.Args)
 	close(finished)
 	stop.done()
@@ -243,10 +264,13 @@ func serve(run RunFunc, req request, files []*os.File, free func()) {
 	// nothing. The worker reads
 	// its next request once serve returned, so no run starts before them.
 	checkSamples(req)
-	afterRun(check, decision, code)
+	if afterRun(check, decision, code) && settleWanted(req.Env) {
+		settle = newPendingSettle(req, check.root)
+	}
 	// A run leaves garbage; give the memory back so an idle worker keeps
 	// about its held state.
 	debug.FreeOSMemory()
+	return settle
 }
 
 // checkSamples checks the input record's sampled answers the run used

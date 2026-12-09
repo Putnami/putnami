@@ -1497,9 +1497,38 @@ makes the run compute as usual. Once the
 worker holds such an answer, the next identical request does not load the
 workspace or plan either; a bare command, which selects its projects from the
 last successful run, and a `--debug` run still do.
+A worker holds a run only when it executed no task and wrote nothing in the
+worktree. A job command that executed tasks, such as a cold run or a run after
+an edit, is settled once it returned: while no request is waiting, the worker
+runs the same command again in the background, so that the next unchanged
+request is answered from memory. That settling run executes no task, restores
+no output that differs, asks no remote cache, records no session, publishes
+nothing and runs no hook: a task it cannot serve from the local store as the
+tree stands ends it, and the worker then holds nothing. It starts two seconds
+after the run returned, so that the outputs the run wrote are recorded, and a
+request that arrives stops it at once. A command whose CLI or command hooks
+would run, and a command other than a job command, is never settled.
+`PUTNAMI_MACHINE_SETTLE=off` in a command's environment keeps it from being
+settled.
+
+```mermaid
+sequenceDiagram
+  participant C as putnami build
+  participant W as worker
+  participant S as local store
+  C->>W: request (executes tasks)
+  W-->>C: exit code
+  Note over W: holds nothing: the run executed tasks
+  W->>W: wait 2 s, the file index's margin
+  W->>S: settling run: keys and lookups, no execution, no write
+  Note over W: holds the settling run
+  C->>W: same request, unchanged tree
+  W-->>C: answered from memory
+```
 `putnami machine status` shows why the last command ran in its own process,
 and whether the last run a worker served was answered from memory, and
-without loading and planning, or why it was not. A worker checks the input
+without loading and planning, or why it was not, and whether the last
+settling run is held, or why not. A worker checks the input
 record's sampled digests once the run returned; status says how many and how
 long, and names one that differed, after which the worker holds nothing and
 the next run collects every digest. A command a worker refuses because it

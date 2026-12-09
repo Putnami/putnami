@@ -151,6 +151,14 @@ type batchWireSummary struct {
 // TaskResult, and the lifecycle publishes it exactly as it publishes a
 // singleton's.
 func (s *Scheduler) runBatchAttempt(ctx context.Context, work []taskWork) map[string]*JobResult {
+	if s.answerOnly != nil {
+		// A settling run executes nothing (answer_only.go).
+		results := make(map[string]*JobResult, len(work))
+		for _, item := range work {
+			results[item.job.Key()] = refusedExecution()
+		}
+		return results
+	}
 	leader := batchLeader(work)
 	ctx = s.processCapabilities.contextForJob(ctx, leader)
 

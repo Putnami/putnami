@@ -195,12 +195,14 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 		}
 		memory.Reused(root, "finalizers", req.finalizersReplayed)
 		memory.KeepRun(root, record, true)
+		reportSettleable(memory, root, req, true)
 		return result, err
 	}
 	req.hold = asked
 	result, err := e.lifecycle(ctx, req, sink)
 	var record any
-	if req.hold != nil && req.hold.complete && err == nil && result.ExitCode == ExitSuccess {
+	shaped := req.hold != nil && req.hold.complete
+	if shaped && err == nil && result.ExitCode == ExitSuccess {
 		record = req.hold
 	}
 	req.hold = nil
@@ -208,7 +210,55 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 		memory.Reused(root, "finalizers", false)
 	}
 	memory.KeepRun(root, record, false)
+	reportSettleable(memory, root, req, shaped)
 	return result, err
+}
+
+// HeldSettling is the optional half of HeldRuns that a worker which settles
+// implements. A worker that could not hold the run it served (the run executed
+// tasks, or the tree had changed) settles it once the run returned: it runs
+// the same request again in the background, answer-only, and holds that run
+// (internal/machineproc). Settling says whether the engine run in root is part
+// of that settling run; Settleable tells the worker whether an engine run of
+// the request it serves had the shape a held run has (holdPlanned), with no
+// hook, so that settling it may hold it and runs nothing but lookups.
+type HeldSettling interface {
+	Settling(root string) bool
+	Settleable(root string, ok bool)
+}
+
+// reportSettleable tells memory whether the engine run of req had a held
+// run's shape, with no hook configured. A workspace lifecycle run, the
+// first-use install a job command runs before its own engine run, tells
+// nothing: a settling run installs nothing (App.Run), and an install the next
+// run of the user's makes writes the worktree, which withdraws what the
+// worker holds.
+func reportSettleable(memory HeldRuns, root string, req *Request, shaped bool) {
+	if req.WorkspaceLifecycle {
+		return
+	}
+	if s, ok := memory.(HeldSettling); ok {
+		s.Settleable(root, shaped && !hooksConfigured(req.Hooks, req.Commands))
+	}
+}
+
+// hooksConfigured says whether hooks runs a command around a run of commands:
+// a CLI hook, or a hook of one of commands. A settling run runs none, so a
+// run that has one is never settled.
+func hooksConfigured(hooks *wsproto.HooksConfig, commands []string) bool {
+	if hooks == nil {
+		return false
+	}
+	phases := []*wsproto.HookPhaseConfig{hooks.CLI}
+	for _, command := range commands {
+		phases = append(phases, hooks.Commands[command])
+	}
+	for _, phase := range phases {
+		if phase != nil && (len(phase.Before) > 0 || len(phase.After) > 0) {
+			return true
+		}
+	}
+	return false
 }
 
 // Witnesses are the stats of the extension manifests and roots the run's

@@ -42,6 +42,9 @@ func ReadLastLocal() *LastLocal { return nil }
 // ReadLastMemory answers nil on a platform without a machine process.
 func ReadLastMemory() *MemoryDecision { return nil }
 
+// ReadLastSettle answers nil on a platform without a machine process.
+func ReadLastSettle() *MemoryDecision { return nil }
+
 // RunMemory holds nothing on a platform without a machine process.
 type RunMemory struct{}
 
@@ -83,3 +86,9 @@ func DispatchMoved(string, string) {}
 
 // Witness takes no stat on a platform without a machine process.
 func Witness(string) string { return "" }
+
+// Settling is false on a platform without a machine process.
+func Settling() bool { return false }
+
+// MarkJobCommand records nothing on a platform without a machine process.
+func MarkJobCommand() {}

@@ -30,9 +30,13 @@ import (
 // memorySyncTimeout bounds the sync point a decision waits for.
 const memorySyncTimeout = 2 * time.Second
 
-// lastMemoryName records the worker's last decision; `putnami machine status`
-// shows it.
-const lastMemoryName = "last-memory.json"
+// lastMemoryName records the worker's last decision on a request it served,
+// and lastSettleName on its last settling run; `putnami machine status` shows
+// both.
+const (
+	lastMemoryName = "last-memory.json"
+	lastSettleName = "last-settle.json"
+)
 
 // heldRun is what a worker keeps of the last run it served in a worktree.
 type heldRun struct {
@@ -74,7 +78,11 @@ var memory = struct {
 	// withdrawn is why the worker last withdrew every run it held once a
 	// run returned, until it holds one again.
 	withdrawn string
-}{watched: map[string]bool{}, held: map[string]*heldRun{}, gitDirs: map[string][]string{}, gitConfig: map[string]*gitConfigMemo{}}
+	// unsettled is, per worktree, the request whose settling run ended not
+	// kept, and not stopped by a request: the worker does not settle that
+	// request again until it holds a run of the worktree.
+	unsettled map[string]string
+}{watched: map[string]bool{}, held: map[string]*heldRun{}, gitDirs: map[string][]string{}, gitConfig: map[string]*gitConfigMemo{}, unsettled: map[string]string{}}
 
 // runMemory is what the scheduler reads and leaves during the run the worker
 // serves: the records the held run's plans left, offered to the run's plans
@@ -129,6 +137,14 @@ type runMemory struct {
 	sampled     int
 	sampledTime time.Duration
 	withdrawn   string
+	// settling says the run is the worker's own settling run (settle_unix.go).
+	settling bool
+	// shaped and unshaped count the engine runs that had the shape of a held
+	// run, with no hook, and those that had not (Settleable).
+	shaped, unshaped int
+	// jobCommand says App.Run ran the request as a job command, and nothing
+	// else (MarkJobCommand).
+	jobCommand bool
 }
 
 // reuseCount is how many engine runs of a run took a step from the held run,
@@ -262,6 +278,53 @@ func (RunMemory) Reused(root, step string, held bool) {
 	} else {
 		c.computed++
 	}
+}
+
+// Settling says whether the run in root is the worker's settling run: its
+// engine records and reports nothing, and its scheduler executes no task
+// (engine.HeldSettling, scheduler.Settling).
+func (RunMemory) Settling(root string) bool {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	return r.armed && r.settling && sameRoot(r.root, root)
+}
+
+// Settleable records whether an engine run of the run in root had the shape
+// of a held run, with no hook: only a request whose every engine run had it
+// is settled.
+func (RunMemory) Settleable(root string, ok bool) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed {
+		return
+	}
+	if ok && sameRoot(r.root, root) {
+		r.shaped++
+	} else {
+		r.unshaped++
+	}
+}
+
+// MarkJobCommand records that App.Run runs the request the worker serves as
+// a job command (`build`, `test`, `lint`, ...): only such a request is
+// settled, never a structured or extension command, whose effects no
+// settling run's guard covers.
+func MarkJobCommand() {
+	memory.Lock()
+	defer memory.Unlock()
+	if memory.run.armed {
+		memory.run.jobCommand = true
+	}
+}
+
+// Settling says whether this process runs a settling run now: App.Run then
+// collects no telemetry and runs no first-use install.
+func Settling() bool {
+	memory.Lock()
+	defer memory.Unlock()
+	return memory.run.armed && memory.run.settling
 }
 
 // Witness is the stat of path as the decision's witnesses hold it: an engine
@@ -485,11 +548,11 @@ func sameRoot(a, b string) bool {
 // beforeRun decides whether req could be answered from memory, and takes the
 // state the run is held under when it qualifies. It returns nil when the
 // request names no worktree or the platform has no watcher.
-func beforeRun(req request) (*memoryCheck, MemoryDecision) {
+func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	memory.Lock()
 	memory.run = runMemory{}
 	memory.Unlock()
-	decision := MemoryDecision{Time: time.Now().UTC().Format(time.RFC3339)}
+	decision := MemoryDecision{Time: time.Now().UTC().Format(time.RFC3339), Settle: settling}
 	root := worktreeRoot(req.Dir)
 	decision.Root = root
 	if root == "" {
@@ -543,7 +606,7 @@ func beforeRun(req request) (*memoryCheck, MemoryDecision) {
 	// The run's plans and engine runs leave their records for keep, and a run
 	// decided answerable is offered the held run's: the decision and the offer
 	// read the same held run.
-	run := runMemory{armed: true, root: root}
+	run := runMemory{armed: true, root: root, settling: settling}
 	if decision.Answerable {
 		run.offered, run.offeredRuns, run.check, run.offeredDispatch = held.plans, held.runs, check, held.dispatch
 	}
@@ -555,8 +618,9 @@ func beforeRun(req request) (*memoryCheck, MemoryDecision) {
 
 // afterRun keeps the run it followed when it ended with code 0, executed no
 // task the answer could not hold, and wrote nothing in the worktree, and
-// records the decision.
-func afterRun(check *memoryCheck, decision MemoryDecision, code int) {
+// records the decision. It returns whether the worker settles the run next
+// (settles).
+func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 	memory.Lock()
 	run := memory.run
 	memory.run = runMemory{}
@@ -590,28 +654,69 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) {
 		if plans == nil || run.runsPartial || len(runs) == 0 {
 			runs = nil
 		}
-		decision.Kept = keep(check, code, plans, runs, run.dispatch)
+		decision.Kept = keep(check, code, plans, runs, run.dispatch, run.settling)
 	}
 	if dir, err := Dir(os.Getenv, false); err == nil {
 		if data, err := json.Marshal(decision); err == nil {
-			path := filepath.Join(dir, lastMemoryName)
+			name := lastMemoryName
+			if run.settling {
+				name = lastSettleName
+			}
+			path := filepath.Join(dir, name)
 			if os.WriteFile(path+".tmp", data, 0o600) == nil {
 				_ = os.Rename(path+".tmp", path)
 			}
 		}
 	}
+	if run.settling && check != nil && decision.Kept != "kept" && code != settleStopped {
+		memory.Lock()
+		memory.unsettled[check.root] = check.request
+		memory.Unlock()
+	}
+	return settles(check, decision, code, run)
 }
 
-func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any) string {
+// settles says whether the worker settles the run run was the memory of: it
+// runs the same request again, answer-only, so that it holds it
+// (settle_unix.go). Only a job command is settled, and only a run that ended
+// with code 0, whose every engine run had the shape of a held run with no
+// hook, and whose sampled answers held. A run the user asked is settled when
+// the worker could not hold it: it executed tasks, or the tree had changed
+// before it, unless its last settling run ended not kept. A settling run that
+// was kept is settled once more when its engine runs computed, so that the
+// next run of the user's skips them too.
+func settles(check *memoryCheck, decision MemoryDecision, code int, run runMemory) bool {
+	if check == nil || code != 0 || run.withdrawn != "" || !run.jobCommand || run.shaped == 0 || run.unshaped > 0 {
+		return false
+	}
+	if !run.settling {
+		memory.Lock()
+		request, recorded := memory.unsettled[check.root]
+		unsettled := recorded && request == check.request
+		memory.Unlock()
+		return decision.Kept != "kept" && !unsettled
+	}
+	return decision.Kept == "kept" && !decision.PlanSkipped
+}
+
+func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool) string {
 	memory.Lock()
-	delete(memory.held, check.root)
+	// A settling run that is not kept leaves the held run alone: it wrote
+	// nothing, and the next decision checks the held run's own witnesses.
+	if !settling {
+		delete(memory.held, check.root)
+	}
 	w := memory.watcher
 	memory.Unlock()
 	if code != 0 {
 		return "not kept: the run exited " + strconv.Itoa(code)
 	}
-	if reason := sessionDisqualifies(check.root, check.started); reason != "" {
-		return "not kept: " + reason
+	// A settling run records no session, and its scheduler executes no task:
+	// a task it could not serve failed it, and code says so.
+	if !settling {
+		if reason := sessionDisqualifies(check.root, check.started); reason != "" {
+			return "not kept: " + reason
+		}
 	}
 	if err := w.Sync(check.root, memorySyncTimeout); err != nil {
 		return "not kept: the watcher did not reach its sync point"
@@ -622,6 +727,7 @@ func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispa
 	memory.Lock()
 	memory.held[check.root] = &heldRun{request: check.request, seq: check.seq, witness: check.witness, plans: plans, runs: runs, dispatch: dispatch}
 	memory.withdrawn = ""
+	delete(memory.unsettled, check.root)
 	memory.Unlock()
 	return "kept"
 }
@@ -1001,13 +1107,20 @@ func sessionDisqualifies(root string, started time.Time) string {
 	return ""
 }
 
-// ReadLastMemory is the worker's last decision, or nil.
-func ReadLastMemory() *MemoryDecision {
+// ReadLastMemory is the worker's last decision on a request it served, or
+// nil.
+func ReadLastMemory() *MemoryDecision { return readDecision(lastMemoryName) }
+
+// ReadLastSettle is the worker's last settling run's decision, or nil.
+func ReadLastSettle() *MemoryDecision { return readDecision(lastSettleName) }
+
+// readDecision reads the decision recorded under name, or nil.
+func readDecision(name string) *MemoryDecision {
 	dir, err := Dir(os.Getenv, false)
 	if err != nil {
 		return nil
 	}
-	data, err := os.ReadFile(filepath.Join(dir, lastMemoryName))
+	data, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
 		return nil
 	}

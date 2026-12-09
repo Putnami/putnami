@@ -100,6 +100,10 @@ func (s *Scheduler) executeJobGroup(
 			break
 		}
 	}
+	if internalRunner != nil && s.answerOnly != nil {
+		// A settling run runs no framework-owned job either (answer_only.go).
+		return []jobDone{{job: internalJob, result: s.notAnswered(internalJob, "a framework-owned job is not served from the cache")}}
+	}
 	if internalRunner != nil {
 		if len(group) != 1 || internalJob != group[0] {
 			failed := make([]jobDone, 0, len(group))
@@ -652,6 +656,11 @@ func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[s
 // render receives the attempt's live events, after redaction; nil renders them
 // as they arrive.
 func (s *Scheduler) runTaskAttempt(ctx context.Context, job *ScheduledJob, render EventHandler) *JobResult {
+	if s.answerOnly != nil {
+		// A settling run executes nothing (answer_only.go): a finalizer, which
+		// reaches here without a lookup, included.
+		return refusedExecution()
+	}
 	if render == nil {
 		render = func(event RawJobEvent) { s.renderer.JobEvent(job, event) }
 	}
@@ -979,6 +988,14 @@ func (s *Scheduler) lookupRestoreOrClaim(
 	lazy lazyMiss,
 ) (string, *JobResult, func()) {
 	noop := func() {}
+	if s.answerOnly != nil {
+		if reason := s.refusesAll(); reason != "" {
+			return "", s.notAnswered(job, reason), noop
+		}
+		if s.cache == nil || !cacheEnabled {
+			return "", s.notAnswered(job, "the task cannot be served from the cache"), noop
+		}
+	}
 	if s.cache == nil {
 		if err := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); err != nil {
 			s.renderer.JobStart(job)

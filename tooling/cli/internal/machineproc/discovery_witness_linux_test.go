@@ -64,7 +64,7 @@ func TestAHeldRunIsRefusedOnceWhatItsDiscoveryReadMovedAfterTheRead(t *testing.T
 		memory.Lock()
 		memory.held[root] = held
 		memory.Unlock()
-		_, d := beforeRun(req)
+		_, d := beforeRun(req, false)
 		return d
 	}
 
@@ -88,7 +88,7 @@ func TestAHeldRunIsRefusedOnceWhatItsDiscoveryReadMovedAfterTheRead(t *testing.T
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(missing, "putnami.extension.json"), `{"name":"@test/missing","cliContract":11}`)
-	if _, d := beforeRun(req); d.Answerable || d.Reason != "a file the held run's discovery read moved: "+missing {
+	if _, d := beforeRun(req, false); d.Answerable || d.Reason != "a file the held run's discovery read moved: "+missing {
 		t.Errorf("an extension arrived where discovery found none: decided %+v, want refused, naming %s", d, missing)
 	}
 }

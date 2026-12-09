@@ -324,6 +324,10 @@ type Scheduler struct {
 	// nothing is recorded, outside a worker.
 	servedEntries   map[string]store.EntryWitness
 	servedEntriesMu sync.Mutex
+	// answerOnly is the guard of a machine worker's settling run
+	// (answer_only.go): it executes no task and writes nothing in the tree.
+	// It is nil for every other run.
+	answerOnly *answerOnly
 
 	// invocations owns the plan's `finalizes` relations: the private
 	// invocation scratch each producer writes into, the non-secret lease that
@@ -559,6 +563,11 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 		s := req.scheduler()
 		if memory != nil {
 			s.servedEntries = map[string]store.EntryWitness{}
+			if req.Workspace != nil && settling(memory, req.Workspace.Root) {
+				// A settling run serves only from the local store: it asks no
+				// remote cache, which would restore or execute.
+				s.answerOnly, s.remote = newAnswerOnly(s), nil
+			}
 		}
 		return s.Run(ctx)
 	})
@@ -635,6 +644,14 @@ func (s *Scheduler) prepareRun() {
 				continue
 			}
 			versionedPlan = append(versionedPlan, job)
+		}
+	}
+	if s.answerOnly != nil {
+		// A settling run writes no build stamp: one it would rewrite refuses
+		// the whole run, before any key reads it.
+		if stamps := s.answerOnly.rewrittenStamps(versionedPlan); len(stamps) > 0 {
+			s.answerOnly.refuseAll("the run would rewrite the build stamp " + stamps[0])
+			return
 		}
 	}
 	spawned := generateVersionFilesAtWithSourceBindings(

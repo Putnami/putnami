@@ -202,7 +202,7 @@ func TestASampleThatDiffersOnceTheRunReturnedWithdrawsWhatTheWorkerHolds(t *test
 	if _, _, ok := r.Answer("digests", "k", r.Hold); ok {
 		t.Error("the record on disk still answers after a sampled answer differed")
 	}
-	if _, d := beforeRun(req); d.Answerable || !strings.Contains(d.Reason, reason) {
+	if _, d := beforeRun(req, false); d.Answerable || !strings.Contains(d.Reason, reason) {
 		t.Errorf("the next request decided %+v, want it not answerable, and why", d)
 	}
 	memory.Lock()

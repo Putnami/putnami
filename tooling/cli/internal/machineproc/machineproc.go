@@ -24,6 +24,11 @@ const ProtocolVersion = 2
 // It overrides the user's setting (Setting).
 const Env = "PUTNAMI_MACHINE"
 
+// SettleEnv set to "off" in a command's environment keeps the worker that
+// serves it from settling it (settle_unix.go): the worker then holds the run
+// only when the run itself executed nothing.
+const SettleEnv = "PUTNAMI_MACHINE_SETTLE"
+
 // inWorker is set in a worker: the commands it runs never go through the
 // machine process again. It is no environment variable, which an env-input
 // glob of a key could read.
@@ -137,6 +142,10 @@ type MemoryDecision struct {
 	// once the run returned: the worker discarded the input record and
 	// withdrew every run it held. Empty when none differed.
 	Withdrawn string `json:"withdrawn,omitempty"`
+	// Settle says the request was the worker's own settling run: the request
+	// it served last, run again answer-only once it returned, so that the
+	// worker holds it.
+	Settle bool `json:"settle,omitempty"`
 }
 
 // Reply answers a request.

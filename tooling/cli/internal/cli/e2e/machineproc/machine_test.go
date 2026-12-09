@@ -145,6 +145,11 @@ func startSupervisor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A worker settles a run it could not hold once it returned
+	// (machineproc.SettleEnv): a test that serves requests in turn and
+	// decides on each one keeps it off, and a test of the settling turns it
+	// on.
+	t.Setenv(machineproc.SettleEnv, "off")
 	// Registered after the Setenv calls, so it runs before they are undone
 	// and stops this test's supervisor, not the user's.
 	t.Cleanup(func() {
@@ -930,5 +935,253 @@ func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 	same("after a write", written, after)
 	if after.record == own.record {
 		t.Errorf("the write did not change the gate's record: the comparison proves nothing")
+	}
+}
+
+// awaitSettled waits for the worker to settle the run it last served: its
+// settling runs end with one answered from memory and kept, or with one not
+// kept. It returns the last settling run's decision.
+func awaitSettled(t *testing.T, step string) *machineproc.MemoryDecision {
+	t.Helper()
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		if d := machineproc.ReadLastSettle(); d != nil && (d.Answered || d.Kept != "kept") {
+			dir, err := machineproc.Dir(os.Getenv, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = os.Remove(filepath.Join(dir, "last-settle.json"))
+			return d
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	dir, _ := machineproc.Dir(os.Getenv, false)
+	logData, _ := os.ReadFile(filepath.Join(dir, "supervisor.log"))
+	t.Fatalf("%s: the worker did not settle the run (last settling run: %+v)\n%s", step, machineproc.ReadLastSettle(), logData)
+	return nil
+}
+
+// sessionCount is the number of sessions recorded in root.
+func sessionCount(t *testing.T, root string) int {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(root, ".putnami", "sessions"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			n++
+		}
+	}
+	return n
+}
+
+// worktreeState is every file of the worktree outside .git and .putnami, by
+// path, mode and digest.
+func worktreeState(t *testing.T, root string) string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		if d.IsDir() && (rel == ".git" || rel == ".putnami") {
+			return filepath.SkipDir
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		out = append(out, fmt.Sprintf("%s %v %x", rel, info.Mode(), sha256.Sum256(data)))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(out, "\n")
+}
+
+// TestARunTheWorkerCouldNotHoldIsSettledAndTheNextIsAnsweredFromMemory serves
+// a cold run, which executes every task, and a run after a source edit, which
+// executes the tasks the edit reached: the worker holds neither, and settles
+// each once it returned. The settling runs record no session and write
+// nothing in the worktree; the next unchanged request is answered from memory
+// without loading, planning or keying, reads nothing through the file index,
+// and gives the tasks, keys and exit code a run in its own process gives on
+// the same tree. A commit, which the worktree's journal does not see, makes
+// the next request unanswerable: the witnesses of the held run catch it.
+func TestARunTheWorkerCouldNotHoldIsSettledAndTheNextIsAnsweredFromMemory(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-settled-run-gives-the-same-keys-and-results")
+	if runtime.GOOS != "linux" {
+		t.Skip("a run is answered from memory only where the platform has a watcher")
+	}
+	clitest.RequireShell(t)
+	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
+	root := clitest.WritingCountsFixture(t, 2)
+	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
+	clitest.RunGit(t, root, "add", "-A")
+	clitest.RunGit(t, root, "commit", "-m", "ignore the run's state")
+	// The worker's watcher reaches its sync point through the worktree's
+	// .putnami directory, which the first run would otherwise create.
+	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"lint,test,build", "--all"}
+	startSupervisor(t)
+	t.Setenv(machineproc.SettleEnv, "on")
+	local := func(step string) (int, []string) {
+		t.Helper()
+		t.Setenv(machineproc.Env, "off")
+		code, out := clitest.RunGateArgs(t, root, args...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d in its own process\n%s", step, code, out)
+		}
+		return code, latestTasks(t, root)
+	}
+	served := func(step string) (int, []string, *machineproc.MemoryDecision) {
+		t.Helper()
+		t.Setenv(machineproc.Env, "on")
+		code, out := clitest.RunGateArgs(t, root, args...)
+		d := awaitMemoryDecision(t, step)
+		if code != 0 {
+			t.Fatalf("%s: exit %d through the worker\n%s", step, code, out)
+		}
+		return code, latestTasks(t, root), d
+	}
+	// settledThenAnswered checks the settling of the run just served, then
+	// serves the unchanged request and compares it with a run in its own
+	// process on the same tree.
+	settledThenAnswered := func(step string) {
+		t.Helper()
+		sessions, tree := sessionCount(t, root), worktreeState(t, root)
+		if d := awaitSettled(t, step); !d.Settle || !d.Answered || d.Kept != "kept" {
+			t.Fatalf("%s: the last settling run %+v, want one answered from memory and kept", step, d)
+		}
+		if n := sessionCount(t, root); n != sessions {
+			t.Errorf("%s: the settling runs recorded %d sessions, want none", step, n-sessions)
+		}
+		if after := worktreeState(t, root); after != tree {
+			t.Errorf("%s: the settling runs wrote the worktree:\nbefore\n%s\nafter\n%s", step, tree, after)
+		}
+		index := fileIndexState(t, root)
+		code, answered, d := served(step + ": the unchanged request")
+		if !d.Answerable || !d.Answered || !d.PlanSkipped || !d.VersionsHeld || !d.FinalizersHeld || !d.DispatchHeld || d.Kept != "kept" {
+			t.Fatalf("%s: the unchanged request %+v, want it answered from memory without loading, planning, keying or Git", step, d)
+		}
+		// It read no file to key a task. (The input record may change: the
+		// run publishes its success marker, which a settling run does not,
+		// and records what the marker read.)
+		if after := fileIndexState(t, root); after != index {
+			t.Errorf("%s: the answered run read files through the file index:\nbefore %s\nafter  %s", step, index, after)
+		}
+		localCode, own := local(step + ": a run in its own process on the same tree")
+		if localCode != code {
+			t.Errorf("%s: exit %d in its own process, %d answered from memory", step, localCode, code)
+		}
+		if got, want := strings.Join(normalize(answered), "\n"), strings.Join(normalize(own), "\n"); got != want || len(own) != 6 {
+			t.Errorf("%s: tasks differ, or are not the 6 asked\nanswered from memory:\n%s\nin its own process:\n%s", step, got, want)
+		}
+	}
+
+	if _, _, d := served("the cold run"); d.Kept == "kept" || !strings.Contains(d.Kept, "tasks executed") {
+		t.Fatalf("the cold run: %+v, want it not kept for the tasks it executed", d)
+	}
+	settledThenAnswered("after the cold run")
+
+	clitest.WriteFile(t, filepath.Join(root, "apps", "p001", "src.txt"), "p001 edited\n")
+	if _, _, d := served("the run after an edit"); d.Answerable || d.Kept == "kept" {
+		t.Fatalf("the run after an edit: %+v, want it unanswerable and not kept", d)
+	}
+	settledThenAnswered("after an edit")
+
+	// A missed event: Git's state moves outside the worktree, which its
+	// journal does not see. The held run's witnesses do.
+	clitest.RunGit(t, root, "commit", "--allow-empty", "-m", "empty")
+	if _, _, d := served("after a commit"); d.Answerable || d.Answered || !strings.Contains(d.Reason, "outside the worktree") {
+		t.Fatalf("after a commit: %+v, want unanswerable for Git's witness", d)
+	}
+}
+
+// fileIndexState is the worktree's file index, by size and digest: a run that
+// reads a file to key a task records it there.
+func fileIndexState(t *testing.T, root string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, ".putnami", "file-index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	return fmt.Sprintf("%d %x", len(data), sum[:8])
+}
+
+// TestASettlingRunThatWouldExecuteHoldsNothingAndWritesNothing serves a cold
+// run, then evicts the store entry of one of its tasks before the worker
+// settles it: the settling run cannot serve that task, so it executes
+// nothing, writes nothing in the worktree, records no session and holds
+// nothing, and says which task it did not serve. The next request computes
+// that task again and gives what a run in its own process gives.
+func TestASettlingRunThatWouldExecuteHoldsNothingAndWritesNothing(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("a run is answered from memory only where the platform has a watcher")
+	}
+	clitest.RequireShell(t)
+	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
+	root := clitest.WritingCountsFixture(t, 2)
+	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
+	clitest.RunGit(t, root, "add", "-A")
+	clitest.RunGit(t, root, "commit", "-m", "ignore the run's state")
+	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"lint,test,build", "--all"}
+	startSupervisor(t)
+	t.Setenv(machineproc.SettleEnv, "on")
+	t.Setenv(machineproc.Env, "on")
+
+	if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
+		t.Fatalf("the cold run: exit %d\n%s", code, out)
+	}
+	if d := awaitMemoryDecision(t, "the cold run"); d.Kept == "kept" {
+		t.Fatalf("the cold run: %+v, want it not kept", d)
+	}
+	cold := latestTasks(t, root)
+	evictServedEntry(t, root, cold[0])
+	sessions, tree := sessionCount(t, root), worktreeState(t, root)
+
+	d := awaitSettled(t, "after the eviction")
+	if !d.Settle || d.Kept == "kept" || !strings.Contains(d.Reason, "the settling run did not serve") {
+		t.Fatalf("the settling run: %+v, want it not kept for the task it could not serve", d)
+	}
+	if n := sessionCount(t, root); n != sessions {
+		t.Errorf("the settling run recorded %d sessions, want none", n-sessions)
+	}
+	if after := worktreeState(t, root); after != tree {
+		t.Errorf("the settling run wrote the worktree:\nbefore\n%s\nafter\n%s", tree, after)
+	}
+
+	code, out := clitest.RunGateArgs(t, root, args...)
+	if d := awaitMemoryDecision(t, "the next request"); d.Answerable || d.Answered {
+		t.Fatalf("the next request: %+v, want it computed", d)
+	}
+	served := latestTasks(t, root)
+	t.Setenv(machineproc.Env, "off")
+	localCode, localOut := clitest.RunGateArgs(t, root, args...)
+	own := latestTasks(t, root)
+	if code != 0 || localCode != code {
+		t.Fatalf("exit %d through the worker, %d in its own process\n%s\n%s", code, localCode, out, localOut)
+	}
+	if got, want := strings.Join(normalize(served), "\n"), strings.Join(normalize(own), "\n"); got != want {
+		t.Errorf("tasks differ\nthrough the worker:\n%s\nin its own process:\n%s", got, want)
 	}
 }

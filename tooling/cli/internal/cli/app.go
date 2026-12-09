@@ -410,7 +410,8 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	defer closeHostedHolders(hostedCache, hostedReporters)
 	// A subcommand that declares workspaceState none reads no installed
 	// state, so it answers without the install and the client restore.
-	if !providerMode && wsRoot != "" && !isStructuredCommand(parsed.Commands[0]) &&
+	// A machine worker's settling run installs nothing.
+	if !providerMode && wsRoot != "" && !isStructuredCommand(parsed.Commands[0]) && !machineproc.Settling() &&
 		!readsNoWorkspaceState(parsed, wsRoot, extensions, extensionGroups) {
 		if err := lifecycle.EnsureWorkspaceBootstrap(ctx, wsRoot, cfg, lifecycle.BootstrapOptions{
 			Command:    parsed.Commands[0],
@@ -849,7 +850,12 @@ func projectPathsForRoot(wsRoot string) []string {
 // under a coding agent, the delivery of the buffer before the run returns.
 func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parsed *ParsedArgs, wsRoot string, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) (exitCode int) {
 	telemetryStartedAt := time.Now()
+	machineproc.MarkJobCommand()
 	tc := telemetry.NewClient()
+	if machineproc.Settling() {
+		// A machine worker's settling run is no run of the user's.
+		tc = telemetry.Silent()
+	}
 	interactive := stderrIsTTY()
 	if tc.PrepareRun() {
 		iox.Fprintln(os.Stderr, telemetry.FirstRunNotice)

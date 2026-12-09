@@ -404,7 +404,9 @@ func (e *Engine) executeSession(
 	// A lifecycle run records no session (Request.WorkspaceLifecycle note 4):
 	// `putnami install` is not a build, and a recorded install session would
 	// become what `putnami sessions show` reads as the latest run.
-	if !req.WorkspaceLifecycle {
+	// Nor does a machine worker's settling run: it is no run of the user's,
+	// and no reporter is told of it (Request.settling).
+	if !req.WorkspaceLifecycle && !req.settling {
 		session, sessionCreateErr = sessStore.Create()
 		if sessionCreateErr != nil && req.Global.Debug {
 			iox.Fprintf(os.Stderr, "[debug] session create failed: %v\n", sessionCreateErr)
@@ -464,7 +466,10 @@ func (e *Engine) executeSession(
 	// The scheduler's end-of-run Stop leaves the provider session open so the
 	// post-run success marker (recordSuccessfulBuild, below) can still reach it.
 	// Release it after this function returns and the marker is published.
-	remote, releaseRemote := sessionRemoteCache(ctx, req, discovered, cache)
+	remote, releaseRemote := (*remotecache.RemoteCache)(nil), func() {}
+	if !req.settling {
+		remote, releaseRemote = sessionRemoteCache(ctx, req, discovered, cache)
+	}
 	defer releaseRemote()
 
 	// Wire scheduler/recovery audit signals into the v2 artifact and profiler.
@@ -584,7 +589,7 @@ func (e *Engine) executeSession(
 		iox.Fprint(os.Stderr, req.selectionEvidence.closingNotes)
 	}
 
-	if result.Success && shouldRecordSuccessfulBuild(req) {
+	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) {
 		recordSuccessfulBuild(sessStore, ws, wsRoot, req.Commands, req.runMarkerParams(), req.Global.Debug, remote, observedRunMarkerSHA(req))
 	}
 
@@ -626,7 +631,9 @@ func (e *Engine) executeSession(
 		_ = writeRunReport(wsRoot, session, run, req, result.Tuning, result.Cache)
 	}
 
-	boundMachineCachesAfterRun(req, ws, extensions, cache != nil)
+	if !req.settling {
+		boundMachineCachesAfterRun(req, ws, extensions, cache != nil)
+	}
 
 	return SessionResult{
 		ExitCode: sessionExitCode(result.Session, func() (int, bool) {

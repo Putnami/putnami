@@ -438,13 +438,13 @@ func TestAHeldRunIsRefusedOnceAnExtensionItsDiscoveryReadMoved(t *testing.T) {
 		delete(memory.held, root)
 		memory.Unlock()
 	})
-	if _, d := beforeRun(req); !d.Answerable {
+	if _, d := beforeRun(req, false); !d.Answerable {
 		t.Fatalf("decided %+v, want answerable while the extension holds", d)
 	}
 
 	write(t, manifest, `{"name":"@test/outside","version":"2.0.0"}`)
 	want := "a file the held run's discovery read moved: " + manifest
-	if _, d := beforeRun(req); d.Answerable || d.Reason != want {
+	if _, d := beforeRun(req, false); d.Answerable || d.Reason != want {
 		t.Errorf("decided %+v, want refused: %s", d, want)
 	}
 

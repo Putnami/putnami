@@ -55,12 +55,16 @@ type machineStatusResult struct {
 	// LastMemory is whether the last run a worker served could have been
 	// answered from memory, and whether it is held for the next one.
 	LastMemory *machineproc.MemoryDecision `json:"lastMemory,omitempty"`
+	// LastSettle is the last settling run of a worker: the request it could
+	// not hold, run again answer-only once it returned, and whether that run
+	// is held for the next request.
+	LastSettle *machineproc.MemoryDecision `json:"lastSettle,omitempty"`
 }
 
 func machineStatus(output string) error {
 	setting := machineproc.ReadSetting(os.Getenv)
 	decision := machineproc.Decide(os.Getenv, setting, machineproc.DefaultOn)
-	result := machineStatusResult{Use: decision.Use, Reason: decision.Reason, Setting: setting, LastLocal: machineproc.ReadLastLocal(), LastMemory: machineproc.ReadLastMemory()}
+	result := machineStatusResult{Use: decision.Use, Reason: decision.Reason, Setting: setting, LastLocal: machineproc.ReadLastLocal(), LastMemory: machineproc.ReadLastMemory(), LastSettle: machineproc.ReadLastSettle()}
 	if r, err := machineproc.Query("status"); err == nil && r.OK {
 		result.Running, result.Machine = true, r.Status
 	}
@@ -79,6 +83,9 @@ func machineStatus(output string) error {
 	}
 	if m := result.LastMemory; m != nil {
 		writeLastMemory(os.Stdout, m)
+	}
+	if m := result.LastSettle; m != nil {
+		writeLastSettle(os.Stdout, m)
 	}
 	if !result.Running {
 		iox.Fprintln(os.Stdout, "  Supervisor: not running")
@@ -163,4 +170,14 @@ func heldSteps(m *machineproc.MemoryDecision) string {
 		}
 	}
 	return strings.Join(held, ", ")
+}
+
+// writeLastSettle writes what `machine status` says of a worker's last
+// settling run: whether it is held, or why not.
+func writeLastSettle(w io.Writer, m *machineproc.MemoryDecision) {
+	held := m.Kept
+	if m.Reason != "" && m.Kept != "kept" {
+		held += "; " + m.Reason
+	}
+	iox.Fprintf(w, "  Last settling run, %s: %s (%s)\n", m.Time, held, m.Root)
 }

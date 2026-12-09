@@ -508,6 +508,9 @@ type Request struct {
 	// UNEXPORTED for the same reason preparation is: the engine arms it, and
 	// nothing an adapter can set replaces it.
 	hold *heldRun
+	// settling says the run is a machine worker's settling run (HeldSettling):
+	// Run sets it before anything else.
+	settling bool
 	// Stdout receives the notices the ENGINE itself prints on the human stdout
 	// stream: "No impacted projects found", "No projects matched", "No jobs
 	// matched", the --plan table, the auto-selection line, and a blocked
@@ -668,6 +671,13 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	toolchain.ForgetProbeAnswers()
 	req.versions, req.versionsErr = nil, nil
 	req.storeRoot = &store.RunStoreRoot{}
+	// A machine worker's settling run records no session, reports nothing,
+	// asks no remote cache, publishes no run marker and runs no hook, and its
+	// scheduler executes no task (HeldSettling, scheduler.Settling).
+	heldRuns.Lock()
+	settling, isSettling := heldRuns.memory.(HeldSettling)
+	heldRuns.Unlock()
+	req.settling = isSettling && req.WorkspaceRoot != "" && settling.Settling(req.WorkspaceRoot)
 	if req.ErrorOut == nil {
 		req.ErrorOut = os.Stderr
 	}
@@ -725,7 +735,12 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 		// A machine worker checks a sampled answer once the run that used it
 		// returned; one that differed discarded the record then, and the
 		// next run, which starts from the empty record, says so.
-		if reason := fileindex.TakeDeferredDiscard(fileindex.RecordPath(req.WorkspaceRoot)); reason != "" {
+		// A settling run leaves that notice to the next run the user makes.
+		reason := ""
+		if !req.settling {
+			reason = fileindex.TakeDeferredDiscard(fileindex.RecordPath(req.WorkspaceRoot))
+		}
+		if reason != "" {
 			req.workspaceWarnings.Keep(workspace.Warning{
 				Code:    "cache.input_record_discarded",
 				Message: reason + "; the input record was discarded once the previous run returned, and every input digest is collected",
@@ -813,6 +828,14 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	}
 	req.HostedReporters.Start(ctx, req)
 
+	if req.settling && hooksConfigured(req.Hooks, req.Commands) {
+		// A settling run runs no hook: one configured since the run it
+		// settles refuses it, and the worker records why.
+		if refused, ok := settling.(interface{ Refused(root, reason string) }); ok {
+			refused.Refused(req.WorkspaceRoot, "the settling run would run a hook")
+		}
+		return SessionResult{ExitCode: ExitError}, nil
+	}
 	if err := runBeforeHooks(ctx, req, verbose); err != nil {
 		return SessionResult{ExitCode: ExitError}, err
 	}

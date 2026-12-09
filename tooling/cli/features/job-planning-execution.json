@@ -1833,6 +1833,7 @@
           "kind": "acceptance",
           "checks": [
             "a-run-through-it-gives-the-same-keys-and-results",
+            "a-settled-run-gives-the-same-keys-and-results",
             "a-run-whose-worker-ends-runs-in-its-own-process",
             "it-is-off-where-a-run-must-be-its-own"
           ]
