@@ -3,8 +3,10 @@ package configcli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -140,6 +142,53 @@ func stubAuthoredGit(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() { authoredGitOutput = previous })
+}
+
+// TestPrepareAuthoredConfigLeavesSchemaDefaultsUnauthored pins that a schema
+// default is not an authored value. The runtime applies a stored value, then a
+// code option (confInit), then the schema default. putnami.com stored
+// analytics.datasource = analytics, the schema default, so the stored value
+// replaced the site's analytics({ datasource: 'marketing' }).
+func TestPrepareAuthoredConfigLeavesSchemaDefaultsUnauthored(t *testing.T) {
+	spectest.Proves(t, "config/configuration-contract", "authored-member", "the-cloud-cli-member-passes-validate")
+	root := authoredConfigWorkspace(t)
+	stubAuthoredGit(t)
+	writeJSONFile(t, filepath.Join(root, "schema", "config.json"), map[string]any{
+		"appName": "my-app",
+		"configs": []any{
+			map[string]any{"path": "server", "fields": []any{
+				map[string]any{"name": "port", "type": "int", "required": true},
+				map[string]any{"name": "host", "type": "string", "default": "0.0.0.0"},
+			}},
+			map[string]any{"path": "analytics", "fields": []any{
+				map[string]any{"name": "datasource", "type": "string", "default": "analytics"},
+				map[string]any{"name": "flushBatch", "type": "int", "required": true, "default": "200"},
+			}},
+		},
+	})
+	if err := os.WriteFile(filepath.Join(root, "conf", "env.prod.yaml"), []byte("server:\n  port: 8080\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := PrepareAuthoredConfig(map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod"}, nil, root, clicore.IO{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (authoredmember.Publisher{}).Validate(t.Context(), prepared.Member); err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		AuthoredLayers []authoredmember.AuthoredLayer `json:"authoredLayers"`
+	}
+	if err := json.Unmarshal(prepared.Member.Bytes, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if len(wire.AuthoredLayers) != 1 {
+		t.Fatalf("authored layers = %+v, want one", wire.AuthoredLayers)
+	}
+	want := map[string]any{"server.port": float64(8080)}
+	if got := wire.AuthoredLayers[0].Values; !reflect.DeepEqual(got, want) {
+		t.Fatalf("authored values = %v, want %v: a schema default is not an authored value", got, want)
+	}
 }
 
 func TestPrepareAuthoredConfigFollowsTheProjectNamespaceDeclaration(t *testing.T) {

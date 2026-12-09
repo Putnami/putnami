@@ -702,6 +702,37 @@ func TestPublishConfig_StrictDryRunAllowsOptionalEmptyBlockAndPasses(t *testing.
 	}
 }
 
+// TestPublishConfig_StrictDryRunAllowsABlockOfDefaults pins that a block whose
+// fields all have a schema default is not an unpublished block: publish stores
+// none of the defaults, and the runtime applies them.
+func TestPublishConfig_StrictDryRunAllowsABlockOfDefaults(t *testing.T) {
+	home := t.TempDir()
+	workspaceRoot := t.TempDir()
+	writeTestAuth(t, home)
+	writeLinkFile(t, workspaceRoot)
+	writePublishApp(t, workspaceRoot, "my-app", publishAppLayout{
+		schemaBlocks: []map[string]any{
+			{"path": "server", "fields": []map[string]any{{"name": "host", "type": "string"}}},
+			{"path": "analytics", "fields": []map[string]any{{"name": "datasource", "type": "string", "default": "analytics"}}},
+		},
+		envProdVisible: "server:\n  host: localhost\n",
+	})
+
+	fake := newPublishFake(t)
+	ioctx, stdout, _ := commonIO(t, home, &http.Client{Transport: fake})
+	ioctx.Env["PUTNAMI_WORKSPACE_ROOT"] = workspaceRoot
+
+	if err := runPublishConfig(ioctx, []string{"--dry-run", "--strict", "--json"}); err != nil {
+		t.Fatalf("strict must pass: the analytics block resolves to its defaults: %v", err)
+	}
+	var plan map[string]any
+	decodeJSON(t, strings.Join(*stdout, "\n"), &plan)
+	configs, _ := plan["configs"].([]any)
+	if len(configs) != 1 || configs[0].(map[string]any)["path"] != "server" {
+		t.Fatalf("planned configs = %v, want the server block alone", plan["configs"])
+	}
+}
+
 func TestPublishConfig_StrictRequiresDryRun(t *testing.T) {
 	home := t.TempDir()
 	workspaceRoot := t.TempDir()
@@ -829,6 +860,10 @@ func TestPublishConfig_DryRunReportsValidationDiagnostics(t *testing.T) {
 	}
 }
 
+// TestPublishConfig_DefaultsAndSensitiveFields pins that publish writes only
+// the committed non-sensitive values. A schema default is not written: the
+// runtime applies it after a code option (confInit), which a written default
+// would override.
 func TestPublishConfig_DefaultsAndSensitiveFields(t *testing.T) {
 	home := t.TempDir()
 	workspaceRoot := t.TempDir()
@@ -842,7 +877,7 @@ func TestPublishConfig_DefaultsAndSensitiveFields(t *testing.T) {
 				{"name": "cookieSecret", "type": "string", "sensitive": true},
 			}},
 		},
-		envYAML: "session:\n  cookieSecret: should-not-be-config\n  extraSecret: should-also-not-be-config\n",
+		envYAML: "session:\n  store: redis\n  cookieSecret: should-not-be-config\n  extraSecret: should-also-not-be-config\n",
 	})
 
 	fake := newPublishFake(t)
@@ -862,11 +897,11 @@ func TestPublishConfig_DefaultsAndSensitiveFields(t *testing.T) {
 	if _, ok := values["extraSecret"]; ok {
 		t.Fatalf("unknown field was written as config: %v", values)
 	}
-	if values["store"] != "cookie" {
-		t.Errorf("session.store = %v, want cookie", values["store"])
+	if values["store"] != "redis" {
+		t.Errorf("session.store = %v, want the committed redis", values["store"])
 	}
-	if values["ttl"] != float64(604800) && values["ttl"] != int64(604800) {
-		t.Errorf("session.ttl = %#v, want numeric 604800", values["ttl"])
+	if _, ok := values["ttl"]; ok {
+		t.Fatalf("schema default was written as config: %v", values)
 	}
 }
 

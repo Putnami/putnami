@@ -267,7 +267,7 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 		// checks a plain --dry-run intentionally skips. It is a pure
 		// read: it never scaffolds or writes.
 		if clicore.Truthy(clicore.Param(params, "strict")) {
-			if err := strictDryRunError(ctx, schemaBlocks, merged, writes); err != nil {
+			if err := strictDryRunError(ctx, schemaBlocks, merged); err != nil {
 				return err
 			}
 		}
@@ -795,13 +795,10 @@ func ensurePublishValuesReady(ctx *publishCtx, blocks []schemaBlock, merged map[
 //   - a required non-secret value has no committed value.
 //
 // It returns nil when the plan is publish-ready. Optional blocks with no values
-// are not failures. Callers still surface validation diagnostics separately.
-func strictDryRunError(ctx *publishCtx, blocks []schemaBlock, merged map[string]any, writes []blockWrite) error {
+// are not failures, and neither is a block whose fields resolve to their schema
+// defaults. Callers still surface validation diagnostics separately.
+func strictDryRunError(ctx *publishCtx, blocks []schemaBlock, merged map[string]any) error {
 	placeholders, missing := publishReadinessProblems(blocks, merged)
-	written := make(map[string]bool, len(writes))
-	for _, w := range writes {
-		written[w.Path] = true
-	}
 	var problems []string
 	for _, p := range placeholders {
 		problems = append(problems, fmt.Sprintf("%s still holds the %s marker", p, publishConfigPlaceholder))
@@ -810,7 +807,7 @@ func strictDryRunError(ctx *publishCtx, blocks []schemaBlock, merged map[string]
 		problems = append(problems, fmt.Sprintf("required non-secret value %s has no committed value", m))
 	}
 	for _, block := range blocks {
-		if block.Optional || written[block.Path] {
+		if block.Optional || len(resolvedValuesForSchema(block.Fields, extractBlockValues(merged, block.Path))) > 0 {
 			continue
 		}
 		// A block whose emptiness is already explained field-level (a missing
@@ -1055,7 +1052,22 @@ func planBlockWrites(blocks []schemaBlock, merged map[string]any) ([]blockWrite,
 	return writes, warnings
 }
 
+// publishValuesForSchema projects the committed values onto the schema fields:
+// the values publish stores. A field the committed files leave out stays out,
+// also when the schema gives it a default. The runtime applies a stored value
+// before a code option (confInit), so a stored default overrides that option.
 func publishValuesForSchema(fields []schemaField, values map[string]any) map[string]any {
+	return projectValuesForSchema(fields, values, false)
+}
+
+// resolvedValuesForSchema is publishValuesForSchema with each schema default
+// filled in where no value is set. Drift compares both sides through it, so a
+// default never reads as drift.
+func resolvedValuesForSchema(fields []schemaField, values map[string]any) map[string]any {
+	return projectValuesForSchema(fields, values, true)
+}
+
+func projectValuesForSchema(fields []schemaField, values map[string]any, withDefaults bool) map[string]any {
 	out := map[string]any{}
 	for _, field := range fields {
 		if field.Sensitive {
@@ -1066,30 +1078,30 @@ func publishValuesForSchema(fields []schemaField, values map[string]any) map[str
 			switch {
 			case len(field.Fields) > 0:
 				if nested, ok := value.(map[string]any); ok {
-					out[field.Name] = publishValuesForSchema(field.Fields, nested)
+					out[field.Name] = projectValuesForSchema(field.Fields, nested, withDefaults)
 					continue
 				}
 			case len(field.Items) > 0:
 				if list, ok := value.([]any); ok {
-					out[field.Name] = publishListValuesForSchema(field.Items, list)
+					out[field.Name] = projectListValuesForSchema(field.Items, list, withDefaults)
 					continue
 				}
 			}
 			out[field.Name] = value
 			continue
 		}
-		if field.Default != nil {
+		if withDefaults && field.Default != nil {
 			out[field.Name] = publishDefaultValue(field)
 		}
 	}
 	return out
 }
 
-func publishListValuesForSchema(fields []schemaField, values []any) []any {
+func projectListValuesForSchema(fields []schemaField, values []any, withDefaults bool) []any {
 	out := make([]any, len(values))
 	for i, item := range values {
 		if nested, ok := item.(map[string]any); ok {
-			out[i] = publishValuesForSchema(fields, nested)
+			out[i] = projectValuesForSchema(fields, nested, withDefaults)
 			continue
 		}
 		out[i] = item

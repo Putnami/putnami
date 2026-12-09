@@ -422,21 +422,24 @@ func appendAuthoredSchemaField(path string, field schemaField, value any, fields
 	if err != nil {
 		return fmt.Errorf("Config field %s: %w", path, err)
 	}
+	// Neither runtime needs a value for a field with a default: both apply the
+	// default, after a code option (confInit). Publish stores no default, so
+	// such a field is not required in the member.
+	required := field.Required && field.Default == nil
 	if field.Sensitive {
 		// Every secret is a reference, so a prepared boot binding delivers it
 		// when it is set. The schema field says whether the boot needs its
 		// value: Config refuses to prepare a member whose required reference
 		// is not set, and skips an optional one that is not set. Neither
-		// runtime needs a value for a field with a default: both apply the
-		// default. Neither needs a block the schema marks optional.
-		needed := field.Required && !optionalBlock && field.Default == nil
+		// runtime needs a block the schema marks optional.
+		needed := required && !optionalBlock
 		*fields = append(*fields, authoredmember.SchemaField{Path: path, Type: kind, Required: needed, Sensitive: true})
 		*references = append(*references, authoredmember.SecretReference{Path: path, Reference: "config-secret://" + strings.ReplaceAll(path, ".", "/")})
 		return nil
 	}
 	if len(field.Fields) != 0 {
 		if inArray {
-			*fields = append(*fields, authoredmember.SchemaField{Path: path, Type: kind, Required: field.Required})
+			*fields = append(*fields, authoredmember.SchemaField{Path: path, Type: kind, Required: required})
 		}
 		nested, _ := value.(map[string]any)
 		for _, child := range field.Fields {
@@ -459,7 +462,7 @@ func appendAuthoredSchemaField(path string, field schemaField, value any, fields
 			return nil
 		})
 	}
-	*fields = append(*fields, authoredmember.SchemaField{Path: path, Type: kind, Required: field.Required})
+	*fields = append(*fields, authoredmember.SchemaField{Path: path, Type: kind, Required: required})
 	if len(field.Items) != 0 {
 		for _, child := range field.Items {
 			if err := appendAuthoredSchemaField(path+"."+child.Name, child, nil, fields, references, true, optionalBlock); err != nil {

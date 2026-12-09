@@ -100,9 +100,9 @@ const (
 )
 
 // configRunDrift backs `putnami cloud config drift <project>`: a bidirectional
-// git<->config-plane drift check. It projects the committed
-// conf/env*.yaml through the SAME schema projection publish uses (planBlockWrites
-// / publishValuesForSchema), resolves the published plane, and diffs the two per
+// git<->config-plane drift check. It projects the committed conf/env*.yaml
+// through the publish projection with the schema defaults filled in
+// (resolvedValuesForSchema), resolves the published plane, and diffs the two per
 // schema-declared, non-secret leaf — in BOTH directions. It exits 0 (quiet) when
 // they agree and non-zero with a per-block, per-direction report when they drift.
 func configRunDrift(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error { //nolint:unparam // command handler signature
@@ -211,12 +211,12 @@ func inspectConfigDrift(params map[string]any, workspaceRoot string, env map[str
 }
 
 // configProjectionFingerprint hashes only schema-declared, non-secret leaves,
-// using the same projection as publish/drift. It is stable across YAML
+// using the same projection as drift. It is stable across YAML
 // formatting and map order and contains no secret plaintext.
 func configProjectionFingerprint(blocks []schemaBlock, tree map[string]any) string {
 	projected := map[string]any{}
 	for _, block := range blocks {
-		driftFlatten(block.Path, publishValuesForSchema(block.Fields, extractBlockValues(tree, block.Path)), projected)
+		driftFlatten(block.Path, resolvedValuesForSchema(block.Fields, extractBlockValues(tree, block.Path)), projected)
 	}
 	body, err := json.Marshal(projected)
 	if err != nil {
@@ -356,9 +356,9 @@ func driftSchemaBlocks(params map[string]any, ctx *secretsCtx, workspaceRoot str
 
 // computeConfigDrift diffs the committed values tree against the published plane
 // per schema block, in both directions, over schema-declared non-secret leaves.
-// Both sides go through the identical publishValuesForSchema projection publish
-// uses, so the comparison is apples-to-apples (secrets/unknown keys stripped,
-// declared defaults filled on both sides so a default never reads as drift).
+// Both sides go through the identical resolvedValuesForSchema projection, so
+// the comparison is apples-to-apples (secrets/unknown keys stripped, declared
+// defaults filled on both sides so a default never reads as drift).
 // It returns the reportable drift entries AND the divergences an active managed
 // layer legitimately owns, so the caller can print the suppressed set instead of
 // dropping it silently.
@@ -368,8 +368,8 @@ func computeConfigDrift(blocks []schemaBlock, committed, published map[string]an
 	for _, block := range blocks {
 		committedLeaves := map[string]any{}
 		publishedLeaves := map[string]any{}
-		driftFlatten(block.Path, publishValuesForSchema(block.Fields, extractBlockValues(committed, block.Path)), committedLeaves)
-		driftFlatten(block.Path, publishValuesForSchema(block.Fields, extractBlockValues(published, block.Path)), publishedLeaves)
+		driftFlatten(block.Path, resolvedValuesForSchema(block.Fields, extractBlockValues(committed, block.Path)), committedLeaves)
+		driftFlatten(block.Path, resolvedValuesForSchema(block.Fields, extractBlockValues(published, block.Path)), publishedLeaves)
 
 		keys := unionKeys(committedLeaves, publishedLeaves)
 		for _, key := range keys {
@@ -424,8 +424,8 @@ func configDriftFingerprints(blocks []schemaBlock, committed, published map[stri
 	for _, block := range blocks {
 		committedBlock := map[string]any{}
 		publishedBlock := map[string]any{}
-		driftFlatten(block.Path, publishValuesForSchema(block.Fields, extractBlockValues(committed, block.Path)), committedBlock)
-		driftFlatten(block.Path, publishValuesForSchema(block.Fields, extractBlockValues(published, block.Path)), publishedBlock)
+		driftFlatten(block.Path, resolvedValuesForSchema(block.Fields, extractBlockValues(committed, block.Path)), committedBlock)
+		driftFlatten(block.Path, resolvedValuesForSchema(block.Fields, extractBlockValues(published, block.Path)), publishedBlock)
 
 		for _, key := range unionKeys(committedBlock, publishedBlock) {
 			committedValue, committedOK := committedBlock[key]
