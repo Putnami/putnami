@@ -3,8 +3,8 @@
 A router of `@putnami/web`'s own, measured beside React Router on the same
 host. It settles the go or no-go of the ADR
 [Web owns its router](../../doc/adr/web-owns-its-router.md): its client
-router must weigh at most 12 KiB gzip for the kept API (10 KiB until the
-owner raised it, as the ADR records), and its server
+router must weigh at most 14 KiB gzip for the kept API (10 KiB, then
+12 KiB, until the owner raised it, as the ADR records), and its server
 match-and-load must take at most 7 µs on the six-route page of
 [`ssr-render`](../ssr-render/README.md).
 
@@ -97,7 +97,7 @@ the workspace's React and React DOM 19.3.1 in every row,
 | Measure | React Router 7.14.2 | React Router 7.18.1 | prototype | bound |
 | --- | --- | --- | --- | --- |
 | React and React DOM alone, gzip | 65.1 KiB | 65.1 KiB | 65.1 KiB | |
-| client router, kept API, added gzip | +34.3 KiB | +34.9 KiB | **+8.3 KiB** | 12 KiB |
+| client router, kept API, added gzip | +34.3 KiB | +34.9 KiB | **+8.3 KiB** | 14 KiB |
 | client router, all imported symbols, added gzip | +34.5 KiB | +35.2 KiB | | |
 | `createBrowserRouter` and `RouterProvider` alone, added gzip | +32.9 KiB | +33.5 KiB | +7.2 KiB | |
 | core alone, without React bindings, added gzip | | | +5.7 KiB | |

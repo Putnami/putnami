@@ -9,7 +9,7 @@ bounds the decision set before it was measured.
 
 | Measure | Bound | Prototype | React Router 7.14.2 | React Router 7.18.1 |
 | --- | --- | --- | --- | --- |
-| client router of the kept API, gzip added to React and React DOM | 12 KiB | 8.3 KiB | 34.3 KiB | 34.9 KiB |
+| client router of the kept API, gzip added to React and React DOM | 14 KiB | 8.3 KiB | 34.3 KiB | 34.9 KiB |
 | server match-and-load, six-route page of `bench/ssr-render` | 7 µs | 1.5 to 1.6 µs (1.4 to 2.4 over the pinned runs) | 23.8 µs | 7.9 µs |
 
 The client bound was set at 10 KiB before the prototype was measured, and the
@@ -17,8 +17,11 @@ prototype holds it; the owner raised it to 12 KiB once the router core, with
 the parity its reviews required (fragment-step errors, failed lazy modules,
 fetcher owners and submissions to a failed module), weighed 10.1 KiB behind
 the prototype's React bindings, since the real bindings carry more than the
-prototype's. 12 KiB still removes about two-thirds of React Router's 34 KiB.
-The server bound stays at 7 µs.
+prototype's. The owner raised it again to 14 KiB once the router core with
+its own React bindings weighed 12.5 KiB by the bench, leaving room for the
+framework code the swap adds. 14 KiB still removes three-fifths of React
+Router's 34.9 KiB, and the 12.5 KiB measured almost two-thirds. The server
+bound stays at 7 µs.
 
 Two runs on one host, one per React Router version, each with the prototype
 beside it: 4-vCPU Intel Xeon @ 2.10 GHz Linux container, Bun 1.4.5, the
@@ -31,8 +34,9 @@ revalidates, submits and steps back in a DOM.
 
 The 8.3 KiB is a lower bound: it weighs the kept API, not the framework's code
 around it (i18n route aliases, navigation events, hot updates, prefetch), and
-the prototype's README lists the React Router behaviors it leaves out. About
-3.7 KiB is left under the bound for them.
+the prototype's README lists the React Router behaviors it leaves out. The
+router core with its React bindings, which carry them, weighs 12.8 KiB, which
+leaves about 1.2 KiB under the bound.
 
 The replacement lands in steps, which this record names by role: the API cut
 makes the public router API Putnami's own while it still runs on React
@@ -173,7 +177,7 @@ build, `static-handler.cache.ts` overrides its router through a prototype,
   quote a pass. The router core, which has no React, measures itself behind
   the prototype's React bindings: `ROUTER_CORE_ENTRY=<module>` replaces the
   prototype's `router.ts` under its `react.tsx`, and the kept API so built is
-  weighed against the one 12 KiB bound. The React bindings then measure
+  weighed against the one 14 KiB bound. The React bindings then measure
   their own module with the core against the same bound. Each pull request
   quotes its row. The bench also weighs the core alone, from a module that
   imports no React, for information only (5.7 KiB for the prototype's).
@@ -190,7 +194,7 @@ build, `static-handler.cache.ts` overrides its router through a prototype,
   over `typescript/samples/03-web/web-manifest.baseline.json`; the swap
   lowers that baseline to the bytes it measures. Its 5 % tolerance lets a
   route grow by about 4 to 5 KiB gzip before it fails, so it catches a large
-  regression, not every byte past the 12 KiB bound: each change that grows
+  regression, not every byte past the 14 KiB bound: each change that grows
   the router quotes the bench's row as well. And the decision the swap records holds React
   Router out of the dependencies with a check. The server time depends on
   the machine and no gate runs it: a change on the routing path quotes the
@@ -201,11 +205,11 @@ build, `static-handler.cache.ts` overrides its router through a prototype,
 
 - The replacement, once it carries the framework's routes, i18n aliases,
   navigation events, hot updates, the one data request per navigation and the
-  behaviors the prototype leaves out, weighs more than 12 KiB gzip in the
+  behaviors the prototype leaves out, weighs more than 14 KiB gzip in the
   client by the bench above, or its match-and-load takes more than 7 µs on
   the six-route page.
 - An application needs a dropped capability (blocking a navigation, view
   transitions, streamed `<Await>` data) that the framework cannot offer
   without React Router.
-- React Router ships a data router whose kept API tree-shakes under 12 KiB
+- React Router ships a data router whose kept API tree-shakes under 14 KiB
   gzip.

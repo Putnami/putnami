@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef } from 'react';
-import { matchRoutes, parsePath, UNSAFE_DataRouterContext, useHref, useResolvedPath } from 'react-router';
+import { matchRoutes, UNSAFE_DataRouterContext, useHref, useResolvedPath } from 'react-router';
 import type { FetcherWithComponents, To } from '../../shared/router.types';
-import { escapeCssAttrValue } from '../document/tag.utils';
+import { prefetchLoaderData } from './prefetch-loader-data';
 import { useFetcher } from './use-fetcher.hook';
 
 export type PrefetchBehavior = 'intent' | 'render' | 'none';
@@ -41,19 +41,7 @@ export function usePrefetch(
     // Also prefetch the JSON loader endpoint so data is cached
     if (!jsonPrefetched.current) {
       jsonPrefetched.current = true;
-      // The URL the client loader fetches on navigation: the mounted basename,
-      // the path with its `.json` suffix, then the query string.
-      const target = parsePath(href);
-      const jsonUrl = `${target.pathname ?? ''}.json${target.search ?? ''}`;
-      const link = document.querySelector(`link[href="${escapeCssAttrValue(jsonUrl)}"]`);
-      if (!link) {
-        const prefetchLink = document.createElement('link');
-        prefetchLink.rel = 'prefetch';
-        prefetchLink.as = 'fetch';
-        prefetchLink.crossOrigin = 'anonymous';
-        prefetchLink.href = jsonUrl;
-        document.head.appendChild(prefetchLink);
-      }
+      prefetchLoaderData(href);
     }
   }, [router, path, href]);
 

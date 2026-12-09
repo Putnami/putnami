@@ -1,4 +1,4 @@
-import { createContext, createElement, Fragment, type ReactNode, useContext, useMemo } from 'react';
+import { createElement, Fragment, type ReactNode, useContext, useMemo } from 'react';
 import {
   formatIcu,
   formatIcuParts,
@@ -9,7 +9,7 @@ import {
   icuArguments,
   parseIcu,
 } from './icu';
-import type { LocaleServing, LocaleSettings } from './locale';
+import { I18nContext, type I18nState, type LocaleMessages } from './context';
 import type { MessageFormatter, TagRenderer } from './message-types';
 
 /** A default message: its ICU text, and optional context for translators. */
@@ -61,26 +61,7 @@ export function definitionText(definition: MessageDefinition): string {
   return typeof definition === 'string' ? definition : definition.text;
 }
 
-/** Translations for one locale, by namespace then key. */
-export type LocaleMessages = Readonly<Record<string, Readonly<Record<string, string>>>>;
-
-/** What a rendered tree knows about its locale. */
-export interface I18nState {
-  readonly settings: LocaleSettings;
-  readonly locale: string;
-  /** The current page's path without its locale prefix. */
-  readonly path: string;
-  /** Where the page is served: at its locale's domain, on the site, or under its prefix elsewhere. */
-  readonly served: LocaleServing;
-  /** Translations of the current locale; empty for the default locale. */
-  readonly messages: LocaleMessages;
-  /** The `i18n.suggestion` namespace's translations, by non-default locale. */
-  readonly suggestions?: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  /** Namespaces read while rendering, collected on the server for the payload. */
-  readonly rendered?: Set<string>;
-}
-
-export const I18nContext = createContext<I18nState | undefined>(undefined);
+export { I18nContext, type I18nState, type LocaleMessages } from './context';
 
 export function I18nProvider({ value, children }: { value: I18nState; children?: ReactNode }) {
   return createElement(I18nContext.Provider, { value }, children);

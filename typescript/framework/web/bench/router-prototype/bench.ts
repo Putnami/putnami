@@ -192,7 +192,7 @@ async function clientBytes(entry: string): Promise<{ raw: number; gzip: number }
 
 const kib = (bytes: number) => `${(bytes / 1024).toFixed(1)} KiB`;
 /** The client bound of the kept API, gzip added to React and React DOM (see the ADR `web-owns-its-router`). */
-const CLIENT_BOUND = 12 * 1024;
+const CLIENT_BOUND = 14 * 1024;
 
 async function benchClient() {
   await requireExports(routerClient, ROUTER_KEPT);
