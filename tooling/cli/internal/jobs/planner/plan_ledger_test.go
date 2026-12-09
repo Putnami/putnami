@@ -29,7 +29,7 @@ const planLedgerWorkspaceGroup = "workspace"
 type planLedger struct {
 	Commands     []string                             `json:"commands"`
 	StepCommands []string                             `json:"stepCommands"`
-	Params       map[string]map[string]any            `json:"params"`
+	Params       map[string]extension.ParamMap        `json:"params"`
 	Steps        map[string]map[string]planLedgerStep `json:"steps"`
 	Plans        map[string][]string                  `json:"plans"`
 }
