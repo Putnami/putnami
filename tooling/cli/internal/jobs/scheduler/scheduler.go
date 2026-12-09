@@ -169,6 +169,15 @@ type SchedulerResult struct {
 	// cache was read from, by job key, when a machine worker runs the plan
 	// (held_answer.go); nil otherwise.
 	served map[string]store.EntryWitness
+	// artifacts are the artifact digests each task served from the local
+	// cache published for its consumers, by job key and port, when a machine
+	// worker runs the plan (held_partial.go); nil otherwise.
+	artifacts map[string]map[string]string
+	// ignored are the directories Git ignored whole when the run read its
+	// tree, and ignoredRead says it read them: a machine worker's record of
+	// a plan with a source-bound task holds them (held_partial.go).
+	ignored     []string
+	ignoredRead bool
 }
 
 // Scheduler executes a DAG of scheduled jobs with parallel goroutines.
@@ -324,10 +333,30 @@ type Scheduler struct {
 	// nothing is recorded, outside a worker.
 	servedEntries   map[string]store.EntryWitness
 	servedEntriesMu sync.Mutex
+	// servedArtifacts are the artifact digests each task published for its
+	// consumers, by job key and port, under servedEntriesMu: what a machine
+	// worker's record of the plan holds with the witnesses. nil outside a
+	// worker.
+	servedArtifacts map[string]map[string]string
 	// answerOnly is the guard of a machine worker's settling run
 	// (answer_only.go): it executes no task and writes nothing in the tree.
 	// It is nil for every other run.
 	answerOnly *answerOnly
+	// changedTree is what a machine worker offers a run on a tree changed
+	// since the run it holds: that run's record of the plan and the paths
+	// changed since (held_partial.go). nil for every other run.
+	changedTree *changedTreeOffer
+	// partial holds, by job key, the held result of each task the change does
+	// not reach, which the run answers without keying it; nil unless
+	// changedTree answered some.
+	partial map[string]partialAnswer
+	// partialHashes is the run's map of published keys, which a task answered
+	// from partial publishes its held key into.
+	partialHashes map[string]string
+	// writtenStamps are the build stamps prepareRun rewrote with a field a
+	// generate asset reads moved, absolute, and movedStamps those with a field
+	// a file pattern of a key reads moved.
+	writtenStamps, movedStamps []string
 
 	// invocations owns the plan's `finalizes` relations: the private
 	// invocation scratch each producer writes into, the non-secret lease that
@@ -559,14 +588,17 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 	// with the witness of each entry its hits read; any other run, and every
 	// plan it cannot answer, runs as it always did.
 	memory := servedHeldRuns()
-	return runOrAnswer(ctx, req, memory, func() *SchedulerResult {
+	return runOrAnswer(ctx, req, memory, func(changed *changedTreeOffer) *SchedulerResult {
 		s := req.scheduler()
 		if memory != nil {
 			s.servedEntries = map[string]store.EntryWitness{}
+			s.servedArtifacts = map[string]map[string]string{}
 			if req.Workspace != nil && settling(memory, req.Workspace.Root) {
 				// A settling run serves only from the local store: it asks no
 				// remote cache, which would restore or execute.
 				s.answerOnly, s.remote = newAnswerOnly(s), nil
+			} else {
+				s.changedTree = changed
 			}
 		}
 		return s.Run(ctx)
@@ -654,8 +686,19 @@ func (s *Scheduler) prepareRun() {
 			return
 		}
 	}
-	spawned := generateVersionFilesAtWithSourceBindings(
-		s.ws, versionedPlan, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
+	var onWrite func(string, bool, bool)
+	if s.changedTree != nil {
+		onWrite = func(path string, treeMoved, assetMoved bool) {
+			if assetMoved {
+				s.writtenStamps = append(s.writtenStamps, path)
+			}
+			if treeMoved {
+				s.movedStamps = append(s.movedStamps, path)
+			}
+		}
+	}
+	spawned := writeVersionFiles(
+		s.ws, versionedPlan, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings, onWrite,
 	)
 	s.cacheStats.RecordLocalBindings(started, time.Now(), spawned)
 }
@@ -811,6 +854,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 
 	start := time.Now()
 	decision := s.beginRun()
+	s.answerUnreached()
 	maxWorkers := decision.Workers
 	s.capacity = newCapacitySampler(decision.CPUCapacity, decision.Workers)
 	s.capacity.start()
@@ -869,6 +913,10 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 	// The queue dispatches historical long poles first so the task that bounds
 	// the makespan starts immediately instead of behind the short tail.
 	pending, released := s.parkReady(state.Ready(), state)
+	// A task the run answers from a machine worker's held result completes in
+	// line, as it becomes ready (queueReady).
+	pending, released = s.splitAnswered(pending, released)
+	s.partialHashes = hashes
 	sortPendingLongestFirst(pending)
 	for _, job := range pending {
 		s.metrics.markReady(job.Key())
@@ -1194,6 +1242,10 @@ func (s *Scheduler) queueReady(
 			ready = append(ready, state.Complete(job.Key())...)
 			continue
 		}
+		if s.completeAnswered(job, results, mu, totalCompleted) {
+			ready = append(ready, state.Complete(job.Key())...)
+			continue
+		}
 		s.metrics.markReady(job.Key())
 		s.pendingBatch(job)
 		pending = append(pending, job)
@@ -1305,6 +1357,7 @@ func (s *Scheduler) finalizeRun(
 	session.Preparation = s.cfg.Preparation.Snapshot()
 	tuning := buildTuningReport(decision, s.planned, results, s.metrics.readyWaits(), s.cpuAlloc.grantsSnapshot())
 	tuning.ResourceReservations = s.resources.grantsSnapshot()
+	ignored, ignoredRead := s.heldIgnored()
 	return &SchedulerResult{
 		Results:  results,
 		Success:  session.Success(),
@@ -1315,7 +1368,9 @@ func (s *Scheduler) finalizeRun(
 		Session:  session,
 		Tasks:    tasks,
 		// Every worker has returned: nothing records a witness any more.
-		served: s.servedEntries,
+		served:    s.servedEntries,
+		artifacts: s.servedArtifacts,
+		ignored:   ignored, ignoredRead: ignoredRead,
 	}
 }
 

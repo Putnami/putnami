@@ -69,9 +69,9 @@ func servedHeldRuns() HeldRuns {
 // runOrAnswer answers req from the record memory offers for it when that
 // record holds the same plan, runs the plan otherwise, and hands memory what
 // the plan leaves to hold. A nil memory, outside a worker, runs the plan.
-func runOrAnswer(ctx context.Context, req RunRequest, memory HeldRuns, run func() *SchedulerResult) *SchedulerResult {
+func runOrAnswer(ctx context.Context, req RunRequest, memory HeldRuns, run func(*changedTreeOffer) *SchedulerResult) *SchedulerResult {
 	if memory == nil || req.Workspace == nil {
-		return run()
+		return run(nil)
 	}
 	root := req.Workspace.Root
 	result, record, refused := answerHeld(ctx, req, memory.Take(root))
@@ -82,7 +82,7 @@ func runOrAnswer(ctx context.Context, req RunRequest, memory HeldRuns, run func(
 	if refused != "" {
 		memory.Refused(root, refused)
 	}
-	result = run()
+	result = run(takeChangedTree(memory, root))
 	memory.Keep(root, holdRecord(req, result), false)
 	return result
 }
@@ -116,6 +116,20 @@ type heldPlan struct {
 	// local cache were read from, and served those tasks' keys, in plan order.
 	entries []store.EntryWitness
 	served  []string
+	// identity is the workspace's identity digest and membership the digest
+	// of its membership, "" unless a job keys on the Git candidate cut; meta
+	// is, per job in plan order, its project's metadata digest and the
+	// version its key embeds. A run on a changed tree answers a task from the
+	// record only while they hold (held_partial.go).
+	identity, membership string
+	meta                 []string
+	// artifacts are the artifact digests each task published for its
+	// consumers, by job key and port.
+	artifacts map[string]map[string]string
+	// ignored are the directories Git ignored whole when the run read its
+	// tree, read only when ignoredRead (Scheduler.heldIgnored).
+	ignored     []string
+	ignoredRead bool
 }
 
 // holdRecord is the record of a plan a later run may be answered with, or nil.
@@ -138,10 +152,22 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		keys:       make([]string, len(req.Plan)),
 		deps:       make([][]string, len(req.Plan)),
 		toolchains: make([]string, len(req.Plan)),
+		meta:       make([]string, len(req.Plan)),
 		result:     *result,
 	}
+	identity, membership, ok := workspaceIdentity(req.Workspace, req.Plan)
+	if !ok {
+		return nil
+	}
+	held.identity, held.membership = identity, membership
+	held.artifacts = make(map[string]map[string]string, len(result.artifacts))
+	for key, ports := range result.artifacts {
+		held.artifacts[key] = maps.Clone(ports)
+	}
 	held.result.Results = make(map[string]*JobResult, len(result.Results))
-	held.result.served = nil
+	held.result.served, held.result.artifacts = nil, nil
+	held.ignored, held.ignoredRead = result.ignored, result.ignoredRead
+	held.result.ignored, held.result.ignoredRead = nil, false
 	for i, job := range req.Plan {
 		if job == nil {
 			return nil
@@ -171,6 +197,11 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		held.result.Results[key] = &copied
 		held.keys[i], held.deps[i] = key, slices.Clone(job.DependsOn)
 		held.toolchains[i] = toolchain.CacheToolchainVersion(job)
+		identity, ok := jobIdentity(req.Workspace, job, req.CommandParams, req.Config.VersionInfo, req.Cache)
+		if !ok {
+			return nil
+		}
+		held.meta[i] = identity
 	}
 	session := *result.Session
 	held.result.Session = &session

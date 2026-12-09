@@ -50,7 +50,7 @@ const installedEntryDigestSchema = "putnami-installed-extension-entry-v1"
 // recording it.
 const implementationRecordLockWait = 2 * time.Second
 
-// extensionImplementationDigest returns CacheKey.ExtensionImplementationDigest
+// ExtensionImplementationDigest returns CacheKey.ExtensionImplementationDigest
 // for the extension that runs job: the identity of the code every task of that
 // extension runs, carried by each of them because a runtime-backed preBuild
 // hook can affect a task whose own command does not reference
@@ -71,7 +71,7 @@ const implementationRecordLockWait = 2 * time.Second
 //     their entries, a build that changes another runtime entry keeps the
 //     task's entries, and a build whose executable, configuration or any other
 //     file differs does not.
-func extensionImplementationDigest(
+func ExtensionImplementationDigest(
 	ws *workspace.Workspace,
 	job *jobmodel.ScheduledJob,
 	cache *store.CacheManager,

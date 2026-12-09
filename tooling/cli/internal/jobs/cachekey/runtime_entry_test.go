@@ -74,7 +74,7 @@ func (r *entryRuntime) job(entry string, compiled bool) *jobmodel.ScheduledJob {
 func (r *entryRuntime) digest(t *testing.T, entry string) string {
 	t.Helper()
 	cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
-	digest, err := extensionImplementationDigest(r.ws, r.job(entry, true), cache)
+	digest, err := ExtensionImplementationDigest(r.ws, r.job(entry, true), cache)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestRuntimeEntry_AHookThatRunsTheRuntimeKeysEveryEntryOnIt(t *testing.T) {
 	job.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{Command: "{extensionRuntime}", Args: []string{"hook"}}}
 	digest := func() string {
 		cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
-		got, err := extensionImplementationDigest(r.ws, job, cache)
+		got, err := ExtensionImplementationDigest(r.ws, job, cache)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,12 +165,12 @@ func TestRuntimeEntry_WithoutCompiledInputsOrSynchronizationTheRuntimeDigestStay
 		"a-digest-replaces-the-version-in-the-key")
 	r := newEntryRuntime(t)
 	cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
-	if digest, err := extensionImplementationDigest(r.ws, r.job("codegen", false), cache); err != nil || digest != "synchronized" {
+	if digest, err := ExtensionImplementationDigest(r.ws, r.job("codegen", false), cache); err != nil || digest != "synchronized" {
 		t.Errorf("without compiled inputs = %q, %v; want the synchronized digest", digest, err)
 	}
 	unsynchronized := r.job("codegen", true)
 	unsynchronized.Extension.RuntimeExecutable = ""
-	if digest, err := extensionImplementationDigest(r.ws, unsynchronized, cache); err != nil || digest != "synchronized" {
+	if digest, err := ExtensionImplementationDigest(r.ws, unsynchronized, cache); err != nil || digest != "synchronized" {
 		t.Errorf("before synchronization = %q, %v; want the synchronized digest", digest, err)
 	}
 }
@@ -184,7 +184,7 @@ func TestRuntimeEntry_AMissingEntryExecutableFailsTheKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
-	if _, err := extensionImplementationDigest(r.ws, r.job("codegen", true), cache); err == nil {
+	if _, err := ExtensionImplementationDigest(r.ws, r.job("codegen", true), cache); err == nil {
 		t.Fatal("a missing codegen executable gave a key")
 	}
 	path, err := RuntimeEntryExecutable(r.job("codegen", true).Extension, "codegen")

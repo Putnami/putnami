@@ -489,7 +489,7 @@
     },
     {
       "id": "the-machine-process-accelerates-and-never-decides",
-      "text": "A machine process run gives the plan, keys, outcomes and exit code of one in its own process, which reruns it if its worker ends. A job command its worker could not hold is rerun idle, executing and writing nothing, then held. It is off in CI, in a job's CLI, and where its variable or setting turns it off; its variable never turns it on in CI."
+      "text": "A machine process run gives the plan, keys, outcomes and exit code of one in its own process, rerunning it if its worker ends. A job command its worker could not hold is rerun idle, executing and writing nothing, then held; a changed tree keys only what its change reaches. Its variable or setting turns it off; CI and a job's CLI keep it off despite the variable."
     },
     {
       "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",

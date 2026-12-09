@@ -1132,10 +1132,10 @@ func DeclaresRuntimeInput(job *jobmodel.ScheduledJob, name string) bool {
 		job.JobDef.TaskCachePolicy.Key != nil && slices.Contains(job.JobDef.TaskCachePolicy.Key.Runtime, name)
 }
 
-// treeFactInputs are the runtime inputs that name a keyed tree fact, beside
+// TreeFactInputs are the runtime inputs that name a keyed tree fact, beside
 // releaseBaseline, which releaseBaselineIdentity keys. changeHistory and
 // releaseBaselineFiles add nothing to a key.
-var treeFactInputs = []string{
+var TreeFactInputs = []string{
 	extproto.RuntimeInputCandidateFiles,
 	extproto.RuntimeInputIgnoredDirectories,
 	extproto.RuntimeInputRepository,
@@ -1229,7 +1229,7 @@ func (t *TreeFacts) TrackedUnder(directory string) ([]string, error) {
 func treeFactIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, facts *TreeFacts) ([]string, error) {
 	var identity []string
 	directory := TreeDirectory(job)
-	for _, name := range treeFactInputs {
+	for _, name := range TreeFactInputs {
 		if !DeclaresRuntimeInput(job, name) {
 			continue
 		}

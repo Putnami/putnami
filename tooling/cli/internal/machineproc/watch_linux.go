@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,9 +23,6 @@ import (
 const watchMask = unix.IN_CREATE | unix.IN_DELETE | unix.IN_MOVED_FROM | unix.IN_MOVED_TO |
 	unix.IN_MODIFY | unix.IN_ATTRIB | unix.IN_CLOSE_WRITE | unix.IN_DELETE_SELF | unix.IN_MOVE_SELF |
 	unix.IN_ONLYDIR | unix.IN_DONT_FOLLOW | unix.IN_EXCL_UNLINK
-
-// skippedDirs are the directories the default walk never enters: no input is selected below them, so they are not watched.
-var skippedDirs = map[string]bool{"node_modules": true, ".git": true, ".putnami": true, "out": true, "dist": true, "vendor": true}
 
 // cookieDir is where a sync point writes its cookie: watched, not walked.
 const cookieDir = ".putnami"
@@ -51,6 +49,7 @@ type Watcher struct {
 	wds       map[string]int       // directory → watch descriptor
 	trees     map[string]*journal  // worktree root → journal
 	unwatched map[string][]string  // worktree root → directories it could not watch
+	skipped   map[string][]string  // worktree root → directories the walk skipped (skippedDirs)
 	cookies   map[string]chan bool // cookie path → its waiter
 	budget    int
 	disabled  bool
@@ -74,7 +73,7 @@ func NewWatcher(budget int) (*Watcher, error) {
 	}
 	w := &Watcher{
 		file: os.NewFile(uintptr(fd), "inotify"), fd: fd, dirs: map[int]watchedDir{}, wds: map[string]int{},
-		trees: map[string]*journal{}, unwatched: map[string][]string{}, cookies: map[string]chan bool{},
+		trees: map[string]*journal{}, unwatched: map[string][]string{}, skipped: map[string][]string{}, cookies: map[string]chan bool{},
 		budget: budget, done: make(chan struct{}),
 	}
 	go w.read()
@@ -131,6 +130,8 @@ func (w *Watcher) watchTree(root, dir string) {
 		if path != root && skippedDirs[d.Name()] {
 			if filepath.Dir(path) == root && d.Name() == cookieDir {
 				w.add(root, path)
+			} else {
+				w.skip(root, path)
 			}
 			return filepath.SkipDir
 		}
@@ -139,6 +140,29 @@ func (w *Watcher) watchTree(root, dir string) {
 		}
 		return nil
 	})
+}
+
+// skip records dir, a directory of the worktree at root the walk does not
+// enter: no journal names a write below it.
+func (w *Watcher) skip(root, dir string) {
+	if dir == filepath.Join(root, cookieDir) {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !slices.Contains(w.skipped[root], dir) {
+		w.skipped[root] = append(w.skipped[root], dir)
+	}
+}
+
+// Skipped are the directories of the worktree at root the watcher does not
+// enter (skippedDirs), but its cookie directory: no journal names a write
+// below them, so a reader that weighs the journal's paths takes each of them
+// as changed anywhere.
+func (w *Watcher) Skipped(root string) []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.skipped[filepath.Clean(root)])
 }
 
 // add watches dir, or records it unwatched when the budget or the kernel
@@ -388,6 +412,9 @@ func (w *Watcher) event(wd int, mask uint32, name string) {
 		w.forgetTree(dir.root, path)
 		j.record(path, true)
 		return
+	}
+	if mask&unix.IN_ISDIR != 0 && mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 && skippedDirs[name] {
+		w.skip(dir.root, path)
 	}
 	if mask&unix.IN_ISDIR != 0 && mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 && !skippedDirs[name] {
 		// A new directory: what was written in it before its watch was added

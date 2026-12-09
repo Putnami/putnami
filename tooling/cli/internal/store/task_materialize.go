@@ -1056,9 +1056,9 @@ func destinationFileStats(path string, file cache.FileEntry, stamp bool, changes
 func destinationFileDigest(path, src string, file cache.FileEntry, stamp bool) bool {
 	if stamp {
 		held := indexedDigest(path, versionStampRestampedVariant, func() []byte {
-			return versionStampDigest(path, VersionStampRestampedFields)
+			return VersionStampDigest(path, VersionStampRestampedFields)
 		})
-		return held != nil && bytes.Equal(held, versionStampDigest(src, VersionStampRestampedFields))
+		return held != nil && bytes.Equal(held, VersionStampDigest(src, VersionStampRestampedFields))
 	}
 	digest := indexedDigest(path, rawContentVariant, func() []byte {
 		return rawContentDigest(path, nil)

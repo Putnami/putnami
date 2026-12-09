@@ -227,6 +227,14 @@ type HeldSettling interface {
 	Settleable(root string, ok bool)
 }
 
+// HeldReading is the optional half of HeldRuns a worker that reports what a
+// run read implements: FileReads hands it what the engine run's file index
+// answered from its record and what it read, which `putnami machine status`
+// shows and the machine process's tests hold.
+type HeldReading interface {
+	FileReads(root string, digests, reads int)
+}
+
 // reportSettleable tells memory whether the engine run of req had a held
 // run's shape, with no hook configured. A workspace lifecycle run, the
 // first-use install a job command runs before its own engine run, tells

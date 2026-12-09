@@ -130,6 +130,9 @@ func writeLastMemory(w io.Writer, m *machineproc.MemoryDecision) {
 		answer += " (held: " + held + ")"
 	}
 	iox.Fprintf(w, "  Last worker run answerable from memory: %s; %s (%s)\n", answer, m.Kept, m.Root)
+	if m.ChangedTree {
+		iox.Fprintf(w, "  On a changed tree: %d tasks answered from memory, %d keyed\n", m.TasksAnswered, m.TasksKeyed)
+	}
 	if m.Sampled > 0 {
 		iox.Fprintf(w, "  Sampled input digests checked after it returned: %d, in %d ms\n", m.Sampled, m.SampledMillis)
 	}

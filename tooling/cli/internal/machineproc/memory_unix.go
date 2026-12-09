@@ -145,6 +145,22 @@ type runMemory struct {
 	// jobCommand says App.Run ran the request as a job command, and nothing
 	// else (MarkJobCommand).
 	jobCommand bool
+	// changedOffered are the held run's records, and changed the paths of the
+	// worktree that changed since it, outside .putnami, sorted, absolute: what
+	// the run's plans are offered on a changed tree (TakeChanged). Both are
+	// nil unless the decision found the tree changed and nothing else moved.
+	changedOffered []any
+	changed        []string
+	// unentered are the directories of the worktree the watcher does not
+	// enter (Watcher.Skipped), which a changed tree weighs as changed
+	// anywhere.
+	unentered []string
+	// answeredTasks and keyedTasks count the tasks the run's plans answered
+	// from a record on a changed tree and those they keyed (Partial).
+	answeredTasks, keyedTasks int
+	// digests and reads are what the run's file index answered and read
+	// (FileReads).
+	digests, reads int
 }
 
 // reuseCount is how many engine runs of a run took a step from the held run,
@@ -167,6 +183,59 @@ type memoryCheck struct {
 	seq     uint64
 	witness map[string]string
 	started time.Time
+}
+
+// TakeChanged returns, for the plan Take was last called for, the record the
+// held run's plan at the same position left, the paths of the worktree that
+// changed since the held run and the directories its watcher does not enter, for a run the decision found on a changed
+// tree with nothing else moved (scheduler.ChangedTree); nil once a plan of the
+// run was computed, and once anything changed after the decision, which
+// withdraws everything the held run offers the run (recheck). The scheduler
+// decides which tasks those paths reach.
+func (RunMemory) TakeChanged(root string) (any, []string, []string) {
+	memory.Lock()
+	r := &memory.run
+	i := r.taken - 1
+	if !r.armed || !sameRoot(r.root, root) || r.check == nil || r.computed > 0 ||
+		i < 0 || i >= len(r.changedOffered) || len(r.changed) == 0 {
+		memory.Unlock()
+		return nil, nil, nil
+	}
+	offered, changed, skipped, check, w := r.changedOffered[i], slices.Clone(r.changed), slices.Clone(r.unentered), r.check, memory.watcher
+	memory.Unlock()
+	if !recheck(root, w, check) {
+		return nil, nil, nil
+	}
+	return offered, changed, skipped
+}
+
+// Partial records how many tasks a plan of the run on a changed tree answered
+// from the held record and how many it keyed, or why it answered none.
+func (RunMemory) Partial(root string, answered, keyed int, reason string) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) {
+		return
+	}
+	r.answeredTasks += answered
+	r.keyedTasks += keyed
+	if reason != "" && r.refused == "" {
+		r.refused = "the changed tree was computed whole: " + reason
+	}
+}
+
+// FileReads records what an engine run's file index answered from its record
+// and what it read, for the decision `putnami machine status` shows.
+func (RunMemory) FileReads(root string, digests, reads int) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) {
+		return
+	}
+	r.digests += digests
+	r.reads += reads
 }
 
 // RunMemory is the worker's memory as the engine and the scheduler read it
@@ -410,6 +479,64 @@ func heldMoved(held *heldRun) string {
 	return ""
 }
 
+// heldMovedUnwatched is heldMoved for the files the worktree's journal does
+// not see: those outside the worktree, and those below a directory its
+// watcher skips.
+func heldMovedUnwatched(held *heldRun, root string) string {
+	if moved := movedUnwatched(held.dispatch, root); moved != "" {
+		return moved
+	}
+	for _, run := range held.runs {
+		if moved := movedUnwatched(run.record, root); moved != "" {
+			return moved
+		}
+	}
+	return ""
+}
+
+// movedUnwatched is movedRecord for the files of record the worktree's
+// journal at root does not see.
+func movedUnwatched(record any, root string) string {
+	w, ok := record.(witnessed)
+	if !ok {
+		return ""
+	}
+	held := w.Witnesses()
+	paths := make([]string, 0, len(held))
+	for path := range held {
+		if !watchedPath(path, root) {
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		if statWitness(path) != held[path] {
+			return path
+		}
+	}
+	return ""
+}
+
+// watchedPath says whether the worktree's journal at root sees a write of
+// path: path lies in the worktree, and no directory between them is one the
+// watcher skips.
+func watchedPath(path, root string) bool {
+	path, root = filepath.Clean(path), filepath.Clean(root)
+	if !within(path, root) {
+		return false
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		if skippedDirs[part] {
+			return false
+		}
+	}
+	return true
+}
+
 // movedSince checks again, at a sync point, what the decision witnessed, and
 // names what moved since it was taken: a write in the worktree, or a witness
 // outside it; "" when nothing did.
@@ -503,7 +630,7 @@ func withdraw(root, reason string) {
 	if !r.armed || !sameRoot(r.root, root) {
 		return
 	}
-	r.check, r.offered, r.offeredRuns, r.offeredDispatch = nil, nil, nil, nil
+	r.check, r.offered, r.offeredRuns, r.offeredDispatch, r.changedOffered = nil, nil, nil, nil, nil
 	if r.refused == "" {
 		r.refused = reason
 	}
@@ -583,6 +710,7 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	held := memory.held[root]
 	withdrawn := memory.withdrawn
 	memory.Unlock()
+	var changedTree []string
 	switch {
 	case first:
 		decision.Reason = "the worktree was not watched before this request"
@@ -593,12 +721,22 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	case held.request != check.request:
 		decision.Reason = "the request differs from the held one"
 	default:
-		if changed := worktreeChanges(w.Since(root, held.seq), root); changed != "" {
+		journal := w.Since(root, held.seq)
+		outside, discovery := movedWitness(held.witness, check.witness), heldMoved(held)
+		if changed := worktreeChanges(journal, root); changed != "" {
 			decision.Reason = "the worktree changed: " + changed
-		} else if moved := movedWitness(held.witness, check.witness); moved != "" {
-			decision.Reason = "a witness outside the worktree moved: " + moved
-		} else if moved := heldMoved(held); moved != "" {
-			decision.Reason = "a file the held run's discovery read moved: " + moved
+			// Only the worktree moved, and the journal names every path that
+			// did: the run's plans weigh them against the held run's records.
+			// A watched directory of the worktree the held run's discovery
+			// probed moves with any entry written in it, which the journal
+			// names.
+			if outside == "" && heldMovedUnwatched(held, root) == "" && held.plans != nil {
+				changedTree = changedPaths(journal, root)
+			}
+		} else if outside != "" {
+			decision.Reason = "a witness outside the worktree moved: " + outside
+		} else if discovery != "" {
+			decision.Reason = "a file the held run's discovery read moved: " + discovery
 		} else {
 			decision.Answerable = true
 		}
@@ -609,6 +747,13 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	run := runMemory{armed: true, root: root, settling: settling}
 	if decision.Answerable {
 		run.offered, run.offeredRuns, run.check, run.offeredDispatch = held.plans, held.runs, check, held.dispatch
+	}
+	// A settling run keys every task: what it holds is what a run of the
+	// request computes on the tree as it stands.
+	if len(changedTree) > 0 && !settling {
+		run.changedOffered, run.changed, run.check = held.plans, changedTree, check
+		run.unentered = w.Skipped(root)
+		decision.ChangedTree = true
 	}
 	memory.Lock()
 	memory.run = run
@@ -634,6 +779,8 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 		decision.Reason = run.refused
 	}
 	decision.Sampled, decision.SampledMillis = run.sampled, run.sampledTime.Milliseconds()
+	decision.TasksAnswered, decision.TasksKeyed = run.answeredTasks, run.keyedTasks
+	decision.DigestsAnswered, decision.FilesRead = run.digests, run.reads
 	switch {
 	case run.withdrawn != "":
 		// A sampled answer of the run differed once the run returned: no
@@ -694,7 +841,9 @@ func settles(check *memoryCheck, decision MemoryDecision, code int, run runMemor
 		request, recorded := memory.unsettled[check.root]
 		unsettled := recorded && request == check.request
 		memory.Unlock()
-		return decision.Kept != "kept" && !unsettled
+		// A run kept on a changed tree loaded and planned: settling it holds
+		// that too.
+		return (decision.Kept != "kept" || decision.ChangedTree) && !unsettled
 	}
 	return decision.Kept == "kept" && !decision.PlanSkipped
 }
@@ -778,6 +927,26 @@ func worktreeChanges(j Journal, root string) string {
 		}
 	}
 	return ""
+}
+
+// changedPaths are the paths the journal names outside the worktree's
+// .putnami directory, sorted, or nil when a subtree outside it broke: its
+// events may have been lost, so the journal does not name every path that
+// changed.
+func changedPaths(j Journal, root string) []string {
+	state := filepath.Join(root, ".putnami")
+	for _, b := range j.Broken {
+		if !within(b, state) {
+			return nil
+		}
+	}
+	var changed []string
+	for _, c := range j.Changed {
+		if !within(c, state) {
+			changed = append(changed, c)
+		}
+	}
+	return changed
 }
 
 // outsideWitness takes what a run reads that the worktree's journal does not

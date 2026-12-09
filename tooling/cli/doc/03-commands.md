@@ -1528,6 +1528,31 @@ request that arrives stops it at once. A command whose CLI or command hooks
 would run, and a command other than a job command, is never settled.
 `PUTNAMI_MACHINE_SETTLE=off` in a command's environment keeps it from being
 settled.
+A run of the request the worker holds on a tree changed since then loads and
+plans as usual, and answers from the held run each task the change does not
+reach: the worker only names the paths of the worktree that changed and the
+directories its watcher does not enter (such as `node_modules`, `dist` and
+`vendor`), and the run decides from its plan which tasks they reach. A task
+is computed when a changed path or a build stamp the run rewrote can change a
+file its key reads, which files it reads or a fact of the tree its key folds;
+when a changed path touches an output it declares; when its key may read
+under a directory the watcher does not enter, which the store's walk of a
+recursive pattern skips below its starting directory; when its extension's identity or implementation
+moved; when a dependency its key folds is computed; when a computed task
+ordered before it may write a file its key reads; and, for a source-bound
+task, when a computed task may write in its project before its lookup, or a
+directory the watcher does not enter lies in its project, unless Git ignored
+it whole both when the held run read the tree and now. A
+computed task is keyed, looked up, restored or executed as in any run, and the others
+keep their held keys, results and artifact digests. The run answers no task
+from the held run when the plan differs, when anything the worker witnesses
+outside the worktree moved, such as a commit, when a changed path is one no
+key reads or a Putnami configuration, `.gitignore` or `.gitattributes` file,
+when the journal lost events, when more than 256 paths changed, or when a
+remote cache negotiates the plan, which keys every task. A task that keys on
+Git candidates may read any path of the repository, so any change reaches it.
+`putnami machine status` shows how many tasks the last such run answered and
+how many it keyed. On macOS, which has no watcher, every run computes.
 
 ```mermaid
 sequenceDiagram
@@ -1542,6 +1567,10 @@ sequenceDiagram
   Note over W: holds the settling run
   C->>W: same request, unchanged tree
   W-->>C: answered from memory
+  C->>W: same request, one source file changed
+  Note over W: the journal names the changed path
+  W->>S: keys and lookups of the tasks the change reaches
+  W-->>C: the others answered from memory
 ```
 `putnami machine status` shows why the last command ran in its own process,
 and whether the last run a worker served was answered from memory, and

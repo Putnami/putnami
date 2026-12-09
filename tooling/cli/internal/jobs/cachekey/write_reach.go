@@ -91,7 +91,7 @@ type expansionResult struct {
 // exclusion that names a selector, or a pattern that is not in clean slash
 // form is bounded by its region alone.
 func (s *selectionScanner) Select(dir string, patterns []string, expander store.InputExpander) fileSelection {
-	selection := fileSelection{dir: dir, region: store.FileInputRegion(dir, patterns), patterns: patterns, expander: expander, scanner: s}
+	selection := fileSelection{dir: dir, region: s.patternRegion(dir, patterns), patterns: patterns, expander: expander, scanner: s}
 	if len(patterns) == 0 {
 		return selection
 	}
@@ -381,4 +381,66 @@ func (s *selectionScanner) expand(dir, selector string, expander store.InputExpa
 	}
 	s.expansions[key] = result
 	return result
+}
+
+// readsUnder reports whether the selection may read a file at or under dir, a
+// directory the worktree's watcher does not enter, whose region is region.
+// It holds unless the store's collection provably skips dir: an empty
+// pattern set walks its directory and skips below it only dot-names and
+// store.DefaultCollectionSkips (collectDefaultFiles); a recursive pattern
+// walks from its static prefix and skips dir below it (collectPatternFiles),
+// so it reads under dir only when that prefix, joined to the selection's
+// directory, lies at or under dir; any other pattern, joined and cleaned as
+// the store globs it, reads under dir when its leading segments can match
+// dir's. A selection of named paths, one bounded by its region alone, one
+// with input selectors, and one whose region meets dir only through a link
+// may read anywhere in its region.
+func (s fileSelection) readsUnder(dir string, region store.InputRegion) bool {
+	if !s.region.Overlaps(region) {
+		return false
+	}
+	if s.dir == "" || !s.bounded && len(s.patterns) > 0 || len(s.selectors) > 0 || !s.region.OverlapsAsSpelled(region) {
+		return true
+	}
+	if len(s.patterns) == 0 {
+		rel, err := filepath.Rel(s.dir, dir)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return true
+		}
+		for _, segment := range strings.Split(filepath.ToSlash(rel), "/") {
+			if strings.HasPrefix(segment, ".") || slices.Contains(store.DefaultCollectionSkips, segment) {
+				return false
+			}
+		}
+		return true
+	}
+	dirSegments := strings.Split(filepath.ToSlash(filepath.Clean(dir)), "/")
+	for _, include := range s.includes {
+		before, _, recursive := strings.Cut(include, "**")
+		if recursive && !strings.ContainsAny(before, "*?[{") {
+			if pathWithin(filepath.Join(s.dir, filepath.FromSlash(before)), dir) {
+				return true
+			}
+			continue
+		}
+		joined := filepath.Join(s.dir, filepath.FromSlash(include))
+		if recursive {
+			joined = filepath.Join(s.dir, filepath.FromSlash(before))
+		}
+		segments := strings.Split(filepath.ToSlash(joined), "/")
+		if len(segments) < len(dirSegments) || (!recursive && len(segments) == len(dirSegments)) {
+			continue
+		}
+		matches := true
+		for i, segment := range dirSegments {
+			if ok, err := path.Match(segments[i], segment); err != nil || !ok {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			return true
+		}
+	}
+	return false
 }

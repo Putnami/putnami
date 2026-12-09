@@ -33,3 +33,22 @@ func TestMachineStatusSaysWhyTheWorkerWithdrewWhatItHeld(t *testing.T) {
 		t.Errorf("a run with no sampled answer to check says\n%s", out.String())
 	}
 }
+
+// `putnami machine status` says how many tasks the last worker run on a
+// changed tree answered from memory and how many it keyed.
+func TestMachineStatusSaysWhatAChangedTreeRunAnswered(t *testing.T) {
+	t.Parallel()
+	var out strings.Builder
+	writeLastMemory(&out, &machineproc.MemoryDecision{
+		Root: "/w", Reason: "the worktree changed: /w/p/src.txt", Kept: "kept",
+		ChangedTree: true, TasksAnswered: 3, TasksKeyed: 3,
+	})
+	if want := "On a changed tree: 3 tasks answered from memory, 3 keyed"; !strings.Contains(out.String(), want) {
+		t.Errorf("status says\n%s\nwant %q", out.String(), want)
+	}
+	out.Reset()
+	writeLastMemory(&out, &machineproc.MemoryDecision{Root: "/w", Answerable: true, Answered: true, Kept: "kept"})
+	if strings.Contains(out.String(), "changed tree") {
+		t.Errorf("a run on an unchanged tree says\n%s", out.String())
+	}
+}

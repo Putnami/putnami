@@ -146,6 +146,17 @@ type MemoryDecision struct {
 	// it served last, run again answer-only once it returned, so that the
 	// worker holds it.
 	Settle bool `json:"settle,omitempty"`
+	// ChangedTree says the worktree changed since the held run, and nothing
+	// else the decision witnesses moved: the run's plans weighed the changed
+	// paths against the held records. TasksAnswered counts the tasks they
+	// answered from a record, and TasksKeyed those they keyed.
+	ChangedTree   bool `json:"changedTree,omitempty"`
+	TasksAnswered int  `json:"tasksAnswered,omitempty"`
+	TasksKeyed    int  `json:"tasksKeyed,omitempty"`
+	// DigestsAnswered counts the input digests the run's file index answered
+	// from its record, and FilesRead the files it read.
+	DigestsAnswered int `json:"digestsAnswered,omitempty"`
+	FilesRead       int `json:"filesRead,omitempty"`
 }
 
 // Reply answers a request.

@@ -753,6 +753,14 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 			restoreRecord()
 			restoreConfigReader()
 			restoreIndex()
+			// A worker that reports what a run read is told what the file
+			// index answered and read (HeldReading).
+			heldRuns.Lock()
+			reading, _ := heldRuns.memory.(HeldReading)
+			heldRuns.Unlock()
+			if reading != nil && req.WorkspaceRoot != "" {
+				reading.FileReads(req.WorkspaceRoot, int(index.Hits()), int(index.Reads()))
+			}
 			if req.Global.Debug {
 				iox.Fprintf(os.Stderr, "[debug] file index: %d digests answered, %d files read\n", index.Hits(), index.Reads())
 				iox.Fprintf(os.Stderr, "[debug] input record: %d values answered, %d computed\n", record.Answered(), record.Computed())

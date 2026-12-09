@@ -71,7 +71,22 @@ func (s *Scheduler) publishArtifactDigests(job *ScheduledJob, result *JobResult,
 		mu.Lock()
 		hashes[cachekey.ArtifactDigestKey(job.Key(), port)] = digest
 		mu.Unlock()
+		s.witnessArtifact(job, port, digest)
 	}
+}
+
+// witnessArtifact records the digest job published for port, for the record a
+// machine worker holds of the plan; outside a worker it records nothing.
+func (s *Scheduler) witnessArtifact(job *ScheduledJob, port, digest string) {
+	if s.servedArtifacts == nil {
+		return
+	}
+	s.servedEntriesMu.Lock()
+	defer s.servedEntriesMu.Unlock()
+	if s.servedArtifacts[job.Key()] == nil {
+		s.servedArtifacts[job.Key()] = map[string]string{}
+	}
+	s.servedArtifacts[job.Key()][port] = digest
 }
 
 // artifactDigest is the digest of the declared output id the task's output

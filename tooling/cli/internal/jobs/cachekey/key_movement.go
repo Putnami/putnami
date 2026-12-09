@@ -3,6 +3,7 @@ package cachekey
 import (
 	"path/filepath"
 	"sort"
+	"strings"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -84,6 +85,77 @@ func (k KeyInputs) ReadsAny(job *jobmodel.ScheduledJob, paths []string) bool {
 		writes.outputs = append(writes.outputs, plannedWrite{Path: path}.withRegion())
 	}
 	return reachedBy(widenedFor(k.reads(job, &scanner), []plannedWrites{writes}), writes)
+}
+
+// ChangeReach weighs paths changed before a run against the keys of its plan,
+// as ReadsAny does for each, with one scanner for every job it weighs, and
+// directories no journal names a write below.
+type ChangeReach struct {
+	inputs    KeyInputs
+	scanner   selectionScanner
+	writes    []plannedWrites
+	unentered []string
+	// regions are those of unentered, computed once.
+	regions []store.InputRegion
+}
+
+// NewChangeReach weighs paths, absolute, against the keys inputs reads. A
+// path whose trees entry is set may have changed anywhere at or under it.
+// Each of unentered is a directory the store's walk does not enter below a
+// search root, which may have changed anywhere (fileSelection.readsUnder).
+func NewChangeReach(inputs KeyInputs, paths []string, trees []bool, unentered []string) *ChangeReach {
+	c := &ChangeReach{inputs: inputs, writes: make([]plannedWrites, len(paths)), unentered: unentered}
+	for _, dir := range unentered {
+		c.regions = append(c.regions, store.PathsRegion([]string{dir}))
+	}
+	for i, path := range paths {
+		tree := i < len(trees) && trees[i]
+		c.writes[i].outputs = []plannedWrite{plannedWrite{Path: path, Tree: tree}.withRegion()}
+	}
+	return c
+}
+
+// Reached returns the indexes of the paths whose write can change a file
+// job's key reads, or which files it reads, in order, then len(paths) plus
+// the index of each unentered directory it may read under; nil when none.
+func (c *ChangeReach) Reached(job *jobmodel.ScheduledJob) []int {
+	if c.inputs.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
+		return nil
+	}
+	reads := c.inputs.reads(job, &c.scanner)
+	var reached []int
+	for i, writes := range c.writes {
+		overlaps := false
+		for _, read := range reads {
+			if read.Region().Overlaps(writes.outputs[0].Region()) {
+				overlaps = true
+				break
+			}
+		}
+		if overlaps && reachedBy(widenedFor(reads, []plannedWrites{writes}), writes) {
+			reached = append(reached, i)
+		}
+	}
+	for i, dir := range c.unentered {
+		for _, read := range reads {
+			if read.readsUnder(dir, c.regions[i]) {
+				reached = append(reached, len(c.writes)+i)
+				break
+			}
+		}
+	}
+	return reached
+}
+
+// WrittenBy reports whether writer, a planned job, may write a file reader's
+// key reads, or change which files it reads, as PlanKeyMovement decides it.
+func (c *ChangeReach) WrittenBy(writer, reader *jobmodel.ScheduledJob) bool {
+	if c.inputs.Workspace == nil || writer == nil || reader == nil || writer == reader ||
+		writer.JobDef == nil || writer.Project == nil || reader.JobDef == nil || reader.Project == nil {
+		return false
+	}
+	writes := c.inputs.writes(writer, &c.scanner)
+	return reachedBy(widenedFor(c.inputs.reads(reader, &c.scanner), []plannedWrites{writes}), writes)
 }
 
 // reachedBy reports whether writes can change a file one of reads selects.
@@ -329,4 +401,25 @@ func JobsByKey(planned []*jobmodel.ScheduledJob) map[string]*jobmodel.ScheduledJ
 		}
 	}
 	return byKey
+}
+
+// OutputsReachedBy reports whether a write, a creation or a removal of any of
+// paths, absolute, can change a durable output job declares: a path at, under
+// or above one, resolved as declaredOutputWrites resolves them before the job
+// runs.
+func OutputsReachedBy(roots WorkspaceRoots, job *jobmodel.ScheduledJob, paths []string) bool {
+	for _, output := range declaredOutputWrites(roots, job, &jobmodel.JobResult{}) {
+		for _, path := range paths {
+			if pathWithin(path, output.Path) || pathWithin(output.Path, path) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pathWithin reports whether path is dir or lies below it.
+func pathWithin(path, dir string) bool {
+	path, dir = filepath.Clean(path), filepath.Clean(dir)
+	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
 }

@@ -32,6 +32,9 @@ func (*Watcher) Watch(string) error { return errNoWatcher }
 // Since breaks the whole worktree: every path is taken by stat.
 func (*Watcher) Since(root string, _ uint64) Journal { return Journal{Broken: []string{root}} }
 
+// Skipped is nothing: there is no walk.
+func (*Watcher) Skipped(string) []string { return nil }
+
 // Sync refuses.
 func (*Watcher) Sync(string, time.Duration) error { return errNoWatcher }
 

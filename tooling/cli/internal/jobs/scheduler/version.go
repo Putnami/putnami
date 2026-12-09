@@ -371,6 +371,22 @@ func generateVersionFilesAtWithSourceBindings(
 	preserveMatching bool,
 	sourceBindings *capabilitySourceBindingMemo,
 ) int {
+	return writeVersionFiles(ws, planned, versions, buildTime, preserveMatching, sourceBindings, nil)
+}
+
+// writeVersionFiles is generateVersionFilesAtWithSourceBindings that calls
+// onWrite, when set, with the path of each stamp it writes, whether a field a
+// file pattern of a key reads moved, and whether one a generate asset reads
+// moved.
+func writeVersionFiles(
+	ws *workspace.Workspace,
+	planned []*ScheduledJob,
+	versions cachekey.RunVersions,
+	buildTime string,
+	preserveMatching bool,
+	sourceBindings *capabilitySourceBindingMemo,
+	onWrite func(path string, treeMoved, assetMoved bool),
+) int {
 	seen := make(map[string]bool)
 	if sourceBindings == nil {
 		sourceBindings = newCapabilitySourceBindingMemo()
@@ -400,7 +416,20 @@ func generateVersionFilesAtWithSourceBindings(
 
 		// Best-effort write: errors are non-fatal since jobs can still
 		// proceed without version metadata.
+		var tree, asset []byte
+		if onWrite != nil {
+			tree = store.VersionStampDigest(versionPath, store.VersionStampNonTreeFields)
+			asset = store.VersionStampDigest(versionPath, store.VersionStampInvocationFields)
+		}
 		writeVersionStamp(versionPath, info) //nolint:errcheck // best-effort by contract
+		if onWrite != nil {
+			// A stamp moved for a reader when the digest that reader's key
+			// takes of it moved: a file pattern drops its non-tree fields, a
+			// generate asset only its invocation fields.
+			onWrite(versionPath,
+				tree == nil || !bytes.Equal(tree, store.VersionStampDigest(versionPath, store.VersionStampNonTreeFields)),
+				asset == nil || !bytes.Equal(asset, store.VersionStampDigest(versionPath, store.VersionStampInvocationFields)))
+		}
 	}
 	return spawnedProcesses
 }

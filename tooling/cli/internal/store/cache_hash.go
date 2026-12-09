@@ -343,6 +343,10 @@ func statSelectorFiles(dir string, expander InputExpander, selector string) ([]f
 	return files, expansion.Basis, nil
 }
 
+// DefaultCollectionSkips are the directory names an empty pattern set's walk
+// skips below its directory, besides every dot-name (collectDefaultFiles).
+var DefaultCollectionSkips = []string{"node_modules", "out"}
+
 func collectDefaultFiles(dir string) ([]fileEntry, error) {
 	var files []fileEntry
 	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
@@ -351,7 +355,7 @@ func collectDefaultFiles(dir string) ([]fileEntry, error) {
 		}
 		name := info.Name()
 		// The skip applies below the project root, as in globDoubleStar.
-		if path != dir && (strings.HasPrefix(name, ".") || name == "node_modules" || name == ".putnami" || name == "out") {
+		if path != dir && (strings.HasPrefix(name, ".") || slices.Contains(DefaultCollectionSkips, name)) {
 			if info.IsDir() {
 				return filepath.SkipDir
 			}
@@ -1599,7 +1603,7 @@ func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir st
 func fileContentDigest(path string, buf []byte, scope ProjectConfigScope) []byte {
 	if isVersionStamp(path) {
 		return indexedDigest(path, versionStampTreeVariant, func() []byte {
-			return versionStampDigest(path, VersionStampNonTreeFields)
+			return VersionStampDigest(path, VersionStampNonTreeFields)
 		})
 	}
 	if isProjectConfig(path) {
@@ -1685,6 +1689,11 @@ const versionStampFieldBuildTime = "buildTime"
 // invocations over one commit. Both stamp digests leave them out.
 var versionStampInvocationFields = []string{versionStampFieldBuildTime}
 
+// VersionStampInvocationFields are the stamp fields a generate asset's digest
+// leaves out (VersionStampDigest): those that change between two invocations
+// over one commit.
+var VersionStampInvocationFields = slices.Clone(versionStampInvocationFields)
+
 // VersionStampNonTreeFields are every top-level stamp field a file-pattern input
 // leaves out of its digest, because none of them describes the tree:
 //   - buildTime names the invocation that first stamped the identity.
@@ -1726,7 +1735,7 @@ func isVersionStamp(p string) bool {
 	return filepath.Base(filepath.Clean(dir)) == ".gen"
 }
 
-// versionStampDigest hashes the .gen/version.json stamp at path without its
+// VersionStampDigest hashes the .gen/version.json stamp at path without its
 // top-level fields named in dropped. Two stamps that differ only in those fields
 // contribute the same digest.
 //
@@ -1741,7 +1750,7 @@ func isVersionStamp(p string) bool {
 // A generate asset drops versionStampInvocationFields only (hashFileBytes). The
 // asset copies the stamp into the task's output, so its key keeps the commit and
 // publication fields that copy carries.
-func versionStampDigest(path string, dropped []string) []byte {
+func VersionStampDigest(path string, dropped []string) []byte {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil
@@ -1988,7 +1997,7 @@ func hashFileBytes(h hash.Hash, p string) {
 	// asset copies it into the task's output, so it contributes everything but
 	// the fields that change between invocations over one commit.
 	if isVersionStamp(p) {
-		digest := versionStampDigest(p, versionStampInvocationFields)
+		digest := VersionStampDigest(p, versionStampInvocationFields)
 		if digest == nil {
 			h.Write([]byte(unreadableSentinel))
 			return

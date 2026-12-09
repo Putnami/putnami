@@ -955,14 +955,9 @@ func ComputeJobCacheHashWith(
 	// Generation output is derived from declared content, and the seeded
 	// .gen/version.json is re-materialized at the current identity after every hit
 	// (task_capture.go).
-	var embeddedVersion string
-	if len(versions) > 0 && KeyEmbedsVersion(job, ParamHasVersionVar(cacheParams)) {
-		if projVersion := VersionInfoForProject(versions, job.Project); projVersion != nil {
-			embeddedVersion = projVersion.Full
-		}
-	}
+	embeddedVersion := embeddedVersionOf(job, cacheParams, versions)
 
-	extensionImplementationDigest, err := extensionImplementationDigest(ws, job, cache)
+	extensionImplementationDigest, err := ExtensionImplementationDigest(ws, job, cache)
 	if err != nil {
 		return "", fmt.Errorf("hash extension implementation: %w", err)
 	}
@@ -1037,6 +1032,33 @@ func KeysOnCandidateCut(job *jobmodel.ScheduledJob) bool {
 	return slices.ContainsFunc(key.Files, isGitPattern) ||
 		slices.ContainsFunc(key.WorkspaceFiles, isGitPattern) ||
 		slices.ContainsFunc(key.ClosureFiles, isGitPattern)
+}
+
+// embeddedVersionOf is the version job's key embeds under cacheParams, its
+// resolved cache parameters, or "" for a job whose output embeds none.
+func embeddedVersionOf(job *jobmodel.ScheduledJob, cacheParams extension.ParamMap, versions RunVersions) string {
+	if len(versions) == 0 || !KeyEmbedsVersion(job, ParamHasVersionVar(cacheParams)) {
+		return ""
+	}
+	if projVersion := VersionInfoForProject(versions, job.Project); projVersion != nil {
+		return projVersion.Full
+	}
+	return ""
+}
+
+// EmbeddedVersion is the version job's execution key embeds, or "" for a job
+// whose output embeds none: what ComputeJobCacheHash folds of versions.
+func EmbeddedVersion(ws *workspace.Workspace, job *jobmodel.ScheduledJob, commandParams extension.ParamMap, versions RunVersions) string {
+	if job == nil || job.Project == nil || job.JobDef == nil {
+		return ""
+	}
+	return embeddedVersionOf(job, TaskCacheParamsWith(ws, job, commandParams, false), versions)
+}
+
+// WorkspaceMembershipDigest is the digest of the workspace membership the key
+// of a task that keys on the Git candidate cut folds (KeysOnCandidateCut).
+func WorkspaceMembershipDigest(ws *workspace.Workspace) (string, error) {
+	return workspaceMembershipDigest(ws)
 }
 
 // workspaceMembershipDigest hashes the membership a job context carries

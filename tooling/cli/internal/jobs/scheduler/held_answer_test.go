@@ -419,7 +419,7 @@ func TestRunOrAnswerRunsUnlessTheWorkerOffersTheSamePlan(t *testing.T) {
 	planned := heldTestPlan()
 	req := heldTestRequest(t, root, planned, &mockRenderer{}, nil)
 	ran := 0
-	run := func() *SchedulerResult {
+	run := func(*changedTreeOffer) *SchedulerResult {
 		ran++
 		return servedResult(t, root, planned)
 	}
@@ -447,7 +447,7 @@ func TestRunOrAnswerRunsUnlessTheWorkerOffersTheSamePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	moved := &fakeHeldRuns{offer: memory.record}
-	runOrAnswer(context.Background(), heldTestRequest(t, root, heldTestPlan(), &mockRenderer{}, nil), moved, func() *SchedulerResult {
+	runOrAnswer(context.Background(), heldTestRequest(t, root, heldTestPlan(), &mockRenderer{}, nil), moved, func(*changedTreeOffer) *SchedulerResult {
 		ran++
 		return &SchedulerResult{}
 	})

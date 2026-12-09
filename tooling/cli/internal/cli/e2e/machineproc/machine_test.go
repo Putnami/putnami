@@ -1185,3 +1185,92 @@ func TestASettlingRunThatWouldExecuteHoldsNothingAndWritesNothing(t *testing.T) 
 		t.Errorf("tasks differ\nthrough the worker:\n%s\nin its own process:\n%s", got, want)
 	}
 }
+
+// TestAChangedTreeIsAnsweredFromMemoryForTheTasksTheChangeDoesNotReach
+// serves, once the worker holds a settled run, a run after one leaf project's
+// source changed: the worker names the changed path, and the run keys only
+// the three tasks of that project, which read it, and answers the six others
+// from the held run, reading through the file index only what those three
+// keys read. It gives the tasks, keys and exit code a run in its own process
+// gives on the same tree. A commit made with the next edit moves Git's state,
+// which the worktree's journal does not see: the held run's witnesses catch
+// it, and that run is computed whole, with the same keys again.
+func TestAChangedTreeIsAnsweredFromMemoryForTheTasksTheChangeDoesNotReach(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-changed-tree-run-gives-the-same-keys-and-results")
+	if runtime.GOOS != "linux" {
+		t.Skip("a run is answered from memory only where the platform has a watcher")
+	}
+	clitest.RequireShell(t)
+	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
+	// Each task keys on its project's files: a Git candidate pattern, which
+	// may name a path outside its directory, would make every change reach
+	// every task.
+	root := clitest.CountsFixture(t, 3, false)
+	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
+	clitest.RunGit(t, root, "add", "-A")
+	clitest.RunGit(t, root, "commit", "-m", "ignore the run's state")
+	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"lint,test,build", "--all"}
+	startSupervisor(t)
+	t.Setenv(machineproc.SettleEnv, "on")
+	served := func(step string) ([]string, *machineproc.MemoryDecision) {
+		t.Helper()
+		t.Setenv(machineproc.Env, "on")
+		code, out := clitest.RunGateArgs(t, root, args...)
+		d := awaitMemoryDecision(t, step)
+		if code != 0 {
+			t.Fatalf("%s: exit %d through the worker\n%s", step, code, out)
+		}
+		return latestTasks(t, root), d
+	}
+	// sameAsItsOwnProcess compares the tasks a served run gave with those a
+	// run in its own process gives on the same tree.
+	sameAsItsOwnProcess := func(step string, tasks []string) {
+		t.Helper()
+		t.Setenv(machineproc.Env, "off")
+		if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
+			t.Fatalf("%s: exit %d in its own process\n%s", step, code, out)
+		}
+		own := latestTasks(t, root)
+		if got, want := strings.Join(normalize(tasks), "\n"), strings.Join(normalize(own), "\n"); got != want || len(own) != 9 {
+			t.Errorf("%s: tasks or keys differ, or are not the 9 asked\nthrough the worker:\n%s\nin its own process:\n%s", step, got, want)
+		}
+	}
+
+	_, cold := served("the cold run")
+	if cold.TasksKeyed != 0 || cold.DigestsAnswered+cold.FilesRead == 0 {
+		t.Fatalf("the cold run: %+v, want every task keyed outside a changed-tree answer", cold)
+	}
+	if d := awaitSettled(t, "after the cold run"); !d.Answered || d.Kept != "kept" {
+		t.Fatalf("after the cold run: the settling run %+v, want it answered and kept", d)
+	}
+
+	leaf := filepath.Join(root, "apps", "p001", "src.txt")
+	clitest.WriteFile(t, leaf, "p001 edited\n")
+	tasks, d := served("after a leaf change")
+	if !d.ChangedTree || d.TasksAnswered != 6 || d.TasksKeyed != 3 || !strings.Contains(d.Reason, leaf) {
+		t.Fatalf("after a leaf change: %+v, want the change weighed, 3 tasks keyed and 6 answered", d)
+	}
+	// The three keys read the leaf project's files alone: fewer than the cold
+	// run, which keyed every task, read or answered.
+	if d.DigestsAnswered+d.FilesRead >= cold.DigestsAnswered+cold.FilesRead {
+		t.Errorf("after a leaf change the file index answered %d digests and read %d files; the cold run %d and %d",
+			d.DigestsAnswered, d.FilesRead, cold.DigestsAnswered, cold.FilesRead)
+	}
+	sameAsItsOwnProcess("after a leaf change", tasks)
+
+	// A missed event: the commit moves Git's state outside the worktree.
+	if d := awaitSettled(t, "after the leaf change"); d.Kept != "kept" {
+		t.Fatalf("after the leaf change: the settling run %+v, want it kept", d)
+	}
+	clitest.WriteFile(t, leaf, "p001 edited again\n")
+	clitest.RunGit(t, root, "commit", "-am", "edit p001")
+	tasks, d = served("after a commit")
+	if d.ChangedTree || d.TasksAnswered != 0 || !strings.Contains(d.Reason, "the worktree changed") {
+		t.Fatalf("after a commit: %+v, want the tree computed whole", d)
+	}
+	sameAsItsOwnProcess("after a commit", tasks)
+}

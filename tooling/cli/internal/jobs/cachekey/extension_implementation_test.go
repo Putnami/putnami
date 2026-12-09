@@ -227,7 +227,7 @@ func TestInstalledExtensionWithoutATreeKeepsItsVersionIdentity(t *testing.T) {
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	ws := makeExecutorTestWorkspace(t)
 	missing := filepath.Join(t.TempDir(), "missing")
-	digest, err := extensionImplementationDigest(ws, installedExtensionJob(missing, canaryVersion), nil)
+	digest, err := ExtensionImplementationDigest(ws, installedExtensionJob(missing, canaryVersion), nil)
 	if err != nil || digest != "" {
 		t.Fatalf("digest of a missing tree = %q, %v; want \"\", nil", digest, err)
 	}
@@ -250,11 +250,11 @@ func TestLocalExtensionImplementationDigestIsTheRuntimeDigest(t *testing.T) {
 		Prepare:    &extension.RuntimePrepare{Command: "{extensionRoot}/bin/prepare"},
 	}
 	job.Extension.RuntimeDigest = "synchronized"
-	if digest, err := extensionImplementationDigest(ws, job, nil); err != nil || digest != "synchronized" {
+	if digest, err := ExtensionImplementationDigest(ws, job, nil); err != nil || digest != "synchronized" {
 		t.Errorf("local runtime digest = %q, %v; want the synchronized digest", digest, err)
 	}
 	job.Extension.Runtime = nil
-	if digest, err := extensionImplementationDigest(ws, job, nil); err != nil || digest != "" {
+	if digest, err := ExtensionImplementationDigest(ws, job, nil); err != nil || digest != "" {
 		t.Errorf("local extension without a runtime = %q, %v; want no digest", digest, err)
 	}
 }
@@ -289,7 +289,7 @@ func TestInstalledExtensionDigestRecordIsTrustedOnlyInsideTheStore(t *testing.T)
 	digestNow := func() string {
 		t.Helper()
 		cache := store.NewCacheManager(nil)
-		digest, err := extensionImplementationDigest(ws, job, cache)
+		digest, err := ExtensionImplementationDigest(ws, job, cache)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -368,7 +368,7 @@ func TestAnotherStoresEntryIsDigestedWithoutItsBookkeeping(t *testing.T) {
 	job := installedExtensionJob(entry, canaryVersion)
 	digestNow := func() string {
 		t.Helper()
-		digest, err := extensionImplementationDigest(ws, job, store.NewCacheManager(nil))
+		digest, err := ExtensionImplementationDigest(ws, job, store.NewCacheManager(nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -376,7 +376,7 @@ func TestAnotherStoresEntryIsDigestedWithoutItsBookkeeping(t *testing.T) {
 	}
 	payload := filepath.Join(t.TempDir(), "payload")
 	writeInstalledExtension(t, payload, canaryVersion, "  ")
-	want, err := extensionImplementationDigest(ws, installedExtensionJob(payload, canaryVersion), store.NewCacheManager(nil))
+	want, err := ExtensionImplementationDigest(ws, installedExtensionJob(payload, canaryVersion), store.NewCacheManager(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
