@@ -76,7 +76,7 @@ func TestThePlanHoldsOnlyLedgeredTasks(t *testing.T) {
 	}
 	sort.Strings(paramSets)
 	for _, set := range paramSets {
-		jobs, err := Plan(ws, ledger.Commands, projects, extensions, extension.ParamMap(ledger.Params[set]), nil, nil, nil)
+		jobs, err := Plan(ws, ledger.Commands, projects, extensions, ledger.Params[set], nil, nil, nil)
 		if err != nil {
 			t.Fatalf("plan %s with the %s parameters: %v", strings.Join(ledger.Commands, ","), set, err)
 		}
