@@ -1,19 +1,24 @@
 import { incCounter, incCounterWithAttributes, observeHistogramWithAttributes } from '@putnami/application';
 import type { AnalyticsConfigValues } from '../analytics.config';
+import { truncateUtf8 } from '../enrich/referrer';
 import { utcDay } from '../identity/visitor-hash';
 import {
   DEVICE_TYPES,
   EVENT_ACTION,
   EVENT_FORM_SUBMIT,
   EVENT_PAGE_VIEW,
+  MAX_UTM_LEN,
   OUTCOMES,
   REFERRER_TYPES,
 } from '../sanitize/vocabulary';
 import { DEDUP_CAPACITY } from './dedup-cache';
-import { type EventRow, NONE_KEY } from './fold';
+import { type EventRow, NONE_KEY, referrerHostOf } from './fold';
 import type { Sink, SinkCounts } from './sink';
 
-/** Page views, by route pattern, referrer type, UTM source, country, device type and status class. */
+/**
+ * Page views, by route pattern, referrer type and host, UTM source and campaign,
+ * country, device type and status class.
+ */
 export const PAGE_VIEWS_METRIC = 'analytics.page_views';
 /** Declared actions and form submissions, by action name and outcome. */
 export const ACTIONS_METRIC = 'analytics.actions';
@@ -30,6 +35,18 @@ export const OTHER_VALUE = 'other';
  * A sentinel: a declared action name starts with a letter, so none takes it.
  */
 export const FORM_SUBMIT_ACTION = '__form_submit__';
+
+/**
+ * The distinct values of `referrer_host` and of `utm_campaign` one instance
+ * counts in a UTC day, when `maxPathKeysPerDay` is not lower.
+ *
+ * Each refines an attribute the series already carry, `referrer_type` and
+ * `utm_source`, and both are long tails: at the route cap they would multiply
+ * the series of `analytics.page_views` by up to 2000 each. At 100, a day's
+ * sources and campaigns stay readable and a new one past them counts as
+ * `other` (doc/data-model.md, "Without a database: the metrics").
+ */
+export const SOURCE_VALUES_PER_DAY = 100;
 
 /** A two-letter uppercase ISO country, the only shape a country may take. */
 const COUNTRY_RE = /^[A-Z]{2}$/;
@@ -78,7 +95,12 @@ export function createMetricsSink(deps: MetricsSinkDeps): Sink {
   const views = createRecentIds(capacity);
   const engagements = createRecentIds(capacity);
   const actions = createRecentIds(capacity);
-  const cap = createDailyCap(deps.config.maxPathKeysPerDay, deps.now);
+  const limit = deps.config.maxPathKeysPerDay;
+  const sourceLimit = Math.min(limit, SOURCE_VALUES_PER_DAY);
+  const cap = createDailyCap(
+    (attribute) => (attribute === 'referrer_host' || attribute === 'utm_campaign' ? sourceLimit : limit),
+    deps.now,
+  );
 
   /** Counts one page view under its bounded dimensions, once per id. */
   function countView(row: EventRow): boolean {
@@ -88,7 +110,9 @@ export function createMetricsSink(deps: MetricsSinkDeps): Sink {
     incCounterWithAttributes(PAGE_VIEWS_METRIC, 1, {
       route: cap(row.route, 'route'),
       referrer_type: closed(REFERRER_TYPES, row.referrerType),
+      referrer_host: hostOf(row, cap),
       utm_source: row.utmSource === null ? NONE_KEY : cap(row.utmSource, 'utm_source'),
+      utm_campaign: campaignOf(row.utmCampaign, cap),
       country: countryOf(row.country),
       device_type: closed(DEVICE_TYPES, row.deviceType),
       status_class: statusClassOf(row.statusCode),
@@ -179,12 +203,12 @@ type DailyCap = (value: string, attribute: string) => string;
 /**
  * Builds the per-instance cap on the distinct values of each open attribute.
  *
- * It is the path cap of the Postgres sink, kept in memory: `maxPathKeysPerDay`
+ * It is the path cap of the Postgres sink, kept in memory: `limitOf(attribute)`
  * distinct values of one attribute a UTC day, after which a new value counts
  * as `other` until the day changes. A value already admitted keeps its own
  * series all day.
  */
-function createDailyCap(limit: number, now: () => Date): DailyCap {
+function createDailyCap(limitOf: (attribute: string) => number, now: () => Date): DailyCap {
   let day = '';
   const admitted = new Map<string, Set<string>>();
   return (value: string, attribute: string): string => {
@@ -201,7 +225,7 @@ function createDailyCap(limit: number, now: () => Date): DailyCap {
     if (values.has(value)) {
       return value;
     }
-    if (values.size >= limit) {
+    if (values.size >= limitOf(attribute)) {
       return OTHER_VALUE;
     }
     values.add(value);
@@ -212,6 +236,38 @@ function createDailyCap(limit: number, now: () => Date): DailyCap {
 /** The value when the vocabulary holds it, otherwise {@link OTHER_VALUE}. */
 function closed(vocabulary: readonly string[], value: string): string {
   return vocabulary.includes(value) ? value : OTHER_VALUE;
+}
+
+/**
+ * The external host a view came from, capped; `__none__` for a direct visit.
+ *
+ * An internal referrer never names the site's own host, whether it was stored
+ * app-relative or as an absolute URL on that host: it is `__none__` too, and
+ * `referrer_type` tells it apart from a direct visit.
+ */
+function hostOf(row: EventRow, cap: DailyCap): string {
+  if (row.referrerType === 'internal') {
+    return NONE_KEY;
+  }
+  const host = referrerHostOf(row.referrer);
+  return host === NONE_KEY ? NONE_KEY : cap(host, 'referrer_host');
+}
+
+/**
+ * The campaign a view arrived with, normalized and capped.
+ *
+ * The server path trims and cuts it already; a browser send carries the wire
+ * value, so it is trimmed and cut to `MAX_UTM_LEN` bytes here too, and a blank
+ * one is `__none__`. A campaign is text whoever wrote the link chose: one that
+ * holds an `@`, the shape of an e-mail address, counts as `other` and never
+ * leaves the process.
+ */
+function campaignOf(campaign: string | null, cap: DailyCap): string {
+  const trimmed = campaign?.trim() ?? '';
+  if (trimmed === '') {
+    return NONE_KEY;
+  }
+  return trimmed.includes('@') ? OTHER_VALUE : cap(truncateUtf8(trimmed, MAX_UTM_LEN), 'utm_campaign');
 }
 
 /** A two-letter country, `__none__` when absent, `other` for any other shape. */

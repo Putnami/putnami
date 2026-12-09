@@ -124,7 +124,13 @@ or a histogram of the application's OTel metrics, and the row is gone once the
 batch is counted, within seconds. A metric carries no visitor id, session id,
 path, referrer address, action property, network address or user agent: only
 the bounded labels the [data model](data-model.md#without-a-database-the-metrics)
-lists. The retention settings above do not apply: the counts live as long as
+lists. The external referrer is reduced to its host, and the campaign to its
+`utm_campaign` value, trimmed and cut to 128 bytes: both leave the process with
+the counts. The campaign is text whoever wrote the link chose, and anyone can
+write one: a campaign that holds an `@`, the shape of an e-mail address,
+counts as `other`, so an address in a link never reaches the telemetry
+backend. The
+retention settings above do not apply: the counts live as long as
 the telemetry backend the application exports to keeps them, and nowhere when
 it exports none. No visitor id is derived: the network address and the browser
 family feed no hash, and identified mode mints no cookie. The address is still

@@ -30,7 +30,7 @@ export const app = () =>
 
 The plugin contributes its four tables as a migration source, so it needs `sql()` in the composition. Where it sits relative to `react()` makes no difference.
 
-Without `sql()` it still composes: it logs one warning, stores nothing, and counts page views and actions in the application's OTel metrics — `analytics.page_views` by route pattern, referrer type, UTM source, country, device type and status class, `analytics.actions` by name and outcome, and render and engagement time by route. That is the shape to use for a site with no database. The metrics leave the process when the application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`), and they cannot give unique visitors, sessions, raw events, action properties or funnels.
+Without `sql()` it still composes: it logs one warning, stores nothing, and counts page views and actions in the application's OTel metrics — `analytics.page_views` by route pattern, referrer type and host, UTM source and campaign, country, device type and status class, `analytics.actions` by name and outcome, and render and engagement time by route. That is the shape to use for a site with no database. The metrics leave the process when the application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`), and they cannot give unique visitors, sessions, raw events, action properties or funnels.
 
 ### 3) Set the secret
 

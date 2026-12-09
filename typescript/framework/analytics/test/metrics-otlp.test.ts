@@ -86,7 +86,7 @@ describe('an application with analytics() and no database', () => {
   });
 
   specTest(
-    'pushes page views per route and declared actions per name to its OTLP collector',
+    'pushes page views per route, referrer host and campaign, and declared actions per name, to its OTLP collector',
     { feature: FEATURE, requirement: REQUIREMENT, check: 'page-views-and-actions-reach-the-otlp-collector' },
     async () => {
       collector = stubCollector();
@@ -102,11 +102,12 @@ describe('an application with analytics() and no database', () => {
       app = application().use(server).use(analytics({ events }));
       await app.start();
       const base = `http://localhost:${server.getServer()?.port}`;
-      const get = (path: string) => fetch(`${base}${path}`, { headers: { 'user-agent': CHROME_UA } });
+      const get = (path: string, referer?: string) =>
+        fetch(`${base}${path}`, { headers: { 'user-agent': CHROME_UA, ...(referer ? { referer } : {}) } });
 
-      await get('/docs/install');
+      await get('/docs/install?utm_source=newsletter&utm_campaign=spring', 'https://www.news.example.com/issue/12');
       await get('/docs/configure');
-      await get('/pricing');
+      await get('/pricing', `${base}/docs/install`);
       await get('/api/signup');
       const now = new Date().toISOString();
       const ingest = await fetch(`${base}/_putnami/analytics/events`, {
@@ -134,6 +135,11 @@ describe('an application with analytics() and no database', () => {
       app = undefined;
 
       expect(totalsBy(collector.metrics, PAGE_VIEWS_METRIC, 'route')).toEqual({ '/docs/[slug]': 2, '/pricing': 1 });
+      expect(totalsBy(collector.metrics, PAGE_VIEWS_METRIC, 'referrer_host')).toEqual({
+        'news.example.com': 1,
+        [NONE_KEY]: 2,
+      });
+      expect(totalsBy(collector.metrics, PAGE_VIEWS_METRIC, 'utm_campaign')).toEqual({ spring: 1, [NONE_KEY]: 2 });
       expect(totalsBy(collector.metrics, ACTIONS_METRIC, 'action')).toEqual({
         docs_search_open: 1,
         signup_started: 1,

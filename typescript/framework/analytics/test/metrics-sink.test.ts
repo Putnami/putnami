@@ -11,6 +11,7 @@ import {
   OTHER_VALUE,
   PAGE_VIEWS_METRIC,
   RENDER_METRIC,
+  SOURCE_VALUES_PER_DAY,
   statusClassOf,
 } from '../src/server/sink/metrics';
 import type { EventRow } from '../src/server/sink/fold';
@@ -182,7 +183,7 @@ describe('the metrics sink', () => {
     expect(total(PAGE_VIEWS_METRIC)).toBe(1);
   });
 
-  specTest('labels a page view with its six bounded dimensions', BOUNDED, async () => {
+  specTest('labels a page view with its eight bounded dimensions', BOUNDED, async () => {
     const sink = sinkWith();
 
     await sink.write([serverView({ utmSource: null, country: null })]);
@@ -192,9 +193,11 @@ describe('the metrics sink', () => {
         attributes: {
           country: NONE_KEY,
           device_type: 'desktop',
+          referrer_host: 'google.com',
           referrer_type: 'search',
           route: '/docs/[slug]',
           status_class: '2xx',
+          utm_campaign: 'launch',
           utm_source: NONE_KEY,
         },
         value: 1,
@@ -241,6 +244,118 @@ describe('the metrics sink', () => {
       counts(PAGE_VIEWS_METRIC).map((series) => [series.attributes['utm_source'], series.value]),
     );
     expect(bySource).toEqual({ a: 2, b: 1, [OTHER_VALUE]: 1, c: 1 });
+  });
+
+  specTest('names the external referrer host, and never the site itself', BOUNDED, async () => {
+    const sink = sinkWith();
+    const view = (overrides: Partial<EventRow>) =>
+      serverView({ eventId: pageViewId(TEST_SECRET, NOW.getTime()), ...overrides });
+
+    await sink.write([
+      view({ referrer: 'https://WWW.News.Example.com/story', referrerType: 'other' }),
+      view({ referrer: null, referrerType: 'direct' }),
+      view({ referrer: '/pricing', referrerType: 'internal' }),
+      view({ referrer: 'https://shop.example.org/cart', referrerType: 'internal' }),
+      view({ referrer: 'not a url', referrerType: 'other' }),
+    ]);
+
+    const byHost = Object.fromEntries(
+      counts(PAGE_VIEWS_METRIC).map((series) => [
+        `${series.attributes['referrer_type']}:${series.attributes['referrer_host']}`,
+        series.value,
+      ]),
+    );
+    expect(byHost).toEqual({
+      'other:news.example.com': 1,
+      [`direct:${NONE_KEY}`]: 1,
+      [`internal:${NONE_KEY}`]: 2,
+      [`other:${NONE_KEY}`]: 1,
+    });
+  });
+
+  specTest('counts a missing campaign as none', BOUNDED, async () => {
+    const sink = sinkWith();
+
+    await sink.write([serverView({ utmCampaign: null })]);
+
+    expect(counts(PAGE_VIEWS_METRIC)[0]?.attributes['utm_campaign']).toBe(NONE_KEY);
+  });
+
+  specTest('trims a campaign, cuts it to 128 bytes, and counts a blank one as none', BOUNDED, async () => {
+    const sink = sinkWith();
+    const long = `${'é'.repeat(70)}tail`;
+
+    await sink.write([
+      serverView({ eventId: pageViewId(TEST_SECRET, NOW.getTime()), utmCampaign: '  spring  ' }),
+      serverView({ eventId: pageViewId(TEST_SECRET, NOW.getTime()), utmCampaign: '   ' }),
+      serverView({ eventId: pageViewId(TEST_SECRET, NOW.getTime()), utmCampaign: long }),
+    ]);
+
+    const campaigns = counts(PAGE_VIEWS_METRIC).map((series) => series.attributes['utm_campaign'] as string);
+    expect(campaigns).toEqual(expect.arrayContaining(['spring', NONE_KEY, 'é'.repeat(64)]));
+    expect(campaigns).toHaveLength(3);
+    expect(campaigns.every((campaign) => new TextEncoder().encode(campaign).length <= 128)).toBe(true);
+  });
+
+  specTest('counts a campaign that holds an @ as other', BOUNDED, async () => {
+    const sink = sinkWith();
+
+    await sink.write([
+      serverView({ eventId: pageViewId(TEST_SECRET, NOW.getTime()), utmCampaign: 'jane.doe@example.com' }),
+      serverView({ eventId: pageViewId(TEST_SECRET, NOW.getTime()), utmCampaign: `${'a'.repeat(130)}@example.com` }),
+    ]);
+
+    expect(counts(PAGE_VIEWS_METRIC)).toEqual([
+      expect.objectContaining({ attributes: expect.objectContaining({ utm_campaign: OTHER_VALUE }), value: 2 }),
+    ]);
+  });
+
+  specTest('caps referrer hosts and campaigns lower than routes and sources', BOUNDED, async () => {
+    const sink = sinkWith();
+    const extra = SOURCE_VALUES_PER_DAY + 1;
+    const views = Array.from({ length: extra }, (_, i) =>
+      serverView({
+        eventId: pageViewId(TEST_SECRET, NOW.getTime()),
+        referrer: `https://site-${i}.example.com/`,
+        referrerType: 'other',
+        utmSource: `source-${i}`,
+        utmCampaign: `campaign-${i}`,
+      }),
+    );
+
+    await sink.write(views);
+
+    const distinct = (attribute: string) =>
+      new Set(counts(PAGE_VIEWS_METRIC).map((series) => series.attributes[attribute]));
+    expect(distinct('referrer_host').size).toBe(extra);
+    expect(distinct('referrer_host').has(OTHER_VALUE)).toBe(true);
+    expect(distinct('utm_campaign').has(OTHER_VALUE)).toBe(true);
+    expect(distinct('utm_campaign').has(`campaign-${SOURCE_VALUES_PER_DAY - 1}`)).toBe(true);
+    expect(distinct('utm_source').has(OTHER_VALUE)).toBe(false);
+  });
+
+  specTest('applies maxPathKeysPerDay to hosts and campaigns when it is lower', BOUNDED, async () => {
+    const sink = sinkWith({ config: { serverPageViews: true, maxPathKeysPerDay: 1 } });
+    const view = (host: string, campaign: string) =>
+      serverView({
+        eventId: pageViewId(TEST_SECRET, NOW.getTime()),
+        referrer: `https://${host}/`,
+        referrerType: 'other',
+        utmCampaign: campaign,
+      });
+
+    await sink.write([view('a.example', 'spring'), view('b.example', 'autumn')]);
+
+    const pairs = counts(PAGE_VIEWS_METRIC).map((series) => [
+      series.attributes['referrer_host'],
+      series.attributes['utm_campaign'],
+    ]);
+    expect(pairs).toEqual(
+      expect.arrayContaining([
+        ['a.example', 'spring'],
+        [OTHER_VALUE, OTHER_VALUE],
+      ]),
+    );
   });
 
   specTest('caps the declared action names like any open value', BOUNDED, async () => {

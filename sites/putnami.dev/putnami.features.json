@@ -20,6 +20,7 @@
             "checks": [
               "every-tracked-action-is-declared",
               "the-notice-names-every-declared-action",
+              "the-notice-names-every-page-view-attribute",
               "the-notice-states-that-only-counters-are-kept",
               "the-site-declares-no-database"
             ]

@@ -141,12 +141,12 @@ Compose `analytics()` without `sql()` and the plugin stores nothing. Each accept
 
 | Metric | Kind | Attributes |
 |---|---|---|
-| `analytics.page_views` | counter | `route`, `referrer_type`, `utm_source`, `country`, `device_type`, `status_class` |
+| `analytics.page_views` | counter | `route`, `referrer_type`, `referrer_host`, `utm_source`, `utm_campaign`, `country`, `device_type`, `status_class` |
 | `analytics.actions` | counter | `action`, `outcome` |
 | `analytics.page_view.render_ms` | histogram, milliseconds | `route` |
 | `analytics.page_view.engagement_s` | histogram, seconds | `route` |
 
-A page view the server recorded counts once, at its row; a client navigation and an action count once per instance memory, so a batch the browser re-sends after a beacon can count again on another instance. No visitor id is derived. Every attribute value is bounded: a value outside its vocabulary, or a new `route`, `utm_source` or `action` past `maxPathKeysPerDay` that day, counts as `other`. The metrics cannot give unique visitors, sessions, raw events, action properties or funnels: those need the tables.
+A page view the server recorded counts once, at its row; a client navigation and an action count once per instance memory, so a batch the browser re-sends after a beacon can count again on another instance. No visitor id is derived. `referrer_host` is the host of an external referrer, lowercased, without `www.`: a direct or internal visit is `__none__`, so the site does not name itself as long as the request's `Host` is its public host. `utm_campaign` is trimmed and cut to 128 bytes, and a campaign that holds an `@` counts as `other`. Every attribute value is bounded: a value outside its vocabulary, a new `route`, `utm_source` or `action` past `maxPathKeysPerDay` that day, or a new `referrer_host` or `utm_campaign` past 100 (or `maxPathKeysPerDay`, when lower), counts as `other`. The metrics cannot give unique visitors, sessions, raw events, action properties or funnels: those need the tables.
 
 ## Configuration highlights
 

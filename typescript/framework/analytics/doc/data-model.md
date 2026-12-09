@@ -237,13 +237,22 @@ application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or
 
 | Metric | Kind | Attributes |
 |---|---|---|
-| `analytics.page_views` | counter | `route`, `referrer_type`, `utm_source`, `country`, `device_type`, `status_class` |
+| `analytics.page_views` | counter | `route`, `referrer_type`, `referrer_host`, `utm_source`, `utm_campaign`, `country`, `device_type`, `status_class` |
 | `analytics.actions` | counter | `action`, `outcome` |
 | `analytics.page_view.render_ms` | histogram, milliseconds | `route` |
 | `analytics.page_view.engagement_s` | histogram, seconds | `route` |
 
 - `route` is the route pattern, never the path, with the sentinels of the
   tables (`__unmatched__`, `__unknown__`).
+- `referrer_host` is the host of an external referrer, lowercased, without
+  `www.`. A direct visit is `__none__`, and so is an internal one, and
+  `referrer_type` tells the two apart. A referrer is internal when its host is
+  the request's `Host`: behind a proxy that rewrites `Host`, or on a site
+  served under two hostnames, a same-site navigation counts as `other` and
+  names the site's own host.
+- `utm_campaign` is the `utm_campaign` value of the landing URL, trimmed and
+  cut to 128 bytes; a blank one is `__none__`, and one that holds an `@`, the
+  shape of an e-mail address, is `other`.
 - `status_class` is `2xx` or `3xx` for a view the server recorded, and
   `__none__` for a client navigation, which has no response. The server
   records no row for an error page, so without a database an error page is not
@@ -253,8 +262,34 @@ application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or
   `ok`, `validation_error` or `error`.
 - A missing value is `__none__`. A value outside its vocabulary is `other`, and
   so is a new `route`, `utm_source` or `action` once an instance has seen
-  `maxPathKeysPerDay` distinct values of it that UTC day. The cap bounds each
-  attribute, not their combination.
+  `maxPathKeysPerDay` distinct values of it that UTC day, or a new
+  `referrer_host` or `utm_campaign` once it has seen 100 (or
+  `maxPathKeysPerDay`, when lower). The cap bounds each attribute, not their
+  combination.
+
+The series of `analytics.page_views` are the combinations an instance sees in
+a day, so they never outnumber its views, and the caps bound how far each
+attribute splits them. `referrer_host` splits `referrer_type` and
+`utm_campaign` splits `utm_source`; at the route cap of 2000, each could
+multiply the series up to 2000-fold, which a store that keeps metrics past 90
+days pays for in series. At 100, the long tail of sites and campaigns folds
+into `other` early in a day: the first 100 distinct values an instance sees
+keep their own series, which reads the top sources of a site with a few
+instances but can miss one that first appears late in a busy day.
+
+Over a UTC day, one instance adds at most
+`min(views, routes × referrer types × hosts × sources × campaigns × countries ×
+device types × status classes)` series, each attribute at its cap. The views
+bound it in practice: a site with 10 000 views a day adds at most 10 000
+series, and since a host mostly maps to one `referrer_type` and a campaign to
+one `utm_source`, the two attributes split only the combinations that several
+sites or campaigns fed: a direct or internal view keeps one series.
+
+First come, first served also means a sender can fill a day's cap on purpose:
+about 100 requests with a browser user agent and a `Referer` on a distinct external host, or a
+distinct `utm_campaign`, just after midnight UTC leave every later new host or
+campaign of that day as `other` on that instance. The cap keeps the store
+bounded; it does not keep the top sources exact under such a sender.
 
 A view the server recorded counts once, at its row. The browser's sends of
 that view count nothing, except the send that carries its engagement time,

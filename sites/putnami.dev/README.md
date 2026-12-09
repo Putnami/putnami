@@ -367,9 +367,11 @@ closed with a 401.
 
 The site measures its own audience with `@putnami/analytics`: cookieless,
 with no third party and no database. It composes no `sql()`, so the plugin
-counts page views by route and declared actions by name in the OTel metrics
-the application exports (`analytics.page_views`, `analytics.actions`), and
-keeps no event. `conf/.env.yaml` keeps it **off** everywhere and
+counts page views by route, referrer type and host, UTM source and campaign,
+device type and status class, and declared actions by name, in the OTel
+metrics the application exports (`analytics.page_views`, `analytics.actions`),
+and keeps no event. The privacy notice names each of those attributes, and
+`test/privacy.test.ts` fails when the sink emits one it does not name. `conf/.env.yaml` keeps it **off** everywhere and
 `conf/env.prod.yaml` (the `prod` environment the platform deploys to) turns it
 on, so `putnami serve` needs no key.
 

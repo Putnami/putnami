@@ -59,7 +59,7 @@ The database decides, with no option:
 | Composition | Sink | What it gives |
 |---|---|---|
 | with `sql()` | four tables in the application's own database: `analytics_event` and the daily `analytics_daily_counter`, `analytics_daily_visitor`, and `analytics_daily_session` folds | raw events, page views and actions by every dimension, unique visitors, sessions, bounce, entry and exit, action properties |
-| without `sql()` | the application's OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by route pattern, referrer type, UTM source, country, device type and status class; actions by name and outcome; render and engagement time by route |
+| without `sql()` | the application's OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by route pattern, referrer type and host, UTM source and campaign, country, device type and status class; actions by name and outcome; render and engagement time by route |
 
 The metrics cannot give unique visitors, sessions, raw events, action
 properties or funnels. They leave the process only when the application exports

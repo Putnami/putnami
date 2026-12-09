@@ -47,7 +47,7 @@ callback and refuses to start without one.
 | `retentionRawDays` | int | `90` | How long a raw event row lives. |
 | `retentionAggregateDays` | int | `760` | How long a daily aggregate lives. |
 | `retentionMode` | `sweep` \| `pg_cron` \| `off` | `sweep` | `sweep` deletes opportunistically during ingest. `pg_cron` contributes a scheduled job. See `doc/privacy.md`. |
-| `maxPathKeysPerDay` | int | `2000` | Above this many distinct `path` counter keys in a day, new ones fold under `__overflow__`. Without a database, the same cap bounds the distinct `route`, `utm_source` and `action` values one instance counts in a day; new ones count as `other`. |
+| `maxPathKeysPerDay` | int | `2000` | Above this many distinct `path` counter keys in a day, new ones fold under `__overflow__`. Without a database, the same cap bounds the distinct `route`, `utm_source` and `action` values one instance counts in a day, and bounds the distinct `referrer_host` and `utm_campaign` values at the lower of itself and 100; new ones count as `other`. |
 | `rateLimitPerMinute` | int | `120` | Per-peer ingest budget. The 121st request in a minute is `429`. |
 | `flushIntervalMs` | int | `5000` | How often the write queue is flushed: one request every this many milliseconds is elected to push a batch, and the background ticker runs on the same period. Lower means fresher rows and more requests paying; higher means more drift and fewer. |
 | `flushWaitMs` | int | `1000` | The most an elected request waits for the flush it started. A flush that outruns it does not stop the response. |

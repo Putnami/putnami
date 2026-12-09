@@ -66,8 +66,8 @@
     "state": "draft"
   },
   "collectReferrer": {
-    "text": "le type de site d’où vous venez — un moteur de recherche, un réseau social, un autre site, ce site, ou aucun — et le paramètre <code>utm_source</code> de l’adresse par laquelle vous êtes arrivé ;",
-    "source": "the kind of site you arrived from — a search engine, a social network, another site, this site, or none — and the <code>utm_source</code> parameter of the address you arrived with;",
+    "text": "le type de site d’où vous venez — un moteur de recherche, un réseau social, un autre site, ce site, ou aucun — et, pour tout site autre que ce site, son nom d’hôte, comme <code>example.com</code>, jamais l’adresse de sa page ; ainsi que les paramètres <code>utm_source</code> et <code>utm_campaign</code> de l’adresse par laquelle vous êtes arrivé ;",
+    "source": "the kind of site you arrived from — a search engine, a social network, another site, this site, or none — and, for any site other than this site, its host name, such as <code>example.com</code>, never the address of its page; and the <code>utm_source</code> and <code>utm_campaign</code> parameters of the address you arrived with;",
     "state": "draft"
   },
   "collectRoute": {
@@ -136,8 +136,8 @@
     "state": "draft"
   },
   "never": {
-    "text": "Ni votre adresse IP. Ni la chaîne d’identification complète de votre navigateur. Ni l’adresse de la page, ni celle du site d’où vous venez : toutes deux sont lues pour classer votre visite, puis écartées. Ni ce que vous avez tapé dans la recherche, ni le contenu d’aucun autre champ. Aucun titre de page, aucun jeton, aucune adresse e-mail. Ce site n’a pas de comptes : rien ici n’est jamais rattaché à une identité.",
-    "source": "Not your IP address. Not your full browser identification string. Not the address of the page, nor that of the site you came from: both are read to classify your visit, then discarded. Not what you typed in the search box, nor the contents of any other field. No page title, no token, no e-mail address. This site has no accounts, so nothing here is ever attached to an identity.",
+    "text": "Ni votre adresse IP. Ni la chaîne d’identification complète de votre navigateur. Ni l’adresse de la page, ni celle du site d’où vous venez : toutes deux sont lues pour classer votre visite, puis écartées, et seul le nom d’hôte d’un site autre que ce site est gardé, comme ci-dessus. Ni ce que vous avez tapé dans la recherche, ni le contenu d’aucun autre champ. Aucun titre de page, aucun jeton, aucune adresse e-mail : un nom de campagne qui en a la forme est compté comme « other ». Ce site n’a pas de comptes : rien ici n’est jamais rattaché à une identité.",
+    "source": "Not your IP address. Not your full browser identification string. Not the address of the page, nor that of the site you came from: both are read to classify your visit, then discarded, and only the host name of a site other than this site is kept, as above. Not what you typed in the search box, nor the contents of any other field. No page title, no token, no e-mail address: a campaign name shaped like one is counted as “other”. This site has no accounts, so nothing here is ever attached to an identity.",
     "state": "draft"
   },
   "neverTitle": {

@@ -26,7 +26,7 @@ export default messages('privacy', {
   collectIntro: 'Each page you open adds one to a total, broken down by:',
   collectRoute: 'the route of the page — the pattern it matches, not its address;',
   collectReferrer:
-    'the kind of site you arrived from — a search engine, a social network, another site, this site, or none — and the <code>utm_source</code> parameter of the address you arrived with;',
+    'the kind of site you arrived from — a search engine, a social network, another site, this site, or none — and, for any site other than this site, its host name, such as <code>example.com</code>, never the address of its page; and the <code>utm_source</code> and <code>utm_campaign</code> parameters of the address you arrived with;',
   collectVisible:
     'how long the page was visible, and how long the server took to produce it, each added to a distribution per route;',
   collectDevice:
@@ -38,7 +38,7 @@ export default messages('privacy', {
 
   neverTitle: 'What we never collect',
   never:
-    'Not your IP address. Not your full browser identification string. Not the address of the page, nor that of the site you came from: both are read to classify your visit, then discarded. Not what you typed in the search box, nor the contents of any other field. No page title, no token, no e-mail address. This site has no accounts, so nothing here is ever attached to an identity.',
+    'Not your IP address. Not your full browser identification string. Not the address of the page, nor that of the site you came from: both are read to classify your visit, then discarded, and only the host name of a site other than this site is kept, as above. Not what you typed in the search box, nor the contents of any other field. No page title, no token, no e-mail address: a campaign name shaped like one is counted as “other”. This site has no accounts, so nothing here is ever attached to an identity.',
 
   countedTitle: 'How you are counted',
   counted:

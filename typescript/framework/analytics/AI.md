@@ -41,11 +41,12 @@ The database decides the sink; there is no option.
 | Composition | Sink | Gives | Cannot give |
 |---|---|---|---|
 | with `sql()` | four tables in the app's Postgres | raw events, every dimension, unique visitors, sessions, entry and exit, action properties | — |
-| without `sql()` | OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by `route`, `referrer_type`, `utm_source`, `country`, `device_type`, `status_class`; actions by `action` and `outcome`; render and engagement time by `route` | unique visitors, sessions, raw events, action properties, funnels |
+| without `sql()` | OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by `route`, `referrer_type`, `referrer_host`, `utm_source`, `utm_campaign`, `country`, `device_type`, `status_class`; actions by `action` and `outcome`; render and engagement time by `route` | unique visitors, sessions, raw events, action properties, funnels |
 
-Metric attribute values are bounded: a value outside its vocabulary, or a new
-`route`, `utm_source` or `action` past `maxPathKeysPerDay` that day, counts as
-`other`; a missing one is `__none__`. Labels and counting rules:
+Metric attribute values are bounded: a value outside its vocabulary, a new
+`route`, `utm_source` or `action` past `maxPathKeysPerDay` that day, or a new
+`referrer_host` or `utm_campaign` past 100 that day (or `maxPathKeysPerDay`,
+when lower), counts as `other`; a missing one is `__none__`. Labels and counting rules:
 `doc/data-model.md`, section "Without a database: the metrics".
 
 ## Canonical example

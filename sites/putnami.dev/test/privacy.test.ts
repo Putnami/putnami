@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
+import { createMetricsSink, type EventRow, PAGE_VIEWS_METRIC } from '@putnami/analytics';
+import { setCollector, TelemetryCollector } from '@putnami/application';
 import { specTest } from '@putnami/spectest';
 import { joinPath } from '@putnami/utils';
 import { siteEvents } from '../src/analytics';
@@ -16,12 +18,21 @@ const LOCALES_ROOT = joinPath(import.meta.dir, '..', 'locales');
 const privacySource = (): string =>
   ['page.tsx', 'privacy.messages.ts'].map((file) => readFileSync(joinPath(PRIVACY_DIR, file), 'utf8')).join('\n');
 
-/** Each translated notice, by locale: every catalog has to state the same facts. */
+/**
+ * Each translated notice, by locale: the `text` of every message, which is
+ * what the page renders. The catalog also holds the English `source` of each
+ * message, so a check against the raw file would pass on the English alone.
+ */
 const translatedNotices = (): [string, string][] =>
-  [...new Glob('*/privacy.json').scanSync({ cwd: LOCALES_ROOT })].map((file) => [
-    file.split('/')[0] as string,
-    readFileSync(joinPath(LOCALES_ROOT, file), 'utf8'),
-  ]);
+  [...new Glob('*/privacy.json').scanSync({ cwd: LOCALES_ROOT })].map((file) => {
+    const catalog = JSON.parse(readFileSync(joinPath(LOCALES_ROOT, file), 'utf8')) as Record<string, { text?: string }>;
+    return [
+      file.split('/')[0] as string,
+      Object.values(catalog)
+        .map((message) => message.text ?? '')
+        .join('\n'),
+    ];
+  });
 
 /**
  * Every action name the site moves, read from the source rather than from a
@@ -43,6 +54,61 @@ function trackedNames(): Set<string> {
     }
   }
   return names;
+}
+
+/**
+ * What the notice says for each attribute of `analytics.page_views`, by
+ * locale: the phrase a reader finds the attribute under.
+ */
+const NOTICE_MARKERS: Record<string, Record<string, string>> = {
+  route: { en: 'the route of the page', fr: 'la route de la page' },
+  referrer_type: { en: 'the kind of site you arrived from', fr: 'le type de site d’où vous venez' },
+  referrer_host: { en: 'its host name', fr: 'son nom d’hôte' },
+  utm_source: { en: '<code>utm_source</code>', fr: '<code>utm_source</code>' },
+  utm_campaign: { en: '<code>utm_campaign</code>', fr: '<code>utm_campaign</code>' },
+  device_type: { en: 'your device type', fr: 'votre type d’appareil' },
+  status_class: { en: "the class of the server's answer", fr: 'la classe de la réponse du serveur' },
+};
+
+/** The attribute names the metrics sink labels one page view with. */
+async function pageViewAttributes(): Promise<string[]> {
+  const collector = new TelemetryCollector();
+  setCollector(collector);
+  try {
+    const sink = createMetricsSink({
+      config: { serverPageViews: true, maxPathKeysPerDay: 2000 },
+      isServerPageView: () => true,
+      now: () => new Date('2026-12-01T12:00:00.000Z'),
+    });
+    await sink.write([
+      {
+        eventId: '0193e0a0-0000-7000-8000-000000000001',
+        name: 'page_view',
+        source: 'server',
+        route: '/docs/[slug]',
+        referrer: 'https://example.com/post',
+        referrerType: 'other',
+        utmSource: 'newsletter',
+        utmCampaign: 'launch',
+        country: null,
+        deviceType: 'desktop',
+        statusCode: 200,
+        renderMs: null,
+        engagementMs: 0,
+      } as EventRow,
+    ]);
+    const names = new Set<string>();
+    for (const bucket of collector.drainAll()) {
+      for (const series of bucket.counterSeries ?? []) {
+        if (series.name === PAGE_VIEWS_METRIC) {
+          for (const key of Object.keys(series.attributes)) names.add(key);
+        }
+      }
+    }
+    return [...names].sort();
+  } finally {
+    setCollector(undefined);
+  }
 }
 
 describe('the audience-measurement notice', () => {
@@ -112,6 +178,36 @@ describe('the audience-measurement notice', () => {
       expect(requirements.databases ?? []).toEqual([]);
       expect(main).not.toContain('.use(sql(');
       expect(main).not.toContain('@putnami/database');
+    },
+  );
+
+  specTest(
+    'names every attribute a page view is counted by, in every catalog',
+    { feature: FEATURE, requirement: REQUIREMENT, check: 'the-notice-names-every-page-view-attribute' },
+    async () => {
+      const page = privacySource();
+      const notices = translatedNotices();
+      const emitted = await pageViewAttributes();
+
+      // Read from the sink the site composes, so an attribute a new version
+      // adds fails here until the notice tells the visitor about it.
+      expect(emitted.length).toBeGreaterThan(0);
+      for (const attribute of emitted) {
+        const markers = NOTICE_MARKERS[attribute];
+        if (attribute === 'country') {
+          // The country is `__none__` unless production names a trusted header.
+          const prod = readFileSync(joinPath(import.meta.dir, '..', 'conf', 'env.prod.yaml'), 'utf8');
+          expect(prod).not.toMatch(/^\s*countryHeader:\s*(?!""|''|#|$)\S/m);
+          continue;
+        }
+        expect({ attribute, named: markers !== undefined }).toEqual({ attribute, named: true });
+        expect(page).toContain((markers as Record<string, string>)['en']);
+        for (const [locale, notice] of notices) {
+          const marker = (markers as Record<string, string>)[locale];
+          expect({ locale, attribute, marker: marker !== undefined }).toEqual({ locale, attribute, marker: true });
+          expect(notice).toContain(marker as string);
+        }
+      }
     },
   );
 
