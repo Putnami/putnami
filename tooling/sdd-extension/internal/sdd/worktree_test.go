@@ -305,7 +305,7 @@ func TestDecisionsVerdictFollowsTheGitKey(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, "services", "api", "infra", "requirements.json"),
 		`{"protocolVersion":2,"scaling":{"minInstances":0}}`)
 	verdict := func() string {
-		report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+		report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 		if err == nil {
 			return fmt.Sprintf("ok, %d checked", report.Summary.FilesChecked)
 		}
@@ -339,7 +339,7 @@ func TestDecisionsADRResolvesInTheCandidateCut(t *testing.T) {
 		 "adr":"doc/adr/0001-a.md","reviewOnly":true}]}`)
 	writeFixtureFile(t, filepath.Join(root, "doc", "adr", "0001-a.md"), "# ADR\n")
 	verdict := func() string {
-		if _, err := BuildDecisionsResult(fixtureWorkspace("w", root)); err != nil {
+		if _, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root)); err != nil {
 			return "dangling"
 		}
 		return "ok"

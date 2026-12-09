@@ -249,8 +249,8 @@ activation:
 
 | Command | Scope | Steps | Cached? |
 |---|---|---|---|
-| `validate` | one project, activated by `putnami.features.json`, `features/*.json` or `specs/*.json` | `specs-validate` | yes: on its documents |
-| `validate-workspace` | the workspace, once | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions, recipes, CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
+| `validate` | one project, activated by `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
+| `validate-workspace` | the workspace, once | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions on what the `decisions:workspace` selector lists; recipes, CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
 
 Both are in the canonical gate:
 
@@ -298,10 +298,16 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   every `putnami.json`, which place the root, the scopes and the projects, and
   on the listing of the candidate cut it reads from its job context. See
   [the validation jobs](doc/02-validation-jobs.md#verdict-policy-validate--cached-on-the-policy-and-layout-files).
-- `decisions-validate`, `recipes-validate`, `codeowners-sync`,
+- `decisions-validate` and `project-decisions-validate` read the files the
+  globs a repository authors in its decisions name. Each is keyed on what its
+  input selector, `decisions:workspace` or `decisions:project`, lists: the
+  registries and every file a glob matches on the disk, beside the listing of
+  the Git candidate cut, which decides the candidates among them. An edit
+  to a file no glob names replays the verdict. See
+  [the validation jobs](doc/02-validation-jobs.md#decisions-validate-and-project-decisions-validate--cached-on-what-their-globs-name).
+- `recipes-validate`, `codeowners-sync`,
   `docs-links-validate` and `feature-coverage-validate` read files no narrow
-  pattern names: the globs a repository authors in its decisions, the
-  sample directories an index names, every `putnami.json` above a project, any
+  pattern names: the sample directories an index names, every `putnami.json` above a project, any
   file a link names, and the feature manifest and specs of every project. Each
   reads the repository's Git candidate cut and nothing else: the tracked files
   and the untracked files no ignore rule excludes. Each declares the input
@@ -351,13 +357,17 @@ A task may be cacheable only when its declared inputs COVER what it reads.
 
 ### The decision gate
 
-`decisions-validate` proves every committed decision registry against this
-worktree: the one at the workspace root, for decisions every project follows,
-and the one in each project directory, for that project's own. A registry is a
-`decisions/` directory with one `<id>.json` file per decision, or one
-`decisions.json`; a scope that holds both fails. A project registry's globs and
-`adr` link are relative to its directory, so it judges only its own files. Ids
-are unique across all registries, ignoring case.
+A project's `validate` proves its own decision registry, in the
+`project-decisions-validate` step, and `validate-workspace` proves the one at
+the workspace root, for decisions every project follows, in the
+`decisions-validate` step. A registry is a `decisions/` directory with one
+`<id>.json` file per decision, or one `decisions.json`; a scope that holds both
+fails. A project registry's globs and `adr` link are relative to its directory,
+so it judges only its own files, and `--projects` and `--impacted` select its
+step like any other. `decisions-validate` also reads every project registry for
+what belongs to no single project: ids are unique across all registries,
+ignoring case, every `adr` link resolves, and the project of each registry runs
+`@putnami/sdd`, since no other task would prove it.
 
 Each entry states a settled value with a stable id, the date it was settled and
 who settled it, and carries either a `json-value` check or the `reviewOnly`

@@ -438,7 +438,7 @@ that fail on the same code failed the same check.
 |---|---|---|
 | Specs and their bound tests | `<project>:specs~verify` (runs when `test` is selected) | `features.unresolved_requirement` (enforced requirements not verified), `features.verification_unreadable` (criteria or observations unreadable) |
 | Specs ratchet | `validate-workspace` (`specs-ratchet-validate`) | `features.ratchet_regression`, plus the `features.*` read errors of the floor |
-| Feature decisions | `decisions-validate` | `features.decision_violated`, `features.invalid_decision_registry`, `features.decisions_unreadable` |
+| Feature decisions | `decisions-validate`, `project-decisions-validate` | `features.decision_violated`, `features.invalid_decision_registry`, `features.decisions_unreadable` |
 | Architecture rules | `architecture-validate` | the `architecture.*` codes of the rule that failed |
 | Protocol fixtures | the protocol's `test` (Go conformance tests) | `GO_TEST_ASSERTION` per failed assertion line, `GO_TEST_FAILURE` when no assertion explains the failure |
 | Evidence verdict | `<project>:evidence~verdict`, or `workspace:evidence~verdict` for findings no project owns | the rule each finding names, as its producer names it, which is not a code of the CLI; `evidence.*` and `features.*` read errors for a refused fragment file |

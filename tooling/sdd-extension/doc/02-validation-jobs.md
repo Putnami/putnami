@@ -7,8 +7,8 @@ contract.
 
 | Command | Activation | Steps | Cached |
 |---|---|---|---|
-| `validate` | project-scoped, on `putnami.features.json`, `features/*.json` or `specs/*.json` | `specs-validate` | yes: on its documents |
-| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions, recipes, CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
+| `validate` | project-scoped, on `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
+| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions on what the `decisions:workspace` selector lists; recipes, CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
 
 Two commands rather than one, because one command carries one activation and
 these two have different subjects. A project's specs are a per-project
@@ -124,13 +124,27 @@ the verdict.
   as stale until `putnami specs baseline --update` moves each entry into its
   project.
 
-- **`decisions-validate`** — the decision gate. It reads every
-  committed decision registry: the workspace-root one and the one in each
-  project directory. A registry is a `decisions/` directory with one
-  `<id>.json` file per decision, or one `decisions.json`; a scope that holds
-  both fails. It proves every entry that carries a `json-value` check
-  against the files the check's own globs name inside the registry's
-  directory, and fails with `features.decision_violated` naming the decision —
+- **`decisions-validate`** and **`project-decisions-validate`** — the
+  decision gate. A registry is a `decisions/` directory with one `<id>.json`
+  file per decision, or one `decisions.json`; a scope that holds both fails.
+  A project's `validate` proves its own registry in `project-decisions-validate`,
+  a step that activates on `decisions.json` or `decisions/*.json`, so
+  `--projects` and `--impacted` select it like any other step, and
+  `validate-workspace` proves the workspace-root one in `decisions-validate`.
+  That step also reads every project registry for what belongs to no single
+  project: ids are unique across registries, every `adr` resolves, and the
+  project of each registry runs `@putnami/sdd` with `validate` enabled; a
+  registry in a project that does not fails, since no task would ever prove it.
+  A project decision whose glob reaches a file a nested project owns fails
+  too: an edit to a nested project's file selects that project, never this
+  step. The rule reads the membership, which the project step keys through its
+  `git:` membership port, so any edit of `putnami.workspace.json` or of a
+  `putnami.json` reruns it. Two gaps remain: a project that a workspace
+  `disable.tags` entry excludes, since the job context carries no tags, and a
+  `disable.jobs` in the user's `~/.putnami/config.json`, which the step does
+  not read; neither registry is refused. Each step proves every
+  entry that carries a `json-value` check against the candidate files the
+  check's own globs name inside the registry's directory, and fails with `features.decision_violated` naming the decision —
   id, statement, settled date and registry — so the reader can tell a bug from
   a deliberate reversal:
 
@@ -952,10 +966,9 @@ the version Git resolved, and the HEAD commit it reports.
 }
 ```
 
-`decisions-validate`, `recipes-validate`, `codeowners-sync`,
+`recipes-validate`, `codeowners-sync`,
 `docs-links-validate` and `feature-coverage-validate` read files no narrow
-pattern names: the globs a repository authors in its decisions, the
-sample directories an index names, every `putnami.json` above a project, any
+pattern names: the sample directories an index names, every `putnami.json` above a project, any
 file a link names, and the feature manifest and specs of every project. Each
 reads the repository's **candidate cut** and nothing else: the tracked files
 and the untracked files no ignore rule excludes, as
@@ -985,11 +998,58 @@ finds the bytes unchanged, so a run that rewrote the file is never replayed:
 the next run is keyed on the new bytes, and its clean result is the one a later
 run replays.
 
-The `decisions-validate` walk stays bounded and deterministic: workspace-relative
-paths in sorted order, never inside `node_modules`, `vendor`, or any dot
-directory (`.git`, `.gen`, `.putnami`), and never through a symlink — a
-generated or linked copy of a matched file would make the same registry answer
-differently before and after a build.
+### `decisions-validate` and `project-decisions-validate` — cached on what their globs name
+
+```json
+"inputs": {
+  "decisions": { "from": "project", "files": ["decisions:project"] },
+  "membership": { "from": "workspace", "files": ["git:putnami.workspace.json"] },
+  "candidateFiles": { "from": "runtime" }
+}
+```
+
+`decisions-validate` declares the same ports with the `decisions:workspace`
+selector and without `membership`.
+
+A decision check reads the files its own globs name, and a repository authors
+those globs, so no manifest pattern can name them. The extension lists them
+instead, through two input selectors the core asks before it keys the task
+(`runtime.inputSelectors`):
+
+- `decisions:project` lists the project's registry and every file a glob of
+  its checks matches inside the project directory.
+- `decisions:workspace` lists every registry of the workspace, each `adr`
+  target, the `putnami.json` files from each registry's directory up to the
+  root with the extension manifests they name by path, which say whether the
+  project runs `@putnami/sdd`, `putnami.workspace.json`, and every file a glob
+  of the root checks matches.
+
+An answer lists every file the verdict could read from the disk, ignored ones
+included, and the verdict keeps the candidates among them: an ignored file a
+glob matches is keyed but never read, as the Go extension's `go-embed`
+selectors key the ignored files they list, and a portable run refuses one
+under `.gen`, `node_modules`, `.putnami` or a declared generated output, as it
+does for any selector. Listing only candidates would go stale when a file becomes one with
+unchanged bytes, since the answer's basis cannot hold Git's index. Which files are
+candidates moves with Git's index and the ignore rules, so the `candidateFiles`
+port keys the listing of the candidate cut at or below the task's directory,
+each path with its index mode; the job reads the same cut from its context and
+starts no Git process. An edit to a file no glob names, a project's own sources
+included, moves neither port, and the CLI replays the verdict; editing, adding
+or deleting a matched file, an ignore rule that turns one into a candidate, or
+a `git add -f` of an ignored one moves the key. Adding or deleting any
+candidate under the task's directory moves it too, which costs a run and never
+a stale verdict. The answer's basis
+names the registries and the `putnami.json` files it parses, and the directory
+each glob's literal segments name, so the core asks again only when one of them
+moves. Outside a Git work tree the steps read the disk, and the project step,
+whose `git:` port has no key there, runs every time.
+
+The walk stays bounded and deterministic: workspace-relative paths in sorted
+order, never inside `node_modules`, `vendor`, or any dot directory (`.git`,
+`.gen`, `.putnami`), and never through a symlink — a generated or linked copy
+of a matched file would make the same registry answer differently before and
+after a build.
 
 ### `breaking-marker-validate` — never cached
 

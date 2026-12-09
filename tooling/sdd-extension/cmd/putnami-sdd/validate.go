@@ -375,14 +375,15 @@ func runSpecsRatchetValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string)
 
 // runDecisionsValidate is the third step of the workspace-scoped
 // `validate-workspace` command: every committed decision registry — the root
-// one and each project's, a decisions/ directory or one decisions.json — and
-// the files each of their checks names.
+// one and each project's, a decisions/ directory or one decisions.json — read
+// for what belongs to no single project (usable registries, unique ids,
+// resolving ADR links, and a project that runs validate for each project
+// registry), and the root registry's checks against the files they name.
 //
 // A check's read set is whatever its own `files` globs name, and those globs
-// are authored per repository, so no narrow task-input pattern can cover them.
-// The step reads the workspace through its candidate cut, and the task is
-// cached on the input `git:**`, which holds that cut: every file a glob can
-// match moves the key, and an ignored file is neither read nor keyed.
+// are authored per repository, so no task-input pattern can name it. The task
+// is keyed on what the decisions:workspace input selector lists, so an edit
+// to a file no root glob names replays it from the cache.
 //
 // There is no verification-mode knob. `architecture` has one because a
 // workspace adopts a graph gradually; a decision a repository has written down
@@ -393,7 +394,24 @@ func runDecisionsValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (s
 	if err != nil {
 		return "", nil, err
 	}
-	report, verdict := sdd.BuildDecisionsResult(ws)
+	report, verdict := sdd.BuildWorkspaceDecisionsResult(ws)
+	return publishDecisions(emit, report, verdict)
+}
+
+// runProjectDecisionsValidate is the decisions step of a project's
+// `validate`: the project's own registry, proved against the files its checks
+// name inside the project directory, keyed on what the decisions:project input
+// selector lists.
+func runProjectDecisionsValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
+	ws, selection, err := projectValidationView(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	report, verdict := sdd.BuildProjectDecisionsResult(ws, selection.ProjectIDs[0])
+	return publishDecisions(emit, report, verdict)
+}
+
+func publishDecisions(emit *jsonl.Emitter, report sdd.DecisionsReport, verdict error) (string, map[string]any, error) {
 	publishDiagnostics(emit, report.Diagnostics)
 	// One diagnostic per violating file, anchored on that file rather than on
 	// the registry: the reader has to open the file that broke the decision,
@@ -416,7 +434,7 @@ func runDecisionsValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (s
 // A recipe that names a sample the worktree does not contain, or a
 // second recipe for one intention, fails naming the index entry.
 //
-// Like decisions-validate it reads the candidate cut and is cached on the input
+// It reads the candidate cut and is cached on the input
 // `git:**`: a sample directory exists when it holds a candidate file, so
 // renaming, emptying or deleting one moves the key.
 func runRecipesValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
@@ -438,7 +456,7 @@ func runRecipesValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (str
 // A stale or missing committed file is written on CI too, where the rule that
 // fails a run whose gate changed the tree reports it.
 //
-// Like decisions-validate it reads the candidate cut and is cached on the input
+// It reads the candidate cut and is cached on the input
 // `git:**`, which holds every putnami.json it reads and the file it rewrites.
 // The CLI never replays a run that rewrote the file: the next run is keyed on
 // the rewritten bytes, and only its clean result is replayed.
@@ -562,7 +580,7 @@ func runAgentAttributionValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []str
 // workspace that declares no list has not adopted the gate and passes with a
 // note.
 //
-// Like decisions-validate it reads the candidate cut and is cached on the input
+// It reads the candidate cut and is cached on the input
 // `git:**`, which holds every manifest and spec it reads and the debt list.
 // Each member's putnami.json reaches it on the wire, and a key on the cut also
 // holds the membership with its configs, so declaring a featureAuthority moves

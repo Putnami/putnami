@@ -9,6 +9,7 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 	featureproto "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
+	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
 )
 
 // scaleToZeroRegistry is the shape the issue's example uses: one checkable
@@ -54,6 +55,14 @@ func decisionsWorkspace(t *testing.T) string {
 	return resolved
 }
 
+// sddProject is a project that runs @putnami/sdd, whose validate proves its
+// registry.
+func sddProject(name, path string) *workspace.Project {
+	project := appProject(name, path)
+	project.Extensions = []string{SDDExtensionName}
+	return project
+}
+
 func committedDecisions(t *testing.T, root, contents string) {
 	t.Helper()
 	writeFixtureFile(t, filepath.Join(root, featureproto.DecisionsFilename), contents)
@@ -66,7 +75,7 @@ func committedDecisions(t *testing.T, root, contents string) {
 func TestDecisionsAbsentRegistryIsAdoption(t *testing.T) {
 	spectest.Proves(t, "tooling/specification-driven-development", "settled-decisions-are-enforced", "an-absent-registry-is-adoption")
 	root := decisionsWorkspace(t)
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("an absent registry failed the task: %v", err)
 	}
@@ -93,7 +102,7 @@ func TestDecisionsViolationNamesTheDecision(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, "services", "api", "deploy.json"),
 		`{"scaling":{"minInstances":9}}`)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err == nil {
 		t.Fatal("a violated decision did not fail the task")
 	}
@@ -140,8 +149,8 @@ func TestDecisionsProjectRegistryJudgesOnlyItsDirectory(t *testing.T) {
 	// A registry outside any project directory governs nothing and is not read.
 	writeFixtureFile(t, filepath.Join(root, "services", featureproto.DecisionsFilename), `{"protocolVersion":1,`)
 
-	ws := fixtureWorkspace("w", root, appProject("api", "services/api"), appProject("api-admin", "services/api-admin"))
-	report, err := BuildDecisionsResult(ws)
+	ws := fixtureWorkspace("w", root, sddProject("api", "services/api"), sddProject("api-admin", "services/api-admin"))
+	report, err := BuildProjectDecisionsResult(ws, "/services/api")
 	if err == nil {
 		t.Fatal("a violated project decision did not fail the task")
 	}
@@ -167,7 +176,7 @@ func TestDecisionsIDsAreUniqueAcrossRegistries(t *testing.T) {
 	committedDecisions(t, root, scaleToZeroRegistry)
 	writeFixtureFile(t, filepath.Join(root, "api", featureproto.DecisionsFilename), `{"protocolVersion":1,"decisions":[
 		{"id":"D-002","statement":"another rule","settled":"2026-09-03","settledBy":"fdumay","reviewOnly":true}]}`)
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root, appProject("api", "api")))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root, sddProject("api", "api")))
 	if err == nil {
 		t.Fatal("an id settled in two registries passed")
 	}
@@ -185,7 +194,7 @@ func TestDecisionsSatisfiedRegistryPasses(t *testing.T) {
 	committedDecisions(t, root, scaleToZeroRegistry)
 	writeFixtureFile(t, filepath.Join(root, "services", "api", "infra", "requirements.json"),
 		`{"protocolVersion":2,"scaling":{"minInstances":0}}`)
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("a held decision failed the task: %v", err)
 	}
@@ -197,7 +206,7 @@ func TestDecisionsSatisfiedRegistryPasses(t *testing.T) {
 	// is what lets one format serve many repositories.
 	empty := decisionsWorkspace(t)
 	committedDecisions(t, empty, scaleToZeroRegistry)
-	emptyReport, err := BuildDecisionsResult(fixtureWorkspace("w", empty))
+	emptyReport, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", empty))
 	if err != nil {
 		t.Fatalf("a registry with no matching file failed the task: %v", err)
 	}
@@ -213,7 +222,7 @@ func TestDecisionsMalformedMatchedFileFailsClosed(t *testing.T) {
 	committedDecisions(t, root, scaleToZeroRegistry)
 	writeFixtureFile(t, filepath.Join(root, "infra", "requirements.json"), `{"scaling":`)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err == nil {
 		t.Fatal("a matched file that is not JSON was treated as satisfied")
 	}
@@ -233,7 +242,7 @@ func TestDecisionsGeneratedAndVendoredTreesAreNeverRead(t *testing.T) {
 		writeFixtureFile(t, filepath.Join(root, "app", excluded, "infra", "requirements.json"),
 			`{"scaling":{"minInstances":1}}`)
 	}
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("an excluded tree failed the task: %v", err)
 	}
@@ -255,7 +264,7 @@ func TestDecisionsSymlinkedMatchIsNotRead(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "app", "infra", "requirements.json")); err != nil {
 		t.Skipf("this filesystem refuses symlinks: %v", err)
 	}
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("a symlinked match failed the task: %v", err)
 	}
@@ -290,7 +299,7 @@ func TestDecisionsRegistryFailsClosed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := decisionsWorkspace(t)
 			committedDecisions(t, root, contents)
-			report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+			report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 			if err == nil {
 				t.Fatalf("an unusable registry passed: %+v", report)
 			}
@@ -318,12 +327,12 @@ func TestDecisionsADRMustResolveInTheWorktree(t *testing.T) {
 		 "adr":"tooling/cli/doc/adr/0099-missing.md","reviewOnly":true}]}`
 	root := decisionsWorkspace(t)
 	committedDecisions(t, root, registry)
-	if _, err := BuildDecisionsResult(fixtureWorkspace("w", root)); err == nil {
+	if _, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root)); err == nil {
 		t.Fatal("a dangling adr link passed")
 	}
 
 	writeFixtureFile(t, filepath.Join(root, "tooling", "cli", "doc", "adr", "0099-missing.md"), "# ADR\n")
-	if _, err := BuildDecisionsResult(fixtureWorkspace("w", root)); err != nil {
+	if _, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root)); err != nil {
 		t.Fatalf("a resolvable adr link failed: %v", err)
 	}
 }
@@ -337,7 +346,7 @@ func TestDecisionsReviewOnlyNeverFails(t *testing.T) {
 		{"id":"D-003","statement":"every GitHub artifact is written in English","settled":"2026-09-11","settledBy":"fdumay","reviewOnly":true}]}`)
 	writeFixtureFile(t, filepath.Join(root, "infra", "requirements.json"), `{"scaling":{"minInstances":7}}`)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("a review-only registry failed the task: %v", err)
 	}
@@ -374,7 +383,7 @@ func TestDecisionsDirectoryFormNamesTheDecisionFile(t *testing.T) {
 	decisionFile(t, root, "", "pull-requests-name-deletions", reviewOnlyBody)
 	writeFixtureFile(t, filepath.Join(root, "sites", "site", "infra", "requirements.json"), `{"scaling":{"minInstances":1}}`)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err == nil {
 		t.Fatal("a violated decision did not fail the task")
 	}
@@ -400,7 +409,7 @@ func TestDecisionsBothFormsFailClosed(t *testing.T) {
 	committedDecisions(t, root, scaleToZeroRegistry)
 	decisionFile(t, root, "", "cache-trust", reviewOnlyBody)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err == nil {
 		t.Fatal("a scope with both registry forms passed")
 	}
@@ -418,7 +427,7 @@ func TestDecisionsIDsAreUniqueIgnoringCase(t *testing.T) {
 	decisionFile(t, root, "", "cache-trust", reviewOnlyBody)
 	decisionFile(t, root, "api", "Cache-Trust", reviewOnlyBody)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root, appProject("api", "api")))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root, sddProject("api", "api")))
 	if err == nil {
 		t.Fatal("two ids that differ only in case passed")
 	}
@@ -438,7 +447,7 @@ func TestDecisionsDirectoryFormReadsTheCandidateCut(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, "decisions", "draft-x.json"), `{"protocolVersion":1,`)
 	writeFixtureFile(t, filepath.Join(root, "decisions", "nested", "other.json"), `{"protocolVersion":1,`)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("an ignored or nested file was read as a decision: %v %+v", err, report.Diagnostics)
 	}
@@ -457,7 +466,7 @@ func TestDecisionsFindingsAreOrdered(t *testing.T) {
 		writeFixtureFile(t, filepath.Join(root, project, "infra", "requirements.json"),
 			`{"scaling":{"minInstances":3}}`)
 	}
-	first, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	first, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err == nil {
 		t.Fatal("three violations did not fail the task")
 	}
@@ -469,7 +478,7 @@ func TestDecisionsFindingsAreOrdered(t *testing.T) {
 	if strings.Join(paths, ",") != strings.Join(want, ",") {
 		t.Fatalf("findings order = %v, want %v", paths, want)
 	}
-	second, _ := BuildDecisionsResult(fixtureWorkspace("w", root))
+	second, _ := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if len(second.Findings) != len(first.Findings) {
 		t.Fatalf("a second run reported %d findings, the first %d", len(second.Findings), len(first.Findings))
 	}
@@ -490,7 +499,7 @@ func TestDecisionsReviewOnlyWarnsWithItsWaysOut(t *testing.T) {
 	decisionFile(t, root, "", "pull-requests-name-deletions", reviewOnlyBody)
 	writeFixtureFile(t, filepath.Join(root, "sites", "site", "infra", "requirements.json"), `{"scaling":{"minInstances":0}}`)
 
-	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	report, err := BuildWorkspaceDecisionsResult(fixtureWorkspace("w", root))
 	if err != nil {
 		t.Fatalf("a review-only decision failed the task: %v", err)
 	}
@@ -517,7 +526,7 @@ func TestDecisionsReviewOnlyWarnsWithItsWaysOut(t *testing.T) {
 
 	checked := decisionsWorkspace(t)
 	decisionFile(t, checked, "", "D-001", scaleToZeroBody)
-	report, err = BuildDecisionsResult(fixtureWorkspace("w", checked))
+	report, err = BuildWorkspaceDecisionsResult(fixtureWorkspace("w", checked))
 	if err != nil || len(report.Diagnostics) != 0 {
 		t.Fatalf("a checked decision drew %+v (%v), want nothing", report.Diagnostics, err)
 	}

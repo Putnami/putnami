@@ -15,6 +15,7 @@ import (
 	proto "go.putnami.dev/protocol/extension"
 	featureproto "go.putnami.dev/protocol/features"
 	supportproto "go.putnami.dev/protocol/support"
+	wsproto "go.putnami.dev/protocol/workspace"
 	sdkmanifest "go.putnami.dev/sdk/extension/manifest"
 )
 
@@ -36,18 +37,13 @@ const manifestPath = "putnami.extension.json"
 // the single source of truth TestCommittedManifestIsTheAuthoredOne holds the
 // committed JSON to.
 //
-// Two things the builder cannot express are set afterwards, and both are
-// re-validated through sdkmanifest.Validate so nothing skips the protocol's
-// verdict:
-//
-//   - runtime. The SDK builder (tooling/extension-sdk/manifest) has methods for
-//     commands, command groups and tasks, but none for the runtime
-//     lifecycle primitive, so the RuntimeDefinition is assigned directly. That
-//     gap is worth a Builder.Runtime method, which is an SDK change.
-//   - cliContract. Build stamps it only when the manifest declares a contract
-//     surface it can be earned against; see
-//     TestScaffoldStampsItsContractExplicitly for why this manifest has to
-//     carry the stamp anyway.
+// The runtime goes through Builder.Runtime, before Build, because the tasks
+// name the input selectors it lists. One thing the builder cannot express is
+// set afterwards, and re-validated through sdkmanifest.Validate so nothing
+// skips the protocol's verdict: cliContract. Build stamps it only when the
+// manifest declares a contract surface it can be earned against; see
+// TestScaffoldStampsItsContractExplicitly for why this manifest has to carry
+// the stamp anyway.
 func authoredManifest(t *testing.T) *proto.Manifest {
 	t.Helper()
 
@@ -68,12 +64,12 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		// `validate` plans `validate-workspace` too, with its own activation,
 		// even when no project's features or specs are touched.
 		Command("validate", proto.CommandDefinition{
-			Description: "Validate a project's specs against the features they detail. " +
+			Description: "Validate a project's specs against the features they detail, and prove the project's settled decisions against the files their checks name. " +
 				"The features themselves are validated once per workspace, by the features step of validate-workspace, which validate also runs.",
-			// The command activates for a project that authors either artifact.
-			// A project with neither has nothing to validate, so it is pruned at
-			// plan time rather than skipped at run time.
-			ActivationFiles: []string{"putnami.features.json", "features/*.json", "specs/*.json"},
+			// The command activates for a project that authors a feature, a
+			// spec or a decision. A project with none has nothing to validate,
+			// so it is pruned at plan time rather than skipped at run time.
+			ActivationFiles: []string{"putnami.features.json", "features/*.json", "specs/*.json", "decisions.json", "decisions/*.json"},
 			AlsoRuns:        []string{"validate-workspace"},
 			// Both validation commands check their subject against its
 			// criteria, and declare it, so a workspace without @putnami/dev
@@ -83,8 +79,16 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// their key is the whole candidate cut, so one task answers for
 			// every project, and the CLI fails a run only on the findings of
 			// the projects it selected.
+			// Each step activates on its own documents, so a project with no
+			// registry starts no decisions job, and one with only a registry no
+			// specs job.
 			Run: []proto.PipelineStep{
-				{ID: "specs", Task: "specs-validate"},
+				{ID: "specs", Task: "specs-validate",
+					Activation: &proto.StepActivation{Files: []string{"putnami.features.json", "features/*.json", "specs/*.json"}}},
+				// The project's own decisions: a run that selects the project
+				// proves them, keyed on the files their checks name.
+				{ID: "decisions", Task: "project-decisions-validate",
+					Activation: &proto.StepActivation{Files: []string{"decisions.json", "decisions/*.json"}}},
 			},
 		}).
 		Command("validate-workspace", proto.CommandDefinition{
@@ -315,28 +319,19 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("decisions-validate", proto.TaskDefinition{
-			Description: "Prove the workspace's committed decision registries, the root one and each project's, against this worktree: each is a decisions/ directory with one <id>.json file per decision, or one decisions.json, never both. Each decision states a settled value with a stable id, the date it was settled and who settled it, " +
+			Description: "Prove the workspace's root decision registry against this worktree, and read every project's for what belongs to no single project: each registry is usable, ids are unique across them ignoring case, every ADR a registry links is a file, and the project of each project registry runs @putnami/sdd, whose validate proves it. " +
+				"A registry is a decisions/ directory with one <id>.json file per decision, or one decisions.json, never both. Each decision states a settled value with a stable id, the date it was settled and who settled it, " +
 				"and carries either a json-value check validate proves or the reviewOnly mark a reviewer holds, which passes with a warning that names the ways out. A violation fails naming the decision \u2014 id, statement and settled date \u2014 so the way out is to " +
-				"change the decision, not the code; an absent registry is adoption, never a failure. A check reads the files its own `files` globs name, and a repository authors those globs, " +
-				"so the task reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the input `git:**`, which holds that cut: " +
-				"editing, adding, deleting or renaming a file a glob can match moves the key, and an ignored file is neither read nor keyed. " +
+				"change the decision, not the code; an absent registry is adoption, never a failure. A check reads the candidate files its own `files` globs name, and a repository authors those globs, " +
+				"so the task is keyed on what the decisions:workspace input selector lists: every registry, the ADRs they link, the putnami.json files that say which extensions a registry's project runs, and every file a root glob matches on the disk, " +
+				"with the listing of the workspace's Git candidate cut beside them. An edit to a file no root glob names replays the verdict from the cache, and an ignored file is never read. " +
 				"There is no verification-mode knob: a decision a repository wrote down and dated is either held or re-decided, and a report mode would be the silent re-decision the registry exists to prevent.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"decisions-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
-			// `git:**` holds the whole repository's candidate cut, the set the
-			// task reads. The port is project-scoped because a workspace-once
-			// task's project is rooted at the workspace root: a workspace port
-			// alone would leave the project side of the key empty, and the CLI
-			// keys an empty project side on every file under the root, ignored
-			// build output included.
-			Inputs: map[string]proto.TaskInputPort{
-				// The cut the port keys, which the job reads from its context.
-				"candidateFiles": {From: "runtime"},
-				"repository":     {From: "project", Files: []string{"git:**"}},
-			},
+			Inputs:    decisionInputs("decisions:workspace"),
 			// It reads arbitrary committed files a repository's own globs name,
 			// so it is serialized after the tasks that REWRITE the tree: a
 			// formatter reflowing a JSON document while this task parses it
@@ -345,7 +340,27 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Reads: []proto.ResourceRef{{ID: proto.ResourceIDSources}},
 			Cache: cacheEnabledNoOutput(),
 			Outputs: map[string]proto.TaskOutputPort{
-				"data": {Description: "Decision report: registry presence, the settled/enforced/review-only accounting, the files checked, and one finding per violating file."},
+				"data": {Description: "Decision report: registry presence, the settled/enforced/review-only accounting of the root registry, the files checked, and one finding per violating file."},
+			},
+			Declares: sdkmanifest.Declares(),
+		}).
+		Task("project-decisions-validate", proto.TaskDefinition{
+			Description: "Prove one project's decision registry, a decisions/ directory with one <id>.json file per decision or one decisions.json, against the candidate files its checks' globs name inside the project directory. " +
+				"A violation fails naming the decision \u2014 id, statement and settled date \u2014 and an absent registry is adoption. The root registry belongs to validate-workspace. " +
+				"The task is keyed on what the decisions:project input selector lists, the registry and every file a glob matches on the disk, with the listing of the project's Git candidate cut and the workspace membership beside them, " +
+				"so --projects and --impacted select it like any other task, and an edit to a file no glob names replays the verdict from the cache.",
+			Kind:      "command",
+			Command:   "{extensionRuntime}",
+			Args:      []string{"project-decisions-validate"},
+			Cwd:       "{workspaceRoot}",
+			TimeoutMs: 120000,
+			Inputs:    decisionInputs("decisions:project"),
+			// Serialized after the tasks that rewrite the tree, for the reason
+			// decisions-validate gives.
+			Reads: []proto.ResourceRef{{ID: proto.ResourceIDSources}},
+			Cache: cacheEnabledNoOutput(),
+			Outputs: map[string]proto.TaskOutputPort{
+				"data": {Description: "Decision report of the project's registry: the settled/enforced/review-only accounting, the files checked, and one finding per violating file."},
 			},
 			Declares: sdkmanifest.Declares(),
 		}).
@@ -594,12 +609,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 	// one-author rule reads better when the table it authors is next to it.
 	builder = withSDDCommandGroups(builder)
 
-	built, err := builder.Build()
-	if err != nil {
-		t.Fatalf("the authored manifest was rejected at authoring time: %v", err)
-	}
-
-	built.Runtime = &proto.RuntimeDefinition{
+	builder = builder.Runtime(proto.RuntimeDefinition{
 		Executable: "compiled/putnami-sdd",
 		Toolchains: map[string]proto.RuntimeToolchain{
 			"runtimeCompiler": {
@@ -632,6 +642,14 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Inputs:     []string{"bin/prepare", "cmd/**", "go.mod", "go.sum", "internal/**"},
 			Toolchains: []string{"runtimeCompiler"},
 		},
+		// The decision tasks' read set is named by the registries' globs, which
+		// no manifest pattern can name: these selectors list it.
+		InputSelectors: []string{"decisions:project", "decisions:workspace"},
+	})
+
+	built, err := builder.Build()
+	if err != nil {
+		t.Fatalf("the authored manifest was rejected at authoring time: %v", err)
 	}
 	// The stamp the packager earns for this vocabulary: the `git:` inputs of
 	// the workspace checks need the contract that keys the executable bit, and
@@ -650,9 +668,30 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 	built.OptionNamespaces = []string{"sdd", "publish", "evidence"}
 
 	if err := sdkmanifest.Validate(built); err != nil {
-		t.Fatalf("the manifest is not conformant once the runtime is attached: %v", err)
+		t.Fatalf("the manifest is not conformant once the contract is stamped: %v", err)
 	}
 	return built
+}
+
+// decisionInputs are the ports of a decision task. The selector lists every
+// file the verdict could read, from the disk; which of them are candidates is
+// what the candidateFiles port keys: the listing of the cut at or below the
+// task's directory, with each path's index mode, which the job reads from its
+// context instead of asking Git.
+func decisionInputs(selector string) map[string]proto.TaskInputPort {
+	inputs := map[string]proto.TaskInputPort{
+		"decisions":      {From: "project", Files: []string{selector}},
+		"candidateFiles": {From: "runtime"},
+	}
+	if selector == "decisions:project" {
+		// The project step refuses a glob that reaches a nested project, which
+		// the membership says. A `git:` input makes the CLI key the workspace
+		// membership. It is a workspace port: a project one would join the
+		// selector's selection, and a selection that mixes a selector with
+		// `git:` fails the task outside a Git work tree.
+		inputs["membership"] = proto.TaskInputPort{From: "workspace", Files: []string{"git:putnami.workspace.json"}}
+	}
+	return inputs
 }
 
 // committedManifest parses the shipped putnami.extension.json exactly as
@@ -842,15 +881,20 @@ func TestValidationCommandsCarryTheActivationsD1Settles(t *testing.T) {
 	if project.Activation != "" {
 		t.Errorf("validate activation = %q, want the default project scope", project.Activation)
 	}
-	if want := []string{"putnami.features.json", "features/*.json", "specs/*.json"}; !reflect.DeepEqual(project.ActivationFiles, want) {
+	if want := []string{"putnami.features.json", "features/*.json", "specs/*.json", "decisions.json", "decisions/*.json"}; !reflect.DeepEqual(project.ActivationFiles, want) {
 		t.Errorf("validate activationFiles = %v, want %v", project.ActivationFiles, want)
 	}
 	// The features of every project are a step of validate-workspace, keyed
-	// on the whole candidate cut once; the per-project command keeps the specs.
-	if len(project.Run) != 1 ||
+	// on the whole candidate cut once; the per-project command keeps the specs
+	// and the project's own decisions, two independent steps.
+	if len(project.Run) != 2 ||
 		project.Run[0].Task != "specs-validate" ||
-		len(project.Run[0].DependsOn) != 0 {
-		t.Errorf("validate pipeline = %+v, want specs-validate alone", project.Run)
+		project.Run[1].Task != "project-decisions-validate" ||
+		project.Run[0].Activation == nil || !reflect.DeepEqual(project.Run[0].Activation.Files, []string{"putnami.features.json", "features/*.json", "specs/*.json"}) ||
+		project.Run[1].Activation == nil || !reflect.DeepEqual(project.Run[1].Activation.Files, []string{"decisions.json", "decisions/*.json"}) ||
+		len(project.Run[0].DependsOn) != 0 ||
+		len(project.Run[1].DependsOn) != 0 {
+		t.Errorf("validate pipeline = %+v, want specs-validate and project-decisions-validate", project.Run)
 	}
 
 	workspace, found := m.Commands["validate-workspace"]
@@ -907,10 +951,11 @@ func TestValidationCommandsCarryTheActivationsD1Settles(t *testing.T) {
 // REPORTS ON. specs-validate reports on one project and resolves against every
 // authored manifest and spec in the workspace, so it declares both.
 // architecture-validate reads the workspace's ARC declarations, capability
-// evidence, and adoption policy, which is exactly what it declares. The six
-// workspace steps whose read set no narrow pattern names (decisions, recipes,
-// codeowners, docs links, feature coverage and features) read the repository's
-// Git candidate cut and declare `git:**`, which holds it. features-validate
+// evidence, and adoption policy, which is exactly what it declares. The five
+// workspace steps whose read set no narrow pattern names (recipes, codeowners,
+// docs links, feature coverage and features) read the repository's Git
+// candidate cut and declare `git:**`, which holds it. The two decision steps
+// read what their registries' globs name, which their input selectors list. features-validate
 // reads evidence source bindings through that cut: a binding records each
 // bound file's executable bit, which a `git:` key holds, and a submodule
 // commit, over which a `git:` key refuses to exist.
@@ -948,7 +993,47 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 	// The port is project-scoped because a workspace-once task's project is
 	// rooted at the workspace root, and a project side left empty would key on
 	// every file under the root, ignored build output included.
-	for _, name := range []string{"decisions-validate", "recipes-validate", "codeowners-sync", "docs-links-validate", "feature-coverage-validate"} {
+	// The decision steps' read set is named by the registries' globs: a
+	// selector lists every file a glob matches, and the listing of the
+	// candidate cut keys which of them are candidates.
+	for _, name := range []string{"decisions-validate", "project-decisions-validate"} {
+		task := m.Tasks[name]
+		if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
+			t.Errorf("task %q cache = %+v, want enabled with noOutput: its key holds what its selector lists", name, task.Cache)
+		}
+		selector := "decisions:workspace"
+		if name == "project-decisions-validate" {
+			selector = "decisions:project"
+		}
+		want := map[string]proto.TaskInputPort{
+			"decisions":      {From: "project", Files: []string{selector}},
+			"candidateFiles": {From: "runtime"},
+		}
+		if name == "project-decisions-validate" {
+			want["membership"] = proto.TaskInputPort{From: "workspace", Files: []string{"git:putnami.workspace.json"}}
+		}
+		if !reflect.DeepEqual(task.Inputs, want) {
+			t.Errorf("task %q inputs = %+v, want %+v", name, task.Inputs, want)
+		}
+		// A project port that names the selector names no `git:` pattern: the
+		// CLI joins every project port into one selection, which fails
+		// outside a Git work tree when it mixes the two.
+		for port, input := range task.Inputs {
+			if input.From != "project" {
+				continue
+			}
+			for _, pattern := range input.Files {
+				if _, isGit := wsproto.GitFilePattern(pattern); isGit {
+					t.Errorf("task %q project port %q names %q beside the decisions selector", name, port, pattern)
+				}
+			}
+		}
+	}
+	if want := []string{"decisions:project", "decisions:workspace"}; m.Runtime == nil || !reflect.DeepEqual(m.Runtime.InputSelectors, want) {
+		t.Errorf("runtime input selectors = %+v, want %v", m.Runtime, want)
+	}
+
+	for _, name := range []string{"recipes-validate", "codeowners-sync", "docs-links-validate", "feature-coverage-validate"} {
 		task := m.Tasks[name]
 		if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
 			t.Errorf("task %q cache = %+v, want enabled with noOutput: its key holds the candidate cut it reads", name, task.Cache)

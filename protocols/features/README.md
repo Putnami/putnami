@@ -766,8 +766,10 @@ not named by its id, a missing field, a `settled` date that is not
 `YYYY-MM-DD`, an unknown `kind`, `rule` or `whenMissing`, a check with no
 glob, an `adr` outside the `doc/adr` convention, or a scope that holds both
 forms all produce `features.invalid_decision_registry`. An **absent** registry
-is adoption, never a failure. The `@putnami/sdd` extension proves every
-registry as the `decisions-validate` step of `validate-workspace`.
+is adoption, never a failure. The `@putnami/sdd` extension proves a project's
+registry in the `project-decisions-validate` step of that project's `validate`,
+and the root one, with what spans registries, in the `decisions-validate` step
+of `validate-workspace`.
 `putnami context generate` names the registries in one line of the
 workspace's `AGENTS.md` guidance block and lists no decision. The registries
 hold the decisions in full.

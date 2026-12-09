@@ -6,7 +6,7 @@
   "featureAuthority": {
     "none": "A measurement tool of this repository: it times the templates and an agent corpus against a tree, on demand, and ships no user outcome."
   },
-  "extensions": ["/typescript/extension"],
+  "extensions": ["/typescript/extension", "/tooling/sdd-extension"],
   "options": {
     "test": {
       "coverage": false,

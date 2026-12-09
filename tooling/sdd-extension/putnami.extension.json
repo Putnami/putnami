@@ -42,7 +42,8 @@
         "internal/**"
       ],
       "toolchains": ["runtimeCompiler"]
-    }
+    },
+    "inputSelectors": ["decisions:project", "decisions:workspace"]
   },
   "commands": {
     "sdd-architecture-init": {
@@ -267,17 +268,29 @@
       ]
     },
     "validate": {
-      "description": "Validate a project's specs against the features they detail. The features themselves are validated once per workspace, by the features step of validate-workspace, which validate also runs.",
+      "description": "Validate a project's specs against the features they detail, and prove the project's settled decisions against the files their checks name. The features themselves are validated once per workspace, by the features step of validate-workspace, which validate also runs.",
       "traits": {"kind": "criteria"},
       "activationFiles": [
         "putnami.features.json",
         "features/*.json",
-        "specs/*.json"
+        "specs/*.json",
+        "decisions.json",
+        "decisions/*.json"
       ],
       "run": [
         {
           "id": "specs",
-          "task": "specs-validate"
+          "task": "specs-validate",
+          "activation": {
+            "files": ["putnami.features.json", "features/*.json", "specs/*.json"]
+          }
+        },
+        {
+          "id": "decisions",
+          "task": "project-decisions-validate",
+          "activation": {
+            "files": ["decisions.json", "decisions/*.json"]
+          }
         }
       ],
       "alsoRuns": [
@@ -807,7 +820,7 @@
       "declares": {}
     },
     "decisions-validate": {
-      "description": "Prove the workspace's committed decision registries, the root one and each project's, against this worktree: each is a decisions/ directory with one <id>.json file per decision, or one decisions.json, never both. Each decision states a settled value with a stable id, the date it was settled and who settled it, and carries either a json-value check validate proves or the reviewOnly mark a reviewer holds, which passes with a warning that names the ways out. A violation fails naming the decision \u2014 id, statement and settled date \u2014 so the way out is to change the decision, not the code; an absent registry is adoption, never a failure. A check reads the files its own `files` globs name, and a repository authors those globs, so the task reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the input `git:**`, which holds that cut: editing, adding, deleting or renaming a file a glob can match moves the key, and an ignored file is neither read nor keyed. There is no verification-mode knob: a decision a repository wrote down and dated is either held or re-decided, and a report mode would be the silent re-decision the registry exists to prevent.",
+      "description": "Prove the workspace's root decision registry against this worktree, and read every project's for what belongs to no single project: each registry is usable, ids are unique across them ignoring case, every ADR a registry links is a file, and the project of each project registry runs @putnami/sdd, whose validate proves it. A registry is a decisions/ directory with one <id>.json file per decision, or one decisions.json, never both. Each decision states a settled value with a stable id, the date it was settled and who settled it, and carries either a json-value check validate proves or the reviewOnly mark a reviewer holds, which passes with a warning that names the ways out. A violation fails naming the decision — id, statement and settled date — so the way out is to change the decision, not the code; an absent registry is adoption, never a failure. A check reads the candidate files its own `files` globs name, and a repository authors those globs, so the task is keyed on what the decisions:workspace input selector lists: every registry, the ADRs they link, the putnami.json files that say which extensions a registry's project runs, and every file a root glob matches on the disk, with the listing of the workspace's Git candidate cut beside them. An edit to a file no root glob names replays the verdict from the cache, and an ignored file is never read. There is no verification-mode knob: a decision a repository wrote down and dated is either held or re-decided, and a report mode would be the silent re-decision the registry exists to prevent.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -816,19 +829,59 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
-        "candidateFiles": {
-          "from": "runtime"
-        },
-        "repository": {
+        "decisions": {
           "from": "project",
           "files": [
-            "git:**"
+            "decisions:workspace"
           ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
         }
       },
       "outputs": {
         "data": {
-          "description": "Decision report: registry presence, the settled/enforced/review-only accounting, the files checked, and one finding per violating file."
+          "description": "Decision report: registry presence, the settled/enforced/review-only accounting of the root registry, the files checked, and one finding per violating file."
+        }
+      },
+      "reads": [
+        "sources"
+      ],
+      "cache": {
+        "enabled": true,
+        "noOutput": true
+      },
+      "declares": {}
+    },
+    "project-decisions-validate": {
+      "description": "Prove one project's decision registry, a decisions/ directory with one <id>.json file per decision or one decisions.json, against the candidate files its checks' globs name inside the project directory. A violation fails naming the decision — id, statement and settled date — and an absent registry is adoption. The root registry belongs to validate-workspace. The task is keyed on what the decisions:project input selector lists, the registry and every file a glob matches on the disk, with the listing of the project's Git candidate cut and the workspace membership beside them, so --projects and --impacted select it like any other task, and an edit to a file no glob names replays the verdict from the cache.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "project-decisions-validate"
+      ],
+      "cwd": "{workspaceRoot}",
+      "timeoutMs": 120000,
+      "inputs": {
+        "decisions": {
+          "from": "project",
+          "files": [
+            "decisions:project"
+          ]
+        },
+        "membership": {
+          "from": "workspace",
+          "files": [
+            "git:putnami.workspace.json"
+          ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
+        }
+      },
+      "outputs": {
+        "data": {
+          "description": "Decision report of the project's registry: the settled/enforced/review-only accounting, the files checked, and one finding per violating file."
         }
       },
       "reads": [

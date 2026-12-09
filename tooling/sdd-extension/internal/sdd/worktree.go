@@ -26,6 +26,10 @@ type worktree struct {
 	root string
 	// tree is the candidate cut of root, or nil outside a Git work tree.
 	tree *gitcandidate.Tree
+	// prefix is root's workspace-relative directory when the worktree opens
+	// one project's cut (openProjectWorktree): readRegular, isRegular and
+	// regularFilesIn take workspace-relative paths below it. Empty otherwise.
+	prefix string
 }
 
 // openWorktree lists the candidate cut of root once. An enumeration that fails
@@ -46,6 +50,29 @@ func openWorktreeFrom(facts *job.Tree, root string) (*worktree, error) {
 	return &worktree{root: root, tree: tree}, nil
 }
 
+// openProjectWorktree opens the cut of the project directory scope, which a
+// project task's candidateFiles context covers, so reading it starts no Git.
+func openProjectWorktree(facts *job.Tree, workspaceRoot, scope string) (*worktree, error) {
+	workspaceRoot = filepath.Clean(workspaceRoot)
+	root := filepath.Join(workspaceRoot, filepath.FromSlash(scope))
+	tree, err := gitcandidate.OpenFrom(&job.Context{WorkspaceRoot: workspaceRoot, Tree: facts}, root)
+	if err != nil {
+		return nil, fmt.Errorf("list the candidate files of %s: %w", scope, err)
+	}
+	return &worktree{root: root, tree: tree, prefix: scope}, nil
+}
+
+// local maps a workspace-relative path to the worktree's root.
+func (w *worktree) local(rel string) string {
+	if w.prefix == "" {
+		return rel
+	}
+	if rel == w.prefix {
+		return "."
+	}
+	return strings.TrimPrefix(rel, w.prefix+"/")
+}
+
 func (w *worktree) path(rel string) string {
 	return filepath.Join(w.root, filepath.FromSlash(rel))
 }
@@ -54,6 +81,7 @@ func (w *worktree) path(rel string) string {
 // regular file: a symbolic link is not followed, and the read is bounded as
 // readOptionalBoundedRegularFile bounds it. An absent file is fs.ErrNotExist.
 func (w *worktree) readRegular(rel string) ([]byte, error) {
+	rel = w.local(rel)
 	if w.tree == nil {
 		return readOptionalBoundedRegularFile(w.path(rel))
 	}
@@ -70,6 +98,7 @@ func (w *worktree) readRegular(rel string) ([]byte, error) {
 // isRegular reports whether rel is a regular file, not following a symbolic
 // link.
 func (w *worktree) isRegular(rel string) bool {
+	rel = w.local(rel)
 	if w.tree == nil {
 		info, err := os.Lstat(w.path(rel))
 		return err == nil && info.Mode().IsRegular()
@@ -176,6 +205,7 @@ func (w *worktree) candidateRegularFiles(skip func(name string) bool) []string {
 // listed. An absent directory, or inside a Git work tree one that holds no
 // candidate, is fs.ErrNotExist.
 func (w *worktree) regularFilesIn(dir string) ([]string, error) {
+	dir = w.local(dir)
 	if w.tree == nil {
 		entries, err := os.ReadDir(w.path(dir))
 		if err != nil {

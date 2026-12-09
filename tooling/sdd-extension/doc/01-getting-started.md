@@ -36,8 +36,8 @@ Declaring the extension at the workspace level makes the commands exist. It does
 both are required:
 
 1. the command's `activationFiles` match the project's tree — for `validate`,
-   a `putnami.features.json`, at least one `features/*.json` or at least one
-   `specs/*.json`; and
+   a `putnami.features.json`, at least one `features/*.json`, at least one
+   `specs/*.json`, a `decisions.json` or at least one `decisions/*.json`; and
 2. the project names the extension in its own `putnami.json` `extensions` array.
 
 ```json
@@ -52,7 +52,9 @@ workspace pay nothing. It is also the one **silent** way to escape the gate: a
 project that starts authoring a spec and forgets the declaration is simply not
 validated, and the run looks exactly like a project with nothing to validate.
 This repository asserts the invariant for itself in
-`workspace_adoption_test.go`; a downstream workspace owns its own.
+`workspace_adoption_test.go`; a downstream workspace owns its own. A decision
+registry is the exception: `validate-workspace` fails on a project registry
+whose project does not run `validate`, because no other task would prove it.
 
 ## What you get
 

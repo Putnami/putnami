@@ -165,6 +165,9 @@
       "validate~specs": {
         "reason": "Validates the project's specs; planned only for a project that holds them."
       },
+      "validate~decisions": {
+        "reason": "Proves the project's own decisions against the files their checks name; planned only for a project that holds a decision registry, and keyed on those files, so an edit outside every check's globs replays it."
+      },
       "validate-workspace~architecture": {
         "reason": "The workspace's architecture boundaries, checked once per run."
       },
@@ -235,7 +238,8 @@
         "test~generate",
         "test~test-identity",
         "test~test",
-        "validate~api"
+        "validate~api",
+        "validate~decisions"
       ],
       "workspace": [
         "validate-workspace~agent-attribution",
@@ -282,7 +286,8 @@
         "test~generate",
         "test~test-identity",
         "test~test",
-        "validate~api"
+        "validate~api",
+        "validate~decisions"
       ],
       "workspace": [
         "validate-workspace~agent-attribution",

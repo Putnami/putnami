@@ -9,6 +9,7 @@
     "tooling/specification-driven-development#codeowners-follow-declared-owners",
     "tooling/specification-driven-development#configured-docs-patterns-select-the-documents",
     "tooling/specification-driven-development#coverage-debt-only-shrinks",
+    "tooling/specification-driven-development#decisions-are-checked-per-project",
     "tooling/specification-driven-development#declared-inputs-cover-the-read-set",
     "tooling/specification-driven-development#enforce-needs-anchors",
     "tooling/specification-driven-development#every-document-has-working-links",

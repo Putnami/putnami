@@ -1,11 +1,13 @@
 package sdd
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
+	"maps"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -16,17 +18,18 @@ import (
 	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
 )
 
-// The decision gate of `validate-workspace`.
+// The decision gates of `validate` and `validate-workspace`.
 //
 // A workspace states what it has settled in decision registries: the one at
 // the root for decisions every project follows, and one per project directory
 // for that project's own. A registry is a decisions/ directory with one
 // <id>.json file per decision, or one decisions.json file
-// (featureproto.ReadScopeDecisions reads both). This engine reads every
-// registry, proves every decision that carries a check against the files the
-// check's own globs name inside the scope directory, and fails the task naming
-// the decision — its id, its statement, the date it was settled and the file
-// that holds it — rather than emitting a lint message a reader cannot act on.
+// (featureproto.ReadScopeDecisions reads both). A project's validate proves its
+// own registry, and validate-workspace the root one along with what belongs to
+// no single project: each check is proved against the files its own globs name
+// inside the scope directory, and a failure names the decision — its id, its
+// statement, the date it was settled and the file that holds it — rather than
+// emitting a lint message a reader cannot act on.
 //
 // Two properties of the verdict are deliberate.
 //
@@ -36,11 +39,12 @@ import (
 // an edit to that registry in the same diff.
 //
 // A check's read set is whatever its own `files` globs name, and those globs
-// are authored per repository, so no narrow task-input pattern can cover them.
-// The task therefore reads the workspace through its candidate cut
-// (worktree.go) and is cached on the input `git:**`, which holds every file a
-// glob can match: a registry, an ADR it links, and every file a check reads
-// move the key, and an ignored or generated file is neither read nor keyed.
+// are authored per repository, so no task-input pattern can name them. The
+// tasks read the workspace through its candidate cut (worktree.go) and are
+// keyed on what the decision input selectors list (decision_inputs.go): the
+// registries and every file a glob matches on the disk, with the listing of
+// the candidate cut beside them. An edit to a file no glob matches
+// moves no key, and an ignored file is never read.
 //
 // Decisions are SETTLED, not ratcheted, so there is no verification-mode knob.
 // `architecture` has one because a workspace adopts a graph gradually; a
@@ -81,6 +85,9 @@ type DecisionsReport struct {
 	// Diagnostics carries the registries' own errors, and one warning per
 	// review-only decision.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
+	// checked maps each file a project step proved to the decision file that
+	// named it first, for the nested-project rule.
+	checked map[string]string
 }
 
 // DecisionsSummary is what a run states about the registries it read.
@@ -161,7 +168,20 @@ func unusableDecisions(report DecisionsReport) (DecisionsReport, error) {
 		protocolcli.ErrInvalidConfig), report)
 }
 
-// BuildDecisionsResult is the whole of the workspace-scoped decision check.
+// SDDExtensionName is this extension's manifest name: a project whose
+// extensions resolve to it runs validate, which checks its decisions.
+const SDDExtensionName = "@putnami/sdd"
+
+// BuildWorkspaceDecisionsResult is the decision step of validate-workspace.
+//
+// It reads every registry, the root one and each project's, because three
+// properties belong to no single project: every registry is usable, ids are
+// unique across them, and every ADR a registry links resolves. It refuses a
+// project registry whose project does not run @putnami/sdd, since no task
+// would ever prove it. It proves the root registry's checks only: each
+// project's own are proved by that project's validate
+// (BuildProjectDecisionsResult), so a run that selects no project judges no
+// project's files.
 //
 // The order is the contract. Every registry validates itself first, then ids
 // are proved unique across registries, and the run fails closed on any error:
@@ -169,7 +189,7 @@ func unusableDecisions(report DecisionsReport) (DecisionsReport, error) {
 // decisions, it is a policy nobody can state, and reporting the entries that
 // happened to parse would claim a gate that is not there. Only then are the
 // checks proved against the worktree.
-func BuildDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
+func BuildWorkspaceDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
 	var report DecisionsReport
 	tree, err := openWorktreeFrom(ws.Tree, ws.Root)
 	if err != nil {
@@ -192,37 +212,12 @@ func BuildDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
 		return unusableDecisions(report)
 	}
 
-	// An id is what a failure message and a pull request cite, so two
-	// decisions answering to the same id make the citation ambiguous. An id
-	// that differs from another only in case is refused too: it names a
-	// decision file that collides with the other one on a case-insensitive
-	// file system. The first decision in scope order keeps the id; every later
-	// one is named.
-	owner := make(map[string]featureproto.SourcedDecision)
-	for _, scoped := range registries {
-		for _, sourced := range scoped.Decisions {
-			id := sourced.Decision.ID
-			if first, taken := owner[strings.ToLower(id)]; taken {
-				field := documentField(sourced.Source, decisionMember(sourced, "id"))
-				if first.Decision.ID == id {
-					report.Diagnostics = append(report.Diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, field,
-						"decision id %s is already settled in %s; ids are unique across every registry of a workspace", id, first.Source))
-				} else {
-					report.Diagnostics = append(report.Diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, field,
-						"decision id %s differs only in case from %s, settled in %s; ids are unique, ignoring case, across every registry of a workspace",
-						id, first.Decision.ID, first.Source))
-				}
-				continue
-			}
-			owner[strings.ToLower(id)] = sourced
-		}
-	}
+	report.Diagnostics = append(report.Diagnostics, uniqueDecisionIDs(registries)...)
 
 	// An `adr` link is justification, and a link that resolves to nothing is
 	// justification nobody can read. It is a filesystem fact, so it is checked
 	// here rather than in the protocol validator, relative to the scope.
 	for _, scoped := range registries {
-		report.Summary.Decisions += len(scoped.Decisions)
 		for _, sourced := range scoped.Decisions {
 			if sourced.Decision.ADR == "" {
 				continue
@@ -235,51 +230,216 @@ func BuildDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
 			}
 		}
 	}
+
+	// A project registry is proved by its project's validate, a step of
+	// @putnami/sdd. In a project that does not run that extension no task
+	// would ever read it, which is the silent gap this refusal closes.
+	names := extensionNames{root: ws.Root, cache: map[string]string{}}
+	for _, scoped := range registries {
+		if scoped.Scope == "" {
+			continue
+		}
+		project := projectAtPath(ws, scoped.Scope)
+		if project == nil {
+			continue
+		}
+		if !slices.Contains(names.resolveRefs(project.Extensions), SDDExtensionName) {
+			report.Diagnostics = append(report.Diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, scoped.Location,
+				"%s holds decisions of project %s, which does not run %s, so no validate ever checks them; add %s to the project's extensions",
+				scoped.Location, project.ID, SDDExtensionName, SDDExtensionName))
+			continue
+		}
+		if disabled := validateDisabled(ws, project); disabled != "" {
+			report.Diagnostics = append(report.Diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, scoped.Location,
+				"%s holds decisions of project %s, whose validate %s disables, so no validate ever checks them; enable validate for the project or move its decisions to the root registry",
+				scoped.Location, project.ID, disabled))
+		}
+	}
 	if diag.HasErrors(report.Diagnostics) {
 		sortDiagnostics(report.Diagnostics)
 		return unusableDecisions(report)
 	}
 
-	var files []string
-	checked := make(map[string]bool)
 	for _, scoped := range registries {
-		for _, sourced := range scoped.Decisions {
-			decision := sourced.Decision
-			if decision.IsReviewOnly() {
-				report.Summary.ReviewOnly++
-				report.Diagnostics = append(report.Diagnostics, reviewOnlyWarning(sourced))
+		if scoped.Scope != "" {
+			continue
+		}
+		proveDecisions(&report, ws.Root, tree, scoped)
+	}
+	return finishDecisions(report)
+}
+
+// BuildProjectDecisionsResult is the decision step of a project's validate:
+// the project's own registry, proved against the files its checks name inside
+// the project directory. The root registry belongs to validate-workspace, so a
+// project at the workspace root proves nothing here.
+func BuildProjectDecisionsResult(ws *workspace.Workspace, projectID string) (DecisionsReport, error) {
+	var report DecisionsReport
+	project := ws.ProjectByID(projectID)
+	if project == nil {
+		return report, protocolcli.Classify(fmt.Errorf("decisions: the workspace has no project %q", projectID), protocolcli.ErrInvalidConfig)
+	}
+	scope := wsproto.CleanWorkspacePath(project.Path)
+	if scope == "" {
+		return report, nil
+	}
+	tree, err := openProjectWorktree(ws.Tree, ws.Root, scope)
+	if err != nil {
+		return report, fmt.Errorf("decisions: %w", err)
+	}
+	scoped, findings := featureproto.ReadScopeDecisions(decisionFiles{tree: tree}, scope)
+	report.Diagnostics = append(report.Diagnostics, findings...)
+	if !scoped.Present {
+		sortDiagnostics(report.Diagnostics)
+		if diag.HasErrors(report.Diagnostics) {
+			return unusableDecisions(report)
+		}
+		return report, nil
+	}
+	report.RegistryPresent = true
+	report.Registries = []string{scoped.Location}
+	report.checked = map[string]string{}
+	report.Diagnostics = append(report.Diagnostics, uniqueDecisionIDs([]featureproto.ScopeDecisions{scoped})...)
+	if diag.HasErrors(report.Diagnostics) {
+		sortDiagnostics(report.Diagnostics)
+		return unusableDecisions(report)
+	}
+	proveDecisions(&report, ws.Root, tree, scoped)
+	report.Diagnostics = append(report.Diagnostics, nestedProjectFiles(ws, project, report.checked)...)
+	report.checked = nil
+	return finishDecisions(report)
+}
+
+// nestedProjectFiles refuses a project decision whose glob reaches a file a
+// project nested in its directory owns. Change impact hands a changed file to
+// the project that owns it, so an edit to that file would select the nested
+// project alone and never this step: the decision would go unchecked. Such a
+// decision belongs in the nested project's registry or the root one.
+//
+// It reads the membership, which the step's key holds through its `git:`
+// membership port: the CLI keys the workspace membership of a task that keys on
+// the candidate cut, so an `includes` edit that nests a project moves the key.
+func nestedProjectFiles(ws *workspace.Workspace, project *workspace.Project, checked map[string]string) []diag.Diagnostic {
+	own := wsproto.CleanWorkspacePath(project.Path)
+	var diagnostics []diag.Diagnostic
+	for _, relative := range slices.Sorted(maps.Keys(checked)) {
+		owner := own
+		for _, other := range ws.Projects {
+			if other == nil {
 				continue
 			}
-			report.Summary.Enforced++
-			if files == nil {
-				// The walk happens at most once per run, and only when a
-				// decision actually carries a check: a review-only registry
-				// reads no tree.
-				var walkFindings []diag.Diagnostic
-				files, walkFindings = listDecisionFiles(tree)
-				report.Diagnostics = append(report.Diagnostics, walkFindings...)
+			dir := wsproto.CleanWorkspacePath(other.Path)
+			if len(dir) > len(owner) && strings.HasPrefix(relative, dir+"/") {
+				owner = dir
 			}
-			matched, matchFindings := matchDecisionFiles(files, scoped.Scope, sourced)
-			report.Diagnostics = append(report.Diagnostics, matchFindings...)
-			for _, relative := range matched {
-				checked[relative] = true
-				data, err := tree.readRegular(relative)
-				if err != nil {
-					// Unreadable is fail-closed for the same reason unparseable
-					// is: a decision must not be defeated by making its evidence
-					// unavailable.
-					report.Findings = append(report.Findings, decisionFinding(sourced.Source, decision, relative,
-						fmt.Sprintf("the file could not be read: %v", err)))
-					continue
+		}
+		if owner == own {
+			continue
+		}
+		source := checked[relative]
+		diagnostics = append(diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, source,
+			"%s names %s, which project %s nested in %s owns: a project's decisions judge only its own files, so move the decision to %s's registry or to the root one",
+			source, relative, projectAtPath(ws, owner).ID, project.ID, owner))
+	}
+	return diagnostics
+}
+
+// validateDisabled names the configuration that disables the project's
+// validate, or returns "": the project's own disable.jobs or the workspace's.
+func validateDisabled(ws *workspace.Workspace, project *workspace.Project) string {
+	disables := func(jobs []string) bool {
+		return slices.Contains(jobs, "validate") || slices.Contains(jobs, SDDExtensionName+":validate")
+	}
+	if project.Config != nil && project.Config.Disable != nil && disables(project.Config.Disable.Jobs) {
+		return "its putnami.json"
+	}
+	// The job context carries no workspace configuration, so the step reads
+	// the file, which the decisions:workspace answer lists and keys.
+	var config struct {
+		Disable *struct {
+			Jobs []string `json:"jobs"`
+		} `json:"disable"`
+	}
+	if data, err := readOptionalBoundedRegularFile(filepath.Join(ws.Root, "putnami.workspace.json")); err == nil &&
+		json.Unmarshal(data, &config) == nil && config.Disable != nil && disables(config.Disable.Jobs) {
+		return "putnami.workspace.json"
+	}
+	return ""
+}
+
+// uniqueDecisionIDs refuses two decisions answering to one id across the
+// given registries. An id is what a failure message and a pull request cite,
+// so two decisions answering to the same id make the citation ambiguous. An
+// id that differs from another only in case is refused too: it names a
+// decision file that collides with the other one on a case-insensitive file
+// system. The first decision in scope order keeps the id; every later one is
+// named.
+func uniqueDecisionIDs(registries []featureproto.ScopeDecisions) []diag.Diagnostic {
+	var diagnostics []diag.Diagnostic
+	owner := make(map[string]featureproto.SourcedDecision)
+	for _, scoped := range registries {
+		for _, sourced := range scoped.Decisions {
+			id := sourced.Decision.ID
+			if first, taken := owner[strings.ToLower(id)]; taken {
+				field := documentField(sourced.Source, decisionMember(sourced, "id"))
+				if first.Decision.ID == id {
+					diagnostics = append(diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, field,
+						"decision id %s is already settled in %s; ids are unique across every registry of a workspace", id, first.Source))
+				} else {
+					diagnostics = append(diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, field,
+						"decision id %s differs only in case from %s, settled in %s; ids are unique, ignoring case, across every registry of a workspace",
+						id, first.Decision.ID, first.Source))
 				}
-				outcome := featureproto.EvaluateDecisionCheck(decision.Check, data)
-				if outcome.Violated {
-					report.Findings = append(report.Findings, decisionFinding(sourced.Source, decision, relative, outcome.Detail))
+				continue
+			}
+			owner[strings.ToLower(id)] = sourced
+		}
+	}
+	return diagnostics
+}
+
+// proveDecisions proves one registry's checks against the candidate files
+// their globs name inside its scope directory.
+func proveDecisions(report *DecisionsReport, root string, tree *worktree, scoped featureproto.ScopeDecisions) {
+	report.Summary.Decisions += len(scoped.Decisions)
+	checked := make(map[string]bool)
+	for _, sourced := range scoped.Decisions {
+		decision := sourced.Decision
+		if decision.IsReviewOnly() {
+			report.Summary.ReviewOnly++
+			report.Diagnostics = append(report.Diagnostics, reviewOnlyWarning(sourced))
+			continue
+		}
+		report.Summary.Enforced++
+		matched, matchFindings := matchDecisionFiles(root, tree, scoped.Scope, sourced)
+		report.Diagnostics = append(report.Diagnostics, matchFindings...)
+		for _, relative := range matched {
+			checked[relative] = true
+			if report.checked != nil {
+				if _, seen := report.checked[relative]; !seen {
+					report.checked[relative] = sourced.Source
 				}
+			}
+			data, err := tree.readRegular(relative)
+			if err != nil {
+				// Unreadable is fail-closed for the same reason unparseable
+				// is: a decision must not be defeated by making its evidence
+				// unavailable.
+				report.Findings = append(report.Findings, decisionFinding(sourced.Source, decision, relative,
+					fmt.Sprintf("the file could not be read: %v", err)))
+				continue
+			}
+			outcome := featureproto.EvaluateDecisionCheck(decision.Check, data)
+			if outcome.Violated {
+				report.Findings = append(report.Findings, decisionFinding(sourced.Source, decision, relative, outcome.Detail))
 			}
 		}
 	}
-	report.Summary.FilesChecked = len(checked)
+	report.Summary.FilesChecked += len(checked)
+}
+
+// finishDecisions orders the report and turns it into the verdict.
+func finishDecisions(report DecisionsReport) (DecisionsReport, error) {
 	report.Summary.Violations = len(report.Findings)
 	sortDiagnostics(report.Diagnostics)
 	sort.Slice(report.Findings, func(i, j int) bool {
@@ -303,6 +463,41 @@ func BuildDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
 			protocolcli.ErrInvalidConfig), report)
 	}
 	return report, nil
+}
+
+// projectAtPath is the project whose directory is scope.
+func projectAtPath(ws *workspace.Workspace, scope string) *workspace.Project {
+	for _, project := range ws.Projects {
+		if project != nil && wsproto.CleanWorkspacePath(project.Path) == scope {
+			return project
+		}
+	}
+	return nil
+}
+
+// resolveRefs returns the manifest names of extension references: a path
+// reference is named by the `name` of the putnami.extension.json it points
+// at; any other reference is its own name.
+func (n extensionNames) resolveRefs(refs []string) []string {
+	names := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		name, ok := n.cache[ref]
+		if !ok {
+			name = ref
+			if strings.HasPrefix(ref, "/") {
+				var manifest struct {
+					Name string `json:"name"`
+				}
+				data, err := readOptionalBoundedRegularFile(filepath.Join(n.root, filepath.FromSlash(strings.Trim(ref, "/")), decisionSelectorExtensionManifest))
+				if err == nil && json.Unmarshal(data, &manifest) == nil && manifest.Name != "" {
+					name = manifest.Name
+				}
+			}
+			n.cache[ref] = name
+		}
+		names = append(names, name)
+	}
+	return names
 }
 
 // ErrorCodeReviewOnlyDecision is the warning a decision no check holds draws.
@@ -367,28 +562,30 @@ func decisionFinding(registry string, decision featureproto.Decision, path, deta
 	}
 }
 
-// matchDecisionFiles selects the workspace files one decision's globs name
+// matchDecisionFiles selects the candidate files one decision's globs name
 // inside its scope directory, as sorted workspace-relative paths with no
 // duplicate, so two runs over the same tree read the same files in the same
-// order and report the same findings in the same sequence.
+// order and report the same findings in the same sequence. It starts from the
+// disk listing the decision selectors key (decisionCheckFiles) and keeps the
+// regular files of the worktree: the candidate cut inside a Git work tree, the
+// disk outside one.
 //
 // Zero matches is SATISFIED and produces nothing: a scope with no such file
 // cannot violate the decision, and turning "nothing to check" into a failure
 // would make the shared format unusable outside the repository that authored
 // the glob.
-func matchDecisionFiles(files []string, scope string, sourced featureproto.SourcedDecision) ([]string, []diag.Diagnostic) {
+//
+// Directory symlinks are not followed and file symlinks are left out: a
+// symlink's target may sit outside the worktree, and a verdict about a settled
+// decision must be a function of the committed bytes rather than of what a
+// developer's machine happens to link.
+func matchDecisionFiles(root string, tree *worktree, scope string, sourced featureproto.SourcedDecision) ([]string, []diag.Diagnostic) {
 	decision := sourced.Decision
-	matched := make([]string, 0)
-	for _, relative := range files {
-		inScope, ok := featureproto.DecisionScopeRelative(scope, relative)
-		if !ok {
-			continue
-		}
-		for _, glob := range decision.Check.Files {
-			if featureproto.MatchDecisionFileGlob(inScope, glob) {
-				matched = append(matched, relative)
-				break
-			}
+	listed := decisionCheckFiles(root, scope, decision.Check.Files)
+	matched := make([]string, 0, len(listed))
+	for _, relative := range listed {
+		if tree.isRegular(relative) {
+			matched = append(matched, relative)
 		}
 	}
 	if len(matched) > maximumDecisionMatches {
@@ -397,58 +594,5 @@ func matchDecisionFiles(files []string, scope string, sourced featureproto.Sourc
 			"decision %s matches %d files, beyond the bounded limit of %d; narrow its globs",
 			decision.ID, len(matched), maximumDecisionMatches)}
 	}
-	sort.Strings(matched)
 	return matched, nil
-}
-
-// listDecisionFiles lists every regular workspace file a check may match, as
-// sorted slash-separated workspace-relative paths: the regular files of the
-// candidate cut inside a Git work tree, and of the disk outside one.
-//
-// Directory symlinks are not followed and file symlinks are left out: a
-// symlink's target may sit outside the worktree, and a verdict about a settled
-// decision must be a function of the committed bytes rather than of what a
-// developer's machine happens to link.
-func listDecisionFiles(tree *worktree) ([]string, []diag.Diagnostic) {
-	if tree.tree != nil {
-		return tree.candidateRegularFiles(excludedDecisionDirectory), nil
-	}
-	return walkDecisionFiles(tree.root)
-}
-
-// walkDecisionFiles is listDecisionFiles outside a Git work tree: one walk of
-// the disk.
-func walkDecisionFiles(root string) ([]string, []diag.Diagnostic) {
-	paths := make([]string, 0)
-	var diagnostics []diag.Diagnostic
-	err := filepath.WalkDir(root, func(current string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			diagnostics = append(diagnostics, diag.Errorf(featureproto.ErrorCodeDecisionsUnreadable, workspaceRelative(root, current),
-				"walk workspace files for the decision registry: %v", walkErr))
-			if entry != nil && entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if current == root {
-			return nil
-		}
-		if entry.IsDir() {
-			if excludedDecisionDirectory(entry.Name()) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !entry.Type().IsRegular() {
-			return nil
-		}
-		paths = append(paths, workspaceRelative(root, current))
-		return nil
-	})
-	if err != nil {
-		diagnostics = append(diagnostics, diag.Errorf(featureproto.ErrorCodeDecisionsUnreadable, "workspace",
-			"walk workspace files for the decision registry: %v", err))
-	}
-	sort.Strings(paths)
-	return paths, diagnostics
 }

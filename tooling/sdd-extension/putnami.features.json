@@ -133,6 +133,21 @@
           }
         },
         {
+          "id": "decisions-are-checked-per-project",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-project-registry-is-checked-by-its-project",
+              "an-edit-outside-every-glob-replays-the-verdict",
+              "a-registry-outside-validate-is-refused"
+            ]
+          }
+        },
+        {
           "id": "recipe-indexes-are-checked",
           "stage": "coded",
           "evidenceKinds": [

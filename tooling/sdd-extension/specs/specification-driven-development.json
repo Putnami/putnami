@@ -28,8 +28,8 @@
     {
       "id": "declared-inputs-cover-the-read-set",
       "text": [
-        "A validation task declares cache inputs only when they cover everything it reads: specs-validate keys its identity, external-spec, support-catalog and two project ports; architecture-validate reads no git history when cached; decisions-validate, recipes-validate, codeowners-sync, docs-links-validate and features-validate read only the Git candidate cut their `git:**` input holds.",
-        "That key holds each file's executable bit, and features-validate reads every project at version 0.0.0 and names no commit."
+        "A validation task declares cache inputs only when they cover everything it reads: specs-validate keys its identity, external-spec, support-catalog and two project ports; architecture-validate reads no git history when cached; recipes-validate, codeowners-sync, docs-links-validate and features-validate read only the Git candidate cut `git:**` holds.",
+        "That key holds each file's executable bit, and features-validate reads every project at 0.0.0 and names no commit."
       ]
     },
     {
@@ -70,7 +70,11 @@
     },
     {
       "id": "settled-decisions-are-enforced",
-      "text": "validate-workspace proves the root and every project registry, decisions/<id>.json files or one decisions.json but never both, against the worktree: a json-value check judges the files its globs name in the scope directory, a violation fails naming the decision's id, statement, settled date and file, ids are unique across registries ignoring case, a reviewOnly decision reaches the agent context and warns with its ways out, an absent registry is adoption, and an unusable one fails closed."
+      "text": "Registries are decisions/<id>.json files or decisions.json, never both. json-value checks judge their globs' files in scope; a violation fails naming decision id, statement, settled date and file. Ids are unique case-insensitively, reviewOnly warns naming ways out, no registry is adoption, an unusable one fails closed."
+    },
+    {
+      "id": "decisions-are-checked-per-project",
+      "text": "Project validate checks its registry, validate-workspace the root one; source edits no glob names replay both. A registry no task proves, except under disable.tags, user config, or a glob reaching a nested project fails."
     },
     {
       "id": "recipe-indexes-are-checked",

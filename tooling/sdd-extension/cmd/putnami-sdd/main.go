@@ -81,6 +81,7 @@ func commandHandlers() map[string]cli.JobFunc {
 		"specs-ratchet-validate":            runSpecsRatchetValidate,
 		"architecture-validate":             runArchitectureValidate,
 		"decisions-validate":                runDecisionsValidate,
+		"project-decisions-validate":        runProjectDecisionsValidate,
 		"recipes-validate":                  runRecipesValidate,
 		"codeowners-sync":                   runCodeownersSync,
 		"docs-links-validate":               runDocsLinksValidate,
@@ -111,6 +112,11 @@ func runEntrypoint(
 	runSubcommands func(map[string]cli.JobFunc),
 ) (int, error) {
 	if handled, err := runtimeinfo.HandleFromManifest(args, stdout, extensionName); handled {
+		return 0, err
+	}
+	// The input-resolve control call is spawned like the handshake, with no
+	// --putnamiContext, so it is answered before the job dispatcher too.
+	if handled, err := handleInputResolve(args, os.Stdin, stdout); handled {
 		return 0, err
 	}
 
