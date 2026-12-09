@@ -3,113 +3,70 @@
   "protocolVersion": 1,
   "feature": "cli/context-discovery",
   "outcomes": [
-    "A contributor can discover workspace structure and project context without enumerating the repository by hand",
-    "A script receives the project, context, and workspace-map facts as JSON built by the code that renders the text",
-    "A contributor can ask which project owns a path, what a project depends on or is depended on by, and why a change to one project impacts another",
-    "An extension can contribute a workspace-answering provider operation to the collaboration routing without re-deriving membership, selection, or impact",
-    "Reading a fresh or resumed workspace prepares exact locked read surfaces within a fixed budget, with no manual generation step",
-    "A workspace loses the Putnami server an earlier release registered, and keeps every entry a person wrote"
+    "A contributor discovers workspace structure and project context without enumerating the repository by hand",
+    "A script receives the same facts as JSON",
+    "A contributor asks who owns a path, what a project depends on and why one impacts another",
+    "An extension's provider operation receives membership and selection without re-deriving them",
+    "Reading a fresh or resumed workspace prepares exact locked read surfaces without a manual step"
   ],
   "nonGoals": [
-    "Making guidance, the workspace map, or project context a second source of workspace truth",
-    "Serving a long-running protocol endpoint or registering one in an agent host: the CLI is the surface",
-    "Owning the specification-driven surface: features, specs, architecture, and contracts belong to the @putnami/sdd extension; the CLI only reads their declarations",
-    "Running installation, dependency installation, Cloud setup, subscription, or activation as a side effect of analysis"
+    "Making guidance, the map or project context a second source of workspace truth",
+    "Serving a long-running protocol endpoint or registering one in an agent host",
+    "Owning features, specs, architecture and contracts, which belong to @putnami/sdd",
+    "Installing or activating anything as a side effect of analysis"
   ],
   "requirements": [
     {
       "id": "generated-context",
-      "text": [
-        "Context generation writes deterministic shared guidance, owns one delimited block in AGENTS.md and CLAUDE.md, inserts it into existing files without altering other bytes, preserves an edited block, and writes nothing else at the workspace root.",
-        "It never creates, rewrites, or removes a .mcp.json, and only reads the human-maintained .agents/constraints.md. context pack prints each project's agent-context document and writes no file."
-      ]
+      "text": "Context generation writes the guidance block in AGENTS.md and CLAUDE.md, keeps every byte outside it and an edited block, writes no .mcp.json and keeps .agents/constraints.md. context pack prints the documents and writes nothing."
     },
     {
       "id": "workspace-map",
-      "text": "The workspace map is a deterministic projection of committed inputs. putnami context map prints it and writes nothing: Markdown by default, the map document with --output=json. --projects and --impacted narrow the projects."
+      "text": "context map prints the workspace map and writes nothing: Markdown by default, the map document with --output=json; a selection narrows it."
     },
     {
       "id": "build-writes-no-workspace-map",
-      "text": "A build session writes no workspace map and reads no variable that controls one. The map comes on demand from putnami context map, which prints it and writes no file."
+      "text": "A build session writes no workspace map, and context map writes no file."
     },
     {
       "id": "provider-workspace-facts",
-      "text": [
-        "A collaboration provider operation that declares workspaceSelection receives resolved workspace membership and the resolved selection on its request, from the same resolver the CLI's own commands use, so an extension never re-derives project identity or impact;",
-        "an operation that does not declare it receives neither."
-      ]
+      "text": "A provider operation declaring workspaceSelection receives the resolved membership and selection; one that does not receives neither. Unknown selectors and missing resolvers fail closed."
     },
     {
       "id": "read-preparation",
-      "text": [
-        "Analysis prepares exact locked registry extensions through the verified shared cache within a bounded deadline, falls back locally without ambient replacements, and never runs the install lifecycle.",
-        "Human files, sessions, locks and agent-artifact ownership receipts remain unchanged unless regeneration is explicitly forced."
-      ]
+      "text": "Cold and warm reads prepare the exact locked extensions without a full install or credential minting. Offline, a missing artifact degrades explicitly, never to latest, and a failed preparation exposes no ambient extension. Ownership files are preserved."
     },
     {
       "id": "settled-decisions-guidance",
-      "text": "The generated block names where the decisions are in one line, states that a decision binds through its check, and lists no decision: the line follows the workspace's registry forms, and only a registry's first decision, removal of its last, or a change of form changes it."
+      "text": "The generated block names the decision files in one line that follows the registry form and says a decision binds through its check; it lists no decision."
     },
     {
       "id": "agent-context-languages",
-      "text": [
-        "A project's languages in an agent-context document come from the workspace providers, not from file names.",
-        "Each language a loaded extension's manifest declares counts for every project the workspace index records its probe as claiming.",
-        "They are sorted and listed once.",
-        "A project no declaring provider claims reports none."
-      ]
+      "text": "A project's languages come from the providers claiming it, sorted, once; an unclaimed project reports none whatever its files."
     },
     {
       "id": "mcp-registration-removal",
-      "text": [
-        "init and the first-use install write no .mcp.json.",
-        "An explicit install or upgrade deletes the putnami entry under mcpServers when it equals, as canonical JSON, the entry earlier releases wrote (command putnami or ./putnamiw), keeps other servers and keys, and deletes a file left empty.",
-        "A changed entry stays byte for byte, an unparseable file untouched, each with a warning.",
-        "The next minor release deletes this removal."
-      ]
+      "text": "init and the first-use install write no .mcp.json. An install removes the putnami entry earlier releases wrote, and the file once nothing else remains; a changed entry stays, and an unparseable file stays untouched, each with a warning."
     },
     {
       "id": "host-registration-removal",
-      "text": [
-        "The CLI installers register no server in Claude Code or Codex.",
-        "A user-scoped putnami registration matching, by meaning, the definition earlier installers wrote is removed through the host's CLI, run from a neutral directory so no project entry shadows it.",
-        "A customized registration stays, with a warning.",
-        "PUTNAMI_NO_AGENT_HOSTS skips the step.",
-        "The next minor release deletes this removal."
-      ]
+      "text": "The installers register no agent-host server, remove one they wrote earlier, and keep a customized one with a warning."
     },
     {
       "id": "dependency-framework-references",
-      "text": [
-        "For each selected project, the context pack names the AI.md of each @putnami package its package.json depends on, with its path and a bytes/4 token estimate, sorted by package.",
-        "The path is the AI.md of the workspace project publishing the package, else the installed node_modules/@putnami/<package>/AI.md; a package with neither is skipped.",
-        "The text output lists them after the project's document, which is unchanged."
-      ]
+      "text": "context pack lists, after each project's unchanged document, the AI.md of each @putnami dependency, from the publishing workspace project else node_modules, with a bytes/4 token estimate; a package with neither is skipped."
     },
     {
       "id": "task-pack",
-      "text": [
-        "context pack --task <name> prints the page doc/build-a-<name>.md of a @putnami dependency of the project, then the AI.md and doc/ of each @putnami dependency and the installed skills.",
-        "The footer is cut to stay under 15 KB; a page over it prints whole, without footer, with a warning.",
-        "Without --project it selects the one project that ships the task.",
-        "An unknown task lists the tasks shipped, else names the install or the installed versions.",
-        "--output=json returns task, project, sources and content."
-      ]
+      "text": "context pack --task prints the page doc/build-a-<name>.md then its references, under 15 KB, keeping an oversized page whole with a warning; without --project it selects the one project shipping the task; an unknown task lists the project's tasks, or names the install, or the installed version and its upgrade; JSON carries the task, sources and content."
     },
     {
       "id": "project-graph-queries",
-      "text": [
-        "projects owner <path> prints the projects owning a path. projects deps <project> prints direct dependencies, dependents with --dependents, the closure with --transitive, sorted, without the project. projects why <from> <to> prints the impact path with edge kinds and task scope, or says there is none.",
-        "Selectors take an id or a name.",
-        "Each query is read-only; --output jsonl prints JSON Lines."
-      ]
+      "text": "projects owner names a path's owners; projects deps lists direct and transitive edges both ways; projects why prints the impact path and task scope, or says none exists. Each query prints JSON Lines on request."
     },
     {
       "id": "touched-file-checks",
-      "text": [
-        "context pack --files <paths>, or --impacted, prints only the checks binding those files: matching decision checks; requirements and budgets proved by the file or its named tests, plus its directory's budgets, or all directory requirements for a source file without one; a dependency declaration's domain and imports.",
-        "Sections are bounded and name their command; no document prints."
-      ]
+      "text": "context pack --files prints, bounded, the checks binding those files: decisions whose checks read them, a feature's requirements and budgets, a dependency declaration's domain and imports; an unrelated file lists none."
     }
   ],
   "decisions": [

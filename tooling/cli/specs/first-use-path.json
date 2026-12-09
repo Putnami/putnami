@@ -3,118 +3,65 @@
   "protocolVersion": 1,
   "feature": "cli/first-use-path",
   "outcomes": [
-    "A new user on macOS or Linux pastes the block of the getting-started page into a default shell and gets a served starter, without creating a directory, editing a profile or opening a second terminal",
-    "Each release proves that block, putnami lint,test,build on the starter and the Go path on a machine that holds Bash, curl, tar and a SHA-256 tool and nothing else",
-    "A release that needs a tool the documents do not list fails the smoke under a named leg"
+    "A new macOS or Linux user pastes the getting-started block into a shell and gets a served starter",
+    "Each release proves that block and the Go path on a bare machine"
   ],
   "nonGoals": [
-    "Windows, where smoke-check-release.ps1 proves the PowerShell block on a host with its own prerequisites",
-    "The trust checks of the installer and the generated workspace state, which smoke-check-release.sh proves on the four Unix runners",
-    "Shells other than Bash, Linux distributions outside the Debian family, and installs behind a proxy or without a network"
+    "Windows and installer trust checks",
+    "Shells other than Bash, non-Debian distributions, proxied or offline installs"
   ],
   "requirements": [
     {
       "id": "pasted-block-reaches-the-command",
-      "text": [
-        "The documented block is the installer line, export PATH=\"$HOME/.putnami/bin:$PATH\", putnami init webapp and putnami serve webapp.",
-        "The installer's footer prints, under Next, the export PATH line for its install directory only when the shell cannot reach putnami, then the block's commands after its PATH line, in order."
-      ]
+      "text": "The installer's footer starts with the export PATH line only when putnami is unreachable, then names the block's commands in order."
     },
     {
       "id": "first-use-smoke-machine",
-      "text": [
-        "scripts/smoke-first-use.sh reads the first fenced bash block of the getting-started page.",
-        "It refuses a page without one, or a block that does not install with the documented installer line and end with putnami serve <project>.",
-        "It builds an image that adds only curl and its certificates to the base image and runs its legs there as a non-root user.",
-        "It refuses an image that holds bun, git, node or go, or a PATH directory the user can write to.",
-        "Without Docker it names SMOKE_FIRST_USE_MODE=host."
-      ]
+      "text": "The smoke reads the first bash block of the getting-started page, failing without one, the installer line or a final putnami serve, and runs on an image holding only what the installer needs, refusing bun, git, node, go or a user-writable PATH directory; without Docker it names SMOKE_FIRST_USE_MODE=host."
     },
     {
       "id": "first-use-smoke-legs",
-      "text": [
-        "The smoke runs the block as printed, in a shell that stops at the first failed command.",
-        "It requires HTTP 200 from /, /about and /guestbook, then exit status 0 from putnami lint,test,build on the starter and from init and lint,test,build of a Go api, whose / answers 200.",
-        "It fails when ~/.bun exists, when Bun or Go is missing under the Putnami home, or when a workspace holds a copy of Go.",
-        "A channel other than latest is passed as PUTNAMI_VERSION.",
-        "Every failure names its leg and exits non-zero."
-      ]
+      "text": "The smoke runs the block as printed, then needs /, /about and /guestbook to answer 200 and the starter's and Go api's checks to pass; ~/.bun, no Bun or Go under the Putnami home, or a Go copy in a workspace fails it. A candidate channel comes by environment. Each failure names its leg."
     },
     {
       "id": "first-use-smoke-budget",
-      "text": [
-        "The smoke reports how long the installer, init and serve each took in the block, and the time from the start of the block until every page of the starter answered.",
-        "It fails under the budget leg when that time exceeds SMOKE_FIRST_USE_BUDGET seconds, 300 by default."
-      ]
+      "text": "The smoke times the installer, init and serve, failing the budget leg past SMOKE_FIRST_USE_BUDGET seconds, 300 by default."
     },
     {
       "id": "first-use-smoke-stop",
-      "text": [
-        "After a served starter stops, the smoke fails when a process of the smoke still runs: one whose command line names the smoke's workdir or Putnami home, or whose working directory is below either.",
-        "It does not compare what the starter's port serves, because the page of a webapp changes on every request and a freed port can go to an unrelated listener, even one that serves the same page.",
-        "It reports who answers on the port.",
-        "Every failure names its leg and exits non-zero."
-      ]
+      "text": "After the starter stops, the stop leg fails if a smoke process outlives it, by command line or by running in the smoke's tree. Another listener on the freed port is no failure; the smoke reports who answers."
     },
     {
       "id": "init-lists-members-once",
-      "text": [
-        "putnami init --project lists the project it creates once in the workspace config, also when the dependency install that follows fails and leaves the config as init wrote it.",
-        "Init writes no root package.json, with or without --project."
-      ]
+      "text": "putnami init --project lists the created project once in the workspace config, even after a failed install, and writes no root package.json."
     },
     {
       "id": "no-install-provider-nothing-to-install",
-      "text": [
-        "In a workspace where no extension that the workspace declares provides the workspace-install job, there is nothing to install: install and deps install succeed and print one line saying so, and the implicit install before a job command succeeds and prints nothing.",
-        "A declared extension that does not load is not that case: the install fails and names the extension with its reason, and a failed install, implicit or explicit, records no install marker."
-      ]
+      "text": "When no declared extension provides workspace-install, an explicit install prints one line saying so and an implicit one prints nothing. A declared extension that does not load fails the install, naming it and why; a failed install records no marker."
     },
     {
       "id": "a-fresh-worktree-restores-generated-clients",
-      "text": [
-        "After the implicit install of a fresh worktree, the first-run pass runs client-generate for every project that declares it, as an ordinary cached engine run: a hit restores, a miss renders.",
-        "When the workspace declares a generated client, install, init and upgrade write a core SessionStart handler that runs client-generate with auto-install on, and remove it when no client remains."
-      ]
+      "text": "A fresh worktree's first-run pass runs client-generate as a cached engine run. Install writes a SessionStart restore hook while a generated client exists and removes it when none remains."
     },
     {
       "id": "a-subcommand-that-reads-no-workspace-state-skips-the-bootstrap",
-      "text": [
-        "A command-group subcommand that declares workspaceState none runs without the implicit first-use install and without the generated-client restore, even in a fresh worktree.",
-        "Every other command keeps the bootstrap."
-      ]
+      "text": "A subcommand declaring workspaceState none skips the first-use install and the client restore; every other command keeps them."
     },
     {
       "id": "an-empty-workspace-names-its-first-project",
-      "text": [
-        "A bare putnami init in a directory with no marker names next putnami projects create of the default template and putnami serve of that project.",
-        "A job command over a workspace without projects fails and names putnami projects create on stderr.",
-        "Init's first install, before its project exists, is implicit and prints no install line."
-      ]
+      "text": "A bare init names projects create and serve as next steps and prints no install line before its project exists; a job command over a workspace without projects names projects create."
     },
     {
       "id": "first-runs-are-reported",
-      "text": [
-        "With telemetry on, the CLI reports once per machine whether its first putnami init and first putnami serve succeeded; the notice run, init included, arms both, telemetry off drops them.",
-        "An init succeeds when it exits 0, a skip included. A serve succeeds when a serve step reports ready, and sends it then; a --dry-run or --plan preview is not a serve.",
-        "An unsupervised serve fails when it ends before ready. A supervised member reports only its readiness: its supervisor reports the failure."
-      ]
+      "text": "With telemetry on, the notice run arms one report each of the first init and serve, once per machine; a machine noticed before reports none, telemetry off drops them. Init reports its exit, a skip as success; a serve succeeds once a step is ready, else fails; a preview is no serve; a supervised member reports only readiness."
     },
     {
       "id": "start-help-outside-a-workspace",
-      "text": [
-        "Outside a workspace, putnami, putnami help and putnami --help print the start help, under 1.2 KB: what Putnami is, putnami init <project> with the default template, --template with the templates of each starter, putnami help init and putnami help --all.",
-        "It ends with the --credential-fd line of the full help, which advertises the custody level a hosted launcher reads.",
-        "putnami help --all prints the full help, outside a workspace too; inside a workspace, help lists what its extensions declare."
-      ]
+      "text": "Outside a workspace, putnami, help and --help print a start help under 1.2 KB naming init <project> and its templates, with the --credential-fd custody line; help --all prints every command."
     },
     {
       "id": "init-ends-with-a-brief",
-      "text": [
-        "putnami init with a project ends with a brief under 5 KB: the project layout, the next commands, and an index of what to read, each path from the workspace root.",
-        "The index names the context pack --task command of the task the project's template declares, when the project's @putnami packages ship it, otherwise of each task they ship; then each installed skill, then each @putnami AI.md as context pack resolves it.",
-        "Every path it names exists; with no AI.md installed it names putnami install."
-      ]
+      "text": "init with a project ends with a brief under 5 KB: layout, next commands, and an index naming context pack --task for the template's task, else each shipped task, then skills and AI.md files, or putnami install until they resolve. Every path it names exists."
     }
   ],
   "decisions": [

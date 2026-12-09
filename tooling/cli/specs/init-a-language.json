@@ -3,72 +3,47 @@
   "protocolVersion": 1,
   "feature": "cli/init-a-language",
   "outcomes": [
-    "A team turns a repository of any language Putnami runs, or of several, into a workspace with one command, putnami init --extension <language>[,<language>…], and its projects are synchronized",
-    "putnami init without a flag in an existing repository proposes the languages it finds instead of declaring TypeScript, and points a monorepo tool's repository at putnami init --from",
-    "A stack extension reaches init by declaring its language in its own manifest, with no change to the CLI's code"
+    "putnami init --extension <language>[,<language>…] turns a repository of any language Putnami runs into a workspace and synchronizes its projects",
+    "putnami init without a flag proposes the languages it finds, and points a monorepo tool's repository at putnami init --from",
+    "A stack extension reaches init by declaring its language in its own manifest, with no change to the CLI"
   ],
   "nonGoals": [
-    "Reading a language's build files in the CLI: init matches marker file names and the extension's sync reads the rest",
+    "Reading a language's build files in the CLI: init matches marker names and the extension's sync reads the rest",
     "A starter template for the languages that ship none",
-    "Detecting an extension published outside this repository's release: it is installed with putnami extensions install and adopted with putnami projects sync",
     "Declaring a language without the user's choice when init cannot ask"
   ],
   "requirements": [
     {
       "id": "every-language",
-      "text": [
-        "putnami init --extension takes any language of the index, dart, dotnet, go, java, php, python, ruby, rust, swift and typescript, or a comma-separated list of them, and declares and installs the extension of each, once. ts and py name typescript and python.",
-        "An unknown language, an empty item and an empty value are usage errors that list the languages, raised before anything is written."
-      ]
+      "text": "--extension takes any language of the index, or a comma-separated list, ts and py naming typescript and python, and installs each extension once. An unknown language, an empty item or an empty value is a usage error listing the languages, raised before anything is written."
     },
     {
       "id": "languages-come-from-the-extensions",
-      "text": [
-        "The language index the CLI embeds holds, for every extension the root putnami.workspace.json declares by path whose manifest declares workspace.language, its name, language, markers and excludes as that manifest states them, and nothing else.",
-        "Each starter's templates exist next to its language extension and name that extension, and they are every template that sits there."
-      ]
+      "text": "The embedded language index holds exactly what the manifests of the workspace's language extensions declare, and each starter template names its extension."
     },
     {
       "id": "init-takes-a-template",
-      "text": [
-        "--template renders that template instead of the default: a full name such as go-server, which declares its language without --extension, or a short name such as server, of the first language.",
-        "A template the language does not ship, --template without a project, and --template with --from are usage errors raised before anything is written.",
-        "init --help lists each starter's templates, default first; a library names no putnami serve."
-      ]
+      "text": "--template renders that template of the first language, and a full name such as go-server declares its language. Another language's template, an unknown one, --template without a project and --template with --from are usage errors raised before anything is written. init --help lists each starter's templates, and a library names no putnami serve."
     },
     {
       "id": "init-adopts-what-it-finds",
-      "text": [
-        "When the directory holds a marker of a declared language, init runs putnami projects sync after it installs the extensions and the starter project, then installs the extensions the sync declared.",
-        "A declared language whose markers are absent is installed and nothing is synchronized."
-      ]
+      "text": "A declared language whose markers the directory holds is synchronized with putnami projects sync; one without markers is installed and not synchronized."
     },
     {
       "id": "project-needs-a-starter",
-      "text": [
-        "putnami init <project>, as --project <project>, renders the starter of the first language: typescript-web, go-server or python-server.",
-        "A second name, or a name other than --project's, is a usage error.",
-        "A first language without a starter is a usage error, raised before anything is written, that names the languages that have one."
-      ]
+      "text": "putnami init <project>, or --project with the same name, creates that one project from the starter of the first language. Two names, or a first language without a starter, is a usage error raised before anything is written; the latter names the languages that have one."
     },
     {
       "id": "init-proposes-what-it-detects",
-      "text": [
-        "putnami init without --extension, --from or --project, in a directory that holds the markers of one or more languages, asks in a terminal which to declare, every detected language preselected, and then adopts the answer.",
-        "Without a terminal it writes nothing and fails with a usage error that names the detected languages and suggests putnami init --extension with them.",
-        "A directory without a marker declares typescript, as before."
-      ]
+      "text": "Without --extension, --from or --project, a terminal asks which detected languages to declare, all preselected; without a terminal init writes nothing and fails with a usage error naming the detected languages and suggesting putnami init --extension with them. A directory without a marker declares typescript."
     },
     {
       "id": "monorepo-tool-hint",
-      "text": "Without --extension, --from or --project, a directory whose root holds the marker of a tool --from accepts, such as nx.json, turbo.json, rush.json, .moon/workspace.yml, pants.toml or MODULE.bazel, makes init write nothing and fail with a usage error that names the tool and suggests putnami init --from <tool>."
+      "text": "Without --extension, --from or --project, a root marker of a tool --from accepts, such as nx.json or turbo.json, makes init write nothing and fail with a usage error naming the marker and its tool, suggesting putnami init --from <tool>."
     },
     {
       "id": "detection-reads-names-only",
-      "text": [
-        "Detection matches the markers of the index against the directory and its subdirectories, the root included, reading no file.",
-        "It skips .git, .putnami, directories git ignores and every directory a language of the walk excludes, and reports for each language the first directory that holds one of its markers."
-      ]
+      "text": "Detection reports, for each language, the first directory holding one of its markers, the root included; it skips .git, git-ignored directories and the directories a language excludes, and a directory named like a file marker marks nothing."
     }
   ]
 }

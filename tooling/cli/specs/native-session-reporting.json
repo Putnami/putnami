@@ -3,120 +3,63 @@
   "protocolVersion": 1,
   "feature": "cli/native-session-reporting",
   "outcomes": [
-    "Execution facts leave the native engine while work runs, followed by the original persisted terminal session",
-    "The session reporter uploads what explains a run: every verdict-bearing record and the transcript of each task that does not pass, about half the bytes of the recorded stream",
-    "A failed or canceled graph retains its actual verdict while a reporting outage leaves replayable state",
-    "A log reporter receives the same live event stream through its own selector and credential, independently of the session reporter"
+    "Execution facts leave the engine while work runs",
+    "The session reporter uploads every verdict-bearing record and the transcript of each failing task",
+    "A failed or canceled graph keeps its verdict; a reporting outage leaves replayable state",
+    "A log reporter receives the same live stream with its own selector and credential"
   ],
   "nonGoals": [
-    "Interpreting CI policy, owning source-hosting credentials, or updating provider checks",
-    "Reporting admission, pre-execution failure or executor loss as fabricated task results",
-    "Establishing repository/provider provenance, same-principal isolation, or a metadata/network sandbox"
+    "Interpreting CI policy, owning source-hosting credentials, or updating checks",
+    "Provenance, same-principal isolation, or a network sandbox"
   ],
   "requirements": [
     {
       "id": "engine-lifecycle",
-      "text": [
-        "Each selected capability (session-reporter, log-reporter) subscribes to the session event stream on its own and receives persisted events while work runs.",
-        "Reporting finalizes on success, failure and cancellation.",
-        "The session reporter sends plan.json whole before any other frame, best-effort, and closes session.json before events.jsonl closes; the log reporter gets events.jsonl only.",
-        "Each records its own subscribers.json entry; its failure, or an omitted plan, changes no other delivery and no verdict."
-      ]
+      "text": "Reporters receive events while work runs and finalize on success, failure and cancellation; the plan leaves first. Recorded bytes are unchanged. A killed reporter records partial evidence; a failing reporter or omitted plan changes neither other deliveries nor the verdict."
     },
     {
       "id": "durable-replay",
-      "text": [
-        "A cursor per capability retains provider identity, per-artifact sequence and offset, why plan.json was omitted, and at most one exact pending chunk before transmission.",
-        "An acknowledgement binds the whole chunk identity;",
-        "a lost one replays the same bytes. sessions replay requires an exact finalized session id, replays only selected capabilities not yet delivered (an unsent plan.json first), rewrites only their entries, uses fresh credentials, and runs no workload DAG or lifecycle hooks."
-      ]
+      "text": "An outage keeps the exact pending frame; replay sends it first, an undelivered plan before other artifacts, resumes only undelivered capabilities, runs no workload. A crash mid-plan resumes at its pending frame; a checkpoint without plan cursor stays valid."
     },
     {
       "id": "credential-boundary",
-      "text": [
-        "The authoritative CLI captures and removes every capability's selection and token before extension setup, hooks and repository tasks.",
-        "Only the capability's own provider process receives its token: never a task, a hook or the other capability's provider.",
-        "A hosted run passes none; the protocol carries the run credential.",
-        "Provider stderr and arbitrary error payloads are not echoed.",
-        "Selection does not establish trust in a repository manifest/runtime, nor prevent same-UID, file, metadata or network access."
-      ]
+      "text": "Hooks and tasks get no reporter selector or token; each token reaches only its provider; a hosted run keeps no token."
     },
     {
       "id": "bounded-transport",
-      "text": [
-        "Limit chunks and lines to 64 and 96 KiB unless negotiated, RPCs to 5 s, 3 attempts.",
-        "Live chunks wait for a full frame or 10 s (session reporter) or 2 s (log reporter).",
-        "Each drain/replay stops 30 s after the last ACK or 5 min after it starts, naming the limit; cancellation caps it to 2 s, verdict unchanged.",
-        "Checkpoint reads stop at 12 MiB; replayed session.json and sent plan.json at 16 MiB.",
-        "Pending records lead sessions.keep; the oldest inactive expire with a diagnostic.",
-        "Active locks permit temporary excess."
-      ]
+      "text": "Blocked writes and reads time out; retries are bounded. Live chunks wait for a full frame or 10 seconds, 2 for the log reporter. Finalization stops 30 seconds after the last acknowledgement or at 5 minutes, naming which; cancellation shortens it. Refusals name chunk and code. An oversized plan is omitted. Pending sessions lead retention, and one whose lock is held is never pruned."
     },
     {
       "id": "spec-verification-record",
-      "text": [
-        "The session reporter sends spec-verification.json last, once the events final marker is acknowledged; the engine writes it before reporting ends.",
-        "Its frames stop at 8 MiB.",
-        "When it is absent, too large, unreadable or refused, the reporter quit, or the limits end, the worker omits it, records why, restarts no reporter, and keeps the delivery complete: no diagnostic, verdict or exit code changes.",
-        "A checkpoint that completed without it stays complete."
-      ]
+      "text": "The engine writes spec-verification.json before reporting ends; it leaves last, after the events final marker is durably acknowledged, at most 8 MiB. Otherwise it is omitted without restart; delivery stays complete. A checkpoint without its cursor stays valid."
     },
     {
       "id": "trimmed-upload",
-      "text": [
-        "The session reporter sends a view of events.jsonl without progress events or the debug lines of a task that passes; the file and the log reporter keep every byte.",
-        "From a task's first debug line, its task:event records are held as byte ranges until its task:end, a shared batch line until its first failing member, at most 1,000,000 of them.",
-        "Each decision reads only earlier records, so a retry, a restart or a replay resends the same bytes.",
-        "Checkpoint version 2 adds the raw acknowledged offset."
-      ]
+      "text": "The upload drops progress events and a passing task's debug lines; a failing task sends its held lines in order before its end, a shared batch line at its first failing member. Past the hold cap, the largest holder is released. Retries and restarts resend identical bytes; the log reporter gets the raw stream."
     },
     {
       "id": "unavailable-provider",
-      "text": [
-        "A selected capability whose provider the engine cannot prepare warns once, retains the session for replay, and changes no other delivery and no verdict.",
-        "When the selector names an extension the workspace does not load, or one that serves no such command there, the warning names the selector or the extension.",
-        "It echoes no other cause: one may carry provider output."
-      ]
+      "text": "An unloaded selected provider warns once, naming selector and extension, echoing no other cause; verdict and other deliveries stand."
     },
     {
       "id": "detached-delivery",
-      "text": [
-        "A terminal job run, not hosted, not a CI job, with a finalized session, stops each reporter at its durable checkpoint and returns.",
-        "A detached sessions replay delivers its session, and the three newest other finalized incomplete sessions no process delivers, which it names.",
-        "A resent frame keeps its identity and bytes: the receiver holds each frame once.",
-        "Hosted runs, CI jobs and other adapters drain before they return."
-      ]
+      "text": "A local run returns before its upload; a detached replay delivers it and the newest idle finalized incomplete sessions, each exactly once. Hosted and CI runs drain first."
     },
     {
       "id": "negotiated-frame-size",
-      "text": [
-        "The engine names framing version 3 in the session reporter's environment only, and cuts each new frame at the chunkBytes of the latest acknowledgement, 64 KiB until one names more.",
-        "A frame_unsupported refusal of a version 3 frame it cut, on its first attempt, drops it durably and cuts its offset and sequence again at 64 KiB; on a later attempt, or for a frame read from a checkpoint, it is a plain refusal.",
-        "A pending version 3 frame survives the checkpoint and replays with the same identity and bytes."
-      ]
+      "text": "Only the session reporter learns framing version 3. Frames follow the acknowledged size, 64 KiB by default; a large frame refused as unsupported at first attempt is cut again at 64 KiB; a pending one replays unchanged."
     },
     {
       "id": "task-packages-in-parallel",
-      "text": [
-        "Once the session reporter's acknowledgement offers packages before any events.jsonl or session.json frame, each record of events.jsonl that fits a package leaves, byte for byte, in the package of its task, sealed at its task's end, at 4 MiB or at the stream's end, with its raw offsets.",
-        "Whenever one of 8 slots is free, the packages sealed since leave as one put; a final manifest follows the last acknowledgement; a replay sends only the packages not acknowledged.",
-        "Without the offer the session stays on frames."
-      ]
+      "text": "When the receiver offers packages first, each task's records leave byte for byte in its package, at most eight puts in flight, then a manifest; a replay sends only unacknowledged packages. Otherwise frames remain."
     },
     {
       "id": "an-oversize-event-leaves-as-an-omission",
-      "text": [
-        "A task:event or test:case record of more than 8 MiB less 4 KiB, its LF included, leaves in its task's package as a task:event of the same identity and time whose event, of type record:omitted, names the record and its bytes.",
-        "events.jsonl keeps it whole, and the session's delivery completes."
-      ]
+      "text": "A record past 8 MiB less 4 KiB leaves as record:omitted naming its bytes; events.jsonl keeps it."
     },
     {
       "id": "cached-task-by-reference",
-      "text": [
-        "A task a local entry served is recorded as its task:start, the records the hit added and a task:end whose cacheReference names the entry, its result's SHA-256, its record counts and its records' projection and digest.",
-        "Each reader rebuilds them before the task:end, or names a projection it cannot rebuild and sends none; packages carry them only to receivers offering packagesRebuilt.",
-        "Machine output, portable runs, runs they nest and cache verification keep every record; retained sessions pin their results."
-      ]
+      "text": "A cache-served task records its entry by reference, which readers and reporters rebuild; a session whose readers cannot resolve references writes every record. An unrebuildable reference stops delivery, naming its projection; rebuilt packages need a receiver reading them; retention keeps referenced results."
     }
   ]
 }

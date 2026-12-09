@@ -3,173 +3,115 @@
   "protocolVersion": 1,
   "feature": "cli/init-from-a-monorepo-tool",
   "outcomes": [
-    "A team turns a repository its monorepo tool already describes into a Putnami workspace with one command",
-    "After a change to one package of an adopted Pants repository, putnami test runs that package and its dependents through Pants, and Putnami's cache stores nothing",
-    "After a change to one package of an adopted Bazel workspace, putnami test runs that package and its dependents through Bazel, and Putnami's cache stores nothing",
-    "A team adopts a Nx repository in the mode it picks: import, where Putnami's runner and cache take over, or delegate, where Nx and its cache keep running each target",
-    "After a change to one project of a moon repository adopted in delegate mode, putnami test runs moon on that project and its dependents, and Putnami's cache stores nothing; adopted in import mode, its projects run the Putnami extension of their language",
-    "After a change to one package of a Turborepo repository adopted in delegate mode, putnami test runs turbo on that package and its dependents, and Putnami's cache stores nothing",
-    "After a change to one project of a Rush repository adopted in delegate mode, putnami build runs rush build on that project and its dependents, and Putnami's cache stores nothing"
+    "One command adopts a Pants, Bazel, Nx, moon, Turborepo or Rush repository, importing or delegating it"
   ],
   "nonGoals": [
-    "Reading a monorepo tool's configuration in the CLI: the tool's stack extension owns it",
-    "Rewriting the repository's build files",
-    "Choosing between import and delegate for the team: the mode is asked, given with --mode, or import without a terminal"
+    "Choosing the mode for the team"
   ],
   "requirements": [
     {
       "id": "init-from-pants",
-      "text": [
-        "putnami init --from pants, at the root of a repository that holds pants.toml, writes a workspace that declares @putnami/pants, installs it, and runs putnami projects sync, which writes each package's putnami.json through the extension's sync task and names by path two directories that share a name.",
-        "Without pants.toml it fails with a usage error that names the file, and an unknown --from value fails with a usage error that lists the supported tools. --from does not combine with --project or --extension."
-      ]
+      "text": "init --from pants declares @putnami/pants and syncs; no pants.toml, an unknown or empty --from, --project or --extension is a usage error."
     },
     {
       "id": "pants-impact-runs-through-pants",
-      "text": [
-        "On the Pants fixture of the putnami observe detector, with @putnami/pants and pants on PATH, projects sync writes each package's edges. putnami test --impacted runs pants test at the workspace root on each changed package and each package that depends on it, never on one it depends on;",
-        "a requirements or lockfile change, wherever the file lies, runs the packages that use it.",
-        "It reads their reports and neither looks up nor stores a Putnami cache entry."
-      ]
+      "text": "A changed Pants package, or a requirements or lockfile file it uses, runs with its dependents, never its dependencies, through pants, uncached."
     },
     {
       "id": "init-from-bazel",
-      "text": [
-        "putnami init --from bazel, at the root of a repository that holds MODULE.bazel, WORKSPACE or WORKSPACE.bazel, writes a workspace that declares @putnami/bazel, installs it, and runs putnami projects sync, which writes each package's putnami.json through the extension's sync task.",
-        "Without one of those files it fails with a usage error that names them."
-      ]
+      "text": "init --from bazel declares @putnami/bazel and syncs; no MODULE.bazel, WORKSPACE or WORKSPACE.bazel is a usage error."
     },
     {
       "id": "bazel-impact-runs-through-bazel",
-      "text": [
-        "On the Bazel fixture of the putnami observe detector, with @putnami/bazel and bazel on PATH, projects sync writes each package's edges. putnami test --impacted runs bazel test at the workspace root on each changed package and each package that depends on it, never on one it depends on;",
-        "a MODULE.bazel change runs every package.",
-        "It reads their reports and neither looks up nor stores a Putnami cache entry."
-      ]
+      "text": "A changed Bazel package runs with its dependents, never its dependencies, through bazel, uncached; a MODULE.bazel change runs every tested package."
     },
     {
       "id": "init-from-nx",
-      "text": [
-        "putnami init --from nx, at the root of a repository that holds nx.json, writes a workspace that declares @putnami/nx, records the mode in its options, installs it and runs putnami projects sync, which writes each Nx project's putnami.json through the extension's sync task; in import mode init then installs @putnami/typescript when the sync declared it.",
-        "Without nx.json it fails with a usage error that names the file."
-      ]
+      "text": "init --from nx declares @putnami/nx, records the mode and syncs; no nx.json is a usage error."
     },
     {
       "id": "init-asks-the-mode",
-      "text": [
-        "For a tool that offers both modes, putnami init --from <tool> asks import or delegate in a terminal, with import preselected, and imports without a terminal. --mode import|delegate skips the question;",
-        "a value the tool does not offer, Pants offering delegate alone, fails with a usage error that lists its modes, and --mode without --from is a usage error."
-      ]
+      "text": "init --from <tool> asks the mode in a terminal, import preselected, else imports; --mode skips it. Pants delegates unasked. An unoffered mode, or --mode without --from, is a usage error."
     },
     {
       "id": "init-rerun-shows-a-diff",
-      "text": [
-        "Rerun in a workspace that already exists, putnami init --from <tool> runs the workspace sync tasks as a dry run with the mode it resolves and the extensions --apply would declare, which each reads as declared, so it prints what --apply would change and the mode change, and writes nothing.",
-        "With --apply it records the mode and runs putnami projects sync, and fails with the sync when a workspace install fails."
-      ]
+      "text": "A rerun previews the change, writing only with --apply, which fails when the workspace install fails."
     },
     {
       "id": "init-leaving-import-removes-its-extensions",
-      "text": "Rerun with --mode delegate in a workspace that imported, with no import list, putnami init --from <tool> names in its preview each extension the import's sync declared, @putnami/typescript or a language extension moon's sync declares, and with --apply removes from the workspace config, the lock and the disk each one no putnami.json names after the sync, keeping with a note each one a project still names."
+      "text": "Switching to delegate removes the extensions no project names any more."
     },
     {
       "id": "init-installs-only-what-moves",
-      "text": "In import mode, or with --import, putnami init --from nx, turbo, rush or moon declares and installs a language extension only when the sync declared it, which it does only when a target moves to it. An import that moves no target installs nothing beside the tool's extension, leaves the lockfile and every package.json as they were, and says that no task moves and that --mode delegate gives the same result."
+      "text": "An import moving no task installs no language extension, keeps the lockfile and every package.json, and says so, naming delegate mode as equivalent."
     },
     {
       "id": "nx-impact-runs-through-nx",
-      "text": "On the Nx fixture of the putnami observe detector, after putnami init --from nx --mode delegate --apply with a stub nx on PATH, putnami test after a change to one project runs nx run <project>:test at the workspace root on that project and each project that depends on it, never on one it depends on, stores no Putnami cache entry and records delegatedTo nx."
+      "text": "A changed Nx project runs with its dependents, never its dependencies, through nx, uncached."
     },
     {
       "id": "nx-import-keeps-the-build-order",
-      "text": "On the Nx fixture of the putnami observe detector, whose nx.json gives test dependsOn [\"^build\"], with api imported and pricing delegated and a stub nx on PATH: putnami test plans api's moved test after nx run @demo/pricing:build, and an edit to pricing's sources moves the key of api's test, though pricing's build stores no Putnami cache entry."
+      "text": "An imported Nx test waits for the Nx build it depends on, whose sources fold into its key."
     },
     {
       "id": "init-from-moon",
-      "text": [
-        "putnami init --from moon, at the root of a repository that holds .moon/workspace.yml, writes a workspace that declares @putnami/moon, records the mode in its options, installs it and runs putnami projects sync, which writes each moon project's putnami.json, then installs the language extensions the sync declared.",
-        "Without .moon/workspace.yml it fails with a usage error naming the file."
-      ]
+      "text": "init --from moon declares @putnami/moon and syncs; no .moon/workspace.yml is a usage error."
     },
     {
       "id": "moon-import-runs-the-language-extensions",
-      "text": "On the moon fixture of the putnami observe detector, putnami init --from moon --mode import --apply writes the project graph observe reads, moves to its language's extension each moon task that extension runs with the same tool, keeps every other task and each project of a language without an extension on @putnami/moon, lists each task it keeps in its output, and putnami lint,test,build then pass."
+      "text": "In import mode, init --from moon maps each project to its language extension, and lint, test and build pass."
     },
     {
       "id": "moon-import-keeps-the-edges-the-sync-writes",
-      "text": "On a moon workspace in import mode whose api runs only ESLint and Vitest tasks, which move to @putnami/typescript, and states dependsOn tooling, a devDependencies workspace package no source of api imports: after projects sync, putnami deps prune --dry-run lists no edge, putnami deps prune leaves api's putnami.json unchanged, and the next sync writes nothing back."
+      "text": "An edge the moon sync writes survives deps prune, and the next sync writes nothing."
     },
     {
       "id": "moon-delegate-runs-through-moon",
-      "text": "On the moon fixture of the putnami observe detector, with moon on PATH, putnami init --from moon --mode delegate --apply then putnami test --impacted after a change to one project runs moon run <project>:<task> at the workspace root on that project and each project that depends on it, never on one it depends on, records delegatedTo moon, and neither looks up nor stores a Putnami cache entry."
+      "text": "A changed moon project runs with its dependents, never its dependencies, through moon, uncached."
     },
     {
       "id": "init-from-turbo",
-      "text": [
-        "putnami init --from turbo, at the root of a repository that holds turbo.json, writes a workspace that declares @putnami/turbo, records the mode in options[\"@putnami/turbo\"].mode, installs the extension, and runs putnami projects sync; in import mode init then installs @putnami/typescript when the sync declared it.",
-        "Without turbo.json it fails with a usage error that names the file."
-      ]
+      "text": "init --from turbo declares @putnami/turbo and records the mode; no turbo.json is a usage error."
     },
     {
       "id": "turbo-delegate-impact",
-      "text": [
-        "On the Turborepo fixture of the putnami observe detector, after putnami init --from turbo --mode delegate --apply, a change to one package makes putnami test run turbo run test on that package and on each package that depends on it, never on one it depends on;",
-        "it stores no Putnami cache entry and records delegatedTo turbo."
-      ]
+      "text": "A changed Turborepo package runs with its dependents, never its dependencies, through turbo, uncached."
     },
     {
       "id": "turbo-import-graph",
-      "text": "On the same fixture, in import mode, the sync keeps the edges putnami observe reads, gives a TypeScript package @putnami/typescript for a task whose script already runs bun test and disables @putnami/turbo for it, and lists each tsc or vitest task it leaves on Turborepo."
+      "text": "An imported Turborepo maps TypeScript packages to @putnami/typescript and lists the tasks it leaves unmapped."
     },
     {
       "id": "only-listed-members-become-projects",
-      "text": "With a monorepo tool's extension declared, putnami init --from <tool> and putnami projects sync make a project only of a directory the tool lists or that holds its own putnami.json: a workspace member for Turborepo, a project of rush.json, moon or the Nx graph, a Bazel package outside .bazelignore and REPO.bazel ignore_directories, a Pants BUILD directory. The sync counts the directories it left out. When the tool cannot list them, it warns, keeps only putnami.json directories and does not prune."
+      "text": "Init and sync make no project of a directory the tool does not list, Bazel's ignore_directories included."
     },
     {
       "id": "init-import-adds-projects",
-      "text": [
-        "putnami init --from nx|turbo --import <path>,<path> in delegate mode adds each path not listed yet to options[\"@putnami/<tool>\"].import.",
-        "In a workspace that exists, it previews the change and the sync's dry run with that list, and writes only with --apply, which records it, installs what the sync declares and runs projects sync.",
-        "A new workspace records it with the mode. --import with another tool, no path, or import mode is a usage error."
-      ]
+      "text": "init --from nx|turbo --import <path> adds each path to the import list, previewing without --apply; --import with another tool, no path or import mode is a usage error."
     },
     {
       "id": "delegate-import-runs-one-project-on-putnami",
-      "text": "On the delegated Nx and Turborepo fixtures of the putnami observe detector, with pricing's scripts running bun build and bun test, putnami init --from <tool> --import /packages/pricing --apply then putnami lint,test,build pass: pricing runs on @putnami/typescript with Putnami's cache, and api still runs through the tool, its results recording delegatedTo <tool>."
+      "text": "A delegated Nx or Turborepo workspace importing one package runs it on @putnami/typescript, the rest through the tool, passing lint, test and build."
     },
     {
       "id": "init-from-rush",
-      "text": [
-        "putnami init --from rush, at the root of a repository that holds rush.json, declares @putnami/rush, records the mode in its options, installs it and runs projects sync, which writes each Rush project's putnami.json; init then installs @putnami/typescript if the sync declared it.",
-        "That install runs rush install and writes no root package.json, unless a root package.json declares another packageManager.",
-        "Without rush.json it is a usage error that names the file."
-      ]
+      "text": "init --from rush declares the mode's extensions and syncs; no rush.json is a usage error."
     },
     {
       "id": "rush-import-runs-through-putnami",
-      "text": [
-        "On the Rush fixture of the putnami observe detector, an import writes each Rush project as a TypeScript project whose dependencies are the edges putnami observe reads, keeps a script whose tool @putnami/typescript does not run on rushx and lists it, then putnami lint,test,build passes and no task runs rush.",
-        "A command-line.json bulk command whose name is not build, test or lint appears as unmapped, and validate fails with rush.sync_stale once a script changes."
-      ]
+      "text": "An imported Rush repository passes lint, test and build on the observed graph, runs nothing through rush, keeps unmapped scripts on rushx, lists them, and fails validate with rush.sync_stale after a script change."
     },
     {
       "id": "rush-import-keeps-the-edges-the-sync-writes",
-      "text": "On the Rush fixture of the putnami observe detector in import mode, with web linting with Biome only, so every script moves to @putnami/typescript, and a devDependencies entry on pricing that no source of web imports: after projects sync, putnami deps prune --dry-run lists no edge, putnami deps prune leaves web's putnami.json unchanged, and the next sync writes nothing back."
+      "text": "An edge the Rush sync writes survives deps prune, and the next sync writes nothing."
     },
     {
       "id": "rush-impact-runs-through-rush",
-      "text": [
-        "On the Rush fixture of the putnami observe detector, with @putnami/rush and rush on PATH, putnami init --from rush --mode delegate --apply writes each project's edges.",
-        "After a change to one project, putnami build --impacted runs rush build --to <package> at the workspace root on that project and each project that depends on it, never on one it depends on, records delegatedTo rush, and neither looks up nor stores a Putnami cache entry."
-      ]
+      "text": "A changed Rush project runs rush build with its dependents, never its dependencies, uncached."
     },
     {
       "id": "init-from-completes-the-gitignore",
-      "text": [
-        "In an adopted repository's own .gitignore, init --from <tool>, and a rerun with --apply, append .putnami/ and .gen/ under a # Putnami comment, keep every other line, and say what they added.",
-        "Each is added unless a line lists it as its name, with or without a trailing / or a leading **/, or for .putnami a leading /.",
-        "A rerun that finds both listed writes and says nothing of it."
-      ]
+      "text": "init --from <tool> and an --apply rerun add .putnami/ and .gen/ to the repository's .gitignore once, saying what they added."
     }
   ]
 }

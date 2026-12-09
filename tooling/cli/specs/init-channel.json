@@ -3,61 +3,43 @@
   "protocolVersion": 1,
   "feature": "cli/init-channel",
   "outcomes": [
-    "A user who runs putnami init on a release channel gets a workspace whose extensions, template and starter dependencies all come from that channel",
-    "A user who runs putnami projects create on a release channel gets a project whose template, setup and dependencies come from that channel",
-    "A release candidate is smoke-tested on its own immutable channel, whatever latest names and even while latest is empty",
-    "The workspace init creates pins no channel: its lock records exact versions, and putnami upgrade follows latest by default"
+    "putnami init or putnami projects create on a release channel takes extensions, template and starter dependencies all from that channel",
+    "A release candidate is smoke-tested on its own channel, whatever latest names and even while latest is empty",
+    "The workspace pins no channel: its lock records exact versions, and putnami upgrade follows latest"
   ],
   "nonGoals": [
-    "Choosing an exact version: the release lines do not share one version, so one version cannot name a release set",
-    "Recording the install channel in a file: the name of the installed binary is the record, and putnami upgrade renames it",
-    "Resolving a release set through a provider: each registry resolves the channel natively",
+    "Choosing an exact version: release lines share no version",
+    "Recording the install channel in a file: the installed binary's name is the record",
     "Changing putnami upgrade or putnami install"
   ],
   "requirements": [
     {
       "id": "one-channel-choice",
-      "text": [
-        "putnami init resolves on one channel: --channel, else PUTNAMI_CHANNEL, else the install record, else latest; stable reads latest.",
-        "The install record is the tag of the name the running executable resolves to, putnami-<variant>-<tag>, unless it is a semantic version, a source build or dev.",
-        "Any other name, such as the active putnami.exe on Windows, records nothing.",
-        "An empty name, a name outside the portable channel alphabet and an exact version are usage errors raised before init writes or requests anything."
-      ]
+      "text": "init takes --channel, else PUTNAMI_CHANNEL, else the install record, else latest; stable reads latest. The install record is the tag in the installed putnami-<variant>-<tag> name; a version, source or dev tag, and the active putnami.exe on Windows, record nothing. An empty --channel, an unsafe name or an exact version is a usage error raised before anything is written or requested."
     },
     {
       "id": "every-resolution-reads-the-channel",
-      "text": [
-        "On a channel other than latest, every resolution of the run reads that channel and none reads latest: both extensions, the template, the template install project creation falls back to, and the workspace installers and the project-setup job, which receive the putnami-channel job option.",
-        "A channel that names no release fails the run instead of resolving latest.",
-        "Init passes while latest names an older release set and while latest is empty."
-      ]
+      "text": "On a candidate channel every stage of init resolves on it: both extensions, the fallback template install, and the installers and project-setup job, which receive it as a job option. A candidate resolves only its release set while latest is older or empty, and a template the channel does not serve fails the install instead of reading latest."
     },
     {
       "id": "no-choice-is-unchanged",
-      "text": "Without a channel choice and without an install record, and on latest, init sends the requests it sent before it took a channel: bare artifact names, and no putnami-channel option to the workspace installers or the project-setup job."
+      "text": "Without a choice or install record, and on latest or stable, every stage gets bare names and no channel option, and every registry is asked for latest."
     },
     {
       "id": "projects-create-takes-a-channel",
-      "text": [
-        "putnami projects create run on its own resolves on one channel as init does: --channel, else PUTNAMI_CHANNEL, else the install record, else latest, with the same usage errors.",
-        "On a channel other than latest, the template install it falls back to, the project-setup job and the workspace installers read that channel, and the create it names to run again carries --channel.",
-        "Without a choice it sends what it sent before."
-      ]
+      "text": "projects create resolves on the channel init would, installs on latest without a choice, and the create it names to run again carries --channel."
     },
     {
       "id": "the-workspace-pins-no-channel",
-      "text": "The channel is a target of the init or create run only. putnami.workspace.json keeps bare artifact names, putnami.lock.json records the exact version, the digest and a version-pinned source of each artifact, and neither file names the channel. putnami upgrade reads neither PUTNAMI_CHANNEL nor the install record, and follows latest by default."
+      "text": "Neither putnami.workspace.json, which keeps bare names, nor the lock, which records each artifact's exact version and version-pinned source, names the channel. putnami upgrade reads neither PUTNAMI_CHANNEL nor the install record and follows latest, in the new workspace too."
     },
     {
       "id": "templates-test-builds-the-rendered-project",
-      "text": [
-        "putnami templates test copies the template into a temporary workspace that lists its extension and no project, then does what a user does: it installs the extension on the channel --channel or PUTNAMI_CHANNEL chooses, as init does, runs projects create from the template on that channel, and runs the build and test commands the extension declares on the project.",
-        "It refuses a template that names no extension unless --skip-build is set, and fails if the extension declares neither."
-      ]
+      "text": "putnami templates test builds a temporary workspace that lists the extension and no project, installs the extension and creates the project on the chosen channel, then runs only the verbs the extension declares, and fails when it declares neither build nor test."
     },
     {
       "id": "release-smokes-hand-the-channel-to-init",
-      "text": "smoke-check-release.sh and smoke-check-release.ps1 export the channel they are started on as PUTNAMI_CHANNEL, after they clear every PUTNAMI_ variable and before the init leg, so the init command line stays the public one and a value the caller exported never reaches it."
+      "text": "The shell and PowerShell release smokes hand the channel they run on to init as PUTNAMI_CHANNEL; a value the caller exported never reaches it."
     }
   ]
 }

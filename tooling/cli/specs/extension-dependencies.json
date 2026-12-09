@@ -3,72 +3,45 @@
   "protocolVersion": 1,
   "feature": "cli/extension-dependencies",
   "outcomes": [
-    "A user who declares one extension gets every extension its manifest depends on, transitively, without declaring them",
-    "The lock pins every extension of the graph, so a fresh worktree and a hosted run restore the same graph",
-    "Under an explicit channel, the whole graph resolves on that channel, so init on a channel never reads latest"
+    "Declaring one extension installs and locks its whole dependency graph"
   ],
   "nonGoals": [
-    "Writing a dependency into putnami.workspace.json: the workspace keeps the roots its user wrote",
-    "A new lock field or lock format version: the lock binds each manifest by hash, and the manifests carry the edges",
+    "A new lock field or lock format version",
     "Opting into a dependency's agent content because it installed",
-    "Dependencies in the user scope, which has no workspace file to name its roots",
     "Counting dependencies as workspace-wide consumers in impact analysis"
   ],
   "requirements": [
     {
       "id": "install-resolves-the-graph",
-      "text": "putnami install, putnami extensions install and putnami init install from the registry every registry-named extension that an extension loaded from the artifact store or from a declared workspace path lists in extensionDependencies, transitively, and pin each one in putnami.lock.json as an ordinary extension entry. putnami.workspace.json is never written for a dependency."
+      "text": "Installing an extension installs and pins its dependencies transitively in putnami.lock.json; putnami.workspace.json never receives a dependency."
     },
     {
       "id": "what-satisfies-a-dependency",
-      "text": [
-        "Only putnami.workspace.json satisfies a dependency, by name or by a path whose manifest has that name.",
-        "A global-configuration key that names a graph member is ignored with one warning.",
-        "An undeclared workspace project of a dependency's name is set aside, whether or not the lock pins the dependency, and never loads in its place."
-      ]
+      "text": "A dependency the workspace file declares installs nothing more. An undeclared workspace project of its name, pinned or not, never replaces it, and a global-configuration key naming it is ignored with one warning."
     },
     {
       "id": "an-explicit-channel-flows-down",
-      "text": [
-        "An explicit channel, in the portable channel alphabet and other than latest, from --channel, PUTNAMI_CHANNEL or the install record during init, or from a name@channel argument, flows down: every dependency below the requested extension resolves on it at every hop, and its own constraint is checked against the resolved version.",
-        "A semantic version or a range is not a channel.",
-        "Otherwise a non-empty constraint resolves as written, the registry picking the highest match, and an empty one on latest."
-      ]
+      "text": "An explicit channel flows down every hop of the requested extension's dependencies. A version request is not a channel; on latest, a range resolves as written."
     },
     {
       "id": "the-lock-wins-while-it-satisfies-the-graph",
-      "text": [
-        "A locked dependency resolves from its lock entry while it satisfies every constraint known when it resolves.",
-        "An explicit channel named on the command line re-resolves the requested subgraph, --latest and putnami upgrade re-resolve the graph, and a locked version that misses a constraint resolves again and the move is reported."
-      ]
+      "text": "A locked dependency resolves from the lock while it satisfies the graph; a command-line channel re-resolves its subgraph, --latest the whole graph, and a stale entry moves to satisfy the graph, reported with its dependent."
     },
     {
       "id": "an-unmet-range-fails",
-      "text": [
-        "A resolved version that misses a semantic-version range, or a channel answer without a resolved version when a range must be checked, fails the install.",
-        "The error names the dependency, its version and each dependent with its constraint, also for a dependency the workspace declares by name."
-      ]
+      "text": "A version outside a dependent's range, or a channel answer without a version when a range must be checked, fails the install and writes no lock, naming the dependency, its version, each dependent and its constraint, a declared dependency included."
     },
     {
       "id": "the-order-is-deterministic",
-      "text": [
-        "The graph resolves level by level, whatever order the workers finish in: dependents resolved under an explicit channel first, then dependents by manifest name, then dependencies by name.",
-        "A node resolves once, at its first level, and a dependency reached earlier from outside a channel's subgraph keeps its request, and the channel only checks it.",
-        "A later-level constraint is only checked, and a cycle installs each extension once."
-      ]
+      "text": "The graph resolves level by level whatever order workers finish in, dependents under an explicit channel first, then by name; a node resolves once, a dependency reached earlier outside a channel's subgraph keeps its request, a later-level constraint is only checked, and a cycle installs each extension once."
     },
     {
       "id": "the-graph-loads",
-      "text": [
-        "Discovery loads every locked dependency of a loaded extension from the artifact store, after the declared extensions.",
-        "An extension that only the root package.json development dependencies declare does not load, installed in node_modules or not.",
-        "Context generation, option ownership and the missing-extension check include dependencies.",
-        "A dependency that does not load is reported with the extension that requires it, and removing its only dependent stops loading it."
-      ]
+      "text": "Discovery loads each locked dependency of a loaded extension; one only the root package.json development dependencies declare does not load. A dependency that does not load is reported with its dependent."
     },
     {
       "id": "restore-follows-the-lock",
-      "text": "The bootstrap restore and the read preparation restore each locked dependency of a restored extension, and never resolve one the lock does not pin: they report it with its dependent and putnami install."
+      "text": "Restore and read preparation follow the locked graph and never resolve an unpinned dependency, naming it with its dependent and putnami install."
     },
     {
       "id": "agent-content-may-name-a-dependency",
@@ -76,40 +49,31 @@
     },
     {
       "id": "a-dependency-serves-no-reserved-provider",
-      "text": [
-        "A dependency the workspace does not declare loses every reserved provider command: credential provider, cache provider, runner provider, session reporter, log reporter and Cloud release set.",
-        "Discovery records each removal and putnami extensions list names it."
-      ]
+      "text": "An undeclared dependency loses every reserved provider command, such as a credential, cache or runner provider, or a reporter; discovery records each removal and extensions list names it."
     },
     {
       "id": "update-moves-the-graph",
-      "text": "putnami extensions update and putnami upgrade re-resolve every dependency by the resolution rules, write its lock entry and never write it into the workspace file's pins. update --dry-run previews the declared extensions only, and says so. putnami extensions list shows each dependency with the extension that requires it."
+      "text": "extensions update and upgrade re-resolve every dependency without pinning it in the workspace file; update --dry-run previews declared extensions only; extensions list shows each dependency's requiring extension."
     },
     {
       "id": "a-channel-never-moves-a-pin-backwards",
-      "text": [
-        "When putnami extensions update, putnami templates update, putnami upgrade, install --latest or install name@channel resolves a locked artifact again on a channel (latest, an empty constraint, * or a channel name), it never moves the pin to an older build or to one whose version does not compare with it: it keeps the pin, leaves its lock entry as it is and names the channel and the build it serves.",
-        "Only an exact version or a range moves a pin backwards, and ↑ marks only a newer version."
-      ]
+      "text": "A channel resolution never moves a locked pin to an older or incomparable build, even when the lookup fails or answers unnamed or the channel moves after it: compared after the download, the pin stays, naming the channel's build. An equal answer refreshes the entry, a failed reinstall restores the stable link, a wrong entry names the exact install. An exact version moves a pin backwards; ↑ marks only a newer build."
     },
     {
       "id": "remove-keeps-the-graph-whole",
-      "text": [
-        "putnami extensions remove refuses when the name is still reachable from the workspace declarations without it, and names the members on that path, so the root of a cycle can be removed.",
-        "Otherwise it removes the lock entry of the name and of each dependency those declarations no longer reach."
-      ]
+      "text": "extensions remove refuses a dependency still required, naming the path that requires it, and prunes those no longer reachable; the root of a cycle can be removed."
     },
     {
       "id": "hosted-installs-the-locked-graph",
-      "text": "A hosted run installs the graph from the committed lock and writes no lock. A dependency the lock does not pin fails the install, as an unpinned declared extension does."
+      "text": "A hosted install installs the locked graph, writes no lock, and refuses a dependency the lock does not pin."
     },
     {
       "id": "the-user-scope-takes-no-dependency",
-      "text": "putnami extensions install --user refuses an extension whose manifest names a registry dependency, and names the limit."
+      "text": "extensions install --user refuses an extension with a registry dependency."
     },
     {
       "id": "an-older-cli-refuses-a-dependent",
-      "text": "This CLI skips a manifest that names a registry dependency and is stamped below the dependency rung, whether it loads from the artifact store or from a declared path, with the reason, and follows none of its dependencies."
+      "text": "A dependent manifest stamped below the dependency rung is skipped with its reason, and none of its dependencies is followed."
     }
   ],
   "decisions": [

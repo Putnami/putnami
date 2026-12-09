@@ -3,58 +3,55 @@
   "protocolVersion": 1,
   "feature": "cli/canonical-workspace-guidance",
   "outcomes": [
-    "A new contributor can move from workspace discovery to an exact validation command and then to focused diagnostics using only public guidance",
-    "Generated assistant guidance and public CLI documentation describe the same commands, selection rules, discovery routing, support promise, and failure workflow",
-    "Repository contributors use the workspace wrapper for build, test, lint, dependency, and generation workflows"
+    "A new contributor moves from workspace discovery to an exact validation command and then to focused diagnostics using only public guidance",
+    "Generated assistant guidance and public CLI documentation describe the same commands, discovery routing, gate and support promise",
+    "Repository contributors use the workspace wrapper for build, test, lint, dependency and generation workflows"
   ],
   "nonGoals": [
     "Publishing the internal cli-model module or adding it to the public support catalog",
     "Claiming Python is default, production-ready, or at parity with Go and TypeScript",
-    "Announcing a release, changing the current license, or promising pre-1.0 minor compatibility"
+    "Announcing a release, changing the license, or promising pre-1.0 minor compatibility"
   ],
   "requirements": [
     {
       "id": "generated-help",
-      "text": "Top-level, command, Markdown, man-page, completion, and structured help are derived from the command catalog and cover every public command."
+      "text": "Top-level, command, Markdown, man-page, completion and structured help derive from the command catalog, cover every public command, and include structured and extension flags."
     },
     {
       "id": "a-bare-cache-runs-nothing",
-      "text": [
-        "putnami cache, putnami cli and putnami tree typed without a subcommand run none: each exits with a usage error that lists its subcommands, so typing putnami cache to discover them cannot wipe the shared cache store.",
-        "The help of a built-in command root lists the subcommands the command catalog declares for it, each with the summary it declares and the default one marked."
-      ]
+      "text": "putnami cache, putnami cli and putnami tree without a subcommand run none: each exits with a usage error listing its subcommands and touches no store. A built-in root's help lists its declared subcommands with their summaries, the default marked."
     },
     {
       "id": "onboarding-path",
-      "text": "Public guidance presents workspace and project discovery, feature and specification discovery, project selection, plan preview, the validation gate, and diagnostic recall as one usable path."
+      "text": "The canonical guide names every catalog command, and generated context presents project discovery, selection, plan preview and the validation gate as one path."
     },
     {
       "id": "generated-agent-guidance",
-      "text": "Generated context routes workspace discovery to the CLI commands that print it, names the CLI gate for verification, and names no tool a workspace does not serve."
+      "text": "Generated context writes only its entrypoints, CLAUDE.md importing an AGENTS.md of at most 2048 bytes that routes workspace discovery to the CLI commands printing it and names the CLI gate."
     },
     {
       "id": "generated-service-recipe",
-      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension links the public recipe that takes that language from a template to a running image of an HTTP API with Postgres; for TypeScript it names first the copy @putnami/database ships, by its path in the package and the putnami deps add command that installs it, never by a path from the workspace root; a workspace that loads neither renders no such line."
+      "text": "The guidance of a workspace loading the Go or TypeScript extension links the published recipe taking that language from a template to a running Postgres HTTP API image; for TypeScript it first names the copy @putnami/database ships, by package path and the putnami deps add command. A workspace loading neither renders no such line."
     },
     {
       "id": "generated-framework-reference",
-      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension names where that language's framework reference lives: for TypeScript the project's own AGENTS.md, then the context pack listing of each AI.md a project depends on by its workspace-relative path, never a path from the workspace root; the Markdown index of the site; then the rendered recipe index when the workspace opts into it. A workspace that loads neither renders no such line."
+      "text": "The guidance of a workspace loading the Go or TypeScript extension names where that language's framework reference lives: for TypeScript the project's AGENTS.md, then the context pack listing of each AI.md, never a path from the workspace root, the site's Markdown index, then the recipe index when opted in. A workspace loading neither renders no such line."
     },
     {
       "id": "generated-task-pack",
-      "text": "The generated guidance of a workspace that loads the TypeScript extension names, before the service recipe and the framework reference, putnami context pack --task <name> as the first step of an app task, with the tasks the framework packages ship as examples; a workspace that does not load it renders no such line."
+      "text": "The guidance of a workspace loading the TypeScript extension names putnami context pack --task <name> as the first step of an app task, before the service recipe and the framework reference, with the shipped tasks as examples; otherwise no such line."
     },
     {
       "id": "recipes-carry-inline-code",
-      "text": "The rendered recipe index shows each file a recipe lists as an inline code block and names the AI.md each recipe rests on by file path, so a recipe answers without the framework repository; it renders no release stamp."
+      "text": "The rendered recipe index shows each file a recipe lists as an inline code block, in listed order, and names each reference by its AI.md path."
     },
     {
       "id": "support-maturity-separation",
-      "text": "Documentation identifies the CLI package as stable under the pre-1.0 migration policy while keeping feature maturity dependent on generated evidence."
+      "text": "Documentation states the CLI package as stable under the pre-1.0 migration policy, separately from feature maturity, whose evidence is never hand-authored."
     },
     {
       "id": "internal-model-boundary",
-      "text": "Documentation identifies cli-model as an unpublished internal companion that depends only on protocol modules and is tested through the workspace wrapper."
+      "text": "Documentation identifies cli-model as unpublished, absent from the support catalog and not a public API."
     },
     {
       "id": "experimental-python",

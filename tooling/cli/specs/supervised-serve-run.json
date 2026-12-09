@@ -3,96 +3,59 @@
   "protocolVersion": 1,
   "feature": "cli/supervised-serve-run",
   "outcomes": [
-    "A supervisor runs a workload with one putnami serve run and hands its serve step the process environment it needs, such as a port, the URLs of the workloads it runs with and a CONFIG_DATA document, without that environment reaching anything else",
-    "The supervisor reads the session stream for the process group the workload runs in and for its readiness claims, and reads the workload's output as text on stderr"
+    "A supervisor runs a workload with one putnami serve run and hands its serve step the environment it needs, such as a port, peer URLs and a CONFIG_DATA document, without that environment reaching anything else",
+    "The supervisor reads the session stream for the workload's process group and readiness claims, and its output as text on stderr"
   ],
   "nonGoals": [
-    "Starting or ordering several workloads: a supervisor such as compose requests one serve run per workload",
-    "Reading the environment from a file or a flag value: --serve-env accepts only -, stdin",
-    "Recording the environment, or the fact that a run carried one, in the session",
+    "Starting or ordering several workloads",
+    "Reading the environment from a file or a flag",
+    "Recording the environment in the session",
     "Running a supervised serve run on a hosted or portable runner"
   ],
   "requirements": [
     {
       "id": "serve-env-reaches-only-serve-steps",
-      "text": [
-        "--serve-env - reads one JSON object of string variables from stdin and hands them to the process of each serve-workload step: a selected project's uncacheable serve step that no planned job depends on.",
-        "A finite step of the same pipeline, a dependency's step, the job context, a param, a cache key, the output and the session never receive them.",
-        "The flag is a job-only global flag, refused on an extension subcommand, a hosted or portable run, and a plan without a serve-workload step."
-      ]
+      "text": "--serve-env - reads a JSON object of strings from stdin and hands it only to the process of the terminal serve step of each selected project; no finite step, dependency, job context, param, cache key or session receives it. The flag is execution-only."
     },
     {
       "id": "a-manifest-env-conflict-is-refused",
-      "text": [
-        "A run is refused as a usage error before any step starts when a serve-workload step's task declares in its own manifest env a variable the document sets, because the task's env would replace it.",
-        "A name in the PUTNAMI_ namespace, a repeated name, a value that is not a string, a document over 1 MiB and a stdin that is a character device, such as a terminal, are refused the same way.",
-        "A refusal names the variable, the task and the project, never a value."
-      ]
+      "text": "Before any step starts, a run is refused when the serve task's manifest env declares a variable the document sets, naming the variable, the task and the project, never a value. A terminal stdin is refused too."
     },
     {
       "id": "ready-claims-are-never-elided",
-      "text": [
-        "A ready task:event and a serve step's process event are priority records of the bounded session stream, in Go and TypeScript alike: admitted from the failure reserve, they stay live after ordinary records spent their partition.",
-        "The reserve is shared with every failure-priority record.",
-        "One arriving once it is spent is elided from the live stream, counted as a failure elision and kept in the session artifact."
-      ]
+      "text": "A ready claim stays live after ordinary records spent their partition, admitted from the failure reserve it shares with failure-priority records; once that reserve is spent it is elided, counted as a failure elision and kept in the session artifact."
     },
     {
       "id": "a-supervised-serve-run-splits-its-output",
-      "text": [
-        "With --output=jsonl and --serve-env -, stdout carries the session stream unchanged and stderr is the serve log: each task's start, output, end and failure details as putnami serve renders them in text mode, and a watched run's [watch] lines.",
-        "The serve log carries no session summary: no opening line, counts, hint, cache report or interrupt notice, and no workspace load warning, because the supervisor reports its own session and its own load."
-      ]
+      "text": "With --output=jsonl and --serve-env -, stdout keeps the session stream unchanged and stderr renders the serve steps as text, with no session summary and no workspace load warning."
     },
     {
       "id": "a-serve-step-names-its-process-group",
-      "text": [
-        "The job runner emits one task:event of type process for each serve-workload step it starts, before any event the step writes: group is the process group the step runs in and leaderStart the start time of its leader, which a reused pid reads differently.",
-        "A finite step emits none, and a producer line of type process is dropped."
-      ]
+      "text": "Each serve step gets exactly one process event, naming its process group and leader start time, before any event it writes; a producer's own process line is dropped, and a finite step gets none."
     },
     {
       "id": "an-ephemeral-port-waits-on-the-announced-port",
-      "text": [
-        "Under watch, a serve run with --port 0 waits between restarts on the port of the last ready claim that announced one, the first http or https endpoint, else the first endpoint;",
-        "before any claim it waits on nothing.",
-        "A pinned port waits on that port and a run without a port parameter on the default port, and neither consults a claim."
-      ]
+      "text": "Under watch, a serve run on --port 0 waits between restarts on the http port of the last ready claim of the iteration, and on nothing before one. A pinned port, or the default without a port parameter, never consults a claim."
     },
     {
       "id": "a-lost-supervisor-stops-the-run",
-      "text": [
-        "On Unix, a supervised serve run watches the process that started it, read at its start.",
-        "Once that process exits, killed outright or not, the run cancels as SIGTERM cancels it, without a signal's forced exit: it stops its serve step and exits, watched or not, and records a supervisor's stop.",
-        "Once the run plans, a write to a stdout or stderr whose reader is gone fails instead of ending it.",
-        "On Windows, putnami's Job Object ends the supervisor's tree, the run included."
-      ]
+      "text": "On Unix, once the process that started a supervised serve run exits, even killed outright or lost before the watch starts, the run cancels, watched or not, and stops its serve step as SIGTERM does, though the streams it wrote to are gone."
     },
     {
       "id": "the-bare-verb-runs-its-supervisor",
-      "text": [
-        "A verb whose loaded vocabulary names a supervisor, typed alone without --serve-env, runs the supervisor once as an interactive command, uncached, with the flags typed and a job context naming its serveable, selected and excluded projects.",
-        "Combined with other commands, under --serve-env, or with no supervisor named, the verb plans through the engine as before.",
-        "--impacted, --plan, --where, an undeclared --dry-run or flag, an empty selection and a relaunch from inside the supervisor are refused first."
-      ]
+      "text": "A verb whose vocabulary names a supervisor, typed alone, runs it once with the typed flags and a selection that follows them. --impacted, --plan, --where remote, an undeclared --dry-run or flag, a selector matching nothing and a relaunch inside its own supervisor are usage errors raised before it starts. Other invocations plan through the engine as before."
     },
     {
       "id": "supervisor-params-stop-at-the-separator",
-      "text": [
-        "The supervisor's params are read from the words before --; the words after it reach the supervisor's arguments only, as typed.",
-        "A word a declared boolean flag would take as its value and that is no boolean is refused: when it reads as a selector, the refusal names the project first; otherwise it says the word is not a boolean."
-      ]
+      "text": "Supervisor params stop at --; later words reach its arguments as typed. A non-boolean word after a boolean flag is refused, named as a selector when it reads as one."
     },
     {
       "id": "the-watch-loop-owns-the-serve-restarts",
-      "text": [
-        "In a serve run's watch loop, each serve step's process, and no finite step's, receives PUTNAMI_SERVE_RESTARTS=watch, execution-only: the loop restarts it after every change, and a step that reads it runs no watcher of its own.",
-        "A restart prints its change before the stopped server's lines and no verdict for the iteration it stopped; once the new server is ready, a line says that open pages reload when serve-up supervises the run, and to reload them otherwise."
-      ]
+      "text": "In a watch loop, only serve step processes receive PUTNAMI_SERVE_RESTARTS=watch. A restart prints its change first, no verdict for the stopped iteration, and says whether open pages reload."
     },
     {
       "id": "a-source-directory-named-build-is-watched",
-      "text": "The watch loop skips a directory named dist or build only when Git ignores it, or when Git cannot answer: a tracked one, such as a Go internal/build package, is a source, and an edit under it restarts the serve."
+      "text": "The watch loop skips a dist or build directory only when Git ignores it or cannot answer: a tracked one is a source, and an edit under it restarts the serve."
     }
   ]
 }

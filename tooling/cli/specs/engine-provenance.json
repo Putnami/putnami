@@ -3,76 +3,45 @@
   "protocolVersion": 1,
   "feature": "cli/engine-provenance",
   "outcomes": [
-    "A workspace states which putnami engine may run against it, and a workspace that builds its own engine refuses every binary it did not produce",
-    "A workspace that produces the CLI needs no published pin and no activation commit: the engine that gates a commit is built from that commit",
-    "The committed declaration survives every ordinary read, refresh, and write unchanged, so no unrelated command dirties it",
-    "The from-source build is reused whenever the sources have not changed, and rebuilt whenever they have, without anyone remembering a flag",
-    "Concurrent work in one checkout is safe: running the wrapper never invalidates an engine another run is already executing, nor the children that engine spawns",
-    "A launcher can build the engine, and prepare the provider runtimes of the workspace's own extensions with it, without running a workspace command, then start that exact binary itself as the workspace's own engine"
+    "A workspace that builds its own engine refuses every binary it did not produce, and needs no published pin",
+    "The committed declaration survives every ordinary read, refresh and write unchanged",
+    "The from-source build is reused while the sources are unchanged and rebuilt when they change",
+    "A wrapper run never invalidates an engine another run is executing",
+    "A launcher can build the engine, prepare the workspace's extension runtimes with it, and start that binary itself"
   ],
   "nonGoals": [
-    "Changing how a consumer workspace resolves, verifies, or escapes a published CLI pin",
-    "Changing the lock format version or its compatibility window",
-    "Publishing, signing, or distributing a CLI release"
+    "Changing how a consumer workspace resolves, verifies or escapes a published CLI pin",
+    "Changing the lock format version",
+    "Publishing, signing or distributing a CLI release"
   ],
   "requirements": [
     {
       "id": "source-workspace-declaration",
-      "text": [
-        "A lock whose cli.source is the reserved literal \"workspace\" declares a workspace that builds its own CLI, and `putnami pin` shows it as built from this workspace.",
-        "A metadata refresh stamps no protocolVersion on it and never erases it.",
-        "`putnami pin <version>` replaces it with a real pin and `putnami pin --remove` clears it."
-      ]
+      "text": "A lock whose cli.source is \"workspace\" shows in putnami pin as built from this workspace; a metadata refresh keeps it and stamps no protocolVersion, putnami pin <version> replaces it and putnami pin --remove clears it."
     },
     {
       "id": "foreign-engine-refused",
-      "text": [
-        "In a source workspace only a putnami built from that tree may run.",
-        "The wrapper proves it with a pair: the workspace root, compared as resolved paths, and the content key whose immutable store blob the running binary must be.",
-        "The pair is scoped to the inheriting process tree, so a concurrent wrapper run cannot retract the proof of a live CLI or its children.",
-        "Anything else is a hard error naming the missing proof and the ./putnamiw recovery.",
-        "A Go test binary runs as-is."
-      ]
+      "text": "In a source workspace a binary not built from that tree is refused with the ./putnamiw recovery, even with a borrowed engine pin or a correct marker. A keyed run executes the immutable store blob and exports its key, and a concurrent relink does not un-prove a running engine."
     },
     {
       "id": "content-keyed-source-build",
-      "text": [
-        "The wrapper keys its from-source build on the content of the sources it compiles, not on timestamps.",
-        "An unchanged tree reuses the cached build without invoking the compiler;",
-        "a change anywhere in the keyed pathspec, including outside the CLI's own directory, rebuilds;",
-        "two worktrees at the same tree state share one build;",
-        "and a failed build stops the run instead of using a cached binary.",
-        "Published blobs are immutable: a later run never rewrites one in use."
-      ]
+      "text": "The build is keyed on source content: an edit anywhere in the keyed pathspec rebuilds under a new key, and a run at another tree state never rewrites an earlier blob."
     },
     {
       "id": "vcs-stamp-follows-git",
-      "text": [
-        "The from-source build stamps version-control information into the CLI only when the workspace root holds a .git directory that git reads.",
-        "In a linked worktree, a checkout with no .git, or one git cannot read, the build passes -buildvcs=false and succeeds with no environment set by the caller: it never stamps from, or fails on, a git repository that encloses the workspace."
-      ]
+      "text": "The build stamps version-control information only when the workspace root holds a .git directory git reads; otherwise it succeeds without stamping."
     },
     {
       "id": "build-only-engine",
-      "text": [
-        "`./putnamiw --print-engine` builds or reuses the content-keyed store blob like a normal run, writes nothing under .putnami/bin, runs only `putnami extensions prepare` with it, and prints one JSON line on stdout: the absolute blob path, the source key and the absolute workspace root.",
-        "Started with PUTNAMI_FROM_SOURCE, PUTNAMI_FROM_SOURCE_KEY and the same PUTNAMI_HOME, that blob is admitted as the workspace's own engine.",
-        "Any failure or refusal, a failed prepare included, exits non-zero with nothing on stdout."
-      ]
+      "text": "./putnamiw --print-engine builds or reuses the keyed blob, runs only putnami extensions prepare with it, and prints one JSON line naming the blob, its key and the workspace root; a later normal run starts that blob under that key without rebuilding."
     },
     {
       "id": "print-engine-installs-the-locked-go",
-      "text": [
-        "Before `./putnamiw --print-engine` runs `putnami extensions prepare`, whether it builds or reuses the blob, it installs the Go release the workspace lock pins under the Putnami home, unless the home holds it already, or $GOROOT/bin/go or the go on PATH runs as it in the workspace root with GOROOT unset and GOTOOLCHAIN=local.",
-        "It installs that release only at the SHA-256 the lock records or go.dev publishes, and a Go it cannot install stops the mode before the command starts, with nothing on stdout."
-      ]
+      "text": "Before extensions prepare, --print-engine installs the Go release the lock pins unless the go on PATH or $GOROOT/bin/go runs as it, and only at the SHA-256 the lock records or go.dev publishes; a Go it cannot install stops it with nothing on stdout, before extensions prepare."
     },
     {
       "id": "build-toolchain-stays-in-the-build",
-      "text": [
-        "The wrapper builds with the go on PATH when it satisfies go.work, whose version is the higher of its go and toolchain lines, and otherwise with the managed install under the Putnami home, installed only at the SHA-256 the lock records or go.dev publishes.",
-        "The resolved Go's GOROOT, its bin directory first on PATH, and GOTOOLCHAIN=local reach the build command alone: the CLI receives the caller's GOROOT, PATH and GOTOOLCHAIN, on a run that builds and on one that reuses the blob."
-      ]
+      "text": "An older system Go builds with the managed install, downloaded only at its locked or published SHA-256, and the CLI receives the caller's Go environment whether or not the run builds."
     }
   ],
   "decisions": [
