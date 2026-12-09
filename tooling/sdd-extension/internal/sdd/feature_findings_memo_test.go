@@ -36,7 +36,7 @@ func memoizedRun(t *testing.T, ws *workspace.Workspace, memo FeatureFindingsMemo
 	if err != nil {
 		t.Fatalf("fresh build: %v", err)
 	}
-	report, fragments, evaluated, err := buildFeatureFindings(ws, findingsReferences, 4, memo)
+	report, fragments, evaluated, err := buildFeatureFindings(ws, nil, findingsReferences, 4, memo)
 	if err != nil {
 		t.Fatalf("memoized build: %v", err)
 	}

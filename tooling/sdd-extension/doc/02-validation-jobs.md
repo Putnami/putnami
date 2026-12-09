@@ -45,7 +45,8 @@ putnami lint,test,build,validate --impacted --enforce-coverage
   Missing, stale, contradicted, and unclassified evidence are assessment
   *warnings*; malformed documents, conflicting copies, and broken or ambiguous
   contribution references are *errors*, which fail a run that selects the
-  project owning the file they name. A feature may list
+  project owning the file they name. A requirement's evidence findings follow
+  [the requirement-evidence gate](#the-requirement-evidence-gate). A feature may list
   the command paths that carry it under `surface`. The step
   resolves each name against the `putnami.extension.json` at the same project
   root as the declaring manifest: a command key that is not internal, the path
@@ -361,9 +362,12 @@ the verdict.
   [specification](../specs/specification-driven-development.json).
 
 - **`feature-coverage-ratchet-validate`** — the shrink-only rule of the debt
-  list. It reads `options.sdd.featureCoverage.debt` in `putnami.workspace.json`
-  at the merge base of the run's impacted baseline and `HEAD`: the list the
-  change started from. The merge base, not the baseline commit, is the
+  lists. It reads `options.sdd.featureCoverage.debt` and
+  `options.sdd.requirementEvidence.debt` in `putnami.workspace.json`
+  at the merge base of the run's impacted baseline and `HEAD`: the lists the
+  change started from. Each list is judged on its own, and the table below
+  holds for each, with `sdd.grown_evidence_debt` for a new entry of the
+  requirement-evidence list. The merge base, not the baseline commit, is the
   comparison point, so a branch behind its base keeps an entry the base removed
   since without a failure.
 
@@ -384,6 +388,53 @@ the verdict.
   `--impacted` alone, which resolves the trunk or the nearest epic branch. A
   run without `--impacted` enforces nothing here. The step is never cached (see
   [below](#feature-coverage-ratchet-validate--never-cached)).
+
+- <a id="the-requirement-evidence-gate"></a>**The requirement-evidence
+  gate** — what `features-validate` makes of a requirement's
+  `features.missing_evidence`, `features.stale_evidence` and
+  `features.contradicted_evidence` findings, in this step and in
+  `putnami features validate` alike. A requirement that any project's
+  committed `specs.baseline.json` lists states no missing or stale finding:
+  the baseline states that the spec gate enforces the requirement's checks,
+  and `specs-ratchet-validate` fails a baseline the specs no longer derive.
+  The spec gate judges those checks where tests run: a gate that runs the
+  tests of every project able to attest a check fails a check no test
+  reports, a narrowed run whose attesters it could not consult only warns
+  `unobserved` ([When nothing could be consulted](#when-nothing-could-be-consulted)),
+  a check only another host can run is set apart outside CI
+  ([When only another host can run a check](#when-only-another-host-can-run-a-check)),
+  and `validate` alone runs no spec gate. The exception is a `threshold`
+  measured over a `rolling` window, which an environment measures, not a run.
+  A workspace adopts the rest of the gate with a debt list in
+  `putnami.workspace.json`:
+
+  ```json
+  {
+    "options": {
+      "sdd": {
+        "requirementEvidence": {
+          "debt": ["go/signing-key-rotation#atomic-rotation"]
+        }
+      }
+    }
+  }
+  ```
+
+  | Situation | Result |
+  |---|---|
+  | A requirement a baseline lists, other than a rolling-window threshold | No missing or stale finding |
+  | `options.sdd.requirementEvidence` unset | Every other finding stays a warning |
+  | Option declared: a requirement without active support that `debt` does not list | Fails: the finding becomes an error at the requirement's declaration |
+  | Option declared: a requirement without active support that `debt` lists | Stays a warning |
+  | Option declared: a requirement with active contradictory evidence | Fails, whatever the baseline and `debt` say |
+  | A `debt` entry whose requirement is proved | Fails with `sdd.stale_evidence_debt` at the declaration: remove the entry |
+  | A `debt` entry that names no requirement a validated project declares | Fails with `sdd.unknown_evidence_debt` at `putnami.workspace.json`; `features validate` over a selection does not judge it |
+  | Another member, no `debt`, an entry that is not `<feature>#<requirement>`, or a duplicate entry | Fails the step, whatever the selection |
+
+  The list only shrinks: a proved requirement fails until its entry is removed,
+  and `feature-coverage-ratchet-validate` refuses a new entry. The rule is the
+  requirement `requirements-carry-evidence` of the
+  [specification](../specs/specification-driven-development.json).
 
 - **`verdict-policy-validate`** — the verdict policy gate. A
   `putnami.verdict-policy.json` file states what a gap and a declaration change
@@ -969,7 +1020,7 @@ nothing more.
 "cache": { "enabled": false }
 ```
 
-The verdict reads the debt list at a commit the run's baseline names, and the
+The verdict reads the debt lists at a commit the run's baseline names, and the
 candidate cut holds neither the baseline nor the history. So the task runs
 every time, and costs a few Git reads and one blob read. It declares no
 port: the current list arrives on the job context. `feature-coverage-validate`

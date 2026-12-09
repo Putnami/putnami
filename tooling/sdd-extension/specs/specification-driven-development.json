@@ -175,10 +175,17 @@
     {
       "id": "coverage-debt-only-shrinks",
       "text": [
-        "With options.sdd.featureCoverage declared and an impacted baseline, validate-workspace reads the debt list at the merge base of the baseline and HEAD, and fails each entry of the current list that the merge base does not list, named.",
+        "With options.sdd.featureCoverage or options.sdd.requirementEvidence declared and an impacted baseline, validate-workspace fails, named, each entry of a debt list that the list at the merge base of the baseline and HEAD lacks.",
         "A removed or kept entry passes.",
-        "A run without an impacted baseline, or a merge base that declares no options.sdd.featureCoverage, passes with a note; a shallow clone fails.",
-        "This step is never served from cache, and feature-coverage-validate keeps its key and reads no history."
+        "A run without an impacted baseline, or a merge base that declares no such option, passes with a note; a shallow clone fails.",
+        "This step is never served from cache; feature-coverage-validate reads no history."
+      ]
+    },
+    {
+      "id": "requirements-carry-evidence",
+      "text": [
+        "A requirement a specs.baseline.json lists states no missing or stale evidence finding, unless it is a rolling-window threshold: the spec gate judges its checks where tests run.",
+        "With options.sdd.requirementEvidence declared, features-validate fails each contradicted requirement, each other requirement without active support that the debt list does not name, and each debt entry whose requirement is proved or undeclared."
       ]
     },
     {

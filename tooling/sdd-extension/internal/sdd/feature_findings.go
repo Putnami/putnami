@@ -49,6 +49,10 @@ type FeatureFindingsReport struct {
 // workspace (featureFindingSubject). The fragments are deduplicated and
 // sorted, so the same tree gives the same bytes, and they hold every
 // severity: what fails a run is the caller's policy, never this function's.
+// The one exception is the requirement-evidence gate
+// (judgeRequirementEvidence): it drops the evidence findings of a requirement
+// its check proves and, once options.sdd.requirementEvidence is declared,
+// states each one its debt list does not allow as an error.
 //
 // It reads no selection. The evaluations run on up to workers goroutines, at
 // least one, and share one reader of the candidate cut, whose reads it
@@ -66,13 +70,20 @@ func BuildFeatureFindingsResult(ws *workspace.Workspace, extensionReferences []s
 // (FeatureFindingsMemo). The report and the fragments are the bytes
 // BuildFeatureFindingsResult returns, whatever the memo holds.
 func BuildFeatureFindingsResultWithMemo(ws *workspace.Workspace, extensionReferences []string, workers int, memo FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, error) {
-	report, fragments, _, err := buildFeatureFindings(ws, extensionReferences, workers, memo)
+	return BuildFeatureFindingsResultWithOptions(ws, workspaceSDDBlock(ws), extensionReferences, workers, memo)
+}
+
+// BuildFeatureFindingsResultWithOptions is BuildFeatureFindingsResultWithMemo
+// judging requirement evidence under sddOptions, the options.sdd block of the
+// workspace config, which a job context carries apart from the workspace view.
+func BuildFeatureFindingsResultWithOptions(ws *workspace.Workspace, sddOptions map[string]any, extensionReferences []string, workers int, memo FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, error) {
+	report, fragments, _, err := buildFeatureFindings(ws, sddOptions, extensionReferences, workers, memo)
 	return report, fragments, err
 }
 
-// buildFeatureFindings is BuildFeatureFindingsResultWithMemo, which also
+// buildFeatureFindings is BuildFeatureFindingsResultWithOptions, which also
 // returns the ids of the projects it evaluated rather than reused.
-func buildFeatureFindings(ws *workspace.Workspace, extensionReferences []string, workers int, options FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, []string, error) {
+func buildFeatureFindings(ws *workspace.Workspace, sddOptions map[string]any, extensionReferences []string, workers int, options FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, []string, error) {
 	if ws == nil {
 		return FeatureFindingsReport{}, nil, nil, protocolcli.Classify(
 			errors.New("workspace is required to evaluate features"),
@@ -158,6 +169,17 @@ func buildFeatureFindings(ws *workspace.Workspace, extensionReferences []string,
 	fragments := make([]evidence.Fragment, 0, len(stated))
 	for _, fragment := range stated {
 		fragments = append(fragments, fragment)
+	}
+	sort.Slice(fragments, func(i, j int) bool { return lessFinding(fragments[i], fragments[j]) })
+	debt, adopted, invalid := requirementEvidenceDebt(sddOptions)
+	if len(invalid) > 0 {
+		return FeatureFindingsReport{}, nil, nil, protocolcli.Classify(
+			fmt.Errorf("features validate: %s: %s", invalid[0].Field, invalid[0].Message),
+			protocolcli.ErrInvalidConfig,
+		)
+	}
+	fragments = judgeRequirementEvidence(fragments, newRequirementEvidenceIndex(view, reader, projects), debt, adopted, true)
+	for _, fragment := range fragments {
 		switch fragment.Severity {
 		case evidence.FindingError:
 			report.Findings.Errors++
@@ -167,7 +189,6 @@ func buildFeatureFindings(ws *workspace.Workspace, extensionReferences []string,
 			report.Findings.Info++
 		}
 	}
-	sort.Slice(fragments, func(i, j int) bool { return lessFinding(fragments[i], fragments[j]) })
 	// The summary of the merged snapshot, which counts each distinct feature
 	// once, as the last evaluation in project order assessed it.
 	for _, counts := range features {
@@ -175,6 +196,15 @@ func buildFeatureFindings(ws *workspace.Workspace, extensionReferences []string,
 	}
 	report.Summary.Unclassified = len(unclassified)
 	return report, fragments, evaluated, nil
+}
+
+// workspaceSDDBlock is the options.sdd object of ws's config, nil when it
+// declares none.
+func workspaceSDDBlock(ws *workspace.Workspace) map[string]any {
+	if ws == nil || ws.Config == nil {
+		return nil
+	}
+	return ws.Config.Options["sdd"]
 }
 
 // evaluateEachProject runs the evaluation of each project, a selection of that

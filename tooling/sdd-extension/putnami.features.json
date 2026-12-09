@@ -376,7 +376,27 @@
               "a-run-without-an-impacted-baseline-passes-with-a-note",
               "an-unadopted-merge-base-passes-with-a-note",
               "a-shallow-clone-fails",
-              "the-step-is-never-served-from-cache"
+              "the-step-is-never-served-from-cache",
+              "a-new-evidence-debt-entry-fails-naming-it"
+            ]
+          }
+        },
+        {
+          "id": "requirements-carry-evidence",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-baseline-requirement-is-proved-by-its-check",
+              "a-rolling-threshold-is-not-proved-by-the-baseline",
+              "an-unlisted-requirement-without-evidence-fails",
+              "a-listed-requirement-without-evidence-warns",
+              "a-contradicted-requirement-always-fails",
+              "a-proved-or-undeclared-debt-entry-fails",
+              "an-absent-option-keeps-warnings"
             ]
           }
         },

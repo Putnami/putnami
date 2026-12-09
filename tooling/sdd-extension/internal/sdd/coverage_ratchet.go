@@ -14,7 +14,9 @@ import (
 	"go.putnami.dev/tooling/sdd/extension/internal/gitread"
 )
 
-// The feature-coverage ratchet of `validate-workspace`.
+// The feature-coverage ratchet of `validate-workspace`, which also holds the
+// requirement-evidence debt list, options.sdd.requirementEvidence.debt, to
+// the same rule (requirement_evidence.go).
 //
 // The debt list only shrinks. feature-coverage-validate judges the list as it
 // stands and reads no history, so this step compares it with the list the
@@ -39,29 +41,47 @@ const ErrorCodeCoverageDebtBaselineUnavailable = "sdd.coverage_debt_baseline_una
 // coverageBaselineMaxBytes bounds the putnami.workspace.json read from history.
 const coverageBaselineMaxBytes = 8 << 20
 
-// FeatureCoverageRatchetReport is the typed data of one feature-coverage
-// ratchet judgment.
+// ErrorCodeGrownEvidenceDebt reports a requirement-evidence debt entry the
+// list at the merge base does not hold.
+const ErrorCodeGrownEvidenceDebt = "sdd.grown_evidence_debt"
+
+// FeatureCoverageRatchetReport is the typed data of one ratchet judgment of
+// the workspace debt lists: options.sdd.featureCoverage.debt and
+// options.sdd.requirementEvidence.debt.
 type FeatureCoverageRatchetReport struct {
 	// Adopted reports that the workspace declares options.sdd.featureCoverage.
 	Adopted bool `json:"adopted"`
+	// EvidenceAdopted reports that the workspace declares
+	// options.sdd.requirementEvidence.
+	EvidenceAdopted bool `json:"evidenceAdopted"`
 	// Baseline is the run's impacted baseline.
 	Baseline string `json:"baseline,omitempty"`
-	// MergeBase is the commit the debt list was read at.
+	// MergeBase is the commit the debt lists were read at.
 	MergeBase string `json:"mergeBase,omitempty"`
-	// Debt lists the current debt entries, in file order.
+	// Debt lists the current coverage debt entries, in file order.
 	Debt []string `json:"debt"`
-	// BaselineDebt lists the debt entries at the merge base, in file order.
-	BaselineDebt []string `json:"baselineDebt"`
-	// Grown lists the current entries the merge base does not list, in file
+	// BaselineDebt lists the coverage debt entries at the merge base, in file
 	// order.
+	BaselineDebt []string `json:"baselineDebt"`
+	// Grown lists the current coverage entries the merge base does not list,
+	// in file order.
 	Grown []string `json:"grown"`
-	// Note explains a run that compared nothing.
+	// EvidenceDebt lists the current requirement-evidence debt entries, in
+	// file order.
+	EvidenceDebt []string `json:"evidenceDebt"`
+	// BaselineEvidenceDebt lists the requirement-evidence debt entries at the
+	// merge base, in file order.
+	BaselineEvidenceDebt []string `json:"baselineEvidenceDebt"`
+	// GrownEvidence lists the current requirement-evidence entries the merge
+	// base does not list, in file order.
+	GrownEvidence []string `json:"grownEvidence"`
+	// Note explains a list the run compared with nothing.
 	Note string `json:"note,omitempty"`
 	// Diagnostics carries every finding.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
 }
 
-// BuildFeatureCoverageRatchetResult compares the committed debt list with the
+// BuildFeatureCoverageRatchetResult compares each committed debt list with the
 // list at the merge base of baseline and HEAD in the repository that holds
 // root, the workspace root. workspaceOptions are the workspace option blocks the
 // job context carries, and baseline is the run's impacted baseline, or empty.
@@ -70,12 +90,13 @@ func BuildFeatureCoverageRatchetResult(root string, workspaceOptions map[string]
 }
 
 // BuildFeatureCoverageRatchetResultFrom is BuildFeatureCoverageRatchetResult
-// reading the merge base and the debt list there from history, the change
+// reading the merge base and the debt lists there from history, the change
 // history the job context carries for the same baseline
 // (go.putnami.dev/protocol/job), and from Git when history is nil
 // or names another baseline.
 func BuildFeatureCoverageRatchetResultFrom(history *job.ChangeHistory, root string, workspaceOptions map[string]map[string]any, baseline string) (FeatureCoverageRatchetReport, error) {
-	report := FeatureCoverageRatchetReport{Debt: []string{}, BaselineDebt: []string{}, Grown: []string{}}
+	report := FeatureCoverageRatchetReport{Debt: []string{}, BaselineDebt: []string{}, Grown: []string{},
+		EvidenceDebt: []string{}, BaselineEvidenceDebt: []string{}, GrownEvidence: []string{}}
 	debt, adopted, findings := featureCoverageDebt(workspaceOptions["sdd"])
 	if len(findings) > 0 {
 		report.Diagnostics = findings
@@ -83,15 +104,24 @@ func BuildFeatureCoverageRatchetResultFrom(history *job.ChangeHistory, root stri
 			fmt.Errorf("feature coverage ratchet: options.sdd.%s is invalid", FeatureCoverageOption),
 			protocolcli.ErrInvalidConfig), report)
 	}
-	if !adopted {
-		report.Note = fmt.Sprintf("not adopted (no options.sdd.%s)", FeatureCoverageOption)
+	evidenceDebt, evidenceAdopted, findings := requirementEvidenceDebt(workspaceOptions["sdd"])
+	if len(findings) > 0 {
+		report.Diagnostics = findings
+		return report, protocolcli.WithResultData(protocolcli.Classify(
+			fmt.Errorf("feature coverage ratchet: options.sdd.%s is invalid", RequirementEvidenceOption),
+			protocolcli.ErrInvalidConfig), report)
+	}
+	if !adopted && !evidenceAdopted {
+		report.Note = fmt.Sprintf("not adopted (no options.sdd.%s and no options.sdd.%s)", FeatureCoverageOption, RequirementEvidenceOption)
 		return report, nil
 	}
-	report.Adopted = true
+	report.Adopted = adopted
+	report.EvidenceAdopted = evidenceAdopted
 	report.Debt = append(report.Debt, debt...)
+	report.EvidenceDebt = append(report.EvidenceDebt, evidenceDebt...)
 	baseline = strings.TrimSpace(baseline)
 	if baseline == "" {
-		report.Note = "no impacted baseline to read the debt list from: run validate with --impacted to refuse a new entry"
+		report.Note = "no impacted baseline to read the debt lists from: run validate with --impacted to refuse a new entry"
 		return report, nil
 	}
 	report.Baseline = baseline
@@ -119,52 +149,73 @@ func BuildFeatureCoverageRatchetResultFrom(history *job.ChangeHistory, root stri
 	report.MergeBase = mergeBase
 
 	var block map[string]any
-	var found bool
 	if history != nil {
-		block, found, err = workspaceSDDOptionsOf(history.WorkspaceConfig)
+		block, _, err = workspaceSDDOptionsOf(history.WorkspaceConfig)
 	} else {
-		block, found, err = workspaceSDDOptionsAt(root, mergeBase)
+		block, _, err = workspaceSDDOptionsAt(root, mergeBase)
 	}
 	if err != nil {
 		report.Diagnostics = []diag.Diagnostic{diag.Errorf(ErrorCodeCoverageDebtBaselineUnavailable,
-			wsproto.WorkspaceConfigFilename, "read the debt list at the merge base %s: %v", shortCommit(mergeBase), err)}
+			wsproto.WorkspaceConfigFilename, "read the debt lists at the merge base %s: %v", shortCommit(mergeBase), err)}
 		return report, protocolcli.WithResultData(protocolcli.Classify(
 			fmt.Errorf("feature coverage ratchet: %w", err), protocolcli.ErrInvalidConfig), report)
 	}
-	baselineDebt, baselineAdopted, baselineFindings := featureCoverageDebt(block)
-	if len(baselineFindings) > 0 {
-		report.Diagnostics = []diag.Diagnostic{diag.Errorf(ErrorCodeCoverageDebtBaselineUnavailable,
-			wsproto.WorkspaceConfigFilename, "the debt list at the merge base %s is invalid: %s",
-			shortCommit(mergeBase), baselineFindings[0].Message)}
-		return report, protocolcli.WithResultData(protocolcli.Classify(
-			fmt.Errorf("feature coverage ratchet: the debt list at the merge base %s is invalid", shortCommit(mergeBase)),
-			protocolcli.ErrInvalidConfig), report)
+	var notes []string
+	lists := []struct {
+		adopted bool
+		option  string
+		member  string
+		current []string
+		read    func(map[string]any) ([]string, bool, []diag.Diagnostic)
+		code    string
+		advice  string
+		base    *[]string
+		grown   *[]string
+	}{
+		{adopted, FeatureCoverageOption, featureCoverageDebtMember, debt, featureCoverageDebt, ErrorCodeGrownCoverageDebt,
+			"give the project a feature, a spec or a featureAuthority instead", &report.BaselineDebt, &report.Grown},
+		{evidenceAdopted, RequirementEvidenceOption, requirementEvidenceDebtMember, evidenceDebt, requirementEvidenceDebt, ErrorCodeGrownEvidenceDebt,
+			"prove the requirement with a test or a threshold measurement, or remove it, instead", &report.BaselineEvidenceDebt, &report.GrownEvidence},
 	}
-	if !found || !baselineAdopted {
-		report.Note = fmt.Sprintf("the merge base %s declares no options.sdd.%s: this change adopts the gate",
-			shortCommit(mergeBase), FeatureCoverageOption)
-		return report, nil
-	}
-	report.BaselineDebt = append(report.BaselineDebt, baselineDebt...)
-
-	listed := make(map[string]bool, len(baselineDebt))
-	for _, id := range baselineDebt {
-		listed[id] = true
-	}
-	for i, id := range debt {
-		if listed[id] {
+	for _, list := range lists {
+		if !list.adopted {
 			continue
 		}
-		report.Grown = append(report.Grown, id)
-		field := fmt.Sprintf("%s#options.sdd.%s.%s[%d]", wsproto.WorkspaceConfigFilename,
-			FeatureCoverageOption, featureCoverageDebtMember, i)
-		report.Diagnostics = append(report.Diagnostics, diag.Errorf(ErrorCodeGrownCoverageDebt, field,
-			"%s is a new debt entry: the list at the merge base %s with %s does not name it, and the list only shrinks; give the project a feature, a spec or a featureAuthority instead",
-			id, shortCommit(mergeBase), baseline))
+		baselineDebt, baselineAdopted, baselineFindings := list.read(block)
+		if len(baselineFindings) > 0 {
+			report.Diagnostics = append(report.Diagnostics, diag.Errorf(ErrorCodeCoverageDebtBaselineUnavailable,
+				wsproto.WorkspaceConfigFilename, "the debt list options.sdd.%s at the merge base %s is invalid: %s",
+				list.option, shortCommit(mergeBase), baselineFindings[0].Message))
+			return report, protocolcli.WithResultData(protocolcli.Classify(
+				fmt.Errorf("feature coverage ratchet: the debt list options.sdd.%s at the merge base %s is invalid", list.option, shortCommit(mergeBase)),
+				protocolcli.ErrInvalidConfig), report)
+		}
+		if !baselineAdopted {
+			notes = append(notes, fmt.Sprintf("the merge base %s declares no options.sdd.%s: this change adopts the gate",
+				shortCommit(mergeBase), list.option))
+			continue
+		}
+		*list.base = append(*list.base, baselineDebt...)
+		listed := make(map[string]bool, len(baselineDebt))
+		for _, id := range baselineDebt {
+			listed[id] = true
+		}
+		for i, id := range list.current {
+			if listed[id] {
+				continue
+			}
+			*list.grown = append(*list.grown, id)
+			field := fmt.Sprintf("%s#options.sdd.%s.%s[%d]", wsproto.WorkspaceConfigFilename, list.option, list.member, i)
+			report.Diagnostics = append(report.Diagnostics, diag.Errorf(list.code, field,
+				"%s is a new debt entry: the list at the merge base %s with %s does not name it, and the list only shrinks; %s",
+				id, shortCommit(mergeBase), baseline, list.advice))
+		}
 	}
+	report.Note = strings.Join(notes, "; ")
 	if len(report.Diagnostics) > 0 {
+		grown := len(report.Grown) + len(report.GrownEvidence)
 		return report, protocolcli.WithResultData(protocolcli.Classify(
-			fmt.Errorf("feature coverage ratchet: %d new debt entr%s", len(report.Grown), pluralY(len(report.Grown))),
+			fmt.Errorf("feature coverage ratchet: %d new debt entr%s", grown, pluralY(grown)),
 			protocolcli.ErrInvalidConfig), report)
 	}
 	return report, nil

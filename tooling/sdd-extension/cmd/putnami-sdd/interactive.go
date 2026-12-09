@@ -564,7 +564,11 @@ func runFeaturesList(run *interactiveRun) outcome {
 }
 
 func runFeaturesValidateCommand(run *interactiveRun) outcome {
-	report, verdict := sdd.BuildFeatureValidationResult(run.ws, run.selection)
+	workspaceOptions, err := wsview.WorkspaceOptionsFromContext(run.ctx)
+	if err != nil {
+		return outcome{err: protocolcli.Classify(err, protocolcli.ErrInvalidConfig)}
+	}
+	report, verdict := sdd.BuildFeatureValidationResultWithOptions(run.ws, workspaceOptions["sdd"], run.selection)
 	if verdict != nil && protocolcli.ResultData(verdict) == nil {
 		// The evaluation could not start (no workspace on the wire). Core
 		// returned that error without rendering.

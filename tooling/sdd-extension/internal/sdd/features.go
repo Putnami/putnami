@@ -228,6 +228,13 @@ type FeatureAuthorityDeclaration struct {
 // renderer. The split is the engine/command seam: what the run DECIDED lives
 // here, how it is shown is the command group's.
 func BuildFeatureValidationResult(ws *workspace.Workspace, selection Selection) (FeatureValidationReport, error) {
+	return BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), selection)
+}
+
+// BuildFeatureValidationResultWithOptions is BuildFeatureValidationResult
+// judging requirement evidence under sddOptions, the options.sdd block of the
+// workspace config, which a job context carries apart from the workspace view.
+func BuildFeatureValidationResultWithOptions(ws *workspace.Workspace, sddOptions map[string]any, selection Selection) (FeatureValidationReport, error) {
 	if ws == nil {
 		return FeatureValidationReport{}, protocolcli.Classify(
 			errors.New("workspace is required to evaluate features"),
@@ -236,6 +243,9 @@ func BuildFeatureValidationResult(ws *workspace.Workspace, selection Selection) 
 	}
 	revision := worktreeFeatureRevision(ws.Root)
 	result := featureengine.ValidateWorkspace(ws, revision, selectedScope(ws, selection))
+	if reader, err := featureengine.NewOSReader(ws.Root); err == nil {
+		result.Diagnostics = judgeEvaluationEvidence(ws, sddOptions, reader, selection, result.Diagnostics)
+	}
 	return featureValidationResult(selection, result, revision)
 }
 
@@ -272,7 +282,9 @@ func BuildFeatureTaskValidationResult(ws *workspace.Workspace, selection Selecti
 	if err != nil {
 		return FeatureValidationReport{}, fmt.Errorf("features validate: %w", err)
 	}
-	result, revision := evaluateFeatureTask(atTreeBaseVersion(ws), reader, nil, selection)
+	view := atTreeBaseVersion(ws)
+	result, revision := evaluateFeatureTask(view, reader, nil, selection)
+	result.Diagnostics = judgeEvaluationEvidence(view, workspaceSDDBlock(ws), reader, selection, result.Diagnostics)
 	return featureValidationResult(selection, result, revision)
 }
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "the-workspace-gates-requirement-evidence",
+  "statement": "this workspace gates requirement evidence: putnami.workspace.json declares options.sdd.requirementEvidence.debt, so validate fails a requirement without evidence that the list does not name, and a new entry",
+  "settled": "2026-12-08",
+  "settledBy": "fdumay",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "putnami.workspace.json"
+    ],
+    "pointer": "/options/sdd/requirementEvidence/debt",
+    "rule": "notEquals",
+    "value": "",
+    "whenMissing": "violated"
+  }
+}

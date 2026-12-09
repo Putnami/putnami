@@ -110,7 +110,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		}).
 		Task("features-validate", proto.TaskDefinition{
 			Description: "Validate the durable feature manifests of every project `validate` activates on, and the evidence backing their requirements, once per workspace: " +
-				"each project as a per-project task would, with the same rules and severities. " +
+				"each project as a per-project task would, with the same rules and severities, except the evidence findings of a requirement: no missing or stale one for a requirement a specs.baseline.json lists, unless it is a rolling-window threshold, since the spec gate judges its checks where tests run, and, once options.sdd.requirementEvidence is declared in putnami.workspace.json, an error for each one its debt list does not name, each contradicted one, and each entry whose requirement is proved or undeclared. " +
 				"It states what it finds as finding fragments in putnami-evidence.jsonl, a required file of its command output it writes on every run, empty when it finds nothing, each fragment located at the workspace file it names. " +
 				"It publishes no diagnostic and succeeds whatever the findings say: " +
 				"the CLI fails the run on the error findings of the projects the run selected. " +
@@ -404,9 +404,9 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("feature-coverage-ratchet-validate", proto.TaskDefinition{
-			Description: "Read options.sdd.featureCoverage.debt in putnami.workspace.json at the merge base of the run's impacted baseline and HEAD, " +
-				"and fail with sdd.grown_coverage_debt naming each current entry that list does not hold: the debt list only shrinks. A removed or kept entry passes. " +
-				"A workspace that declares no options.sdd.featureCoverage, a run without an impacted baseline, and a merge base that declares no options.sdd.featureCoverage pass with a note; a shallow clone fails. " +
+			Description: "Read options.sdd.featureCoverage.debt and options.sdd.requirementEvidence.debt in putnami.workspace.json at the merge base of the run's impacted baseline and HEAD, " +
+				"and fail with sdd.grown_coverage_debt or sdd.grown_evidence_debt naming each current entry that list does not hold: each debt list only shrinks. A removed or kept entry passes. " +
+				"A workspace that declares neither option, a run without an impacted baseline, and a merge base that does not declare the option pass with a note; a shallow clone fails. " +
 				"Uncached on purpose: the verdict reads Git history, which the candidate cut does not hold, so a restored answer could approve a list it never compared.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",

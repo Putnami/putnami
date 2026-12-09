@@ -122,7 +122,7 @@
     "tooling/observe/specs/upload.json": 509,
     "tooling/repository-checks/specs/release-rehearsal.json": 624,
     "tooling/scaffold/specs/project-scaffolding.json": 851,
-    "tooling/sdd-extension/specs/specification-driven-development.json": 2411,
+    "tooling/sdd-extension/specs/specification-driven-development.json": 2459,
     "typescript/extension/specs/typescript-project-toolchain.json": 5850,
     "typescript/framework/analytics/specs/web-analytics-collection.json": 768,
     "typescript/framework/application/specs/api-contracts.json": 1822,

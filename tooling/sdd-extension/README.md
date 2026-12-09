@@ -345,8 +345,8 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   option runs the step again. See
   [the validation jobs](doc/02-validation-jobs.md#agent-attribution-validate--keyed-by-the-message-and-the-option).
 - `feature-coverage-ratchet-validate` is never cached. It reads the
-  feature-coverage debt list at the merge base of the run's impacted baseline
-  and `HEAD`, and the candidate cut holds neither. See
+  feature-coverage and requirement-evidence debt lists at the merge base of
+  the run's impacted baseline and `HEAD`, and the candidate cut holds neither. See
   [the validation jobs](doc/02-validation-jobs.md#feature-coverage-ratchet-validate--never-cached).
 
 ### The decision gate
@@ -441,6 +441,15 @@ impacted baseline and `HEAD`, and fails each new entry with
 The task reads the manifests and specs through the Git candidate cut and is
 cached on the input `git:**`. See
 [the validation jobs](doc/02-validation-jobs.md).
+
+A requirement states no missing or stale evidence finding when a project's
+`specs.baseline.json` lists it, except a threshold measured over a rolling
+window: the spec gate judges its checks where tests run. With `options.sdd.requirementEvidence.debt` declared in
+`putnami.workspace.json`, `features-validate` fails each other requirement the
+list does not name, each contradicted one, and each entry whose requirement is
+proved or undeclared; the ratchet fails a new entry with
+`sdd.grown_evidence_debt`. See
+[the requirement-evidence gate](doc/02-validation-jobs.md#the-requirement-evidence-gate).
 
 ### CODEOWNERS
 

@@ -77,7 +77,11 @@ func runFeaturesValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (st
 	}
 	// The evaluations take the CPUs the scheduler grants the job, else the
 	// CPUs Go grants the process.
-	report, fragments, err := sdd.BuildFeatureFindingsResultWithMemo(ws, extensionReferences(ctx), cpubudget.Threads(), featuresMemo(ctx))
+	workspaceOptions, err := wsview.WorkspaceOptionsFromContext(ctx)
+	if err != nil {
+		return "", nil, protocolcli.Classify(err, protocolcli.ErrInvalidConfig)
+	}
+	report, fragments, err := sdd.BuildFeatureFindingsResultWithOptions(ws, workspaceOptions["sdd"], extensionReferences(ctx), cpubudget.Threads(), featuresMemo(ctx))
 	if err != nil {
 		return "", nil, err
 	}
