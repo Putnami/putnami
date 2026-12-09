@@ -191,6 +191,28 @@ describe('createSink', () => {
     expect(serialized).not.toContain('/docs/getting-started');
   });
 
+  it('reports a datasource it cannot reach, instead of losing the batch unseen', async () => {
+    const { logger, entries } = fakeLogger();
+    const sink = createSink({
+      datasource: 'default',
+      schema: () => 'public',
+      config: testConfig({ retentionMode: 'off' }),
+      logger,
+      now: () => NOW,
+      connect: () => Promise.reject(new Error('no binding for datasource "default"; declares: marketing')),
+    });
+
+    await expect(sink.write(batch)).rejects.toThrow('no binding for datasource "default"');
+
+    // The queue swallows what the sink throws, so this line is the only trace
+    // of a workload that writes to a datasource it never declared.
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.message).toBe('analytics.sink.failed');
+    expect(entries[0]?.params).toEqual([
+      { error: 'no binding for datasource "default"; declares: marketing', rows: 3 },
+    ]);
+  });
+
   it('reports one failure a minute, and counts every one of them', async () => {
     const fake = createFakeSql({ upsert: new Error('deadlock detected') });
     const { sink, entries } = sinkOn(fake);

@@ -223,10 +223,13 @@ export function createSink(deps: SinkDeps): Sink {
         return EMPTY;
       }
       const startedAt = deps.now().getTime();
-      const sql = await connect(deps.datasource);
-      const tx = await sql.reserve();
+      // Connecting sits inside the try: a datasource with no binding throws
+      // here, and that failure has to be logged and counted like any other.
+      let tx: ReservedSqlClient | undefined;
       let counts: SinkCounts;
       try {
+        const sql = await connect(deps.datasource);
+        tx = await sql.reserve();
         schema ??= deps.schema?.() ?? DEFAULT_SCHEMA;
         // Written back to back on the reserved connection: the set rides the
         // same round trip as BEGIN.
@@ -243,7 +246,7 @@ export function createSink(deps: SinkDeps): Sink {
         incCounter('analytics.ingest.dropped.sink_error', rows.length);
         throw error;
       } finally {
-        tx.release();
+        tx?.release();
       }
       // Only client-written ids are remembered. A server-written page view is
       // deliberately re-sent by the tracker under the same id, carrying the
@@ -403,8 +406,14 @@ function sessionParams(plan: FoldPlan): ColumnArray[] {
   ];
 }
 
-/** Rolls back without masking the failure that caused it. */
-async function rollbackQuietly(tx: ReservedSqlClient): Promise<void> {
+/**
+ * Rolls back without masking the failure that caused it. A failure to connect
+ * leaves no transaction, so there is nothing to roll back.
+ */
+async function rollbackQuietly(tx: ReservedSqlClient | undefined): Promise<void> {
+  if (!tx) {
+    return;
+  }
   try {
     await tx`ROLLBACK`;
   } catch {

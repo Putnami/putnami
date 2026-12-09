@@ -54,6 +54,24 @@ describe('resolveAnalyticsDatasource', () => {
     expect(resolveAnalyticsDatasource('analytics')).toBe('default');
   });
 
+  it('falls back to the primary datasource when the name is declared nowhere', () => {
+    // A published config can carry the schema default `analytics` over the
+    // `datasource` option given in code; the workload binds only its own.
+    setConfig({});
+    process.env['DATABASE_BINDINGS'] = JSON.stringify({
+      protocolVersion: 1,
+      databases: { marketing: { engine: 'postgres', schema: 'marketing', connection: { host: 'h', database: 'm' } } },
+    });
+
+    expect(resolveAnalyticsDatasource('analytics', 'marketing')).toBe('marketing');
+  });
+
+  it('keeps a declared name over the primary datasource', () => {
+    setConfig({ database: { analytics: { host: 'localhost', database: 'analytics' } } });
+
+    expect(resolveAnalyticsDatasource('analytics', 'marketing')).toBe('analytics');
+  });
+
   it('falls back to default when DATABASE_BINDINGS is not valid JSON', () => {
     setConfig({});
     process.env['DATABASE_BINDINGS'] = 'not-json';

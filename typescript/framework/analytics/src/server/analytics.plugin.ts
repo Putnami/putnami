@@ -149,7 +149,9 @@ export class AnalyticsPlugin implements Plugin {
     if (config.mode === 'identified' && !this.options.consent) {
       throw new Error('analytics: mode "identified" requires a consent(ctx) callback');
     }
-    const datasource = resolveAnalyticsDatasource(config.datasource);
+    const primary = (findSqlPlugin(owner) as Partial<{ primaryDatasource: { name: string } }> | undefined)
+      ?.primaryDatasource?.name;
+    const datasource = resolveAnalyticsDatasource(config.datasource, primary);
     logger.info(`analytics: datasource "${datasource}", mode ${config.mode}`);
 
     const declared = registerDeclared(this.options.events ?? {});
