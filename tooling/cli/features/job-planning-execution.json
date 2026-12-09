@@ -850,6 +850,20 @@
         }
       },
       {
+        "id": "a-host-dependent-result-is-never-cached",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-host-dependent-result-is-neither-stored-nor-recorded",
+            "the-next-run-executes-a-host-dependent-task-again"
+          ]
+        }
+      },
+      {
         "id": "failure-replay-cache",
         "stage": "coded",
         "evidenceKinds": [

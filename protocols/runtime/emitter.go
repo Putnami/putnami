@@ -226,12 +226,17 @@ func (e *Emitter) Ready(data ReadyData) error {
 
 // Result emits a result event with the given status and optional data/error.
 func (e *Emitter) Result(status ResultStatus, data map[string]any, jobErr *JobError) error {
-	rd := ResultData{Status: status, Data: data, Error: jobErr}
+	return e.EmitResult(ResultData{Status: status, Data: data, Error: jobErr})
+}
+
+// EmitResult emits a result event carrying every member of rd, its host
+// dependence included.
+func (e *Emitter) EmitResult(rd ResultData) error {
 	payload, _ := json.Marshal(rd)
 	return e.emit(&Event{
 		Type:    EventResult,
 		Level:   string(LevelInfo),
-		Message: "Job " + string(status),
+		Message: "Job " + string(rd.Status),
 		Data:    payload,
 	})
 }

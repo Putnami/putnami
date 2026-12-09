@@ -226,6 +226,10 @@
       "text": "Workspace scratch has a 30-day generation lifetime. The next idle execution, install hook, or workspace cache gc reclaims the expired generation independently of extension names or project inventory. Shared leases protect runs and subprocesses; nested consumers never wait for exclusive ownership. An active lease is the only silent skip; others warn. Reaping requires cross-process locks, never follows symlinks, and retries failed deletion without extending retention. This is retention, not a byte quota."
     },
     {
+      "id": "a-host-dependent-result-is-never-cached",
+      "text": "A result marked host-dependent, on its result event or a batch member, is never stored, recorded for replay or published as a key: the next run executes it again."
+    },
+    {
       "id": "failure-replay-cache",
       "text": "A failed task is recorded locally at the key its success would use; a later run with unchanged inputs replays it without running, with its status, exit code, diagnostics and logs plus age and attempts. Canceled, skipped, bailed-out, leak and host-unsupported results are never recorded, nor is a timeout the CLI or an extension reports; one run counts one observation per key. A success at that key deletes the record under any selection or bypass, --retry-failed re-executes, and no record is shared remotely."
     },

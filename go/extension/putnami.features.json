@@ -1113,7 +1113,8 @@
             "checks": [
               "the-conf-binding-carries-the-resolved-mode",
               "require-test-db-without-a-binding-hands-an-empty-require-binding",
-              "suites-skipped-without-a-test-database-are-summarized"
+              "suites-skipped-without-a-test-database-are-summarized",
+              "a-result-that-skipped-a-database-suite-is-not-cached"
             ]
           }
         },

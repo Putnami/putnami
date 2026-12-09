@@ -217,7 +217,10 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	outputStr := string(output)
 	testFailed := err != nil
 	emitTestTranscript(emit, outputStr, useJSON, verbose, "")
-	emitSkippedWithoutTestDatabase(emit, outputStr)
+	// Suites skipped because their test database did not answer make the
+	// verdict one of this host's state: the result says so, and is not cached.
+	modulePath := readModulePath(ctx.Project.FullPath)
+	hostDependence := reportSkippedWithoutTestDatabase(emit, outputStr, modulePath)
 
 	if testFailed {
 		emit.PhaseEnd("run", "failed")
@@ -236,7 +239,6 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	}
 	// One locator resolves the test files that both the test cases and the
 	// failure diagnostics name.
-	modulePath := readModulePath(ctx.Project.FullPath)
 	locate := parse.ModuleTestFileLocator(
 		ctx.WorkspaceRoot,
 		ctx.Project.FullPath,
@@ -297,15 +299,16 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	}
 
 	// Emit one deterministic recap. Raw output has already been retained as
-	// debug events and becomes visible only under --test-verbose.
-	if summary := formatTestSummary(
+	// debug events and becomes visible only under --test-verbose. Suites
+	// skipped without a test database close it, so a plain run names them.
+	if summary := withHostDependence(formatTestSummary(
 		testCounts,
 		testFailed,
 		hasCoverage,
 		coverageResult.Percentage,
 		coverageUnreadable != nil,
 		failureDetailsTruncated,
-	); summary != "" {
+	), hostDependence); summary != "" {
 		emit.Summary(summary)
 	}
 

@@ -89,6 +89,16 @@ type JobResult struct {
 	// which is why the failure cache refuses to record one
 	// (internal/jobs/scheduler/task_failure.go).
 	TimedOut bool `json:"-"`
+	// HostDependence, when set, says why this result's verdict depends on the
+	// state of the host that ran the task, which the cache key does not
+	// describe, such as a test database that did not answer, so the suites
+	// that needed it were skipped. It is read from the extension's own report:
+	// hostDependence on a result event (ExtractResult) or on a batch member.
+	// The task cache never stores such a result and the failure cache never
+	// records one (internal/jobs/cachekey.IsCacheableResult,
+	// internal/jobs/scheduler/task_failure.go), so the next run at the same
+	// key executes the task again.
+	HostDependence string `json:"-"`
 	// ReplayedFailure is set when this failed result was served from the local
 	// failure cache instead of executed, because the task's cache key — and
 	// therefore every declared input — is unchanged since it last failed.

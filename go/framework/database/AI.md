@@ -747,8 +747,9 @@ binding names one, or the server refuses the connection. The suite fails when
 the binding's mode is `require` or `CI` is set, and the failure names the
 binding it tried (`default=user@host:port/database`, never the password).
 Otherwise it is skipped with a message that starts with
-`testprovider.SkipMarker`, and `putnami test` names those suites in one
-summary line. `putnami test` sets the mode: `require` under
+`testprovider.SkipMarker`, and `putnami test` names those suites in the
+project's summary line and does not cache that result, so the next run runs
+them again. `putnami test` sets the mode: `require` under
 `--require-test-db` and on CI, `auto` on a developer run. Any other failure,
 such as a migration that does not apply, fails the suite. `Provision` is the
 same without a `testing.TB`: it returns the error and leaves the decision to

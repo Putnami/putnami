@@ -774,6 +774,20 @@ func TestIsCacheableResult(t *testing.T) {
 			result:   &jobmodel.JobResult{Status: "canceled", Events: []jobmodel.RawJobEvent{metaEvent}},
 			expected: false,
 		},
+		{
+			name: "a success whose verdict rests on the host is not cacheable",
+			job:  deterministic,
+			result: &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{metaEvent},
+				HostDependence: "1 suite(s) skipped without a test database: TestStore"},
+			expected: false,
+		},
+		{
+			name: "a deterministic skip whose verdict rests on the host is not cacheable",
+			job:  deterministic,
+			result: &jobmodel.JobResult{Status: "skipped", Events: []jobmodel.RawJobEvent{metaEvent},
+				HostDependence: "no database"},
+			expected: false,
+		},
 	}
 
 	for _, tt := range tests {

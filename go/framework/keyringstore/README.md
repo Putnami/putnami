@@ -124,12 +124,13 @@ Cancellation contract:
   `go.putnami.dev/database/testprovider`, from the binding in
   `conf/.env.test.yaml`: the Postgres service contributor CI runs on
   127.0.0.1:6432. Without a database that answers there, the suite fails on CI
-  or under `--require-test-db`, and is skipped otherwise, with a
-  `TEST_DATABASE_DID_NOT_ANSWER` warning that names each skipped suite
-  (`--verbose` prints it). It covers Save→Load round-trip, pruning of dropped
-  keys within one keyring only, atomic rotation, the `retired_at` instant
-  surviving a reload, rollback on a successor-insert conflict, non-applied
-  outcomes, and the empty-keyring `ErrNoSigningKey`.
+  or under `--require-test-db`, and is skipped otherwise: the summary line of
+  `putnami test` names each skipped suite, and that result is not cached, so
+  the next run, once the database answers, runs them. It covers Save→Load
+  round-trip, pruning of dropped keys within one keyring only, atomic
+  rotation, the `retired_at` instant surviving a reload, rollback on a
+  successor-insert conflict, non-applied outcomes, and the empty-keyring
+  `ErrNoSigningKey`.
 - **DB-free** (`serialize_test.go`, `scheduler_test.go`, `nondisclosure_test.go`)
   run in the normal gate with no binding: keyring↔row (de)serialization
   round-trip, the `state`-column authority rule, the `transaction.Outcome`

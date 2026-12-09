@@ -39,6 +39,10 @@ import (
 //     deadline-to-failure site sets, and the extension sets it for its own
 //     tool's deadline: error.timedOut on its result event, or timedOut on a
 //     batch member. The message is never string-matched.
+//   - THE RESULT CARRIES NO HOST DEPENDENCE (JobResult.HostDependence). The
+//     extension reports that its verdict rests on the state of the host, such
+//     as a test database that did not answer, which the key does not
+//     describe; cachekey.IsCacheableResult refuses such a result too.
 //   - THE RUN IS NOT HOSTED (runcredential.Hosted). A hosted run installs
 //     offline, and a failure from a missing dependency is not in the key of a
 //     task that does not declare the offline signal.
@@ -232,6 +236,12 @@ func recordableFailure(job *ScheduledJob, result *JobResult) bool {
 		return false
 	}
 	if result.TimedOut {
+		return false
+	}
+	// A host-dependent verdict is the same class: the extension reports that
+	// it rests on the state of the host, such as a test database that did not
+	// answer, so a later run at this very key may reach another verdict.
+	if result.HostDependence != "" {
 		return false
 	}
 	// A hosted run is the same class: it runs offline, so a task that needs a

@@ -322,6 +322,11 @@ func TestFailureCacheRefusesVerdictsItsKeyCannotExplain(t *testing.T) {
 			cacheEnabled: true, hash: captureHashA,
 		},
 		{
+			name:         "a failure whose verdict rests on the host's state",
+			result:       resultFromWire(t, `{"status":"FAILED","error":{"message":"assertion failed"},"hostDependence":"1 suite(s) skipped without a test database: TestStore"}`),
+			cacheEnabled: true, hash: captureHashA,
+		},
+		{
 			name:         "a host that cannot run the task says nothing about its inputs",
 			result:       resultFromWire(t, `{"status":"FAILED","error":{"code":"host-unsupported","message":"no C compiler"}}`),
 			cacheEnabled: true, hash: captureHashA,

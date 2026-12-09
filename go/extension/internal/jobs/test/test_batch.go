@@ -112,6 +112,11 @@ type batchProjectResult struct {
 	// TimedOut marks a failure that includes a test binary past its -timeout,
 	// the batch form of a result's error.timedOut: the CLI never replays it.
 	TimedOut bool `json:"timedOut,omitempty"`
+	// HostDependence names the member's suites skipped because their test
+	// database did not answer, the batch form of a result's hostDependence:
+	// the CLI closes the member's summary line with it and never caches the
+	// member's result.
+	HostDependence string `json:"hostDependence,omitempty"`
 }
 
 type batchArtifact struct {
@@ -398,7 +403,11 @@ func executeBatchGroup(
 		}
 	}
 
-	emitSkippedWithoutTestDatabase(emit, transcripts...)
+	// A suite skipped without a test database is charged to the member that
+	// owns its package. One no member owns cannot be told apart, so it is
+	// charged to every member of the group: no verdict that skipped it is
+	// cached.
+	unowned := unownedSkippedSuites(skippedWithoutTestDatabase(transcripts...), outputs)
 
 	// The group's tests have ended: one attribution resolves its paths once.
 	attribution := specreport.NewAttribution()
@@ -431,9 +440,42 @@ func executeBatchGroup(
 			attribution.ObservingTests(fragments, project.fullPath),
 		)
 		attachBatchVerification(attribution, &result, fragments, project)
+		attachSkippedWithoutTestDatabase(&result, project, outputs[project.ref.ID], unowned)
 		results = append(results, result)
 	}
 	return results
+}
+
+// unownedSkippedSuites returns the suites skipped without a test database
+// that no member's own output names.
+func unownedSkippedSuites(all []skippedSuite, outputs map[string]string) []skippedSuite {
+	owned := make(map[skippedSuite]bool)
+	for _, output := range outputs {
+		for _, suite := range skippedWithoutTestDatabase(output) {
+			owned[suite] = true
+		}
+	}
+	var unowned []skippedSuite
+	for _, suite := range all {
+		if !owned[suite] {
+			unowned = append(unowned, suite)
+		}
+	}
+	return unowned
+}
+
+// attachSkippedWithoutTestDatabase reports on one member the suites its own
+// output skipped without a test database, and those no member owns: a
+// warning diagnostic, and the member's host dependence.
+func attachSkippedWithoutTestDatabase(result *batchProjectResult, project *batchProject, output string, unowned []skippedSuite) {
+	suites := append(skippedWithoutTestDatabase(output), unowned...)
+	diagnostic := skippedSuitesDiagnostic(suites)
+	if diagnostic == nil {
+		return
+	}
+	result.Diagnostics = append(result.Diagnostics, *diagnostic)
+	result.Summary.Warnings++
+	result.HostDependence = skippedSuitesHostDependence(suites, project.modulePath)
 }
 
 // attachBatchVerification merges the fragments one member owns into its own

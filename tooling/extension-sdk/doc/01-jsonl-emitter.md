@@ -236,6 +236,10 @@ Records that the job's tool enforced its own deadline, such as a test binary tha
 
 Records that this host cannot run the job at all, such as a race detector run on a host without the C compiler it needs. A `"FAILED"` result emitted afterwards carries `error.code: "host-unsupported"`, and the CLI does not record that failure in its failure-replay cache: the next run executes the job again and passes once the host gains what it lacked. Both marks can be set; the result then carries both members. An `"OK"` or `"SKIP"` result never carries it. A TypeScript job writes the same member with `e.result('FAILED', data, { code: 'host-unsupported' })`.
 
+### `(*Emitter) MarkHostDependent(reason string)`
+
+Records why the job's verdict depends on the state of this host, which its inputs do not describe, such as a test database that did not answer, so the suites that needed it were skipped. The result emitted afterwards, whatever its status, carries `hostDependence: reason`, and the CLI neither stores it in its task cache nor records it in its failure-replay cache: the next run executes the job again, and once the host's state changes it reaches the verdict that state gives. Write `reason` as one line a person reads: the CLI appends it to the summary line of a batched member, and a solo job appends it to its own summary. An empty `reason` clears the mark.
+
 ### `ForwardPipe(emit *Emitter, pipe io.ReadCloser, fallbackLevel string, wg *sync.WaitGroup)`
 
 Reads lines from a pipe and forwards each as a JSONL log event. Calls `wg.Done()` when the pipe is closed. Designed to run as a goroutine.

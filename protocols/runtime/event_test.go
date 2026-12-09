@@ -287,6 +287,38 @@ func TestEmitter_ResultWithError(t *testing.T) {
 	}
 }
 
+// TestEmitter_ResultHostDependence pins the hostDependence member on the
+// wire: present only when set, on any status, so every stream that does not
+// set it keeps its bytes.
+func TestEmitter_ResultHostDependence(t *testing.T) {
+	spectest.Proves(t, "runtime/event-stream", "the-emitter-writes-lines-the-parser-reads", "an-emitted-line-round-trips")
+	var buf bytes.Buffer
+	em := NewEmitter(&buf)
+	em.EmitResult(ResultData{Status: ResultOK, HostDependence: "1 suite(s) skipped without a test database: TestStore"})
+	em.Result(ResultOK, nil, nil)
+
+	events, err := DecodeAll(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("got %d events", len(events))
+	}
+	if events[0].Message != "Job OK" {
+		t.Errorf("message = %q, want Job OK", events[0].Message)
+	}
+	var rd ResultData
+	if err := json.Unmarshal(events[0].Data, &rd); err != nil {
+		t.Fatal(err)
+	}
+	if rd.Status != ResultOK || rd.HostDependence != "1 suite(s) skipped without a test database: TestStore" {
+		t.Errorf("result = %+v, want OK with its host dependence", rd)
+	}
+	if got := string(events[1].Data); strings.Contains(got, "hostDependence") {
+		t.Errorf("result data = %s, want no hostDependence member when it is empty", got)
+	}
+}
+
 // TestEmitter_ResultTimedOut pins the timedOut member on the wire: present
 // only when set, so every stream that does not set it keeps its bytes.
 func TestEmitter_ResultTimedOut(t *testing.T) {

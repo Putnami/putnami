@@ -354,6 +354,51 @@ func TestDrift_CoverageGranularities(t *testing.T) {
 	}
 }
 
+// TestDrift_ResultDataMembers keeps the result payload's members the same in
+// Go and in both event schemas, so a member the CLI reads, such as
+// hostDependence, is one a producer can find in the schema.
+func TestDrift_ResultDataMembers(t *testing.T) {
+	spectest.Proves(t, "runtime/event-stream", "the-schemas-and-the-go-types-agree", "every-vocabulary-matches-its-schema")
+	var goMembers []string
+	resultData := reflect.TypeOf(ResultData{})
+	for i := 0; i < resultData.NumField(); i++ {
+		name, _, _ := strings.Cut(resultData.Field(i).Tag.Get("json"), ",")
+		goMembers = append(goMembers, name)
+	}
+	sort.Strings(goMembers)
+
+	for _, file := range []string{"schemas/event.json", "schemas/event-v2.json"} {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read schema: %v", err)
+		}
+		var schema struct {
+			Defs map[string]struct {
+				Properties map[string]struct {
+					Properties map[string]struct {
+						Type string `json:"type"`
+					} `json:"properties"`
+				} `json:"properties"`
+			} `json:"$defs"`
+		}
+		if err := json.Unmarshal(data, &schema); err != nil {
+			t.Fatalf("parse %s: %v", file, err)
+		}
+		members := schema.Defs["ResultEvent"].Properties["data"].Properties
+		var schemaMembers []string
+		for name := range members {
+			schemaMembers = append(schemaMembers, name)
+		}
+		sort.Strings(schemaMembers)
+		if !reflect.DeepEqual(schemaMembers, goMembers) {
+			t.Errorf("%s result data members = %v, want the Go struct's %v", file, schemaMembers, goMembers)
+		}
+		if got := members["hostDependence"].Type; got != "string" {
+			t.Errorf("%s hostDependence type = %q, want string", file, got)
+		}
+	}
+}
+
 // TestDrift_JobErrorMembers keeps the result error's members the same in Go
 // and in both event schemas, with the type each schema declares.
 func TestDrift_JobErrorMembers(t *testing.T) {

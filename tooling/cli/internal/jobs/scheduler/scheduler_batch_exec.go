@@ -112,6 +112,12 @@ type batchWireResult struct {
 	// member's failure is a deadline the extension's own tool enforced. It
 	// sets JobResult.TimedOut.
 	TimedOut bool `json:"timedOut,omitempty"`
+	// HostDependence says, like hostDependence on a result event, why the
+	// member's verdict depends on the state of the host, such as a test
+	// database that did not answer. It sets JobResult.HostDependence, so the
+	// member's result is neither stored nor replayed, and it closes the
+	// summary line the member's events project.
+	HostDependence string `json:"hostDependence,omitempty"`
 }
 
 type batchWireMetric struct {
@@ -351,7 +357,7 @@ func jobResultFromBatchWire(
 		status = TaskStatusFailed
 	}
 	task := taskResultFromBatchWire(wsRoot, job, wire, status)
-	events := canonicalTaskEvents(job, task, wire.Data)
+	events := canonicalTaskEvents(job, task, wire.Data, wire.HostDependence)
 	events = insertBatchProjectLogs(events, logs)
 	result := &JobResult{
 		Status: string(status),
@@ -366,6 +372,7 @@ func jobResultFromBatchWire(
 		ExitCode:           aggregate.ExitCode,
 		Canonical:          &task,
 		TimedOut:           wire.TimedOut,
+		HostDependence:     wire.HostDependence,
 	}
 	if !valid {
 		result.Error = &JobError{Message: fmt.Sprintf(
@@ -637,7 +644,7 @@ func batchWireMetrics(job *ScheduledJob, wire batchWireResult) []TaskMetric {
 // A synthesized stream claiming a version the same process refuses to READ
 // would contradict the "one stream, v2 only" contract. Nothing about the
 // events' shape changes with the stamp.
-func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any) []RawJobEvent {
+func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any, hostDependence string) []RawJobEvent {
 	status := task.Status
 	phaseName := batchPhaseName(job)
 	kind := batchKind(job)
@@ -751,7 +758,7 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 			})
 		}
 	} else if kind == extensionproto.CommandKindVerification {
-		if summary := testBatchSummary(data, status == TaskStatusFailed); summary != "" {
+		if summary := testBatchSummary(data, status == TaskStatusFailed, hostDependence); summary != "" {
 			events = append(events, RawJobEvent{
 				Version: runtimeproto.MaxKnownProtocolVersion,
 				Type:    EventTypeSummary,
@@ -765,15 +772,21 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 	} else if status == TaskStatusSkipped {
 		resultStatus = "SKIP"
 	}
+	resultData := map[string]any{
+		"status": resultStatus,
+		"data":   data,
+	}
+	// The member's stream carries its host dependence where a solo stream
+	// does, so a reader of the projected result sees why it was not stored.
+	if hostDependence != "" {
+		resultData["hostDependence"] = hostDependence
+	}
 	events = append(events, RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
 		Type:    EventTypeResult,
 		Level:   "info",
 		Message: "Job " + resultStatus,
-		Data: map[string]any{
-			"status": resultStatus,
-			"data":   data,
-		},
+		Data:    resultData,
 	})
 	return events
 }
@@ -825,7 +838,10 @@ func testBatchMetrics(data map[string]any) []TaskMetric {
 	return metrics
 }
 
-func testBatchSummary(data map[string]any, testFailed bool) string {
+// testBatchSummary is the summary line of a batched test member, in the words
+// a solo run of the same task writes, closed by the member's host dependence
+// when it has one.
+func testBatchSummary(data map[string]any, testFailed bool, hostDependence string) string {
 	var parts []string
 	failedCount := float64(0)
 	if summary, ok := data["testSummary"].(map[string]any); ok {
@@ -855,7 +871,16 @@ func testBatchSummary(data map[string]any, testFailed bool) string {
 			parts = append(parts, fmt.Sprintf("%.1f%% coverage", percentage))
 		}
 	}
-	return strings.Join(parts, ", ")
+	summary := strings.Join(parts, ", ")
+	// The host dependence closes the line a plain run prints, so the suites a
+	// missing database skipped are named without --verbose.
+	if hostDependence != "" {
+		if summary == "" {
+			return hostDependence
+		}
+		summary += "; " + hostDependence
+	}
+	return summary
 }
 
 // batchKind is the tally a batch member's task declares, one of

@@ -1,0 +1,3 @@
+{"v":1,"type":"meta","data":{"extension":"@putnami/go","job":"test"}}
+{"v":1,"type":"diagnostic","severity":"warning","message":"1 suite(s) skipped because their test database did not answer","code":"TEST_DATABASE_DID_NOT_ANSWER"}
+{"v":1,"type":"result","data":{"status":"OK","data":{"testSummary":{"total":2,"passed":1,"failed":0,"skipped":1}},"hostDependence":"1 suite(s) skipped without a test database: TestStore"}}

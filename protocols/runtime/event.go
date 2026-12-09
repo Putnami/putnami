@@ -190,6 +190,13 @@ type ResultData struct {
 	// Error is the structured failure detail, present when Status is
 	// ResultFailed.
 	Error *JobError `json:"error,omitempty"`
+	// HostDependence, when set, says why the verdict depends on the state of
+	// the host that ran the job, which the job's inputs do not describe: a
+	// test database that did not answer, so the suites that needed it did not
+	// run. Any status may carry it. A consumer that caches results by input
+	// never stores a result that carries it, nor records it as a failure to
+	// replay, so the next run executes the job again.
+	HostDependence string `json:"hostDependence,omitempty"`
 }
 
 // JobError is a structured error from a failed job.

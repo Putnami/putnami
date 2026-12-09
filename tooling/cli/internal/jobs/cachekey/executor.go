@@ -1252,7 +1252,16 @@ func TaskIsDeterministic(job *jobmodel.ScheduledJob) bool {
 }
 
 // IsCacheableResult reports whether a freshly executed job result should be
-// written to the cache. Successful results always are.
+// written to the cache. Successful results are, unless the result carries a
+// host dependence.
+//
+// A result with a host dependence (JobResult.HostDependence) is never cached,
+// whatever its status: its verdict rests on the state of the host that ran it,
+// such as a test database that did not answer, which the cache key does not
+// describe. Storing it would serve the same verdict once that state changed,
+// such as the suites a database-less run skipped, after the database answers.
+// It publishes no key for its dependents either, as a skip that is not
+// cacheable does not.
 //
 // A "skipped" result is cached only when BOTH hold:
 //   - the task is declared deterministic, so the skip is a function of the
@@ -1267,6 +1276,9 @@ func TaskIsDeterministic(job *jobmodel.ScheduledJob) bool {
 // Caching either would let one environment poison a later run that should do
 // real work.
 func IsCacheableResult(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) bool {
+	if result.HostDependence != "" {
+		return false
+	}
 	switch result.Status {
 	case "success":
 		return true

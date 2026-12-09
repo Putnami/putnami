@@ -254,7 +254,12 @@
               },
               "additionalProperties": true
             },
-            "error": { "$ref": "#/$defs/JobError" }
+            "error": { "$ref": "#/$defs/JobError" },
+            "hostDependence": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Why the verdict depends on the state of the host that ran the job, which the job's inputs do not describe, such as a test database that did not answer, so the suites that needed it did not run. Any status may carry it. A consumer that caches results by input never stores a result that carries it, nor records it as a failure to replay. Omitted when the verdict depends on the inputs alone."
+            }
           }
         }
       }

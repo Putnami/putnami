@@ -371,15 +371,16 @@ func (e RawJobEvent) RecordPayload() map[string]any {
 
 // ExtractResult builds a JobResult from the data payload of a "result" event.
 //
-// error.timedOut sets TimedOut. Error is set only when the error carries a
-// message or a code, so a runner still supplies its own message for a failure
-// the event does not explain.
+// error.timedOut sets TimedOut, and hostDependence sets HostDependence. Error
+// is set only when the error carries a message or a code, so a runner still
+// supplies its own message for a failure the event does not explain.
 func ExtractResult(data map[string]any) *JobResult {
 	result := &JobResult{}
 
 	if s, ok := data["status"].(string); ok {
 		result.Status = NormalizeStatus(s)
 	}
+	result.HostDependence, _ = data["hostDependence"].(string)
 
 	if d, ok := data["data"].(map[string]any); ok {
 		result.Data = d

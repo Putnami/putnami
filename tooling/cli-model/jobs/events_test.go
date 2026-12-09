@@ -340,3 +340,49 @@ func TestParseRawEventRefusesTheRunnersProcessType(t *testing.T) {
 		t.Fatalf("observed %v and retained %d events, want only the log line", seen, len(events))
 	}
 }
+
+// TestExtractResultReadsTheExtensionsHostDependence pins how a result event's
+// hostDependence becomes a JobResult: a string sets HostDependence on any
+// status, and any other value leaves it empty.
+func TestExtractResultReadsTheExtensionsHostDependence(t *testing.T) {
+	cases := []struct {
+		name       string
+		event      string
+		wantStatus string
+		want       string
+	}{
+		{
+			name:       "a success that skipped suites without a test database",
+			event:      `{"v":2,"type":"result","data":{"status":"OK","hostDependence":"1 suite(s) skipped without a test database: TestStore"}}`,
+			wantStatus: "success",
+			want:       "1 suite(s) skipped without a test database: TestStore",
+		},
+		{
+			name:       "a failure that also skipped them",
+			event:      `{"v":2,"type":"result","data":{"status":"FAILED","error":{"message":"assertion failed"},"hostDependence":"no database"}}`,
+			wantStatus: "failed",
+			want:       "no database",
+		},
+		{
+			name:       "a result without the member",
+			event:      `{"v":2,"type":"result","data":{"status":"OK"}}`,
+			wantStatus: "success",
+		},
+		{
+			name:       "a member that is not a string",
+			event:      `{"v":2,"type":"result","data":{"status":"OK","hostDependence":true}}`,
+			wantStatus: "success",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, result := ReadJSONLEventsObserved(strings.NewReader(tc.event+"\n"), nil, nil, nil)
+			if result == nil || result.Status != tc.wantStatus {
+				t.Fatalf("result = %#v, want status %q", result, tc.wantStatus)
+			}
+			if result.HostDependence != tc.want {
+				t.Errorf("HostDependence = %q, want %q", result.HostDependence, tc.want)
+			}
+		})
+	}
+}

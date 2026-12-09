@@ -31,6 +31,8 @@ type Emitter struct {
 	timedOut atomic.Bool
 	// hostUnsupported is set by MarkHostUnsupported and read by Result.
 	hostUnsupported atomic.Bool
+	// hostDependence is set by MarkHostDependent and read by Result.
+	hostDependence atomic.Pointer[string]
 	// observer, when set, sees the message of every log and diagnostic event.
 	observer atomic.Pointer[func(message string)]
 }
@@ -234,6 +236,20 @@ func (e *Emitter) MarkTimedOut() { e.timedOut.Store(true) }
 // SKIP result. It is safe to call from any goroutine.
 func (e *Emitter) MarkHostUnsupported() { e.hostUnsupported.Store(true) }
 
+// MarkHostDependent records why the job's verdict depends on the state of
+// this host, which its inputs do not describe, such as a test database that
+// did not answer. The result emitted afterwards, whatever its status, carries
+// reason as hostDependence, so the CLI neither stores it in the task cache nor
+// records it for replay, and the next run executes the job again. An empty
+// reason clears the mark. It is safe to call from any goroutine.
+func (e *Emitter) MarkHostDependent(reason string) {
+	if reason == "" {
+		e.hostDependence.Store(nil)
+		return
+	}
+	e.hostDependence.Store(&reason)
+}
+
 // Result emits a result event. Status: OK, FAILED, SKIP.
 func (e *Emitter) Result(status string, data map[string]any) {
 	var jobErr *runtime.JobError
@@ -243,7 +259,11 @@ func (e *Emitter) Result(status string, data map[string]any) {
 			jobErr.Code = proto.HostUnsupportedFailureCode
 		}
 	}
-	_ = e.rt().Result(runtime.ResultStatus(status), data, jobErr)
+	rd := runtime.ResultData{Status: runtime.ResultStatus(status), Data: data, Error: jobErr}
+	if reason := e.hostDependence.Load(); reason != nil {
+		rd.HostDependence = *reason
+	}
+	_ = e.rt().EmitResult(rd)
 }
 
 // Ready emits the typed readiness event and reports whether it was written.

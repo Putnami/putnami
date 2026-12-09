@@ -290,3 +290,59 @@ func stripTime(t *testing.T, line string) string {
 	stamp, _ := event["time"].(string)
 	return strings.Replace(line, stamp, "T", 1)
 }
+
+// TestEmitter_MarkHostDependent pins the host-dependent result on the wire:
+// after MarkHostDependent every result, whatever its status, carries the
+// reason as hostDependence and parses as a valid runtime protocol event; an
+// empty reason clears the mark, and an unmarked result keeps its bytes.
+func TestEmitter_MarkHostDependent(t *testing.T) {
+	spectest.Proves(t, "runtime/event-stream", "the-extension-sdk-emits-a-conforming-stream", "the-sdk-never-writes-an-invalid-line")
+	const reason = "1 suite(s) skipped without a test database: TestStore"
+	results := func(mark string) []string {
+		out := captureStdout(t, func() {
+			e := NewForVersion(runtime.ProtocolVersion)
+			e.MarkHostDependent(mark)
+			e.Result("OK", map[string]any{"testSummary": map[string]any{"skipped": 1}})
+			e.Result("FAILED", nil)
+			e.Result("SKIP", nil)
+		})
+		return strings.Split(strings.TrimSpace(out), "\n")
+	}
+
+	marked := results(reason)
+	if len(marked) != 3 {
+		t.Fatalf("emitted %d lines, want 3:\n%s", len(marked), strings.Join(marked, "\n"))
+	}
+	for _, line := range marked {
+		evt, err := runtime.ParseEvent([]byte(line))
+		if err != nil {
+			t.Fatalf("host-dependent result does not parse: %v\n%s", err, line)
+		}
+		if diags := runtime.ValidateEvent(evt); diag.HasErrors(diags) {
+			t.Fatalf("host-dependent result violates the runtime protocol: %v\n%s", diags, line)
+		}
+		var data runtime.ResultData
+		if err := json.Unmarshal(evt.Data, &data); err != nil {
+			t.Fatal(err)
+		}
+		if data.HostDependence != reason || data.Error != nil {
+			t.Errorf("result = %+v, want its host dependence and no error", data)
+		}
+	}
+
+	for i, line := range results("") {
+		if strings.Contains(line, "hostDependence") {
+			t.Errorf("unmarked result %d carries a host dependence: %s", i, line)
+		}
+	}
+
+	cleared := captureStdout(t, func() {
+		e := NewForVersion(runtime.ProtocolVersion)
+		e.MarkHostDependent(reason)
+		e.MarkHostDependent("")
+		e.Result("OK", nil)
+	})
+	if strings.Contains(cleared, "hostDependence") {
+		t.Errorf("a cleared mark still reaches the result: %s", cleared)
+	}
+}

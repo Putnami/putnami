@@ -475,13 +475,26 @@ resolves `DATABASE_TEST_BINDINGS` in this order:
 hands `go test`, the provisioned one included, while the run still starts the
 local server it may start. A suite that provisions through
 `testprovider.ForTest` then fails, naming the binding it tried, when its
-database does not answer; without the flag and off CI it is skipped. After the
-run, `putnami test` names the suites skipped that way in one warning (read
-from the `go test -json` transcript, so `--test-json=false` drops it; it shows
-with `--verbose` and in the run's JSON output and session):
+database does not answer; without the flag and off CI it is skipped. The
+suites skipped that way are read from the `go test -json` transcript, so
+`--test-json=false` drops what follows. A plain run names them at the end of
+the project's summary line, within its module:
 
 ```text
-2 suite(s) skipped because their test database did not answer, so their SQL did not run: example.com/svc/store.TestRepo, example.com/svc/store.TestTx. Start the database, or pass --require-test-db to fail them.
+go.putnami.dev/svc test~test done  4.2s  11/13 passed, 2 skipped, 71.0% coverage; 2 suite(s) skipped without a test database: store.TestRepo, store.TestTx
+```
+
+The result carries the same text as its host dependence (`hostDependence` on
+the result event, or on the member of a batch), so `putnami test` neither
+stores it in the task cache nor records it for replay: the next run executes
+the tests again, and once the database answers it runs the suites instead of
+serving the skipped result. The result of the race step that runs after the
+test step is marked the same way. The run's JSON output and session also carry
+one `TEST_DATABASE_DID_NOT_ANSWER` warning that names each suite in full; it
+shows with `--verbose`:
+
+```text
+2 suite(s) skipped because their test database did not answer, so their SQL did not run: example.com/svc/store.TestRepo, example.com/svc/store.TestTx. The result is not cached: the next run runs them again. Start the database, or pass --require-test-db to fail them.
 ```
 
 Use the canonical test binding shape when you need full control:

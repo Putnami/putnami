@@ -54,7 +54,7 @@
       "id": "the-emitter-writes-lines-the-parser-reads",
       "text": [
         "The Emitter writes one JSON object per line that ParseEvent reads back.",
-        "A result carries its error, and its timedOut member only when set, so a stream that never sets it keeps its bytes.",
+        "A result carries its error, and its timedOut and hostDependence members only when set: a stream without them keeps its bytes.",
         "A typed field wins over a colliding extra key and the other extras survive.",
         "LogContext forwards structured context and error details, and a published-artifact record survives an emit and a decode."
       ]
@@ -94,7 +94,7 @@
     {
       "id": "the-schemas-and-the-go-types-agree",
       "text": [
-        "Every closed vocabulary, the event types of both versions, the log levels, the result and phase statuses, the diagnostic severities, the coverage granularities and the ready vocabularies, is held against its schema by a drift test, and so are the result error's members.",
+        "Every closed vocabulary, the event types of both versions, the log levels, the result and phase statuses, the diagnostic severities, the coverage granularities and the ready vocabularies, is held against its schema by a drift test, as are the result's and error's members.",
         "The exported vocabularies are sorted, so a harness that enumerates them prints one order."
       ]
     },

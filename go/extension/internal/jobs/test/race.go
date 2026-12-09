@@ -132,6 +132,9 @@ func runRacePackages(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string, en
 	outputStr := string(output)
 	testFailed := runErr != nil
 	emitTestTranscript(emit, outputStr, useJSON, verbose, "")
+	// A suite the race run skipped without a test database makes its verdict
+	// one of this host's state, as in the test step.
+	hostDependence := reportSkippedWithoutTestDatabase(emit, outputStr, readModulePath(dir))
 	if testFailed {
 		emit.PhaseEnd("run", "failed")
 	} else {
@@ -151,7 +154,7 @@ func runRacePackages(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string, en
 			parse.TestFailureDiagnosticList(outputStr, locate),
 		)
 	}
-	if summary := formatTestSummary(counts, testFailed, false, 0, false, failureDetailsTruncated); summary != "" {
+	if summary := withHostDependence(formatTestSummary(counts, testFailed, false, 0, false, failureDetailsTruncated), hostDependence); summary != "" {
 		emit.Log("info", fmt.Sprintf("Race detector on %d package(s): %s", len(packages), summary))
 	}
 	emit.PhaseEnd("parse", "success")

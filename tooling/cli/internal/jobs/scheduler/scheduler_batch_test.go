@@ -918,10 +918,11 @@ func TestBatchResultZeroCountFailureEmitsFailedRecap(t *testing.T) {
 func TestMixedRuntimeBatchSummaryUsesOneOutcomeVocabulary(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
-		name   string
-		data   map[string]any
-		failed bool
-		want   string
+		name           string
+		data           map[string]any
+		failed         bool
+		hostDependence string
+		want           string
 	}{
 		{
 			name: "Go all pass",
@@ -953,10 +954,25 @@ func TestMixedRuntimeBatchSummaryUsesOneOutcomeVocabulary(t *testing.T) {
 			failed: true,
 			want:   "test run failed",
 		},
+		{
+			name: "suites skipped without a test database",
+			data: map[string]any{
+				"testSummary":     map[string]any{"passed": 11, "failed": 0, "skipped": 8, "total": 19},
+				"coverageSummary": map[string]any{"percentage": 36.1},
+			},
+			hostDependence: "8 suite(s) skipped without a test database: TestA, TestB",
+			want:           "11/19 passed, 8 skipped, 36.1% coverage; 8 suite(s) skipped without a test database: TestA, TestB",
+		},
+		{
+			name:           "a host dependence alone",
+			data:           map[string]any{},
+			hostDependence: "no database",
+			want:           "no database",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := testBatchSummary(test.data, test.failed); got != test.want {
+			if got := testBatchSummary(test.data, test.failed, test.hostDependence); got != test.want {
 				t.Fatalf("summary = %q, want %q", got, test.want)
 			}
 		})

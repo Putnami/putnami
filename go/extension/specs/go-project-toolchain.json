@@ -289,7 +289,7 @@
     },
     {
       "id": "test-database-binding",
-      "text": "A test gets its configuration's binding with the resolved mode; --require-test-db without a binding hands an empty require binding. Suites skipped without a test database are summarized."
+      "text": "A test gets its configuration's binding with the resolved mode; --require-test-db without a binding hands an empty require binding. Suites skipped without a test database are named in the plain summary, and their result is marked host-dependent, never cached."
     },
     {
       "id": "worktree-vcs-stamp",

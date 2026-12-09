@@ -182,6 +182,18 @@ Set `error.code` to `"host-unsupported"` when this host cannot run the job at al
 }
 ```
 
+Set `hostDependence` beside `status` when the verdict depends on the state of the host that ran the job, which the job's inputs do not describe, such as a test database that did not answer, so the suites that needed it were skipped. Its value says why, in one line a person reads: the Putnami CLI appends it to the summary of a batched task. Any status may carry it. The Putnami CLI never stores a result that carries it in its task cache, nor records it in its failure-replay cache, so the next run executes the job again. The member is omitted when the verdict depends on the job's inputs alone.
+
+```json
+{
+  "data": {
+    "status": "OK",
+    "data": { "testSummary": { "total": 19, "passed": 11, "failed": 0, "skipped": 8 } },
+    "hostDependence": "8 suite(s) skipped without a test database: TestSaveLoadRoundTrip, TestRotateCommitsAtomically, ..."
+  }
+}
+```
+
 ## Flat vs. Nested Fields
 
 Job subprocesses may use flat top-level fields (e.g., `"severity"`, `"location"`, `"current"`) rather than nesting under `"data"`. The orchestrator normalizes both forms — all non-envelope fields are accessible via `event.Data[key]`.

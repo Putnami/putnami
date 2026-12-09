@@ -15,8 +15,9 @@ import (
 )
 
 // SkipMarker starts the message of every suite ForTest skips because its test
-// database did not answer. `putnami test` counts the suites whose skip carries
-// it and names them in one summary line, so a skip never passes unseen. The Go
+// database did not answer. `putnami test` names the suites whose skip carries
+// it in the project's summary line, so a skip never passes unseen, and does
+// not cache that result, so a run once the database answers runs them. The Go
 // extension's test job holds the same text; keep the two equal.
 const SkipMarker = "[putnami: no test database]"
 

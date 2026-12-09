@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.putnami.dev/go/extension/internal/parse"
 	"go.putnami.dev/sdk/extension/jsonl"
 )
 
@@ -15,63 +16,142 @@ import (
 // the two equal.
 const noTestDatabaseMarker = "[putnami: no test database]"
 
-// maxNamedSkippedSuites bounds how many suites the summary line names.
+// maxNamedSkippedSuites bounds how many suites one line names.
 const maxNamedSkippedSuites = 10
 
+// skippedSuite is one suite a `go test -json` transcript skipped because its
+// test database did not answer.
+type skippedSuite struct {
+	Package string
+	Test    string
+}
+
+// String names the suite as `package.Test`.
+func (s skippedSuite) String() string { return s.Package + "." + s.Test }
+
+// shortName names the suite within the module at modulePath: `Test` in the
+// module's root package, `sub/pkg.Test` below it, and `package.Test` outside
+// it or when the module path is unknown.
+func (s skippedSuite) shortName(modulePath string) string {
+	switch {
+	case modulePath == "":
+		return s.String()
+	case s.Package == modulePath:
+		return s.Test
+	case strings.HasPrefix(s.Package, modulePath+"/"):
+		return strings.TrimPrefix(s.Package, modulePath+"/") + "." + s.Test
+	default:
+		return s.String()
+	}
+}
+
 // skippedWithoutTestDatabase returns the suites a `go test -json` transcript
-// skipped because their test database did not answer, as `package.Test`,
-// sorted and without duplicates.
-func skippedWithoutTestDatabase(outputs ...string) []string {
-	seen := make(map[string]bool)
+// skipped because their test database did not answer, sorted by package then
+// test, without duplicates.
+func skippedWithoutTestDatabase(outputs ...string) []skippedSuite {
+	seen := make(map[skippedSuite]bool)
 	for _, output := range outputs {
 		for line := range strings.SplitSeq(output, "\n") {
 			if !strings.Contains(line, "no test database") {
 				continue
 			}
-			var event struct {
-				Action  string
-				Package string
-				Test    string
-				Output  string
-			}
+			var event parse.TestEvent
 			if json.Unmarshal([]byte(line), &event) != nil || event.Action != "output" || event.Test == "" ||
 				!strings.Contains(event.Output, noTestDatabaseMarker) {
 				continue
 			}
-			seen[event.Package+"."+event.Test] = true
+			seen[skippedSuite{Package: event.Package, Test: event.Test}] = true
 		}
 	}
-	names := make([]string, 0, len(seen))
-	for name := range seen {
-		names = append(names, name)
+	suites := make([]skippedSuite, 0, len(seen))
+	for suite := range seen {
+		suites = append(suites, suite)
 	}
-	slices.Sort(names)
-	return names
+	slices.SortFunc(suites, func(a, b skippedSuite) int {
+		if c := strings.Compare(a.Package, b.Package); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Test, b.Test)
+	})
+	return suites
 }
 
-// skippedSuitesLine is the one line that names the suites skipped without a
+// boundedNames joins the first maxNamedSkippedSuites names and counts the
+// rest.
+func boundedNames(names []string) string {
+	if len(names) <= maxNamedSkippedSuites {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:maxNamedSkippedSuites], ", "), len(names)-maxNamedSkippedSuites)
+}
+
+// skippedSuitesLine is the warning that names the suites skipped without a
 // test database, or "" when none was.
-func skippedSuitesLine(names []string) string {
-	if len(names) == 0 {
+func skippedSuitesLine(suites []skippedSuite) string {
+	if len(suites) == 0 {
 		return ""
 	}
-	shown := names
-	more := ""
-	if len(shown) > maxNamedSkippedSuites {
-		shown = shown[:maxNamedSkippedSuites]
-		more = fmt.Sprintf(" and %d more", len(names)-maxNamedSkippedSuites)
+	names := make([]string, len(suites))
+	for i, suite := range suites {
+		names[i] = suite.String()
 	}
-	return fmt.Sprintf("%d suite(s) skipped because their test database did not answer, so their SQL did not run: %s%s. "+
-		"Start the database, or pass --require-test-db to fail them.", len(names), strings.Join(shown, ", "), more)
+	return fmt.Sprintf("%d suite(s) skipped because their test database did not answer, so their SQL did not run: %s. "+
+		"The result is not cached: the next run runs them again. "+
+		"Start the database, or pass --require-test-db to fail them.", len(suites), boundedNames(names))
 }
 
-// skippedSuitesCode is the diagnostic code of the summary line.
+// skippedSuitesHostDependence is the host dependence of a result whose
+// suites were skipped without a test database, naming them within the module
+// at modulePath, or "" when none was. It closes the result's summary line and
+// rides the result as its hostDependence, which keeps the CLI from caching a
+// verdict a database that answers would change.
+func skippedSuitesHostDependence(suites []skippedSuite, modulePath string) string {
+	if len(suites) == 0 {
+		return ""
+	}
+	names := make([]string, len(suites))
+	for i, suite := range suites {
+		names[i] = suite.shortName(modulePath)
+	}
+	return fmt.Sprintf("%d suite(s) skipped without a test database: %s", len(suites), boundedNames(names))
+}
+
+// skippedSuitesCode is the diagnostic code of the warning.
 const skippedSuitesCode = "TEST_DATABASE_DID_NOT_ANSWER"
 
-// emitSkippedWithoutTestDatabase reports once, as a warning diagnostic a
-// plain run shows, the suites the transcripts skipped without a test database.
-func emitSkippedWithoutTestDatabase(emit *jsonl.Emitter, outputs ...string) {
-	if line := skippedSuitesLine(skippedWithoutTestDatabase(outputs...)); line != "" {
-		emit.DiagnosticWithCode("warning", line, "", 0, 0, skippedSuitesCode)
+// skippedSuitesDiagnostic is the warning diagnostic that names the suites
+// skipped without a test database, or nil when none was.
+func skippedSuitesDiagnostic(suites []skippedSuite) *parse.ToolDiagnostic {
+	line := skippedSuitesLine(suites)
+	if line == "" {
+		return nil
+	}
+	return &parse.ToolDiagnostic{Category: skippedSuitesCode, Severity: "warning", Description: line}
+}
+
+// reportSkippedWithoutTestDatabase reports the suites a solo transcript
+// skipped without a test database: one warning diagnostic, and the result's
+// host dependence, which it returns for the summary line. It returns "" when
+// no suite was skipped.
+func reportSkippedWithoutTestDatabase(emit *jsonl.Emitter, output, modulePath string) string {
+	suites := skippedWithoutTestDatabase(output)
+	if diagnostic := skippedSuitesDiagnostic(suites); diagnostic != nil {
+		emit.DiagnosticWithCode(diagnostic.Severity, diagnostic.Description, "", 0, 0, diagnostic.Category)
+	}
+	reason := skippedSuitesHostDependence(suites, modulePath)
+	emit.MarkHostDependent(reason)
+	return reason
+}
+
+// withHostDependence closes a summary line with the result's host
+// dependence, the form the CLI gives a batched member's line.
+func withHostDependence(summary, hostDependence string) string {
+	switch {
+	case hostDependence == "":
+		return summary
+	case summary == "":
+		return hostDependence
+	default:
+		return summary + "; " + hostDependence
 	}
 }
