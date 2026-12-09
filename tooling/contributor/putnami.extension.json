@@ -808,7 +808,11 @@
             "TaskCreate",
             "TaskUpdate",
             "mcp__ccd_turn__update_plan",
-            "mcp__ccd_turn__wrap_up"
+            "mcp__ccd_turn__wrap_up",
+            "Edit",
+            "Write",
+            "MultiEdit",
+            "NotebookEdit"
           ],
           "args": [
             "--engine",

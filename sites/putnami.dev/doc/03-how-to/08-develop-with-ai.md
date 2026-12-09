@@ -134,6 +134,17 @@ putnami context pack --task web-app --project <p>
 
 For a task, the pack prints content instead of references, in one call under 15 KB: the page `doc/build-a-<name>.md` of a `@putnami` package the project depends on, whole, then the `AI.md` and guides of each `@putnami` package it depends on and the skills installed under `.agents/skills`; a page that alone exceeds the bound prints whole, without them, with a warning. `web-app` is the page of `@putnami/web`, `postgres-api` the page of `@putnami/database`, so the task follows the installed version of the package. Without `--project`, it reads the one project whose packages ship the page. A task no package ships lists the tasks they ship. `--output=json` returns the task, the project, the page's path and bytes, and the printed content. `putnami init` names this command first in the brief it ends with, and the guidance it writes makes it the first step.
 
+### `putnami context pack --files`
+
+```bash
+putnami context pack --files sites/putnami.dev/putnami.json,go/framework/parallel/parallel.go
+putnami context pack --impacted
+```
+
+For a change, the pack prints only the checks that apply to the files it touches, and no document: each decision whose check reads one of them, with the check; each requirement a test of the file, or the file's own test, proves, with its checks and, for a threshold requirement, its budget; and, for a dependency declaration such as `go.mod`, `package.json` or `putnami.json`, the architecture domain of its project and the domains it may depend on. Each section names the command that runs its checks, `putnami validate-workspace` or `putnami test --projects <p>`, and lists at most a fixed number of entries, then counts the rest. `--impacted` reads the files the change carries against `--baseline`. A file no check binds prints one line that says so. `--output=json` returns the same entries, each with a stable `key` and its `line`.
+
+When the workspace installs the `@putnami/contributor` agent hooks, Claude Code receives the same lines after each `Edit`, `Write`, `MultiEdit` or `NotebookEdit`, for the edited file, each check once per session.
+
 ## Say what you want built, once
 
 Framework facts tell an assistant how your project is composed; they never say what a change is *for*. That is what a spec holds — intended outcomes, non-goals, and the sentences your team agreed to — in one small, strictly validated file per feature. See [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).

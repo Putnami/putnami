@@ -200,6 +200,22 @@
             "each-query-prints-jsonl"
           ]
         }
+      },
+      {
+        "id": "touched-file-checks",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-file-a-decision-check-reads-lists-the-decision",
+            "a-file-of-a-feature-lists-its-requirements-and-budgets",
+            "an-unrelated-file-lists-no-check",
+            "touched-file-checks-stay-bounded"
+          ]
+        }
       }
     ],
     "surface": {

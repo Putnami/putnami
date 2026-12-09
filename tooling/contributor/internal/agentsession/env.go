@@ -61,6 +61,9 @@ type Env struct {
 	// DuplicateWindow is how long a handled event keeps an identical one
 	// from being handled again (claimEvent); zero claims nothing.
 	DuplicateWindow time.Duration
+	// FileChecks reads the checks that apply to one workspace-relative file
+	// of root (hookEditChecks); nil gives an edit no checks.
+	FileChecks func(ctx context.Context, root, file string) (fileChecksData, error)
 }
 
 // NewEnv is the Env of a launch: the process clock and environment, git on
@@ -71,7 +74,7 @@ func NewEnv(root string, channel Host) *Env {
 	if home == "" {
 		home = filepath.Join(root, putnamihome.DirName)
 	}
-	return &Env{Home: home, Root: root, Host: channel, Git: runGit, Now: time.Now, Sleep: sleepContext, Getenv: os.Getenv, DuplicateWindow: duplicateEventWindow}
+	return &Env{Home: home, Root: root, Host: channel, Git: runGit, Now: time.Now, Sleep: sleepContext, Getenv: os.Getenv, DuplicateWindow: duplicateEventWindow, FileChecks: workspaceFileChecks}
 }
 
 // sessionsDir holds every session cache, the mission declarations, the

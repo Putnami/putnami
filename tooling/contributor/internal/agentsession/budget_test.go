@@ -61,7 +61,7 @@ func TestTheBudgetsFitTheDeclaredTimeouts(t *testing.T) {
 				t.Errorf("%s %s: budget %v and margin %v, declared %v", engine, entry.Event, budget, launcherMargin, declared)
 			}
 			for _, tool := range entry.Tools {
-				if !isPlanTool(tool) {
+				if !isPlanTool(tool) && !isEditTool(tool) {
 					t.Errorf("%s: the hook ignores the declared tool %s", engine, tool)
 				}
 			}
@@ -85,6 +85,8 @@ func TestTheBudgetsFitTheDeclaredTimeouts(t *testing.T) {
 		{"stop failure", eventBudget(claude, hookEventStopFailure, false), callTimeout},
 		// the sync of a plan change and its retry without the plan.
 		{"post tool use", eventBudget(claude, hookEventPostToolUse, false), 2 * callTimeout},
+		// the CLI call that reads an edited file's checks.
+		{"edit checks", eventBudget(claude, hookEventPostToolUse, false), fileChecksTimeout},
 		// the identity of a session no start opened and sync.
 		{"session end", eventBudget(claude, hookEventSessionEnd, false), callTimeout},
 		// the identity, sync, the wait, the sync in flight at its end and
@@ -100,13 +102,14 @@ func TestTheBudgetsFitTheDeclaredTimeouts(t *testing.T) {
 	}
 }
 
-// TestTheManifestHooksOnlyThePlanTools holds the shipped manifest to the
+// TestTheManifestHooksOnlyThePlanAndEditTools holds the shipped manifest to the
 // tools the hook reads: each host has one PostToolUse entry, after exactly
-// its plan tools, and no other entry names a tool.
-func TestTheManifestHooksOnlyThePlanTools(t *testing.T) {
-	spectest.Proves(t, sessionFeature, toolRequirement, "the-manifest-hooks-only-the-plan-tools")
+// its plan tools and, for Claude Code, its edit tools (hookEditChecks), and
+// no other entry names a tool.
+func TestTheManifestHooksOnlyThePlanAndEditTools(t *testing.T) {
+	spectest.Proves(t, sessionFeature, toolRequirement, "the-manifest-hooks-only-the-plan-and-edit-tools")
 	want := map[string][]string{
-		claude: {"TodoWrite", "TaskCreate", "TaskUpdate", desktopPlanTool, wrapUpTool},
+		claude: {"TodoWrite", "TaskCreate", "TaskUpdate", desktopPlanTool, wrapUpTool, "Edit", "Write", "MultiEdit", "NotebookEdit"},
 		codex:  {"update_plan"},
 	}
 	hosts := loadManifest(t).HostHooks.Hosts

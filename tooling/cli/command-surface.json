@@ -320,6 +320,10 @@
       "path": "context pack",
       "flags": [
         {
+          "long": "--files",
+          "type": "value"
+        },
+        {
           "long": "--project",
           "type": "value"
         },

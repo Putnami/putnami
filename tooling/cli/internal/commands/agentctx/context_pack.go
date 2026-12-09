@@ -1006,9 +1006,43 @@ func ContextPack(ws *workspace.Workspace, projects []*workspace.Project, languag
 // writes no file. cliVersion is the running CLI version, stamped into every
 // document's provenance.
 func ContextPackCommand(wsRoot string, args []string, outputFormat, cliVersion string) error {
+	return ContextPackCommandWith(wsRoot, args, outputFormat, cliVersion, ContextPackSelection{})
+}
+
+// ContextPackSelection carries the CLI-global selection flags context pack
+// reads: --impacted and its --baseline select the files of the change.
+type ContextPackSelection struct {
+	Impacted bool
+	Baseline string
+}
+
+// ContextPackCommandWith is ContextPackCommand with the global selection. With
+// --files, or --impacted, it prints the checks that apply to the files
+// instead of the documents (ContextFileChecks).
+func ContextPackCommandWith(wsRoot string, args []string, outputFormat, cliVersion string, selection ContextPackSelection) error {
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {
 		return fmt.Errorf("load workspace: %w", err)
+	}
+	files, filesSet, err := parseFilesFlag(args)
+	if err != nil {
+		return err
+	}
+	if filesSet || selection.Impacted {
+		if _, task := parseTaskFlag(args); task {
+			return protocolcli.Classify(errors.New("--files and --impacted print the checks of files, --task a task's page: pass one of them"), protocolcli.ErrUsage)
+		}
+		if selector, _ := shared.ParseProjectFlag(args); selector != "" {
+			return protocolcli.Classify(errors.New("--files and --impacted read the files' own projects: drop --project"), protocolcli.ErrUsage)
+		}
+		if selection.Impacted {
+			impacted, err := workspace.ImpactedSelectionForBaseline(ws, selection.Baseline)
+			if err != nil {
+				return fmt.Errorf("read the change's files: %w", err)
+			}
+			files = append(files, impacted.ChangedFiles...)
+		}
+		return renderContextFileChecks(outputFormat, ContextFileChecks(ws, files))
 	}
 	if task, ok := parseTaskFlag(args); ok {
 		report, err := ContextTaskPack(ws, args, task)

@@ -56,6 +56,7 @@ on every call.
 putnami context pack --project <project-id>
 putnami context pack --output=json    # every project's document, as data
 putnami context pack --task web-app   # the web-app page and its references, in one call
+putnami context pack --files <paths>  # only the checks that apply to those files
 ```
 
 It prints one deterministic **agent-context document** per project and writes
@@ -84,6 +85,14 @@ whole, then the `AI.md` and guides of its `@putnami` packages and the installed
 skills, in one output under 15 KB; a page that alone exceeds it prints whole,
 without the references, with a warning. A task no package ships lists the tasks
 they ship.
+
+With `--files <paths>`, or `--impacted` for the files the change carries, it
+prints only the checks that apply to those files, and no document: the decisions
+whose checks read them, the requirements and budgets their tests prove, and the
+architecture domain of a project whose dependency declaration they edit. Each
+section names the command that runs its checks and is cut to a fixed count. The
+`@putnami/contributor` hooks hand Claude Code the same lines after each file
+edit, each check once per session.
 
 Three properties are worth stating plainly, because they are what make the
 document safe to hand to a tool you don't control.

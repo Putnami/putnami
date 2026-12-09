@@ -862,7 +862,7 @@ func discoverableManifestPath(relative string) bool {
 		if segment == "." {
 			continue
 		}
-		if strings.HasPrefix(segment, ".") || excludedDiscoveryDirectories[segment] {
+		if archproto.SkipDiscoveryDirectory(segment) {
 			return false
 		}
 	}

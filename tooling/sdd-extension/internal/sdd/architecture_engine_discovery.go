@@ -7,16 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	archproto "go.putnami.dev/protocol/architecture"
 	diag "go.putnami.dev/protocol/diagnostic"
 )
-
-var excludedDiscoveryDirectories = map[string]bool{
-	"node_modules": true,
-	"vendor":       true,
-}
 
 // Discover reads exact manifests recursively and the two fixed workspace-root
 // debt artifacts. Directory symlinks are never followed and file symlinks are
@@ -73,7 +67,7 @@ func discoverManifestPaths(root string) ([]string, []diag.Diagnostic) {
 			// Hidden directories cover VCS, tool state, and generated outputs.
 			// Exact manifests under visible fixtures or testdata remain authority:
 			// silently skipping them would let a declared domain vanish by rename.
-			if excludedDiscoveryDirectories[entry.Name()] || strings.HasPrefix(entry.Name(), ".") {
+			if archproto.SkipDiscoveryDirectory(entry.Name()) {
 				return filepath.SkipDir
 			}
 			return nil

@@ -663,7 +663,11 @@ func cmdContext(env *CommandEnv) error {
 	case "generate", "":
 		return agentctx.ContextGenerate(env.WsRoot, env.Cfg, env.Args)
 	case "pack":
-		return agentctx.ContextPackCommand(env.WsRoot, env.Args, env.OutputFormat, Version)
+		// --impacted and --baseline are CLI-global, so they arrive already parsed.
+		return agentctx.ContextPackCommandWith(env.WsRoot, env.Args, env.OutputFormat, Version, agentctx.ContextPackSelection{
+			Impacted: env.Global.Impacted,
+			Baseline: env.Global.Baseline,
+		})
 	case "map":
 		// Project selection is CLI-global (--projects/--impacted/--baseline), so
 		// it arrives already parsed; the command never sees the flag parser.

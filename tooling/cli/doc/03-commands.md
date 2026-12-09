@@ -1220,6 +1220,8 @@ putnami context map --output=json   # Print the map document as data
 putnami context pack                # Print each project's agent-context document
 putnami context pack --output=json  # Return the documents as data
 putnami context pack --task web-app # Print the web-app page and its references
+putnami context pack --files a,b    # Print only the checks that apply to files a and b
+putnami context pack --impacted     # Print only the checks that apply to the change's files
 ```
 
 `context generate` writes the guidance block and the agent content of the
@@ -1269,6 +1271,22 @@ ships is an error that lists the tasks they ship; when they ship none, it names
 versions and `putnami upgrade` for packages whose version ships no page.
 `--output=json` returns `task`, `project`, `sources` (the page's path and bytes),
 `content`, the text the command prints, and `warnings`.
+
+`context pack --files <paths>` prints, instead of the documents, only the
+checks that apply to those workspace-relative files, and no document;
+`--impacted` reads the files the change carries against `--baseline`. It lists
+each decision of the root or a project registry whose check globs match a file,
+with the check; each requirement of the file's project that the file, a test
+named after it or, for a source file with no such test, a test of its directory
+names a check of, with its budget when it is a threshold requirement (the tests
+of a source file's directory still give their budgets when a test is named after
+it); and, for a
+dependency declaration such as `go.mod`, `package.json` or `putnami.json`, the
+architecture domain of its project and the domains it imports from. Each section
+names the command that runs its checks and prints at most 8 decisions, 10
+requirements and 4 domains, then counts the rest. `--output=json` returns the
+entries, each with a stable `key` and its `line`. `--files` with `--task` or
+`--project` is a usage error.
 
 A project's `identity.languages` are the `language` members of the workspace
 adapters of the loaded extensions (see [Extensions](07-extensions.md)), one for

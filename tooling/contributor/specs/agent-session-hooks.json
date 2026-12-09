@@ -15,9 +15,9 @@
     {
       "id": "session-start-sheet",
       "text": [
-        "SessionStart syncs the session, reads the mission's checkpoint through memory.mission when memory is bound, and prints the mission sheet: the repository and key putnami agent ask takes, the title, the plan, the open decisions and the checkpoint, within 4 KiB, with every agent or owner text quoted with \"> \".",
+        "SessionStart syncs the session, reads the mission's checkpoint through memory.mission when memory is bound, and prints the mission sheet: the repository and key putnami agent ask takes, the title, the plan, the open decisions and the checkpoint, within 4 KiB, quoting every agent or owner text with \"> \".",
         "Waiting messages follow whole while the context stays within 9,500 bytes.",
-        "A sheet the provider did not refresh says its date; a workspace without missions gets none."
+        "A sheet the provider did not refresh gives its date; a workspace without missions gets none."
       ]
     },
     {
@@ -31,9 +31,9 @@
     {
       "id": "plan-sync-in-turn",
       "text": [
-        "PostToolUse sends one sync when it records a plan the last sync did not send and both the last sync and the last sync a tool call started are 60 s old or more, or the provider's pace when longer.",
-        "It claims that sync under the session lock it took without waiting, so two plan changes within that interval send at most one sync.",
-        "The sync keeps to the event's budget, one that does not fit goes with the next, and the messages it answers wait for the turn end."
+        "PostToolUse sends one sync when it records a plan the last sync did not send and both the last sync and the last tool-started sync are 60 s old or more, or the provider's pace when longer.",
+        "It claims that sync under the session lock taken without waiting, so two plan changes within that interval send at most one sync.",
+        "The sync keeps to the event's budget, one that does not fit goes with the next, and its answered messages wait for the turn end."
       ]
     },
     {
@@ -46,9 +46,9 @@
     {
       "id": "stop-publication",
       "text": [
-        "Stop sends the state, the changed plan, the delivered message ids, the asked decisions and the [ack <id>] lines of the last message in one sync.",
+        "Stop sends the state, the changed plan, the delivered message ids, the asked decisions and the last message's [ack <id>] lines in one sync.",
         "A waiting message continues the turn once: additional context on Claude Code, a block on Codex.",
-        "A message is delivered once the hook wrote it; the next sync reports it, and a hook stopped before keeps it for the next.",
+        "A message is delivered once the hook wrote it; the next sync reports it, and a hook stopped earlier keeps it for the next.",
         "A Codex Stop waits up to 180 s only for an open decision this session asked.",
         "StopFailure publishes the error.",
         "A refused reply is dropped for good."
@@ -65,17 +65,17 @@
       "id": "idle-wake",
       "text": [
         "The Claude Code idle wake pairs with the Stop of its own event, waits only when that Stop did not continue the turn, syncs at the provider's pace within 5 s to 10 min, and ends after 10 minutes or when a new turn starts.",
-        "It exits 75 with the message on stderr only when a message waits, and never waits for an SDK host."
+        "It exits 75 with the message on stderr only when a message waits, and never waits on an SDK host."
       ]
     },
     {
       "id": "fail-open",
       "text": [
         "Every hook path other than a waking idle wake exits 0.",
-        "A failure, a missing host channel, a bad payload or an outcome other than ok prints no error and leaves one line in hook.log, which rotates at 1 MiB.",
-        "A failed call closes the channel so the next one dials again, and what the sync did not deliver stays queued.",
+        "A failure, a missing host channel, a bad payload or an outcome other than ok prints no error and logs one line in hook.log, rotated at 1 MiB.",
+        "A failed call closes the channel so the next one dials again; what the sync did not deliver stays queued.",
         "A plan the provider refuses goes once without it.",
-        "A SessionStart sync refused for want of a signed-in session also shows the user one line: reporting is off, run putnami cloud login."
+        "A SessionStart sync refused for want of a signed-in session also tells the user: reporting is off, run putnami cloud login."
       ]
     },
     {
@@ -112,10 +112,10 @@
       "id": "mission-target",
       "text": [
         "A session reports to issue-<n> once agent attach --issue <n> declared it for the checkout and branch, else to branch:<branch>.",
-        "The repository is the lowercase owner/name of the origin remote, without host or credential; a local path or a remote without an owner names none.",
-        "The session store lives under the Putnami home, never in the checkout.",
+        "The repository is the lowercase owner/name of the origin remote, without host or credential; a local path or ownerless remote names none.",
+        "The session store lives under the Putnami home, not the checkout.",
         "A git failure, such as a timeout, is never a detached HEAD: attach fails and the session rereads its identity.",
-        "A session that moves resends a plan that is not empty."
+        "A session that moves resends a non-empty plan."
       ]
     },
     {
@@ -148,19 +148,19 @@
     {
       "id": "agent-stage",
       "text": [
-        "putnami agent stage <name> records the loop stage of the current session, the one the host names in the environment or else the last active session of the checkout and branch, and syncs it at once when the session reports to a mission;",
+        "putnami agent stage <name> records the loop stage of the current session, the one the host's environment names or else the checkout and branch's last active session, and syncs it at once when the session reports to a mission;",
         "every later sync carries it.",
-        "It prints the tokens spent so far, once its transcript was read.",
+        "It prints the tokens spent, once its transcript was read.",
         "An unknown stage exits 2.",
-        "No session exits 1 and says why: the workspace has no session hooks, or the host did not run them for the session it names."
+        "No session exits 1 and says why: the workspace has no session hooks, or the host did not run them for the named session."
       ]
     },
     {
       "id": "duplicate-event",
       "text": [
-        "agent hook claims each event before it handles it: the digest of the engine, the idle-wake flag and the payload bytes names a marker created exclusively in the session directory.",
-        "A hook that finds a marker younger than 60 seconds prints nothing and exits 0, so an event two hook sources send is handled once.",
-        "A claim removes older markers, and a marker it cannot write is logged and the event handled.",
+        "agent hook claims each event before handling it: the digest of the engine, the idle-wake flag and the payload bytes names a marker created exclusively in the session directory.",
+        "A hook finding a marker younger than 60 seconds prints nothing and exits 0, so an event two hook sources send is handled once.",
+        "A claim removes older markers; a marker it cannot write is logged and the event handled.",
         "UserPromptSubmit takes no claim: a request recorded twice changes nothing."
       ]
     },
@@ -176,6 +176,12 @@
       "text": [
         "After 3 syncs in a row fail in a workspace that binds missions, the next SessionStart or Stop says so once in the session's context, with the last cause and its fix, so the agent can tell the person.",
         "A Stop with nothing else to deliver continues the turn once for it, unless the host already continues a Stop. A sync that succeeds resets the count, and the next 3 failures in a row give a new notice."
+      ]
+    },
+    {
+      "id": "edit-checks",
+      "text": [
+        "PostToolUse of Edit, Write, MultiEdit and NotebookEdit adds the edited file's context pack --files checks, each once per session; an unbound file or a failing CLI adds nothing."
       ]
     }
   ]

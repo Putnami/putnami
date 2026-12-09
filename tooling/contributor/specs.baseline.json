@@ -6,6 +6,7 @@
     "tooling/agent-session-hooks#bounded-calls",
     "tooling/agent-session-hooks#decision-commands",
     "tooling/agent-session-hooks#duplicate-event",
+    "tooling/agent-session-hooks#edit-checks",
     "tooling/agent-session-hooks#fail-open",
     "tooling/agent-session-hooks#failed-syncs-notice",
     "tooling/agent-session-hooks#host-channel",

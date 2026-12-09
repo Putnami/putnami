@@ -61,6 +61,7 @@
     "cli/context-discovery#read-preparation",
     "cli/context-discovery#settled-decisions-guidance",
     "cli/context-discovery#task-pack",
+    "cli/context-discovery#touched-file-checks",
     "cli/context-discovery#workspace-map",
     "cli/contributor-workflows#canonical-consumer-migration",
     "cli/contributor-workflows#canonical-entry-points",

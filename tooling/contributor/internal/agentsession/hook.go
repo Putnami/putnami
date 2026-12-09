@@ -353,6 +353,10 @@ func (e *Env) handleHookEvent(ctx context.Context, engine string, input hookInpu
 	case hookEventUserPromptSubmit:
 		return nil, pendingDelivery{}, e.hookUserPromptSubmit(engine, input)
 	case hookEventPostToolUse:
+		if isEditTool(input.ToolName) {
+			output, err := e.hookEditChecks(ctx, engine, input)
+			return output, pendingDelivery{}, err
+		}
 		return nil, pendingDelivery{}, e.hookPostToolUse(ctx, engine, input)
 	case hookEventStop:
 		return e.hookStop(ctx, engine, input)
@@ -617,7 +621,8 @@ func applySpooled(cache *sessionCache, spooled []spooledToolUse) {
 const toolSyncInterval = 60 * time.Second
 
 // hookPostToolUse records a plan change. The hook entry runs it on the plan
-// tools only, and it ignores any other tool at once. It runs no git. When the
+// tools and the edit tools; an edit goes to hookEditChecks, and it ignores
+// any other tool at once. It runs no git. When the
 // plan differs from the one the last sync sent and toolSyncDue holds, it
 // sends one sync before it returns, with the usage the transcripts added; any
 // other plan change goes with the next sync. It claims that sync under the
