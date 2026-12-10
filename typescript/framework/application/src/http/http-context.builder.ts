@@ -5,14 +5,17 @@ import {
   type DetachedScope,
   HttpException,
   type ScopeContext,
+  useLogger,
 } from '@putnami/runtime';
 import { SCOPE_CONTAINER_KEY } from '@putnami/runtime/inject';
 import { parseQueryString } from '@putnami/utils';
 import { declaredError } from './declared-error';
 import { type DeferredRun, type DeferredTask, DeferredTasks, type DeferredWork } from './deferred-work';
 import { HttpAbortException } from './http.exception';
+import { clientSweep, type SweptClient } from './client-sweep';
 import { bodyTooLarge } from './request-body-bound';
-import type { HttpRequestContext, Server } from './http-context.type';
+import { LinkedAbortController, type RequestDeadline, type RequestDeadlines } from './request-deadlines';
+import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
 import type { HttpMethod } from './http-method.type';
 import type { HttpResponse } from './http-response';
 import type { RouteHandler } from './route.type';
@@ -25,7 +28,6 @@ import { securedRequest, UrlScanner } from './url.scanner';
  */
 export const NO_PARAMS: Record<string, string> = Object.freeze({}) as Record<string, string>;
 
-/** The lifetime of a served request that has a deadline: its signal and its end. */
 /**
  * The key a request context holds its {@link RequestAbortHooks} under.
  * `@putnami/database` reads the same key (`Symbol.for`, so two copies of the
@@ -54,6 +56,7 @@ export interface RequestAbortHooks {
   offAbort(listener: () => void): void;
 }
 
+/** The lifetime of a request its caller follows itself: its signal and its end. */
 export interface RequestLifetime extends RequestAbortHooks {
   /** Builds the request's signal; called once, on its first read. */
   signal(): AbortSignal;
@@ -79,7 +82,7 @@ type BuildContextArgs = {
    */
   signal?: AbortSignal | (() => AbortSignal);
   /**
-   * The lifetime of a request with a deadline: it builds the signal on its
+   * The lifetime of a request its caller follows: it builds the signal on its
    * first read and gives the context its `__endRequest`.
    */
   lifetime?: RequestLifetime;
@@ -93,143 +96,242 @@ type BuildContextArgs = {
 };
 
 /**
- * The per-request HTTP context, implemented as a class so every request shares
- * one hidden class (monomorphic field access). The request accessors
- * (`queryParams`, `body`, `path`, `query`, `host`, `domain`, `secured`) are
- * prototype getters that build a bound closure on first read and keep it in a
- * pre-declared slot: a request pays only for the accessors it reads, and an
- * assignment (the validation wrapper) replaces one in place. Mutable plumbing
- * slots are declared and pre-initialised so later assignment by the
- * dispatcher/middleware never triggers a hidden-class transition.
+ * What every request one server run serves shares: built once at start, so
+ * each request holds it in one slot.
  */
-class HttpContext {
+export class ServedBy {
+  constructor(
+    /** Aborts when the server drains: a long stream ends on it. */
+    readonly drain: AbortSignal | undefined,
+    /** The DI context a request scope is created from, on its first resolve. */
+    readonly containerContext: ContainerContext | undefined,
+    /** The deadlines of the run's requests, when they have one. */
+    readonly deadlines: RequestDeadlines | undefined,
+    /** The 408 a request that reached its deadline answers. */
+    readonly timeoutAnswer: (ctx: HttpRequestContextInternal) => Response,
+  ) {}
+}
+
+/**
+ * The fields few requests use, allocated on the first write of one: a
+ * request that reads no query, sets no error and builds no signal never
+ * builds it. A context derived with `Object.create` reads the request's.
+ */
+class ColdState {
+  _queryParams: (() => Record<string, string>) | undefined = undefined;
+  _cachedQuery: Record<string, string> | undefined = undefined;
+  _secured: (() => boolean) | undefined = undefined;
+  _host: (() => string) | undefined = undefined;
+  _domain: (() => string) | undefined = undefined;
+  _path: (() => string) | undefined = undefined;
+  _query: (() => string) | undefined = undefined;
+  _signal: AbortSignal | undefined = undefined;
+  _signalSource: (() => AbortSignal) | undefined = undefined;
+  /** The lifetime a caller of `buildHttpContext` follows the request with. */
+  _lifetime: RequestLifetime | undefined = undefined;
+  _endRequest: (() => void) | undefined = undefined;
+  /** The Authorization header once read, `null` before its first read. */
+  _authorization: string | undefined | null = null;
+  _scopeContainerContext: ContainerContext | undefined = undefined;
+  _scope: DetachedScope | undefined = undefined;
+  __drain: AbortSignal | undefined = undefined;
+  __requestError: unknown = undefined;
+  __requestErrorLogged = false;
+  __callbacks: ((r: HttpResponse) => HttpResponse)[] | undefined = undefined;
+  __httpExceptionBody: { exception: unknown; body: unknown; status?: number } | undefined = undefined;
+  __bodyRefusal: HttpException | undefined = undefined;
+  /** The abort listeners, in the order they came, once the request held two at once. */
+  _abortListeners: Set<() => void> | undefined = undefined;
+  /** Why the request stopped: its timeout. */
+  _stopReason: DOMException | undefined = undefined;
+  /** The controller of the signal of a request with a deadline, built on its first read. */
+  _controller: LinkedAbortController | undefined = undefined;
+}
+
+/**
+ * The fields a context derived with `Object.create` sets as its own: a
+ * setter on such a context shadows the request's value, as an assignment
+ * to an inherited data field does.
+ */
+type OwnSlots = {
+  _queryParams?: () => Record<string, string>;
+  _secured?: () => boolean;
+  _host?: () => string;
+  _domain?: () => string;
+  _path?: () => string;
+  _query?: () => string;
+  _scope?: DetachedScope;
+};
+
+/** {@link HttpContext._flags}: the request read `req.signal`; Bun builds it on its first read. */
+const SIGNAL_READ = 1;
+/** {@link HttpContext._flags}: the request listens to its client's signal. */
+const FOLLOWING = 2;
+/** {@link HttpContext._flags}: the request stopped, at its timeout. */
+const STOPPED = 4;
+/** {@link HttpContext._flags}: the deadline answered the request with a 408. */
+const TIMED_OUT = 8;
+
+/** Defines `key` on a context derived from the request's, as an assignment to a data field would. */
+function defineOwn(ctx: object, key: string, value: unknown): void {
+  Object.defineProperty(ctx, key, { value, writable: true, enumerable: true, configurable: true });
+}
+
+/**
+ * The resolving functions of the promise {@link HttpContext.start} builds,
+ * which it takes at once. One executor serves every request: building the
+ * promise costs no closure, and no object as `Promise.withResolvers()` does.
+ */
+let capturedResolve: ((response: Response) => void) | undefined;
+let capturedReject: ((reason: unknown) => void) | undefined;
+function captureResolvers(resolve: (response: Response) => void, reject: (reason: unknown) => void): void {
+  capturedResolve = resolve;
+  capturedReject = reject;
+}
+
+/**
+ * The per-request HTTP context, the one object the framework allocates for a
+ * request it serves: it is also the request's abort hooks, its entry on the
+ * shared client sweep and, with a deadline, its lifetime and its entry in the
+ * deadline queue. It is a class so every request shares one hidden class
+ * (monomorphic field access), and every field is initialized in the same
+ * order, so later assignments by the dispatcher and the middlewares keep it.
+ *
+ * The fields few requests use live in a {@link ColdState}, allocated on the
+ * first write of one. The request accessors (`queryParams`, `body`, `path`,
+ * `query`, `host`, `domain`, `secured`) are prototype getters that build a
+ * bound closure on first read and keep it: a request pays only for the
+ * accessors it reads, and an assignment (the validation wrapper) replaces one.
+ */
+class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   readonly req: Request;
-  /** The request's headers once read: Bun builds them on the first read of `req.headers`. */
-  private _headers: Headers | undefined;
   readonly method: HttpMethod;
+  readonly server?: Server;
   /** The URL its caller gave, or the request's own once read: Bun builds `req.url` on each read. */
   private _url: string | undefined;
-  readonly server?: Server;
+  /** The request's headers once read: Bun builds them on the first read of `req.headers`. */
+  private _headers: Headers | undefined;
+  /** The URL's scanner, built on first use: see {@link scanner}. An own property, so {@link requestOf} finds the request. */
+  private _scanner: UrlScanner | undefined;
 
   route?: string;
   params: Record<string, string>;
   statusCode?: number;
-  user?: Record<string, unknown>;
-  /** Set by the HTTP plugin on a request it serves with a deadline. */
-  deadlineAt?: number;
-  /** Set by the HTTP plugin on every request it serves. */
-  __drain?: AbortSignal;
+  /** Set by the dispatcher on every request a route matched. */
+  __matchedHandlers?: HandlerResult<RouteHandler<HttpRequestContext>>[];
   /** Set by the dispatcher on every request a route matched. */
   __firstPartyErrors?: boolean;
   /** Set by the dispatcher on every request it serves. */
   __dispatcher?: { answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> };
-  /** Set by a route that answers an `HttpException` with a body of its own. */
-  __httpExceptionBody?: { exception: unknown; body: unknown; status?: number };
-
-  __requestError?: unknown;
-  __requestErrorLogged?: boolean;
-  __callbacks?: ((r: HttpResponse) => HttpResponse)[];
-  __matchedHandlers?: HandlerResult<RouteHandler<HttpRequestContext>>[];
-
-  // The accessors (`path`, `query`, `body`...) are bound closures, so they keep
-  // working when extracted, destructured (the logger middleware) or copied into
-  // a sub-context (WebSocket / SSE / stream / gRPC), all of which call them
-  // without the original `this`. Each is built on its first read, from a
-  // prototype getter, and held in its slot below: a request pays only for the
-  // accessors it reads. Assigning one (the validation wrapper) replaces it.
-  private _queryParams?: () => Record<string, string>;
-  private _body?: <T>() => Promise<T | undefined>;
-  private _secured?: () => boolean;
-  private _host?: () => string;
-  private _domain?: () => string;
-  private _path?: () => string;
-  private _query?: () => string;
   /** The request's body limit; see `HttpRequestContextInternal.__maxBodySizeBytes`. */
   __maxBodySizeBytes?: number;
-  /** See `HttpRequestContextInternal.__bodyRefusal`. */
-  __bodyRefusal?: HttpException;
-
-  private _signal?: AbortSignal;
-  private _signalSource?: () => AbortSignal;
-  private readonly _lifetime?: RequestLifetime;
-  /** The request's abort hooks, an own property so a context copy keeps them. */
+  user?: Record<string, unknown>;
+  /** Set on a request served with a deadline. */
+  deadlineAt?: number;
+  /** The request's abort hooks, an own property so a context copy keeps them: the context itself, when a server serves it. */
   [REQUEST_ABORT_HOOKS]: RequestAbortHooks | undefined;
-  private _endRequest?: () => void;
-  /** The Authorization header once read, `null` before its first read. */
-  private _authorization?: string | null;
-  /** The request's log context once built; see {@link logContext}. */
-  private _logContext?: Record<string, unknown>;
-  /** The route path of the deferred `http` log context, set by {@link deferHttpLogContext}. */
-  private _logRoute?: string;
-  /** The method of the deferred `http` log context, as the request arrived. */
-  private _logMethod?: string;
-  /** The URL's scanner, built on first use: see {@link scanner}. An own property, so {@link requestOf} finds the request. */
-  private _scanner: UrlScanner | undefined;
-  private _cachedQuery?: Record<string, string>;
-  private _scopeContainerContext?: ContainerContext;
-  private _scope?: DetachedScope;
+
+  /** What the server run that serves the request shares with its other requests. */
+  private readonly _served: ServedBy | undefined;
   /**
    * The work the request deferred, built on its first `defer`; once the
    * response went out with nothing deferred, the runner a later `defer`
    * starts at once. One slot: a request pays one field for the feature.
    */
-  declare private _deferred: DeferredTasks | DeferredWork | undefined;
+  private _deferred: DeferredTasks | DeferredWork | undefined;
+  private _body: (<T>() => Promise<T | undefined>) | undefined;
+  /** The request's log context once built; see {@link logContext}. */
+  private _logContext: Record<string, unknown> | undefined;
+  /** The route path of the deferred `http` log context, set by {@link deferHttpLogContext}. */
+  private _logRoute: string | undefined;
+  /** The method of the deferred `http` log context, as the request arrived. */
+  private _logMethod: string | undefined;
+  /** The fields few requests use, built on the first write of one. */
+  private _cold: ColdState | undefined;
+  /** {@link SIGNAL_READ}, {@link FOLLOWING}, {@link STOPPED} and {@link TIMED_OUT}. */
+  private _flags: number;
 
-  constructor(args: BuildContextArgs) {
-    const req = args.req;
-    this.req = req;
-    this._lifetime = args.lifetime;
-    this[REQUEST_ABORT_HOOKS] = args.abortHooks ?? args.lifetime;
-    this._endRequest = undefined;
-    // Without a signal, the first read of `signal` takes the lifetime's or the request's.
-    if (typeof args.signal === 'function') {
-      this._signal = undefined;
-      this._signalSource = args.signal;
-    } else {
-      this._signal = args.signal;
-      this._signalSource = undefined;
-    }
+  sweepPrev: SweptClient | undefined;
+  sweepNext: SweptClient | undefined;
+  sweepTick: number;
+  swept: boolean;
+  /**
+   * The abort listener while the request holds one alone: the common case, a
+   * request whose queries run one at a time, needs no set.
+   */
+  private _abortListener: (() => void) | undefined;
+
+  expiresAt: number;
+  deadlinePrev: RequestDeadline | undefined;
+  deadlineNext: RequestDeadline | undefined;
+  deadlineQueued: boolean;
+  /** The resolving functions of the promise the request answers through, from {@link start}. */
+  private _resolve: ((response: Response) => void) | undefined;
+  private _reject: ((reason: unknown) => void) | undefined;
+
+  constructor(
+    req: Request,
+    method: HttpMethod | undefined,
+    url: string | undefined,
+    server: Server | undefined,
+    maxBodySizeBytes: number | undefined,
+    served: ServedBy | undefined,
+  ) {
     // Each read of a native request field builds its value again: read each
     // once, and not at all when the caller already read it. The headers are
     // read on first use: a request no code asks a header of never builds them.
+    this.req = req;
+    this.method = method ?? (req.method as HttpMethod);
+    this.server = server;
+    this._url = url;
     this._headers = undefined;
-    this.method = args.method ?? (req.method as HttpMethod);
-    this._url = args.url;
-    this.server = args.server;
     this._scanner = undefined;
-    this._authorization = null;
-
-    // Pre-initialise the mutable plumbing so assigning these later keeps the shape stable.
     this.route = undefined;
     this.params = NO_PARAMS;
     this.statusCode = undefined;
-    this.user = undefined;
-    this.deadlineAt = undefined;
-    this.__drain = undefined;
+    this.__matchedHandlers = undefined;
     this.__firstPartyErrors = undefined;
     this.__dispatcher = undefined;
-    this.__httpExceptionBody = undefined;
-    this._cachedQuery = undefined;
+    this.__maxBodySizeBytes = maxBodySizeBytes;
+    this.user = undefined;
+    const deadlines = served?.deadlines;
+    this.deadlineAt = deadlines !== undefined ? Date.now() + deadlines.timeoutMs : undefined;
+    this[REQUEST_ABORT_HOOKS] = this;
+    this._served = served;
+    this._deferred = undefined;
+    this._body = undefined;
     this._logContext = undefined;
     this._logRoute = undefined;
     this._logMethod = undefined;
-    this._scopeContainerContext = undefined;
-    this._scope = undefined;
-    this._deferred = undefined;
-    this.__requestError = undefined;
-    this.__requestErrorLogged = false;
-    this.__callbacks = undefined;
-    this.__matchedHandlers = undefined;
+    this._cold = undefined;
+    this._flags = 0;
+    this.sweepPrev = undefined;
+    this.sweepNext = undefined;
+    this.sweepTick = 0;
+    this.swept = false;
+    this._abortListener = undefined;
+    this.expiresAt = 0;
+    this.deadlinePrev = undefined;
+    this.deadlineNext = undefined;
+    this.deadlineQueued = false;
+    this._resolve = undefined;
+    this._reject = undefined;
+  }
 
-    this.__maxBodySizeBytes = args.maxBodySizeBytes;
-    this.__bodyRefusal = undefined;
-    this._queryParams = undefined;
-    this._body = undefined;
-    this._secured = undefined;
-    this._host = undefined;
-    this._domain = undefined;
-    this._path = undefined;
-    this._query = undefined;
+  /** The request's cold fields, built on first use: the request's own, for a derived context too. */
+  private cold(): ColdState {
+    const owner = requestOf(this);
+    let cold = owner._cold;
+    if (cold === undefined) {
+      cold = new ColdState();
+      owner._cold = cold;
+    }
+    return cold;
+  }
+
+  /** Whether this is the request's own context, not one derived from it with `Object.create`. */
+  private isRequest(): boolean {
+    return Object.hasOwn(this, '_cold');
   }
 
   /** The URL the request is routed and handled at: its caller's, or `req.url` read on first use. */
@@ -259,23 +361,43 @@ class HttpContext {
     return this._scanner;
   }
 
-  get queryParams(): () => Record<string, string> {
-    if (this._queryParams === undefined) {
-      // Built on the request's own context, so a context derived from it
-      // reads the request's accessor, and a later replacement of it.
-      const owner = requestOf(this);
-      owner._queryParams = () => {
-        if (owner._cachedQuery === undefined) {
-          owner._cachedQuery = parseQueryString(owner.scanner().query);
-        }
-        return owner._cachedQuery;
-      };
+  /**
+   * An accessor slot: the one a derived context set as its own, else the
+   * request's. Built on the request's own context, so a context derived from
+   * it reads the request's accessor, and a later replacement of it.
+   */
+  private slot<K extends keyof OwnSlots>(key: K): OwnSlots[K] {
+    const own = (this as OwnSlots)[key];
+    return own !== undefined ? own : (this._cold?.[key] as OwnSlots[K]);
+  }
+
+  /** Sets an accessor slot: on the request's cold fields, or as a derived context's own. */
+  private setSlot<K extends keyof OwnSlots>(key: K, value: OwnSlots[K]): void {
+    if (this.isRequest()) {
+      (this.cold() as OwnSlots)[key] = value;
+    } else {
+      (this as OwnSlots)[key] = value;
     }
-    return this._queryParams as () => Record<string, string>;
+  }
+
+  get queryParams(): () => Record<string, string> {
+    let queryParams = this.slot('_queryParams');
+    if (queryParams === undefined) {
+      const owner = requestOf(this);
+      queryParams = () => {
+        const cold = owner.cold();
+        if (cold._cachedQuery === undefined) {
+          cold._cachedQuery = parseQueryString(owner.scanner().query);
+        }
+        return cold._cachedQuery;
+      };
+      owner.cold()._queryParams = queryParams;
+    }
+    return queryParams;
   }
 
   set queryParams(queryParams: () => Record<string, string>) {
-    this._queryParams = queryParams;
+    this.setSlot('_queryParams', queryParams);
   }
 
   get body(): <T>() => Promise<T | undefined> {
@@ -302,15 +424,17 @@ class HttpContext {
   }
 
   get secured(): () => boolean {
-    if (this._secured === undefined) {
+    let secured = this.slot('_secured');
+    if (secured === undefined) {
       const owner = requestOf(this);
-      owner._secured = () => owner.scanner().secured;
+      secured = () => owner.scanner().secured;
+      owner.cold()._secured = secured;
     }
-    return this._secured as () => boolean;
+    return secured;
   }
 
   set secured(secured: () => boolean) {
-    this._secured = secured;
+    this.setSlot('_secured', secured);
   }
 
   /**
@@ -319,7 +443,7 @@ class HttpContext {
    * would. A context of another kind, or one whose accessor exists, is asked.
    */
   static securedOf(ctx: HttpRequestContext): boolean {
-    if (ctx instanceof HttpContext && ctx._secured === undefined) {
+    if (ctx instanceof HttpContext && ctx.slot('_secured') === undefined) {
       const owner = requestOf(ctx);
       return owner._scanner === undefined ? securedRequest(owner.url, owner) : owner._scanner.secured;
     }
@@ -327,64 +451,90 @@ class HttpContext {
   }
 
   get host(): () => string {
-    if (this._host === undefined) {
+    let host = this.slot('_host');
+    if (host === undefined) {
       const owner = requestOf(this);
-      owner._host = () => owner.scanner().host;
+      host = () => owner.scanner().host;
+      owner.cold()._host = host;
     }
-    return this._host as () => string;
+    return host;
   }
 
   set host(host: () => string) {
-    this._host = host;
+    this.setSlot('_host', host);
   }
 
   get domain(): () => string {
-    if (this._domain === undefined) {
+    let domain = this.slot('_domain');
+    if (domain === undefined) {
       const owner = requestOf(this);
-      owner._domain = () => owner.scanner().domain;
+      domain = () => owner.scanner().domain;
+      owner.cold()._domain = domain;
     }
-    return this._domain as () => string;
+    return domain;
   }
 
   set domain(domain: () => string) {
-    this._domain = domain;
+    this.setSlot('_domain', domain);
   }
 
   get path(): () => string {
-    if (this._path === undefined) {
+    let path = this.slot('_path');
+    if (path === undefined) {
       const owner = requestOf(this);
-      owner._path = () => owner.scanner().path;
+      path = () => owner.scanner().path;
+      owner.cold()._path = path;
     }
-    return this._path as () => string;
+    return path;
   }
 
   set path(path: () => string) {
-    this._path = path;
+    this.setSlot('_path', path);
   }
 
   get query(): () => string {
-    if (this._query === undefined) {
+    let query = this.slot('_query');
+    if (query === undefined) {
       const owner = requestOf(this);
-      owner._query = () => owner.scanner().query;
+      query = () => owner.scanner().query;
+      owner.cold()._query = query;
     }
-    return this._query as () => string;
+    return query;
   }
 
   set query(query: () => string) {
-    this._query = query;
+    this.setSlot('_query', query);
   }
 
-  /** The request's signal, built on first read when the server gave a builder. */
+  /** The request's signal, built on first read: its builder's, its lifetime's, or its client's. */
   get signal(): AbortSignal {
-    if (this._signal === undefined) {
-      if (this._signalSource) {
-        this._signal = this._signalSource();
-      } else {
-        this._signal = this._lifetime ? this._lifetime.signal() : this.req.signal;
-      }
-      this._signalSource = undefined;
+    const owner = requestOf(this);
+    const cold = owner._cold;
+    if (cold?._signal !== undefined) return cold._signal;
+    let signal: AbortSignal;
+    if (cold?._signalSource !== undefined) {
+      signal = cold._signalSource();
+    } else if (cold?._lifetime !== undefined) {
+      signal = cold._lifetime.signal();
+    } else if (owner._served?.deadlines !== undefined) {
+      signal = owner.lifetimeSignal();
+    } else {
+      signal = owner.req.signal;
     }
-    return this._signal;
+    const written = owner.cold();
+    written._signal = signal;
+    written._signalSource = undefined;
+    return signal;
+  }
+
+  set signal(signal: AbortSignal) {
+    if (!this.isRequest()) {
+      defineOwn(this, 'signal', signal);
+      return;
+    }
+    const cold = this.cold();
+    cold._signal = signal;
+    cold._signalSource = undefined;
   }
 
   /**
@@ -392,15 +542,23 @@ class HttpContext {
    * a request with a deadline has one; the function is built on first read.
    */
   get __endRequest(): (() => void) | undefined {
-    if (this._endRequest === undefined && this._lifetime !== undefined) {
-      const lifetime = this._lifetime;
-      this._endRequest = () => lifetime.stop();
+    const cold = this._cold;
+    if (cold?._endRequest !== undefined) return cold._endRequest;
+    const owner = requestOf(this);
+    let endRequest: (() => void) | undefined;
+    const lifetime = cold?._lifetime;
+    if (lifetime !== undefined) {
+      endRequest = () => lifetime.stop();
+    } else if (owner._served?.deadlines !== undefined) {
+      endRequest = () => owner.stopRequest();
     }
-    return this._endRequest;
+    if (endRequest !== undefined) owner.cold()._endRequest = endRequest;
+    return endRequest;
   }
 
   set __endRequest(endRequest: (() => void) | undefined) {
-    this._endRequest = endRequest;
+    if (this.isRequest()) this.cold()._endRequest = endRequest;
+    else defineOwn(this, '__endRequest', endRequest);
   }
 
   /**
@@ -409,19 +567,75 @@ class HttpContext {
    * forward it. Header names are case-insensitive: one lookup finds either spelling.
    */
   get __authorizationHeader(): string | undefined {
-    if (this._authorization === null) {
-      this._authorization = this.headers.get('Authorization') ?? undefined;
+    const cold = this._cold;
+    if (cold === undefined || cold._authorization === null) {
+      const authorization = this.headers.get('Authorization') ?? undefined;
+      this.cold()._authorization = authorization;
+      return authorization;
     }
-    return this._authorization;
+    return cold._authorization;
   }
 
   set __authorizationHeader(authorization: string | undefined) {
-    this._authorization = authorization;
+    if (this.isRequest()) this.cold()._authorization = authorization;
+    else defineOwn(this, '__authorizationHeader', authorization);
   }
 
-  set signal(signal: AbortSignal) {
-    this._signal = signal;
-    this._signalSource = undefined;
+  /** Aborts when the server drains: a long stream ends on it. Set by the HTTP plugin on every request it serves. */
+  get __drain(): AbortSignal | undefined {
+    return this._cold?.__drain ?? this._served?.drain;
+  }
+
+  set __drain(drain: AbortSignal | undefined) {
+    if (this.isRequest()) this.cold().__drain = drain;
+    else defineOwn(this, '__drain', drain);
+  }
+
+  get __requestError(): unknown {
+    return this._cold?.__requestError;
+  }
+
+  set __requestError(error: unknown) {
+    if (this.isRequest()) this.cold().__requestError = error;
+    else defineOwn(this, '__requestError', error);
+  }
+
+  get __requestErrorLogged(): boolean {
+    return this._cold?.__requestErrorLogged ?? false;
+  }
+
+  set __requestErrorLogged(logged: boolean) {
+    if (this.isRequest()) this.cold().__requestErrorLogged = logged;
+    else defineOwn(this, '__requestErrorLogged', logged);
+  }
+
+  get __callbacks(): ((r: HttpResponse) => HttpResponse)[] | undefined {
+    return this._cold?.__callbacks;
+  }
+
+  set __callbacks(callbacks: ((r: HttpResponse) => HttpResponse)[] | undefined) {
+    if (this.isRequest()) this.cold().__callbacks = callbacks;
+    else defineOwn(this, '__callbacks', callbacks);
+  }
+
+  /** Set by a route that answers an `HttpException` with a body of its own. */
+  get __httpExceptionBody(): { exception: unknown; body: unknown; status?: number } | undefined {
+    return this._cold?.__httpExceptionBody;
+  }
+
+  set __httpExceptionBody(body: { exception: unknown; body: unknown; status?: number } | undefined) {
+    if (this.isRequest()) this.cold().__httpExceptionBody = body;
+    else defineOwn(this, '__httpExceptionBody', body);
+  }
+
+  /** See `HttpRequestContextInternal.__bodyRefusal`. */
+  get __bodyRefusal(): HttpException | undefined {
+    return this._cold?.__bodyRefusal;
+  }
+
+  set __bodyRefusal(refusal: HttpException | undefined) {
+    if (this.isRequest()) this.cold().__bodyRefusal = refusal;
+    else defineOwn(this, '__bodyRefusal', refusal);
   }
 
   /**
@@ -498,7 +712,7 @@ class HttpContext {
 
   /** Replaces `defer` on this context alone, as an assignment does on a plain context. */
   set defer(defer: (task: DeferredTask) => void) {
-    Object.defineProperty(this, 'defer', { value: defer, writable: true, enumerable: true, configurable: true });
+    defineOwn(this, 'defer', defer);
   }
 
   private deferTask(task: DeferredTask): void {
@@ -560,13 +774,8 @@ class HttpContext {
     const derived = Object.create(this) as HttpContext;
     // A run after the request's scope closed opens a scope of its own, which it closes.
     if (ownScope) Object.defineProperty(derived, '_scope', { value: undefined, writable: true });
-    Object.defineProperty(derived, 'signal', {
-      value: new AbortController().signal,
-      writable: true,
-      enumerable: true,
-      configurable: true,
-    });
-    Object.defineProperty(derived, '_lifetime', { value: undefined });
+    defineOwn(derived, 'signal', new AbortController().signal);
+    defineOwn(derived, '__endRequest', undefined);
     derived[REQUEST_ABORT_HOOKS] = undefined;
     derived.deadlineAt = undefined;
     return derived;
@@ -574,7 +783,8 @@ class HttpContext {
 
   /** Records the DI context so a request scope can be materialised on demand. */
   attachScope(containerContext: ContainerContext): void {
-    this._scopeContainerContext = containerContext;
+    if (this._served?.containerContext === containerContext) return;
+    this.cold()._scopeContainerContext = containerContext;
   }
 
   /**
@@ -583,25 +793,249 @@ class HttpContext {
    * Returns `undefined` when no DI context is attached (no registrations).
    */
   resolveScope(): ScopeContext | undefined {
-    if (this._scope === undefined) {
-      // A derived context (deferred work, a client call's scope) shares the
-      // scope of the nearest context that holds one: the request's, or a
-      // late deferred run's own.
-      const holder = scopeHolderOf(this);
-      if (holder !== this) return holder.resolveScope();
-      if (this._scopeContainerContext === undefined) {
-        return undefined;
-      }
-      this._scope = this._scopeContainerContext.createScopeSync();
+    // A derived context (deferred work, a client call's scope) shares the
+    // scope of the nearest context that holds one: the request's, or a
+    // late deferred run's own.
+    const holder = scopeHolderOf(this);
+    if (holder !== this) return holder.resolveScope();
+    let scope = this.scopeSlot();
+    if (scope === undefined) {
+      const owner = requestOf(this);
+      const containerContext = owner._cold?._scopeContainerContext ?? owner._served?.containerContext;
+      if (containerContext === undefined) return undefined;
+      scope = containerContext.createScopeSync();
+      if (Object.hasOwn(this, '_scope')) (this as OwnSlots)._scope = scope;
+      else this.cold()._scope = scope;
     }
-    return this._scope.scope;
+    return scope.scope;
+  }
+
+  /** The DI scope this context holds: its own, for a late deferred run, else the request's. */
+  private scopeSlot(): DetachedScope | undefined {
+    return Object.hasOwn(this, '_scope') ? (this as OwnSlots)._scope : this._cold?._scope;
   }
 
   /** Disposes the request scope if (and only if) it was materialised. */
   closeScope(): Promise<void> | void {
-    if (this._scope !== undefined) {
-      return this._scope.close();
+    const scope = this.scopeSlot();
+    if (scope !== undefined) {
+      return scope.close();
     }
+  }
+
+  // The request's abort hooks: it follows its client through the shared
+  // client sweep, and, with a deadline, its timeout.
+
+  /**
+   * Whether the request ended: it stopped, or its client left, as the sweep
+   * or the listener on its signal saw. It does not build `req.signal` to
+   * look: a client that left before a statement is seen by the
+   * {@link clientSweep} within one interval once the statement holds a listener.
+   */
+  aborted(): boolean {
+    const flags = this._flags;
+    return (flags & STOPPED) !== 0 || ((flags & SIGNAL_READ) !== 0 && this.req.signal.aborted);
+  }
+
+  /**
+   * Calls `listener` once, when the request ends. On the client leaving:
+   * within one interval of the shared {@link clientSweep} (later while the
+   * event loop is saturated) while the request is on the sweep, which it
+   * leaves once it held its listeners for one to two intervals; at once
+   * afterwards.
+   */
+  onAbort(listener: () => void): void {
+    // A short statement ends before its second sweep tick: no listener on the
+    // client's signal, which costs Bun about 2.5 us a request.
+    if ((this._flags & FOLLOWING) === 0) clientSweep.add(this);
+    const listeners = this._cold?._abortListeners;
+    if (listeners !== undefined) {
+      listeners.add(listener);
+    } else if (this._abortListener === undefined) {
+      this._abortListener = listener;
+    } else {
+      this.cold()._abortListeners = new Set([this._abortListener, listener]);
+      this._abortListener = undefined;
+    }
+  }
+
+  offAbort(listener: () => void): void {
+    const listeners = this._cold?._abortListeners;
+    if (this._abortListener === listener) {
+      this._abortListener = undefined;
+    } else {
+      listeners?.delete(listener);
+    }
+    if (this.swept && this._abortListener === undefined && (listeners === undefined || listeners.size === 0)) {
+      clientSweep.remove(this);
+    }
+  }
+
+  /** Whether the client left, read for the {@link clientSweep} without a listener. */
+  clientLeft(): boolean {
+    this._flags |= SIGNAL_READ;
+    return this.req.signal.aborted;
+  }
+
+  /**
+   * The request held its listeners until its second sweep tick: one listener
+   * on the client's signal for every later one. A listener that could not be
+   * added leaves the request to the sweep for its next statement.
+   */
+  follow(): void {
+    this._flags |= SIGNAL_READ;
+    this.req.signal.addEventListener('abort', this, { once: true });
+    this._flags |= FOLLOWING;
+  }
+
+  /** The client left. */
+  handleEvent(): void {
+    this.abortListeners();
+  }
+
+  /** Calls every abort listener the request holds, once: the request ended. */
+  private abortListeners(): void {
+    clientSweep.remove(this);
+    const one = this._abortListener;
+    this._abortListener = undefined;
+    const listeners = this._cold?._abortListeners;
+    if (one !== undefined) {
+      callAbortListener(one);
+    }
+    if (listeners === undefined || listeners.size === 0) return;
+    const called = [...listeners];
+    listeners.clear();
+    for (const listener of called) {
+      callAbortListener(listener);
+    }
+  }
+
+  // The lifetime of a request served with a deadline: the signal it builds on
+  // first read, its stop, its entry in the shared deadline queue and the
+  // answer that the response or the 408 settles first.
+
+  /** Whether the deadline answered the request with a 408. */
+  timedOut(): boolean {
+    return (this._flags & TIMED_OUT) !== 0;
+  }
+
+  /**
+   * One controller aborts with the first of the two reasons: the request
+   * stopped, or its client left. Every context of the request (a derived one
+   * reads it again) shares it, so the timeout aborts them all.
+   */
+  private lifetimeSignal(): AbortSignal {
+    const cold = this.cold();
+    if (cold._controller !== undefined) return cold._controller.signal;
+    this._flags |= SIGNAL_READ;
+    const controller = new LinkedAbortController(this.req.signal);
+    cold._controller = controller;
+    if (cold._stopReason !== undefined) {
+      controller.abort(cold._stopReason);
+    } else {
+      controller.follow();
+    }
+    return controller.signal;
+  }
+
+  /** Ends the request now: its signal aborts with a `TimeoutError`, and its abort listeners are called. */
+  stopRequest(): void {
+    if ((this._flags & STOPPED) !== 0) return;
+    this._flags |= STOPPED;
+    const cold = this.cold();
+    cold._stopReason = new DOMException('Request Timeout', 'TimeoutError');
+    cold._controller?.abort(cold._stopReason);
+    this.abortListeners();
+  }
+
+  /** The deadline came first: the request stops and answers 408. */
+  expire(): void {
+    this._flags |= TIMED_OUT;
+    this.stopRequest();
+    this._resolve?.((this._served as ServedBy).timeoutAnswer(this as unknown as HttpRequestContextInternal));
+  }
+
+  /**
+   * The request answered: its deadline bounded it until its response. A
+   * stream or a background task that runs on after it is no longer held to
+   * it. A request that never built its signal does not read req.signal here:
+   * requestEnded() reads the signal, which still sees the client leave.
+   */
+  release(): void {
+    if ((this._flags & (TIMED_OUT | STOPPED)) === 0 && !this._cold?._controller?.signal.aborted) {
+      this.deadlineAt = undefined;
+    }
+  }
+
+  /**
+   * Queues the request on its deadline and gives the promise that answers it:
+   * with the response {@link settle} hands it, or with the 408 the shared
+   * deadline sweeper sends first. `arrivedAt` is when the request arrived, on
+   * the `performance.now()` clock; now by default.
+   */
+  start(arrivedAt?: number): Promise<Response> {
+    const promise = new Promise<Response>(captureResolvers);
+    this._resolve = capturedResolve;
+    this._reject = capturedReject;
+    capturedResolve = undefined;
+    capturedReject = undefined;
+    ((this._served as ServedBy).deadlines as RequestDeadlines).enqueue(this, arrivedAt);
+    return promise;
+  }
+
+  /** Answers with what `answer` makes of the chain's outcome, unless the deadline answered first. */
+  settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void {
+    try {
+      this.respond(answer(outcome));
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /**
+   * Answers with the response `finish` makes of the chain's answer for this
+   * request, unless the deadline answered first: as {@link settle} does, with
+   * no function of its own for the outcome.
+   */
+  finish(
+    finish: (context: HttpRequestContextInternal, res: HttpResponse | undefined) => Response | Promise<Response>,
+    res: HttpResponse | undefined,
+  ): void {
+    try {
+      this.respond(finish(this as unknown as HttpRequestContextInternal, res));
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /** {@link finish} for the chain's failure: answers with what `fail` makes of `error` for this request. */
+  finishFailed(
+    fail: (context: HttpRequestContextInternal, error: unknown) => Response | Promise<Response>,
+    error: unknown,
+  ): void {
+    try {
+      this.respond(fail(this as unknown as HttpRequestContextInternal, error));
+    } catch (thrown) {
+      this.fail(thrown);
+    }
+  }
+
+  private respond(response: Response | Promise<Response>): void {
+    if (response instanceof Promise) {
+      response.then(
+        (answered) => this.respond(answered),
+        (error: unknown) => this.fail(error),
+      );
+      return;
+    }
+    this._served?.deadlines?.remove(this);
+    this.release();
+    this._resolve?.(response);
+  }
+
+  private fail(error: unknown): void {
+    this._served?.deadlines?.remove(this);
+    this._reject?.(error);
   }
 }
 
@@ -617,8 +1051,76 @@ Object.defineProperty(HttpContext.prototype, SCOPE_CONTAINER_KEY, {
   },
 });
 
-export function buildHttpContext<C extends HttpRequestContext>(context: BuildContextArgs): C {
-  return new HttpContext(context) as unknown as C;
+/** Calls one abort listener of a request; what it throws is logged, and the others are still called. */
+function callAbortListener(listener: () => void): void {
+  try {
+    listener();
+  } catch (error) {
+    useLogger().error('Request abort listener failed', error);
+  }
+}
+
+/**
+ * The context of a request a server serves, its one framework object: its
+ * abort hooks, and, when `served` has deadlines, its lifetime.
+ */
+export type ServedContext = HttpRequestContextInternal & ServedLifetime;
+
+/** The lifetime of a served request, as {@link HttpContext} implements it. */
+export interface ServedLifetime {
+  /** Whether the deadline answered the request with a 408. */
+  timedOut(): boolean;
+  /** The request answered: its deadline no longer bounds what runs on after it. */
+  release(): void;
+  /** Queues the request on its deadline; the promise answers with the response or the 408. */
+  start(arrivedAt?: number): Promise<Response>;
+  /** Answers with what `answer` makes of `outcome`, unless the deadline answered first. */
+  settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void;
+  /** Answers with what `finish` makes of `res` for this request, unless the deadline answered first. */
+  finish(
+    finish: (context: HttpRequestContextInternal, res: HttpResponse | undefined) => Response | Promise<Response>,
+    res: HttpResponse | undefined,
+  ): void;
+  /** {@link finish} for a failure. */
+  finishFailed(
+    fail: (context: HttpRequestContextInternal, error: unknown) => Response | Promise<Response>,
+    error: unknown,
+  ): void;
+}
+
+/**
+ * The context of a request a server serves, built from what its caller
+ * already read: the URL (a rewrite's, or the request's own), the method,
+ * the body limit, and what the server run shares with its other requests.
+ */
+export function serveContext(
+  req: Request,
+  method: HttpMethod | undefined,
+  url: string | undefined,
+  server: Server | undefined,
+  maxBodySizeBytes: number | undefined,
+  served: ServedBy,
+): ServedContext {
+  return new HttpContext(req, method, url, server, maxBodySizeBytes, served) as unknown as ServedContext;
+}
+
+/** Whether the deadline answered the request `ctx` serves with a 408. */
+export function requestTimedOut(ctx: HttpRequestContext): boolean {
+  return ctx instanceof HttpContext && ctx.timedOut();
+}
+
+export function buildHttpContext<C extends HttpRequestContext>(args: BuildContextArgs): C {
+  const ctx = new HttpContext(args.req, args.method, args.url, args.server, args.maxBodySizeBytes, undefined);
+  // Without a signal, the first read of `signal` takes the lifetime's or the request's.
+  if (args.signal !== undefined || args.lifetime !== undefined) {
+    const cold = new ColdState();
+    if (typeof args.signal === 'function') cold._signalSource = args.signal;
+    else cold._signal = args.signal;
+    cold._lifetime = args.lifetime;
+    (ctx as unknown as { _cold: ColdState })._cold = cold;
+  }
+  ctx[REQUEST_ABORT_HOOKS] = args.abortHooks ?? args.lifetime;
+  return ctx as unknown as C;
 }
 
 /** Whether the request is secured, as `ctx.secured()` answers; see {@link HttpContext.securedOf}. */
@@ -655,11 +1157,13 @@ function ownerOf(ctx: HttpContext): HttpContext {
 /**
  * A copy of a request context, for a context that outlives the request (a
  * stream). A spread copies own fields only: this adds the URL, the request accessors,
- * the headers, the log context, `defer` and the Authorization header. It does not carry `throw`,
+ * the headers, the log context, `defer`, the Authorization header, the drain
+ * signal and the error and callback fields the request keeps with its cold ones. It does not carry `throw`,
  * `signal`, `__endRequest` or the request's DI scope; a stream sets its own
  * signal.
  */
 export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext {
+  const internal = ctx as HttpRequestContextInternal;
   return {
     ...ctx,
     url: ctx.url,
@@ -674,6 +1178,13 @@ export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext 
     logContext: ctx.logContext,
     defer: ctx.defer,
     __authorizationHeader: (ctx as HttpRequestContext & { __authorizationHeader?: string }).__authorizationHeader,
+    // The fields the request keeps with its cold ones, which a spread does not copy.
+    __drain: internal.__drain,
+    __requestError: internal.__requestError,
+    __requestErrorLogged: internal.__requestErrorLogged,
+    __callbacks: internal.__callbacks,
+    __httpExceptionBody: internal.__httpExceptionBody,
+    __bodyRefusal: internal.__bodyRefusal,
   } as HttpRequestContext;
 }
 

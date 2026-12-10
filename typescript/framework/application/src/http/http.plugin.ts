@@ -9,24 +9,18 @@ import { Application, type GenerateResult, type Module, type Plugin } from '../a
 import { PutnamiConfig } from '../application/putnami.config';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
-import {
-  type CompiledAnswer,
-  CompiledRequest,
-  compiledForms,
-  type RouteContinuation,
-  type RouteDispatcher,
-} from './compiled-route';
+import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteContinuation } from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
 import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import {
-  attachRequestScope,
-  buildHttpContext,
   NO_PARAMS,
   endRequestScope,
-  type RequestLifetime,
   DEFAULT_MAX_BODY_SIZE_BYTES,
+  requestTimedOut,
+  ServedBy,
+  serveContext,
 } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server as HttpServer } from './http-context.type';
 import { HttpDispatcher, isRequestStop, requestEnded } from './http-dispatcher';
@@ -47,8 +41,7 @@ import {
 } from './problem-details';
 import { retainRawHttpStreamScope } from './raw-http-stream';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
-import { FollowedClient } from './client-sweep';
-import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from './request-deadlines';
+import { RequestDeadlines } from './request-deadlines';
 import { boundRequestBody } from './request-body-bound';
 import { type NativeEndpoint, nativeEndpoints, paramsAgree, patternsMayOverlap } from './native-endpoints';
 import { RouteController } from './route.controller';
@@ -96,45 +89,58 @@ interface CompiledRoute {
   readonly handler: RouteHandler<HttpRequestContext>;
   /** The forms of the middlewares acting on the route, the first outermost. */
   readonly forms: readonly MiddlewareForm<unknown>[];
+  /** Runs the handler of the {@link takeContext pending} request straight to its Response: the route has no form. */
+  readonly runFinished: () => FinishedAnswer;
+  /** Runs the forms and the handler of the {@link takeRequest pending} compiled request. */
+  readonly runForms: () => CompiledAnswer;
 }
 
 /** The response a settled request answers with, as it is. */
 const sameResponse = (response: Response | Promise<Response>): Response | Promise<Response> => response;
 
-/**
- * Runs a compiled request with its dispatcher and handler: `serveCompiled`
- * passes them to `runInContext` as its arguments, so serving a request builds
- * no function to run it.
- */
-function runCompiledRequest(
-  request: CompiledRequest<ServedRequest | undefined>,
-  dispatcher: RouteDispatcher,
-  handler: RouteHandler<HttpRequestContext>,
-): CompiledAnswer {
-  return request.run(dispatcher, handler);
-}
-
 /** The Response of a compiled route, or its promise: what the server's finishing continuation makes. */
 type FinishedAnswer = Response | Promise<Response>;
 
-/**
- * Runs the handler of a compiled route with no middleware form straight to
- * its Response, through `finishing`: `serveCompiled` passes these to
- * `runInContext` as its arguments, so running it builds no function.
+/*
+ * What the action `runInContext` calls next runs on: set just before the
+ * call, and taken at once by the action, so running a request in its
+ * context passes no argument and builds no function. `runInContext` calls
+ * its action synchronously: no other request sets them in between.
  */
-function runFinishedRoute(
-  ctx: HttpRequestContextInternal,
-  dispatcher: RouteDispatcher,
-  handler: RouteHandler<HttpRequestContext>,
-  finishing: RouteContinuation<FinishedAnswer>,
-): FinishedAnswer {
-  return dispatcher.runRoute(ctx, handler, finishing);
+let pendingContext: HttpRequestContextInternal | undefined;
+let pendingRequest: CompiledRequest<undefined> | undefined;
+let pendingChain: MiddlewareChain | undefined;
+let pendingDispatch: (() => Promise<HttpResponse | undefined>) | undefined;
+let pendingAnswerError: ((error: unknown) => HttpResponse | Promise<HttpResponse>) | undefined;
+
+/** The context the next action runs on, taken. */
+function takeContext(): HttpRequestContextInternal {
+  const context = pendingContext as HttpRequestContextInternal;
+  pendingContext = undefined;
+  return context;
+}
+
+/** The compiled request the next action runs, taken. */
+function takeRequest(): CompiledRequest<undefined> {
+  const request = pendingRequest as CompiledRequest<undefined>;
+  pendingRequest = undefined;
+  return request;
+}
+
+/** Runs the middleware chain of the pending request; see {@link runRequestChain}. */
+function runPendingChain(): Promise<HttpResponse | undefined> {
+  const chain = pendingChain as MiddlewareChain;
+  const dispatch = pendingDispatch as () => Promise<HttpResponse | undefined>;
+  const answerError = pendingAnswerError as (error: unknown) => HttpResponse | Promise<HttpResponse>;
+  pendingChain = undefined;
+  pendingDispatch = undefined;
+  pendingAnswerError = undefined;
+  return runRequestChain(takeContext(), chain, dispatch, answerError);
 }
 
 /**
  * Runs a request's middleware chain, then its dispatch, and answers what
- * fails with `answerError`: `serveRequest` passes them to `runInContext` as
- * its arguments, so running the chain builds no function.
+ * fails with `answerError`.
  */
 function runRequestChain(
   context: HttpRequestContextInternal,
@@ -514,6 +520,11 @@ export class HttpPlugin implements Plugin {
     const containerContext: ContainerContext | undefined =
       app instanceof Application ? app.getActiveContext() : undefined;
 
+    // What every request of this run shares, in one slot of its context.
+    const served = new ServedBy(drain, containerContext, deadlines, (context) =>
+      refusal(context, 408, { error: 'Request Timeout', statusCode: 408 }).get(),
+    );
+
     // The full chain, and for each matched route the chain of only the
     // middlewares that act on it, composed on the route's first request.
     const routeChains = new RouteChains(this.buildMiddlewares());
@@ -529,13 +540,12 @@ export class HttpPlugin implements Plugin {
     // request context, so the logger has its traceId / logContext.
     const answerChainError = (
       context: HttpRequestContextInternal,
-      lifetime: ServedRequest | undefined,
       e: unknown,
     ): HttpResponse | Promise<HttpResponse> => {
       // A request that ended (its timeout fired or its client left)
       // answers 408. Its stopped work unwinds quietly; any other
       // error is logged as it would be during the request.
-      if (lifetime?.timedOut || requestEnded(context)) {
+      if (requestTimedOut(context) || requestEnded(context)) {
         const loggedLive = e instanceof HttpResponse || e instanceof HttpException;
         if (!loggedLive && !isRequestStop(e, context) && !context.__requestErrorLogged) {
           useLogger().error('Unhandled error', e);
@@ -563,6 +573,13 @@ export class HttpPlugin implements Plugin {
       return new HttpResponse('Internal Server Error', { status: 500 });
     };
 
+    // What a compiled request's forms hand an error to: the chain's answer.
+    const answerCompiledError = (
+      context: HttpRequestContextInternal,
+      _served: undefined,
+      e: unknown,
+    ): HttpResponse | Promise<HttpResponse> => answerChainError(context, e);
+
     // The request's scope ends with endRequestScope: at once when it deferred
     // no work, as most do; otherwise once its deferred work, started after
     // the response, ran.
@@ -578,7 +595,6 @@ export class HttpPlugin implements Plugin {
     // the request never opened one, as most do.
     const finishResponse = (
       context: HttpRequestContextInternal,
-      lifetime: ServedRequest | undefined,
       res: HttpResponse | undefined,
     ): Response | Promise<Response> => {
       let response: Response;
@@ -587,11 +603,12 @@ export class HttpPlugin implements Plugin {
           response = this.unmatchedResponse(context);
         } else {
           response = res.get();
-          if (context.__rawHttpStreamResponse && response.body && !lifetime?.timedOut) {
+          const timedOut = requestTimedOut(context);
+          if (context.__rawHttpStreamResponse && response.body && !timedOut) {
             // The stream owns the scope from here, and closes it.
             return retainRawHttpStreamScope(response, context, () => endRequestScope(context, deferredWork));
           }
-          if (lifetime?.timedOut && response.body) {
+          if (timedOut && response.body) {
             const answered = response;
             return response.body
               .cancel()
@@ -620,33 +637,25 @@ export class HttpPlugin implements Plugin {
       url?: string,
       method?: HttpMethod,
     ): Promise<Response> => {
-      // A request with a deadline has a lifetime: its signal aborts when the
-      // client disconnects (Bun's req.signal) and when the request outlives
-      // requestTimeoutMs, so its queries, client calls and render stop
-      // instead of running on after the 408. The signal is built the first
-      // time something reads it: a request that never reads it pays for no
-      // controller. A request with no deadline has hooks that follow its
-      // client alone: its queries are swept, not each listened to.
-      const lifetime = deadlines !== undefined ? new ServedRequest(req, deadlines) : undefined;
-      const context = buildHttpContext<HttpRequestContextInternal>({
+      // A request with a deadline is its own lifetime: its signal aborts when
+      // the client disconnects (Bun's req.signal) and when the request
+      // outlives requestTimeoutMs, so its queries, client calls and render
+      // stop instead of running on after the 408. The signal is built the
+      // first time something reads it: a request that never reads it pays for
+      // no controller. Its abort hooks follow its client: its queries are
+      // swept, not each listened to.
+      const context = serveContext(
         req,
-        url: this._rewrites.length > 0 ? (this.rewrittenUrl(req) ?? url) : url,
         method,
+        this._rewrites.length > 0 ? (this.rewrittenUrl(req) ?? url) : url,
         // Bun.serve returns a Server type that is structurally compatible with HttpServer
-        server: server as unknown as HttpServer,
-        lifetime,
-        abortHooks: lifetime ?? new FollowedClient(req),
+        server as unknown as HttpServer,
         maxBodySizeBytes,
-      });
-      context.__drain = drain;
-      if (lifetime !== undefined) {
-        // A request that reached its deadline before the sweeper reached it
-        // ends now (__endRequest): its signal aborts, as it would at the timeout.
-        context.deadlineAt = Date.now() + requestTimeoutMs;
-      }
+        served,
+      );
 
-      const answerError = (e: unknown) => answerChainError(context, lifetime, e);
-      const finishRequest = (res: HttpResponse | undefined) => finishResponse(context, lifetime, res);
+      const answerError = (e: unknown) => answerChainError(context, e);
+      const finishRequest = (res: HttpResponse | undefined) => finishResponse(context, res);
       const failRequest = (error: unknown) => failResponse(context, error);
 
       // No async frame of its own: the chain's promise carries the request, and
@@ -661,40 +670,40 @@ export class HttpPlugin implements Plugin {
           // Bound the body before any middleware or handler reads it.
           boundRequestBody(context, maxBodySizeBytes);
           middlewareChain = routeChains.select(context);
+          // The context holds the run's DI context: a per-request scope is
+          // created lazily, only if a handler or middleware resolves a
+          // dependency (useContainer(), resolve(), .inject()).
           dispatch = () => httpDispatcher.handle(context);
-          // Attach the DI context so a per-request scope is created lazily — only
-          // if a handler or middleware actually resolves a dependency. Requests
-          // that never touch DI pay nothing for scoping. useContainer() /
-          // resolve() / .inject() materialise the scope on first access.
-          if (containerContext) {
-            attachRequestScope(context, containerContext);
-          }
         } catch (error) {
           return Promise.reject(error);
         }
 
         let answered: Promise<HttpResponse | undefined>;
         try {
-          answered = (
-            asyncContext
-              ? runInContext(context, runRequestChain, context, middlewareChain, dispatch, answerError)
-              : runRequestChain(context, middlewareChain, dispatch, answerError)
-          ) as Promise<HttpResponse | undefined>;
+          if (asyncContext) {
+            pendingContext = context;
+            pendingChain = middlewareChain;
+            pendingDispatch = dispatch;
+            pendingAnswerError = answerError;
+            answered = runInContext(context, runPendingChain) as Promise<HttpResponse | undefined>;
+          } else {
+            answered = runRequestChain(context, middlewareChain, dispatch, answerError);
+          }
         } catch (error) {
           return Promise.reject(error);
         }
         return answered;
       };
 
-      if (lifetime === undefined) {
+      if (deadlines === undefined) {
         return executeRequest().then(finishRequest, failRequest);
       }
       // The promise the deadline also answers. The chain's answer settles it
       // directly: no promise waits on the response in between.
-      const response = lifetime.start(context);
+      const response = context.start();
       executeRequest().then(
-        (res) => lifetime.settle(finishRequest, res),
-        (error: unknown) => lifetime.settle(failRequest, error),
+        (res) => context.settle(finishRequest, res),
+        (error: unknown) => context.settle(failRequest, error),
       );
       return response;
     };
@@ -707,17 +716,17 @@ export class HttpPlugin implements Plugin {
      * past the handler's own, and the request builds no `CompiledRequest`.
      */
     const finishing: RouteContinuation<FinishedAnswer> = {
-      answered: (context, res) => finishResponse(context, undefined, res),
+      answered: finishResponse,
       failed: (context, error) => {
         let answer: HttpResponse | Promise<HttpResponse>;
         try {
-          answer = answerChainError(context, undefined, error);
+          answer = answerChainError(context, error);
         } catch (thrown) {
           return failResponse(context, thrown);
         }
-        if (!(answer instanceof Promise)) return finishResponse(context, undefined, answer);
+        if (!(answer instanceof Promise)) return finishResponse(context, answer);
         return answer.then(
-          (res) => finishResponse(context, undefined, res),
+          (res) => finishResponse(context, res),
           (thrown: unknown) => failResponse(context, thrown),
         );
       },
@@ -739,32 +748,26 @@ export class HttpPlugin implements Plugin {
       // The deadline counts from the request's arrival, as on the chain, even
       // though the request is queued on it only once its answer waits.
       const arrivedAt = deadlines !== undefined ? performance.now() : 0;
-      const lifetime = deadlines !== undefined ? new ServedRequest(req, deadlines) : undefined;
       // The context reads the request's URL the first time code asks for it.
-      const context = buildHttpContext<HttpRequestContextInternal>({
+      const context = serveContext(
         req,
-        method: route.method,
-        server: server as unknown as HttpServer,
-        lifetime,
-        abortHooks: lifetime ?? new FollowedClient(req),
+        route.method,
+        undefined,
+        server as unknown as HttpServer,
         maxBodySizeBytes,
-      });
-      context.__drain = drain;
-      if (lifetime !== undefined) context.deadlineAt = Date.now() + requestTimeoutMs;
+        served,
+      );
       context.__matchedHandlers = route.matched;
       context.route = route.route;
       context.params = params ?? NO_PARAMS;
       context.statusCode = route.statusCode;
       context.__firstPartyErrors = route.firstPartyErrors;
 
-      if (lifetime === undefined && route.forms.length === 0) {
+      if (deadlines === undefined && route.forms.length === 0) {
         try {
-          if (containerContext) attachRequestScope(context, containerContext);
-          return (
-            asyncContext
-              ? runInContext(context, runFinishedRoute, context, httpDispatcher, route.handler, finishing)
-              : runFinishedRoute(context, httpDispatcher, route.handler, finishing)
-          ) as FinishedAnswer;
+          if (!asyncContext) return httpDispatcher.runRoute(context, route.handler, finishing);
+          pendingContext = context;
+          return runInContext(context, route.runFinished) as FinishedAnswer;
         } catch (error) {
           return failResponse(context, error);
         }
@@ -774,13 +777,13 @@ export class HttpPlugin implements Plugin {
       try {
         // Bound the body before any middleware or handler reads it.
         boundRequestBody(context, maxBodySizeBytes);
-        if (containerContext) attachRequestScope(context, containerContext);
-        const request = new CompiledRequest(context, route.forms, lifetime, answerChainError);
-        answered = (
-          asyncContext
-            ? runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler)
-            : runCompiledRequest(request, httpDispatcher, route.handler)
-        ) as CompiledAnswer;
+        const request = new CompiledRequest(context, route.forms, undefined, answerCompiledError);
+        if (asyncContext) {
+          pendingRequest = request;
+          answered = runInContext(context, route.runForms) as CompiledAnswer;
+        } else {
+          answered = request.run(httpDispatcher, route.handler);
+        }
       } catch (error) {
         answered = Promise.reject(error);
       }
@@ -788,26 +791,26 @@ export class HttpPlugin implements Plugin {
       if (!(answered instanceof Promise)) {
         // Answered at once: no sweep of the deadlines could have run since
         // the request arrived.
-        const response = finishResponse(context, lifetime, answered);
-        if (lifetime === undefined) return response;
+        const response = finishResponse(context, answered);
+        if (deadlines === undefined) return response;
         if (!(response instanceof Promise)) {
-          lifetime.release(context);
+          context.release();
           return response;
         }
-        const held = lifetime.start(context, arrivedAt);
-        lifetime.settle(sameResponse, response);
+        const held = context.start(arrivedAt);
+        context.settle(sameResponse, response);
         return held;
       }
-      if (lifetime === undefined) {
+      if (deadlines === undefined) {
         return answered.then(
-          (res) => finishResponse(context, undefined, res),
+          (res) => finishResponse(context, res),
           (error: unknown) => failResponse(context, error),
         );
       }
-      const held = lifetime.start(context, arrivedAt);
+      const held = context.start(arrivedAt);
       answered.then(
-        (res) => lifetime.finish(finishResponse, res),
-        (error: unknown) => lifetime.finishFailed(failResponse, error),
+        (res) => context.finish(finishResponse, res),
+        (error: unknown) => context.finishFailed(failResponse, error),
       );
       return held;
     };
@@ -851,6 +854,8 @@ export class HttpPlugin implements Plugin {
         firstPartyErrors: match.firstPartyErrors,
         handler: match.handler,
         forms: compiled.forms,
+        runFinished: () => httpDispatcher.runRoute(takeContext(), match.handler, finishing),
+        runForms: () => takeRequest().run(httpDispatcher, match.handler),
       };
       return (req, server, params) => serveCompiled(req, server, route, params);
     };
@@ -1247,173 +1252,6 @@ function formatAllowHeader(methods: string[]): string {
   }
   allow.add('OPTIONS');
   return [...allow].join(', ');
-}
-
-/**
- * The resolving functions of the promise {@link ServedRequest.start} builds,
- * which it takes at once. One executor serves every request: building the
- * promise costs no closure, and no object as `Promise.withResolvers()` does.
- */
-let capturedResolve: ((response: Response) => void) | undefined;
-let capturedReject: ((reason: unknown) => void) | undefined;
-function captureResolvers(resolve: (response: Response) => void, reject: (reason: unknown) => void): void {
-  capturedResolve = resolve;
-  capturedReject = reject;
-}
-
-/**
- * The lifetime of one request served with a deadline, in one object: the
- * signal it builds on first read, its stop, its entry in the shared deadline
- * queue and the answer that the response or the 408 settles first.
- */
-class ServedRequest extends FollowedClient implements RequestLifetime, RequestDeadline {
-  at = 0;
-  prev: RequestDeadline | undefined = undefined;
-  next: RequestDeadline | undefined = undefined;
-  queued = false;
-  /** Whether the deadline answered the request with a 408. */
-  timedOut = false;
-  private stopReason: DOMException | undefined = undefined;
-  private controller: LinkedAbortController | undefined = undefined;
-  /** The resolving functions of the promise the request answers through, from {@link start}. */
-  private resolve: ((response: Response) => void) | undefined = undefined;
-  private reject: ((reason: unknown) => void) | undefined = undefined;
-  private context: HttpRequestContextInternal | undefined = undefined;
-
-  constructor(
-    req: Request,
-    private readonly deadlines: RequestDeadlines,
-  ) {
-    super(req);
-  }
-
-  /** Whether the request ended: it stopped, or its client left, as the sweep or a listener on its signal saw. */
-  override aborted(): boolean {
-    return this.stopReason !== undefined || (this.signalRead && this.req.signal.aborted);
-  }
-
-  /**
-   * One controller aborts with the first of the two reasons: the request
-   * stopped, or its client left. Every context of the request (a derived one
-   * reads it again) shares it, so the timeout aborts them all.
-   */
-  signal(): AbortSignal {
-    if (this.controller !== undefined) return this.controller.signal;
-    this.signalRead = true;
-    const controller = new LinkedAbortController(this.req.signal);
-    this.controller = controller;
-    if (this.stopReason !== undefined) {
-      controller.abort(this.stopReason);
-    } else {
-      controller.follow();
-    }
-    return controller.signal;
-  }
-
-  stop(): void {
-    if (this.stopReason !== undefined) return;
-    this.stopReason = new DOMException('Request Timeout', 'TimeoutError');
-    this.controller?.abort(this.stopReason);
-    this.abortListeners();
-  }
-
-  /** The deadline came first: the request stops and answers 408. */
-  expire(): void {
-    this.timedOut = true;
-    this.stop();
-    this.resolve?.(
-      this.context === undefined
-        ? createJsonErrorResponse(408, 'Request Timeout')
-        : refusal(this.context, 408, { error: 'Request Timeout', statusCode: 408 }).get(),
-    );
-  }
-
-  /**
-   * The request answered: its deadline bounded it until its response. A
-   * stream or a background task that runs on after it is no longer held to
-   * it. A request that never built its signal does not read req.signal here:
-   * requestEnded() reads the signal, which still sees the client leave.
-   */
-  release(context: HttpRequestContextInternal): void {
-    if (!this.timedOut && this.stopReason === undefined && !this.controller?.signal.aborted) {
-      context.deadlineAt = undefined;
-    }
-  }
-
-  /**
-   * Queues the request on its deadline and gives the promise that answers it:
-   * with the response {@link settle} hands it, or with the 408 the shared
-   * deadline sweeper sends first.
-   */
-  start(context: HttpRequestContextInternal, arrivedAt?: number): Promise<Response> {
-    const promise = new Promise<Response>(captureResolvers);
-    this.resolve = capturedResolve;
-    this.reject = capturedReject;
-    capturedResolve = undefined;
-    capturedReject = undefined;
-    this.context = context;
-    this.deadlines.enqueue(this, arrivedAt);
-    return promise;
-  }
-
-  /** Answers with what `answer` makes of the chain's outcome, unless the deadline answered first. */
-  settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void {
-    try {
-      this.respond(answer(outcome));
-    } catch (error) {
-      this.fail(error);
-    }
-  }
-
-  /**
-   * Answers with the response `finish` makes of the chain's answer for the
-   * context {@link start} queued, unless the deadline answered first: as
-   * {@link settle} does, with no function of its own for the outcome.
-   */
-  finish(
-    finish: (
-      context: HttpRequestContextInternal,
-      lifetime: ServedRequest,
-      res: HttpResponse | undefined,
-    ) => Response | Promise<Response>,
-    res: HttpResponse | undefined,
-  ): void {
-    try {
-      this.respond(finish(this.context as HttpRequestContextInternal, this, res));
-    } catch (error) {
-      this.fail(error);
-    }
-  }
-
-  /** {@link finish} for the chain's failure: answers with what `fail` makes of `error` for the queued context. */
-  finishFailed(
-    fail: (context: HttpRequestContextInternal, error: unknown) => Response | Promise<Response>,
-    error: unknown,
-  ): void {
-    try {
-      this.respond(fail(this.context as HttpRequestContextInternal, error));
-    } catch (thrown) {
-      this.fail(thrown);
-    }
-  }
-
-  private respond(response: Response | Promise<Response>): void {
-    if (response instanceof Promise) {
-      response.then(
-        (answered) => this.respond(answered),
-        (error: unknown) => this.fail(error),
-      );
-      return;
-    }
-    this.deadlines.remove(this);
-    if (this.context) this.release(this.context);
-    this.resolve?.(response);
-  }
-
-  private fail(error: unknown): void {
-    this.deadlines.remove(this);
-    this.reject?.(error);
-  }
 }
 
 function createJsonErrorResponse(status: number, error: string, headers?: HeadersInit): Response {

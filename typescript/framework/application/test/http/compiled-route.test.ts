@@ -575,13 +575,19 @@ describe('a route Bun matches, compiled', () => {
 describe('RequestDeadlines', () => {
   it('counts a deadline from a given start, and keeps the queue in deadline order', () => {
     const deadlines = new RequestDeadlines(100);
-    const entry = () => ({ at: 0, prev: undefined, next: undefined, queued: false, expire: () => {} });
+    const entry = () => ({
+      expiresAt: 0,
+      deadlinePrev: undefined,
+      deadlineNext: undefined,
+      deadlineQueued: false,
+      expire: () => {},
+    });
     const first = entry();
     const second = entry();
     deadlines.enqueue(first, 1000);
-    expect(first.at).toBe(1100);
+    expect(first.expiresAt).toBe(1100);
     deadlines.enqueue(second, 900);
-    expect(second.at).toBe(1100);
+    expect(second.expiresAt).toBe(1100);
     deadlines.remove(first);
     deadlines.remove(second);
   });

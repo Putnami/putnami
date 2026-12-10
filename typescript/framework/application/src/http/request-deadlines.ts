@@ -3,12 +3,12 @@ import { useLogger } from '@putnami/runtime';
 /** One request waiting on its deadline in a {@link RequestDeadlines} queue. */
 export interface RequestDeadline {
   /** When the request expires, on the `performance.now()` clock; set when it is queued. */
-  at: number;
+  expiresAt: number;
   /** Called, as a method of the entry, when the deadline passes first. */
   expire(): void;
-  prev: RequestDeadline | undefined;
-  next: RequestDeadline | undefined;
-  queued: boolean;
+  deadlinePrev: RequestDeadline | undefined;
+  deadlineNext: RequestDeadline | undefined;
+  deadlineQueued: boolean;
 }
 
 /**
@@ -23,7 +23,7 @@ export class RequestDeadlines {
   private tail: RequestDeadline | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly timeoutMs: number) {}
+  constructor(readonly timeoutMs: number) {}
 
   /**
    * Queues an entry the caller owns, such as the request itself, so queuing
@@ -35,43 +35,43 @@ export class RequestDeadlines {
   enqueue(entry: RequestDeadline, from: number = performance.now()): void {
     const at = from + this.timeoutMs;
     const tail = this.tail;
-    entry.at = tail !== undefined && tail.at > at ? tail.at : at;
-    entry.prev = tail;
-    entry.next = undefined;
-    entry.queued = true;
+    entry.expiresAt = tail !== undefined && tail.expiresAt > at ? tail.expiresAt : at;
+    entry.deadlinePrev = tail;
+    entry.deadlineNext = undefined;
+    entry.deadlineQueued = true;
     if (tail) {
-      tail.next = entry;
+      tail.deadlineNext = entry;
     } else {
       this.head = entry;
     }
     this.tail = entry;
     if (this.timer === undefined) {
-      this.arm(entry.at);
+      this.arm(entry.expiresAt);
     }
   }
 
   /** Removes a request that answered before its deadline. Removing it twice does nothing. */
   remove(entry: RequestDeadline): void {
-    if (!entry.queued) return;
-    entry.queued = false;
-    if (entry.prev) {
-      entry.prev.next = entry.next;
+    if (!entry.deadlineQueued) return;
+    entry.deadlineQueued = false;
+    if (entry.deadlinePrev) {
+      entry.deadlinePrev.deadlineNext = entry.deadlineNext;
     } else {
-      this.head = entry.next;
+      this.head = entry.deadlineNext;
     }
-    if (entry.next) {
-      entry.next.prev = entry.prev;
+    if (entry.deadlineNext) {
+      entry.deadlineNext.deadlinePrev = entry.deadlinePrev;
     } else {
-      this.tail = entry.prev;
+      this.tail = entry.deadlinePrev;
     }
-    entry.prev = undefined;
-    entry.next = undefined;
+    entry.deadlinePrev = undefined;
+    entry.deadlineNext = undefined;
   }
 
   /** The number of requests still waiting on their deadline. */
   get size(): number {
     let size = 0;
-    for (let entry = this.head; entry; entry = entry.next) size++;
+    for (let entry = this.head; entry; entry = entry.deadlineNext) size++;
     return size;
   }
 
@@ -86,7 +86,7 @@ export class RequestDeadlines {
   private readonly sweep = (): void => {
     this.timer = undefined;
     const now = performance.now();
-    while (this.head !== undefined && this.head.at <= now) {
+    while (this.head !== undefined && this.head.expiresAt <= now) {
       const entry = this.head;
       this.remove(entry);
       try {
@@ -97,7 +97,7 @@ export class RequestDeadlines {
       }
     }
     if (this.head !== undefined) {
-      this.arm(this.head.at);
+      this.arm(this.head.expiresAt);
     }
   };
 }

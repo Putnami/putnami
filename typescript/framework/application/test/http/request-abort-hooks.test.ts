@@ -3,7 +3,7 @@ import { connect } from 'node:net';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { CLIENT_SWEEP_INTERVAL_MS, clientSweep } from '../../src/http/client-sweep';
-import { REQUEST_ABORT_HOOKS, type RequestAbortHooks, type RequestLifetime } from '../../src/http/http-context.builder';
+import { REQUEST_ABORT_HOOKS, type RequestAbortHooks } from '../../src/http/http-context.builder';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 
 /**
@@ -437,7 +437,8 @@ describe('the abort hooks of a request', () => {
       looked = done;
     });
     script = (hooks) => {
-      (hooks as unknown as RequestLifetime).signal();
+      // The hooks are the request's context: reading its signal builds it.
+      expect((hooks as unknown as { signal: AbortSignal }).signal).toBeInstanceOf(AbortSignal);
     };
     hold = async () => {
       await sleep(50);

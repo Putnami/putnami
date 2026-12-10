@@ -5,7 +5,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Queues an entry that calls `expire` at its deadline. */
 function add(deadlines: RequestDeadlines, expire: () => void): RequestDeadline {
-  const entry: RequestDeadline = { at: 0, expire, prev: undefined, next: undefined, queued: false };
+  const entry: RequestDeadline = {
+    expiresAt: 0,
+    expire,
+    deadlinePrev: undefined,
+    deadlineNext: undefined,
+    deadlineQueued: false,
+  };
   deadlines.enqueue(entry);
   return entry;
 }
@@ -83,10 +89,10 @@ describe('RequestDeadlines.enqueue', () => {
     const deadlines = new RequestDeadlines(20);
     const expired: string[] = [];
     const entry = {
-      at: 0,
-      prev: undefined,
-      next: undefined,
-      queued: false,
+      expiresAt: 0,
+      deadlinePrev: undefined,
+      deadlineNext: undefined,
+      deadlineQueued: false,
       name: 'owned',
       expire(this: { name: string }) {
         expired.push(this.name);
