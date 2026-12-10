@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { specTest } from '@putnami/runtime/spectest';
 import { connect } from 'node:net';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
-import { CLIENT_SWEEP_INTERVAL_MS, clientSweep } from '../../src/http/client-sweep';
+import { CLIENT_SWEEP_INTERVAL_MS, clientSweep, SWEEP_PREV, SWEPT } from '../../src/http/client-sweep';
 import { type RequestAbortHooks, type RequestLifetime, requestAbortHooks } from '../../src/http/http-context.builder';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
+import { DEADLINE_AT, DEADLINE_PREV, DEADLINE_QUEUED } from '../../src/http/request-deadlines';
 
 /**
  * The abort hooks of a request, as a query of the database uses them; a
@@ -14,7 +16,10 @@ import { type HttpPlugin, http } from '../../src/http/http.plugin';
  * every listener the request still holds, once, in the order they came.
  * The client leaving reaches them through the shared client sweep while the
  * request held them for less than one sweep interval, and through one
- * listener on `req.signal` afterwards.
+ * listener on `req.signal` afterwards. The sweep follows the requests of a
+ * server some plugin declared it follows (`followsRequests`), as the SQL
+ * layer does; a server with neither a deadline nor such a plugin builds no
+ * follower, and a listener added anyway listens to `req.signal` at once.
  */
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -28,24 +33,33 @@ describe('the abort hooks of a request', () => {
   let script: Script;
   let calls: string[];
   let held: RequestAbortHooks | undefined;
+  /** The context of the request the handler last served. */
+  let heldContext: object | undefined;
   /** What the handler awaits once its script ran, before it answers. */
   let hold: () => Promise<unknown>;
   /** Ends a handler that awaits {@link handlerReleased}. */
   let releaseHandler: () => void;
   let handlerReleased: Promise<void>;
 
-  /** Serves `/hooks` with a request deadline of `timeoutMs`; the handler runs the test's script. */
-  async function serve(timeoutMs: number): Promise<void> {
+  /**
+   * Serves `/hooks` with a request deadline of `timeoutMs`; the handler runs
+   * the test's script. `followed`: a plugin declares that it follows the
+   * requests, as `sql()` does.
+   */
+  async function serve(timeoutMs: number, followed = true): Promise<void> {
     plugin = http({ port: 0, requestTimeoutMs: timeoutMs });
     plugin.get('/hooks', async (ctx) => {
       const hooks = requestAbortHooks(ctx);
       if (hooks === undefined) throw new Error('no hooks');
       held = hooks;
+      heldContext = ctx;
       script(hooks, calls, ctx.req);
       await hold();
       return { done: true };
     });
     app = application().use(plugin);
+    const follower = { name: 'follower', followsRequests: () => true };
+    if (followed) app.use(follower);
     await app.start();
     baseUrl = `http://localhost:${plugin.getServer()?.port}`;
   }
@@ -447,5 +461,130 @@ describe('the abort hooks of a request', () => {
     sendAndLeave('/hooks');
     await Promise.race([looking, sleep(1000)]);
     expect(seen).toEqual([true]);
+  });
+  specTest(
+    'builds no client follower for a request of a server nothing follows, and listens to its client once a listener comes',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'switched-off-feature-costs-nothing',
+      check: 'a-request-nothing-follows-carries-no-client-follower',
+    },
+    async () => {
+      await app.stop();
+      await serve(0, false);
+      let count: { added: number } = { added: 0 };
+      let own: PropertyKey[] = [];
+      let addedAtOnAbort = -1;
+      let left: () => void = () => {};
+      const leaving = new Promise<void>((done) => {
+        left = done;
+      });
+      script = (hooks, _calls, req) => {
+        count = countSignalListeners(req);
+        own = Reflect.ownKeys(heldContext as object);
+        hooks.onAbort(() => {
+          calls.push(hooks.aborted() ? 'left' : 'not left');
+          left();
+        });
+        addedAtOnAbort = count.added;
+      };
+      sendAndLeave('/hooks');
+      await Promise.race([leaving, sleep(1000)]);
+      // No field of the client sweep on the context, and no deadline state.
+      expect(own).not.toContain(SWEPT);
+      expect(own).not.toContain(SWEEP_PREV);
+      expect(own).not.toContain(DEADLINE_AT);
+      expect(own).not.toContain(DEADLINE_QUEUED);
+      // The listener listens to the client's signal at once, never through the sweep.
+      expect(addedAtOnAbort).toBe(1);
+      expect(clientSweep.size).toBe(0);
+      expect(calls).toEqual(['left']);
+    },
+  );
+
+  specTest(
+    'builds no deadline state for a request of a server without a request deadline',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'switched-off-feature-costs-nothing',
+      check: 'a-request-without-deadline-carries-no-deadline-state',
+    },
+    async () => {
+      await app.stop();
+      await serve(0);
+      let own: PropertyKey[] = [];
+      script = () => {
+        own = Reflect.ownKeys(heldContext as object);
+      };
+      hold = async () => {};
+      expect((await fetch(`${baseUrl}/hooks`)).status).toBe(200);
+      // The client sweep's entry, which a plugin that follows the requests needs.
+      expect(own).toContain(SWEPT);
+      // No deadline: no entry in the deadline queue and no answer it settles.
+      expect(own).not.toContain(DEADLINE_AT);
+      expect(own).not.toContain(DEADLINE_PREV);
+      expect(own).not.toContain(DEADLINE_QUEUED);
+      expect((heldContext as { deadlineAt?: number }).deadlineAt).toBeUndefined();
+    },
+  );
+
+  it('builds the deadline state for a request of a server with a request deadline', async () => {
+    let own: PropertyKey[] = [];
+    script = () => {
+      own = Reflect.ownKeys(heldContext as object);
+    };
+    hold = async () => {};
+    expect((await fetch(`${baseUrl}/hooks`)).status).toBe(200);
+    expect(own).toContain(SWEPT);
+    expect(own).toContain(DEADLINE_AT);
+    expect(own).toContain(DEADLINE_QUEUED);
+  });
+
+  it('calls a listener added once the client left, on a request nothing follows', async () => {
+    await app.stop();
+    await serve(0, false);
+    const seen: string[] = [];
+    let called: () => void = () => {};
+    const calling = new Promise<void>((done) => {
+      called = done;
+    });
+    hold = async () => {
+      // The client is gone by now, and nothing listened to it yet.
+      for (let turn = 0; turn < 100 && !(heldContext as { req: Request }).req.signal.aborted; turn++) {
+        await sleep(5);
+      }
+      // The client left before the listener came: it is called in a microtask, not at once.
+      expect((heldContext as { req: Request }).req.signal.aborted).toBe(true);
+      (held as RequestAbortHooks).onAbort(() => {
+        seen.push('late');
+        called();
+      });
+      seen.push('added');
+      await Promise.race([calling, sleep(1000)]);
+    };
+    sendAndLeave('/hooks');
+    await Promise.race([calling, sleep(1000)]);
+    expect(seen).toEqual(['added', 'late']);
+  });
+
+  it('removes a listener of a request nothing follows, which then is not called', async () => {
+    await app.stop();
+    await serve(0, false);
+    let left: () => void = () => {};
+    const leaving = new Promise<void>((done) => {
+      left = done;
+    });
+    script = (hooks) => {
+      const gone = listener('gone', () => calls);
+      hooks.onAbort(gone);
+      hooks.offAbort(gone);
+      hooks.onAbort(() => {
+        calls.push('kept');
+        left();
+      });
+    };
+    sendAndLeave('/hooks');
+    await Promise.race([leaving, sleep(1000)]);
+    expect(calls).toEqual(['kept']);
   });
 });

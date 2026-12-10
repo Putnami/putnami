@@ -162,6 +162,23 @@ export interface Plugin {
 }
 ```
 
+### Plugins that follow requests
+
+The HTTP server builds each request context with the entry of the shared
+client sweep only when a request can end before its handler does and
+something listens for that end: a deadline bounds requests
+(`requestTimeoutMs`, on by default), or a plugin follows requests. `sql()`
+of `@putnami/database` follows them, unless `requestAbort: false`: a query
+holds an abort listener while it runs, and stops when its request ends.
+
+- Following requests is reserved to the `@putnami/*` packages: the
+  `RequestFollower` interface that declares it is internal and may change.
+- The server reads it once, when it starts, from every plugin of the
+  application, nested modules included.
+- When no plugin follows requests and no deadline is set, the context
+  carries no such entry. A listener added anyway still works: it listens to
+  the client's signal itself.
+
 ## Creating a Custom Plugin
 
 ### Basic Plugin

@@ -108,6 +108,7 @@
     "typescript/http-services#static-assets",
     "typescript/http-services#static-scan-root",
     "typescript/http-services#stream-upgrade-admission",
+    "typescript/http-services#switched-off-feature-costs-nothing",
     "typescript/http-services#wildcard-accept",
     "typescript/scheduled-jobs#cron-expression",
     "typescript/scheduled-jobs#invalid-declaration",

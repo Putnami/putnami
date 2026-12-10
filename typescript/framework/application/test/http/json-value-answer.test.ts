@@ -251,6 +251,17 @@ describe('a compiled route that answers a JSON value', () => {
     expect(await res.result.json()).toEqual({ ok: true });
   });
 
+  it('answers natively on a server a plugin follows requests on, with no deadline', async () => {
+    const plugin = http(BARE);
+    plugin.get('/followed', () => ({ ok: true }));
+    const served = await startCapturing(plugin, { name: 'follower', followsRequests: () => true } as never);
+    stop = () => served.app.stop();
+    const res = await countBuilt(() => served.call('GET', '/followed', '/followed'));
+    expect(res.built).toBe(0);
+    expect(res.result.status).toBe(200);
+    expect(await res.result.json()).toEqual({ ok: true });
+  });
+
   it('answers natively through a form that only enters', async () => {
     const plugin = http(BARE);
     let entered = 0;

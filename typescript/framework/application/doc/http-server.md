@@ -365,6 +365,32 @@ when nothing you use reads the async context.
 http({ asyncContext: false });
 ```
 
+### What a switched-off option costs
+
+An option switched off takes its work off the request path: the server
+decides once, when it starts, what each request carries. The last column
+says what still runs or stays.
+
+| Switched off | Off the request path | Still on it |
+|---|---|---|
+| `secure: false`, or `securityHeaders: false` and `originGuard: false` | their middlewares: a route Bun matches runs no form for them | nothing |
+| `httpMethods: false` | the HEAD, OPTIONS, TRACE and 405 middleware | nothing |
+| `requestTimeoutMs: 0` | the deadline queue entry, the answer it settles, and their fields on the context | `ctx.deadlineAt`, `undefined`, and one flag read per response |
+| `maxBodySizeBytes: 0` | the `Content-Length` read and the body bound | a few comparisons on a write request |
+| `contentNegotiation: false` | the `Accept` read | nothing |
+| `asyncContext: false` | the `AsyncLocalStorage` entry | nothing |
+| no `logger()` | the request log middleware | two context fields of the deferred log context |
+| `sql({ requestAbort: false })` | the context read of each query; with `requestTimeoutMs: 0` (`http()` bounds requests by default) and no other plugin that follows the requests, the client sweep entry and its fields on the context | nothing |
+| no request-scoped provider resolved | the request's DI scope, built on the first resolve only | nothing |
+
+A plugin of the `@putnami/*` packages that holds abort listeners on the
+requests follows them, as `sql()` does (see the plugins guide): the server
+then builds each request context with the shared client
+sweep's entry. A request deadline needs that entry too, so a request carries
+neither the sweep entry nor the deadline state only when no deadline bounds it
+and nothing follows it. A listener added on such a request listens to the
+client's signal itself.
+
 ## Response Handling
 
 ### Automatic Response Wrapping

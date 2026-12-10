@@ -28,6 +28,7 @@ import {
   finishServed,
   releaseServed,
   requestTimedOut,
+  followsRequests,
   ServedBy,
   settleServed,
   startServed,
@@ -533,9 +534,21 @@ export class HttpPlugin implements Plugin {
     const containerContext: ContainerContext | undefined =
       app instanceof Application ? app.getActiveContext() : undefined;
 
+    // Whether a plugin follows the end of the requests (the SQL layer, for
+    // its queries): only then does a request context carry the client sweep's
+    // entry. A plugin declares it; the server allocates nothing for it in case.
+    const followed = app
+      .getRoot()
+      .collectPlugins()
+      .some(({ plugin }) => followsRequests(plugin));
+
     // What every request of this run shares, in one slot of its context.
-    const served = new ServedBy(drain, containerContext, deadlines, (context) =>
-      refusal(context, 408, { error: 'Request Timeout', statusCode: 408 }).get(),
+    const served = new ServedBy(
+      drain,
+      containerContext,
+      deadlines,
+      (context) => refusal(context, 408, { error: 'Request Timeout', statusCode: 408 }).get(),
+      followed,
     );
 
     // The full chain, and for each matched route the chain of only the
@@ -700,8 +713,9 @@ export class HttpPlugin implements Plugin {
       // outlives requestTimeoutMs, so its queries, client calls and render
       // stop instead of running on after the 408. The signal is built the
       // first time something reads it: a request that never reads it pays for
-      // no controller. Its abort hooks follow its client: its queries are
-      // swept, not each listened to.
+      // no controller. Its abort hooks follow its client: on a server some
+      // plugin follows the requests of, its queries are swept, not each
+      // listened to.
       const context = serveContext(
         req,
         method,

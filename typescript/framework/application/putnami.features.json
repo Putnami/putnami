@@ -1339,6 +1339,20 @@
           }
         },
         {
+          "id": "switched-off-feature-costs-nothing",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-switched-off-protection-leaves-no-form-on-the-route",
+              "a-request-without-deadline-carries-no-deadline-state",
+              "a-request-nothing-follows-carries-no-client-follower",
+              "a-request-without-async-context-enters-none"
+            ]
+          }
+        },
+        {
           "id": "deferred-work",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

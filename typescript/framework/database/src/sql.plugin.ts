@@ -7,6 +7,7 @@ import type {
   InfraContributor,
   Module,
   Plugin,
+  RequestFollower,
   SourceScopedDesignContributor,
 } from '@putnami/application';
 import {
@@ -128,7 +129,8 @@ export function sql(
   HealthChecker &
   DesignContributor &
   SourceScopedDesignContributor &
-  InfraContributor & { readonly primaryDatasource: PrimaryDatasource | undefined } {
+  InfraContributor &
+  RequestFollower & { readonly primaryDatasource: PrimaryDatasource | undefined } {
   // Resolve the declared primary datasource once. Used by the health probe
   // (which datasource to ping), warmup (the process-global the data path reads),
   // and generate (the infra fallback for tables that set no `db`).
@@ -149,6 +151,13 @@ export function sql(
      * schema this workload's connections search.
      */
     primaryDatasource: primary,
+
+    /**
+     * The SQL layer follows the end of each request (`requestAbort`): a query
+     * holds an abort listener while it runs. The HTTP server reads it at start;
+     * with `requestAbort: false`, its request contexts carry no client follower.
+     */
+    followsRequests: () => config.requestAbort !== false,
 
     /** Project native datasource declarations through the bounded infra seam. */
     designInfraRequirements() {

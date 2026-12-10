@@ -16,6 +16,7 @@ export { servedByFetch } from './native-endpoints';
 // Export the public context surface only — HttpRequestContextInternal stays
 // internal to the framework and is intentionally not re-exported.
 export type { HttpRequestContext, Server } from './http-context.type';
+export type { RequestFollower } from './http-context.builder';
 export * from './http-dispatcher';
 export * from './http-method.type';
 export * from './http-middleware.type';

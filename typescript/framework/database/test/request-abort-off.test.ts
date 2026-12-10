@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { registerModuleLoader } from '@putnami/application';
+import { application, type Application, http, registerModuleLoader } from '@putnami/application';
 import { runInContext } from '@putnami/runtime';
 import { abortableQuery, QueryAbortError, setRequestAbort, throwIfAborted } from '../src/abort';
 import { setPrimaryDatasource } from '../src/primary-datasource';
 import type { SqlClient, SqlQuery } from '../src/sql-client';
 import { sql } from '../src/sql.plugin';
 import { __setTransactionConnectionFactory, useTxConnection } from '../src/transaction';
+// The test configuration names the database session store: its registration
+// runs on import, as the package's entry does.
+import '../src/session/database.store';
 
 /**
  * A request that ended, as an HTTP request context shows it: its signal
@@ -39,6 +42,12 @@ afterEach(() => {
 });
 
 describe('sql({ requestAbort: false })', () => {
+  it('declares that it follows no request, so the HTTP server builds no client follower', () => {
+    expect(sql({ requestAbort: false }).followsRequests()).toBe(false);
+    expect(sql().followsRequests()).toBe(true);
+    expect(sql({ requestAbort: true }).followsRequests()).toBe(true);
+  });
+
   it('reads no request signal before or around a query, and refuses none after the request ended', async () => {
     const client = (() => undefined) as unknown as SqlClient;
     __setTransactionConnectionFactory(() => Promise.resolve(client));
@@ -83,5 +92,39 @@ describe('sql({ requestAbort: false })', () => {
     } finally {
       setPrimaryDatasource(undefined);
     }
+  });
+});
+
+describe('the request context of a server with sql()', () => {
+  let app: Application | undefined;
+
+  afterEach(async () => {
+    await app?.stop();
+    app = undefined;
+  });
+
+  /** The own keys of the context of one request a server with no request deadline and `sql(config)` serves. */
+  async function contextKeys(config: Parameters<typeof sql>[0]): Promise<PropertyKey[]> {
+    let keys: PropertyKey[] = [];
+    const plugin = http({ port: 0, requestTimeoutMs: 0 });
+    plugin.get('/keys', (ctx) => {
+      keys = Reflect.ownKeys(ctx);
+      return { ok: true };
+    });
+    app = application().use(plugin).use(sql(config));
+    await app.start();
+    const response = await fetch(`http://localhost:${plugin.getServer()?.port}/keys`);
+    expect(response.status).toBe(200);
+    return keys;
+  }
+
+  const swept = (keys: PropertyKey[]) => keys.some((key) => typeof key === 'symbol' && key.description === 'swept');
+
+  it('builds no client sweep entry when sql({ requestAbort: false }) follows no request', async () => {
+    expect(swept(await contextKeys({ requestAbort: false }))).toBe(false);
+  });
+
+  it('builds the client sweep entry when sql() follows the requests', async () => {
+    expect(swept(await contextKeys({}))).toBe(true);
   });
 });

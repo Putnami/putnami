@@ -16,15 +16,15 @@
     },
     {
       "id": "wildcard-accept",
-      "text": "A route accepting */* matches any Accept, but only after every other matching route."
+      "text": "A route accepting */* matches any Accept, after every other matching route."
     },
     {
       "id": "malformed-json-body",
-      "text": "A JSON body that does not parse answers 400 when read, never 500."
+      "text": "An unparsable JSON body answers 400 when read, never 500."
     },
     {
       "id": "method-fallbacks",
-      "text": "HEAD answers GET without body, OPTIONS 204 with Allow, an unrouted method 405, an unknown path 404, TRACE 404 unless enabled."
+      "text": "HEAD answers GET bodiless, OPTIONS 204 with Allow, unrouted methods 405, unknown paths 404, TRACE 404 unless enabled."
     },
     {
       "id": "request-bounds",
@@ -32,11 +32,15 @@
     },
     {
       "id": "request-timeout-cancels-work",
-      "text": "At the request deadline the context signal aborts, stopping the request's queries, calls and render, without logging an error."
+      "text": "At the deadline the context signal aborts, stopping the request's queries, calls and render, logging no error."
+    },
+    {
+      "id": "switched-off-feature-costs-nothing",
+      "text": "Switched off, protections run no form, deadlines queue nothing, async context enters none; an unfollowed request without deadline is never swept."
     },
     {
       "id": "deferred-work",
-      "text": "ctx.defer(fn) runs after the response in the request's context, never changes the response, and is awaited by a graceful stop."
+      "text": "ctx.defer(fn) runs after the response, in the request's context, without changing the response; a graceful stop awaits it."
     },
     {
       "id": "error-answers",
@@ -60,7 +64,7 @@
     },
     {
       "id": "cross-origin",
-      "text": "CORS answers preflights with 204 and echoes only an allowed origin with Vary: Origin; credentials with a wildcard fail at build."
+      "text": "CORS answers preflights with 204 and echoes only allowed origins with Vary: Origin; credentials with a wildcard fail at build."
     },
     {
       "id": "rate-limit",
@@ -80,11 +84,11 @@
     },
     {
       "id": "readiness-marker",
-      "text": "The listening record carries the readiness marker with the port actually bound."
+      "text": "The listening record carries the readiness marker with the bound port."
     },
     {
       "id": "static-assets",
-      "text": "A static file answers GET and HEAD under its prefix with its MIME type, Cache-Control and an ETag; a matching If-None-Match answers 304."
+      "text": "Static files answer GET and HEAD under their prefix with their MIME type, Cache-Control and ETag; a matching If-None-Match answers 304."
     },
     {
       "id": "precompressed-files",
@@ -92,7 +96,7 @@
     },
     {
       "id": "static-scan-root",
-      "text": "Generate stages static folders only from public or package paths; a scan root elsewhere fails, naming where to move it."
+      "text": "Generate stages static folders only from public or package paths; another scan root fails, naming where to move it."
     },
     {
       "id": "route-fragments",
@@ -104,7 +108,7 @@
     },
     {
       "id": "request-rewrite",
-      "text": "A request rewrite runs before matching, the first served path winning, and the handler sees the rewritten URL."
+      "text": "A rewrite runs before matching, the first served path winning; the handler sees the rewritten URL."
     },
     {
       "id": "request-scoped-providers-carry-per-request-data",

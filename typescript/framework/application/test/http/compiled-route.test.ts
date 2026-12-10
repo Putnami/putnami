@@ -12,6 +12,7 @@ import {
 } from '@putnami/runtime';
 import { resolve } from '@putnami/runtime/inject';
 import { MemorySink } from '@putnami/runtime/testing';
+import { specTest } from '@putnami/runtime/spectest';
 import { api } from '../../src/api';
 import { endpoint } from '../../src/api/route/endpoint';
 import { application } from '../../src/application';
@@ -492,6 +493,61 @@ describe('a route Bun matches, compiled', () => {
     expect(chained[0]?.reason).toContain('(stamp) has no synchronous form');
   });
 
+  /** The CompiledRequest runs of a GET and a POST each served once, and their answers. */
+  const formsRun = async (options: Parameters<typeof http>[0]) => {
+    const plugin = http({ port: 0, requestTimeoutMs: 0, contentNegotiation: false, ...options });
+    plugin.get('/read', () => ({ read: true }));
+    plugin.post('/write', () => ({ written: true }));
+    const served = await startCapturing(() => application().use(plugin), plugin);
+    stop = () => served.app.stop();
+    const run = CompiledRequest.prototype.run;
+    let runs = 0;
+    CompiledRequest.prototype.run = function (this: CompiledRequest<unknown>, ...args: Parameters<typeof run>) {
+      runs++;
+      return run.apply(this, args);
+    };
+    let read: Response;
+    let write: Response;
+    try {
+      read = await served.call('GET', '/read', `${served.base}/read`);
+      write = await served.call('POST', '/write', `${served.base}/write`, undefined, {
+        body: '{}',
+        headers: { 'content-type': 'application/json' },
+      });
+    } finally {
+      CompiledRequest.prototype.run = run;
+    }
+    await served.app.stop();
+    stop = undefined;
+    return { runs, read, write };
+  };
+
+  specTest(
+    'runs no middleware form on a route whose protections are switched off',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'switched-off-feature-costs-nothing',
+      check: 'a-switched-off-protection-leaves-no-form-on-the-route',
+    },
+    async () => {
+      // The secure defaults: the security headers and the origin guard act on the routes.
+      const secured = await formsRun({});
+      expect(secured.runs).toBe(2);
+      expect(secured.read.headers.get('x-content-type-options')).toBe('nosniff');
+      // Each one switched off, through `secure: false` or one by one: no form, no header.
+      for (const off of [
+        { secure: false, httpMethods: false, maxBodySizeBytes: 0 },
+        { securityHeaders: false, originGuard: false, httpMethods: false, maxBodySizeBytes: 0 },
+      ] satisfies Parameters<typeof http>[0][]) {
+        const bare = await formsRun(off);
+        expect(bare.runs).toBe(0);
+        expect(bare.read.status).toBe(200);
+        expect(bare.write.status).toBe(200);
+        expect(bare.read.headers.get('x-content-type-options')).toBeNull();
+      }
+    },
+  );
+
   class Greeter {
     hello() {
       return 'hello';
@@ -508,58 +564,73 @@ describe('a route Bun matches, compiled', () => {
     ['a route on the middleware chain', {}, true],
   ];
 
-  it.each(servePaths)(
-    'serves %s in no async context with asyncContext: false, and .inject() still resolves',
-    async (_path, options, chained) => {
-      const seen: unknown[] = [];
-      const plugin = http({ port: 0, ...options, asyncContext: false });
-      if (chained) {
-        plugin.use(async function stamp(_ctx, next) {
-          seen.push(tryContext());
-          return next();
-        });
-      }
-      const routes = api({ autoScan: false }).register(
-        '/seen',
-        {
-          GET: endpoint()
-            .inject({ greeter: Greeter })
-            .handle((ctx) => {
-              seen.push(tryContext());
-              return { hello: ctx.deps.greeter.hello() };
-            }),
-        },
-        'GET',
-      );
-      const served = await startCapturing(
-        () =>
-          application()
-            .provide(Greeter, () => new Greeter())
-            .use(plugin)
-            .use(routes),
-        plugin,
-      );
-      stop = () => served.app.stop();
+  /** Serves a route in no async context with asyncContext: false, and .inject() still resolves. */
+  const servesInNoAsyncContext = async (options: Parameters<typeof http>[0], chained: boolean) => {
+    const seen: unknown[] = [];
+    const plugin = http({ port: 0, ...options, asyncContext: false });
+    if (chained) {
+      plugin.use(async function stamp(_ctx, next) {
+        seen.push(tryContext());
+        return next();
+      });
+    }
+    const routes = api({ autoScan: false }).register(
+      '/seen',
+      {
+        GET: endpoint()
+          .inject({ greeter: Greeter })
+          .handle((ctx) => {
+            seen.push(tryContext());
+            return { hello: ctx.deps.greeter.hello() };
+          }),
+      },
+      'GET',
+    );
+    const served = await startCapturing(
+      () =>
+        application()
+          .provide(Greeter, () => new Greeter())
+          .use(plugin)
+          .use(routes),
+      plugin,
+    );
+    stop = () => served.app.stop();
 
-      // Every async context the request enters.
-      const run = AsyncLocalStorage.prototype.run;
-      let runs = 0;
-      AsyncLocalStorage.prototype.run = function (this: AsyncLocalStorage<unknown>, ...args: unknown[]) {
-        runs++;
-        return (run as (...args: unknown[]) => unknown).apply(this, args);
-      } as typeof run;
-      let res: Response;
-      try {
-        res = await served.call('GET', '/seen', `${served.base}/seen`);
-      } finally {
-        AsyncLocalStorage.prototype.run = run;
-      }
-      expect(runs).toBe(0);
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ hello: 'hello' });
-      expect(seen).toEqual(chained ? [undefined, undefined] : [undefined]);
-    },
-  );
+    // Every async context the request enters.
+    const run = AsyncLocalStorage.prototype.run;
+    let runs = 0;
+    AsyncLocalStorage.prototype.run = function (this: AsyncLocalStorage<unknown>, ...args: unknown[]) {
+      runs++;
+      return (run as (...args: unknown[]) => unknown).apply(this, args);
+    } as typeof run;
+    let res: Response;
+    try {
+      res = await served.call('GET', '/seen', `${served.base}/seen`);
+    } finally {
+      AsyncLocalStorage.prototype.run = run;
+    }
+    expect(runs).toBe(0);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ hello: 'hello' });
+    expect(seen).toEqual(chained ? [undefined, undefined] : [undefined]);
+  };
+
+  for (const [path, options, chained] of servePaths) {
+    const name = `serves ${path} in no async context with asyncContext: false, and .inject() still resolves`;
+    if (path === servePaths[0][0]) {
+      specTest(
+        name,
+        {
+          feature: 'typescript/http-services',
+          requirement: 'switched-off-feature-costs-nothing',
+          check: 'a-request-without-async-context-enters-none',
+        },
+        () => servesInNoAsyncContext(options, chained),
+      );
+    } else {
+      it(name, () => servesInNoAsyncContext(options, chained));
+    }
+  }
 
   it('serves each request in its own async context by default', async () => {
     let seen: unknown;
