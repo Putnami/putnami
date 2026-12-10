@@ -151,12 +151,12 @@ export async function runAndEvict<T>(
  * Cached page data structure for SSR caching.
  */
 interface CachedPageData {
-  html: string;
-  status: number;
+  readonly html: string;
+  readonly status: number;
   /** The CSP nonce the render stamped on the HTML's scripts, if it had one. */
-  nonce?: string;
+  readonly nonce?: string;
   /** The marker the HTML carries where the page renders the visitor's CSRF token, if it renders one. */
-  csrfMarker?: string;
+  readonly csrfMarker?: string;
 }
 
 /** The CSP nonce the renderer published on the request context, if any. */
@@ -191,7 +191,11 @@ async function renderForCache(renderer: RouteHandler, ctx: HttpRequestContext): 
     // Convert to Response and read the stream body into a string for caching
     const html = await responseHelper.get().text();
     const csrfMarker = marker && html.includes(marker) ? marker : undefined;
-    return { html, status, nonce: publishedNonce(ctx), ...(csrfMarker ? { csrfMarker } : {}) };
+    // Frozen, and holding strings and a number only, the entry is deeply
+    // frozen: no reader can change it, so the in-memory layer keeps it as it is
+    // and serves each hit without a copy. A page read back from disk after a
+    // restart is not frozen, and is copied on each hit until its TTL elapses.
+    return Object.freeze({ html, status, nonce: publishedNonce(ctx), ...(csrfMarker ? { csrfMarker } : {}) });
   } finally {
     if (marker) setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, published);
   }
@@ -237,9 +241,11 @@ function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string
  * requests are namespaced by a fingerprint of the resolved user; anonymous
  * requests share a single entry. Pages that need different sharing can supply
  * an explicit `key`.
+ *
+ * A page rendered for a user stays in memory only, whatever its key (see
+ * `wrapPageWithCache`).
  */
-function pageIdentityKey(ctx: HttpRequestContext): string {
-  const user = ctx.user;
+function pageIdentityKey(user: HttpRequestContext['user']): string {
   return user ? computeETag(stableSerialize(user)) : 'anon';
 }
 
@@ -307,17 +313,23 @@ export function wrapPageWithCache(
 
   const keyFn = cacheOpts.key;
   return async (ctx) => {
+    const user = ctx.user;
     const baseKey = keyFn
       ? keyFn(ctx)
-      : `${route}:${serializeParams(ctx.params)}:${pageQueryKey(ctx)}:${pageIdentityKey(ctx)}`;
+      : `${route}:${serializeParams(ctx.params)}:${pageQueryKey(ctx)}:${pageIdentityKey(user)}`;
     const extra = variant?.(ctx);
     const cacheKey = extra ? `${baseKey}:${extra}` : baseKey;
 
     try {
-      const cachedData = await cache('page')
-        .ttl(ttl)
-        .for(cacheKey)
-        .fetch<CachedPageData>(() => renderForCache(renderer, ctx));
+      let builder = cache('page').ttl(ttl).for(cacheKey);
+      // A page rendered for a user holds that user's data, such as the roles
+      // and scopes of its security context, whatever its key: it stays in the
+      // memory layer of a layered storage, not on disk, for its TTL. A page
+      // rendered for no user keeps the disk layer and survives a restart.
+      if (user) {
+        builder = builder.memoryOnly();
+      }
+      const cachedData = await builder.fetch<CachedPageData>(() => renderForCache(renderer, ctx));
 
       // Return a new response with the cached HTML, under this request's nonce and CSRF token
       return new HttpResponse(htmlForRequest(ctx, cachedData), {

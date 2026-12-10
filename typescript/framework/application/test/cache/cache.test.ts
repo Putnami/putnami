@@ -790,6 +790,72 @@ describe('LayeredCacheStorage', () => {
   );
 
   specTest(
+    'removes an older copy of a memory-only key from the slower layers',
+    {
+      feature: 'typescript/cache-lifecycle',
+      requirement: 'layered-storage',
+      check: 'a-memory-only-write-removes-an-older-slower-copy',
+    },
+    async () => {
+      const memory = new InMemoryCacheStorage();
+      const disk = new InMemoryCacheStorage();
+      const layered = new LayeredCacheStorage([memory, disk]);
+
+      // A file an earlier build wrote before the key was memory-only.
+      await disk.set('page:user-a', 'old');
+      await layered.set('page:user-a', 'new', 60_000, { memoryOnly: true });
+
+      expect(await disk.get('page:user-a')).toBeUndefined();
+      expect((await memory.get('page:user-a'))?.value).toBe('new');
+    },
+  );
+
+  specTest(
+    'keeps a memory-only entry in the first layer, read and written',
+    {
+      feature: 'typescript/cache-lifecycle',
+      requirement: 'layered-storage',
+      check: 'a-memory-only-entry-stays-in-the-first-layer',
+    },
+    async () => {
+      const memory = new InMemoryCacheStorage();
+      const disk = new InMemoryCacheStorage();
+      const layered = new LayeredCacheStorage([memory, disk]);
+
+      await layered.set('private', 'one-user', 60_000, { memoryOnly: true });
+      expect((await memory.get('private'))?.value).toBe('one-user');
+      expect(await disk.get('private')).toBeUndefined();
+
+      // A memory-only read never reaches the slower layer, nor fills the first from it.
+      await disk.set('only-on-disk', 'persisted');
+      expect(await layered.get('only-on-disk', { memoryOnly: true })).toBeUndefined();
+      expect(await memory.get('only-on-disk')).toBeUndefined();
+
+      // Through the fluent API: the loader runs once, and the entry never reaches the disk.
+      setCacheStorage(layered);
+      let calls = 0;
+      const load = () => {
+        calls++;
+        return 'page';
+      };
+      expect(await cache('page').ttl(60_000).for('user-a').memoryOnly().fetch(load)).toBe('page');
+      expect(await cache('page').ttl(60_000).for('user-a').memoryOnly().fetch(load)).toBe('page');
+      expect(calls).toBe(1);
+      expect((await memory.get('page:user-a'))?.value).toBe('page');
+      expect(await disk.get('page:user-a')).toBeUndefined();
+
+      // A first layer that is itself layered keeps the entry in its own first layer.
+      const innerMemory = new InMemoryCacheStorage();
+      const innerDisk = new InMemoryCacheStorage();
+      const nested = new LayeredCacheStorage([new LayeredCacheStorage([innerMemory, innerDisk]), disk]);
+      await nested.set('nested', 'one-user', 60_000, { memoryOnly: true });
+      expect((await nested.get('nested', { memoryOnly: true }))?.value).toBe('one-user');
+      expect(await innerDisk.get('nested')).toBeUndefined();
+      expect(await disk.get('nested')).toBeUndefined();
+    },
+  );
+
+  specTest(
     'should work with fluent cache API',
     {
       feature: 'typescript/cache-lifecycle',

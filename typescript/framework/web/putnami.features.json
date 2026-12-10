@@ -32,8 +32,12 @@
             "kind": "acceptance",
             "checks": [
               "a-cached-page-carries-the-csrf-token-of-its-visitor",
+              "a-cache-hit-serves-the-frozen-page-without-a-copy",
               "a-loader-cache-key-serializes-its-params-in-a-stable-order",
               "a-loader-is-not-cached-without-a-ttl",
+              "a-per-user-page-stays-in-the-memory-layer",
+              "a-page-every-visitor-shares-is-written-to-disk",
+              "a-page-rendered-for-a-user-stays-in-memory-whatever-its-key",
               "a-page-that-renders-a-csrf-token-is-never-stored-by-a-shared-cache",
               "a-redirect-is-never-cached",
               "a-static-page-carries-no-csrf-token",

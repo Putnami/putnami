@@ -1052,6 +1052,8 @@
               "the-first-layer-answers-first",
               "a-slower-layer-hit-fills-the-faster-layers",
               "a-fill-keeps-the-remaining-ttl",
+              "a-memory-only-entry-stays-in-the-first-layer",
+              "a-memory-only-write-removes-an-older-slower-copy",
               "a-write-reaches-every-layer"
             ]
           }

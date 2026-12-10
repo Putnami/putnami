@@ -65,6 +65,23 @@ cache('config').for('app-settings')
 cache('users').for((id: string) => `user:${id}`)
 ```
 
+### `.memoryOnly()`
+
+Keeps the entries this builder writes in memory only: a layered storage reads
+and writes its first layer alone, so the entry never reaches the disk. Use it
+for a value that belongs to one user, or that is not worth keeping past a
+restart. A write also removes an older copy of the key from the slower
+layers. `@putnami/web` caches every page rendered for a signed-in user this
+way, whatever its key. A
+storage of one layer, such as `DiskCacheStorage` alone, ignores it.
+
+```typescript
+cache('profile')
+  .ttl(60000)
+  .for((userId: string) => userId)
+  .memoryOnly()
+```
+
 ### `.fetch<T>(fn: () => T | Promise<T>, ...args): Promise<T>`
 
 Executes the function and caches the result. On subsequent calls with the same key, returns the cached value.
@@ -199,6 +216,7 @@ setCacheStorage(new LayeredCacheStorage([
 
 - **Reads**: Check layers in order, populate faster layers on hit
 - **Writes**: Write to all layers (write-through)
+- **Memory-only**: A read or write with `{ memoryOnly: true }` reaches the first layer alone; the write removes the key from the slower layers
 - **Deletes**: Delete from all layers
 
 ## Custom Storage

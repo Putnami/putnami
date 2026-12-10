@@ -512,7 +512,7 @@ export default loader()
   });
 ```
 
-Cache keys are auto-generated from the route, its parameters and its query string. Use a custom key generator for more control:
+Cache keys are auto-generated from the route, its parameters and its query string. A page's default key also carries a fingerprint of the signed-in user. On the default layered storage, a page rendered for a signed-in user, whatever its key, stays in the memory layer and is not written to disk, while a page rendered for no user is also kept on disk and survives a restart; a storage of one layer, such as `DiskCacheStorage` alone, stores every page alike. Use a custom key generator for more control:
 
 ```typescript
 export default loader()

@@ -1,6 +1,6 @@
 export type { CacheBuilder, CacheKeyFn } from './cache.builder';
 export { cache, clearCache, evictCache, getCacheStorage, setCacheStorage } from './cache.builder';
-export type { CacheEntry, CacheStorage } from './cache-storage.interface';
+export type { CacheAccessOptions, CacheEntry, CacheStorage } from './cache-storage.interface';
 export {
   DiskCacheStorage,
   evictOldVersionsInDir,

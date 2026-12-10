@@ -187,6 +187,12 @@ Write: write to L1 and L2 simultaneously
 
 On cache hit in L2, L1 is automatically populated for faster subsequent reads.
 
+A builder with `.memoryOnly()` reads and writes L1 alone: its entries never
+reach the disk, and its write removes an older copy of the key from L2.
+`@putnami/web` caches every page rendered for a signed-in user this way,
+whatever its key. A storage of one layer, such as `DiskCacheStorage` alone, ignores
+the option.
+
 ### Build version isolation
 
 Cache directories include the build content hash:

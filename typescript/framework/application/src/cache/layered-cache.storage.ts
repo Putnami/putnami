@@ -1,4 +1,4 @@
-import type { CacheEntry, CacheStorage } from './cache-storage.interface';
+import type { CacheAccessOptions, CacheEntry, CacheStorage } from './cache-storage.interface';
 
 /**
  * Layered cache storage that combines multiple cache backends.
@@ -6,6 +6,8 @@ import type { CacheEntry, CacheStorage } from './cache-storage.interface';
  *
  * Layer order matters: first layer is fastest (e.g., memory), last is slowest (e.g., disk).
  * On cache hit in a slower layer, faster layers are populated automatically.
+ * A memory-only read or write reaches the first layer alone; the write also
+ * removes the key from the slower layers.
  *
  * @example
  * const cache = new LayeredCacheStorage([
@@ -20,7 +22,10 @@ export class LayeredCacheStorage implements CacheStorage {
     }
   }
 
-  async get<T>(key: string): Promise<CacheEntry<T> | undefined> {
+  async get<T>(key: string, options?: CacheAccessOptions): Promise<CacheEntry<T> | undefined> {
+    if (options?.memoryOnly) {
+      return this.layers[0].get<T>(key, options);
+    }
     // Try each layer in order (fastest first)
     for (let i = 0; i < this.layers.length; i++) {
       const entry = await this.layers[i].get<T>(key);
@@ -38,7 +43,16 @@ export class LayeredCacheStorage implements CacheStorage {
     return undefined;
   }
 
-  async set<T>(key: string, value: T, ttl?: number): Promise<void> {
+  async set<T>(key: string, value: T, ttl?: number, options?: CacheAccessOptions): Promise<void> {
+    if (options?.memoryOnly) {
+      // The slower layers may hold the key from before it was memory-only,
+      // such as a file an earlier build wrote: remove it there.
+      await Promise.all([
+        this.layers[0].set(key, value, ttl, options),
+        ...this.layers.slice(1).map((layer) => layer.delete(key)),
+      ]);
+      return;
+    }
     // Write-through: write to all layers in parallel
     await Promise.all(this.layers.map((layer) => layer.set(key, value, ttl)));
   }

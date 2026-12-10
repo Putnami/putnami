@@ -1,6 +1,16 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { cache, clearCache, CSP_NONCE_CONTEXT_KEY, CSRF_TOKEN_CONTEXT_KEY, HttpResponse } from '@putnami/application';
+import {
+  cache,
+  clearCache,
+  CSP_NONCE_CONTEXT_KEY,
+  CSRF_TOKEN_CONTEXT_KEY,
+  getCacheStorage,
+  HttpResponse,
+  InMemoryCacheStorage,
+  LayeredCacheStorage,
+  setCacheStorage,
+} from '@putnami/application';
 import {
   buildJsonResponseWithCache,
   evictPatterns,
@@ -278,6 +288,137 @@ describe('route-cache.utils', () => {
         expect(await aliceAgain?.get().text()).toBe('<h1>render-1</h1>');
       },
     );
+
+    describe('with a memory layer over a persistent one', () => {
+      const memory = new InMemoryCacheStorage();
+      const disk = new InMemoryCacheStorage();
+      let previous: ReturnType<typeof getCacheStorage>;
+
+      beforeEach(async () => {
+        previous = getCacheStorage();
+        await memory.clear();
+        await disk.clear();
+        setCacheStorage(new LayeredCacheStorage([memory, disk]));
+      });
+
+      afterEach(() => {
+        setCacheStorage(previous);
+      });
+
+      specTest(
+        'keeps a page cached for one user in memory, never on disk',
+        {
+          feature: 'typescript/web-application-delivery',
+          requirement: 'cache-isolation',
+          check: 'a-per-user-page-stays-in-the-memory-layer',
+        },
+        async () => {
+          const renderer = mock(async () => new HttpResponse('<h1>alice</h1>'));
+          const wrapped = wrapPageWithCache(renderer, '/dashboard', { ttl: 60_000 });
+          const alice = createMockContext({ user: { sub: 'alice' } });
+
+          await wrapped(alice);
+          const again = (await wrapped(alice)) as HttpResponse;
+
+          expect(renderer).toHaveBeenCalledTimes(1);
+          expect(await again.get().text()).toBe('<h1>alice</h1>');
+          expect(await memory.deletePattern('page:*')).toBe(1);
+          expect(await disk.deletePattern('page:*')).toBe(0);
+        },
+      );
+
+      specTest(
+        'keeps a page rendered for a user in memory under the page own key too',
+        {
+          feature: 'typescript/web-application-delivery',
+          requirement: 'cache-isolation',
+          check: 'a-page-rendered-for-a-user-stays-in-memory-whatever-its-key',
+        },
+        async () => {
+          const renderer = mock(async () => new HttpResponse('<h1>news</h1>'));
+          // The page embeds the security context of its user, whatever key it is cached under.
+          await wrapPageWithCache(renderer, '/news', { ttl: 60_000, key: () => 'news' })(
+            createMockContext({ user: { sub: 'alice', roles: ['admin'] } }),
+          );
+
+          expect(await memory.deletePattern('page:news')).toBe(1);
+          expect(await disk.deletePattern('page:news')).toBe(0);
+        },
+      );
+
+      specTest(
+        'writes a page every visitor shares to disk',
+        {
+          feature: 'typescript/web-application-delivery',
+          requirement: 'cache-isolation',
+          check: 'a-page-every-visitor-shares-is-written-to-disk',
+        },
+        async () => {
+          const renderer = mock(async () => new HttpResponse('<h1>shared</h1>'));
+          await wrapPageWithCache(renderer, '/home', { ttl: 60_000 })(createMockContext());
+          await wrapPageWithCache(renderer, '/news', { ttl: 60_000, key: () => 'news' })(createMockContext());
+
+          expect(await disk.deletePattern('page:/home:*')).toBe(1);
+          expect(await disk.deletePattern('page:news')).toBe(1);
+
+          // After a restart the memory is empty: the page is served from disk, not rendered again.
+          await memory.clear();
+          const served = (await wrapPageWithCache(renderer, '/about', { ttl: 60_000 })(
+            createMockContext(),
+          )) as HttpResponse;
+          await memory.clear();
+          const restarted = (await wrapPageWithCache(renderer, '/about', { ttl: 60_000 })(
+            createMockContext(),
+          )) as HttpResponse;
+          expect(await served.get().text()).toBe('<h1>shared</h1>');
+          expect(await restarted.get().text()).toBe('<h1>shared</h1>');
+          expect(renderer).toHaveBeenCalledTimes(3);
+        },
+      );
+
+      specTest(
+        'serves a cache hit from the stored frozen page, without a copy',
+        {
+          feature: 'typescript/web-application-delivery',
+          requirement: 'cache-isolation',
+          check: 'a-cache-hit-serves-the-frozen-page-without-a-copy',
+        },
+        async () => {
+          const stored = new Map<string, unknown>();
+          const recording = new InMemoryCacheStorage();
+          const set = recording.set.bind(recording);
+          recording.set = (key, value, ttl) => {
+            stored.set(key, value);
+            return set(key, value, ttl);
+          };
+          setCacheStorage(recording);
+
+          const renderer = mock(async () => new HttpResponse('<h1>page</h1>'));
+          const alice = createMockContext({ user: { sub: 'alice' } });
+          await wrapPageWithCache(renderer, '/dashboard', { ttl: 60_000 })(alice);
+          await wrapPageWithCache(renderer, '/home', { ttl: 60_000 })(createMockContext());
+          expect(stored.size).toBe(2);
+
+          const clone = spyOn(globalThis, 'structuredClone');
+          try {
+            for (const [key, entry] of stored) {
+              // Strings and a number in a frozen object: nothing a reader can change.
+              expect(Object.isFrozen(entry)).toBe(true);
+              expect(Object.values(entry as object).every((field) => typeof field !== 'object')).toBe(true);
+              // Each hit returns the stored entry itself.
+              expect((await recording.get(key))?.value).toBe(entry);
+              expect((await recording.get(key))?.value).toBe(entry);
+            }
+            const hit = (await wrapPageWithCache(renderer, '/dashboard', { ttl: 60_000 })(alice)) as HttpResponse;
+            expect(await hit.get().text()).toBe('<h1>page</h1>');
+            expect(renderer).toHaveBeenCalledTimes(2);
+            expect(clone).not.toHaveBeenCalled();
+          } finally {
+            clone.mockRestore();
+          }
+        },
+      );
+    });
 
     specTest(
       'uses a stable user fingerprint for equivalent claims objects',

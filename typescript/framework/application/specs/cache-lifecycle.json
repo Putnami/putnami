@@ -39,7 +39,7 @@
     },
     {
       "id": "layered-storage",
-      "text": "Layered storage refuses no layers, returns the first hit, copies it to faster layers with its remaining TTL, and writes all layers."
+      "text": "Layered storage refuses no layers, returns the first hit, copies it to faster layers with its remaining TTL, and writes all layers, or only the first, fastest one for a memory-only write, which also reads only the first and removes the key from the slower layers."
     },
     {
       "id": "http-cache-control",

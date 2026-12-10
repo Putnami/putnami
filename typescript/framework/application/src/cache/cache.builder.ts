@@ -68,6 +68,14 @@ export interface CacheBuilder {
   for(key: string | CacheKeyFn): CacheBuilder;
 
   /**
+   * Keep the entries this builder writes in memory only: a layered storage
+   * never writes them to a slower, persistent layer, such as the disk. For a
+   * value that belongs to one user, or that is not worth keeping past a
+   * restart.
+   */
+  memoryOnly(): CacheBuilder;
+
+  /**
    * Fetch data, using cache if available
    * @param fn - Function to execute if cache miss
    * @param args - Arguments to pass to the function (and key generator if dynamic)
@@ -86,6 +94,7 @@ export type CacheKeyFn = (...args: never[]) => string;
 class CacheBuilderImpl implements CacheBuilder {
   private _ttl?: number;
   private _key?: string | CacheKeyFn;
+  private _memoryOnly = false;
 
   constructor(private readonly _name: string) {}
 
@@ -99,12 +108,18 @@ class CacheBuilderImpl implements CacheBuilder {
     return this;
   }
 
+  memoryOnly(): CacheBuilder {
+    this._memoryOnly = true;
+    return this;
+  }
+
   async fetch<R, A extends unknown[] = unknown[]>(fn: (...args: A) => Promise<R> | R, ...args: A): Promise<R> {
     // Generate cache key
     const cacheKey = this.generateKey(args);
 
     // Try to get from cache
-    const cachedEntry = await globalCacheStorage.get<R>(cacheKey);
+    const access = this._memoryOnly ? { memoryOnly: true } : undefined;
+    const cachedEntry = await globalCacheStorage.get<R>(cacheKey, access);
     if (cachedEntry !== undefined) {
       return cachedEntry.value;
     }
@@ -119,7 +134,7 @@ class CacheBuilderImpl implements CacheBuilder {
 
     const computation = (async () => {
       const result = await fn(...args);
-      await globalCacheStorage.set(cacheKey, result, this._ttl);
+      await globalCacheStorage.set(cacheKey, result, this._ttl, access);
       return result;
     })().finally(() => {
       inFlight.delete(cacheKey);

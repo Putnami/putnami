@@ -983,6 +983,10 @@ Set time-to-live for cached entries in milliseconds.
 
 Set the cache key. Can be a static string or a function that generates a key from arguments.
 
+##### `.memoryOnly(): CacheBuilder`
+
+Keep the entries in memory only: a layered storage never writes them to a slower, persistent layer, such as the disk.
+
 ##### `.fetch<R>(fn: () => R | Promise<R>, ...args): Promise<R>`
 
 Fetch data, using cache if available. On cache miss, executes the function and stores the result.
@@ -1068,8 +1072,8 @@ setCacheStorage(new LayeredCacheStorage([
 
 ```typescript nocheck
 interface CacheStorage {
-  get<T>(key: string): Promise<CacheEntry<T> | undefined>;
-  set<T>(key: string, value: T, ttl?: number): Promise<void>;
+  get<T>(key: string, options?: CacheAccessOptions): Promise<CacheEntry<T> | undefined>;
+  set<T>(key: string, value: T, ttl?: number, options?: CacheAccessOptions): Promise<void>;
   delete(key: string): Promise<void>;
   deletePattern(pattern: string): Promise<number>;
   clear(): Promise<void>;
