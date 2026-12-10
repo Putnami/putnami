@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { Logger, resetDefaultLogger, resetLoggerConfig, setLogLevel, setRootLogger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { MemorySink } from '@putnami/runtime/testing';
+import type { Plugin } from '../../src/application';
 import { logger } from '../../src/http/logger.plugin';
 import { emitRoutes, type GeneratedRoutes, routeShapeFingerprint } from '../../src/http/route-generation';
 import { telemetry } from '../../src/telemetry/telemetry.plugin';
 import * as bareRoutes from './generated-routes/bare.routes.gen';
 import * as matchedRoutes from './generated-routes/matched.routes.gen';
 import * as offRoutes from './generated-routes/off.routes.gen';
-import type { Plugin } from '../../src/application';
 import { type ReferenceConfig, referenceApp } from './generated-routes/reference-app';
 
 const requirement = { feature: 'typescript/generated-routes', requirement: 'generated-route' } as const;
