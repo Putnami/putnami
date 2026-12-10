@@ -42,6 +42,10 @@
       "text": "Address and user agent only derive a daily hash and device family, and every column is a protocol name."
     },
     {
+      "id": "on-putnami-cloud-events-are-forwarded-to-the-platform",
+      "text": "Without SQL, where Runtime set PUTNAMI_ANALYTICS_FORWARD and platform is not false, each accepted event is also forwarded once as the protocol's record, its visitor the hash of its own day, never awaited."
+    },
+    {
       "id": "opt-out-signals-force-cookieless",
       "text": "Sec-GPC: 1, or DNT: 1 when respected, forces cookieless collection."
     },
