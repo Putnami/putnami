@@ -44,6 +44,15 @@ Two rules the twin must implement deliberately, because JavaScript's defaults di
 
 One expectation resolves an ambiguity in the classification rules: **tablet wins over mobile**. A user agent carrying `iPad` or `Tablet`, or `Android` without `Mobi`, is a tablet; only then does `Mobi`/`Android` mean mobile. Ordering the rules the other way makes the tablet clause unreachable, and the corpus (`SM-X710`, an Android tablet with neither token) would classify as mobile.
 
+## The forwarded record
+
+On Putnami Cloud, a workload that composes no database forwards each accepted event to the platform as one OTLP log record ([`record.go`](record.go), [`specs/forwarded-record.json`](specs/forwarded-record.json)):
+
+- **Scope `putnami.analytics`**, version `1`, event name `putnami.analytics.event`, an empty body, the event time as the record's `time_unix_nano`.
+- **29 attributes** under `analytics.`, strings or integers, listed in [`fixtures/record/attributes.json`](fixtures/record/attributes.json), which `RecordAttributes` equals and the TypeScript sink reads. `analytics.day` is the UTC day of the record time and keys the daily visitor hash, `analytics.visitor`.
+- **`ValidateRecord`** applies the wire's grammars and bounds and yields codes of the same closed set; **`NormalizeRecord`** keeps only the defined attributes, and the trace and span ids only on a server page view.
+- **The corpus**: valid records, one invalid record per code a record yields, normalize pairs, and mapping pairs of `analytics_event` columns and the record the TypeScript sink must build for them.
+
 ## Producers and consumers
 
 | Role | Implementation |
@@ -51,6 +60,8 @@ One expectation resolves an ambiguity in the classification rules: **tablet wins
 | Producer | `@putnami/analytics` browser tracker — builds and POSTs the batch. |
 | Consumer | `@putnami/analytics` server ingest — sanitizes against this vocabulary, then folds into the application's own Postgres. |
 | Reference payload | `GoldenBatchJSON` — the one importable batch, proven conforming by `golden_test.go`. |
+| Record producer | `@putnami/analytics` platform sink — builds the forwarded record without a database, on Putnami Cloud. |
+| Record consumer | The Putnami Cloud collector — validates and normalizes each record before it stores it. |
 
 ## Versioning
 
@@ -59,8 +70,8 @@ Additive only. A new event name, a new enum member, or a new optional field is a
 ## Non-goals
 
 - **No read API.** Querying and visualizing the collected data is not part of this contract.
-- **No OTLP mapping.** This is a browser→own-server beacon, not observability push; [`telemetry`](../telemetry/README.md) owns that wire, and the reasoning is in [`doc/adr/0001`](doc/adr/putnami-owned-wire-with-closed-vocabulary.md).
-- **No server-to-cloud transport.** Data stays in the application's own database. Nothing here describes shipping it anywhere.
+- **No OTLP mapping of the browser wire.** The beacon is browser→own-server, not observability push; [`telemetry`](../telemetry/README.md) owns that wire. The one OTLP shape here is the forwarded record below, and the reasoning is in [the ADR](doc/adr/putnami-owned-wire-with-closed-vocabulary.md).
+- **No transport.** The record fixes what a workload forwards, not how: the exporter and its queue belong to `@putnami/analytics` and `@putnami/application`.
 - **No runtime.** No ingest handler, no storage schema, no identity derivation. Those belong to `@putnami/analytics`.
 
 ## Ownership and support status

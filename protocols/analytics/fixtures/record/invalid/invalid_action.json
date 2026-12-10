@@ -1,0 +1,19 @@
+{
+  "timeUnixNano": "1788343197750000000",
+  "eventName": "putnami.analytics.event",
+  "attributes": {
+    "analytics.event_id": "0199116c-9100-7a1b-ac2d-3e4f5a6b7c02",
+    "analytics.name": "action",
+    "analytics.source": "client",
+    "analytics.day": "2026-09-02",
+    "analytics.visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+    "analytics.session_id": "0199116c-8e00-7a1b-8c2d-3e4f5a6b7c00",
+    "analytics.seq": 2,
+    "analytics.route": "__none__",
+    "analytics.referrer_type": "direct",
+    "analytics.action": "Signup-Click",
+    "analytics.browser": "firefox",
+    "analytics.os": "linux",
+    "analytics.device_type": "desktop"
+  }
+}

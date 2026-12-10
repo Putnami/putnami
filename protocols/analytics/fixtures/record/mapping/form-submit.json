@@ -1,0 +1,63 @@
+{
+  "event": {
+    "event_id": "0199116c-9200-7a1b-bc2d-3e4f5a6b7c03",
+    "ts": "2026-09-02T23:59:59.999Z",
+    "day": "2026-09-02",
+    "name": "form_submit",
+    "source": "server",
+    "app": "tasks",
+    "env": "production",
+    "app_version": null,
+    "visitor_id": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+    "visitor_kind": "daily",
+    "session_id": null,
+    "seq": null,
+    "user_id": null,
+    "route": "/contact",
+    "path": null,
+    "referrer": null,
+    "referrer_type": "direct",
+    "utm_source": null,
+    "utm_medium": null,
+    "utm_campaign": null,
+    "utm_content": null,
+    "utm_term": null,
+    "status_code": 422,
+    "render_ms": null,
+    "engagement_ms": 0,
+    "action_name": null,
+    "outcome": "validation_error",
+    "props": {},
+    "browser": "edge",
+    "browser_major": null,
+    "os": "windows",
+    "device_type": "desktop",
+    "language": null,
+    "viewport_class": null,
+    "country": "DE"
+  },
+  "visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+  "trace": {
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "spanId": "00f067aa0ba902b7"
+  },
+  "record": {
+    "timeUnixNano": "1788393599999000000",
+    "eventName": "putnami.analytics.event",
+    "attributes": {
+      "analytics.event_id": "0199116c-9200-7a1b-bc2d-3e4f5a6b7c03",
+      "analytics.name": "form_submit",
+      "analytics.source": "server",
+      "analytics.day": "2026-09-02",
+      "analytics.visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+      "analytics.route": "/contact",
+      "analytics.referrer_type": "direct",
+      "analytics.action": "__form_submit__",
+      "analytics.outcome": "validation_error",
+      "analytics.browser": "edge",
+      "analytics.os": "windows",
+      "analytics.device_type": "desktop",
+      "analytics.country": "DE"
+    }
+  }
+}

@@ -26,3 +26,25 @@ sender.
 
 A measurement that needs a dimension no closed list can hold, or a telemetry
 pipeline whose retention, sampling and egress fit audience data.
+
+## Reopened: the forwarded record
+
+The second condition came true. On Putnami Cloud, a workload without a
+database forwards each accepted event to the platform as an OTLP log record,
+through the exporter it already has: the per-workspace collector stamps the
+workspace, verifies the workload, bounds the load and keeps a daily quota, and
+the store keeps the records 90 days in the workspace's own runtime project.
+That pipeline's retention, sampling and egress fit audience data, so the
+platform hop is OTLP.
+
+The browser wire does not change, and the record changes no part of this
+decision for it. The record is a second contract of this module, held to the
+same rule: closed, bounded, one fixture corpus in both languages
+(`fixtures/record/`). It carries the event's bounded columns, the visitor as
+the daily hash keyed on the event's own UTC day, and the trace of a server page
+view only; never an IP address, a raw user agent, a query string beyond the
+five utm values, a referrer path, a cookie id, a user id, the action's
+properties or an e-mail. The collector validates each record against
+`ValidateRecord` and keeps only what `NormalizeRecord` keeps, because the
+sender is a workload, not a party it trusts.
+
