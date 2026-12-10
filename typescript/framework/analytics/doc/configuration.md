@@ -56,6 +56,7 @@ callback and refuses to start without one.
 | `flushDeadlineMs` | int | `5000` | How long `stop()` drains the queue before giving up. Half of the framework's 10 000 ms shutdown timeout, so a database that never answers cannot hang a shutdown. |
 | `cookieName` | string | `_pa` | The `identified` cookie name. |
 | `cookieMaxAgeDays` | int | `390` | The `identified` cookie lifetime. |
+| `platform` | boolean | `true` | Without `sql()`, on a Putnami Cloud workload Runtime marked with `PUTNAMI_ANALYTICS_FORWARD`, forwards each accepted event to the platform as well as counting it. `false` keeps every event in the metrics. See [the forwarded record](data-model.md#without-a-database-on-putnami-cloud-the-forwarded-record). |
 
 ## Writes are asynchronous
 

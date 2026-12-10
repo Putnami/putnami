@@ -3,8 +3,10 @@
 Cookieless web analytics collection for Putnami web applications. Page views,
 declared actions, form outcomes, sessions, and daily aggregates land in the
 application's own PostgreSQL. Without a database, page views and actions are
-counted in the application's own OTel metrics. No third party, no default
-egress, and no consent banner in the default mode.
+counted in the application's own OTel metrics, and, on Putnami Cloud where
+the platform turned on the workspace's analytics store, also forwarded to the
+platform, which keeps them 90 days (`platform: false` turns that off). No
+third party, no default egress, and no consent banner in the default mode.
 
 ## Compose it
 

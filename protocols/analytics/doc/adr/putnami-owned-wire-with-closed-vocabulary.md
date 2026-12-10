@@ -24,8 +24,9 @@ sender.
 
 ## What would reopen it
 
-A measurement that needs a dimension no closed list can hold, or a telemetry
-pipeline whose retention, sampling and egress fit audience data.
+A measurement that needs a dimension no closed list can hold. A telemetry
+pipeline whose retention, sampling and egress fit audience data was the second
+condition; it is met, and the section below records how.
 
 ## Reopened: the forwarded record
 

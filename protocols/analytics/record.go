@@ -5,23 +5,6 @@ import (
 	"slices"
 )
 
-// The forwarded record.
-//
-// A workload that composes no database, on Putnami Cloud, forwards each event
-// it accepted to the platform as one OTLP log record: this file is that
-// record's contract. The workload's collector routes the records by their
-// instrumentation scope, checks it with ValidateRecordScope, validates each
-// record against ValidateRecord, keeps what
-// NormalizeRecord keeps, and stores nothing else. The TypeScript sink of
-// `@putnami/analytics` builds the records and is held to the same corpus,
-// `fixtures/record/`.
-//
-// The record carries the bounded columns of an analytics event and nothing
-// that identifies a person on its own: no IP address, no raw user agent, no
-// query string beyond the five utm values, no referrer path, no cookie visitor
-// id, no user id, no action property, no e-mail. The visitor is the daily
-// HMAC, keyed on the event's own UTC day, `analytics.day`.
-
 // Scope, event name and version of a forwarded record.
 const (
 	// RecordScopeName is the instrumentation scope every forwarded record is
@@ -202,15 +185,30 @@ var (
 )
 
 // Record is one forwarded record: the fields of the OTLP log record the
-// contract fixes. Its body is empty and its scope is RecordScopeName.
+// contract fixes. It has no body, and its scope is RecordScopeName.
+//
+// A workload that composes no database, on Putnami Cloud, forwards each event
+// it accepted to the platform as one Record. A collector admits one in three
+// steps: ValidateRecordScope on the scope it arrived under, ValidateRecord on
+// the record, and it stores only what NormalizeRecord returns. The TypeScript
+// sink of `@putnami/analytics` builds the records and is held to the same
+// corpus, `fixtures/record/`.
+//
+// The record carries the bounded columns of an analytics event and nothing
+// that identifies a person on its own: no IP address, no raw user agent, no
+// query string beyond the five utm values, no referrer path, no cookie visitor
+// id, no user id, no action property, no e-mail. The visitor is the daily
+// HMAC, keyed on the event's own UTC day, `analytics.day`.
 type Record struct {
 	// TimeUnixNano is the event time, nanoseconds since the epoch.
 	TimeUnixNano uint64 `json:"timeUnixNano,string"`
 	// EventName must equal RecordEventName.
 	EventName string `json:"eventName"`
-	// TraceID is the trace of the response that rendered a server page view.
+	// TraceID is the trace of the response that rendered a server page view:
+	// 32 lowercase hex characters, empty when absent.
 	TraceID string `json:"traceId,omitempty"`
-	// SpanID is the span the server page view was recorded in.
+	// SpanID is the span the server page view was recorded in: 16 lowercase
+	// hex characters, empty when absent.
 	SpanID string `json:"spanId,omitempty"`
 	// Attributes maps an attribute key to a string or an int64.
 	Attributes map[string]any `json:"attributes"`

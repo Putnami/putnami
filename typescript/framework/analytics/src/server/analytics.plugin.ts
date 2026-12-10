@@ -1,4 +1,12 @@
-import { applyPrefix, type GenerateResult, HttpPlugin, type Module, type Plugin } from '@putnami/application';
+import {
+  applyPrefix,
+  type GenerateResult,
+  HttpPlugin,
+  incCounter,
+  type Module,
+  OtlpRecordExporter,
+  type Plugin,
+} from '@putnami/application';
 import type { SQLSource } from '@putnami/database';
 import { type ConfigDefinition, type Logger, useConfig, useLogger } from '@putnami/runtime';
 import { AnalyticsConfig, type AnalyticsConfigValues, type AnalyticsOptions, resolveSecret } from './analytics.config';
@@ -6,6 +14,8 @@ import { resolveAnalyticsDatasource } from './datasource';
 import { registerDeclared } from './declare';
 import { INGEST_PATH, registerIngestRoute } from './http/ingest.route';
 import { loadKnownRoutes } from './http/known-routes';
+import { RECORD_SCOPE_NAME, RECORD_SCOPE_VERSION } from './platform/record';
+import { bothSinks, createPlatformSink, PLATFORM_DROPPED_METRIC, platformForwarding } from './platform/sink';
 import { pageViewMiddleware } from './http/page-view.middleware';
 import { registerTrackerAsset } from './http/tracker-asset';
 import { type AnalyticsRuntime, createRuntime, setAnalyticsRuntime } from './runtime';
@@ -42,6 +52,10 @@ interface ResolvedSinkInputs {
   dedup: ReturnType<typeof createDedupCache>;
 }
 
+/** Logged once when the workload forwards its events to Putnami Cloud. */
+export const FORWARD_INFO =
+  'analytics: forwarding accepted events to Putnami Cloud (analytics.platform: false turns it off)';
+
 /** Logged once when the application composes no database. */
 export const NO_SQL_WARNING = 'analytics: no sql() plugin — events are counted in metrics only and not stored';
 
@@ -73,6 +87,9 @@ export class AnalyticsPlugin implements Plugin {
 
   /** Set at warmup when the metrics sink was picked: it keeps no visitor id. */
   private countsInMetrics = false;
+
+  /** Set at warmup when accepted events are forwarded to the platform. */
+  private records: OtlpRecordExporter | undefined;
 
   constructor(private readonly options: AnalyticsOptions = {}) {}
 
@@ -172,6 +189,7 @@ export class AnalyticsPlugin implements Plugin {
       endpoint: applyPrefix(INGEST_PATH, owner.getPath()),
       sink,
       keepsVisitors: !this.countsInMetrics,
+      forwards: this.records !== undefined,
       dedup,
       logger,
       consent: this.options.consent,
@@ -225,6 +243,10 @@ export class AnalyticsPlugin implements Plugin {
       this.runtime = undefined;
       await runtime.queue.drain(runtime.config.flushDeadlineMs);
     }
+    // After the drain, which hands the exporter what the queue held.
+    const records = this.records;
+    this.records = undefined;
+    await records?.close();
   }
 
   /** Picks the Postgres sink or the metrics one, and contributes accordingly. */
@@ -237,11 +259,23 @@ export class AnalyticsPlugin implements Plugin {
       // Never throw: the measurement is optional, the application is not.
       logger.warn(NO_SQL_WARNING);
       this.countsInMetrics = true;
-      return createMetricsSink({
+      const metrics = createMetricsSink({
         config,
         isServerPageView: (eventId) => isPageViewId(eventId, secret),
         now: () => new Date(),
       });
+      const endpoint = platformForwarding(config.platform);
+      if (!endpoint) {
+        return metrics;
+      }
+      logger.info(FORWARD_INFO);
+      this.records = new OtlpRecordExporter({
+        endpoint,
+        scopeName: RECORD_SCOPE_NAME,
+        scopeVersion: RECORD_SCOPE_VERSION,
+        onDrop: (records) => incCounter(PLATFORM_DROPPED_METRIC, records),
+      });
+      return bothSinks(metrics, createPlatformSink(this.records));
     }
     const contribution: Contribution = { owner, datasource, config };
     this.contribution = contribution;

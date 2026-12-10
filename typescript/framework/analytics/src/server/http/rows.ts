@@ -2,7 +2,7 @@ import type { HttpRequestContext } from '@putnami/application';
 import { classifyUserAgent } from '../enrich/user-agent';
 import type { AnalyticsRuntime } from '../runtime';
 import { LANGUAGE_RE } from '../sanitize/vocabulary';
-import { utcDay } from '../identity/visitor-hash';
+import { utcDay, visitorHash } from '../identity/visitor-hash';
 import type { EventRow } from '../sink/fold';
 import type { VisitorIdentity } from './visitor';
 
@@ -44,7 +44,7 @@ export interface RowContext {
  */
 export function baseRow(input: RowContext): EventRow {
   const { browser, browserMajor, os, deviceType } = classifyUserAgent(input.ua);
-  return {
+  const row: EventRow = {
     eventId: input.eventId,
     ts: input.ts,
     day: utcDay(input.ts),
@@ -81,6 +81,32 @@ export function baseRow(input: RowContext): EventRow {
     viewportClass: null,
     country: countryOf(input.ctx, input.rt),
   };
+  if (input.rt.forwards) {
+    row.dayVisitor = dayVisitorOf(input, `${browser}/${os}`);
+  }
+  return row;
+}
+
+/**
+ * The daily visitor hash of the forwarded record, keyed on the row's own UTC
+ * day rather than on the day of receipt: a client event queued before
+ * midnight and sent after keeps the hash of the day it happened, so one
+ * visitor has one hash per event day. It is derived here because the address
+ * it consumes exists only during the request; the hash leaves, the address
+ * never does. In identified mode too: the cookie id never crosses.
+ *
+ * @param input - The request, the runtime and the event time.
+ * @param uaFamily - `browser/os` from the classifier.
+ * @returns The 22-character daily hash.
+ */
+function dayVisitorOf(input: RowContext, uaFamily: string): string {
+  return visitorHash({
+    secret: input.rt.secret,
+    ts: input.ts,
+    app: input.rt.app,
+    clientIp: input.rt.clientIp(input.ctx),
+    uaFamily,
+  });
 }
 
 /**

@@ -64,6 +64,17 @@ export interface EventRow {
   language: string | null;
   viewportClass: ViewportClass | null;
   country: string | null;
+  /**
+   * Not a column. The daily visitor hash keyed on this row's own UTC `day`,
+   * derived at ingest, while the request's address exists, only when the
+   * workload forwards to the platform: the forwarded record's visitor.
+   */
+  dayVisitor?: string;
+  /**
+   * Not a column. The trace and span of the request a server page view was
+   * recorded in, only when the workload forwards to the platform.
+   */
+  trace?: { traceId: string; spanId: string };
 }
 
 /**

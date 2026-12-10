@@ -85,6 +85,90 @@ describe('the analytics plugin without a database', () => {
   });
 });
 
+describe('the analytics plugin forwarding to Putnami Cloud', () => {
+  const FORWARD = {
+    feature: FEATURE,
+    requirement: 'on-putnami-cloud-events-are-forwarded-to-the-platform',
+  };
+  const CLOUD = {
+    PUTNAMI_ANALYTICS_FORWARD: '1',
+    PUTNAMI_TELEMETRY_COLLECTOR_URL: 'https://collector.workspace.test',
+    OTEL_EXPORTER_OTLP_ENDPOINT: 'https://collector.workspace.test',
+  };
+  const originalFetch = globalThis.fetch;
+  let saved: Record<string, string | undefined> = {};
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    saved = {};
+  });
+
+  /** Sets the Putnami Cloud environment and records the logs pushed to the collector. */
+  function onCloud(): string[] {
+    saved = Object.fromEntries(Object.keys(CLOUD).map((key) => [key, process.env[key]]));
+    Object.assign(process.env, CLOUD);
+    const bodies: string[] = [];
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.startsWith(CLOUD.OTEL_EXPORTER_OTLP_ENDPOINT)) return originalFetch(input, init);
+      if (url.endsWith('/v1/logs')) bodies.push(init?.body as string);
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }) as unknown as typeof fetch;
+    return bodies;
+  }
+
+  specTest(
+    'forwards an accepted event, and pushes it when the application stops',
+    { ...FORWARD, check: 'each-accepted-event-is-forwarded-once-as-the-record' },
+    async () => {
+      const bodies = onCloud();
+      configure();
+      testApp = await createTestApp({ plugins: [analytics()] });
+      expect(analyticsRuntime().forwards).toBe(true);
+      expect(analyticsRuntime().keepsVisitors).toBe(false);
+
+      const response = await testApp.fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'user-agent': CHROME_UA },
+        body: BATCH,
+      });
+      expect(response.status).toBe(202);
+      await testApp.stop();
+      testApp = undefined;
+
+      const analyticsScopes = bodies
+        .flatMap(
+          (body) =>
+            (
+              JSON.parse(body) as {
+                resourceLogs: { scopeLogs: { scope: { name: string }; logRecords: { eventName?: string }[] }[] }[];
+              }
+            ).resourceLogs,
+        )
+        .flatMap((resource) => resource.scopeLogs)
+        .filter((scope) => scope.scope.name === 'putnami.analytics');
+      expect(analyticsScopes.flatMap((scope) => scope.logRecords.map((record) => record.eventName))).toEqual([
+        'putnami.analytics.event',
+      ]);
+    },
+  );
+
+  specTest(
+    'forwards nothing with platform: false',
+    { ...FORWARD, check: 'platform-false-turns-forwarding-off' },
+    async () => {
+      onCloud();
+      configure();
+      testApp = await createTestApp({ plugins: [analytics({ platform: false })] });
+      expect(analyticsRuntime().forwards).toBe(false);
+    },
+  );
+});
+
 describe('the analytics plugin with a database', () => {
   it('contributes the analytics migration source', async () => {
     configure({ datasource: 'default' });

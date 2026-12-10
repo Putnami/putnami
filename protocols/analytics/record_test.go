@@ -45,6 +45,13 @@ func TestRecord_ScopeEventNameAndVersion(t *testing.T) {
 			t.Errorf("scope %s@%s: %v, want invalid_version", scope[0], scope[1], diags)
 		}
 	}
+	if _, hasBody := reflect.TypeFor[Record]().FieldByName("Body"); hasBody {
+		t.Error("a record has no body; Record must define none")
+	}
+	if record, diags := parseRecordJSON([]byte(`{"timeUnixNano":"1","eventName":"putnami.analytics.event","body":{},"attributes":{}}`)); record != nil ||
+		len(diags) != 1 || diags[0].Code != ErrorCodeUnknownAttribute {
+		t.Errorf("a record document with a body: %v", diags)
+	}
 	if shared.Scope.Name != RecordScopeName || shared.Scope.Version != RecordScopeVersion || shared.EventName != RecordEventName {
 		t.Fatalf("attributes.json names %+v, the Go constants differ", shared)
 	}
@@ -447,7 +454,7 @@ func TestRecord_MessagesAndEncoding(t *testing.T) {
 			t.Errorf("%s: a %d-byte message", d.Field, len(d.Message))
 		}
 	}
-	if got := excerpt(strings.Repeat("é", 40)); !strings.HasSuffix(got, "…") || !utf8.ValidString(got) {
+	if got := excerpt("a" + strings.Repeat("é", 40)); !strings.HasSuffix(got, "…") || !utf8.ValidString(got) {
 		t.Errorf("excerpt cuts a character: %q", got)
 	}
 	normalized := NormalizeRecord(Record{Attributes: map[string]any{AttrSeq: json.Number("3"), AttrRoute: "/"}})

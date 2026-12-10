@@ -11,7 +11,8 @@ you changed `mode`, `countryHeader`, `retentionRawDays`, or
 `retentionAggregateDays`, change the corresponding sentence. Without a
 database, the plugin keeps counts only: rewrite what you collect, how visitors
 are counted, how long you keep it and where it is stored from
-[Without a database](privacy.md#without-a-database).
+[Without a database](privacy.md#without-a-database); on Putnami Cloud, also
+apply [the section below](#if-your-workload-forwards-to-putnami-cloud).
 
 ---
 
@@ -100,6 +101,29 @@ You may also complain to your national supervisory authority — in France, the
 CNIL (Commission Nationale de l'Informatique et des Libertés).
 
 ---
+
+## If your workload forwards to Putnami Cloud
+
+Without a database on Putnami Cloud, the plugin forwards each event to the
+platform ([privacy.md](privacy.md#on-putnami-cloud-forwarding-to-the-platform)).
+Replace the paragraph on signed-in visitors in *How you are counted* and in
+*Your rights*, *How long we keep it*, and *Where it is stored, and who can see
+it*, with:
+
+> **How you are counted.** Your account identifier is not recorded, even when
+> you are signed in, so we hold nothing that can be traced back to you.
+>
+> **How long we keep it.** Individual events are deleted after 90 days.
+>
+> **Where it is stored, and who can see it.** Putnami Cloud, acting as our
+> processor, keeps these audience events for 90 days in {{ hosting region }},
+> the region where this site runs, and shows us only totals. It does not
+> receive your network address, your browser identification string, your
+> account identifier, or any e-mail address. Putnami Cloud keeps no request
+> log of a page view this site served successfully, except one case: if your
+> browser abandons a request at Putnami Cloud's access router, an error entry
+> can remain for 30 days with your network address and a technical reference
+> to the page view.
 
 ## If you run `mode: 'identified'`
 

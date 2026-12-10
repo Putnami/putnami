@@ -1,4 +1,9 @@
-import type { HttpMiddleware, HttpRequestContext, HttpResponse } from '@putnami/application';
+import {
+  activeTelemetryContext,
+  type HttpMiddleware,
+  type HttpRequestContext,
+  type HttpResponse,
+} from '@putnami/application';
 import {
   ACTION_OUTCOME_CONTEXT_KEY,
   type ActionOutcomeSlot,
@@ -220,7 +225,7 @@ export function serverPageViewRow(
   const now = rt.now();
   const referrer = classifyReferrer(ctx.headers.get('referer'), ctx.host());
   const utm = extractUtm(ctx.queryParams());
-  return {
+  const row: EventRow = {
     ...baseRow({ ctx, rt, identity, ua, ts: now, eventId: pv.eventId, name: EVENT_PAGE_VIEW, source: 'server' }),
     route: pv.route,
     path: normalizePath(ctx.path()),
@@ -234,6 +239,10 @@ export function serverPageViewRow(
     statusCode: res.status ?? 200,
     renderMs: Math.max(0, now.getTime() - pv.startedAt),
   };
+  if (rt.forwards) {
+    row.trace = requestTrace(ctx);
+  }
+  return row;
 }
 
 /**
@@ -274,4 +283,23 @@ export function formSubmitRow(
     outcome: outcome.outcome,
     statusCode: res.status ?? 200,
   };
+}
+
+/**
+ * The trace and span of the request a server page view is recorded in, the
+ * one join the forwarded record keeps (design §5). The request span is the
+ * one the telemetry middleware attached to the context; outside it, none.
+ *
+ * @param ctx - The request context.
+ * @returns The request's trace and span ids, or undefined.
+ */
+export function requestTrace(ctx: HttpRequestContext): { traceId: string; spanId: string } | undefined {
+  const attached = (ctx as unknown as Record<string, unknown>)['__putnamiTrace'] as
+    | { traceId?: unknown; spanId?: unknown }
+    | undefined;
+  const context = attached ?? activeTelemetryContext();
+  if (typeof context?.traceId !== 'string' || typeof context.spanId !== 'string') {
+    return undefined;
+  }
+  return { traceId: context.traceId, spanId: context.spanId };
 }

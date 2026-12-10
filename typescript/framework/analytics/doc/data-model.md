@@ -333,6 +333,57 @@ No visitor id is derived: the daily hash is not computed, and identified mode
 mints no cookie. The metrics cannot give unique visitors, sessions, raw
 events, action properties or funnels: those need the tables.
 
+## Without a database, on Putnami Cloud: the forwarded record
+
+On Putnami Cloud, a workload without `sql()` also forwards each accepted event
+to the platform, beside its metrics, when all of these hold:
+
+- `analytics.platform` is not `false` (`analytics({ platform: false })` turns
+  forwarding off);
+- Runtime set `PUTNAMI_ANALYTICS_FORWARD=1` on the workload, which it does only
+  once the workspace's store exists and its collector accepts the records;
+- the workload runs on Putnami Cloud (`PUTNAMI_TELEMETRY_COLLECTOR_URL`) and
+  exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+
+Each event becomes one OTLP log record of scope `putnami.analytics`, the
+forwarded record of `go.putnami.dev/protocol/analytics`, whose README lists its
+29 attributes. It carries the event's bounded columns:
+
+- event id, name and source, time and UTC `day`, app version;
+- session and sequence;
+- route and path, referrer host and type, the five `utm_*` values;
+- status and render time of a server view, engagement;
+- the declared action, or `__form_submit__` with its outcome;
+- browser and OS families, browser major version, device type, language,
+  viewport class and country.
+
+- **The visitor** is the daily hash, `analytics.visitor`, keyed on the event's
+  own `day`, not on the day the server received it: a client event queued
+  before midnight and sent after keeps its day's hash, so one visitor has one
+  hash per event day. It is derived per event at ingest, while the request's
+  address exists, in identified mode too: the cookie id never leaves.
+- **The trace** of the request is kept on a server page view only, so the
+  console joins a page to the latency and errors of its route.
+- **Never forwarded:** a network address, a raw user agent, a query string
+  other than the five `utm_*` values, a referrer path, a page title, a form
+  field, the cookie visitor id, `user_id`, and the action's properties.
+- **Folded or left out**: a `utm_*` value holding an `@` is `other`, as in the
+  metrics. A route outside the record's grammar is `__unknown__`. An
+  app version, browser version, country or trace the record would refuse is
+  left out, so the collector never drops an event for one of them.
+
+The browser re-sends a page view under the same id, with its session and
+engagement. Each send is forwarded, and the platform folds the records of one
+`event_id` into one event.
+
+Forwarding is at most once and never in a response path. A write hands each
+record to a bounded queue of its own (10 000 records), which
+`@putnami/application` pushes in the background and on `stop()`. Past the
+bound, the oldest records are dropped and counted as
+`analytics.platform.dropped`; a refused push is not retried. The records are
+pushed with the workload's own telemetry credential, to the collector it
+already exports to: no new endpoint, credential or egress.
+
 ## What a read side must do
 
 This package writes. It exposes no read API, and a dashboard built on these

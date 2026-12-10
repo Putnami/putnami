@@ -36,6 +36,11 @@ export {
 } from './otlp';
 export { OtlpLogSink, type OtlpLogSinkOptions } from './otlp-log.sink';
 export {
+  type OtlpEventRecord,
+  OtlpRecordExporter,
+  type OtlpRecordExporterOptions,
+} from './otlp-record.exporter';
+export {
   checkSubResourceSpan,
   type HttpClientRequest,
   httpClientSpan,
@@ -87,6 +92,7 @@ export {
   ENV_RESOURCE_ATTRIBUTES,
   ENV_SDK_DISABLED,
   ENV_SERVICE_NAME,
+  environmentEndpoint,
   parseResourceAttributes,
 } from './telemetry.environment';
 export { TelemetryMiddleware } from './telemetry.middleware';

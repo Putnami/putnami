@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, type Mock, mock, spyOn } from 'bun:test';
+import { registerTelemetryTokenSource, resetDefaultLogger, setRootLogger } from '@putnami/runtime';
+import { specTest } from '@putnami/runtime/spectest';
+import { MemoryLogger, resetTelemetryTokenSourceForTest } from '@putnami/runtime/testing';
+import { OtlpLogSink } from '../../src/telemetry/otlp-log.sink';
+import { type OtlpEventRecord, OtlpRecordExporter, RECORD_BATCH_SIZE } from '../../src/telemetry/otlp-record.exporter';
+
+interface OtlpAny {
+  stringValue?: string;
+  intValue?: string;
+}
+interface OtlpLogRecord {
+  timeUnixNano?: string;
+  severityNumber?: number;
+  body?: OtlpAny;
+  attributes?: Array<{ key: string; value: OtlpAny }>;
+  traceId?: string;
+  spanId?: string;
+  eventName?: string;
+}
+interface OtlpLogsRequest {
+  resourceLogs: Array<{
+    scopeLogs: Array<{ scope: { name?: string; version?: string }; logRecords: OtlpLogRecord[] }>;
+  }>;
+}
+
+const REQUIREMENT = { feature: 'typescript/event-records', requirement: 'event-records-on-their-own-channel' };
+const ENDPOINT = 'https://collector.test';
+
+const record = (over: Partial<OtlpEventRecord> = {}): OtlpEventRecord => ({
+  timeUnixNano: '1788343198250000000',
+  eventName: 'putnami.analytics.event',
+  attributes: { 'analytics.name': 'page_view', 'analytics.seq': 3 },
+  ...over,
+});
+
+describe('OtlpRecordExporter', () => {
+  const originalFetch = globalThis.fetch;
+  let stderr: Mock<typeof console.error>;
+  let calls: Array<{ url: string; authorization: string | undefined; body: string }>;
+
+  beforeEach(() => {
+    stderr = spyOn(console, 'error').mockImplementation(() => undefined);
+    setRootLogger(new MemoryLogger());
+    calls = [];
+    globalThis.fetch = mock((url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string>;
+      calls.push({ url, authorization: headers['Authorization'], body: init.body as string });
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    resetTelemetryTokenSourceForTest();
+    resetDefaultLogger();
+    stderr.mockRestore();
+  });
+
+  const logRecords = (body: string) => (JSON.parse(body) as OtlpLogsRequest).resourceLogs[0].scopeLogs[0];
+
+  specTest(
+    'pushes each record with its scope, event name, typed attributes and trace, and no body',
+    { ...REQUIREMENT, check: 'a-record-carries-its-scope-event-name-and-trace' },
+    async () => {
+      const exporter = new OtlpRecordExporter({
+        endpoint: ENDPOINT,
+        scopeName: 'putnami.analytics',
+        scopeVersion: '1',
+      });
+      exporter.emit(record({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736', spanId: '00f067aa0ba902b7' }));
+      exporter.emit(record());
+      await exporter.close();
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe(`${ENDPOINT}/v1/logs`);
+      const scope = logRecords(calls[0].body);
+      expect(scope.scope).toEqual({ name: 'putnami.analytics', version: '1' });
+      const [traced, plain] = scope.logRecords;
+      expect(traced.eventName).toBe('putnami.analytics.event');
+      expect(traced.timeUnixNano).toBe('1788343198250000000');
+      expect(traced.body).toBeUndefined();
+      expect(traced.traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
+      expect(traced.spanId).toBe('00f067aa0ba902b7');
+      expect(traced.attributes).toEqual([
+        { key: 'analytics.name', value: { stringValue: 'page_view' } },
+        { key: 'analytics.seq', value: { intValue: '3' } },
+      ]);
+      expect(plain.traceId).toBeUndefined();
+      expect(plain.spanId).toBeUndefined();
+    },
+  );
+
+  specTest(
+    'asks the registered token source, as the log sink does',
+    { ...REQUIREMENT, check: 'records-are-pushed-with-the-collector-credential' },
+    async () => {
+      const asked: string[] = [];
+      registerTelemetryTokenSource(async (endpoint) => {
+        asked.push(endpoint);
+        return 'workload-token';
+      });
+      const exporter = new OtlpRecordExporter({ endpoint: ENDPOINT, scopeName: 'putnami.analytics' });
+      exporter.emit(record());
+      await exporter.close();
+
+      expect(asked).toEqual([ENDPOINT]);
+      expect(calls[0].authorization).toBe('Bearer workload-token');
+    },
+  );
+
+  specTest(
+    'drops the oldest past its bound, apart from the log sink, and counts the drop',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      const drops: number[] = [];
+      const exporter = new OtlpRecordExporter({
+        endpoint: ENDPOINT,
+        scopeName: 'putnami.analytics',
+        maxQueue: 2,
+        onDrop: (records) => drops.push(records),
+      });
+      const logs = new OtlpLogSink({ endpoint: ENDPOINT, maxQueue: 2 });
+      logs.write({ level: 'info', message: 'kept', timestamp: new Date().toISOString() });
+      for (const seq of [1, 2, 3]) {
+        exporter.emit(record({ attributes: { 'analytics.seq': seq } }));
+      }
+      expect(exporter.pending).toBe(2);
+      expect(drops).toEqual([1]);
+      await exporter.close();
+      await logs.close();
+
+      const pushed = calls.map((call) => logRecords(call.body));
+      const analytics = pushed.find((scope) => scope.scope.name === 'putnami.analytics');
+      expect(analytics?.logRecords.map((r) => r.attributes?.[0]?.value.intValue)).toEqual(['2', '3']);
+      const ordinary = pushed.find((scope) => scope.scope.name !== 'putnami.analytics');
+      expect(ordinary?.logRecords.map((r) => r.body?.stringValue)).toEqual(['kept']);
+    },
+  );
+
+  specTest(
+    'pushes a full batch ahead of its timer, and ignores records after close',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      const exporter = new OtlpRecordExporter({ endpoint: ENDPOINT, scopeName: 'putnami.analytics' });
+      for (let i = 0; i < RECORD_BATCH_SIZE; i += 1) {
+        exporter.emit(record());
+      }
+      await exporter.flush();
+      expect(calls).toHaveLength(1);
+      expect(logRecords(calls[0].body).logRecords).toHaveLength(RECORD_BATCH_SIZE);
+
+      await exporter.close();
+      exporter.emit(record());
+      expect(exporter.pending).toBe(0);
+    },
+  );
+});
