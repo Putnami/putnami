@@ -12,11 +12,11 @@
   "requirements": [
     {
       "id": "routing",
-      "text": "Static beats parameter beats wildcard routes, the rest stay for fallthrough, and middleware nests first-registered outermost."
+      "text": "Static beats parameter beats wildcard routes, the rest fall through, and middleware nests first-registered outermost."
     },
     {
       "id": "wildcard-accept",
-      "text": "A route accepting */* matches any Accept, after every other matching route."
+      "text": "A route accepting */* matches any Accept, after every other match."
     },
     {
       "id": "malformed-json-body",
@@ -32,15 +32,19 @@
     },
     {
       "id": "request-timeout-cancels-work",
-      "text": "At the deadline the context signal aborts, stopping the request's queries, calls and render, logging no error."
+      "text": "At the deadline the context signal aborts the request's queries, calls and render, logging no error."
     },
     {
       "id": "switched-off-feature-costs-nothing",
       "text": "Switched off, protections run no form, deadlines queue nothing, async context enters none; an unfollowed request without deadline is never swept."
     },
     {
+      "id": "generated-route",
+      "text": "Opted in, a generated function per endpoint names its options; another server shape stays compiled."
+    },
+    {
       "id": "deferred-work",
-      "text": "ctx.defer(fn) runs after the response, in the request's context, without changing the response; a graceful stop awaits it."
+      "text": "ctx.defer(fn) runs after the response, in the request's context, without changing it; a graceful stop awaits it."
     },
     {
       "id": "error-answers",
@@ -56,19 +60,19 @@
     },
     {
       "id": "endpoint-middleware",
-      "text": "An endpoint's .use() runs for its route only, after the application's, and may answer without calling the handler."
+      "text": "An endpoint's .use() runs for its route only, after the application's, and may answer without the handler."
     },
     {
       "id": "stream-upgrade-admission",
-      "text": "A raw WebSocket upgrade runs .use(), .secure() and .rateLimit(), so a refusal answers its status before any socket opens."
+      "text": "A raw WebSocket upgrade runs .use(), .secure() and .rateLimit(): a refusal answers its status before any socket opens."
     },
     {
       "id": "cross-origin",
-      "text": "CORS answers preflights with 204 and echoes only allowed origins with Vary: Origin; credentials with a wildcard fail at build."
+      "text": "CORS answers preflights 204 and echoes only allowed origins with Vary: Origin; credentials with a wildcard fail at build."
     },
     {
       "id": "rate-limit",
-      "text": "Past max per window the limiter answers 429 with Retry-After, even concurrently; X-Forwarded-For counts only from a trusted proxy."
+      "text": "Past max per window the limiter answers 429 with Retry-After, even concurrently; X-Forwarded-For counts only from trusted proxies."
     },
     {
       "id": "response-encoding",
@@ -88,19 +92,19 @@
     },
     {
       "id": "static-assets",
-      "text": "Static files answer GET and HEAD under their prefix with their MIME type, Cache-Control and ETag; a matching If-None-Match answers 304."
+      "text": "Static files answer GET and HEAD under their prefix with MIME type, Cache-Control and ETag; a matching If-None-Match answers 304."
     },
     {
       "id": "precompressed-files",
-      "text": "A precompressed file answers gzip only when accepted, each variant with its own ETag and Vary: Accept-Encoding."
+      "text": "A precompressed file answers gzip only when accepted, each variant with its ETag and Vary: Accept-Encoding."
     },
     {
       "id": "static-scan-root",
-      "text": "Generate stages static folders only from public or package paths; another scan root fails, naming where to move it."
+      "text": "Generate stages static folders only from public or package paths; another root fails, naming where to move it."
     },
     {
       "id": "route-fragments",
-      "text": "build() reports every pipeline, native and static route, static directories as bounded prefixes, never a root prefix."
+      "text": "build() reports every pipeline, native and static route, static directories as bounded prefixes, never the root."
     },
     {
       "id": "cleartext-http2",
@@ -112,7 +116,7 @@
     },
     {
       "id": "request-scoped-providers-carry-per-request-data",
-      "text": "A 'scoped' provider is built once per request, only when its endpoint injects it, and read on ctx.deps."
+      "text": "A 'scoped' provider is built once per request whose endpoint injects it, read on ctx.deps."
     }
   ]
 }
