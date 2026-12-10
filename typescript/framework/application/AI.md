@@ -94,6 +94,9 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 | `ctx.send(message)` / `ctx.messages()` / `ctx.signal` | Streams ([WebSockets and SSE](doc/websockets.md)) |
 | `ctx.defer(fn)` | Run `fn` once the response is handed to the server ([deferred work](doc/http-server.md#deferred-work)) |
 
+A handler may write any string key on `ctx` except `handleEvent`, which the
+framework reserves: the context listens to its client's signal through it.
+
 ### What an endpoint answers
 
 - An object or array: 200, serialized for the `Accept` header (JSON by default).

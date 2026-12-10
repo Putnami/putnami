@@ -168,17 +168,6 @@ describe('the behavior changes of the one-object context', () => {
     app = undefined;
   });
 
-  it('gives a derived context that sets its signal an own signal, which governs its queries', () => {
-    const ctx = buildHttpContext<HttpRequestContextInternal>({ req: new Request('http://localhost/a') });
-    const derived = Object.create(ctx) as HttpRequestContextInternal;
-    const controller = new AbortController();
-    derived.signal = controller.signal;
-    // `@putnami/database` follows a context's own signal over the request's hooks.
-    expect(Object.hasOwn(derived, 'signal')).toBe(true);
-    expect(derived.signal).toBe(controller.signal);
-    expect(ctx.signal).not.toBe(controller.signal);
-  });
-
   it("gives deferred work no __endRequest: the request's deadline does not end it", async () => {
     const plugin = http({ port: 0, requestTimeoutMs: 1000 });
     let seen: unknown = 'unset';

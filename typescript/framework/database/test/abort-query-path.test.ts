@@ -10,7 +10,7 @@ import type { SqlQuery } from '../src/sql-client';
  * never cancels a statement that already answered.
  */
 
-const HOOKS = Symbol.for('putnami.request.abortHooks');
+const HOOKS = Symbol.for('putnami.request.abortHooks.v2');
 
 /** A query that records when something subscribes to it and when it is cancelled; it settles on demand. */
 function controlledQuery<T extends readonly unknown[]>() {

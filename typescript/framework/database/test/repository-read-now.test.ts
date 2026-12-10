@@ -34,7 +34,7 @@ import { __setTransactionConnectionFactory, poolClientNow, withTransaction } fro
  * other find takes the client's own path, as before.
  */
 
-const HOOKS = Symbol.for('putnami.request.abortHooks');
+const HOOKS = Symbol.for('putnami.request.abortHooks.v2');
 const CREATED = new Date('2026-01-02T03:04:05.000Z');
 
 /** A driver query as `Bun.SQL` makes one: a Promise subclass that runs on its first then() or execute(). */

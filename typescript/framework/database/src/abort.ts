@@ -21,7 +21,11 @@ export class QueryAbortError extends Error {
  * request ended, and a listener called when it ends, without building the
  * request's AbortSignal.
  */
-const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks');
+const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks.v2');
+// The key carries the version of the hooks' shape: a copy of
+// `@putnami/application` that sets another shape (the string-named hooks under
+// `putnami.request.abortHooks`) leaves this key unset, and a query follows the
+// context's signal instead.
 
 /*
  * The members of the hooks, under the `Symbol.for` keys

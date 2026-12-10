@@ -21,9 +21,13 @@ function endedRequest() {
       reads++;
       return controller.signal;
     },
-    get [Symbol.for('putnami.request.abortHooks')]() {
+    get [Symbol.for('putnami.request.abortHooks.v2')]() {
       reads++;
-      return { aborted: () => true, onAbort: () => {}, offAbort: () => {} };
+      return {
+        [Symbol.for('putnami.request.aborted')]: () => true,
+        [Symbol.for('putnami.request.onAbort')]: () => {},
+        [Symbol.for('putnami.request.offAbort')]: () => {},
+      };
     },
   };
   return { context, reads: () => reads };

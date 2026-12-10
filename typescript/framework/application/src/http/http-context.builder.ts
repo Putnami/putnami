@@ -52,7 +52,10 @@ export const NO_PARAMS: Record<string, string> = Object.freeze({}) as Record<str
  * `@putnami/database` reads the same key (`Symbol.for`, so two copies of the
  * framework agree) to cancel a query without building the request's signal.
  */
-export const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks');
+export const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks.v2');
+// The key carries the version of the hooks' shape (`v2`: the members under the
+// `Symbol.for` keys below): a copy of `@putnami/database` that reads another
+// shape finds no hooks under its key and follows the context's signal.
 
 /*
  * The members of the abort hooks, under `Symbol.for` keys that
@@ -1190,10 +1193,8 @@ export function requestAbortHooks(ctx: HttpRequestContext): RequestLifetime | un
     aborted: () => hooks[REQUEST_ABORTED](),
     onAbort: (listener) => hooks[REQUEST_ON_ABORT](listener),
     offAbort: (listener) => hooks[REQUEST_OFF_ABORT](listener),
-    signal: () => (hooks as unknown as HttpRequestContextInternal).signal as AbortSignal,
-    stop: () => {
-      if (hooks instanceof HttpContext) (hooks as unknown as { __endRequest?: () => void }).__endRequest?.();
-    },
+    signal: () => (ctx as HttpRequestContextInternal).signal as AbortSignal,
+    stop: () => (ctx as HttpRequestContextInternal).__endRequest?.(),
   };
 }
 
@@ -1262,7 +1263,7 @@ function ownerOf(ctx: HttpContext): HttpContext {
  */
 export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext {
   const internal = ctx as HttpRequestContextInternal;
-  return {
+  const copy = {
     ...ctx,
     url: ctx.url,
     headers: ctx.headers,
@@ -1284,6 +1285,21 @@ export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext 
     __httpExceptionBody: internal.__httpExceptionBody,
     __bodyRefusal: internal.__bodyRefusal,
   } as HttpRequestContext;
+  // The copy outlives the request: it keeps none of the request's links into
+  // the shared sweep and deadline queue, nor the request's answer, which would
+  // retain a neighbouring request's context.
+  const links = copy as unknown as Record<PropertyKey, unknown>;
+  links[SWEEP_PREV] = undefined;
+  links[SWEEP_NEXT] = undefined;
+  links[SWEEP_TICK] = 0;
+  links[SWEPT] = false;
+  links[DEADLINE_AT] = 0;
+  links[DEADLINE_PREV] = undefined;
+  links[DEADLINE_NEXT] = undefined;
+  links[DEADLINE_QUEUED] = false;
+  links['_resolve'] = undefined;
+  links['_reject'] = undefined;
+  return copy;
 }
 
 /**
@@ -1325,7 +1341,12 @@ export function checkRequestBody(ctx: HttpRequestContext, check: (raw: unknown) 
   return ctx instanceof HttpContext && ctx.checkBody(check);
 }
 
-/** Attach a DI context to a request so its scope is created lazily on first resolve. */
+/**
+ * Attach a DI context to a request so its scope is created lazily on first
+ * resolve. The plugin gives its requests the run's DI context through
+ * {@link ServedBy}; a context built by {@link buildHttpContext} (tests, callers
+ * outside the plugin) takes one here.
+ */
 export function attachRequestScope(ctx: HttpRequestContext, containerContext: ContainerContext): void {
   (ctx as unknown as HttpContext).attachScope(containerContext);
 }
