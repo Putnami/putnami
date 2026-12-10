@@ -171,16 +171,18 @@ export class OtlpRecordExporter {
    * until `deadlineMs` has passed, including a push already scheduled or
    * running. Later records are ignored. The records left
    * behind, because the deadline passed or the collector's Retry-After for
-   * logs holds, are dropped, reported to `onDrop`, and named in a warning. A
-   * batch already in flight at the deadline still finishes, within the
-   * 5-second timeout of one push.
+   * logs holds, are dropped, reported to `onDrop`, and named in a warning.
+   * The one push in flight past the deadline takes at most its credential
+   * lookup and the 5-second send timeout; a credential lookup that starts
+   * after `close()` is bounded by the deadline. A second call keeps the first
+   * deadline.
    */
   async close(deadlineMs: number = RECORD_CLOSE_DEADLINE_MS): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = undefined;
     }
-    this.closeDeadline = Date.now() + Math.max(0, deadlineMs);
+    this.closeDeadline ??= Date.now() + Math.max(0, deadlineMs);
     await this.serially(() => this.finalPush());
   }
 

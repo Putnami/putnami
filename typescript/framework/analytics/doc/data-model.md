@@ -392,8 +392,9 @@ carries a Retry-After goes back to the queue; and at `stop()`, which gives the
 push 2 s, no batch starts past that deadline, whichever push runs it, and the
 records still queued then, or while the collector asks to wait, are dropped.
 At most one request is in flight past the deadline: it may still leave after
-`stop()` returns, or be lost uncounted. The records are pushed with the workload's own telemetry credential, to the collector it
-already exports to: no new endpoint, credential or egress.
+`stop()` returns, or be lost uncounted. The records are pushed with the
+workload's own telemetry credential, to the collector it already exports to:
+no new endpoint, credential or egress.
 
 ## What a read side must do
 

@@ -368,6 +368,9 @@ describe('OtlpRecordExporter', () => {
       await exporter.close(10);
 
       expect(sent).toBeLessThanOrEqual(1);
+      const later = Date.now();
+      await exporter.close(60_000);
+      expect(Date.now() - later).toBeLessThan(1000);
       expect(drops.reduce((sum, n) => sum + n, 0)).toBe(RECORD_BATCH_SIZE * 2 - RECORD_BATCH_SIZE * sent);
       expect(exporter.pending).toBe(0);
     },
