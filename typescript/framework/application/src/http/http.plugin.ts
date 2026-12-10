@@ -625,6 +625,49 @@ export class HttpPlugin implements Plugin {
     };
 
     /**
+     * Runs a request's middleware chain and its dispatch, in its context.
+     * No async frame of its own: the chain's promise carries the request, and
+     * its answer becomes the response in the continuation its caller adds.
+     */
+    const executeRequest = (
+      context: HttpRequestContextInternal,
+      matched: HandlerResult<RouteHandler<HttpRequestContext>>[] | undefined,
+    ): Promise<HttpResponse | undefined> => {
+      let middlewareChain: MiddlewareChain;
+      let dispatch: () => Promise<HttpResponse | undefined>;
+      try {
+        // Match route BEFORE running middlewares so ctx.route/params are available
+        if (matched === undefined) httpDispatcher.matchRoute(context);
+        else httpDispatcher.useMatch(context, matched);
+        // Bound the body before any middleware or handler reads it.
+        boundRequestBody(context, maxBodySizeBytes);
+        middlewareChain = routeChains.select(context);
+        // The context holds the run's DI context: a per-request scope is
+        // created lazily, only if a handler or middleware resolves a
+        // dependency (useContainer(), resolve(), .inject()).
+        dispatch = () => httpDispatcher.handle(context);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+
+      let answered: Promise<HttpResponse | undefined>;
+      try {
+        if (asyncContext) {
+          pendingContext = context;
+          pendingChain = middlewareChain;
+          pendingDispatch = dispatch;
+          pendingAnswerError = (e: unknown) => answerChainError(context, e);
+          answered = runInContext(context, runPendingChain) as Promise<HttpResponse | undefined>;
+        } else {
+          answered = runRequestChain(context, middlewareChain, dispatch, (e: unknown) => answerChainError(context, e));
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return answered;
+    };
+
+    /**
      * Serves one request through the framework pipeline. `matched` is the
      * match Bun's native router already made; without it, the JS router
      * matches the request. `url` and `method` are the request's own, when
@@ -654,56 +697,18 @@ export class HttpPlugin implements Plugin {
         served,
       );
 
-      const answerError = (e: unknown) => answerChainError(context, e);
-      const finishRequest = (res: HttpResponse | undefined) => finishResponse(context, res);
-      const failRequest = (error: unknown) => failResponse(context, error);
-
-      // No async frame of its own: the chain's promise carries the request, and
-      // its answer becomes the response in the continuation its caller adds.
-      const executeRequest = (): Promise<HttpResponse | undefined> => {
-        let middlewareChain: MiddlewareChain;
-        let dispatch: () => Promise<HttpResponse | undefined>;
-        try {
-          // Match route BEFORE running middlewares so ctx.route/params are available
-          if (matched === undefined) httpDispatcher.matchRoute(context);
-          else httpDispatcher.useMatch(context, matched);
-          // Bound the body before any middleware or handler reads it.
-          boundRequestBody(context, maxBodySizeBytes);
-          middlewareChain = routeChains.select(context);
-          // The context holds the run's DI context: a per-request scope is
-          // created lazily, only if a handler or middleware resolves a
-          // dependency (useContainer(), resolve(), .inject()).
-          dispatch = () => httpDispatcher.handle(context);
-        } catch (error) {
-          return Promise.reject(error);
-        }
-
-        let answered: Promise<HttpResponse | undefined>;
-        try {
-          if (asyncContext) {
-            pendingContext = context;
-            pendingChain = middlewareChain;
-            pendingDispatch = dispatch;
-            pendingAnswerError = answerError;
-            answered = runInContext(context, runPendingChain) as Promise<HttpResponse | undefined>;
-          } else {
-            answered = runRequestChain(context, middlewareChain, dispatch, answerError);
-          }
-        } catch (error) {
-          return Promise.reject(error);
-        }
-        return answered;
-      };
-
       if (deadlines === undefined) {
-        return executeRequest().then(finishRequest, failRequest);
+        return executeRequest(context, matched).then(
+          (res) => finishResponse(context, res),
+          (error: unknown) => failResponse(context, error),
+        );
       }
       // The promise the deadline also answers. The chain's answer settles it
       // directly: no promise waits on the response in between.
-      const response = context.start();
-      executeRequest().then(
-        (res) => context.settle(finishRequest, res),
-        (error: unknown) => context.settle(failRequest, error),
+      const response = context.__start();
+      executeRequest(context, matched).then(
+        (res) => context.__finish(finishResponse, res),
+        (error: unknown) => context.__finishFailed(failResponse, error),
       );
       return response;
     };
@@ -794,11 +799,11 @@ export class HttpPlugin implements Plugin {
         const response = finishResponse(context, answered);
         if (deadlines === undefined) return response;
         if (!(response instanceof Promise)) {
-          context.release();
+          context.__release();
           return response;
         }
-        const held = context.start(arrivedAt);
-        context.settle(sameResponse, response);
+        const held = context.__start(arrivedAt);
+        context.__settle(sameResponse, response);
         return held;
       }
       if (deadlines === undefined) {
@@ -807,10 +812,10 @@ export class HttpPlugin implements Plugin {
           (error: unknown) => failResponse(context, error),
         );
       }
-      const held = context.start(arrivedAt);
+      const held = context.__start(arrivedAt);
       answered.then(
-        (res) => context.finish(finishResponse, res),
-        (error: unknown) => context.finishFailed(failResponse, error),
+        (res) => context.__finish(finishResponse, res),
+        (error: unknown) => context.__finishFailed(failResponse, error),
       );
       return held;
     };

@@ -118,8 +118,6 @@ export class ServedBy {
  * builds it. A context derived with `Object.create` reads the request's.
  */
 class ColdState {
-  _queryParams: (() => Record<string, string>) | undefined = undefined;
-  _cachedQuery: Record<string, string> | undefined = undefined;
   _secured: (() => boolean) | undefined = undefined;
   _host: (() => string) | undefined = undefined;
   _domain: (() => string) | undefined = undefined;
@@ -135,6 +133,8 @@ class ColdState {
   _scopeContainerContext: ContainerContext | undefined = undefined;
   _scope: DetachedScope | undefined = undefined;
   __drain: AbortSignal | undefined = undefined;
+  /** Whether `__drain` was set on the request, so an explicit `undefined` replaces the server's. */
+  _drainSet = false;
   __requestError: unknown = undefined;
   __requestErrorLogged = false;
   __callbacks: ((r: HttpResponse) => HttpResponse)[] | undefined = undefined;
@@ -154,7 +154,6 @@ class ColdState {
  * to an inherited data field does.
  */
 type OwnSlots = {
-  _queryParams?: () => Record<string, string>;
   _secured?: () => boolean;
   _host?: () => string;
   _domain?: () => string;
@@ -178,7 +177,7 @@ function defineOwn(ctx: object, key: string, value: unknown): void {
 }
 
 /**
- * The resolving functions of the promise {@link HttpContext.start} builds,
+ * The resolving functions of the promise {@link HttpContext.__start} builds,
  * which it takes at once. One executor serves every request: building the
  * promise costs no closure, and no object as `Promise.withResolvers()` does.
  */
@@ -240,6 +239,9 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
    */
   private _deferred: DeferredTasks | DeferredWork | undefined;
   private _body: (<T>() => Promise<T | undefined>) | undefined;
+  /** The query accessor, read by every route that validates its query. */
+  private _queryParams: (() => Record<string, string>) | undefined;
+  private _cachedQuery: Record<string, string> | undefined;
   /** The request's log context once built; see {@link logContext}. */
   private _logContext: Record<string, unknown> | undefined;
   /** The route path of the deferred `http` log context, set by {@link deferHttpLogContext}. */
@@ -265,7 +267,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   deadlinePrev: RequestDeadline | undefined;
   deadlineNext: RequestDeadline | undefined;
   deadlineQueued: boolean;
-  /** The resolving functions of the promise the request answers through, from {@link start}. */
+  /** The resolving functions of the promise the request answers through, from {@link __start}. */
   private _resolve: ((response: Response) => void) | undefined;
   private _reject: ((reason: unknown) => void) | undefined;
 
@@ -300,6 +302,8 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
     this._served = served;
     this._deferred = undefined;
     this._body = undefined;
+    this._queryParams = undefined;
+    this._cachedQuery = undefined;
     this._logContext = undefined;
     this._logRoute = undefined;
     this._logMethod = undefined;
@@ -381,23 +385,22 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   }
 
   get queryParams(): () => Record<string, string> {
-    let queryParams = this.slot('_queryParams');
-    if (queryParams === undefined) {
+    if (this._queryParams === undefined) {
+      // Built on the request's own context, so a context derived from it
+      // reads the request's accessor, and a later replacement of it.
       const owner = requestOf(this);
-      queryParams = () => {
-        const cold = owner.cold();
-        if (cold._cachedQuery === undefined) {
-          cold._cachedQuery = parseQueryString(owner.scanner().query);
+      owner._queryParams = () => {
+        if (owner._cachedQuery === undefined) {
+          owner._cachedQuery = parseQueryString(owner.scanner().query);
         }
-        return cold._cachedQuery;
+        return owner._cachedQuery;
       };
-      owner.cold()._queryParams = queryParams;
     }
-    return queryParams;
+    return this._queryParams as () => Record<string, string>;
   }
 
   set queryParams(queryParams: () => Record<string, string>) {
-    this.setSlot('_queryParams', queryParams);
+    this._queryParams = queryParams;
   }
 
   get body(): <T>() => Promise<T | undefined> {
@@ -550,7 +553,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
     if (lifetime !== undefined) {
       endRequest = () => lifetime.stop();
     } else if (owner._served?.deadlines !== undefined) {
-      endRequest = () => owner.stopRequest();
+      endRequest = () => owner.__stopRequest();
     }
     if (endRequest !== undefined) owner.cold()._endRequest = endRequest;
     return endRequest;
@@ -583,12 +586,18 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
 
   /** Aborts when the server drains: a long stream ends on it. Set by the HTTP plugin on every request it serves. */
   get __drain(): AbortSignal | undefined {
-    return this._cold?.__drain ?? this._served?.drain;
+    const cold = this._cold;
+    return cold?._drainSet === true ? cold.__drain : this._served?.drain;
   }
 
   set __drain(drain: AbortSignal | undefined) {
-    if (this.isRequest()) this.cold().__drain = drain;
-    else defineOwn(this, '__drain', drain);
+    if (this.isRequest()) {
+      const cold = this.cold();
+      cold.__drain = drain;
+      cold._drainSet = true;
+    } else {
+      defineOwn(this, '__drain', drain);
+    }
   }
 
   get __requestError(): unknown {
@@ -915,7 +924,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   // answer that the response or the 408 settles first.
 
   /** Whether the deadline answered the request with a 408. */
-  timedOut(): boolean {
+  __timedOut(): boolean {
     return (this._flags & TIMED_OUT) !== 0;
   }
 
@@ -939,7 +948,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   }
 
   /** Ends the request now: its signal aborts with a `TimeoutError`, and its abort listeners are called. */
-  stopRequest(): void {
+  __stopRequest(): void {
     if ((this._flags & STOPPED) !== 0) return;
     this._flags |= STOPPED;
     const cold = this.cold();
@@ -951,7 +960,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   /** The deadline came first: the request stops and answers 408. */
   expire(): void {
     this._flags |= TIMED_OUT;
-    this.stopRequest();
+    this.__stopRequest();
     this._resolve?.((this._served as ServedBy).timeoutAnswer(this as unknown as HttpRequestContextInternal));
   }
 
@@ -961,7 +970,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
    * it. A request that never built its signal does not read req.signal here:
    * requestEnded() reads the signal, which still sees the client leave.
    */
-  release(): void {
+  __release(): void {
     if ((this._flags & (TIMED_OUT | STOPPED)) === 0 && !this._cold?._controller?.signal.aborted) {
       this.deadlineAt = undefined;
     }
@@ -969,11 +978,11 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
 
   /**
    * Queues the request on its deadline and gives the promise that answers it:
-   * with the response {@link settle} hands it, or with the 408 the shared
+   * with the response {@link __settle} hands it, or with the 408 the shared
    * deadline sweeper sends first. `arrivedAt` is when the request arrived, on
    * the `performance.now()` clock; now by default.
    */
-  start(arrivedAt?: number): Promise<Response> {
+  __start(arrivedAt?: number): Promise<Response> {
     const promise = new Promise<Response>(captureResolvers);
     this._resolve = capturedResolve;
     this._reject = capturedReject;
@@ -984,7 +993,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
   }
 
   /** Answers with what `answer` makes of the chain's outcome, unless the deadline answered first. */
-  settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void {
+  __settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void {
     try {
       this.respond(answer(outcome));
     } catch (error) {
@@ -994,10 +1003,10 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
 
   /**
    * Answers with the response `finish` makes of the chain's answer for this
-   * request, unless the deadline answered first: as {@link settle} does, with
+   * request, unless the deadline answered first: as {@link __settle} does, with
    * no function of its own for the outcome.
    */
-  finish(
+  __finish(
     finish: (context: HttpRequestContextInternal, res: HttpResponse | undefined) => Response | Promise<Response>,
     res: HttpResponse | undefined,
   ): void {
@@ -1008,8 +1017,8 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
     }
   }
 
-  /** {@link finish} for the chain's failure: answers with what `fail` makes of `error` for this request. */
-  finishFailed(
+  /** {@link __finish} for the chain's failure: answers with what `fail` makes of `error` for this request. */
+  __finishFailed(
     fail: (context: HttpRequestContextInternal, error: unknown) => Response | Promise<Response>,
     error: unknown,
   ): void {
@@ -1029,7 +1038,7 @@ class HttpContext implements RequestAbortHooks, SweptClient, RequestDeadline {
       return;
     }
     this._served?.deadlines?.remove(this);
-    this.release();
+    this.__release();
     this._resolve?.(response);
   }
 
@@ -1069,20 +1078,20 @@ export type ServedContext = HttpRequestContextInternal & ServedLifetime;
 /** The lifetime of a served request, as {@link HttpContext} implements it. */
 export interface ServedLifetime {
   /** Whether the deadline answered the request with a 408. */
-  timedOut(): boolean;
+  __timedOut(): boolean;
   /** The request answered: its deadline no longer bounds what runs on after it. */
-  release(): void;
+  __release(): void;
   /** Queues the request on its deadline; the promise answers with the response or the 408. */
-  start(arrivedAt?: number): Promise<Response>;
+  __start(arrivedAt?: number): Promise<Response>;
   /** Answers with what `answer` makes of `outcome`, unless the deadline answered first. */
-  settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void;
+  __settle<T>(answer: (outcome: T) => Response | Promise<Response>, outcome: T): void;
   /** Answers with what `finish` makes of `res` for this request, unless the deadline answered first. */
-  finish(
+  __finish(
     finish: (context: HttpRequestContextInternal, res: HttpResponse | undefined) => Response | Promise<Response>,
     res: HttpResponse | undefined,
   ): void;
-  /** {@link finish} for a failure. */
-  finishFailed(
+  /** {@link __finish} for a failure. */
+  __finishFailed(
     fail: (context: HttpRequestContextInternal, error: unknown) => Response | Promise<Response>,
     error: unknown,
   ): void;
@@ -1106,7 +1115,7 @@ export function serveContext(
 
 /** Whether the deadline answered the request `ctx` serves with a 408. */
 export function requestTimedOut(ctx: HttpRequestContext): boolean {
-  return ctx instanceof HttpContext && ctx.timedOut();
+  return ctx instanceof HttpContext && ctx.__timedOut();
 }
 
 export function buildHttpContext<C extends HttpRequestContext>(args: BuildContextArgs): C {
