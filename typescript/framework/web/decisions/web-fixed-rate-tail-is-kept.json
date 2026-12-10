@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "web-fixed-rate-tail-is-kept",
+  "statement": "@putnami/web keeps its /table/1000 fixed-rate p99 at up to 85 % over React alone's per pass (passes 62-83 %; 0.6.2: 47 % on the reference machine), short of the 20 % aim: about half a GC timing loop; stubbing handler and providers didn't measurably move it",
+  "settled": "2026-12-10",
+  "settledBy": "the owner, who chose to keep the tail, on a build session's proposal of its level",
+  "check": {
+    "kind": "json-value",
+    "files": ["bench/fixed-rate/fixed-rate.baseline.json"],
+    "pointer": "/withinKept",
+    "rule": "equals",
+    "value": true,
+    "whenMissing": "violated"
+  }
+}

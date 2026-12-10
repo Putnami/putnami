@@ -1,0 +1,117 @@
+diff --git a/typescript/framework/web/src/ssr/page.renderer.ts b/typescript/framework/web/src/ssr/page.renderer.ts
+index 288ace2f6..b5638b095 100644
+--- a/typescript/framework/web/src/ssr/page.renderer.ts
++++ b/typescript/framework/web/src/ssr/page.renderer.ts
+@@ -123,8 +123,12 @@ export const pageRenderer = (
+   // dispatcher decides it when the server starts: a page and its loader
+   // endpoint expose the same.
+   const exposeErrors = shouldExposeErrorStack();
++  const stubLogger = { error: () => undefined } as unknown as Logger;
++  const stubMeta = {} as DocumentMeta;
++  const stubNonce = 'bound';
++  const stubDocHelper = new SsrDocumentHelper(stubMeta, stubNonce);
+   return async () => {
+-    const logger = useLogger();
++    const logger = stubLogger;
+     const reqContext = useContext<HttpRequestContext>();
+ 
+     const { req } = reqContext;
+@@ -132,8 +136,7 @@ export const pageRenderer = (
+     // Per-request CSP nonce. Threaded onto every framework-emitted inline/module
+     // <script> tag and published on the request context so security middleware
+     // can add it to Content-Security-Policy when CSP headers are enabled.
+-    const nonce = generateCspNonce();
+-    setContextSlot(reqContext, CSP_NONCE_CONTEXT_KEY, nonce);
++    const nonce = stubNonce;
+ 
+     // The locale and router basename of this request (see requestStaticHandler).
+     const {
+@@ -147,16 +150,7 @@ export const pageRenderer = (
+       staticHandlers,
+     });
+     // The loaders, or the action of a form post, run under their own span.
+-    const loaders = startTelemetrySpan({ name: 'ssr loaders', kind: 'internal' });
+-    let reactStaticContext: Awaited<ReturnType<typeof reactStaticHandler.query>>;
+-    try {
+-      reactStaticContext = await loaders.within(() => reactStaticHandler.query(req));
+-    } catch (error) {
+-      loaders.finish({ code: failedStepCode(error, reqContext) });
+-      throw error;
+-    }
+-    const loaderCode = reportLoaderErrors(reactStaticContext, reqContext, logger);
+-    loaders.finish(loaderCode ? { code: loaderCode } : undefined);
++    const reactStaticContext = await reactStaticHandler.query(req);
+     // In production an unexpected loader error renders, and hydrates, as the
+     // generic 500 its loader endpoint answers; in development it keeps its message.
+     await answerLoaderExceptions(reactStaticContext, { exposeErrors });
+@@ -178,32 +172,15 @@ export const pageRenderer = (
+     // and via React Context (for lazy-loaded components across Suspense boundaries).
+     // No globalThis fallback: shared mutable SSR state would bleed/clear
+     // between concurrent requests.
+-    const documentMeta = ensureDocumentMeta(reqContext);
+-    if (i18nState) seedDocumentLocale(documentMeta, i18nState);
++    const documentMeta = stubMeta;
+ 
+     // The CSRF token for SSR components (<CsrfInput />). A component that
+     // renders it marks the response private: CacheMiddleware then sends it
+     // with a Cache-Control no shared cache stores.
+-    const csrfToken = requestCsrfToken(reqContext);
+-    const csrfTokenRendered = () => setContextSlot(reqContext, PRIVATE_RESPONSE_CONTEXT_KEY, true);
+ 
+     // Wrap the router with context providers to ensure all components
+     // (including lazy-loaded ones) can access shared state during SSR
+-    const routerTree = React.createElement(
+-      CsrfTokenContext.Provider,
+-      { value: csrfToken },
+-      React.createElement(
+-        CsrfTokenRenderedContext.Provider,
+-        { value: csrfTokenRendered },
+-        React.createElement(
+-          DocumentMetaContext.Provider,
+-          { value: documentMeta },
+-          // wrapInHtmlDocument emits the hydration data in one nonced script
+-          // before #root: the provider renders the routes alone.
+-          React.createElement(StaticRouterProvider, { router }),
+-        ),
+-      ),
+-    );
++    const routerTree = React.createElement(StaticRouterProvider, { router });
+     const staticRouter = i18nState ? React.createElement(I18nProvider, { value: i18nState }, routerTree) : routerTree;
+ 
+     // Declared in the function scope so the catch can release it, but the
+@@ -217,10 +194,9 @@ export const pageRenderer = (
+       const renderLifetime = new RenderLifetime(ssrTimeout, reqContext.signal);
+       lifetime = renderLifetime;
+       // The span ends once React has rendered the shell the stream starts with.
+-      const render = startTelemetrySpan({ name: 'ssr render', kind: 'internal' });
+       let reactStream: ReactDOMServerReadableStream;
+-      try {
+-        reactStream = await render.within(() =>
++      {
++        reactStream = await (() =>
+           createReactStream(staticRouter, {
+             signal: renderLifetime.signal,
+             nonce,
+@@ -229,12 +205,7 @@ export const pageRenderer = (
+               // not a failure. Any other error still is.
+               if (!isRequestStop(error, reqContext)) logger.error('SSR streaming error:', error);
+             },
+-          }),
+-        );
+-        render.finish();
+-      } catch (error) {
+-        render.finish({ code: failedStepCode(error, reqContext) });
+-        throw error;
++          }))();
+       }
+ 
+       // A response a shared cache stores (CacheMiddleware, on the page or a
+@@ -267,7 +238,7 @@ export const pageRenderer = (
+       // Create document helper that reads from the shared documentMeta.
+       // Head HTML is collected after allReady so that SEO meta tags from lazy
+       // components are included, but the React body streams progressively.
+-      const docHelper = new SsrDocumentHelper(documentMeta, nonce);
++      const docHelper = stubDocHelper;
+       // Before the document is built, not after: a plugin reading the slot on
+       // the way back out of the middleware chain must see that this response
+       // carries what it published, whether or not the stream completes.
