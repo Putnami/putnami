@@ -1,0 +1,281 @@
+{
+  "base": "valid/server-page-view.json",
+  "cases": [
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "google.com",
+      "valid": true,
+      "case": "a host"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "news.example.org:8443",
+      "valid": true,
+      "case": "a host with a port"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": true,
+      "case": "253 bytes, the bound"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:443",
+      "valid": true,
+      "case": "the bound leaves the port out"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false,
+      "case": "past the bound"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "Google.com",
+      "valid": false,
+      "case": "not lowercase"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "-x.com",
+      "valid": false,
+      "case": "a leading hyphen"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "x.com/path",
+      "valid": false,
+      "case": "a path"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "[::1]",
+      "valid": false,
+      "case": "an IPv6 literal"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "",
+      "valid": false,
+      "case": "empty"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "1.4.2",
+      "valid": true,
+      "case": "a version"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv",
+      "valid": true,
+      "case": "128 bytes, the bound"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "valid": true,
+      "case": "128 bytes of 2-byte characters"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv",
+      "valid": false,
+      "case": "past the bound"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "valid": false,
+      "case": "past the bound in bytes, not in characters"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "1.0\n",
+      "valid": false,
+      "case": "a control character"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "",
+      "valid": false,
+      "case": "empty"
+    },
+    {
+      "attribute": "analytics.browser_major",
+      "value": 0,
+      "valid": true,
+      "case": "zero"
+    },
+    {
+      "attribute": "analytics.browser_major",
+      "value": 9999,
+      "valid": true,
+      "case": "the bound"
+    },
+    {
+      "attribute": "analytics.browser_major",
+      "value": 10000,
+      "valid": false,
+      "case": "past the bound"
+    },
+    {
+      "attribute": "analytics.browser_major",
+      "value": -1,
+      "valid": false,
+      "case": "negative"
+    },
+    {
+      "attribute": "analytics.country",
+      "value": "FR",
+      "valid": true,
+      "case": "a country"
+    },
+    {
+      "attribute": "analytics.country",
+      "value": "fr",
+      "valid": false,
+      "case": "lowercase"
+    },
+    {
+      "attribute": "analytics.country",
+      "value": "FRA",
+      "valid": false,
+      "case": "three letters"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/*",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/docs/*",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[id]/*",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[...rest]",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/tasks/[id]",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "__unknown__",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "__unmatched__",
+      "valid": true,
+      "case": "a route the server matches"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": true,
+      "case": "256 bytes, the bound"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/tasks/:id",
+      "valid": false,
+      "case": "outside the grammar"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/docs/*/x",
+      "valid": false,
+      "case": "outside the grammar"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/docs/**",
+      "valid": false,
+      "case": "outside the grammar"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "tasks",
+      "valid": false,
+      "case": "outside the grammar"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false,
+      "case": "past the bound"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a b",
+      "valid": false,
+      "case": "outside the grammar"
+    },
+    {
+      "attribute": "traceId",
+      "value": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "valid": true,
+      "case": "a trace id"
+    },
+    {
+      "attribute": "traceId",
+      "value": "00000000000000000000000000000000",
+      "valid": false,
+      "case": "all zero"
+    },
+    {
+      "attribute": "traceId",
+      "value": "4BF92F3577B34DA6A3CE929D0E0E4736",
+      "valid": false,
+      "case": "uppercase"
+    },
+    {
+      "attribute": "traceId",
+      "value": "4bf92f3577b34da6a3ce929d0e0e473",
+      "valid": false,
+      "case": "short"
+    },
+    {
+      "attribute": "spanId",
+      "value": "00f067aa0ba902b7",
+      "valid": true,
+      "case": "a span id"
+    },
+    {
+      "attribute": "spanId",
+      "value": "0000000000000000",
+      "valid": false,
+      "case": "all zero"
+    },
+    {
+      "attribute": "spanId",
+      "value": "00f067aa0ba902b70",
+      "valid": false,
+      "case": "long"
+    }
+  ]
+}

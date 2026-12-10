@@ -124,6 +124,76 @@
           }
         }
       ]
+    },
+    {
+      "id": "analytics/forwarded-record",
+      "type": "feature",
+      "name": "Web analytics forwarded record",
+      "outcome": "A workload without a database forwards each accepted analytics event to the platform as one OTLP log record whose scope, attributes and bounds this module fixes, so the collector admits only what the record defines and nothing that identifies a person crosses",
+      "owner": "framework",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "the-record-names-its-scope-and-attributes",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-scope-event-name-and-version-are-pinned",
+              "the-attribute-list-is-the-shared-fixture",
+              "the-typescript-record-keys-equal-the-fixture"
+            ]
+          }
+        },
+        {
+          "id": "a-record-is-decoded-strictly-and-validated",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-valid-record-validates-and-every-invalid-one-is-refused",
+              "every-record-code-has-a-fixture",
+              "a-record-decode-failure-is-classified",
+              "the-day-is-the-utc-day-of-the-record-time"
+            ]
+          }
+        },
+        {
+          "id": "the-collector-keeps-only-what-the-record-defines",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "undefined-attributes-are-stripped",
+              "only-a-server-page-view-keeps-its-trace"
+            ]
+          }
+        },
+        {
+          "id": "the-typescript-mapping-follows-the-corpus",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-mapping-fixture-validates",
+              "the-typescript-mapping-gives-each-expected-record",
+              "nothing-outside-the-record-crosses"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

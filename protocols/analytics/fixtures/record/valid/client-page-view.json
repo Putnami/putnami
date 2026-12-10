@@ -1,0 +1,23 @@
+{
+  "timeUnixNano": "1788343198250000000",
+  "eventName": "putnami.analytics.event",
+  "attributes": {
+    "analytics.event_id": "0199116c-9000-7a1b-9c2d-3e4f5a6b7c01",
+    "analytics.name": "page_view",
+    "analytics.source": "client",
+    "analytics.day": "2026-09-02",
+    "analytics.visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+    "analytics.session_id": "0199116c-8e00-7a1b-8c2d-3e4f5a6b7c00",
+    "analytics.seq": 1,
+    "analytics.route": "/tasks/[id]",
+    "analytics.path": "/tasks/42",
+    "analytics.referrer_type": "internal",
+    "analytics.engagement_ms": 12500,
+    "analytics.browser": "safari",
+    "analytics.browser_major": 18,
+    "analytics.os": "ios",
+    "analytics.device_type": "mobile",
+    "analytics.language": "en",
+    "analytics.viewport_class": "sm"
+  }
+}

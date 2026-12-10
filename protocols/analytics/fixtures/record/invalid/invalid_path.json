@@ -1,0 +1,17 @@
+{
+  "timeUnixNano": "1788393600000000000",
+  "eventName": "putnami.analytics.event",
+  "attributes": {
+    "analytics.event_id": "0199116c-9300-7a1b-8c2d-3e4f5a6b7c04",
+    "analytics.name": "page_view",
+    "analytics.source": "server",
+    "analytics.day": "2026-09-03",
+    "analytics.visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+    "analytics.route": "__unmatched__",
+    "analytics.path": "/search?q=putnami",
+    "analytics.referrer_type": "direct",
+    "analytics.browser": "other",
+    "analytics.os": "other",
+    "analytics.device_type": "other"
+  }
+}

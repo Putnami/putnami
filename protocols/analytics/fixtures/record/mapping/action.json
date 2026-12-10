@@ -1,0 +1,63 @@
+{
+  "event": {
+    "event_id": "0199116c-9100-7a1b-ac2d-3e4f5a6b7c02",
+    "ts": "2026-09-02T09:59:57.750Z",
+    "day": "2026-09-02",
+    "name": "action",
+    "source": "client",
+    "app": "tasks",
+    "env": "production",
+    "app_version": null,
+    "visitor_id": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+    "visitor_kind": "daily",
+    "session_id": "0199116c-8e00-7a1b-8c2d-3e4f5a6b7c00",
+    "seq": 2,
+    "user_id": "user-42",
+    "route": "__none__",
+    "path": null,
+    "referrer": null,
+    "referrer_type": "direct",
+    "utm_source": null,
+    "utm_medium": null,
+    "utm_campaign": null,
+    "utm_content": null,
+    "utm_term": null,
+    "status_code": null,
+    "render_ms": null,
+    "engagement_ms": 0,
+    "action_name": "signup_click",
+    "outcome": null,
+    "props": {
+      "plan": "pro",
+      "seats": 3,
+      "trial": true
+    },
+    "browser": "firefox",
+    "browser_major": null,
+    "os": "linux",
+    "device_type": "desktop",
+    "language": null,
+    "viewport_class": null,
+    "country": null
+  },
+  "visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+  "record": {
+    "timeUnixNano": "1788343197750000000",
+    "eventName": "putnami.analytics.event",
+    "attributes": {
+      "analytics.event_id": "0199116c-9100-7a1b-ac2d-3e4f5a6b7c02",
+      "analytics.name": "action",
+      "analytics.source": "client",
+      "analytics.day": "2026-09-02",
+      "analytics.visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+      "analytics.session_id": "0199116c-8e00-7a1b-8c2d-3e4f5a6b7c00",
+      "analytics.seq": 2,
+      "analytics.route": "__none__",
+      "analytics.referrer_type": "direct",
+      "analytics.action": "signup_click",
+      "analytics.browser": "firefox",
+      "analytics.os": "linux",
+      "analytics.device_type": "desktop"
+    }
+  }
+}

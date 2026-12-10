@@ -1,0 +1,21 @@
+{
+  "timeUnixNano": "1788343201000000000",
+  "eventName": "putnami.analytics.event",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "spanId": "00f067aa0ba902b7",
+  "attributes": {
+    "analytics.event_id": "0199116c-9500-7a1b-8c2d-3e4f5a6b7c06",
+    "analytics.name": "page_view",
+    "analytics.source": "server",
+    "analytics.day": "2026-09-02",
+    "analytics.visitor": "q3F9k2LmZ8xTn4Rb7Wc1Ya",
+    "analytics.route": "/docs/*",
+    "analytics.path": "/docs/guides/setup",
+    "analytics.referrer_type": "direct",
+    "analytics.status_code": 200,
+    "analytics.render_ms": 21,
+    "analytics.browser": "chrome",
+    "analytics.os": "windows",
+    "analytics.device_type": "desktop"
+  }
+}

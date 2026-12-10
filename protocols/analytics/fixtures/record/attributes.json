@@ -1,0 +1,154 @@
+{
+  "scope": {
+    "name": "putnami.analytics",
+    "version": "1"
+  },
+  "eventName": "putnami.analytics.event",
+  "attributes": [
+    {
+      "key": "analytics.event_id",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.name",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.source",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.day",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.app_version",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.visitor",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.session_id",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.seq",
+      "kind": "int",
+      "required": false
+    },
+    {
+      "key": "analytics.route",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.path",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.referrer_host",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.referrer_type",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.utm_source",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.utm_medium",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.utm_campaign",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.utm_content",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.utm_term",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.status_code",
+      "kind": "int",
+      "required": false
+    },
+    {
+      "key": "analytics.render_ms",
+      "kind": "int",
+      "required": false
+    },
+    {
+      "key": "analytics.engagement_ms",
+      "kind": "int",
+      "required": false
+    },
+    {
+      "key": "analytics.action",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.outcome",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.browser",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.browser_major",
+      "kind": "int",
+      "required": false
+    },
+    {
+      "key": "analytics.os",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.device_type",
+      "kind": "string",
+      "required": true
+    },
+    {
+      "key": "analytics.language",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.viewport_class",
+      "kind": "string",
+      "required": false
+    },
+    {
+      "key": "analytics.country",
+      "kind": "string",
+      "required": false
+    }
+  ]
+}
