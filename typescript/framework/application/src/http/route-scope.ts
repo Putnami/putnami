@@ -36,7 +36,14 @@ type ScopedMiddleware = HttpMiddleware & { [ACTS_ON_ROUTE]?: ActsOnRoute };
  * The predicate must be conservative: it may answer `false` only when the
  * middleware, on every request matched to that route alone, would call
  * `next()` and return its result unchanged. A request with no matched route,
- * or with several candidate routes, still runs every middleware.
+ * or with several candidate routes, runs every middleware on the pipeline.
+ *
+ * The server also asks the predicate about a request no route matches at a
+ * path whose pattern no other pattern overlaps: a HEAD, an OPTIONS or a
+ * method no route serves there, with that method, the pattern, and neither
+ * `minimal`, `csrfExempt` nor the headers opt-out. A `false` must then hold
+ * for that request too: Bun's route table answers it with no middleware
+ * when only the security headers act on it.
  */
 export function actsOnRoutes(middleware: HttpMiddleware, actsOn: ActsOnRoute): HttpMiddleware {
   (middleware as ScopedMiddleware)[ACTS_ON_ROUTE] = actsOn;

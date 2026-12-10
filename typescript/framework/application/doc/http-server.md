@@ -82,7 +82,8 @@ rewritten request to the framework's router.
 
 The framework's router matches everything else:
 
-- `HEAD`, `OPTIONS`, and the 404 and 405 answers;
+- `HEAD`, `OPTIONS` and the 405 answer at the path of such a route, unless
+  Bun answers them (below), and the 404 answer;
 - every route of a method that has an optional or suffixed pattern, or a `*`
   before the end;
 - a route whose path a `native()` route may share;
@@ -91,6 +92,21 @@ The framework's router matches everything else:
   the endpoint's schema types the parameter as a `Uuid`, a number or a
   boolean, which refuses such a value with a 400. Bun sends every other
   spelling of a path, such as a leading `//`, to the framework's router.
+
+Bun's table also answers `HEAD`, `OPTIONS` and a method the path does not
+serve at the path of a route Bun matches, with no middleware chain, when no
+other pattern of any method can match that path, the server has no rewrite,
+no route serves that method there, and no middleware but the security headers acts on those
+requests: `OPTIONS` is 204 with `Allow` and the security headers, a wrong
+`GET`, `POST`, `PUT`, `PATCH` or `DELETE` is 405 with `Allow`, and `HEAD`
+runs the `GET` route's compiled function and strips its answer's body. The
+answers are those of the pipeline. The request log, CORS, CSRF tokens,
+telemetry, compression, the origin guard on an unsafe method, or any
+middleware that declares no route scope keeps those requests on the
+pipeline, as does a `GET` route with `headMeta`; the platform probes keep a
+wrong `GET` on the pipeline at a path that may match a probe path. A
+generated route (below) hands `HEAD` to the pipeline. A route registered after start takes these answers out of Bun's
+table. The `debug` list of compiled routes names them (`methodAnswered`).
 
 The pages of a React application, `api()` stream and WebSocket routes and
 gRPC calls stay on the framework's router. Wrap a handler in `servedByFetch`

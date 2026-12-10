@@ -215,8 +215,14 @@ function picksFirst(a: readonly Segment[], b: readonly Segment[]): boolean {
  * segments and whole-segment params counts as matching anything.
  */
 export function patternsMayOverlap(a: string, b: string): boolean {
-  const left = looseSegmentsOf(routerRoute(a));
-  const right = looseSegmentsOf(routerRoute(b));
+  return segmentsMayOverlap(looseSegmentsOf(routerRoute(a)), looseSegmentsOf(routerRoute(b)));
+}
+
+/** {@link patternsMayOverlap} of two patterns' {@link looseSegmentsOf segments}. */
+function segmentsMayOverlap(
+  left: readonly (string | null | typeof REST)[] | undefined,
+  right: readonly (string | null | typeof REST)[] | undefined,
+): boolean {
   if (left === undefined || right === undefined) return true;
   const n = Math.max(left.length, right.length);
   for (let i = 0; i < n; i++) {
@@ -251,7 +257,7 @@ function looseSegmentsOf(route: string): Segment[] | undefined {
 }
 
 /** The pattern as the JS router records it: a leading slash, trimmed. */
-function routerRoute(path: string): string {
+export function routerRoute(path: string): string {
   const route = path === '' ? '/' : path[0] === '/' ? path : `/${path}`;
   return route.trim();
 }
@@ -269,6 +275,39 @@ interface Pattern {
   readonly registered: RegisteredRoute[];
   /** Whether Bun's table holds the pattern. */
   native: boolean;
+}
+
+/**
+ * The patterns of `routes`, as the JS router records them, that use only
+ * static and whole-segment param segments and may match no path another
+ * pattern of any method matches: the methods routed at each path they match,
+ * and so its `Allow`, are those of the pattern alone.
+ */
+export function alonePatterns(routes: readonly RegisteredRoute[]): Set<string> {
+  const patterns = new Map<string, Segment[] | undefined>();
+  for (const { path } of routes) {
+    const route = routerRoute(path);
+    if (!patterns.has(route)) patterns.set(route, looseSegmentsOf(route));
+  }
+  // The JS router reads `/` as a param route when a pattern starts with a
+  // param, and answers a one-segment path with it (see nativeEndpoints).
+  const root = patterns.get('/');
+  if (root !== undefined && [...patterns.values()].some((segments) => segments?.[0] === null)) {
+    patterns.set('/', [null]);
+  }
+  const alone = new Set<string>();
+  for (const [route, segments] of patterns) {
+    if (segments === undefined || segments.includes(REST) || segmentsOf(route) === undefined) continue;
+    let overlapping = false;
+    for (const [other, otherSegments] of patterns) {
+      if (other !== route && segmentsMayOverlap(segments, otherSegments)) {
+        overlapping = true;
+        break;
+      }
+    }
+    if (!overlapping) alone.add(route);
+  }
+  return alone;
 }
 
 /**

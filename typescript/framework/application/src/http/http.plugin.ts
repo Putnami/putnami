@@ -39,11 +39,19 @@ import {
 import type { HttpRequestContext, HttpRequestContextInternal, Server as HttpServer } from './http-context.type';
 import { HttpDispatcher, isRequestStop, requestEnded } from './http-dispatcher';
 import type { HttpMethod } from './http-method.type';
-import { HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
+import { computeAllowHeader, HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
 import type { MiddlewareForm } from './middleware-form';
-import { type NativeEndpoint, nativeEndpoints, paramsAgree } from './native-endpoints';
+import { alonePatterns, type NativeEndpoint, nativeEndpoints, paramsAgree, routerRoute } from './native-endpoints';
+import {
+  HEAD_FORM,
+  nativeOptionsAnswer,
+  nativeWrongMethodAnswer,
+  onlySecurityHeaders,
+  unmatchedTraits,
+} from './native-method-answers';
+import { UrlScanner } from './url.scanner';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
 import {
   answersProblemDetails,
@@ -103,6 +111,21 @@ type CompiledServe = (
   server: Server<WsDataType>,
   params: Record<string, string> | undefined,
 ) => Response | Promise<Response>;
+
+/** The answers Bun's table gives at an endpoint's path to the methods its handler does not serve. */
+interface MethodAnswers {
+  /** The compiled HEAD of each GET endpoint whose HEAD leaves the pipeline. */
+  readonly heads: Map<NativeEndpoint, CompiledServe>;
+  /** The method map entries the answers below took, filled as the table is built. */
+  readonly answered: [Record<string, unknown>, string][];
+  /** The OPTIONS answer at a pattern's paths, or `undefined` when OPTIONS keeps the pipeline. */
+  options(route: string): ReturnType<typeof nativeOptionsAnswer> | undefined;
+  /** The 405 answer to `method` at a pattern's paths, or `undefined` when it keeps the pipeline. */
+  wrongMethod(method: string, route: string): ((req: Request) => Response) | undefined;
+}
+
+/** The methods Bun serves by name that a path's table answers 405 when no route serves them. */
+const NATIVE_ANSWERED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
 /** An endpoint Bun matches, compiled at start: its match, its handler and its middlewares' forms. */
 interface CompiledRoute {
@@ -349,6 +372,12 @@ export class HttpPlugin implements Plugin {
    * the server runs without one. A WebSocket route registered after start calls it.
    */
   private _addWebSocket: (() => void) | undefined;
+  /**
+   * Takes Bun's answers to HEAD, OPTIONS and wrong methods out of its table,
+   * once: a route registered after start may change them, and the pipeline
+   * reads the routes live.
+   */
+  private _dropMethodAnswers: (() => void) | undefined;
   private options: ServerOptions;
   private middlewares: HttpMiddleware[] = [];
   private outermostMiddlewares: HttpMiddleware[] = [];
@@ -356,6 +385,8 @@ export class HttpPlugin implements Plugin {
   /** `METHOD route` of each route registered with `problemDetails`. */
   private readonly _problemRoutes = new Set<string>();
   private _nativeRoutes: NativeRouteEntry[] = [];
+  /** The methods middleware of the last start, when the server answers HEAD, OPTIONS or TRACE itself. */
+  private _httpMethodsMiddleware: HttpMiddleware | undefined;
   /** The shape of the routes the last start compiled, built on its first read; see {@link routeShape}. */
   private _routeShape: (() => ServerRouteShape) | undefined;
   private _rewrites: RequestRewrite[] = [];
@@ -409,6 +440,7 @@ export class HttpPlugin implements Plugin {
     this._routeEntries.push({ method, path, handler, options });
     if (options?.problemDetails) this._problemRoutes.add(problemRouteKey(method, path));
     this.router.route(method, path, handler, options);
+    if (this._dropMethodAnswers !== undefined) this._dropMethodAnswers();
     if (this._addWebSocket !== undefined && WEBSOCKET_METHODS.has(method)) this._addWebSocket();
     return this;
   }
@@ -939,15 +971,14 @@ export class HttpPlugin implements Plugin {
         firstPartyErrors: match.firstPartyErrors,
         maxBodySizeBytes: match.maxBodySizeBytes,
       });
-      const compiled = compiledForms(
-        routeChains.middlewaresFor({
-          method: endpoint.method,
-          route: match.route,
-          minimal: match.minimal === true,
-          securityHeaders: match.securityHeaders !== false,
-          csrfExempt: match.csrfExempt === true,
-        }),
-      );
+      const acting = routeChains.middlewaresFor({
+        method: endpoint.method,
+        route: match.route,
+        minimal: match.minimal === true,
+        securityHeaders: match.securityHeaders !== false,
+        csrfExempt: match.csrfExempt === true,
+      });
+      const compiled = compiledForms(acting);
       if ('reason' in compiled) return compiled.reason;
       const route: CompiledRoute = {
         method: endpoint.method,
@@ -962,7 +993,70 @@ export class HttpPlugin implements Plugin {
         runForms: () => takeRequest().run(httpDispatcher, match.handler),
       };
       compiledEndpoints.push({ endpoint, compiled: route, accept: match.accept });
+      if (endpoint.method === 'GET' && headServed(endpoint, acting)) {
+        // HEAD runs the GET route, its answer stripped of its body where the
+        // methods middleware strips it: innermost, before any form leaves.
+        const head: CompiledRoute = { ...route, forms: [...route.forms, HEAD_FORM], native: false };
+        compiledHeads.set(endpoint, (req, server, params) => serveCompiled(req, server, head, params));
+      }
       return (req, server, params) => serveCompiled(req, server, route, params);
+    };
+    // The compiled HEAD of each GET endpoint Bun answers HEAD for.
+    const compiledHeads = new Map<NativeEndpoint, CompiledServe>();
+
+    // Bun's table answers HEAD, OPTIONS and a wrong method at a path whose
+    // pattern no other pattern overlaps, when no middleware but the security
+    // headers acts on those requests: the chain would add nothing.
+    const methodsConfig = this.resolveHttpMethodsConfig();
+    const methodsMiddleware = this._httpMethodsMiddleware;
+    const alone = this._rewrites.length === 0 ? alonePatterns(this._routeEntries) : new Set<string>();
+    const routedAt = new Map<string, Set<string>>();
+    for (const { method, path } of this._routeEntries) {
+      const route = routerRoute(path);
+      let methods = routedAt.get(route);
+      if (methods === undefined) {
+        methods = new Set();
+        routedAt.set(route, methods);
+      }
+      methods.add(method);
+    }
+    /** Whether a HEAD request at a GET endpoint's path runs as the GET route plus its body stripped, as the chain would. */
+    const headServed = (endpoint: NativeEndpoint, acting: readonly HttpMiddleware[]): boolean => {
+      const { route, headMeta } = endpoint.match;
+      if (!methodsConfig.head || headMeta !== undefined || !alone.has(route) || routedAt.get(route)?.has('HEAD')) {
+        return false;
+      }
+      // The middlewares a HEAD request runs around the GET handler are the GET route's own.
+      const head = routeChains.middlewaresFor(unmatchedTraits('HEAD', route)).filter((m) => m !== methodsMiddleware);
+      if (onlySecurityHeaders(head, undefined) === undefined || head.length !== acting.length) return false;
+      return head.every((middleware, i) => middleware === acting[i]);
+    };
+    /** The methods the JS router routes at the paths of an alone pattern. */
+    const methodsAt = (route: string): string[] =>
+      this.router.findMethods(new UrlScanner(`http://localhost${route.replace(/\[[^\]]+\]/g, '_')}`).path);
+    const methodAnswers: MethodAnswers = {
+      heads: compiledHeads,
+      answered: [],
+      options: (route) => {
+        if (!methodsConfig.options || !alone.has(route) || routedAt.get(route)?.has('OPTIONS')) return undefined;
+        const security = onlySecurityHeaders(
+          routeChains.middlewaresFor(unmatchedTraits('OPTIONS', route)),
+          methodsMiddleware,
+        );
+        if (security === undefined) return undefined;
+        return nativeOptionsAnswer(computeAllowHeader(methodsAt(route), methodsConfig), security);
+      },
+      wrongMethod: (method, route) => {
+        if (!alone.has(route) || routedAt.get(route)?.has(method)) return undefined;
+        // The security headers decorate no answer here: the server answers after the chain.
+        if (
+          onlySecurityHeaders(routeChains.middlewaresFor(unmatchedTraits(method, route)), methodsMiddleware) ===
+          undefined
+        ) {
+          return undefined;
+        }
+        return nativeWrongMethodAnswer(formatAllowHeader(methodsAt(route)), this.options.problemDetails === true);
+      },
     };
     // The compiled endpoints, in the order Bun's table takes them: what route generation reads.
     const compiledEndpoints: CompiledEndpoint[] = [];
@@ -970,7 +1064,7 @@ export class HttpPlugin implements Plugin {
     // Native routes are served by Bun's own router, ahead of (and bypassing)
     // the JS pipeline below. Anything not matched here falls through to fetch().
     // Endpoints Bun can match alone join them, through the pipeline.
-    const nativeRoutes = this.buildNativeRoutes(serveRequest, compileEndpoint);
+    const nativeRoutes = this.buildNativeRoutes(serveRequest, compileEndpoint, methodAnswers);
     // What generation reads, built the first time it reads it: a server that
     // serves no generated routes builds it only when `routeShape()` is called.
     let generation: { routes: GeneratableRoute[]; shape: ServerRouteShape } | undefined;
@@ -1142,12 +1236,25 @@ export class HttpPlugin implements Plugin {
     };
     this.server = takesWebSocket ? serve<WsDataType>({ ...options, websocket }) : serve<WsDataType>(options);
     // A WebSocket route registered after start adds the handler, once.
+    let webSocketAdded = takesWebSocket;
     this._addWebSocket = takesWebSocket
       ? undefined
       : () => {
           this._addWebSocket = undefined;
+          webSocketAdded = true;
           this.server?.reload({ ...routes, fetch, websocket } as never);
         };
+    // A route registered after start takes Bun's answers to the other methods
+    // out of its table: the pipeline answers them from the live routes.
+    this._dropMethodAnswers =
+      methodAnswers.answered.length === 0 && compiledHeads.size === 0
+        ? undefined
+        : () => {
+            this._dropMethodAnswers = undefined;
+            for (const [byMethod, method] of methodAnswers.answered) delete byMethod[method];
+            compiledHeads.clear();
+            this.server?.reload((webSocketAdded ? { ...routes, fetch, websocket } : { ...routes, fetch }) as never);
+          };
     // The framework's own refusals read the scope from the server a request arrived on.
     registerProblemScope(this.server, problemScope);
 
@@ -1222,6 +1329,7 @@ export class HttpPlugin implements Plugin {
     if (!server) return;
     this.server = undefined;
     this._addWebSocket = undefined;
+    this._dropMethodAnswers = undefined;
     // Told first, so every negotiated stream and WebSocket conversation this
     // run serves ends now — the in-flight wait below would otherwise hold each
     // one to the deadline.
@@ -1317,8 +1425,10 @@ export class HttpPlugin implements Plugin {
     // Auto-handle HEAD / OPTIONS / TRACE (part of the secure defaults — skipped
     // under `secure: false` unless `httpMethods` is explicitly configured).
     const httpMethodsConfig = this.resolveHttpMethodsConfig();
+    this._httpMethodsMiddleware = undefined;
     if (httpMethodsConfig.head || httpMethodsConfig.options || httpMethodsConfig.trace) {
-      middlewares.push(HttpMethodsMiddleware(this.router, httpMethodsConfig));
+      this._httpMethodsMiddleware = HttpMethodsMiddleware(this.router, httpMethodsConfig);
+      middlewares.push(this._httpMethodsMiddleware);
     }
 
     return middlewares;
@@ -1346,6 +1456,7 @@ export class HttpPlugin implements Plugin {
   private buildNativeRoutes(
     serveRequest: ServeRequest,
     compile: (endpoint: NativeEndpoint) => CompiledServe | string,
+    methodAnswers: MethodAnswers,
   ): Record<string, BunNativeRoute> | undefined {
     const routes: Record<string, BunNativeRoute> = {};
     let empty = true;
@@ -1380,6 +1491,11 @@ export class HttpPlugin implements Plugin {
     );
     const compiledRoutes: string[] = [];
     const chained: { method: string; route: string; reason: string }[] = [];
+    // The method map of each endpoint pattern, and the endpoint's param names, by pattern.
+    const answeredPatterns = new Map<
+      string,
+      { byMethod: Record<string, BunNativeHandler | Response>; paramNames: readonly string[] }
+    >();
     const rewrites = this._rewrites;
     const rewritten = (req: Request) => this.rewrittenUrl(req) !== undefined;
     for (const endpoint of endpoints) {
@@ -1397,17 +1513,51 @@ export class HttpPlugin implements Plugin {
         endpoint,
         serveRequest,
         typeof compiled === 'string' ? undefined : compiled,
+        methodAnswers.heads,
         this.options.contentNegotiation !== false,
         rewrites,
         rewritten,
         (req) => this.router.findPath(endpoint.method, endpoint.route, req.headers.get('Accept')),
       );
       empty = false;
+      if (!answeredPatterns.has(endpoint.route)) {
+        answeredPatterns.set(endpoint.route, { byMethod, paramNames: endpoint.paramNames });
+      }
+    }
+    // The answers at each endpoint's path to the other methods Bun serves by name.
+    const methodAnswered: string[] = [];
+    for (const [route, { byMethod, paramNames }] of answeredPatterns) {
+      // A param Bun reads otherwise than the JS router sends the request to the pipeline, as its endpoint does.
+      const guarded =
+        (answer: (req: Request) => Response): BunNativeHandler =>
+        (req, server) =>
+          paramsAgree((req as Request & { params: Record<string, string> }).params, paramNames)
+            ? answer(req)
+            : serveRequest(req, server);
+      const options = methodAnswers.options(route);
+      if (options !== undefined && byMethod['OPTIONS'] === undefined) {
+        byMethod['OPTIONS'] = paramNames.length > 0 ? guarded(options.answer) : (options.static ?? options.answer);
+        methodAnswers.answered.push([byMethod, 'OPTIONS']);
+        methodAnswered.push(`OPTIONS ${route}`);
+      }
+      for (const method of NATIVE_ANSWERED_METHODS) {
+        if (byMethod[method] !== undefined) continue;
+        const wrong = methodAnswers.wrongMethod(method, route);
+        if (wrong === undefined) continue;
+        const answer: BunNativeHandler = paramNames.length > 0 ? guarded(wrong) : wrong;
+        // Bun serves HEAD from the GET entry: a HEAD request there keeps the pipeline.
+        byMethod[method] =
+          method === 'GET'
+            ? (req, server) => (req.method === 'HEAD' ? serveRequest(req, server) : answer(req, server))
+            : answer;
+        methodAnswers.answered.push([byMethod, method]);
+        methodAnswered.push(`${method} ${route}`);
+      }
     }
     if (endpoints.length > 0) {
       // Which routes run compiled, and why the others keep the chain: a
       // middleware with no synchronous form returns a route to the chain.
-      useLogger('putnami').debug('compiled routes', { compiled: compiledRoutes, chained });
+      useLogger('putnami').debug('compiled routes', { compiled: compiledRoutes, chained, methodAnswered });
     }
     return empty ? undefined : routes;
   }
@@ -1616,6 +1766,7 @@ function nativeEndpointHandler(
   endpoint: NativeEndpoint,
   serveRequest: ServeRequest,
   compiled: CompiledServe | undefined,
+  heads: ReadonlyMap<NativeEndpoint, CompiledServe>,
   negotiate: boolean,
   rewrites: readonly unknown[],
   rewritten: (req: Request) => boolean,
@@ -1629,8 +1780,14 @@ function nativeEndpointHandler(
   return (req, server) => {
     // A rewrite may route the request elsewhere: the pipeline rewrites it and the JS router matches it.
     if (rewrites.length !== 0 && rewritten(req)) return serveRequest(req, server);
-    // Bun serves HEAD from the GET route: the pipeline derives HEAD itself.
-    if (req.method !== method) return serveRequest(req, server);
+    // Bun serves HEAD from the GET route: its compiled HEAD answers it, when
+    // it has one, and the pipeline derives it otherwise.
+    let serve = compiled;
+    if (req.method !== method) {
+      const head = req.method === 'HEAD' ? heads.get(endpoint) : undefined;
+      if (head === undefined) return serveRequest(req, server);
+      serve = head;
+    }
     // Bun hands a route only a target that spells it (`/health`, with a
     // query or in absolute form); `//health`, `/./health`, `/h%65alth` or
     // `/HEALTH` go to fetch (bun-router.test.ts). A route Bun matches reads
@@ -1651,10 +1808,10 @@ function nativeEndpointHandler(
       const matched = matchAll(req);
       return matched.length === 0 ? serveRequest(req, server) : serveRequest(req, server, matched, undefined, method);
     }
-    if (compiled !== undefined && answersAnyAccept) return compiled(req, server, params);
+    if (serve !== undefined && answersAnyAccept) return serve(req, server, params);
     const accepted = acceptScore(match.accept, requestAcceptOf(negotiate ? req.headers.get('Accept') : null));
     if (accepted === 0) return serveRequest(req, server);
-    if (compiled !== undefined) return compiled(req, server, params);
+    if (serve !== undefined) return serve(req, server, params);
     const matched = [
       {
         route: match.route,

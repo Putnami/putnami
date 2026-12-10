@@ -266,27 +266,29 @@ describe('endpoints served through Bun routes', () => {
 
   it('hands a request the JS router could answer differently back to it, with the same answer', async () => {
     const { base, routed } = await start();
+    const slash = await fetch(`${base}/users/42/`);
+    expect(await slash.json()).toEqual({ id: '42', route: '/users/[id]' });
+    expect(routed()).toBe(1);
+  });
+
+  it("answers HEAD and OPTIONS from Bun's table, and keeps an unsafe wrong method and 404 on the fetch path", async () => {
+    const { base, routed } = await start();
     const head = await fetch(`${base}/users/42`, { method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(await head.text()).toBe('');
-    const slash = await fetch(`${base}/users/42/`);
-    expect(await slash.json()).toEqual({ id: '42', route: '/users/[id]' });
-    // HEAD matches twice: once in fetch, once more as GET in the HTTP methods middleware.
-    expect(routed()).toBe(3);
-  });
-
-  it('keeps 405, OPTIONS and 404 on the fetch path', async () => {
-    const { base } = await start();
+    const options = await fetch(`${base}/users`, { method: 'OPTIONS' });
+    expect(options.status).toBe(204);
+    expect(options.headers.get('Allow')).toContain('POST');
+    expect(routed()).toBe(0);
+    // The origin guard acts on an unsafe method.
     const notAllowed = await fetch(`${base}/users/42`, { method: 'DELETE' });
     expect(notAllowed.status).toBe(405);
     expect(notAllowed.headers.get('Allow')).toContain('GET');
     await notAllowed.arrayBuffer();
-    const options = await fetch(`${base}/users`, { method: 'OPTIONS' });
-    expect(options.status).toBe(204);
-    expect(options.headers.get('Allow')).toContain('POST');
     const missing = await fetch(`${base}/nowhere`);
     expect(missing.status).toBe(404);
     await missing.arrayBuffer();
+    expect(routed()).toBe(2);
   });
 
   it('maps the endpoints of a server with rewrites, and hands a rewritten request to the JS router', async () => {

@@ -71,19 +71,29 @@ const SETTLE_MS = 200;
 /** The share of an allocation window's collections that may log no bytes before the window fails. */
 const MAX_UNLOGGED_SHARE = 0.05;
 const ROUTES = ['health', 'get', 'list', 'insert'] as const;
-/** Each route alone, then `mixed`: the four in turn over one connection pool. */
+/** Each route alone, then `mixed`: the four in turn over one connection pool. A run measures them by default, and the baseline holds them. */
 export const SCENARIOS = [...ROUTES, 'mixed'] as const;
+/**
+ * The answers the server gives at a route's path without its handler's own
+ * method, measured on demand (`--scenarios`): `head` (HEAD of the get route),
+ * `options` (OPTIONS of it) and `wrong` (a PUT it does not serve, 405).
+ */
+export const METHOD_SCENARIOS = ['head', 'options', 'wrong'] as const;
+export const ALL_SCENARIOS = [...SCENARIOS, ...METHOD_SCENARIOS] as const;
 export const CONFIGS = ['default', 'bare', 'matched', 'off'] as const;
 /** Every row the bench writes has an email under this domain, so it deletes nothing else. */
 const BENCH_DOMAIN = '@request-cpu.bench.example';
 const LOAD_PREFIX = 'load-';
 type RouteName = (typeof ROUTES)[number];
-export type Scenario = (typeof SCENARIOS)[number];
+/** A scenario every run measures and every baseline holds. */
+export type CoreScenario = (typeof SCENARIOS)[number];
+export type MethodScenario = (typeof METHOD_SCENARIOS)[number];
+export type Scenario = CoreScenario | MethodScenario;
 export type Config = (typeof CONFIGS)[number];
 
 /** One route as the load process sends it. */
 interface RouteRequest {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'HEAD' | 'OPTIONS' | 'PUT';
   path: string;
   /** For an insert: a body made unique per request from a counter. */
   insert?: boolean;
@@ -97,6 +107,7 @@ interface LoadResult {
 
 interface Options {
   configs: Config[];
+  scenarios: Scenario[];
   rounds: number;
   seconds: number;
   allocSeconds: number;
@@ -133,7 +144,8 @@ export interface LiveHeap {
 }
 
 export interface ConfigResult {
-  scenarios: Record<Scenario, ScenarioCost>;
+  /** Every core scenario in a baseline; a method scenario when the run measured it. */
+  scenarios: Record<CoreScenario, ScenarioCost> & Partial<Record<MethodScenario, ScenarioCost>>;
   liveHeap: LiveHeap;
 }
 
@@ -338,6 +350,7 @@ async function runLoad(spec: { url: string; routes: RouteRequest[]; seconds: num
 export function parseOptions(argv: string[]): Options {
   const options: Options = {
     configs: ['bare', 'matched'],
+    scenarios: [...SCENARIOS],
     rounds: 3,
     seconds: 10,
     allocSeconds: 5,
@@ -364,6 +377,15 @@ export function parseOptions(argv: string[]): Options {
           throw new Error(`--configs takes a comma-separated list of ${CONFIGS.join(', ')}`);
         }
         options.configs = [...new Set(list)] as Config[];
+        break;
+      }
+      case '--scenarios': {
+        const list = (argv[++i] ?? '').split(',').filter(Boolean);
+        const unknown = list.filter((name) => !(ALL_SCENARIOS as readonly string[]).includes(name));
+        if (list.length === 0 || unknown.length > 0) {
+          throw new Error(`--scenarios takes a comma-separated list of ${ALL_SCENARIOS.join(', ')}`);
+        }
+        options.scenarios = ALL_SCENARIOS.filter((name) => list.includes(name));
         break;
       }
       case '--rounds':
@@ -720,6 +742,20 @@ function gitCommit(): string {
   return `${result.stdout.toString().trim()}${measuredTreeDirty(WORKSPACE_ROOT) ? '-dirty' : ''}`;
 }
 
+/**
+ * The request of a method scenario at `path`, and the status the
+ * configuration answers it with: HEAD and OPTIONS are answered where the
+ * server handles them (`default` and `matched`), 404 where it does not
+ * (`httpMethods: false`); a method the path does not serve is 405 in every
+ * configuration.
+ */
+export function methodRequest(scenario: MethodScenario, config: Config, path: string): RouteRequest {
+  const handled = config === 'default' || config === 'matched';
+  if (scenario === 'head') return { method: 'HEAD', path, expectStatus: handled ? 200 : 404 };
+  if (scenario === 'options') return { method: 'OPTIONS', path, expectStatus: handled ? 204 : 404 };
+  return { method: 'PUT', path, expectStatus: 405 };
+}
+
 export interface ComparedRow extends ScenarioCost {
   config: Config;
   scenario: Scenario;
@@ -737,8 +773,9 @@ export function compare(
   for (const config of CONFIGS) {
     const result = current[config];
     if (!result) continue;
-    for (const scenario of SCENARIOS) {
+    for (const scenario of ALL_SCENARIOS) {
       const cost = result.scenarios[scenario];
+      if (!cost) continue;
       const before = baseline?.[config]?.scenarios[scenario];
       rows.push(
         before
@@ -758,10 +795,11 @@ export function compare(
 }
 
 /** The medians of a configuration's rounds, rounded for print and storage. */
-export function summarize(samples: Record<Scenario, ScenarioCost[]>, heaps: LiveHeap[]): ConfigResult {
+export function summarize(samples: Partial<Record<Scenario, ScenarioCost[]>>, heaps: LiveHeap[]): ConfigResult {
+  const measured = ALL_SCENARIOS.filter((scenario) => (samples[scenario]?.length ?? 0) > 0);
   const scenarios = Object.fromEntries(
-    SCENARIOS.map((scenario) => {
-      const rounds = samples[scenario];
+    measured.map((scenario) => {
+      const rounds = samples[scenario] as ScenarioCost[];
       const of = (key: keyof ScenarioCost) => median(rounds.map((round) => round[key]));
       return [
         scenario,
@@ -774,7 +812,7 @@ export function summarize(samples: Record<Scenario, ScenarioCost[]>, heaps: Live
         },
       ];
     }),
-  ) as Record<Scenario, ScenarioCost>;
+  ) as ConfigResult['scenarios'];
   return {
     scenarios,
     liveHeap: {
@@ -859,19 +897,27 @@ async function main() {
       list: { method: 'GET', path: '/users?limit=20', expectStatus: 200 },
       insert: { method: 'POST', path: '/users', insert: true, expectStatus: 201 },
     };
-    const routesOf = (scenario: Scenario) =>
-      scenario === 'mixed' ? ROUTES.map((route) => requests[route]) : [requests[scenario]];
-    const samples = new Map<Config, Record<Scenario, ScenarioCost[]>>(
+    const routesOf = (scenario: Scenario, config: Config): RouteRequest[] => {
+      if (scenario === 'mixed') return ROUTES.map((route) => requests[route]);
+      if (scenario === 'head' || scenario === 'options' || scenario === 'wrong') {
+        return [methodRequest(scenario, config, `/users/${id}`)];
+      }
+      return [requests[scenario]];
+    };
+    if (options.writeBaseline && SCENARIOS.some((scenario) => !options.scenarios.includes(scenario))) {
+      throw new Error(`--write-baseline needs every scenario a baseline holds: ${SCENARIOS.join(', ')}`);
+    }
+    const samples = new Map<Config, Partial<Record<Scenario, ScenarioCost[]>>>(
       options.configs.map((config) => [
         config,
-        Object.fromEntries(SCENARIOS.map((scenario) => [scenario, []])) as unknown as Record<Scenario, ScenarioCost[]>,
+        Object.fromEntries(options.scenarios.map((scenario) => [scenario, []])),
       ]),
     );
     const heaps = new Map<Config, LiveHeap[]>(options.configs.map((config) => [config, []]));
     const load1: number[] = [];
     /** One measured window on one server, after its warm-up. */
     const measure = async (served: Served, scenario: Scenario, seconds: number): Promise<ScenarioCost> => {
-      const routes = routesOf(scenario);
+      const routes = routesOf(scenario, served.config);
       await load(served.url, routes, options.warmup, options.connections, loadCpus);
       await Bun.sleep(SETTLE_MS);
       const cpuBefore = cpuUs(served.server.pid);
@@ -914,12 +960,12 @@ async function main() {
     };
     for (let round = 0; round < options.rounds; round++) {
       for (const { config, cpu, alloc } of roundOrder(servers, round)) {
-        for (const scenario of roundOrder(SCENARIOS, round)) {
+        for (const scenario of roundOrder(options.scenarios, round)) {
           // CPU and collections as shipped; bytes allocated from the allocation pass.
           const shipped = await measure(cpu, scenario, options.seconds);
           const allocated = await measure(alloc, scenario, options.allocSeconds);
           const cost = { ...shipped, bytes: allocated.bytes, unlogged: allocated.unlogged };
-          samples.get(config)?.[scenario].push(cost);
+          samples.get(config)?.[scenario]?.push(cost);
           log(
             `round ${round + 1}/${options.rounds}  ${config.padEnd(7)}  ${scenario.padEnd(6)}  ` +
               `${cost.cpuUs.toFixed(1)} us  ${Math.round(cost.bytes)} B  ` +
@@ -938,7 +984,7 @@ async function main() {
     const results: Partial<Record<Config, ConfigResult>> = {};
     for (const config of options.configs) {
       results[config] = summarize(
-        samples.get(config) as Record<Scenario, ScenarioCost[]>,
+        samples.get(config) as Partial<Record<Scenario, ScenarioCost[]>>,
         heaps.get(config) as LiveHeap[],
       );
     }

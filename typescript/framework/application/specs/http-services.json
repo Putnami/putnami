@@ -27,6 +27,10 @@
       "text": "HEAD answers GET bodiless, OPTIONS 204 with Allow, unrouted methods 405, unknown paths 404, TRACE 404 unless enabled."
     },
     {
+      "id": "native-method-answers",
+      "text": "Bun's route table answers HEAD, OPTIONS and 405 as the pipeline does, when no middleware but security headers acts on them."
+    },
+    {
       "id": "request-bounds",
       "text": "A body past its limit answers 413, from Content-Length when known; a handler past requestTimeoutMs answers 408."
     },

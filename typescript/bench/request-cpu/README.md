@@ -13,6 +13,15 @@ of its own subject and a mix of the four, and compares it with
 | insert | `POST /users` | body validation and an insert |
 | mixed | the four in turn | every route over one connection pool, so each call site of the shared request path sees every route |
 
+On demand (`--scenarios`), three more measure the answers a server gives at
+a route's path without its handler's method; a baseline holds none of them:
+
+| Scenario | Request | Expected |
+| --- | --- | --- |
+| head | `HEAD /users/:id` | 200 where the server handles HEAD (`default`, `matched`), 404 otherwise |
+| options | `OPTIONS /users/:id` | 204 with `Allow` where the server handles OPTIONS, 404 otherwise |
+| wrong | `PUT /users/:id` | 405 with `Allow` |
+
 For each scenario it reports, per request:
 
 - the server's CPU time (user and system);
@@ -157,6 +166,7 @@ are summarized below, not committed.
 | Flag | Meaning |
 | --- | --- |
 | `--configs LIST` | configurations, comma-separated: `default`, `bare`, `matched`, `off` (`bare,matched`) |
+| `--scenarios LIST` | scenarios, comma-separated: the five above and the method scenarios `head`, `options`, `wrong` (the five above) |
 | `--rounds N` | rounds over every configuration and scenario (3) |
 | `--seconds S` | measured seconds of the CPU pass per scenario and round (10) |
 | `--alloc-seconds S` | measured seconds of the allocation pass per scenario and round (5) |

@@ -5,6 +5,7 @@ import type { HttpResponse } from './http-response';
 import { skipsSecurityHeaders } from './minimal.util';
 import { middlewareFromForm } from './middleware-form';
 import { actsOnRoutes } from './route-scope';
+import { markBodilessSecurityHeaders } from './security-headers-bodiless';
 
 export const CSP_NONCE_CONTEXT_KEY = 'cspNonce';
 
@@ -279,6 +280,12 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
     option: 'http({ securityHeaders })',
     passes: skipsSecurityHeaders,
     leave: secure,
+  });
+  // The headers of an answer with no body and no header of its own, known at
+  // start: a native OPTIONS answer carries them without running the middleware.
+  markBodilessSecurityHeaders(middleware, {
+    schemeDependent: precomputed.some((h) => h.httpsOnly),
+    headers: (secured) => precomputed.filter((h) => secured || !h.httpsOnly).map((h) => [h.name, h.value] as const),
   });
   // A route that opted out of the headers, or a minimal one, never runs it.
   return actsOnRoutes(middleware, (route) => !route.minimal && route.securityHeaders);

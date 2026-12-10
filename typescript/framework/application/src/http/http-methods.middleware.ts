@@ -37,14 +37,32 @@ export function resolveHttpMethodsOptions(input?: HttpMethodsOptions | false): {
 }
 
 /**
- * Compute the `Allow` header value for a given path.
+ * Compute the `Allow` header value of an OPTIONS answer from the methods
+ * routed at its path.
  */
-function computeAllowHeader(methods: string[], config: { head: boolean; options: boolean; trace: boolean }): string {
+export function computeAllowHeader(
+  methods: string[],
+  config: { head: boolean; options: boolean; trace: boolean },
+): string {
   const set = new Set(methods.filter((m) => !WS_METHODS.has(m)));
   if (config.head) set.add('HEAD');
   if (config.options) set.add('OPTIONS');
   if (config.trace) set.add('TRACE');
   return [...set].sort().join(', ');
+}
+
+/** The answer to a HEAD request derived from the GET answer `res`: its status and headers, with no body. */
+export function withoutBody(res: HttpResponse | Response): HttpResponse {
+  const native = res instanceof Response ? res : res.get();
+  const headers: [string, string][] = [];
+  native.headers.forEach((value, name) => {
+    headers.push([name, value]);
+  });
+  return new HttpResponse(undefined, {
+    status: native.status,
+    statusText: native.statusText,
+    headers,
+  });
 }
 
 /**
@@ -118,21 +136,7 @@ export function HttpMethodsMiddleware(
 
         const res = await next();
         (ctx as { method: HttpMethod }).method = saved;
-
-        if (res) {
-          // Build the native response to capture Content-Length, then strip body
-          const native = res.get();
-          const headers: [string, string][] = [];
-          native.headers.forEach((value, name) => {
-            headers.push([name, value]);
-          });
-          return new HttpResponse(undefined, {
-            status: native.status,
-            statusText: native.statusText,
-            headers,
-          });
-        }
-        return res;
+        return res && withoutBody(res);
       }
       (ctx as { method: HttpMethod }).method = saved;
     }

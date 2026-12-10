@@ -229,6 +229,9 @@ describe('request CPU bench', () => {
     expect(parseOptions([]).allocSeconds).toBe(5);
     expect(parseOptions(['--configs', 'default,off,off']).configs).toEqual(['default', 'off']);
     expect(() => parseOptions(['--configs', 'fast'])).toThrow(/--configs/);
+    expect(parseOptions([]).scenarios).toEqual([...SCENARIOS]);
+    expect(parseOptions(['--scenarios', 'wrong,head,head']).scenarios).toEqual(['head', 'wrong']);
+    expect(() => parseOptions(['--scenarios', 'trace'])).toThrow(/--scenarios/);
     expect(parseOptions([]).routes).toBe('compiled');
     expect(parseOptions(['--routes', 'generated']).routes).toBe('generated');
     // A baseline records the routes it served; one that names none served the compiled routes.

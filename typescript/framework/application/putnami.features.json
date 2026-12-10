@@ -1307,6 +1307,18 @@
           }
         },
         {
+          "id": "native-method-answers",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "native-head-options-and-405-answer-as-the-pipeline",
+              "a-middleware-acting-on-them-keeps-the-pipeline-path"
+            ]
+          }
+        },
+        {
           "id": "request-bounds",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
