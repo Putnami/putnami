@@ -43,6 +43,7 @@
  *   --json                            print the result as one JSON object
  *   --no-pin                          do not pin the CPU pass's server and the load (the allocation pass stays pinned)
  *   --database-url URL                use this database instead of a throwaway cluster
+ *   --routes compiled|generated       serve the compiled routes (default) or the routes generated for each configuration
  */
 
 import { type Subprocess, spawn, spawnSync } from 'bun';
@@ -108,6 +109,8 @@ interface Options {
   json: boolean;
   pin: boolean;
   databaseUrl?: string;
+  /** `generated`: each configuration serves the routes generated for its shape (`http({ routes })`). */
+  routes: RouteMode;
 }
 
 /** What one scenario costs per request, median of the rounds. */
@@ -155,7 +158,17 @@ export interface Baseline {
    * compare only between runs of the same mode and the same Bun.
    */
   allocMode: AllocMode;
+  /** The routes the run served (`--routes`); a baseline that names none served the compiled routes. */
+  routes?: RouteMode;
   configs: Partial<Record<Config, ConfigResult>>;
+}
+
+/** The routes a run serves: the compiled routes, or the routes generated for each configuration. */
+export type RouteMode = 'compiled' | 'generated';
+
+/** The routes `baseline` was measured on. */
+export function baselineRoutes(baseline: Pick<Baseline, 'routes'>): RouteMode {
+  return baseline.routes ?? 'compiled';
 }
 
 /** `pinned-1-cpu` when the host can pin the server to one CPU, `unpinned-<n>-cpus` otherwise. */
@@ -334,6 +347,7 @@ export function parseOptions(argv: string[]): Options {
     writeBaseline: false,
     json: false,
     pin: true,
+    routes: 'compiled',
   };
   const number = (flag: string, raw: string | undefined) => {
     const value = Number(raw);
@@ -385,6 +399,12 @@ export function parseOptions(argv: string[]): Options {
       case '--no-pin':
         options.pin = false;
         break;
+      case '--routes': {
+        const routes = argv[++i];
+        if (routes !== 'compiled' && routes !== 'generated') throw new Error('--routes takes compiled or generated');
+        options.routes = routes;
+        break;
+      }
       case '--database-url':
         options.databaseUrl = argv[++i];
         if (!options.databaseUrl) throw new Error('--database-url needs a URL');
@@ -520,11 +540,40 @@ interface Served {
   liveHeap(): Promise<LiveHeap>;
 }
 
+/** The environment of the subject in `config`, on `port`. */
+function subjectEnv(config: Config, databaseUrl: string, port: number): Record<string, string | undefined> {
+  return {
+    ...process.env,
+    NODE_ENV: 'production',
+    PORT: String(port),
+    DATABASE_URL: databaseUrl,
+    PUTNAMI_PROJECT_ROOT: import.meta.dir,
+    REQUEST_CPU_CONFIG: config,
+    // A binding set in the caller's environment would point the server at another database.
+    DATABASE_BINDINGS: undefined,
+  };
+}
+
+/**
+ * Writes the routes generated for the shape of the subject in `config` to
+ * `path`, as a build would: the subject starts, emits them and exits.
+ */
+async function emitSubjectRoutes(config: Config, databaseUrl: string, path: string): Promise<void> {
+  const emit = spawnSync([process.execPath, 'run', '--no-install', SUBJECT], {
+    cwd: import.meta.dir,
+    env: { ...subjectEnv(config, databaseUrl, await freePort()), REQUEST_CPU_EMIT_ROUTES: path },
+  });
+  if (emit.exitCode !== 0 || !existsSync(path)) {
+    throw new Error(`${config}: the subject wrote no generated routes:\n${emit.stderr.toString().slice(-4000)}`);
+  }
+}
+
 async function startServer(
   config: Config,
   pass: Pass,
   databaseUrl: string,
   cpuList: string | undefined,
+  routes?: string,
 ): Promise<Served> {
   const port = await freePort();
   const server = spawn(
@@ -541,16 +590,10 @@ async function startServer(
     {
       cwd: import.meta.dir,
       env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        PORT: String(port),
-        DATABASE_URL: databaseUrl,
-        PUTNAMI_PROJECT_ROOT: import.meta.dir,
-        REQUEST_CPU_CONFIG: config,
+        ...subjectEnv(config, databaseUrl, port),
         BUN_JSC_logGC: '1',
         BUN_GC_TIMER_DISABLE: pass === 'alloc' ? '1' : undefined,
-        // A binding set in the caller's environment would point the server at another database.
-        DATABASE_BINDINGS: undefined,
+        REQUEST_CPU_ROUTES: routes,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -601,11 +644,18 @@ async function startServer(
       await Bun.sleep(100);
       throw new Error(`the ${config} server exited before it served:\n${output}`);
     }
+    let served = false;
     try {
-      if ((await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) })).ok) {
-        return { config, pass, server, url, gc: gcLog.totals, liveHeap };
-      }
+      served = (await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) })).ok;
     } catch {}
+    if (served) {
+      // A server that falls back to its compiled routes would measure them under the generated label.
+      if (routes !== undefined && output.includes('generated routes not served')) {
+        server.kill();
+        throw new Error(`the ${config} server did not serve its generated routes:\n${output}`);
+      }
+      return { config, pass, server, url, gc: gcLog.totals, liveHeap };
+    }
     await Bun.sleep(100);
   }
   server.kill();
@@ -770,6 +820,8 @@ async function main() {
   const databaseUrl = options.databaseUrl ?? (owned?.url as string);
   /** Per configuration, its server as shipped and its allocation server. */
   const servers: { config: Config; cpu: Served; alloc: Served }[] = [];
+  // The routes generated for each configuration, removed with the run.
+  let routesDir: string | undefined;
   const interrupted = () => {
     for (const proc of running) proc.kill();
     for (const pair of servers) {
@@ -777,6 +829,7 @@ async function main() {
       pair.alloc.server.kill();
     }
     owned?.stop();
+    if (routesDir) rmSync(routesDir, { recursive: true, force: true });
     process.exit(130);
   };
   process.once('SIGINT', interrupted);
@@ -785,9 +838,15 @@ async function main() {
   try {
     // Two servers per configuration, started one after the other so their
     // migrations do not race, and all kept up so the rounds interleave them.
+    routesDir = options.routes === 'generated' ? mkdtempSync(join(tmpdir(), 'request-cpu-routes-')) : undefined;
     for (const config of options.configs) {
-      const cpu = await startServer(config, 'cpu', databaseUrl, serverCpus);
-      const alloc = await startServer(config, 'alloc', databaseUrl, allocCpus).catch((error) => {
+      let routes: string | undefined;
+      if (routesDir) {
+        routes = join(routesDir, `${config}.routes.gen.ts`);
+        await emitSubjectRoutes(config, databaseUrl, routes);
+      }
+      const cpu = await startServer(config, 'cpu', databaseUrl, serverCpus, routes);
+      const alloc = await startServer(config, 'alloc', databaseUrl, allocCpus, routes).catch((error) => {
         cpu.server.kill();
         throw error;
       });
@@ -906,6 +965,7 @@ async function main() {
           'can; NODE_ENV=production, --smol.',
         recorded,
         allocMode,
+        routes: options.routes,
         settings: {
           rounds: options.rounds,
           seconds: options.seconds,
@@ -929,7 +989,17 @@ async function main() {
     const rows = compare(results, baseline?.configs, bytesRefused === undefined);
     if (options.json) {
       process.stdout.write(
-        `${JSON.stringify({ recorded, allocMode, results, rows, baseline: baseline?.recorded, baselineError, bytesRefused })}\n`,
+        `${JSON.stringify({
+          recorded,
+          allocMode,
+          routes: options.routes,
+          results,
+          rows,
+          baseline: baseline?.recorded,
+          baselineRoutes: baseline ? baselineRoutes(baseline) : undefined,
+          baselineError,
+          bytesRefused,
+        })}\n`,
       );
     } else {
       const lines = ['config   route   cpu us/req   bytes/req  eden/100k  full/100k   cpu delta  bytes delta'];
@@ -950,13 +1020,15 @@ async function main() {
       }
       lines.push(
         `host: ${recorded.cpus} CPUs (${recorded.cpuModel}), Bun ${recorded.bun}, commit ${recorded.commit}, ` +
+          `${options.routes} routes, ` +
           `max load1 ${recorded.load1}, ${pin ? 'pinned' : 'not pinned'}, allocation pass ${allocMode}`,
       );
       if (baseline) {
         const same = baseline.recorded.cpuModel === recorded.cpuModel && baseline.recorded.cpus === recorded.cpus;
         lines.push(
           `baseline: commit ${baseline.recorded.commit} on ${baseline.recorded.date}, ${baseline.recorded.cpus} CPUs ` +
-            `(${baseline.recorded.cpuModel}), Bun ${baseline.recorded.bun}, allocation pass ${baseline.allocMode}` +
+            `(${baseline.recorded.cpuModel}), Bun ${baseline.recorded.bun}, allocation pass ${baseline.allocMode}, ` +
+            `${baselineRoutes(baseline)} routes` +
             (same ? '' : '. Another host: compare CPU against main measured here instead.'),
         );
         if (bytesRefused) lines.push(`bytes not compared: ${bytesRefused}.`);
@@ -985,6 +1057,8 @@ async function main() {
       process.exitCode ||= 1;
     }
   } finally {
+    // First, so a failure below cannot leave the generated routes behind.
+    if (routesDir) rmSync(routesDir, { recursive: true, force: true });
     // Rows a seed or an interrupted insert left behind in a database the bench does not own.
     if (!owned) await sql`DELETE FROM users WHERE email LIKE ${`%${BENCH_DOMAIN}`}`.catch(() => {});
     await sql.close();

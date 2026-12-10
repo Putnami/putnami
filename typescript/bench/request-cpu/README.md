@@ -80,6 +80,17 @@ windows, as a long-running service does. Its call sites have seen every
 route's shapes, so a single-route window measures the shared request path
 after the mix has warmed it, not a server that only ever saw that route.
 
+With `--routes generated`, each configuration serves the routes generated for
+its shape (`http({ routes })`, see the HTTP server guide of
+`@putnami/application`): before its servers start, the subject starts once,
+writes the routes of its shape, as a build would, and exits. A server that
+does not serve them (it logs `generated routes not served`) stops the run. The
+printed host line names the routes the run served, and the baseline line the
+routes its baseline served; `--write-baseline` records them as `routes` (a
+baseline that names none served the compiled routes). The generated modules
+are written to a temporary directory the run removes when it ends. Compare it
+with a run of the compiled routes, the default, on the same host.
+
 ### Two passes
 
 - **The CPU pass** serves as shipped. Its windows give the CPU time, the

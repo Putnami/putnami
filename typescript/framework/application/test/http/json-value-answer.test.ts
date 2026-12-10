@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { api } from '../../src/api';
 import { endpoint } from '../../src/api/route/endpoint';
 import { application } from '../../src/application';
+import { HttpPlugin, http } from '../../src/http/http.plugin';
 import type { HttpRequestContextInternal } from '../../src/http/http-context.type';
 import { HttpResponse } from '../../src/http/http-response';
-import { HttpPlugin, http } from '../../src/http/http.plugin';
 import { logger } from '../../src/http/logger.plugin';
 import { middlewareFromForm } from '../../src/http/middleware-form';
 import { JSON_HEADERS, jsonResponse, sharedInit } from '../../src/http/response-init';
@@ -59,12 +59,13 @@ async function countBuilt<T>(run: () => Promise<T>): Promise<{ result: T; built:
   const json = HttpResponse.json;
   let built = 0;
   let made = 0;
+  // The 408 of a request another test left queued on its deadline is not the request under test's: it is not counted.
   HttpResponse.prototype.get = function (this: HttpResponse) {
-    built++;
+    if (this.status !== 408) built++;
     return get.call(this);
   };
   HttpResponse.json = (data, init) => {
-    made++;
+    if (init?.status !== 408) made++;
     return json.call(HttpResponse, data, init);
   };
   try {
@@ -300,33 +301,44 @@ describe('a compiled route that answers a JSON value', () => {
   });
 
   it('answers natively through the forms of a route held to its deadline', async () => {
-    const plugin = http({ ...BARE, requestTimeoutMs: 200 });
+    // A deadline no request of this test reaches, even on a loaded runner.
+    const plugin = http({ ...BARE, requestTimeoutMs: 10_000 });
     plugin.get('/now', () => ({ at: 'now' }));
     plugin.get('/soon', async () => {
       await sleep(5);
       return { at: 'soon' };
     });
+    const served = await startCapturing(plugin);
+    stop = () => served.app.stop();
+
+    const now = await countBuilt(() => served.call('GET', '/now', '/now'));
+    expect(now.result.status).toBe(200);
+    expect(now.built + now.made).toBe(0);
+    expect(await now.result.json()).toEqual({ at: 'now' });
+
+    const soon = await countBuilt(() => served.call('GET', '/soon', '/soon'));
+    expect(soon.result.status).toBe(200);
+    expect(soon.built + soon.made).toBe(0);
+    expect(await soon.result.json()).toEqual({ at: 'soon' });
+  });
+
+  it('answers 408 past the deadline, whatever the handler gives after', async () => {
+    const plugin = http({ ...BARE, requestTimeoutMs: 100 });
+    let release: (() => void) | undefined;
     plugin.get('/late', async () => {
-      await sleep(400);
+      // Held until the test releases it, past its 408.
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
       return { at: 'late' };
     });
     const served = await startCapturing(plugin);
     stop = () => served.app.stop();
 
-    const now = await countBuilt(() => served.call('GET', '/now', '/now'));
-    expect(now.built + now.made).toBe(0);
-    expect(now.result.status).toBe(200);
-    expect(await now.result.json()).toEqual({ at: 'now' });
-
-    const soon = await countBuilt(() => served.call('GET', '/soon', '/soon'));
-    expect(soon.built + soon.made).toBe(0);
-    expect(await soon.result.json()).toEqual({ at: 'soon' });
-
-    // Past the deadline the request answers 408, whatever the handler gives after.
     const late = await served.call('GET', '/late', '/late');
     expect(late.status).toBe(408);
     expect(await late.json()).toEqual({ error: 'Request Timeout', statusCode: 408 });
-    await sleep(250);
+    release?.();
   });
 
   it('negotiates as before: JSON natively for a JSON Accept, another type through HttpResponse', async () => {

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/generated-routes",
+  "outcomes": [
+    "Opted in, each compiled endpoint is served by one generated TypeScript function that anyone can read line by line, and answers as its compiled route does"
+  ],
+  "nonGoals": ["Being the default before the differential test covers a route shape"],
+  "requirements": [
+    {
+      "id": "generated-route",
+      "text": "With http({ routes }), a compiled endpoint answers from one generated function, as its compiled route does; each line that runs a feature names the option that switched it on, a switched-off feature runs no line, and a server whose shape differs from the generated one keeps the compiled route and logs why."
+    },
+    {
+      "id": "inlined-protections",
+      "text": "With http({ routes }), a generated route runs the forms of the middlewares acting on it, the request deadline and the bound of its request body in its own lines, each naming the option that switched it on, without handing the request to the compiled path (a route whose Accept is matched keeps its compiled negotiation, and a HEAD request the full pipeline): it answers as its compiled route does, and refuses a request body over its limit as every compiled path does."
+    }
+  ]
+}

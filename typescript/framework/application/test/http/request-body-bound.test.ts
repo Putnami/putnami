@@ -1,17 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PayloadTooLargeException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { api } from '../../src/api/api.plugin';
 import { Binary } from '../../src/api/route/binary';
+import { EndpointBuilder } from '../../src/api/route/endpoint';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
-import { EndpointBuilder } from '../../src/api/route/endpoint';
-import type { HttpRequestContext } from '../../src/http/http-context.type';
 import { CompiledRequest } from '../../src/http/compiled-route';
-import { HttpDispatcher } from '../../src/http/http-dispatcher';
 import { http } from '../../src/http/http.plugin';
+import type { HttpRequestContext } from '../../src/http/http-context.type';
+import { HttpDispatcher } from '../../src/http/http-dispatcher';
 import { HttpResponse } from '../../src/http/http-response';
 import { bodyTooLarge, routeBodyLimit } from '../../src/http/request-body-bound';
+import { emitRoutes, type GeneratedRoutes } from '../../src/http/route-generation';
 
 const everyRead = {
   feature: 'typescript/http-services',
@@ -23,6 +27,12 @@ const routeLimit = {
   feature: 'typescript/http-services',
   requirement: 'request-bounds',
   check: 'a-route-sets-its-own-body-limit',
+};
+
+const generatedBound = {
+  feature: 'typescript/generated-routes',
+  requirement: 'inlined-protections',
+  check: 'a-generated-route-bounds-its-request-body',
 };
 
 const LIMIT = 1024;
@@ -65,14 +75,14 @@ async function post(url: string, reader: Reader, size: number, chunked: boolean)
   } as RequestInit);
 }
 
-type ServingPath = 'chain' | 'compiled with forms' | 'compiled with no form' | 'fast';
+type ServingPath = 'chain' | 'compiled with forms' | 'compiled with no form' | 'fast' | 'generated';
 
 /**
  * The serving paths of a request: the server options that select each, and
  * the path the request must take, so a change of the defaults that moves a
  * serving to another path fails here rather than leaving that path untested.
  */
-const SERVINGS: Record<string, { options: Parameters<typeof http>[0]; path: ServingPath }> = {
+const SERVINGS: Record<string, { options: Parameters<typeof http>[0]; path: ServingPath; generated?: true }> = {
   // A middleware with no compiled form keeps the chain.
   'the middleware chain': { options: {}, path: 'chain' },
   // The secure defaults act on the compiled route through their forms, under the request deadline.
@@ -91,7 +101,57 @@ const SERVINGS: Record<string, { options: Parameters<typeof http>[0]; path: Serv
     options: { secure: false, httpMethods: false, contentNegotiation: false, requestTimeoutMs: 0 },
     path: 'fast',
   },
+  // The fast path, outside any async context.
+  'a compiled route with no form, no deadline and no async context': {
+    options: { secure: false, httpMethods: false, contentNegotiation: false, requestTimeoutMs: 0, asyncContext: false },
+    path: 'fast',
+  },
+  // The routes generated for the server's shape run its forms, its deadline and its bound in their own lines.
+  'a generated route with middleware forms and a deadline': { options: {}, path: 'generated', generated: true },
+  'a generated route with no form and no deadline': {
+    options: { secure: false, httpMethods: false, contentNegotiation: false, requestTimeoutMs: 0 },
+    path: 'generated',
+    generated: true,
+  },
 };
+
+/**
+ * The routes generated for the shape of the application `serve` builds, as
+ * a build writes them, each recording that it served a request.
+ */
+async function generatedRoutes(
+  serve: () => { app: Application; plugin: ReturnType<typeof http> },
+): Promise<GeneratedRoutes> {
+  const emitting = serve();
+  await emitting.app.start();
+  const shape = emitting.plugin.routeShape();
+  await emitting.app.stop();
+  if (!shape) throw new Error('the server compiled no route shape');
+  const dir = mkdtempSync(join(tmpdir(), 'request-body-bound-'));
+  const path = join(dir, 'routes.gen.ts');
+  writeFileSync(path, emitRoutes(shape));
+  let module: GeneratedRoutes;
+  try {
+    module = (await import(path)) as GeneratedRoutes;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return {
+    fingerprint: module.fingerprint,
+    createRoutes: (rt) => {
+      const table = module.createRoutes(rt);
+      for (const methods of Object.values(table)) {
+        for (const [method, route] of Object.entries(methods)) {
+          methods[method] = (req, server) => {
+            taken.push('generated');
+            return route(req, server);
+          };
+        }
+      }
+      return table;
+    },
+  };
+}
 
 /** The paths requests took since the last read, recorded by the spies below. */
 const taken: string[] = [];
@@ -126,20 +186,22 @@ function pathTaken(): ServingPath | undefined {
   const paths = new Set(taken);
   taken.length = 0;
   if (paths.has('chain')) return 'chain';
+  if (paths.has('generated')) return 'generated';
   if (paths.has('compiled with forms')) return 'compiled with forms';
   if (paths.has('compiled with no form')) return 'compiled with no form';
   return paths.has('route') ? 'fast' : undefined;
 }
 
 // Every path that serves a request bounds its body.
-for (const [served, { options, path }] of Object.entries(SERVINGS)) {
+for (const [served, { options, path, generated }] of Object.entries(SERVINGS)) {
   describe(`request body bound, served by ${served}`, () => {
     let app: Application;
     let baseUrl: string;
     const ran: string[] = [];
 
-    beforeAll(async () => {
-      const plugin = http({ port: 0, ...options, maxBodySizeBytes: LIMIT });
+    /** The served application, serving `routes` when given. */
+    const serve = (routes?: GeneratedRoutes) => {
+      const plugin = http({ port: 0, ...options, maxBodySizeBytes: LIMIT, ...(routes ? { routes } : {}) });
       for (const reader of Object.keys(READERS) as Reader[]) {
         plugin.post(`/${reader}`, async (ctx) => {
           ran.push(reader);
@@ -170,6 +232,11 @@ for (const [served, { options, path }] of Object.entries(SERVINGS)) {
       plugin.post('/unbounded', async (ctx) => HttpResponse.json({ read: (await ctx.req.text()).length }), {
         maxBodySizeBytes: 0,
       });
+      plugin.post(
+        '/unbounded-body',
+        async (ctx) => HttpResponse.json({ read: String((await ctx.body<{ title: string }>())?.title).length }),
+        { maxBodySizeBytes: 0 },
+      );
       plugin.post('/stream', async (ctx) => {
         let read = 0;
         const reader = ctx.req.body?.getReader();
@@ -186,9 +253,15 @@ for (const [served, { options, path }] of Object.entries(SERVINGS)) {
           return next();
         });
       }
-      app = application().use(plugin);
+      return { app: application().use(plugin), plugin };
+    };
+
+    beforeAll(async () => {
+      const routes = generated ? await generatedRoutes(serve) : undefined;
+      const served = serve(routes);
+      app = served.app;
       await app.start();
-      baseUrl = `http://localhost:${plugin.getServer()?.port}`;
+      baseUrl = `http://localhost:${served.plugin.getServer()?.port}`;
     });
 
     afterAll(async () => {
@@ -201,6 +274,23 @@ for (const [served, { options, path }] of Object.entries(SERVINGS)) {
       expect(res.status).toBe(200);
       expect(pathTaken()).toBe(path);
     });
+
+    if (generated) {
+      specTest('a generated route refuses a body over its limit before its handler runs', generatedBound, async () => {
+        for (const chunked of [false, true]) {
+          ran.length = 0;
+          pathTaken();
+          // biome-ignore lint/performance/noAwaitInLoops: one request at a time
+          const res = await post(`${baseUrl}/text`, 'text', 4 * LIMIT, chunked);
+          expect(res.status).toBe(413);
+          expect(pathTaken()).toBe('generated');
+          // A body over the limit with its length is refused before the handler; streamed, at its read.
+          if (!chunked) expect(ran).toEqual([]);
+        }
+        expect((await post(`${baseUrl}/lowered`, 'text', 512, false)).status).toBe(413);
+        expect((await post(`${baseUrl}/raised`, 'text', 4 * LIMIT, true)).status).toBe(200);
+      });
+    }
 
     for (const reader of Object.keys(READERS) as Reader[]) {
       specTest(`ctx.req.${reader}() over the limit answers 413 from its Content-Length`, everyRead, async () => {
@@ -265,6 +355,10 @@ for (const [served, { options, path }] of Object.entries(SERVINGS)) {
         expect(res.status).toBe(200);
         expect(((await res.json()) as { read: number }).read).toBe(16 * LIMIT);
       }
+      // ctx.body() takes the lifted limit too.
+      const res = await post(`${baseUrl}/unbounded-body`, 'json', 4 * LIMIT, false);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { read: number }).read).toBe(4 * LIMIT);
     });
   });
 }

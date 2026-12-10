@@ -26,6 +26,11 @@ import type { HttpResponse } from './http-response';
  * so the middleware and its form cannot differ.
  */
 export interface MiddlewareForm<S = undefined> {
+  /**
+   * The option that put the form on the server, as a generated route names
+   * it on the line it emits, such as `http({ securityHeaders })`.
+   */
+  readonly option?: string;
   readonly passes?: (ctx: HttpRequestContext) => boolean;
   readonly answer?: (ctx: HttpRequestContext) => HttpResponse | Promise<HttpResponse | undefined> | undefined;
   readonly enter?: (ctx: HttpRequestContext) => S;

@@ -107,6 +107,29 @@ function readThrough(req: Request, stream: ReadableStream<Uint8Array>): void {
   Object.defineProperties(req, properties);
 }
 
+/** The limit {@link boundRequestBody} holds a request matched to `handlers` to. */
+function requestBodyLimit(handlers: readonly HandlerResult<unknown>[] | undefined, serverLimit: number): number {
+  return handlers !== undefined && handlers.length === 1 && handlers[0].maxBodySizeBytes === undefined
+    ? serverLimit
+    : routeBodyLimit(handlers, serverLimit);
+}
+
+/**
+ * The option whose limit {@link boundRequestBody} holds the body of a request
+ * matched to `handlers` to: `server`, `http({ maxBodySizeBytes })`, or
+ * `route`, the route's own `maxBodySizeBytes`, also when it lifts the
+ * server's bound. `undefined` when neither bounds it: the call changes
+ * nothing a read of the body sees.
+ */
+export function requestBodyBound(
+  handlers: readonly HandlerResult<unknown>[] | undefined,
+  serverLimit: number,
+): 'server' | 'route' | undefined {
+  const limit = requestBodyLimit(handlers, serverLimit);
+  if (!bounds(limit) && !bounds(serverLimit)) return undefined;
+  return limit === serverLimit ? 'server' : 'route';
+}
+
 /**
  * Bounds the body of a request the server serves, before any middleware or
  * handler reads it, whatever API reads it: `ctx.body()`, or `ctx.req`'s own
@@ -127,11 +150,7 @@ function readThrough(req: Request, stream: ReadableStream<Uint8Array>): void {
 export function boundRequestBody(ctx: HttpRequestContextInternal, serverLimit: number): void {
   const method = ctx.method;
   if (method === 'GET' || method === 'HEAD') return;
-  const handlers = ctx.__matchedHandlers;
-  const limit =
-    handlers !== undefined && handlers.length === 1 && handlers[0].maxBodySizeBytes === undefined
-      ? serverLimit
-      : routeBodyLimit(handlers, serverLimit);
+  const limit = requestBodyLimit(ctx.__matchedHandlers, serverLimit);
   if (limit !== serverLimit) ctx.__maxBodySizeBytes = limit;
   if (!bounds(limit)) return;
   const length = ctx.headers.get('content-length');

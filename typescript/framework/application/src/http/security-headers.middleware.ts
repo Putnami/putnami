@@ -275,7 +275,11 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
 
   // The headers apply after the inner chain answered, unless every matched
   // candidate opted out.
-  const middleware = middlewareFromForm({ passes: skipsSecurityHeaders, leave: secure });
+  const middleware = middlewareFromForm({
+    option: 'http({ securityHeaders })',
+    passes: skipsSecurityHeaders,
+    leave: secure,
+  });
   // A route that opted out of the headers, or a minimal one, never runs it.
   return actsOnRoutes(middleware, (route) => !route.minimal && route.securityHeaders);
 };

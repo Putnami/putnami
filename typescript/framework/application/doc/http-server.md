@@ -391,6 +391,66 @@ neither the sweep entry nor the deadline state only when no deadline bounds it
 and nothing follows it. A listener added on such a request listens to the
 client's signal itself.
 
+### Generated routes (experimental)
+
+An endpoint Bun matches can be served by one plain TypeScript function,
+generated for the shape of the server: its options, the forms of the
+middlewares acting on each route, and the routes. `emitRoutes` writes the
+module of that shape, and `http({ routes })` serves it. Off by default: until
+a differential test covers every route shape, each route is served by the
+compiled path.
+
+```typescript
+import { application, emitRoutes, http } from '@putnami/application';
+import * as routes from './routes.gen';
+
+// Once the server has started, its shape gives the module to write:
+const shape = server.routeShape();
+if (shape) await Bun.write('src/routes.gen.ts', emitRoutes(shape));
+
+// Then the server serves it:
+application().use(http({ requestTimeoutMs: 0, routes }));
+```
+
+The module holds one function per route, and only the lines of the features
+switched on, each naming the option that switched it on:
+
+```typescript
+const ctx = rt.context(req, server, R1, params); // the one object of the request
+return rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
+```
+
+The module carries the fingerprint of the shape it was generated for. A
+server of another shape (another structural option such as `asyncContext`
+or `requestTimeoutMs`, another middleware form, or another route) serves its
+compiled routes and logs `generated routes not served` with the reason:
+correctness never depends on generation.
+
+A route with middleware forms, a request deadline or a body bound runs them
+in its own lines, in the order its compiled route runs them: each form's
+`passes`, `answer` and `enter` outermost first, then the handler, then each
+`leave` innermost first, and a `fail` for an error past the forms inside it.
+The answer that waits past `requestTimeoutMs` answers 408, and a body over
+`maxBodySizeBytes` (or the route's own limit) answers 413, as on every
+compiled path:
+
+```typescript
+const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+p0 = F8_0.passes(ctx); // http({ securityHeaders }): passes
+if (depth > 0 && !p0) answer = F8_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+```
+
+What generation does not cover: only endpoints Bun matches alone, whose
+middlewares all have a compiled form, are generated; any other route, such as
+one behind compression, keeps its current path. A `HEAD` request
+is handed back to the full request pipeline, and a route whose endpoint
+accepts given content types (its `Accept` is matched) to its compiled
+negotiation. The
+module is written from a started server, not by `putnami build`.
+`emitRoutes` refuses a route whose method is not an HTTP token, whose pattern
+holds a control character or a line terminator, or whose parameter is not a
+name, and `routeShape()` builds the shape the first time it is read.
+
 ## Response Handling
 
 ### Automatic Response Wrapping

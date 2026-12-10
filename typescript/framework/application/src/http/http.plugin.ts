@@ -7,6 +7,7 @@ import type { WsDataType } from '../api/ws-context.type';
 import { WebSocketDispatcher } from '../api/ws-dispatcher';
 import { Application, type GenerateResult, type Module, type Plugin } from '../application';
 import { PutnamiConfig } from '../application/putnami.config';
+import { type GeneratedHttpRoute, normalizeGeneratedHttpRoutePath } from '../http-routes/generation';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
 import {
@@ -20,50 +21,62 @@ import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
 import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
+import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
 import {
-  NO_PARAMS,
-  endRequestScope,
   DEFAULT_MAX_BODY_SIZE_BYTES,
+  endRequestScope,
   failServed,
   finishServed,
+  followsRequests,
+  NO_PARAMS,
   releaseServed,
   requestTimedOut,
-  followsRequests,
   ServedBy,
+  serveContext,
   settleServed,
   startServed,
-  serveContext,
 } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server as HttpServer } from './http-context.type';
 import { HttpDispatcher, isRequestStop, requestEnded } from './http-dispatcher';
 import type { HttpMethod } from './http-method.type';
 import { HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
 import type { HttpMiddleware } from './http-middleware.type';
-import type { MiddlewareForm } from './middleware-form';
 import { HttpResponse } from './http-response';
+import type { MiddlewareForm } from './middleware-form';
+import { type NativeEndpoint, nativeEndpoints, paramsAgree, patternsMayOverlap } from './native-endpoints';
+import { OriginGuardMiddleware } from './origin-guard.middleware';
 import {
   answersProblemDetails,
   type ProblemScope,
-  refusal,
-  registerProblemScope,
   problemDetailsBody,
   problemResponse,
   problemRouteKey,
+  refusal,
+  registerProblemScope,
   statusProblem,
 } from './problem-details';
 import { retainRawHttpStreamScope } from './raw-http-stream';
-import { OriginGuardMiddleware } from './origin-guard.middleware';
-import { RequestDeadlines } from './request-deadlines';
-import { boundRequestBody } from './request-body-bound';
-import { type NativeEndpoint, nativeEndpoints, paramsAgree, patternsMayOverlap } from './native-endpoints';
-import { RouteController } from './route.controller';
 import { requestAcceptOf } from './request-accept';
-import { acceptScore, type HandlerResult } from './router';
-import { type MiddlewareChain, RouteChains } from './route-scope';
+import { boundRequestBody, requestBodyBound } from './request-body-bound';
+import { RequestDeadlines } from './request-deadlines';
+import { RouteController } from './route.controller';
 import type { NativeResponder, RequestRewrite, RouteHandler, RouteOptions } from './route.type';
+import {
+  type GeneratedForm,
+  type GeneratedRoute,
+  type GeneratedRouteShape,
+  type GeneratedRoutes,
+  type RouteContext,
+  type RouteResponse,
+  type RouteResult,
+  type RouteRuntime,
+  routeShapeMismatch,
+  type ServerRouteShape,
+} from './route-generation';
+import { type MiddlewareChain, RouteChains } from './route-scope';
+import { acceptScore, type HandlerResult } from './router';
 import { SecurityHeadersMiddleware } from './security-headers.middleware';
 import type { ServerOptions } from './server.config';
-import { normalizeGeneratedHttpRoutePath, type GeneratedHttpRoute } from '../http-routes/generation';
 
 type RouteEntry = { method: HttpMethod; path: string; handler: RouteHandler; options?: RouteOptions };
 type NativeRouteEntry = { method?: HttpMethod; path: string; responder: NativeResponder };
@@ -108,6 +121,43 @@ interface CompiledRoute {
   /** Runs the forms and the handler of the {@link takeRequest pending} compiled request. */
   readonly runForms: () => CompiledAnswer;
 }
+
+/** An endpoint Bun matches, compiled at start: what route generation reads. */
+interface CompiledEndpoint {
+  readonly endpoint: NativeEndpoint;
+  readonly compiled: CompiledRoute;
+  /** The media types the route answers; empty when it answers any. */
+  readonly accept: ReadonlySet<string>;
+}
+
+/** A compiled route, with what its generated function reads: built only when generation reads the server. */
+interface GeneratableRoute {
+  readonly endpoint: NativeEndpoint;
+  readonly compiled: CompiledRoute;
+  /** The handler the generated function calls: an endpoint's, its input validated. */
+  readonly handler: RouteHandler<HttpRequestContext>;
+  /** The endpoint's answer to its handler's result, when the route is an endpoint's. */
+  readonly parts: EndpointAnswer | undefined;
+  readonly shape: GeneratedRouteShape;
+}
+
+/** The hooks a form may run, in the order a generated route lists them. */
+const FORM_HOOKS = ['passes', 'answer', 'enter', 'leave', 'fail'] as const;
+
+/** What a generated route's forms leave: the answer as it is; an error past it rejects. */
+const leftAsIs = (native: boolean): RouteContinuation<RouteResult> => ({
+  native,
+  answered: (_context, response) => response,
+  failed: (_context, error) => Promise.reject(error),
+});
+const LEFT_NATIVE = leftAsIs(true);
+const LEFT = leftAsIs(false);
+
+/** `METHOD route` of a generated route, for an error. */
+const describeRoute = (route: GeneratedRoute): string => {
+  const { compiled } = route as GeneratableRoute;
+  return `${compiled.method} ${compiled.route}`;
+};
 
 /** The response a settled request answers with, as it is. */
 const sameResponse = (response: Response | Promise<Response>): Response | Promise<Response> => response;
@@ -305,6 +355,8 @@ export class HttpPlugin implements Plugin {
   /** `METHOD route` of each route registered with `problemDetails`. */
   private readonly _problemRoutes = new Set<string>();
   private _nativeRoutes: NativeRouteEntry[] = [];
+  /** The shape of the routes the last start compiled, built on its first read; see {@link routeShape}. */
+  private _routeShape: (() => ServerRouteShape) | undefined;
   private _rewrites: RequestRewrite[] = [];
 
   constructor(options: ServerOptions = {}) {
@@ -769,6 +821,43 @@ export class HttpPlugin implements Plugin {
     };
 
     /**
+     * The Response of a compiled request's `answered`, once its forms ran:
+     * held to the request's deadline, counted from `arrivedAt`, when the run
+     * has one. Only an answer that waits is queued on the deadline.
+     */
+    const answerCompiled = (
+      context: HttpRequestContextInternal,
+      answered: CompiledAnswer,
+      arrivedAt: number,
+    ): Response | Promise<Response> => {
+      if (!(answered instanceof Promise)) {
+        // Answered at once: no sweep of the deadlines could have run since
+        // the request arrived.
+        const response = finishResponse(context, answered);
+        if (deadlines === undefined) return response;
+        if (!(response instanceof Promise)) {
+          releaseServed(context);
+          return response;
+        }
+        const held = startServed(context, arrivedAt);
+        settleServed(context, sameResponse, response);
+        return held;
+      }
+      if (deadlines === undefined) {
+        return answered.then(
+          (res) => finishResponse(context, res),
+          (error: unknown) => failResponse(context, error),
+        );
+      }
+      const held = startServed(context, arrivedAt);
+      answered.then(
+        (res) => finishServed(context, finishResponse, res),
+        (error: unknown) => failServed(context, failResponse, error),
+      );
+      return held;
+    };
+
+    /**
      * Serves a request Bun matched to a compiled route: the same context,
      * protections and answers as `serveRequest`, with the route's match built
      * at start and its middlewares run through their forms, with no chain. A
@@ -825,32 +914,7 @@ export class HttpPlugin implements Plugin {
       } catch (error) {
         answered = Promise.reject(error);
       }
-
-      if (!(answered instanceof Promise)) {
-        // Answered at once: no sweep of the deadlines could have run since
-        // the request arrived.
-        const response = finishResponse(context, answered);
-        if (deadlines === undefined) return response;
-        if (!(response instanceof Promise)) {
-          releaseServed(context);
-          return response;
-        }
-        const held = startServed(context, arrivedAt);
-        settleServed(context, sameResponse, response);
-        return held;
-      }
-      if (deadlines === undefined) {
-        return answered.then(
-          (res) => finishResponse(context, res),
-          (error: unknown) => failResponse(context, error),
-        );
-      }
-      const held = startServed(context, arrivedAt);
-      answered.then(
-        (res) => finishServed(context, finishResponse, res),
-        (error: unknown) => failServed(context, failResponse, error),
-      );
-      return held;
+      return answerCompiled(context, answered, arrivedAt);
     };
 
     /**
@@ -896,13 +960,134 @@ export class HttpPlugin implements Plugin {
         runFinished: () => httpDispatcher.runRoute(takeContext(), match.handler, finishing),
         runForms: () => takeRequest().run(httpDispatcher, match.handler),
       };
+      compiledEndpoints.push({ endpoint, compiled: route, accept: match.accept });
       return (req, server, params) => serveCompiled(req, server, route, params);
     };
+    // The compiled endpoints, in the order Bun's table takes them: what route generation reads.
+    const compiledEndpoints: CompiledEndpoint[] = [];
 
     // Native routes are served by Bun's own router, ahead of (and bypassing)
     // the JS pipeline below. Anything not matched here falls through to fetch().
     // Endpoints Bun can match alone join them, through the pipeline.
     const nativeRoutes = this.buildNativeRoutes(serveRequest, compileEndpoint);
+    // What generation reads, built the first time it reads it: a server that
+    // serves no generated routes builds it only when `routeShape()` is called.
+    let generation: { routes: GeneratableRoute[]; shape: ServerRouteShape } | undefined;
+    const generationOf = () => {
+      if (generation !== undefined) return generation;
+      const routes = compiledEndpoints.map(({ endpoint, compiled, accept }): GeneratableRoute => {
+        const parts = endpointAnswerOf(compiled.handler as RouteHandler);
+        const method = endpoint.method;
+        return {
+          endpoint,
+          compiled,
+          handler: parts === undefined ? compiled.handler : (parts.inner as RouteHandler<HttpRequestContext>),
+          parts,
+          shape: {
+            method,
+            route: compiled.route,
+            bunPath: endpoint.bunPath,
+            params: endpoint.paramNames,
+            forms: compiled.forms.map((form) => ({
+              option: form.option ?? 'a middleware of the application',
+              hooks: FORM_HOOKS.filter((hook) => form[hook] !== undefined),
+            })),
+            anyAccept: !contentNegotiation || accept.size === 0 || accept.has('*/*'),
+            endpoint: parts !== undefined,
+            bodyBound:
+              method === 'GET' || method === 'HEAD' ? undefined : requestBodyBound(compiled.matched, maxBodySizeBytes),
+          },
+        };
+      });
+      generation = {
+        routes,
+        shape: { asyncContext, deadlines: deadlines !== undefined, routes: routes.map((g) => g.shape) },
+      };
+      return generation;
+    };
+    this._routeShape = () => generationOf().shape;
+    if (this.options.routes !== undefined && nativeRoutes !== undefined) {
+      const { routes: generatable, shape } = generationOf();
+      const byKey = new Map(generatable.map((g) => [`${g.shape.method} ${g.shape.route}`, g]));
+      // Each route's native handler, read before the generated functions take its place.
+      const nativeOf = new Map<GeneratableRoute, BunNativeHandler>();
+      for (const g of generatable) {
+        const native = (nativeRoutes[g.endpoint.bunPath] as Record<string, BunNativeHandler> | undefined)?.[
+          g.endpoint.method
+        ];
+        if (native !== undefined) nativeOf.set(g, native);
+      }
+      const runtime: RouteRuntime = {
+        route: (method, route) => {
+          const found = byKey.get(`${method} ${route}`);
+          if (found === undefined) throw new Error(`the server compiled no route ${method} ${route}`);
+          return found;
+        },
+        serve: (req, server) => serveRequest(req, server as Server<WsDataType>),
+        form: (route, index) => {
+          const form = (route as GeneratableRoute).compiled.forms[index];
+          if (form === undefined) throw new Error(`the route ${describeRoute(route)} has no form ${index}`);
+          return form as unknown as GeneratedForm;
+        },
+        paramsAgree: (params, route) => paramsAgree(params, (route as GeneratableRoute).endpoint.paramNames),
+        // A route whose Accept is matched keeps the native handler that matches it.
+        negotiated: (req, server, route) =>
+          (nativeOf.get(route as GeneratableRoute) as BunNativeHandler)(req, server as Server<WsDataType>),
+        context: (req, server, route, params) => {
+          const compiled = (route as GeneratableRoute).compiled;
+          const context = serveContext(
+            req,
+            compiled.method,
+            undefined,
+            server as unknown as HttpServer,
+            maxBodySizeBytes,
+            served,
+          );
+          context.__matchedHandlers = compiled.matched;
+          context.route = compiled.route;
+          context.params = params ?? NO_PARAMS;
+          context.statusCode = compiled.statusCode;
+          context.__firstPartyErrors = compiled.firstPartyErrors;
+          context.__dispatcher = httpDispatcher;
+          return context;
+        },
+        bound: (context) => boundRequestBody(context as HttpRequestContextInternal, maxBodySizeBytes),
+        refusal: (context) => (context as HttpRequestContextInternal).__bodyRefusal,
+        inContext: <T>(context: RouteContext, action: () => T): T => {
+          pendingContext = context as HttpRequestContextInternal;
+          return runInContext(context, action) as T;
+        },
+        taken: takeContext,
+        isThenable: (value): value is PromiseLike<unknown> =>
+          value instanceof Promise ||
+          (typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function'),
+        answer: (context, route, value) =>
+          httpDispatcher.routeValue(
+            (route as GeneratableRoute).parts,
+            value,
+            context as HttpRequestContextInternal,
+            finishing,
+          ) as FinishedAnswer,
+        failed: (context, error) =>
+          httpDispatcher.routeError(error, context as HttpRequestContextInternal, finishing) as FinishedAnswer,
+        unanswered: (context, error) => failResponse(context as HttpRequestContextInternal, error),
+        respond: (context, route, value) => {
+          const { parts, compiled } = route as GeneratableRoute;
+          const left = compiled.native ? LEFT_NATIVE : LEFT;
+          return httpDispatcher.routeValue(parts, value, context as HttpRequestContextInternal, left) as RouteResult;
+        },
+        failure: (context, error) =>
+          httpDispatcher.routeError(error, context as HttpRequestContextInternal, LEFT) as Promise<RouteResponse>,
+        answerError: (context, error) => answerChainError(context as HttpRequestContextInternal, error),
+        finish: (context, answer) => answerCompiled(context as HttpRequestContextInternal, answer, 0),
+        held: (context, answer, arrivedAt) => answerCompiled(context as HttpRequestContextInternal, answer, arrivedAt),
+      };
+      this.serveGeneratedRoutes(this.options.routes, runtime, nativeRoutes, shape);
+    } else if (this.options.routes !== undefined) {
+      logger.warn('generated routes not served: the compiled routes answer', {
+        reason: 'Bun matches no route of this server (no endpoint, or a rewrite routes every request)',
+      });
+    }
 
     const websocket: WebSocketHandler<WsDataType> = {
       // Bound client-controlled memory: reject oversized inbound frames and
@@ -1194,6 +1379,53 @@ export class HttpPlugin implements Plugin {
       useLogger('putnami').debug('compiled routes', { compiled: compiledRoutes, chained });
     }
     return empty ? undefined : routes;
+  }
+
+  /**
+   * Puts the functions of the generated `routes` in Bun's table in place of
+   * the compiled routes they serve, when they were generated for this
+   * server's shape; otherwise the compiled routes stay, and the log says why.
+   */
+  private serveGeneratedRoutes(
+    routes: GeneratedRoutes,
+    runtime: RouteRuntime,
+    table: Record<string, BunNativeRoute>,
+    shape: ServerRouteShape,
+  ): void {
+    const logger = useLogger('putnami');
+    const mismatch = routeShapeMismatch(routes.fingerprint, shape);
+    if (mismatch !== undefined) {
+      logger.warn('generated routes not served: the compiled routes answer', { reason: mismatch });
+      return;
+    }
+    let generated: ReturnType<GeneratedRoutes['createRoutes']>;
+    try {
+      generated = routes.createRoutes(runtime);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.warn('generated routes not served: the compiled routes answer', { reason });
+      return;
+    }
+    const served: string[] = [];
+    for (const [path, methods] of Object.entries(generated)) {
+      const byMethod = table[path] as Record<string, BunNativeHandler> | undefined;
+      for (const [method, handler] of Object.entries(methods)) {
+        if (byMethod?.[method] === undefined) continue;
+        byMethod[method] = handler as BunNativeHandler;
+        served.push(`${method} ${path}`);
+      }
+    }
+    logger.debug('generated routes', { served });
+  }
+
+  /**
+   * The shape of the routes the last start compiled, as `emitRoutes` reads it
+   * to write the routes this server serves through `http({ routes })`.
+   *
+   * @experimental Route generation is opt-in until the differential test covers every route shape.
+   */
+  routeShape(): ServerRouteShape | undefined {
+    return this._routeShape?.();
   }
 
   async stop(): Promise<void> {

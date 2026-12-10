@@ -1,0 +1,128 @@
+/**
+ * The reference application of route generation: the routes of the
+ * request-cpu bench subject (typescript/bench/request-cpu/subject), the
+ * `users` endpoints beside `platform()`'s probes, over an in-memory store,
+ * in the bench's `bare` and `matched` configurations, and `off`. Beside them,
+ * the answers the subject does not exercise: a synchronous one, an empty one
+ * (204), a throw, a thenable, a plain route, and a route whose Accept is
+ * matched (served negotiated in `negotiated`). Its generated routes are the
+ * golden files beside this module.
+ */
+
+import { Email, Int, Optional, Uuid } from '@putnami/runtime';
+import { api } from '../../../src/api';
+import { endpoint } from '../../../src/api/route/endpoint';
+import { application, type Plugin } from '../../../src/application';
+import { HttpResponse, json, notFound } from '../../../src/http/http-response';
+import type { HttpPlugin } from '../../../src/http/http.plugin';
+import { http } from '../../../src/http/http.plugin';
+import type { GeneratedRoutes } from '../../../src/http/route-generation';
+import type { ServerOptions } from '../../../src/http/server.config';
+import { platform } from '../../../src/platform';
+
+const bare: ServerOptions = {
+  secure: false,
+  httpMethods: false,
+  maxBodySizeBytes: 0,
+  requestTimeoutMs: 0,
+  contentNegotiation: false,
+};
+
+/** The bench's configurations, through documented options only. */
+export const CONFIGS = {
+  bare,
+  matched: { contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } } satisfies ServerOptions,
+  off: { ...bare, asyncContext: false } satisfies ServerOptions,
+  negotiated: { ...bare, contentNegotiation: true } satisfies ServerOptions,
+} as const;
+
+export type ReferenceConfig = keyof typeof CONFIGS;
+
+interface User {
+  id: string;
+  email: string;
+  name: string;
+  age: number;
+}
+
+/** The reference endpoints over `users`, an in-memory table. */
+function usersApi(users: Map<string, User>) {
+  const listUsers = endpoint()
+    .query({ limit: Optional(Number), offset: Optional(Number), orderBy: Optional(String) })
+    .handle(async (ctx) => {
+      const query = ctx.queryParams();
+      const limit = query.limit || 50;
+      const offset = query.offset || 0;
+      const page = [...users.values()].slice(offset, offset + limit);
+      return { users: page, total: users.size, limit, offset };
+    });
+  const createUser = endpoint()
+    .body({ email: Email, name: String, age: Int })
+    .handle(async (ctx) => {
+      const body = await ctx.body();
+      const user = { id: crypto.randomUUID(), email: body.email, name: body.name, age: body.age };
+      users.set(user.id, user);
+      return json({ user }, { status: 201 });
+    });
+  const getUser = endpoint()
+    .params({ id: Uuid })
+    .handle(async (ctx) => {
+      const user = users.get(ctx.params.id);
+      if (!user) return notFound({ error: 'User not found' });
+      return { user };
+    });
+  return api({ autoScan: false })
+    .register('users', listUsers, 'GET')
+    .register('users', createUser, 'POST')
+    .register('users/[id]', getUser, 'GET')
+    .register(
+      'answers/sync',
+      endpoint().handle(() => ({ sync: true })),
+      'GET',
+    )
+    .register(
+      'answers/empty',
+      endpoint().handle(() => undefined),
+      'GET',
+    )
+    .register(
+      'answers/throws',
+      endpoint().handle(() => {
+        throw new Error('boom');
+      }),
+      'GET',
+    )
+    .register(
+      'answers/thenable',
+      endpoint().handle(
+        () =>
+          ({
+            // biome-ignore lint/suspicious/noThenProperty: the route answers a thenable that is not a Promise
+            then: (resolve: (value: unknown) => void) => resolve({ thenable: true }),
+          }) as unknown as Promise<{ thenable: boolean }>,
+      ),
+      'GET',
+    );
+}
+
+/**
+ * The reference application in `config`, on an ephemeral port, serving `routes` when given,
+ * with `plugins` used before its routes.
+ */
+export function referenceApp(
+  config: ReferenceConfig,
+  routes?: GeneratedRoutes,
+  users = new Map<string, User>(),
+  plugins: Plugin[] = [],
+) {
+  const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes ? { routes } : {}) });
+  // A plain route, and one that answers HTML only: its Accept is matched when the server negotiates.
+  server.get('/plain', () => ({ plain: true }));
+  server.get('/page', () => new HttpResponse('<p>page</p>', { headers: { 'Content-Type': 'text/html' } }), {
+    accept: ['text/html'],
+  });
+  const app = application();
+  for (const plugin of plugins) app.use(plugin);
+  app.use(server).use(platform()).use(usersApi(users));
+  return { app, server, users };
+}
