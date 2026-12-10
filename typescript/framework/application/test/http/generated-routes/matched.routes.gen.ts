@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '8e5143f92c33f0b9';
+export const fingerprint = 'd7394a1faadfe5c0';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -568,11 +568,149 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     return answer;
   }
 
+  // PATCH /users/[id]
+  const R9 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  const H9 = R9.handler; // endpoint: input validated
+  const F9_0 = rt.form(R9, 0); // http({ securityHeaders })
+  const F9_1 = rt.form(R9, 1); // http({ originGuard })
+  function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    if (!rt.paramsAgree(params, R9)) return rt.serve(req, server); // as the JS router reads them
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = rt.context(req, server, R9, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
+      answer = rt.inContext(ctx, run_PATCH_users_id); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_PATCH_users_id(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let p0 = false;
+    let early: RouteResult; // an answer of a form, which ends the request
+    try {
+      p0 = F9_0.passes(ctx); // http({ securityHeaders }): passes
+      const p1 = F9_1.passes(ctx); // http({ originGuard }): passes
+      if (!p1) {
+        early = F9_1.answer(ctx); // http({ originGuard }): answer
+      }
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    if (early !== undefined) return settle_PATCH_users_id(ctx, 1, early, p0); // the forms outside it leave
+    const refusal = rt.refusal(ctx); // http({ maxBodySizeBytes }): on, a body over the limit
+    if (refusal !== undefined) return settle_PATCH_users_id(ctx, 2, rt.failure(ctx, refusal), p0); // answers 413
+    let value: unknown;
+    try {
+      value = H9(ctx);
+    } catch (error) {
+      return settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), p0);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R9, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R9, settled), p0),
+      (error: unknown) => settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), p0),
+    );
+  }
+  function settle_PATCH_users_id(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_PATCH_users_id(ctx, depth, response, p0),
+        (error: unknown) => rt.answerError(ctx, error),
+      );
+    }
+    return leave_PATCH_users_id(ctx, depth, answer, p0);
+  }
+  function leave_PATCH_users_id(ctx: RouteContext, depth: number, response: RouteResponse, p0: boolean): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    try {
+      if (depth > 0 && !p0) answer = F9_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    return answer;
+  }
+
+  // DELETE /users/[id]
+  const R10 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  const H10 = R10.handler; // endpoint: input validated
+  const F10_0 = rt.form(R10, 0); // http({ securityHeaders })
+  const F10_1 = rt.form(R10, 1); // http({ originGuard })
+  function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads them
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = rt.context(req, server, R10, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
+      answer = rt.inContext(ctx, run_DELETE_users_id); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_DELETE_users_id(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let p0 = false;
+    let early: RouteResult; // an answer of a form, which ends the request
+    try {
+      p0 = F10_0.passes(ctx); // http({ securityHeaders }): passes
+      const p1 = F10_1.passes(ctx); // http({ originGuard }): passes
+      if (!p1) {
+        early = F10_1.answer(ctx); // http({ originGuard }): answer
+      }
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    if (early !== undefined) return settle_DELETE_users_id(ctx, 1, early, p0); // the forms outside it leave
+    const refusal = rt.refusal(ctx); // http({ maxBodySizeBytes }): on, a body over the limit
+    if (refusal !== undefined) return settle_DELETE_users_id(ctx, 2, rt.failure(ctx, refusal), p0); // answers 413
+    let value: unknown;
+    try {
+      value = H10(ctx);
+    } catch (error) {
+      return settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), p0);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R10, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R10, settled), p0),
+      (error: unknown) => settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), p0),
+    );
+  }
+  function settle_DELETE_users_id(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_DELETE_users_id(ctx, depth, response, p0),
+        (error: unknown) => rt.answerError(ctx, error),
+      );
+    }
+    return leave_DELETE_users_id(ctx, depth, answer, p0);
+  }
+  function leave_DELETE_users_id(ctx: RouteContext, depth: number, response: RouteResponse, p0: boolean): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    try {
+      if (depth > 0 && !p0) answer = F10_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    return answer;
+  }
+
   return {
     '/plain': { GET: GET_plain },
     '/page': { GET: GET_page },
     '/users': { GET: GET_users, POST: POST_users },
-    '/users/:id': { GET: GET_users_id },
+    '/users/:id': { GET: GET_users_id, PATCH: PATCH_users_id, DELETE: DELETE_users_id },
     '/answers/sync': { GET: GET_answers_sync },
     '/answers/empty': { GET: GET_answers_empty },
     '/answers/throws': { GET: GET_answers_throws },

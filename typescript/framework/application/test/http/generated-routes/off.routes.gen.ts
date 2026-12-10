@@ -10,7 +10,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '75ac649b64937afc';
+export const fingerprint = '5e0e016b11b66046';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -266,11 +266,69 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
+  // PATCH /users/[id]
+  const R9 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  const H9 = R9.handler; // endpoint: input validated
+  function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    if (!rt.paramsAgree(params, R9)) return rt.serve(req, server); // as the JS router reads them
+    const ctx = rt.context(req, server, R9, params); // the one object of the request
+    try {
+      return run_PATCH_users_id(ctx); // http({ asyncContext }): off
+    } catch (error) {
+      return rt.unanswered(ctx, error);
+    }
+  }
+  function run_PATCH_users_id(ctx: RouteContext): RouteAnswer {
+    let value: unknown;
+    try {
+      value = H9(ctx);
+    } catch (error) {
+      return rt.failed(ctx, error);
+    }
+    if (!rt.isThenable(value)) {
+      return rt.answer(ctx, R9, value); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => rt.answer(ctx, R9, settled),
+      (error: unknown) => rt.failed(ctx, error),
+    );
+  }
+
+  // DELETE /users/[id]
+  const R10 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  const H10 = R10.handler; // endpoint: input validated
+  function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads them
+    const ctx = rt.context(req, server, R10, params); // the one object of the request
+    try {
+      return run_DELETE_users_id(ctx); // http({ asyncContext }): off
+    } catch (error) {
+      return rt.unanswered(ctx, error);
+    }
+  }
+  function run_DELETE_users_id(ctx: RouteContext): RouteAnswer {
+    let value: unknown;
+    try {
+      value = H10(ctx);
+    } catch (error) {
+      return rt.failed(ctx, error);
+    }
+    if (!rt.isThenable(value)) {
+      return rt.answer(ctx, R10, value); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => rt.answer(ctx, R10, settled),
+      (error: unknown) => rt.failed(ctx, error),
+    );
+  }
+
   return {
     '/plain': { GET: GET_plain },
     '/page': { GET: GET_page },
     '/users': { GET: GET_users, POST: POST_users },
-    '/users/:id': { GET: GET_users_id },
+    '/users/:id': { GET: GET_users_id, PATCH: PATCH_users_id, DELETE: DELETE_users_id },
     '/answers/sync': { GET: GET_answers_sync },
     '/answers/empty': { GET: GET_answers_empty },
     '/answers/throws': { GET: GET_answers_throws },

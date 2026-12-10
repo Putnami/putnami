@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import { Logger, resetDefaultLogger, resetLoggerConfig, setLogLevel, setRootLogger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { MemorySink } from '@putnami/runtime/testing';
+import { api } from '../../src/api';
+import { endpoint } from '../../src/api/route/endpoint';
 import type { Plugin } from '../../src/application';
 import { application } from '../../src/application';
 import { http } from '../../src/http/http.plugin';
@@ -37,11 +40,16 @@ const golden: Record<'bare' | 'matched' | 'off', GeneratedRoutes> = {
 };
 
 const USER_ID = '3f1c2a4e-8b7d-4c1e-9a2b-5d6e7f8a9b0c';
+/** A second seeded user, the one the parity requests delete. */
+const OTHER_ID = '7a9e4b2c-1d3f-4e5a-8b6c-9d0e1f2a3b4c';
+/** A valid v4 id no user has. */
+const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
+const KNOWN_IDS = new Set([USER_ID, OTHER_ID, UNKNOWN_ID]);
 const seeded = () =>
-  new Map([[USER_ID, { id: USER_ID, email: 'ada@example.com', name: 'Ada', age: 36 }]]) as Map<
-    string,
-    { id: string; email: string; name: string; age: number }
-  >;
+  new Map([
+    [USER_ID, { id: USER_ID, email: 'ada@example.com', name: 'Ada', age: 36 }],
+    [OTHER_ID, { id: OTHER_ID, email: 'bob@example.com', name: 'Bob', age: 41 }],
+  ]) as Map<string, { id: string; email: string; name: string; age: number }>;
 
 const stops: (() => Promise<void>)[] = [];
 
@@ -129,7 +137,7 @@ const CORPUS: { name: string; path: string; init?: RequestInit }[] = [
       body: JSON.stringify({ email: 'eve@example.com', name: 'Eve', age: 30 }),
     },
   },
-  { name: 'delete, a method no route serves', path: `/users/${USER_ID}`, init: { method: 'DELETE' } },
+  { name: 'delete', path: `/users/${USER_ID}`, init: { method: 'DELETE' } },
   { name: 'liveness', path: '/livez' },
   { name: 'a synchronous answer', path: '/answers/sync' },
   { name: 'an empty answer', path: '/answers/empty' },
@@ -142,17 +150,569 @@ const CORPUS: { name: string; path: string; init?: RequestInit }[] = [
 
 /** What a response answers, with the generated ids, the date and a development stack (its frames name the route's functions) removed. */
 async function answerOf(response: Response) {
-  const headers = [...response.headers].filter(([name]) => name !== 'date' && name !== 'content-length');
-  const body = (await response.text())
-    .replace(/"id":"[0-9a-f-]{36}"/g, (id) => (id.includes(USER_ID) ? id : '"id":"<generated>"'))
-    .replace(/"stack":"(?:[^"\\]|\\.)*"/g, '"stack":"<frames>"');
-  return { status: response.status, headers, body };
+  return normalized(response.status, response.headers, new Uint8Array(await response.arrayBuffer()));
+}
+
+/**
+ * `exact`: the differential corpus compares Content-Length too, the one header a HEAD answer
+ * carries its length in, and the body's bytes, not only its decoded text (two invalid UTF-8
+ * sequences decode alike), unless the body held a value removed here.
+ */
+function normalized(status: number, all: Headers, bytes: Uint8Array, exact = false) {
+  const text = new TextDecoder().decode(bytes);
+  const body = text
+    .replace(/"id":"[0-9a-f-]{36}"/g, (id) => (KNOWN_IDS.has(id.slice(6, 42)) ? id : '"id":"<generated>"'))
+    .replace(/&quot;id&quot;: &quot;[0-9a-f-]{36}&quot;/g, (id) =>
+      KNOWN_IDS.has(id.slice(-42, -6)) ? id : '&quot;id&quot;: <generated>',
+    )
+    // Any other generated id, in whatever form a negotiated answer writes it.
+    // A YAML answer quotes an id or not, by what it looks like: the quotes go with it.
+    .replace(/("?)([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\1/g, (id, _quote, bare) =>
+      KNOWN_IDS.has(bare) ? id : '<generated>',
+    )
+    .replace(/"stack":"(?:[^"\\]|\\.)*"/g, '"stack":"<frames>"')
+    // The development error page: its stack names the route's functions, its request the server's port.
+    .replace(/<h2>Stack Trace<\/h2>[\s\S]*?<\/section>/g, '<h2>Stack Trace</h2><frames></section>')
+    .replace(/localhost:\d+/g, 'localhost:<port>');
+  const untouched = exact && body === text;
+  const headers = [...all].filter(([name]) => name !== 'date' && (untouched || name !== 'content-length'));
+  return untouched ? { status, headers, body, bytes: Bun.hash(bytes).toString(16) } : { status, headers, body };
 }
 
 async function answersOf(base: string) {
   const answers: Record<string, unknown> = {};
   for (const { name, path, init } of CORPUS) answers[name] = await answerOf(await fetch(`${base}${path}`, init));
   return answers;
+}
+
+/**
+ * The routes each configuration of the reference application generates, emitted now and loaded
+ * as a build would load them: the test holds whatever the generator emits, not one way to emit a route.
+ */
+async function emittedModules(
+  configs: readonly ReferenceConfig[],
+  plugins: () => Plugin[],
+): Promise<Partial<Record<ReferenceConfig, GeneratedRoutes>>> {
+  const dir = mkdtempSync(join(tmpdir(), 'generated-routes-'));
+  try {
+    const modules: Partial<Record<ReferenceConfig, GeneratedRoutes>> = {};
+    for (const config of configs) {
+      const emitted = join(dir, `${config}.routes.gen.ts`);
+      writeFileSync(emitted, await generated(config, plugins()));
+      modules[config] = (await import(emitted)) as GeneratedRoutes;
+    }
+    return modules;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * How long the slow route waits under the `deadline` configuration: well past its 1 s request
+ * timeout, so that a loaded runner cannot make it answer in time, nor the timeout cut a fast probe.
+ */
+const SLOW_MS = 2500;
+
+/**
+ * A route beside the reference application's that answers after `waitMs`: the request deadline
+ * acts on it. Where no deadline is short, it waits for nothing: the probe stays fast.
+ */
+function slowRoute(waitMs: number): Plugin {
+  return api({ autoScan: false }).register(
+    'answers/slow',
+    endpoint().handle(async () => {
+      if (waitMs > 0) await Bun.sleep(waitMs);
+      return { late: true };
+    }),
+    'GET',
+  );
+}
+
+/**
+ * A request of the differential corpus. `body` is a text, or `oversized` (a JSON user whose name
+ * alone fills the 1 MiB default limit, so the whole is past it, sent with its Content-Length) or `streamed` (the same
+ * user, chunked without a Content-Length through `fetch`; a raw socket sends it with one).
+ * `large` is the parity request's 1.1 MB body.
+ * A request whose path `fetch` would rewrite (dot segments) goes on a raw socket, as written.
+ */
+interface Probe {
+  name: string;
+  method: string;
+  path: string;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+const LIMIT = 1_048_576;
+const JSON_TYPE = { 'Content-Type': 'application/json' };
+const GRACE = JSON.stringify({ email: 'grace@example.com', name: 'Grace', age: 45 });
+const OVERSIZED = JSON.stringify({ email: 'big@example.com', name: 'x'.repeat(LIMIT), age: 1 });
+/** The parity request's body: 1.1 MB of JSON. */
+const LARGE = JSON.stringify({ email: 'big@example.com', name: 'x'.repeat(1_100_000), age: 1 });
+const CROSS_SITE = { Origin: 'https://elsewhere.example', 'Sec-Fetch-Site': 'cross-site' };
+
+const EVIL = 'https://evil.example';
+
+/**
+ * The 22 parity requests of the Elysia comparison, on the reference application's users,
+ * in their order: health, create, the body and origin protections, reads, an update and a delete
+ * with and without a foreign origin, HEAD, OPTIONS, 405 and 404. `ORIGIN` stands for the
+ * server's own origin.
+ */
+const PARITY: Probe[] = [
+  { name: 'health', method: 'GET', path: '/livez' },
+  { name: 'create', method: 'POST', path: '/users', headers: JSON_TYPE, body: GRACE },
+  { name: 'create with bad JSON', method: 'POST', path: '/users', headers: JSON_TYPE, body: '{' },
+  {
+    name: 'create with an empty required string',
+    method: 'POST',
+    path: '/users',
+    headers: JSON_TYPE,
+    body: JSON.stringify({ email: 'empty@example.com', name: '', age: 20 }),
+  },
+  { name: 'create with a 1.1 MB body', method: 'POST', path: '/users', headers: JSON_TYPE, body: 'large' },
+  {
+    name: 'create cross-site',
+    method: 'POST',
+    path: '/users',
+    headers: { ...JSON_TYPE, 'Sec-Fetch-Site': 'cross-site', Origin: EVIL },
+    body: GRACE,
+  },
+  {
+    name: 'create from a foreign origin',
+    method: 'POST',
+    path: '/users',
+    headers: { ...JSON_TYPE, Origin: EVIL },
+    body: GRACE,
+  },
+  {
+    name: 'create from the same origin',
+    method: 'POST',
+    path: '/users',
+    headers: { ...JSON_TYPE, Origin: 'ORIGIN' },
+    body: GRACE,
+  },
+  { name: 'get by id', method: 'GET', path: `/users/${USER_ID}` },
+  { name: 'get an unknown id', method: 'GET', path: `/users/${UNKNOWN_ID}` },
+  { name: 'get a bad uuid', method: 'GET', path: '/users/nope' },
+  { name: 'list two', method: 'GET', path: '/users?limit=2' },
+  { name: 'list none', method: 'GET', path: '/users?limit=0' },
+  {
+    name: 'update by id',
+    method: 'PATCH',
+    path: `/users/${USER_ID}`,
+    headers: JSON_TYPE,
+    body: JSON.stringify({ name: 'Ada Lovelace' }),
+  },
+  {
+    name: 'update from a foreign origin',
+    method: 'PATCH',
+    path: `/users/${USER_ID}`,
+    headers: { ...JSON_TYPE, Origin: EVIL },
+    body: JSON.stringify({ name: 'Mallory' }),
+  },
+  { name: 'delete from a foreign origin', method: 'DELETE', path: `/users/${OTHER_ID}`, headers: { Origin: EVIL } },
+  { name: 'delete by id', method: 'DELETE', path: `/users/${OTHER_ID}` },
+  { name: 'delete again', method: 'DELETE', path: `/users/${OTHER_ID}` },
+  { name: 'head health', method: 'HEAD', path: '/livez' },
+  { name: 'options of the collection', method: 'OPTIONS', path: '/users' },
+  { name: 'put on the collection', method: 'PUT', path: '/users', headers: JSON_TYPE, body: GRACE },
+  { name: 'an unknown path', method: 'GET', path: '/nope' },
+];
+
+/**
+ * The feature probes: each option a profile switches, probed where it acts, and each answer
+ * shape a handler gives.
+ */
+const PROBES: Probe[] = [
+  { name: 'a body the schema refuses', method: 'POST', path: '/users', headers: JSON_TYPE, body: '{"email":"nope"}' },
+  { name: 'a query the schema refuses', method: 'GET', path: '/users?limit=many' },
+  { name: 'head a user', method: 'HEAD', path: `/users/${USER_ID}` },
+  { name: 'options of a user', method: 'OPTIONS', path: `/users/${USER_ID}` },
+  { name: 'a cross-site read, a safe method', method: 'GET', path: `/users/${USER_ID}`, headers: CROSS_SITE },
+  {
+    name: 'a same-origin write without an Origin',
+    method: 'POST',
+    path: '/users',
+    headers: { ...JSON_TYPE, 'Sec-Fetch-Site': 'same-origin' },
+    body: GRACE,
+  },
+  {
+    name: 'a cross-site write without an Origin',
+    method: 'POST',
+    path: '/users',
+    headers: { ...JSON_TYPE, 'Sec-Fetch-Site': 'cross-site' },
+    body: GRACE,
+  },
+  { name: 'the request deadline, past it', method: 'GET', path: '/answers/slow' },
+  { name: 'the request deadline, head past it', method: 'HEAD', path: '/answers/slow' },
+  { name: 'security headers on a JSON answer', method: 'GET', path: '/users' },
+  { name: 'security headers on a 204', method: 'GET', path: '/answers/empty' },
+  { name: 'security headers on a failure', method: 'GET', path: '/answers/throws' },
+  { name: 'a synchronous handler', method: 'GET', path: '/answers/sync' },
+  { name: 'a thenable handler', method: 'GET', path: '/answers/thenable' },
+  { name: 'a plain route', method: 'GET', path: '/plain' },
+  { name: 'head a plain route', method: 'HEAD', path: '/plain' },
+  { name: 'negotiated, accepted', method: 'GET', path: '/page', headers: { Accept: 'text/html' } },
+  { name: 'negotiated, refused', method: 'GET', path: '/page', headers: { Accept: 'application/json' } },
+  { name: 'negotiated, any', method: 'GET', path: '/page', headers: { Accept: '*/*' } },
+  { name: 'body exactly at the limit', method: 'POST', path: '/users', headers: JSON_TYPE, body: 'x'.repeat(LIMIT) },
+  {
+    name: 'a body of another type',
+    method: 'POST',
+    path: '/users',
+    headers: { 'Content-Type': 'text/plain' },
+    body: GRACE,
+  },
+  { name: 'a null origin', method: 'POST', path: '/users', headers: { ...JSON_TYPE, Origin: 'null' }, body: GRACE },
+  { name: 'readiness', method: 'GET', path: '/readyz' },
+];
+
+/** A fixed seed: a difference the drawn corpus finds replays from it. */
+const SEED = 0x21_97;
+const DRAWN = 240;
+
+/** mulberry32: a small generator whose sequence the seed alone fixes. */
+function generator(seed: number) {
+  let state = seed >>> 0;
+  const next = () => {
+    state = (state + 0x6d_2b_79_f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  return <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+}
+
+/** Requests drawn from `seed`: encoded and dotted paths, wrong methods, Accept variants, oversized bodies, cross-site origins. */
+function drawn(seed: number, count: number): Probe[] {
+  const pick = generator(seed);
+  const encodedId = USER_ID.replace(/[0-9a-f]/g, (c) => (c === 'f' ? '%66' : c));
+  // Most draws take a route of the table with its own method, so that they reach generated code
+  // (writes included); the others draw a method and a path apart, and probe the table's edges.
+  const routed: [string, string][] = [
+    ['GET', '/users'],
+    ['GET', '/users?limit=1&offset=1'],
+    ['POST', '/users'],
+    ['POST', '/users'],
+    ['GET', `/users/${USER_ID}`],
+    ['GET', `/users/${UNKNOWN_ID}`],
+    ['PATCH', `/users/${USER_ID}`],
+    ['PATCH', `/users/${OTHER_ID}`],
+    ['DELETE', `/users/${OTHER_ID}`],
+    ['DELETE', `/users/${UNKNOWN_ID}`],
+    ['GET', '/plain'],
+    ['GET', '/page'],
+    ['GET', '/answers/sync'],
+    ['GET', '/answers/empty'],
+    ['GET', '/answers/throws'],
+    ['GET', '/answers/thenable'],
+  ];
+  const paths = [
+    '/users',
+    '/users/',
+    '/Users',
+    '//users',
+    '/users?limit=1&offset=1',
+    '/users?limit=-1',
+    '/users?offset=999',
+    `/users/${USER_ID}`,
+    `/users/${USER_ID}/`,
+    `/users/${USER_ID.toUpperCase()}`,
+    `/users/${encodedId}`,
+    `/users/${UNKNOWN_ID}`,
+    '/users/%2e%2e',
+    '/users/%2F',
+    `/users%2F${USER_ID}`,
+    `/users/./${USER_ID}`,
+    `/users/../users/${USER_ID}`,
+    '/plain/../users',
+    '/./plain',
+    '/plain?x=%ZZ',
+    '/page',
+    '/answers/sync',
+    '/answers/empty',
+    '/answers/throws',
+    '/answers/thenable',
+    '/livez',
+    '/nowhere',
+    '/users/a%20b',
+    '/users/%E2%82%AC',
+  ];
+  const methods = ['GET', 'GET', 'POST', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'PUT', 'PROPFIND'];
+  const accepts = [
+    undefined,
+    '*/*',
+    'text/html',
+    'application/json',
+    'text/html;q=0',
+    'application/json, text/html;q=0.9',
+    'image/png',
+    'text/*',
+    '',
+  ];
+  const origins: (Record<string, string> | undefined)[] = [
+    undefined,
+    undefined,
+    undefined,
+    CROSS_SITE,
+    { Origin: 'https://elsewhere.example' },
+    { 'Sec-Fetch-Site': 'same-site' },
+    { 'Sec-Fetch-Site': 'same-origin' },
+    { Origin: 'null' },
+  ];
+  // Valid bodies weigh more, so that drawn writes also succeed in generated code.
+  const bodies: (string | undefined)[] = [
+    GRACE,
+    GRACE,
+    GRACE,
+    GRACE,
+    JSON.stringify({ name: 'Ann' }),
+    JSON.stringify({ name: 'Ann' }),
+    '{"email":"nope"}',
+    '{',
+    '',
+    'oversized',
+    'streamed',
+    JSON.stringify({ email: 'ann@example.com', name: 'Ann', age: 'old' }),
+    undefined,
+  ];
+  const types = ['application/json', 'application/json', 'application/json; charset=utf-8', 'text/plain', undefined];
+  const probes: Probe[] = [];
+  for (let index = 0; index < count; index++) {
+    const [method, path] = pick([true, true, false]) ? pick(routed) : [pick(methods), pick(paths)];
+    const headers: Record<string, string> = {};
+    const accept = pick(accepts);
+    if (accept !== undefined) headers['Accept'] = accept;
+    Object.assign(headers, pick(origins) ?? {});
+    const body = /^(GET|HEAD|OPTIONS)$/i.test(method) ? undefined : pick(bodies);
+    const type = body === undefined ? undefined : pick(types);
+    if (type) headers['Content-Type'] = type;
+    probes.push({
+      name: `drawn ${index} of seed ${seed}`,
+      method,
+      path,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    });
+  }
+  return probes;
+}
+
+/** Whether `fetch` would send `probe` as written: it resolves dot segments. */
+function sentAsWritten(base: string, probe: Probe): boolean {
+  const url = new URL(`${base}${probe.path}`);
+  return `${url.pathname}${url.search}` === probe.path;
+}
+
+/** `probe` with an `ORIGIN` header value replaced by `base`, the origin of the server it goes to. */
+function withOrigin(base: string, probe: Probe): Probe {
+  if (probe.headers?.['Origin'] !== 'ORIGIN') return probe;
+  return { ...probe, headers: { ...probe.headers, Origin: new URL(base).origin } };
+}
+
+/** `probe` sent on a raw socket, as written, its answer read until the server closes, or for 10 s at most; status 0 when none came. */
+async function sendRaw(base: string, probe: Probe) {
+  const { hostname, port } = new URL(base);
+  const body = rawBody(probe.body);
+  const head = [`${probe.method} ${probe.path} HTTP/1.1`, `Host: ${hostname}:${port}`, 'Connection: close'];
+  for (const [name, value] of Object.entries(probe.headers ?? {})) head.push(`${name}: ${value}`);
+  if (body !== undefined) head.push(`Content-Length: ${Buffer.byteLength(body)}`);
+  let reset = false;
+  let timedOut = false;
+  const raw = await new Promise<Buffer>((resolve) => {
+    const chunks: Buffer[] = [];
+    const socket = connect(Number(port), '127.0.0.1', () => socket.write(`${head.join('\r\n')}\r\n\r\n${body ?? ''}`));
+    socket.on('data', (chunk: Buffer) => chunks.push(chunk));
+    socket.setTimeout(10_000, () => {
+      timedOut = true;
+      socket.destroy();
+    });
+    // A reset is part of the answer: the server dropped the connection.
+    socket.on('error', () => {
+      reset = true;
+    });
+    socket.on('close', () => resolve(Buffer.concat(chunks)));
+  });
+  const split = raw.indexOf('\r\n\r\n');
+  const headers = new Headers();
+  if (reset) headers.set('x-connection', 'reset');
+  if (timedOut) headers.set('x-connection', 'no answer in 10 s');
+  if (split < 0) return normalized(0, headers, raw, true);
+  const [status = '', ...lines] = raw.subarray(0, split).toString('latin1').split('\r\n');
+  for (const text of lines) headers.append(text.slice(0, text.indexOf(':')), text.slice(text.indexOf(':') + 1).trim());
+  let payload = raw.subarray(split + 4);
+  if (headers.get('transfer-encoding') === 'chunked') payload = dechunked(payload);
+  headers.delete('transfer-encoding');
+  return normalized(Number(status.split(' ')[1]), headers, payload, true);
+}
+
+function dechunked(payload: Buffer): Buffer {
+  const parts: Buffer[] = [];
+  let at = 0;
+  for (;;) {
+    const end = payload.indexOf('\r\n', at);
+    const size = Number.parseInt(payload.subarray(at, end).toString('latin1'), 16);
+    if (!size) return Buffer.concat(parts);
+    parts.push(payload.subarray(end + 2, end + 2 + size));
+    at = end + 2 + size + 2;
+  }
+}
+
+function rawBody(body: string | undefined): string | undefined {
+  if (body === 'large') return LARGE;
+  return body === 'oversized' || body === 'streamed' ? OVERSIZED : body;
+}
+
+/** What `base` answers `probe`: sent through `fetch` when it sends it as written, on a raw socket otherwise. */
+async function send(base: string, written: Probe) {
+  const probe = withOrigin(base, written);
+  if (!sentAsWritten(base, probe)) return sendRaw(base, probe);
+  let body: BodyInit | undefined = rawBody(probe.body);
+  if (probe.body === 'streamed') {
+    const bytes = new TextEncoder().encode(OVERSIZED);
+    body = new ReadableStream({
+      start(controller) {
+        for (let at = 0; at < bytes.length; at += 65_536) controller.enqueue(bytes.subarray(at, at + 65_536));
+        controller.close();
+      },
+    });
+  }
+  const response = await fetch(`${base}${probe.path}`, {
+    method: probe.method,
+    headers: probe.headers,
+    body,
+    redirect: 'manual',
+  });
+  return normalized(response.status, response.headers, new Uint8Array(await response.arrayBuffer()), true);
+}
+
+/** Which code answered a request the generated server got. */
+type Answered = 'generated' | 'serve' | 'negotiated' | 'outside' | 'more than one';
+
+/**
+ * `module`, its runtime watched: each request the generated table takes is recorded as its route's
+ * generated code (it builds the request's context), `rt.serve` (the whole pipeline) or
+ * `rt.negotiated` (the compiled negotiation). A request it does not record never reached the table.
+ */
+function watched(module: GeneratedRoutes) {
+  const names = new Map<unknown, string>();
+  const calls: { answered: Answered; route?: string }[] = [];
+  const watch = (rt: RouteRuntime): RouteRuntime =>
+    new Proxy(rt, {
+      get(target, key) {
+        const value = Reflect.get(target, key) as unknown;
+        if (typeof value !== 'function') return value;
+        const call = (...args: unknown[]) => (value as (...a: unknown[]) => unknown).apply(target, args);
+        if (key === 'route') {
+          return (method: string, route: string) => {
+            const compiled = call(method, route);
+            names.set(compiled, `${method} ${route}`);
+            return compiled;
+          };
+        }
+        if (key === 'context') {
+          return (...args: unknown[]) => {
+            calls.push({ answered: 'generated', route: names.get(args[2]) });
+            return call(...args);
+          };
+        }
+        if (key === 'serve') {
+          return (...args: unknown[]) => {
+            calls.push({ answered: 'serve' });
+            return call(...args);
+          };
+        }
+        if (key === 'negotiated') {
+          return (...args: unknown[]) => {
+            calls.push({ answered: 'negotiated', route: names.get(args[2]) });
+            return call(...args);
+          };
+        }
+        return call;
+      },
+    });
+  return {
+    module: { fingerprint: module.fingerprint, createRoutes: (rt) => module.createRoutes(watch(rt)) },
+    calls,
+  } as {
+    module: GeneratedRoutes;
+    calls: { answered: Answered; route?: string }[];
+  };
+}
+
+/** The routes of the reference application's table, with the slow route: the code each probe should reach. */
+const TABLE: { method: string; path: RegExp; route: string }[] = [
+  { method: 'GET', path: /^\/plain$/, route: 'GET /plain' },
+  { method: 'GET', path: /^\/page$/, route: 'GET /page' },
+  { method: 'GET', path: /^\/users$/, route: 'GET /users' },
+  { method: 'POST', path: /^\/users$/, route: 'POST /users' },
+  { method: 'GET', path: /^\/users\/[^/]+$/, route: 'GET /users/[id]' },
+  { method: 'PATCH', path: /^\/users\/[^/]+$/, route: 'PATCH /users/[id]' },
+  { method: 'DELETE', path: /^\/users\/[^/]+$/, route: 'DELETE /users/[id]' },
+  { method: 'GET', path: /^\/answers\/(sync|empty|throws|thenable|slow)$/, route: 'GET /answers/<name>' },
+];
+
+/**
+ * The code a probe should reach in `config`. Bun's table matches the path as sent, slashes
+ * collapsed; a HEAD goes to the whole pipeline, and so does a path parameter the JS router reads
+ * otherwise (a dot segment); a negotiated route goes to its negotiation.
+ */
+function expectedAnswer(probe: Probe, config: ReferenceConfig): Answered {
+  const path = (probe.path.split('?')[0] ?? '').replace(/\/{2,}/g, '/');
+  const method = probe.method === 'HEAD' ? 'GET' : probe.method;
+  const route = TABLE.find((entry) => entry.method === method && entry.path.test(path));
+  if (!route) return 'outside';
+  if (probe.method === 'HEAD') return 'serve';
+  const param = route.route.endsWith('[id]') ? decodeURIComponent(path.slice('/users/'.length)) : undefined;
+  if (param === '.' || param === '..') return 'serve';
+  if (route.route === 'GET /page' && config === 'negotiated') return 'negotiated';
+  return 'generated';
+}
+
+/** Puts the seeded users back in `users`, and only them. */
+function reseed(users: Map<string, unknown>) {
+  users.clear();
+  for (const [id, user] of seeded()) users.set(id, user);
+}
+
+/**
+ * Each probe sent to the compiled server then to the generated one, in order (both stores change
+ * alike), and the probes whose answers differ, with both answers. A probe neither server
+ * answered counts too: it compared nothing. `before`, when given, runs before each pair: the
+ * drawn probes each start from the seeded store, so that a drawn write does not empty the reads
+ * after it. `statuses` collects the compiled server's answers, by probe; `answered`, from the
+ * watched runtime's `calls`, the code that answered each probe on the generated server.
+ */
+async function differences(
+  compiled: string,
+  served: string,
+  probes: Probe[],
+  before?: () => void,
+  statuses?: Map<Probe, number>,
+  calls?: { answered: Answered; route?: string }[],
+  answered?: Map<Probe, { answered: Answered; route?: string }>,
+) {
+  const found: { probe: Probe; compiled: unknown; generated: unknown }[] = [];
+  for (const probe of probes) {
+    before?.();
+    const expected = await send(compiled, probe);
+    const from = calls?.length ?? 0;
+    const actual = await send(served, probe);
+    statuses?.set(probe, expected.status);
+    // A request the table takes enters it once: generated code that also hands it on answers in neither.
+    const entered = calls?.slice(from) ?? [];
+    answered?.set(probe, entered.length > 1 ? { answered: 'more than one' } : (entered[0] ?? { answered: 'outside' }));
+    if (expected.status === 0 || !Bun.deepEquals(actual, expected)) {
+      found.push({
+        probe: { ...probe, body: probe.body && probe.body.slice(0, 64) },
+        compiled: expected,
+        generated: actual,
+      });
+    }
+  }
+  return found;
 }
 
 describe('generated routes', () => {
@@ -195,13 +755,16 @@ describe('generated routes', () => {
       const off = await generated('off');
       expect(off).not.toContain('inContext');
       expect(off).toContain('http({ asyncContext }): off');
-      // The origin guard lets every safe method pass, and only a method with a body has one to bound:
-      // both emit on the POST route alone.
+      // The origin guard lets every safe method pass, and only a method that may carry a body has one
+      // to bound: both emit on the POST, PATCH and DELETE routes alone.
       const matched = await generated('matched');
       for (const section of matched.split('\n\n')) {
-        const post = section.includes('// POST /users');
-        expect(section.includes('originGuard')).toBe(post);
-        expect(section.includes('maxBodySizeBytes')).toBe(post);
+        const unsafe = /\/\/ (POST|PATCH|DELETE) \/users/.test(section);
+        expect({ section, guarded: section.includes('originGuard') }).toEqual({ section, guarded: unsafe });
+        expect({ section, bounded: section.includes('maxBodySizeBytes') }).toEqual({
+          section,
+          bounded: unsafe,
+        });
       }
     },
   );
@@ -265,6 +828,121 @@ describe('generated routes', () => {
       expect(reasons.at(-1)).toBe('the server compiled no route GET /nowhere');
       expect((await fetch(`${strayServed.base}/users/${USER_ID}`)).status).toBe(200);
     },
+  );
+
+  specTest(
+    'the generated and compiled routes answer alike on the differential corpus',
+    {
+      feature: 'typescript/generated-routes',
+      requirement: 'differential-corpus',
+      check: 'the-generated-and-compiled-routes-answer-alike-on-the-differential-corpus',
+    },
+    async () => {
+      const configs = ['bare', 'matched', 'off', 'negotiated', 'deadline'] as const;
+      const emitted = await emittedModules(configs, () => [slowRoute(0)]);
+      const fixed = [...PARITY, ...PROBES];
+      const draws = drawn(SEED, DRAWN);
+      expect(PARITY).toHaveLength(22);
+      expect(draws.filter((probe) => !sentAsWritten('http://localhost:1', probe)).length).toBeGreaterThan(0);
+      for (const config of configs) {
+        const sink = new MemorySink();
+        setRootLogger(new Logger([sink]));
+        setLogLevel('debug');
+        const wait = config === 'deadline' ? SLOW_MS : 0;
+        const module = emitted[config];
+        if (!module) throw new Error(`no routes emitted for ${config}`);
+        const { module: routes, calls } = watched(module);
+        const compiled = await start(config, undefined, [slowRoute(wait)]);
+        const served = await start(config, routes, [slowRoute(wait)]);
+        // The generated routes serve: a server that refused them would answer as the compiled one, comparing nothing.
+        const listed = sink.entries.find((entry) => entry.message === 'generated routes');
+        const listedRoutes = (listed?.data?.[0] as Record<string, unknown> | undefined)?.['served'] as
+          | string[]
+          | undefined;
+        // Every route the server compiled, as Bun's table names it.
+        const compiledRoutes = (served.server.routeShape()?.routes ?? []).map(
+          (route) => `${route.method} ${route.route.replace(/\[([^\]]+)\]/g, ':$1')}`,
+        );
+        expect(compiledRoutes).toContain('GET /answers/slow');
+        expect({ config, routes: [...(listedRoutes ?? [])].sort() }).toEqual({ config, routes: compiledRoutes.sort() });
+        // The deadline acts where it is on: the slow route answers past it.
+        const late = await send(served.base, { name: 'late', method: 'GET', path: '/answers/slow' });
+        expect({ config, status: late.status }).toEqual({ config, status: config === 'deadline' ? 408 : 200 });
+        // A difference names its request: a drawn one replays from SEED and its index.
+        const statuses = new Map<Probe, number>();
+        const answered = new Map<Probe, { answered: Answered; route?: string }>();
+        const found = [
+          ...(await differences(compiled.base, served.base, fixed, undefined, statuses, calls, answered)),
+          ...(await differences(
+            compiled.base,
+            served.base,
+            draws,
+            () => {
+              reseed(compiled.users);
+              reseed(served.users);
+            },
+            statuses,
+            calls,
+            answered,
+          )),
+        ];
+        expect({ config, differences: found }).toEqual({ config, differences: [] });
+        // Each probe reached the code it should: generated code, the whole pipeline, the negotiation, or no route.
+        const astray = [...fixed, ...draws]
+          .map((probe) => ({
+            probe: probe.name,
+            expected: expectedAnswer(probe, config),
+            got: answered.get(probe)?.answered,
+          }))
+          .filter((entry) => entry.expected !== entry.got);
+        expect({ config, astray }).toEqual({ config, astray: [] });
+        // Each compiled route answered some probe in its own generated code (the negotiated one, in its negotiation),
+        // and so did the drawn probes alone, writes included.
+        const byRoute = (probes: Probe[], kind: Answered) =>
+          new Set(
+            probes.flatMap((probe) => {
+              const entry = answered.get(probe);
+              return entry?.answered === kind && entry.route ? [entry.route] : [];
+            }),
+          );
+        const negotiatedRoutes = config === 'negotiated' ? ['GET /page'] : [];
+        const generatedRoutes = (served.server.routeShape()?.routes ?? [])
+          .map((route) => `${route.method} ${route.route}`)
+          .filter((route) => !negotiatedRoutes.includes(route));
+        expect({ config, generated: [...byRoute([...fixed, ...draws], 'generated')].sort() }).toEqual({
+          config,
+          generated: generatedRoutes.sort(),
+        });
+        expect({ config, negotiated: [...byRoute(fixed, 'negotiated')] }).toEqual({
+          config,
+          negotiated: negotiatedRoutes,
+        });
+        const drawnGenerated = [...byRoute(draws, 'generated')].sort();
+        expect({ config, drawn: drawnGenerated }).toEqual({
+          config,
+          drawn: generatedRoutes.filter((route) => route !== 'GET /answers/slow').sort(),
+        });
+        for (const [method, status] of [
+          ['POST', 201],
+          ['PATCH', 200],
+          ['DELETE', 204],
+        ] as const) {
+          const written = draws.filter(
+            (probe) =>
+              probe.method === method &&
+              statuses.get(probe) === status &&
+              answered.get(probe)?.answered === 'generated',
+          );
+          expect({ config, method, written: written.length > 0 }).toEqual({ config, method, written: true });
+        }
+        // The drawn reads compare a found user, not only refusals.
+        const foundUser = draws.filter(
+          (probe) => probe.method === 'GET' && probe.path.includes(USER_ID) && statuses.get(probe) === 200,
+        );
+        expect({ config, found: foundUser.length > 0 }).toEqual({ config, found: true });
+      }
+    },
+    120_000,
   );
 });
 

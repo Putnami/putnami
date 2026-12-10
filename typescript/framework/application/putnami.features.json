@@ -1672,6 +1672,15 @@
               "a-generated-route-bounds-its-request-body"
             ]
           }
+        },
+        {
+          "id": "differential-corpus",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-generated-and-compiled-routes-answer-alike-on-the-differential-corpus"]
+          }
         }
       ]
     },

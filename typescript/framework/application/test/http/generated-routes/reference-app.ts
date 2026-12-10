@@ -2,7 +2,9 @@
  * The reference application of route generation: the routes of the
  * request-cpu bench subject (typescript/bench/request-cpu/subject), the
  * `users` endpoints beside `platform()`'s probes, over an in-memory store,
- * in the bench's `bare` and `matched` configurations, and `off`. Beside them,
+ * with an update and a delete the subject does not serve,
+ * reading `?limit=0` as zero (the subject reads it as its default),
+ * in the bench's `bare` and `matched` configurations, `off`, and `deadline`. Beside them,
  * the answers the subject does not exercise: a synchronous one, an empty one
  * (204), a throw, a thenable, a plain route, and a route whose Accept is
  * matched (served negotiated in `negotiated`). Its generated routes are the
@@ -13,7 +15,7 @@ import { Email, Int, Optional, Uuid } from '@putnami/runtime';
 import { api } from '../../../src/api';
 import { endpoint } from '../../../src/api/route/endpoint';
 import { application, type Plugin } from '../../../src/application';
-import { HttpResponse, json, notFound } from '../../../src/http/http-response';
+import { HttpResponse, json, noContent, notFound } from '../../../src/http/http-response';
 import type { HttpPlugin } from '../../../src/http/http.plugin';
 import { http } from '../../../src/http/http.plugin';
 import type { GeneratedRoutes } from '../../../src/http/route-generation';
@@ -34,6 +36,12 @@ export const CONFIGS = {
   matched: { contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } } satisfies ServerOptions,
   off: { ...bare, asyncContext: false } satisfies ServerOptions,
   negotiated: { ...bare, contentNegotiation: true } satisfies ServerOptions,
+  /** `matched` with a request deadline a test can pass, and wide enough that no fast request meets it. */
+  deadline: {
+    contentNegotiation: false,
+    securityHeaders: { strictTransportSecurity: false },
+    requestTimeoutMs: 1000,
+  } satisfies ServerOptions,
 } as const;
 
 export type ReferenceConfig = keyof typeof CONFIGS;
@@ -51,8 +59,8 @@ function usersApi(users: Map<string, User>) {
     .query({ limit: Optional(Number), offset: Optional(Number), orderBy: Optional(String) })
     .handle(async (ctx) => {
       const query = ctx.queryParams();
-      const limit = query.limit || 50;
-      const offset = query.offset || 0;
+      const limit = query.limit ?? 50;
+      const offset = query.offset ?? 0;
       const page = [...users.values()].slice(offset, offset + limit);
       return { users: page, total: users.size, limit, offset };
     });
@@ -71,10 +79,33 @@ function usersApi(users: Map<string, User>) {
       if (!user) return notFound({ error: 'User not found' });
       return { user };
     });
+  const updateUser = endpoint()
+    .params({ id: Uuid })
+    .body({ name: Optional(String), age: Optional(Int) })
+    .handle(async (ctx) => {
+      const user = users.get(ctx.params.id);
+      if (!user) return notFound({ error: 'User not found' });
+      const body = await ctx.body();
+      const updated = {
+        ...user,
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.age !== undefined ? { age: body.age } : {}),
+      };
+      users.set(updated.id, updated);
+      return { user: updated };
+    });
+  const deleteUser = endpoint()
+    .params({ id: Uuid })
+    .handle(async (ctx) => {
+      if (!users.delete(ctx.params.id)) return notFound({ error: 'User not found' });
+      return noContent();
+    });
   return api({ autoScan: false })
     .register('users', listUsers, 'GET')
     .register('users', createUser, 'POST')
     .register('users/[id]', getUser, 'GET')
+    .register('users/[id]', updateUser, 'PATCH')
+    .register('users/[id]', deleteUser, 'DELETE')
     .register(
       'answers/sync',
       endpoint().handle(() => ({ sync: true })),

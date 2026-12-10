@@ -73,6 +73,7 @@
     "typescript/cache-lifecycle#single-flight",
     "typescript/cache-lifecycle#value-isolation",
     "typescript/event-records#event-records-on-their-own-channel",
+    "typescript/generated-routes#differential-corpus",
     "typescript/generated-routes#generated-route",
     "typescript/generated-routes#inlined-protections",
     "typescript/grpc-services#binary-codec",
