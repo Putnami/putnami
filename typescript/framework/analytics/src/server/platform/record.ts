@@ -1,6 +1,15 @@
 import { truncateUtf8 } from '../enrich/referrer';
-import { EVENT_ACTION, EVENT_FORM_SUBMIT, EVENT_PAGE_VIEW, MAX_UTM_LEN } from '../sanitize/vocabulary';
+import { ROUTE_NONE, ROUTE_UNKNOWN, ROUTE_UNMATCHED } from '../http/rows';
+import {
+  EVENT_ACTION,
+  EVENT_FORM_SUBMIT,
+  EVENT_PAGE_VIEW,
+  MAX_ROUTE_LEN,
+  MAX_UTM_LEN,
+  utf8Bytes,
+} from '../sanitize/vocabulary';
 import { type EventRow, NONE_KEY, referrerHostOf } from '../sink/fold';
+import { OTHER_VALUE } from '../sink/metrics';
 
 /**
  * The record a workload without a database forwards to the platform, one per
@@ -83,6 +92,22 @@ const MAX_BROWSER_MAJOR = 9999;
 /** A two-letter uppercase ISO country. */
 const COUNTRY_RE = /^[A-Z]{2}$/;
 
+/** `MaxAppVersionLen` of the protocol. */
+const MAX_APP_VERSION_LEN = 128;
+
+/**
+ * A route as the server matched it, `recordRouteRe` of the protocol: the
+ * wire's route pattern, which may end in the `/*` of a catch-all page.
+ */
+const RECORD_ROUTE_RE = /^\/$|^\/\*$|^(\/([A-Za-z0-9._~-]+|\[[A-Za-z0-9_]+\]|\[\.\.\.[A-Za-z0-9_]+\]))+(\/\*)?$/;
+
+/** The three route sentinels of the event table. */
+const ROUTE_SENTINELS: ReadonlySet<string> = new Set([ROUTE_UNMATCHED, ROUTE_UNKNOWN, ROUTE_NONE]);
+
+/** A non-zero lowercase hex id of `length` characters. */
+const hexId = (value: string, length: number): boolean =>
+  value.length === length && /^[0-9a-f]+$/.test(value) && /[1-9a-f]/.test(value);
+
 /** The trace of the request a server page view was recorded in. */
 export interface RecordTrace {
   /** 32 lowercase hex characters. */
@@ -145,11 +170,11 @@ export function toAnalyticsRecord(row: EventRow, input: RecordInput): AnalyticsR
   put('name', row.name);
   put('source', row.source);
   put('day', row.day);
-  put('app_version', row.appVersion === '' ? null : row.appVersion);
+  put('app_version', appVersionOf(row.appVersion));
   put('visitor', input.visitor);
   put('session_id', row.sessionId);
   put('seq', row.seq);
-  put('route', row.route);
+  put('route', routeOf(row));
   put('path', pageView ? row.path : null);
   put('referrer_host', referrerHost(row));
   put('referrer_type', row.referrerType);
@@ -176,7 +201,7 @@ export function toAnalyticsRecord(row: EventRow, input: RecordInput): AnalyticsR
     eventName: RECORD_EVENT_NAME,
     attributes,
   };
-  if (serverView && input.trace) {
+  if (serverView && input.trace && hexId(input.trace.traceId, 32) && hexId(input.trace.spanId, 16)) {
     record.traceId = input.trace.traceId;
     record.spanId = input.trace.spanId;
   }
@@ -198,13 +223,38 @@ function referrerHost(row: EventRow): string | null {
   return host;
 }
 
-/** A campaign value bounded to `MAX_UTM_LEN` bytes; none when blank or e-mail shaped. */
+/**
+ * A campaign value bounded to `MAX_UTM_LEN` bytes, none when blank. One that
+ * holds an `@`, the shape of an e-mail address, is `other`, as in the
+ * metrics: the page view still counts, and the address never leaves.
+ */
 function campaignValue(value: string | null): string | null {
   const trimmed = value?.trim() ?? '';
-  if (trimmed === '' || trimmed.includes('@')) {
+  if (trimmed === '') {
     return null;
   }
-  return truncateUtf8(trimmed, MAX_UTM_LEN);
+  return trimmed.includes('@') ? OTHER_VALUE : truncateUtf8(trimmed, MAX_UTM_LEN);
+}
+
+/**
+ * The route as the record spells it. A route outside its grammar, which the
+ * collector would refuse with the whole record, is `__unknown__`.
+ */
+function routeOf(row: EventRow): string {
+  const route = row.route;
+  if (ROUTE_SENTINELS.has(route)) {
+    return row.name === EVENT_PAGE_VIEW && route === ROUTE_NONE ? ROUTE_UNKNOWN : route;
+  }
+  return utf8Bytes(route) <= MAX_ROUTE_LEN && RECORD_ROUTE_RE.test(route) ? route : ROUTE_UNKNOWN;
+}
+
+/** `APP_VERSION` when it is 1..128 bytes of printable text, otherwise none. */
+function appVersionOf(version: string | null): string | null {
+  if (version === null || version === '' || utf8Bytes(version) > MAX_APP_VERSION_LEN) {
+    return null;
+  }
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
+  return /[\u0000-\u001f\u007f-\u009f]/.test(version) ? null : version;
 }
 
 /** The declared action name, or the form-submission sentinel. */

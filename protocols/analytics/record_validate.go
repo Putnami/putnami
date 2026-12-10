@@ -12,12 +12,13 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 )
 
-// ParseRecordStrict decodes one record document, the JSON shape of the
-// corpus, and rejects an undefined top-level member. An attribute decodes to
+// ParseRecordJSON decodes one record document, the JSON shape of the corpus
+// (`fixtures/record/`), not an OTLP request: a collector builds a Record from
+// the OTLP log record it decoded. It rejects an undefined top-level member. An attribute decodes to
 // a string or an int64; any other JSON value is left as decoded, and
 // ValidateRecord reports it as analytics.attribute_kind. It returns only
 // decode diagnostics.
-func ParseRecordStrict(data []byte) (*Record, []diag.Diagnostic) {
+func ParseRecordJSON(data []byte) (*Record, []diag.Diagnostic) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	dec.UseNumber()
@@ -39,11 +40,23 @@ func ParseRecordStrict(data []byte) (*Record, []diag.Diagnostic) {
 // ParseAndValidateRecord decodes a record document strictly and, when it
 // decodes, validates it.
 func ParseAndValidateRecord(data []byte) (*Record, []diag.Diagnostic) {
-	record, diags := ParseRecordStrict(data)
+	record, diags := ParseRecordJSON(data)
 	if diag.HasErrors(diags) {
 		return nil, diags
 	}
 	return record, ValidateRecord(*record)
+}
+
+// ValidateRecordScope checks the instrumentation scope a record was emitted
+// under: RecordScopeName at RecordScopeVersion. A record of another version is
+// analytics.invalid_version, so a collector never applies these rules to a
+// record they do not describe.
+func ValidateRecordScope(name, version string) []diag.Diagnostic {
+	if name == RecordScopeName && version == RecordScopeVersion {
+		return nil
+	}
+	return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidVersion, "scope",
+		"scope %s@%s is not %s@%s", name, version, RecordScopeName, RecordScopeVersion)}
 }
 
 // ValidateRecord checks a record against the contract and returns one
@@ -121,12 +134,12 @@ func (v recordValues) take(attributes map[string]any, attribute RecordAttribute)
 		return nil
 	}
 	switch attribute.Kind {
-	case KindString:
+	case RecordKindString:
 		if text, ok := value.(string); ok {
 			v.strings[attribute.Key] = text
 			return nil
 		}
-	case KindInt:
+	case RecordKindInt:
 		if integer, ok := asInt64(value); ok {
 			v.ints[attribute.Key] = integer
 			return nil
@@ -145,12 +158,9 @@ func asInt64(value any) (int64, bool) {
 		return int64(n), true
 	case int32:
 		return int64(n), true
-	case uint32:
-		return int64(n), true
-	case float64:
-		if n == math.Trunc(n) && math.Abs(n) < 1<<53 {
-			return int64(n), true
-		}
+	case json.Number:
+		integer, err := n.Int64()
+		return integer, err == nil
 	}
 	return 0, false
 }
@@ -203,7 +213,7 @@ func (c recordCheck) identity() []diag.Diagnostic {
 				"%s is recorded by the server, never by the browser", EventFormSubmit))
 		}
 	}
-	if day, ok := c.str(AttrDay); ok && (!DayRe.MatchString(day) || (c.time != 0 && day != utcDayOf(c.time))) {
+	if day, ok := c.str(AttrDay); ok && (!dayRe.MatchString(day) || (c.time != 0 && day != utcDayOf(c.time))) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidTimestamp, AttrDay,
 			"%q is not the UTC day of the record time", day))
 	}
@@ -211,11 +221,15 @@ func (c recordCheck) identity() []diag.Diagnostic {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrAppVersion,
 			"app_version is not printable text of 1..%d bytes", MaxAppVersionLen))
 	}
-	if visitor, ok := c.str(AttrVisitor); ok && !VisitorRe.MatchString(visitor) {
+	if visitor, ok := c.str(AttrVisitor); ok && !visitorRe.MatchString(visitor) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrVisitor,
 			"visitor is not 22 base64url characters"))
 	}
-	if session, ok := c.str(AttrSessionID); ok && !UUIDv7Re.MatchString(session) {
+	session, hasSession := c.str(AttrSessionID)
+	if !hasSession && source == "client" && c.known() {
+		diags = append(diags, diag.Errorf(ErrorCodeMissingAttribute, AttrSessionID, "a client event carries its session"))
+	}
+	if hasSession && !UUIDv7Re.MatchString(session) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidEventID, AttrSessionID, "%q is not a lowercase UUID v7", session))
 	}
 	if seq, ok := c.integer(AttrSeq); ok && (seq < 0 || seq > MaxSeq) {
@@ -230,7 +244,7 @@ func (c recordCheck) page() []diag.Diagnostic {
 	var diags []diag.Diagnostic
 	pageView := c.name() == EventPageView
 	known := c.known()
-	if route, ok := c.str(AttrRoute); ok && !isRecordRoute(route) {
+	if route, ok := c.str(AttrRoute); ok && (!isRecordRoute(route) || (pageView && route == RouteNone)) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidRoute, AttrRoute,
 			"%q is neither a route pattern of at most %d bytes nor a route sentinel", route, MaxRouteLen))
 	}
@@ -250,7 +264,7 @@ func (c recordCheck) page() []diag.Diagnostic {
 			referrerType, strings.Join(ReferrerTypes, ", ")))
 	}
 	if host, ok := c.str(AttrReferrerHost); ok &&
-		(len(host) > MaxReferrerHostLen || !ReferrerHostRe.MatchString(host) || referrerType == "direct") {
+		(len(host) > MaxReferrerHostLen || !referrerHostRe.MatchString(host) || referrerType == "direct") {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidReferrer, AttrReferrerHost,
 			"referrer_host is not a lowercase host of at most %d bytes after a referrer", MaxReferrerHostLen))
 	}
@@ -309,7 +323,11 @@ func (c recordCheck) action() []diag.Diagnostic {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidAction, AttrAction,
 			"the action of a form submission is %s", FormSubmitAction))
 	}
-	if outcome, ok := c.str(AttrOutcome); ok {
+	outcome, hasOutcome := c.str(AttrOutcome)
+	if name == EventFormSubmit && !hasOutcome {
+		diags = append(diags, diag.Errorf(ErrorCodeMissingAttribute, AttrOutcome, "a form submission carries its outcome"))
+	}
+	if hasOutcome {
 		switch {
 		case c.known() && name != EventFormSubmit:
 			diags = append(diags, diag.Errorf(ErrorCodeUnknownAttribute, AttrOutcome, "an outcome is carried by a form submission only"))
@@ -347,7 +365,7 @@ func (c recordCheck) client() []diag.Diagnostic {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrLanguage,
 			"%q is not a BCP 47 primary tag with an optional subtag", language))
 	}
-	if country, ok := c.str(AttrCountry); ok && !CountryRe.MatchString(country) {
+	if country, ok := c.str(AttrCountry); ok && !countryRe.MatchString(country) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrCountry, "%q is not a two-letter country", country))
 	}
 	return diags
@@ -356,10 +374,10 @@ func (c recordCheck) client() []diag.Diagnostic {
 // validateTrace checks the trace and span ids a server page view carries.
 func validateTrace(r Record) []diag.Diagnostic {
 	var diags []diag.Diagnostic
-	if r.TraceID != "" && (!TraceIDRe.MatchString(r.TraceID) || strings.Trim(r.TraceID, "0") == "") {
+	if r.TraceID != "" && (!traceIDRe.MatchString(r.TraceID) || strings.Trim(r.TraceID, "0") == "") {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, "traceId", "traceId is not a non-zero 16-byte hex id"))
 	}
-	if r.SpanID != "" && (!SpanIDRe.MatchString(r.SpanID) || strings.Trim(r.SpanID, "0") == "") {
+	if r.SpanID != "" && (!spanIDRe.MatchString(r.SpanID) || strings.Trim(r.SpanID, "0") == "") {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, "spanId", "spanId is not a non-zero 8-byte hex id"))
 	}
 	return diags
@@ -370,7 +388,7 @@ func isRecordRoute(route string) bool {
 	if route == RouteUnmatched || route == RouteUnknown || route == RouteNone {
 		return true
 	}
-	return len(route) <= MaxRouteLen && RouteRe.MatchString(route)
+	return len(route) <= MaxRouteLen && recordRouteRe.MatchString(route)
 }
 
 // isRecordPath accepts the root-relative path the wire accepts.

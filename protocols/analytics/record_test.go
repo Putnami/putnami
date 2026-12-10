@@ -1,7 +1,6 @@
 package analytics
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -31,8 +30,17 @@ func TestRecord_ScopeEventNameAndVersion(t *testing.T) {
 		} `json:"scope"`
 		EventName string `json:"eventName"`
 	}
-	if err := json.Unmarshal(RecordAttributesJSON, &shared); err != nil {
+	if err := json.Unmarshal(readRecordFixture(t, filepath.Join("fixtures", "record", "attributes.json")), &shared); err != nil {
 		t.Fatal(err)
+	}
+	if diags := ValidateRecordScope(RecordScopeName, RecordScopeVersion); len(diags) > 0 {
+		t.Fatalf("the record's own scope: %v", diags)
+	}
+	for _, scope := range [][2]string{{RecordScopeName, "2"}, {"putnami", RecordScopeVersion}, {RecordScopeName, ""}} {
+		diags := ValidateRecordScope(scope[0], scope[1])
+		if len(diags) != 1 || diags[0].Code != ErrorCodeInvalidVersion {
+			t.Errorf("scope %s@%s: %v, want invalid_version", scope[0], scope[1], diags)
+		}
 	}
 	if shared.Scope.Name != RecordScopeName || shared.Scope.Version != RecordScopeVersion || shared.EventName != RecordEventName {
 		t.Fatalf("attributes.json names %+v, the Go constants differ", shared)
@@ -46,7 +54,7 @@ func TestRecord_AttributesEqualTheFixture(t *testing.T) {
 	var shared struct {
 		Attributes []RecordAttribute `json:"attributes"`
 	}
-	if err := json.Unmarshal(RecordAttributesJSON, &shared); err != nil {
+	if err := json.Unmarshal(readRecordFixture(t, filepath.Join("fixtures", "record", "attributes.json")), &shared); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(shared.Attributes, RecordAttributes) {
@@ -67,10 +75,6 @@ func TestRecord_AttributesEqualTheFixture(t *testing.T) {
 	want := []string{"event_id", "name", "source", "day", "visitor", "route", "referrer_type", "browser", "os", "device_type"}
 	if !reflect.DeepEqual(required, want) {
 		t.Errorf("required attributes %v, want %v", required, want)
-	}
-	disk, err := os.ReadFile(filepath.Join("fixtures", "record", "attributes.json"))
-	if err != nil || !bytes.Equal(disk, RecordAttributesJSON) {
-		t.Fatalf("RecordAttributesJSON differs from its file (%v)", err)
 	}
 }
 
@@ -115,7 +119,7 @@ func TestRecord_EveryCodeHasAFixture(t *testing.T) {
 		if !ValidErrorCodes[code] {
 			t.Errorf("%s is not a code of the closed set", code)
 		}
-		if code != ErrorCodeParseError && !have[code] {
+		if code != ErrorCodeParseError && code != ErrorCodeInvalidVersion && !have[code] {
 			t.Errorf("no invalid record produces %s", code)
 		}
 	}
@@ -139,14 +143,14 @@ func TestRecord_DecodeFailuresAreClassified(t *testing.T) {
 		{`{"timeUnixNano":"1","eventName":1,"attributes":{}}`, ErrorCodeAttributeKind},
 	}
 	for _, c := range cases {
-		record, diags := ParseRecordStrict([]byte(c.body))
+		record, diags := ParseRecordJSON([]byte(c.body))
 		if record != nil || len(diags) != 1 || diags[0].Code != c.code {
 			t.Errorf("%s: got %v, want one %s", c.body, diags, c.code)
 		}
 	}
 	for _, value := range []string{`true`, `1.5`, `{"a":1}`, `["x"]`, `null`} {
 		body := `{"timeUnixNano":"1788343198250000000","eventName":"putnami.analytics.event","attributes":{"analytics.seq":` + value + `}}`
-		record, diags := ParseRecordStrict([]byte(body))
+		record, diags := ParseRecordJSON([]byte(body))
 		if len(diags) > 0 {
 			t.Fatalf("%s: %v", value, diags)
 		}
@@ -160,7 +164,7 @@ func TestRecord_DecodeFailuresAreClassified(t *testing.T) {
 // on both sides of a UTC midnight.
 func TestRecord_DayIsTheUTCDayOfTheTime(t *testing.T) {
 	spectest.Proves(t, recordFeature, "a-record-is-decoded-strictly-and-validated", "the-day-is-the-utc-day-of-the-record-time")
-	record, _ := ParseRecordStrict(readRecordFixture(t, recordFixture("valid", "form-submit.json")))
+	record, _ := ParseRecordJSON(readRecordFixture(t, recordFixture("valid", "form-submit.json")))
 	if record.Attributes[AttrDay] != "2026-09-02" || len(ValidateRecord(*record)) > 0 {
 		t.Fatal("the form submission one millisecond before midnight is dated 2026-09-02")
 	}
@@ -198,7 +202,7 @@ func TestRecord_NormalizeStripsUndefinedAttributes(t *testing.T) {
 		if input == nil || len(diags) > 0 {
 			t.Fatalf("%s: the input does not validate: %v", filepath.Base(path), diags)
 		}
-		want, _ := ParseRecordStrict(pair.Normalized)
+		want, _ := ParseRecordJSON(pair.Normalized)
 		got := NormalizeRecord(*input)
 		if !reflect.DeepEqual(got, *want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", filepath.Base(path), got, *want)
@@ -223,14 +227,14 @@ func TestRecord_OnlyAServerPageViewKeepsItsTrace(t *testing.T) {
 		"form-submit.json":       false,
 	}
 	for name, keeps := range want {
-		record, _ := ParseRecordStrict(readRecordFixture(t, recordFixture("valid", name)))
+		record, _ := ParseRecordJSON(readRecordFixture(t, recordFixture("valid", name)))
 		record.TraceID, record.SpanID = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
 		normalized := NormalizeRecord(*record)
 		if RecordKeepsTrace(*record) != keeps || (normalized.TraceID != "") != keeps || (normalized.SpanID != "") != keeps {
 			t.Errorf("%s: keeps the trace %v, want %v", name, normalized.TraceID != "", keeps)
 		}
 	}
-	record, _ := ParseRecordStrict(readRecordFixture(t, recordFixture("valid", "server-page-view.json")))
+	record, _ := ParseRecordJSON(readRecordFixture(t, recordFixture("valid", "server-page-view.json")))
 	record.TraceID = strings.Repeat("0", 32)
 	if got := codesWith(ValidateRecord(*record), "traceId"); !reflect.DeepEqual(got, []string{ErrorCodeInvalidValue}) {
 		t.Errorf("a zero trace id: %v", got)
@@ -306,4 +310,41 @@ func codesWith(diags []diag.Diagnostic, field string) []string {
 		}
 	}
 	return codes
+}
+
+// TestRecord_EventRules holds the rules that tie an attribute to its event:
+// a client event carries its session, a form submission its outcome, and a
+// page view a route of its own.
+func TestRecord_EventRules(t *testing.T) {
+	spectest.Proves(t, recordFeature, "a-record-is-decoded-strictly-and-validated", "every-valid-record-validates-and-every-invalid-one-is-refused")
+	cases := []struct {
+		fixture string
+		mutate  func(map[string]any)
+		field   string
+		code    string
+	}{
+		{"client-page-view.json", func(a map[string]any) { delete(a, AttrSessionID) }, AttrSessionID, ErrorCodeMissingAttribute},
+		{"form-submit.json", func(a map[string]any) { delete(a, AttrOutcome) }, AttrOutcome, ErrorCodeMissingAttribute},
+		{"server-page-view.json", func(a map[string]any) { a[AttrRoute] = RouteNone }, AttrRoute, ErrorCodeInvalidRoute},
+		{"server-page-view.json", func(a map[string]any) { a[AttrRoute] = "/docs/*/x" }, AttrRoute, ErrorCodeInvalidRoute},
+		{"server-page-view.json", func(a map[string]any) { a[AttrSeq] = json.Number("2") }, AttrSeq, ""},
+		{"server-page-view.json", func(a map[string]any) { a[AttrSeq] = 2.0 }, AttrSeq, ErrorCodeAttributeKind},
+	}
+	for _, c := range cases {
+		record, _ := ParseRecordJSON(readRecordFixture(t, recordFixture("valid", c.fixture)))
+		c.mutate(record.Attributes)
+		got := codesWith(ValidateRecord(*record), c.field)
+		var want []string
+		if c.code != "" {
+			want = []string{c.code}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s, %s: %v, want %v", c.fixture, c.field, got, want)
+		}
+	}
+	for _, route := range []string{"/*", "/docs/*", "/a/[id]/*", "/"} {
+		if !isRecordRoute(route) {
+			t.Errorf("route %q refused", route)
+		}
+	}
 }

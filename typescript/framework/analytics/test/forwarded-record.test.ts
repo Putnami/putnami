@@ -89,10 +89,11 @@ describe('forwarded record: the attributes', () => {
 });
 
 describe('forwarded record: the mapping corpus', () => {
-  specTest('reads the five mapping fixtures', MAPPING, () => {
+  specTest('reads the six mapping fixtures', MAPPING, () => {
     expect(MAPPINGS.map(({ name }) => name)).toEqual([
       'action.json',
       'campaign-with-email.json',
+      'catch-all-page-view.json',
       'client-page-view.json',
       'form-submit.json',
       'server-page-view.json',
@@ -134,7 +135,7 @@ describe('forwarded record: what never crosses', () => {
     }
     expect(record.attributes['analytics.referrer_host']).toBe('partner.example.com');
     expect(record.attributes['analytics.utm_source']).toBe('mail');
-    expect(record.attributes['analytics.utm_medium']).toBeUndefined();
+    expect(record.attributes['analytics.utm_medium']).toBe('other');
     expect(record.attributes['analytics.utm_campaign']).toBeUndefined();
     expect(record.attributes['analytics.visitor']).toBe('q3F9k2LmZ8xTn4Rb7Wc1Ya');
   });
@@ -151,6 +152,46 @@ describe('forwarded record: what never crosses', () => {
       expect(record.spanId).toBeUndefined();
       expect(record.attributes['analytics.status_code']).toBeUndefined();
     }
+  });
+
+  specTest('folds a utm value holding @ to other on all five keys, as the metrics do', PRIVATE, () => {
+    const row: EventRow = {
+      ...base,
+      utmSource: 'a@b.example',
+      utmMedium: 'a@b.example',
+      utmCampaign: 'a@b.example',
+      utmContent: 'a@b.example',
+      utmTerm: 'a@b.example',
+    };
+    const record = toAnalyticsRecord(row, { visitor: 'q3F9k2LmZ8xTn4Rb7Wc1Ya' });
+    for (const key of ['source', 'medium', 'campaign', 'content', 'term']) {
+      expect(record.attributes[`analytics.utm_${key}`]).toBe('other');
+    }
+    expect(record.attributes['analytics.event_id']).toBe(base.eventId);
+  });
+
+  specTest('sends a route, a version and a trace the collector admits, or none', PRIVATE, () => {
+    const visitor = 'q3F9k2LmZ8xTn4Rb7Wc1Ya';
+    const routeOf = (route: string, name = base.name) =>
+      toAnalyticsRecord({ ...base, route, name }, { visitor }).attributes['analytics.route'];
+    expect(routeOf('/docs/*')).toBe('/docs/*');
+    expect(routeOf('/*')).toBe('/*');
+    expect(routeOf('/a/[id]')).toBe('/a/[id]');
+    expect(routeOf('/tasks/:id')).toBe('__unknown__');
+    expect(routeOf('/x'.repeat(200))).toBe('__unknown__');
+    expect(routeOf('__none__')).toBe('__unknown__');
+    expect(routeOf('__none__', 'action')).toBe('__none__');
+
+    const versionOf = (appVersion: string | null) =>
+      toAnalyticsRecord({ ...base, appVersion }, { visitor }).attributes['analytics.app_version'];
+    expect(versionOf('1.4.2')).toBe('1.4.2');
+    expect(versionOf('v'.repeat(129))).toBeUndefined();
+    expect(versionOf('1.0\n')).toBeUndefined();
+    expect(versionOf('')).toBeUndefined();
+
+    const zero = { traceId: '0'.repeat(32), spanId: '00f067aa0ba902b7' };
+    expect(toAnalyticsRecord(base, { visitor, trace: zero }).traceId).toBeUndefined();
+    expect(toAnalyticsRecord(base, { visitor, trace: { ...trace, traceId: 'XYZ' } }).traceId).toBeUndefined();
   });
 
   specTest('names no host for a direct or an internal referrer', PRIVATE, () => {

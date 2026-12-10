@@ -1,9 +1,6 @@
 package analytics
 
-import (
-	_ "embed"
-	"regexp"
-)
+import "regexp"
 
 // The forwarded record.
 //
@@ -90,14 +87,14 @@ const (
 	AttrCountry       = "analytics.country"
 )
 
-// AttributeKind is the OTLP value kind of a record attribute.
-type AttributeKind string
+// RecordAttributeKind is the OTLP value kind of a record attribute.
+type RecordAttributeKind string
 
 const (
-	// KindString is an OTLP stringValue.
-	KindString AttributeKind = "string"
-	// KindInt is an OTLP intValue.
-	KindInt AttributeKind = "int"
+	// RecordKindString is an OTLP stringValue.
+	RecordKindString RecordAttributeKind = "string"
+	// RecordKindInt is an OTLP intValue.
+	RecordKindInt RecordAttributeKind = "int"
 )
 
 // RecordAttribute declares one attribute of the record.
@@ -105,7 +102,7 @@ type RecordAttribute struct {
 	// Key is the attribute key, under the analytics. prefix.
 	Key string `json:"key"`
 	// Kind is the attribute's value kind.
-	Kind AttributeKind `json:"kind"`
+	Kind RecordAttributeKind `json:"kind"`
 	// Required says that every record carries it.
 	Required bool `json:"required"`
 }
@@ -113,47 +110,44 @@ type RecordAttribute struct {
 // RecordAttributes is the closed list of the record's attributes, in the
 // order of `fixtures/record/attributes.json`, which it equals.
 var RecordAttributes = []RecordAttribute{
-	{AttrEventID, KindString, true},
-	{AttrName, KindString, true},
-	{AttrSource, KindString, true},
-	{AttrDay, KindString, true},
-	{AttrAppVersion, KindString, false},
-	{AttrVisitor, KindString, true},
-	{AttrSessionID, KindString, false},
-	{AttrSeq, KindInt, false},
-	{AttrRoute, KindString, true},
-	{AttrPath, KindString, false},
-	{AttrReferrerHost, KindString, false},
-	{AttrReferrerType, KindString, true},
-	{AttrUTMSource, KindString, false},
-	{AttrUTMMedium, KindString, false},
-	{AttrUTMCampaign, KindString, false},
-	{AttrUTMContent, KindString, false},
-	{AttrUTMTerm, KindString, false},
-	{AttrStatusCode, KindInt, false},
-	{AttrRenderMs, KindInt, false},
-	{AttrEngagementMs, KindInt, false},
-	{AttrAction, KindString, false},
-	{AttrOutcome, KindString, false},
-	{AttrBrowser, KindString, true},
-	{AttrBrowserMajor, KindInt, false},
-	{AttrOS, KindString, true},
-	{AttrDeviceType, KindString, true},
-	{AttrLanguage, KindString, false},
-	{AttrViewportClass, KindString, false},
-	{AttrCountry, KindString, false},
+	{AttrEventID, RecordKindString, true},
+	{AttrName, RecordKindString, true},
+	{AttrSource, RecordKindString, true},
+	{AttrDay, RecordKindString, true},
+	{AttrAppVersion, RecordKindString, false},
+	{AttrVisitor, RecordKindString, true},
+	{AttrSessionID, RecordKindString, false},
+	{AttrSeq, RecordKindInt, false},
+	{AttrRoute, RecordKindString, true},
+	{AttrPath, RecordKindString, false},
+	{AttrReferrerHost, RecordKindString, false},
+	{AttrReferrerType, RecordKindString, true},
+	{AttrUTMSource, RecordKindString, false},
+	{AttrUTMMedium, RecordKindString, false},
+	{AttrUTMCampaign, RecordKindString, false},
+	{AttrUTMContent, RecordKindString, false},
+	{AttrUTMTerm, RecordKindString, false},
+	{AttrStatusCode, RecordKindInt, false},
+	{AttrRenderMs, RecordKindInt, false},
+	{AttrEngagementMs, RecordKindInt, false},
+	{AttrAction, RecordKindString, false},
+	{AttrOutcome, RecordKindString, false},
+	{AttrBrowser, RecordKindString, true},
+	{AttrBrowserMajor, RecordKindInt, false},
+	{AttrOS, RecordKindString, true},
+	{AttrDeviceType, RecordKindString, true},
+	{AttrLanguage, RecordKindString, false},
+	{AttrViewportClass, RecordKindString, false},
+	{AttrCountry, RecordKindString, false},
 }
 
-// RecordAttributesJSON is `fixtures/record/attributes.json`, the attribute
-// list the TypeScript sink reads, so both runtimes name the same keys.
-//
-//go:embed fixtures/record/attributes.json
-var RecordAttributesJSON []byte
-
 // RecordErrorCodes is the subset of ValidErrorCodes a record can yield. The
-// record corpus carries one invalid record per code.
+// record corpus carries one invalid record per code, but parse_error, which a
+// JSON corpus cannot hold, and invalid_version, which ValidateRecordScope
+// yields for the scope rather than for one record.
 var RecordErrorCodes = map[string]bool{
 	ErrorCodeParseError:       true,
+	ErrorCodeInvalidVersion:   true,
 	ErrorCodeUnknownEvent:     true,
 	ErrorCodeUnknownAttribute: true,
 	ErrorCodeMissingAttribute: true,
@@ -170,18 +164,21 @@ var RecordErrorCodes = map[string]bool{
 
 // Regular expressions of the record, compiled once.
 var (
-	// DayRe accepts a calendar day, YYYY-MM-DD.
-	DayRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	// VisitorRe accepts the 22 base64url characters of the daily visitor hash.
-	VisitorRe = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
-	// ReferrerHostRe accepts a lowercase host with an optional port.
-	ReferrerHostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$`)
-	// CountryRe accepts a two-letter uppercase ISO country.
-	CountryRe = regexp.MustCompile(`^[A-Z]{2}$`)
-	// TraceIDRe accepts a lowercase 16-byte trace id in hex.
-	TraceIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	// SpanIDRe accepts a lowercase 8-byte span id in hex.
-	SpanIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
+	// dayRe accepts a calendar day, YYYY-MM-DD.
+	dayRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	// visitorRe accepts the 22 base64url characters of the daily visitor hash.
+	visitorRe = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
+	// referrerHostRe accepts a lowercase host with an optional port.
+	referrerHostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$`)
+	// countryRe accepts a two-letter uppercase ISO country.
+	countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
+	// traceIDRe accepts a lowercase 16-byte trace id in hex.
+	traceIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	// spanIDRe accepts a lowercase 8-byte span id in hex.
+	spanIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
+	// recordRouteRe accepts a route as the server matched it: the wire's
+	// route pattern, which may end in the /* of a catch-all page, or /* alone.
+	recordRouteRe = regexp.MustCompile(`^/$|^/\*$|^(/([A-Za-z0-9._~\-]+|\[[A-Za-z0-9_]+\]|\[\.\.\.[A-Za-z0-9_]+\]))+(/\*)?$`)
 )
 
 // Record is one forwarded record: the fields of the OTLP log record the

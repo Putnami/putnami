@@ -10,6 +10,10 @@
 // contract, not a runtime: there is no Go web layer, so nothing in this package
 // serves traffic. It exists so the TypeScript sanitizer in `@putnami/analytics`
 // has an executable twin and a shared fixture corpus to prove parity against.
+//
+// The package also owns the forwarded record (record.go): the OTLP log record a
+// workload without a database forwards to Putnami Cloud, which the platform's
+// collector validates with ValidateRecord before it stores anything.
 package analytics
 
 import "regexp"

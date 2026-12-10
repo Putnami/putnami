@@ -57,6 +57,7 @@
       "analytics.referrer_host": "news.example.org:8443",
       "analytics.referrer_type": "other",
       "analytics.utm_source": "newsletter",
+      "analytics.utm_campaign": "other",
       "analytics.status_code": 200,
       "analytics.render_ms": 12,
       "analytics.browser": "chrome",
