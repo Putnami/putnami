@@ -97,6 +97,37 @@ describe('buildManifest', () => {
   );
 });
 
+describe('buildManifest with React as a file of its own', () => {
+  specTest(
+    'counts the React file in the budget of each route that hydrates, and in no other',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'react-file-cached-across-deploys',
+      check: 'the-client-build-writes-react-into-one-file-both-bundles-import',
+    },
+    () => {
+      const m = buildManifest({
+        routes: [
+          { route: '/tasks', mode: 'ssr', hydration: 'full' },
+          { route: '/', mode: 'ssg', hydration: 'islands' },
+          { route: '/about', mode: 'ssg', hydration: 'none' },
+        ],
+        islands: [{ id: 'Counter', strategy: 'visible' }],
+        hydrateBytes: 15_000,
+        islandsBytes: 2500,
+        reactVendorBytes: 70_000,
+      });
+      const byRoute = Object.fromEntries(m.routes.map((r) => [r.route, r.clientJsBytes]));
+      expect(byRoute).toEqual({ '/tasks': 85_000, '/': 72_500, '/about': 0 });
+      expect(m.bundles).toEqual({ hydrateBytes: 15_000, islandsBytes: 2500, reactVendorBytes: 70_000 });
+    },
+  );
+
+  it('records no React file when React stays in each bundle', () => {
+    expect(sampleManifest().bundles.reactVendorBytes).toBe(0);
+  });
+});
+
 describe('formatManifestTable', () => {
   it('renders a header and a row per route', () => {
     const table = formatManifestTable(sampleManifest());

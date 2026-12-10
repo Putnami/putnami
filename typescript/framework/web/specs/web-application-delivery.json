@@ -26,7 +26,7 @@
       "id": "route-graph",
       "text": [
         "Generation maps page, layout, loader, action, error, not-found, dynamic segment, route group, and prefixed scan-root files into one deterministic nested route graph with matching server and client route identifiers;",
-        "a layout declares no action, so a submission to a layout's own address, with or without the `index` query parameter, reaches the action of its index page, whichever of the two files registers first, and a layout whose index page has no action answers 405."
+        "a layout declares no action: a submission to its address, with or without the `index` query parameter, reaches its index page's action, whichever file registers first, or answers 405 when that page has none."
       ]
     },
     {
@@ -73,7 +73,7 @@
     {
       "id": "react-options-have-an-effect-or-warn",
       "text": [
-        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable, scriptsFolder, scanFolder and autoScan, which nothing applies, port, skipLoading, scanPath and scanRoots, and a publicFolder other than the served folder.",
+        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable, scriptsFolder, scanFolder and autoScan, which nothing applies, port, skipLoading, vendorChunk, scanPath and scanRoots, and a publicFolder other than the served folder.",
         "The generation configuration logs the same warning for each of those retired keys it is given."
       ]
     },
@@ -208,8 +208,8 @@
     {
       "id": "dev-hot-update",
       "text": [
-        "Under putnami-dev, pages load a development entry in place of the production client script: an edit to a page, layout or component updates the open page without a navigation and keeps React state, and a change it cannot apply, such as a new route, reloads the page.",
-        "A server-side edit revalidates the loaders once the server answers again; a build or server error shows in the page with its file and line, and clears once fixed. A stylesheet edit swaps that sheet alone; the production client is unchanged."
+        "Under putnami-dev, pages load a development entry: an edit to a page, layout or component updates the open page without a navigation, keeping React state, and a change it cannot apply, such as a new route, reloads it.",
+        "A server-side edit revalidates the loaders once the server answers; a build or server error shows in the page with its file and line until fixed. A stylesheet edit swaps that sheet alone; the production client is unchanged."
       ]
     },
     {
@@ -225,12 +225,16 @@
       "text": "The client build writes scripts and stylesheets gzipped; the server sends them gzipped when Accept-Encoding accepts gzip, decompressed otherwise, with Vary: Accept-Encoding; a file it does not compress, such as a font, as it is."
     },
     {
+      "id": "react-file-cached-across-deploys",
+      "text": "React builds into one `react.<hash>.js`, named by its bytes, that the hydration and islands bundles import, pages with client JavaScript preload and route budgets count; generation's `react.vendorChunk: false` keeps React in each bundle."
+    },
+    {
       "id": "html-encoding",
       "text": "Page HTML is sent Brotli-, else gzip-encoded as Accept-Encoding allows, with Vary: Accept-Encoding; rendered pages compress as they stream, pre-rendered ones once per document, unless react({ compression: false })."
     },
     {
       "id": "stylesheets-compile-at-build-time",
-      "text": "A .css file, a CSS Module or a Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links the matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on server and browser, and an app without CSS ships no stylesheet code in its client JavaScript. The package installed from npm compiles them the same way outside any workspace, and its type declarations type .css and CSS Module imports."
+      "text": "A .css file, CSS Module or Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on both sides, and an app without CSS ships no stylesheet code. Installed from npm, the package compiles them alike outside a workspace and types .css and CSS Module imports."
     }
   ],
   "decisions": ["typescript/framework/web/doc/adr/data-and-request-security-remain-server-authoritative.md"]

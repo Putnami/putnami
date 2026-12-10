@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import { checkBudget, formatBudgetReport, hasBudgetViolations } from '../../src/ssr/budget';
@@ -18,7 +18,9 @@ import type { WebManifest } from '../../src/ssr/manifest';
  * - the client-JS budget of each route against the sample's committed
  *   `web-manifest.baseline.json`;
  * - the modules of each production bundle, which include no development-only
- *   module.
+ *   module;
+ * - the React file both bundles import, and the bundles that keep React when
+ *   the application turns that file off.
  */
 const packageRoot = join(import.meta.dir, '..', '..');
 const workspaceRoot = join(packageRoot, '..', '..', '..');
@@ -30,6 +32,8 @@ const projectRoot = join(packageRoot, 'node_modules', '.putnami-test', 'sample-0
 // The same sample, configured with locales: the build keeps the locale code it runs.
 const localizedRoot = join(packageRoot, 'node_modules', '.putnami-test', 'sample-03-web-localized');
 const LOCALES = { locales: ['en'], defaultLocale: 'en', siteUrl: 'https://example.com' };
+// The same sample, with React kept in each bundle.
+const reactInBundlesRoot = join(packageRoot, 'node_modules', '.putnami-test', 'sample-03-web-react-in-bundles');
 
 /** Growth a route may take over its baseline before the gate refuses it. */
 const MAX_GROWTH_PERCENT = 5;
@@ -46,16 +50,16 @@ const REFRESH_COMMAND =
  */
 const RUNTIME_ERROR_BARREL = /(typescript\/framework\/runtime|@putnami\/runtime)\/src\/error\//;
 
-/** Copy the sample into `root` and run the web build hook on it; `i18n` configures its locales. */
-async function generateSample(root: string, i18n?: unknown): Promise<void> {
+/** Copy the sample into `root` and run the web build hook on it; `generate` is its generation configuration. */
+async function generateSample(root: string, generate?: Record<string, unknown>): Promise<void> {
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
   for (const entry of ['src', 'package.json', 'putnami.json', 'tsconfig.json']) {
     cpSync(join(sampleRoot, entry), join(root, entry), { recursive: true });
   }
-  if (i18n !== undefined) {
+  if (generate !== undefined) {
     const config = readJson<{ options?: Record<string, unknown> }>(join(root, 'putnami.json'));
-    config.options = { ...config.options, '@putnami/web:generate': { i18n } };
+    config.options = { ...config.options, '@putnami/web:generate': generate };
     writeFileSync(join(root, 'putnami.json'), `${JSON.stringify(config, null, 2)}\n`);
   }
   const modules = join(root, 'node_modules');
@@ -107,8 +111,12 @@ function readJson<T>(path: string): T {
 }
 
 beforeAll(async () => {
-  await Promise.all([generateSample(projectRoot), generateSample(localizedRoot, LOCALES)]);
-}, 150_000);
+  await Promise.all([
+    generateSample(projectRoot),
+    generateSample(localizedRoot, { i18n: LOCALES }),
+    generateSample(reactInBundlesRoot, { react: { vendorChunk: false } }),
+  ]);
+}, 200_000);
 
 describe('the 03-web client-JS budget', () => {
   it('keeps every route of the sample within its committed budget', () => {
@@ -143,6 +151,10 @@ const ROUTER_MODULE =
   /(typescript\/framework|@putnami)\/web\/src\/(shared\/router\/router|client\/bindings\/provider)\./;
 
 const BUNDLES = ['react', 'react-islands'];
+/** The record of the React file both bundles import. */
+const REACT_VENDOR = 'react-vendor';
+/** React's production client, as a bundle record names it. */
+const REACT_DOM_CLIENT = 'react-dom/cjs/react-dom-client.production.js';
 const readBundle = (name: string, root = projectRoot) =>
   readJson<BundleModules>(join(root, '.gen', 'putnami-web-bundles', `${name}.json`));
 
@@ -155,15 +167,17 @@ describe('the 03-web production client bundles', () => {
       check: 'the-client-build-records-the-modules-each-bundle-includes',
     },
     () => {
-      const bundles = BUNDLES.map((name) => readBundle(name));
+      // The React file and, with React kept in them, each bundle carry React's production client:
+      // the record reflects what was built.
+      const bundles = [
+        ...[...BUNDLES, REACT_VENDOR].map((name) => readBundle(name)),
+        ...BUNDLES.map((name) => readBundle(name, reactInBundlesRoot)),
+      ];
       // The hydrate bundle carries the framework's own router, and no React Router.
       expect(readBundle('react').modules.some((module) => ROUTER_MODULE.test(module))).toBe(true);
       expect(readBundle('react').modules.filter((module) => module.includes('/react-router/'))).toEqual([]);
+      expect(readBundle(REACT_VENDOR).modules.some((module) => module.endsWith(REACT_DOM_CLIENT))).toBe(true);
       for (const bundle of bundles) {
-        // React's production client is in the bundle: the record reflects what was built.
-        expect(bundle.modules.some((module) => module.endsWith('react-dom/cjs/react-dom-client.production.js'))).toBe(
-          true,
-        );
         if (bundle.developmentOnly.length > 0) {
           throw new Error(
             `The ${bundle.bundle} production bundle includes development-only modules:\n  ${bundle.developmentOnly.join('\n  ')}\n` +
@@ -236,4 +250,90 @@ describe('the locale code of the 03-web client bundles', () => {
     ]);
     expect(localeModules(readBundle('react-islands', localizedRoot))).toEqual(['messages', 'payload']);
   });
+});
+
+/** The text of a gzipped file the build wrote under the sample's public folder. */
+const publicText = (root: string, path: string) =>
+  new TextDecoder().decode(Bun.gunzipSync(readFileSync(join(root, '.gen', 'public', path))));
+
+/** The files of one folder under the sample's public folder, or none when it is missing. */
+const publicFiles = (root: string, folder: string): string[] => {
+  try {
+    return readdirSync(join(root, '.gen', 'public', folder)).sort();
+  } catch {
+    return [];
+  }
+};
+
+/** The entry of a bundle: `hydrate.main.<hash>.js.gz` or `islands.<hash>.js.gz`. */
+const entryFile = (root: string, folder: string, base: string): string => {
+  const entry = publicFiles(root, folder).find((name) => name.startsWith(`${base}.`) && name.endsWith('.js.gz'));
+  if (!entry) throw new Error(`no ${base} entry under ${folder}/`);
+  return `${folder}/${entry}`;
+};
+
+describe('the React file of the 03-web client bundles', () => {
+  specTest(
+    'holds React once, named by its bytes, and both bundles import it',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'react-file-cached-across-deploys',
+      check: 'the-client-build-writes-react-into-one-file-both-bundles-import',
+    },
+    () => {
+      const files = publicFiles(projectRoot, REACT_VENDOR);
+      expect(files).toHaveLength(1);
+      const [fileName] = files as [string];
+      // The name is the hash of the file's bytes alone: the same React keeps its URL.
+      const bytes = Bun.gunzipSync(readFileSync(join(projectRoot, '.gen', 'public', REACT_VENDOR, fileName)));
+      const hash = new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 12);
+      expect(fileName).toBe(`react.${hash}.js.gz`);
+      const url = `/${REACT_VENDOR}/react.${hash}.js`;
+      // Both entries import it, and neither bundle holds React itself.
+      for (const entry of [
+        entryFile(projectRoot, 'react', 'hydrate.main'),
+        entryFile(projectRoot, 'react-islands', 'islands'),
+      ]) {
+        expect(publicText(projectRoot, entry)).toContain(JSON.stringify(url));
+      }
+      for (const name of BUNDLES) {
+        expect(readBundle(name).modules.filter((module) => /\/react(-dom)?\/cjs\//.test(module))).toEqual([]);
+      }
+      // The manifest counts the file in the budget of each route that hydrates.
+      const manifest = readJson<WebManifest>(join(projectRoot, '.gen', 'putnami-web-manifest.json'));
+      const size = readFileSync(join(projectRoot, '.gen', 'public', REACT_VENDOR, fileName)).length;
+      expect(manifest.bundles.reactVendorBytes).toBe(size);
+      for (const route of manifest.routes) {
+        if (route.hydration === 'full') expect(route.clientJsBytes).toBe(manifest.bundles.hydrateBytes + size);
+        if (route.hydration === 'islands') expect(route.clientJsBytes).toBe(manifest.bundles.islandsBytes + size);
+      }
+    },
+  );
+
+  it('keeps its name when the application is built again from another folder', () => {
+    // The localized build compiles other application code from another folder: the same React.
+    expect(publicFiles(localizedRoot, REACT_VENDOR)).toEqual(publicFiles(projectRoot, REACT_VENDOR));
+  });
+
+  specTest(
+    'stays in each bundle when the generation configuration turns it off',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'react-file-cached-across-deploys',
+      check: 'vendor-chunk-false-keeps-react-in-each-bundle',
+    },
+    () => {
+      expect(publicFiles(reactInBundlesRoot, REACT_VENDOR)).toEqual([]);
+      for (const name of BUNDLES) {
+        expect(readBundle(name, reactInBundlesRoot).modules.some((module) => module.endsWith(REACT_DOM_CLIENT))).toBe(
+          true,
+        );
+      }
+      expect(publicText(reactInBundlesRoot, entryFile(reactInBundlesRoot, 'react', 'hydrate.main'))).not.toContain(
+        `/${REACT_VENDOR}/`,
+      );
+      const manifest = readJson<WebManifest>(join(reactInBundlesRoot, '.gen', 'putnami-web-manifest.json'));
+      expect(manifest.bundles.reactVendorBytes).toBe(0);
+    },
+  );
 });

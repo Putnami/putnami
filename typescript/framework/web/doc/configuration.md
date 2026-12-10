@@ -224,6 +224,68 @@ react({
 Client scripts and stylesheets do not depend on it: the build writes them
 gzipped (see [Styling](./styling.md)).
 
+### `vendorChunk`
+
+**Type:** `boolean`
+**Default:** `true`
+
+Build React into one client file of its own, `react-vendor/react.<hash>.js`,
+named by a hash of its bytes alone. The hydration bundle and the islands bundle
+both import it, and every page that loads client JavaScript preloads it with
+`<link rel="modulepreload">`. The file is served, like every client script,
+with `Cache-Control: public, max-age=31536000, immutable`.
+
+React changes far less often than the application. Without its own file, React
+sits inside `hydrate.main.<hash>.js`, whose name changes with any page edit,
+so each deploy makes every returning visitor download React again; the islands
+bundle also carries a copy of its own. With it, a deploy that leaves React
+unchanged keeps the file's URL, and the browser keeps it in its cache.
+
+What it changes, measured on the `03-web` sample in Chromium with the CPU
+slowed four times; the sizes are the gzip bytes the browser downloaded:
+
+| Visit | React in each bundle | React in its own file |
+|---|---|---|
+| Returning, after a deploy of the application | 84.9 KB downloaded | 18 KB downloaded |
+| A page with islands, then a hydrated page | 154 KB downloaded | 92 KB downloaded, hydrated ~35 ms sooner on a 40 ms, 10 Mbit/s link |
+| First, with an empty cache | 84.9 KB, one script and its chunks | 89.3 KB, one request more, hydrated 15 to 20 ms later on that link |
+
+A first visit pays about 4.4 KB gzip and one request. The file holds every
+client export of React, where a bundle drops those it does not use, and each
+bundle carries a short module, about 800 bytes, that lists those exports. The
+route manifest counts the file in the client JavaScript budget of each route
+that loads client JavaScript: on `03-web`, a hydrated route's budget grows by
+about 3.8 KB and the islands route's by about 4.9 KB.
+
+Benchmarks that load each page once, with an empty cache, see only that cost:
+the `web` benchmark's `client_js_bytes` is about 4.4 KB higher with this default
+than without it. The default favours the visitor who comes back, the common
+case, over a score that measures only the first visit.
+
+The React file exports every name of React's production and development
+builds, so an import of a development-only name such as `act` still builds. A
+named import of a name React does not export at all, such as `findDOMNode`,
+which React 19 removed, fails the build with a message that names it; with
+React in each bundle, that import built and bound `undefined`. Import the
+module as a namespace, update the package that imports it, or set this
+option to `false`.
+
+The client build reads the setting; `react()` cannot change it, and warns when
+it is given. Set it to `false` to keep React in each bundle, for example for a
+site whose visits are mostly first visits:
+
+```json
+{
+  "options": {
+    "@putnami/web:generate": {
+      "react": {
+        "vendorChunk": false
+      }
+    }
+  }
+}
+```
+
 ### `isDevelopment`
 
 **Type:** `boolean`
@@ -437,6 +499,7 @@ logs a warning for each one it is given:
 | `port`, `skipLoading` | The server reads them under `putnami:` in a configuration file. |
 | `scanPath`, `scanRoots` | The generate step and the server read them under `putnami.react:` in a configuration file: see [Pages Folder](#pages-folder). |
 | `scanFolder`, `autoScan` | The pages folder is `scanPath` or `scanRoots` under `putnami.react:` in a configuration file. Remove the option, from `react()` or from a configuration file. |
+| `vendorChunk` | The client build reads it from `options["@putnami/web:generate"].react` in `putnami.json`, or under `putnami.react:` in a configuration file: see [`vendorChunk`](#vendorchunk). |
 
 ## Advanced Configuration
 

@@ -70,6 +70,11 @@ interface StaticRenderOptions {
    * stays zero-JavaScript.
    */
   islandsScript?: string;
+  /**
+   * URL of the React file the islands entry imports, when React is a file of
+   * its own: a page that loads the islands entry preloads it.
+   */
+  reactVendorScript?: string;
   /** The application's locales and catalogs, when it is localized. */
   i18n?: I18nRuntimeOptions;
   /**
@@ -476,15 +481,6 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
   bodyHtml = inlineStaticBody(bodyHtml, { route, pathname });
 
   if (i18nState) applyLocaleHead(documentMeta, i18nState);
-  const docHelper = new SsrDocumentHelper(documentMeta);
-  const headHtml = docHelper.headHtml || '<head></head>';
-  const headWithStyles = options.stylesheets
-    ? withStylesheetLinks(headHtml, options.stylesheets.links(context.matches.map((m) => m.route.id)))
-    : headHtml;
-  const headWithExtra = options.headExtra
-    ? headWithStyles.replace('</head>', `${options.headExtra}</head>`)
-    : headWithStyles;
-
   // Only ship island JS when the page actually contains island markers — a
   // static page with no islands stays zero-JavaScript.
   const hasIslands = bodyHtml.includes(`<${ISLAND_TAG}`);
@@ -492,6 +488,19 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
     hasIslands && options.islandsScript
       ? `<script type="module" src="${escapeHtml(options.islandsScript)}"></script>`
       : '';
+  // The islands entry imports the React file: the head starts its download.
+  const reactPreload =
+    islandScriptTag && options.reactVendorScript
+      ? `<link rel="modulepreload" href="${escapeHtml(options.reactVendorScript)}">`
+      : '';
+
+  const docHelper = new SsrDocumentHelper(documentMeta);
+  const headHtml = docHelper.headHtml || '<head></head>';
+  const headLinks = reactPreload + (options.stylesheets?.links(context.matches.map((m) => m.route.id)) ?? '');
+  const headWithStyles = headLinks ? withStylesheetLinks(headHtml, headLinks) : headHtml;
+  const headWithExtra = options.headExtra
+    ? headWithStyles.replace('</head>', `${options.headExtra}</head>`)
+    : headWithStyles;
   // Islands read their locale from a data block, which a strict CSP allows:
   // the browser never runs it. A page without islands ships none.
   const i18nScript = hasIslands && options.i18n && i18nState ? i18nPayloadScript(options.i18n, i18nState, false) : '';

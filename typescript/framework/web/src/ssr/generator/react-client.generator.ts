@@ -14,6 +14,7 @@ import { generatePageId, notFoundCatchAll, RouteTreeHelper } from '../../shared/
 import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
 import { type BundleStyles, buildClientBundle, type ClientBundle } from './build';
 import { canonicalPath, canonicalRelativePath } from './canonical-path';
+import type { ReactVendor } from './client-build.worker';
 
 /** Where generation writes what `putnami-dev` serves the development client from, under `.gen`. */
 export const DEV_CLIENT_DIR = 'putnami-dev';
@@ -69,6 +70,8 @@ export class ReactClientGenerator {
    * the locale code of `Link` and of hydration; left unknown, the build keeps it.
    */
   localized?: boolean;
+  /** The React file the bundle imports React from; absent, the bundle holds React itself. */
+  reactVendor?: ReactVendor;
 
   /**
    * @param dev write the development entry `putnami-dev` serves: it registers
@@ -309,7 +312,7 @@ export class ReactClientGenerator {
   }
 
   build(): Promise<ClientBundle> {
-    return buildClientBundle(this.reactClientPath, 'hydrate.main.js', 'react', this.localized);
+    return buildClientBundle(this.reactClientPath, 'hydrate.main.js', 'react', this.localized, this.reactVendor);
   }
 
   /**

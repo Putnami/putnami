@@ -268,6 +268,11 @@ the page and hydrates only the islands actually present — unused islands are
 never downloaded. SSR pages keep classic full-page hydration; islands inside
 them render inline and hydrate with the page.
 
+Both bundles import React from one file of its own, which the page preloads: a
+visitor who goes from a page with islands to a hydrated page downloads React
+once, and keeps it across deploys that leave React unchanged. See
+[`vendorChunk`](./configuration.md#vendorchunk).
+
 ### Boundaries (by design)
 
 - Island props must be JSON-serializable (they cross the server→client boundary).
@@ -282,27 +287,28 @@ Every build writes `.gen/putnami-web-manifest.json` describing each route:
 {
   "version": 1,
   "routes": [
-    { "route": "/", "mode": "ssg", "hydration": "islands", "clientJsBytes": 68834, "diProvenStatic": true },
-    { "route": "/tasks", "mode": "ssr", "hydration": "full", "clientJsBytes": 110867 }
+    { "route": "/", "mode": "ssg", "hydration": "islands", "clientJsBytes": 73477, "diProvenStatic": true },
+    { "route": "/tasks", "mode": "ssr", "hydration": "full", "clientJsBytes": 89316 }
   ],
   "islands": [{ "id": "Counter", "strategy": "visible" }],
-  "bundles": { "hydrateBytes": 110867, "islandsBytes": 68834 },
-  "totals": { "routes": 2, "ssr": 1, "ssg": 1, "isr": 0, "islands": 1, "maxClientJsBytes": 110867 }
+  "bundles": { "hydrateBytes": 18286, "islandsBytes": 2447, "reactVendorBytes": 71030 },
+  "totals": { "routes": 2, "ssr": 1, "ssg": 1, "isr": 0, "islands": 1, "maxClientJsBytes": 89316 }
 }
 ```
 
 For static (`ssg`/`isr`) routes, `diProvenStatic` records **how** the
 static-means-static guarantee is enforced (see below): `true` when it is proven
 from the DI dependency graph, `false` when the route is a hybrid that the
-runtime guard backstops.
+runtime guard backstops. A route's `clientJsBytes` counts its bundle and, when
+React is a file of its own, `reactVendorBytes`.
 
 A build-log table summarises the same data:
 
 ```
 Route    Mode  Hydration  Client JS
 -------  ----  ---------  ---------
-/        SSG   islands    67.2 KB
-/tasks   SSR   full       108.3 KB
+/        SSG   islands    71.8 KB
+/tasks   SSR   full       87.2 KB
 ```
 
 ### Diffing in CI

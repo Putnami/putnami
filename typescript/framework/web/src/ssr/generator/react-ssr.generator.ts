@@ -133,6 +133,11 @@ export class ReactApplicationGenerator {
     }
   }
 
+  /** Register the React file the client bundles import: served, and preloaded by the pages. */
+  addReactVendorScript(script: CompilationResult) {
+    this.generator.append(`  .reactVendorScript('${script.route}', '${script.path}')`);
+  }
+
   /**
    * Register the stylesheets of the client bundle: their files, the stylesheets of each route
    * (by route id), the entry's, and the class names of each CSS Module, which the styles module

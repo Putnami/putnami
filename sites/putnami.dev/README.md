@@ -274,7 +274,7 @@ Route facts are merged from per-emitter fragments under
 
 | Fragment | Emitter | Contributes |
 |----------|---------|-------------|
-| `web.json` | `@putnami/web` | file-routes from `src/app/` (`/`, `/docs`, the enumerated `/docs/[...page]` expansion, each localized page under `/fr`, and each built `/fr/docs` redirect to the English docs) plus the hashed client-bundle prefixes `/react/` and `/react-islands/` |
+| `web.json` | `@putnami/web` | file-routes from `src/app/` (`/`, `/docs`, the enumerated `/docs/[...page]` expansion, each localized page under `/fr`, and each built `/fr/docs` redirect to the English docs) plus the hashed client-bundle prefixes `/react/`, `/react-islands/` and `/react-vendor/` |
 | `application.json` | `@putnami/application` | typed API routes from `src/api/`, and the static mounts/files found in the source `public/` folder (`/favicon.ico`, `/robots.txt`, `/assets/`, `/fonts/`, `/schemas/`). The search index is written after that scan, only under `.gen/public/search/`, so it is not one of them |
 | `application.json` | `src/plugins/public-surface.plugin.ts` | everything no framework emitter can see: the `putnami.json` `generate.assets` copies (`/install.sh`, `/install-commands.txt`, `/install.ps1`, `/LICENSE.md`, `/docs/`), the SSG mirror `/static/`, the `/fr/docs/` prefix that lets any French docs path reach its redirect to the English page, and the routes registered at warmup (`/search/index.json`, `/api/content/refresh`, `/_/livez`, `/_/healthz`, `/_/readyz`, `/_/version`) |
 
@@ -294,7 +294,7 @@ fallback is a **rendering** decision and is deliberately *not* encoded as a
 route: there is no root `/` prefix and no `{rest...}` catch-all in the
 inventory, because either would hand the edge an allow-everything matcher.
 The inventory uses bounded prefixes (`/assets/`, `/docs/`, `/fonts/`,
-`/react/`, `/react-islands/`, `/schemas/`, `/static/`) and
+`/react/`, `/react-islands/`, `/react-vendor/`, `/schemas/`, `/static/`) and
 enumerated exact files, so unknown paths are rejected at the edge and never
 reach the 404 renderer.
 
@@ -340,6 +340,7 @@ emitted artifact agree, so it cannot drift.
 | `/search/index.json` | GET | allow | `exact /search/index.json` |
 | `/react/chunk.abc12345.js` | GET | allow | `prefix /react/` |
 | `/react-islands/islands.abc12345.js` | GET | allow | `prefix /react-islands/` |
+| `/react-vendor/react.abc123456789.js` | GET | allow | `prefix /react-vendor/` |
 | `/api/content/refresh` | POST | allow | `exact /api/content/refresh` |
 | `/api/content/refresh` | GET | reject | — |
 | `/_/livez` | GET | reject | — |

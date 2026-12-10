@@ -119,6 +119,8 @@ export interface PageRenderContext {
   routes: () => RouteObject[];
   basename: () => string | undefined;
   hydrateScript: () => string;
+  /** URL of the React file the hydration script imports, when React is a file of its own. */
+  reactVendorScript?: () => string | undefined;
   /** The stylesheets of the application's routes, when its client bundle has any. */
   stylesheets?: () => RouteStylesheets | undefined;
   /** The application's locales and catalogs, when it is localized. */
@@ -155,6 +157,7 @@ export function createPageRenderer(
     waitForAll,
     ctx.staticHandlers,
     ctx.stylesheets,
+    ctx.reactVendorScript,
   );
   // A localized page renders its links and router basename for the origin it
   // is served at, so each origin caches its own HTML.

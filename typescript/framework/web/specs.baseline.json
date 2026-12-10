@@ -28,6 +28,7 @@
     "typescript/web-application-delivery#page-proves",
     "typescript/web-application-delivery#pages-folder-from-configuration-files",
     "typescript/web-application-delivery#prerendered-page-csp",
+    "typescript/web-application-delivery#react-file-cached-across-deploys",
     "typescript/web-application-delivery#react-options-have-an-effect-or-warn",
     "typescript/web-application-delivery#redirect-outside-the-router",
     "typescript/web-application-delivery#render-manifest",

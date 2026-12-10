@@ -38,6 +38,11 @@ export interface WebManifest {
     hydrateBytes: number;
     /** Total gzipped size of the islands runtime + island chunks. */
     islandsBytes: number;
+    /**
+     * Gzipped size of the React file both bundles import, counted in the budget of each route
+     * that hydrates; 0 when React stays in each bundle.
+     */
+    reactVendorBytes: number;
   };
   totals: {
     routes: number;
@@ -61,6 +66,8 @@ export interface ManifestInput {
   islands: ManifestIsland[];
   hydrateBytes: number;
   islandsBytes: number;
+  /** The React file the bundles import, when React is a file of its own. */
+  reactVendorBytes?: number;
 }
 
 /**
@@ -68,12 +75,13 @@ export interface ManifestInput {
  * Entries are sorted so the JSON output is stable and diffable.
  */
 export function buildManifest(input: ManifestInput): WebManifest {
+  const reactVendorBytes = input.reactVendorBytes ?? 0;
   const clientJsFor = (hydration: HydrationMode): number => {
     switch (hydration) {
       case 'full':
-        return input.hydrateBytes;
+        return input.hydrateBytes + reactVendorBytes;
       case 'islands':
-        return input.islandsBytes;
+        return input.islandsBytes + reactVendorBytes;
       default:
         return 0;
     }
@@ -105,7 +113,7 @@ export function buildManifest(input: ManifestInput): WebManifest {
     version: 1,
     routes,
     islands,
-    bundles: { hydrateBytes: input.hydrateBytes, islandsBytes: input.islandsBytes },
+    bundles: { hydrateBytes: input.hydrateBytes, islandsBytes: input.islandsBytes, reactVendorBytes },
     totals,
   };
 }

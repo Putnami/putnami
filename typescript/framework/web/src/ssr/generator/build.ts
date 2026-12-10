@@ -6,7 +6,13 @@ import { useConfig } from '@putnami/runtime';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
 import { type BunMetafile, bundleModules } from './bundle-modules';
 import { canonicalPath } from './canonical-path';
-import type { ClientBuildReport, ClientBuildRequest } from './client-build.worker';
+import type {
+  ClientBuildReport,
+  ClientBuildRequest,
+  ReactVendor,
+  ReactVendorReport,
+  ReactVendorRequest,
+} from './client-build.worker';
 import { findWebPackage } from './web-package';
 
 export type CompilationResult = {
@@ -43,7 +49,52 @@ export const buildEntrypoint = async (
   targetFile = 'hydrate.main.js',
   subdir = 'react',
   localized?: boolean,
-): Promise<CompilationResult[]> => (await buildClientBundle(entrypoint, targetFile, subdir, localized)).scripts;
+  reactVendor?: ReactVendor,
+): Promise<CompilationResult[]> =>
+  (await buildClientBundle(entrypoint, targetFile, subdir, localized, reactVendor)).scripts;
+
+/** The folder of the React file under the public folder, and the start of its URL. */
+export const REACT_VENDOR_DIR = 'react-vendor';
+
+/** The React file the client bundles import, and its script to serve. */
+export interface ReactVendorBuild {
+  vendor: ReactVendor;
+  script: CompilationResult;
+}
+
+/**
+ * Build the React file the client bundles import (see `runReactVendorBuild`): gzipped, under
+ * `react-vendor/` in the public folder, with the record of the modules it includes.
+ */
+export const buildReactVendor = async (): Promise<ReactVendorBuild> => {
+  const conf = useConfig(PutnamiConfig);
+  const projectRoot = getProjectRoot();
+  const outdir = joinPath(projectRoot, '.gen', conf.publicFolder, REACT_VENDOR_DIR);
+  rmSync(outdir, { recursive: true, force: true });
+  mkdirSync(outdir, { recursive: true });
+  const modulesDir = joinPath(projectRoot, '.gen', 'putnami-web-bundles');
+  mkdirSync(modulesDir, { recursive: true });
+  const reportPath = joinPath(modulesDir, `${REACT_VENDOR_DIR}.report.json`);
+  rmSync(reportPath, { force: true });
+  const request: ReactVendorRequest = { kind: 'react-vendor', outdir, entryDir: modulesDir, reportPath };
+  const { report } = await runClientWorker<ReactVendorReport>(
+    request,
+    joinPath(modulesDir, `${REACT_VENDOR_DIR}.request.json`),
+    'The React file build',
+  );
+  await write(
+    joinPath(modulesDir, `${REACT_VENDOR_DIR}.json`),
+    `${JSON.stringify(bundleModules(REACT_VENDOR_DIR, report.metafile as BunMetafile), null, 2)}\n`,
+  );
+  const filePath = joinPath(outdir, report.fileName);
+  await write(`${filePath}.gz`, gzipSync(await file(filePath).arrayBuffer()));
+  rmSync(filePath);
+  const route = `/${REACT_VENDOR_DIR}/${report.fileName}`;
+  return {
+    vendor: { url: route, exports: report.exports },
+    script: { route, path: `${REACT_VENDOR_DIR}/${report.fileName}.gz`, isEntry: false },
+  };
+};
 
 /**
  * Build a client bundle: its scripts, gzipped; its stylesheets, gzipped; the files they
@@ -57,6 +108,7 @@ export const buildClientBundle = async (
   targetFile = 'hydrate.main.js',
   subdir = 'react',
   localized?: boolean,
+  reactVendor?: ReactVendor,
 ): Promise<ClientBundle> => {
   const conf = useConfig(PutnamiConfig);
   const outdir = joinPath(getProjectRoot(), '.gen', conf.publicFolder, subdir);
@@ -68,72 +120,26 @@ export const buildClientBundle = async (
   const modulesDir = joinPath(getProjectRoot(), '.gen', 'putnami-web-bundles');
   mkdirSync(modulesDir, { recursive: true });
 
-  const bunPath = process.env['BUN_PATH'] || 'bun';
-
   const entryNaming = targetFile.endsWith('.js')
     ? `${targetFile.slice(0, -3)}.[hash].[ext]`
     : `${targetFile}.[hash].[ext]`;
   const reportPath = joinPath(modulesDir, `${subdir}.report.json`);
   rmSync(reportPath, { force: true });
   const projectRoot = getProjectRoot();
-  // A project with no putnami.workspace.json above it bundles from its own root.
-  const workspaceRoot = getWorkspaceRoot(false, projectRoot);
-  // The package this module belongs to, from its source or from the bundle the npm package job emits.
-  const webPackage = findWebPackage(import.meta.dir);
-  const extensionNodeModules = joinPath(webPackage.root, 'node_modules');
-
-  // Build NODE_PATH to help resolve packages from both workspace and project node_modules
-  // This is needed in fresh workspaces and isolated linkers where dependencies may
-  // only be present under the extension package itself.
-  const nodePaths = Array.from(
-    new Set([joinPath(workspaceRoot, 'node_modules'), joinPath(projectRoot, 'node_modules'), extensionNodeModules]),
-  ).join(pathDelimiter);
-
-  const request: ClientBuildRequest = { entrypoint, outdir, entryNaming, reportPath, projectRoot, localized };
-  const requestPath = joinPath(modulesDir, `${subdir}.request.json`);
-  await write(requestPath, JSON.stringify(request));
-  const args = [bunPath, webPackage.clientBuildWorker, requestPath];
-
-  const proc = spawn(args, {
-    // Use workspace root so Bun can resolve dependencies from workspace node_modules
-    cwd: workspaceRoot,
-    env: {
-      ...process.env,
-      NODE_PATH: nodePaths,
-      // The bundle folds NODE_ENV to production itself; the worker's own environment says the
-      // same, so a plugin that reads it builds for production too.
-      NODE_ENV: 'production',
-    },
-    stderr: 'pipe',
-    stdout: 'pipe',
-  });
-
-  // Add timeout to detect hanging builds
-  const timeout = 60_000; // 60 seconds
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error(`React build timed out after ${timeout}ms`)), timeout);
-  });
-
-  try {
-    await Promise.race([proc.exited, timeoutPromise]);
-  } catch (error) {
-    proc.kill();
-    throw error;
-  }
-
-  if (proc.exitCode !== 0) {
-    const err = await new Response(proc.stderr).text();
-    const out = await new Response(proc.stdout).text();
-    // `@import "tailwindcss"` resolves only through Tailwind's bundler plugin.
-    const hint = /Could not resolve: "tailwindcss"/.test(err)
-      ? '\nTailwind compiles through its Bun plugin: install it with `bun add -d tailwindcss bun-plugin-tailwind`.'
-      : '';
-    throw new Error(`React build failed (exit code ${proc.exitCode}):\nstderr: ${err}\nstdout: ${out}${hint}`);
-  }
-
-  const report = JSON.parse(await file(reportPath).text()) as ClientBuildReport;
-  rmSync(reportPath);
-  rmSync(requestPath, { force: true });
+  const request: ClientBuildRequest = {
+    entrypoint,
+    outdir,
+    entryNaming,
+    reportPath,
+    projectRoot,
+    localized,
+    reactVendor,
+  };
+  const { report, workspaceRoot } = await runClientWorker<ClientBuildReport>(
+    request,
+    joinPath(modulesDir, `${subdir}.request.json`),
+    'React build',
+  );
   const metafile = report.metafile as BunMetafile & StyleMetafile;
   await write(joinPath(modulesDir, `${subdir}.json`), `${JSON.stringify(bundleModules(subdir, metafile), null, 2)}\n`);
 
@@ -200,4 +206,74 @@ export function bundleStyles(
     byModule[modulePath] = [route(output.cssBundle)];
   }
   return { byModule, entry: report.eagerStylesheets.map(route), cssModules: report.cssModules };
+}
+
+/**
+ * Run the client build worker on a request in a Bun process of its own, from the workspace root,
+ * and read the report it writes. `what` names the build in its errors.
+ */
+async function runClientWorker<Report>(
+  request: { reportPath: string },
+  requestPath: string,
+  what: string,
+): Promise<{ report: Report; workspaceRoot: string }> {
+  const bunPath = process.env['BUN_PATH'] || 'bun';
+  const projectRoot = getProjectRoot();
+  // A project with no putnami.workspace.json above it bundles from its own root.
+  const workspaceRoot = getWorkspaceRoot(false, projectRoot);
+  // The package this module belongs to, from its source or from the bundle the npm package job emits.
+  const webPackage = findWebPackage(import.meta.dir);
+  const extensionNodeModules = joinPath(webPackage.root, 'node_modules');
+
+  // Build NODE_PATH to help resolve packages from both workspace and project node_modules
+  // This is needed in fresh workspaces and isolated linkers where dependencies may
+  // only be present under the extension package itself.
+  const nodePaths = Array.from(
+    new Set([joinPath(workspaceRoot, 'node_modules'), joinPath(projectRoot, 'node_modules'), extensionNodeModules]),
+  ).join(pathDelimiter);
+
+  await write(requestPath, JSON.stringify(request));
+  const args = [bunPath, webPackage.clientBuildWorker, requestPath];
+
+  const proc = spawn(args, {
+    // Use workspace root so Bun can resolve dependencies from workspace node_modules
+    cwd: workspaceRoot,
+    env: {
+      ...process.env,
+      NODE_PATH: nodePaths,
+      // The bundle folds NODE_ENV to production itself; the worker's own environment says the
+      // same, so a plugin that reads it builds for production too.
+      NODE_ENV: 'production',
+    },
+    stderr: 'pipe',
+    stdout: 'pipe',
+  });
+
+  // Add timeout to detect hanging builds
+  const timeout = 60_000; // 60 seconds
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error(`${what} timed out after ${timeout}ms`)), timeout);
+  });
+
+  try {
+    await Promise.race([proc.exited, timeoutPromise]);
+  } catch (error) {
+    proc.kill();
+    throw error;
+  }
+
+  if (proc.exitCode !== 0) {
+    const err = await new Response(proc.stderr).text();
+    const out = await new Response(proc.stdout).text();
+    // `@import "tailwindcss"` resolves only through Tailwind's bundler plugin.
+    const hint = /Could not resolve: "tailwindcss"/.test(err)
+      ? '\nTailwind compiles through its Bun plugin: install it with `bun add -d tailwindcss bun-plugin-tailwind`.'
+      : '';
+    throw new Error(`${what} failed (exit code ${proc.exitCode}):\nstderr: ${err}\nstdout: ${out}${hint}`);
+  }
+
+  const report = JSON.parse(await file(request.reportPath).text()) as Report;
+  rmSync(request.reportPath);
+  rmSync(requestPath, { force: true });
+  return { report, workspaceRoot };
 }

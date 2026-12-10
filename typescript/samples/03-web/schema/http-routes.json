@@ -62,6 +62,21 @@
     },
     {
       "match": "prefix",
+      "path": "/react-vendor/",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "@example/03-web",
+        "package": "@putnami/web",
+        "sourceKind": "static-mount",
+        "evidencePath": ".gen/public/react-vendor"
+      }
+    },
+    {
+      "match": "prefix",
       "path": "/react/",
       "methods": [
         "GET",

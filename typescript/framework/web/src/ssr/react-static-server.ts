@@ -32,6 +32,7 @@ export class ReactStaticServer {
     private readonly i18n: () => I18nRuntimeOptions | undefined = () => undefined,
     private readonly stylesheets: () => RouteStylesheets | undefined = () => undefined,
     private readonly staticHandlers?: StaticHandlerCache,
+    private readonly reactVendorScript: () => string | undefined = () => undefined,
   ) {}
 
   /** The hosts already reported as serving every locale under its prefix. */
@@ -105,6 +106,7 @@ export class ReactStaticServer {
       basename: this.basename(),
       timeoutMs: this.config.ssrTimeout,
       islandsScript: this.islandsScript(),
+      reactVendorScript: this.reactVendorScript(),
       stylesheets: this.stylesheets(),
       i18n: this.i18n(),
       served,

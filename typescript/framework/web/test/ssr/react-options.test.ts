@@ -121,6 +121,20 @@ for (const [key, value] of [
 }
 
 specTest(
+  'react({ vendorChunk }) warns and names where the client build reads it',
+  { ...SPEC, check: 'a-build-option-in-react-warns' },
+  () => {
+    react({ vendorChunk: false });
+
+    expect(warnings()).toEqual([
+      'react({ vendorChunk: false }) has no effect: the client build reads it from ' +
+        'options["@putnami/web:generate"].react.vendorChunk in putnami.json, or under putnami.react: in a ' +
+        'configuration file (conf/.env.yaml).',
+    ]);
+  },
+);
+
+specTest(
   'react({ page }) and the runtime options reach the application that renders the pages',
   { ...SPEC, check: 'a-runtime-option-reaches-the-application' },
   () => {

@@ -34,7 +34,7 @@ import {
   standardHookModel,
 } from '@putnami/utils/hooks';
 import { islandIdFromFile } from '../src/client/island/island-types';
-import type { CompilationResult } from '../src/ssr/generator/build';
+import { buildReactVendor, type CompilationResult, type ReactVendorBuild } from '../src/ssr/generator/build';
 import { detectIslandStrategy, IslandClientGenerator } from '../src/ssr/generator/island.generator';
 import { ReactClientGenerator } from '../src/ssr/generator/react-client.generator';
 import { ReactApplicationGenerator } from '../src/ssr/generator/react-ssr.generator';
@@ -301,6 +301,17 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   clientGenerator.write();
   emitArtifact('write', relativePath(projectRoot, reactClientPath));
 
+  // React builds into one file of its own, which both bundles import, unless the application keeps
+  // it in each bundle. Under putnami-dev the development entry imports React itself.
+  let reactVendor: ReactVendorBuild | undefined;
+  if (config.vendorChunk && !devClient) {
+    emitProgress('Building the React file', 45, 'build');
+    reactVendor = await buildReactVendor();
+    emitArtifact('write', reactVendor.script.path, `Built the React file: ${reactVendor.script.path}`);
+    clientGenerator.reactVendor = reactVendor.vendor;
+    islandGenerator.reactVendor = reactVendor.vendor;
+  }
+
   emitProgress('Building client bundles', 50, 'build');
   let clientBundle = await clientGenerator.build();
   const bundleHasCss = clientBundle.assets.some((asset) => asset.route.endsWith('.css'));
@@ -337,6 +348,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
 
   emitProgress('Writing SSR generator', 80, 'generate');
   appGenerator.addClientScripts(addClientScripts);
+  if (reactVendor) appGenerator.addReactVendorScript(reactVendor.script);
   appGenerator.addStylesheets(
     clientBundle.assets,
     clientGenerator.routeStylesheetMap(clientBundle.styles.byModule),
@@ -412,6 +424,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     islands: manifestIslands,
     hydrateBytes: sumGzBytes(addClientScripts),
     islandsBytes: sumGzBytes(islandScripts),
+    reactVendorBytes: reactVendor ? sumGzBytes([reactVendor.script]) : 0,
   });
   const manifestPath = joinPath(projectRoot, '.gen', 'putnami-web-manifest.json');
   await write(manifestPath, serializeManifest(manifest));
@@ -420,7 +433,8 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
 
   // Collect assets
   const assets: Record<string, string> = {};
-  for (const script of [...addClientScripts, ...clientBundle.assets, ...islandScripts]) {
+  const vendorScripts = reactVendor ? [reactVendor.script] : [];
+  for (const script of [...vendorScripts, ...addClientScripts, ...clientBundle.assets, ...islandScripts]) {
     const absolutePath = joinPath(projectRoot, '.gen', config.publicFolder, script.path);
     // An asset name is a forward-slash path on every platform.
     const assetKey = joinPosixPath(config.publicFolder, script.path);
@@ -441,7 +455,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     ...(i18n ? buildWebSitemapHttpRoutes(config.publicFolder) : []),
     ...buildWebAssetHttpRoutes(
       config.publicFolder,
-      [...addClientScripts, ...clientBundle.assets, ...islandScripts].map((script) => script.route),
+      [...vendorScripts, ...addClientScripts, ...clientBundle.assets, ...islandScripts].map((script) => script.route),
     ),
   ]);
   emitArtifact('write', relativePath(projectRoot, httpRoutesFragment));

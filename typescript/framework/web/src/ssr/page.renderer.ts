@@ -118,6 +118,8 @@ export const pageRenderer = (
   staticHandlers?: StaticHandlerCache,
   /** The stylesheets of the application's routes, when its client bundle has any. */
   stylesheets?: () => RouteStylesheets | undefined,
+  /** URL of the React file the hydration script imports, when React is a file of its own. */
+  reactVendorScript?: () => string | undefined,
 ): RouteHandler => {
   // The development rule, decided once when the renderer is built, as the HTTP
   // dispatcher decides it when the server starts: a page and its loader
@@ -278,6 +280,7 @@ export const pageRenderer = (
         logger,
         request: reqContext,
         hydrateScript: hydrateScript(),
+        reactVendorScript: reactVendorScript?.(),
         basename: resolvedBasename,
         securityContext,
         nonce,
@@ -402,6 +405,8 @@ export async function wrapInHtmlDocument(
     release: () => void;
     context: StaticContext;
     hydrateScript: string;
+    /** URL of the React file the hydration script imports: the head preloads it. */
+    reactVendorScript?: string;
     basename?: string;
     securityContext?: ClientSecurityContext;
     /** Per-request CSP nonce stamped on every framework-emitted <script> tag. */
@@ -511,12 +516,13 @@ export async function wrapInHtmlDocument(
       const i18n = options.i18n;
       if (i18n) applyLocaleHead(i18n.documentMeta, i18n.state);
       const stylesheets = options.stylesheets;
-      const headHtml = stylesheets
-        ? withStylesheetLinks(
-            docHelper.headHtml || '',
-            stylesheets.links(options.context.matches.map((match) => match.route.id)),
-          )
-        : docHelper.headHtml || '';
+      // The hydration script imports the React file: the head starts its download.
+      const reactPreload = options.reactVendorScript
+        ? `<link rel="modulepreload"${nonceAttr} href="${escapeHtml(options.reactVendorScript)}">`
+        : '';
+      const headLinks =
+        reactPreload + (stylesheets?.links(options.context.matches.map((match) => match.route.id)) ?? '');
+      const headHtml = headLinks ? withStylesheetLinks(docHelper.headHtml || '', headLinks) : docHelper.headHtml || '';
       const i18nScript = i18n ? i18nPayloadScript(i18n.options, i18n.state, true) : '';
 
       // Plugin-owned module scripts, emitted after the hydrate script so they

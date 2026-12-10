@@ -221,6 +221,12 @@ export interface ReactIgnoredOptions {
   scanFolder?: string;
   /** @deprecated No effect: the pages folder is `scanPath` under `putnami.react:` in a configuration file. */
   autoScan?: boolean;
+  /**
+   * @deprecated No effect: the client build reads `vendorChunk` from
+   * `options["@putnami/web:generate"].react` in `putnami.json`, or under
+   * `putnami.react:` in a configuration file.
+   */
+  vendorChunk?: boolean;
 }
 
 /** The `react()` options that only the configuration files set, whatever their value. */
@@ -249,6 +255,13 @@ function warnIgnoredOptions(
   }
   for (const key of PAGES_FOLDER_KEYS) {
     if (options[key] !== undefined) logger.warn(pagesFolderWarning(`react({ ${key} })`, key));
+  }
+  if (options.vendorChunk !== undefined) {
+    logger.warn(
+      `react({ vendorChunk: ${JSON.stringify(options.vendorChunk)} }) has no effect: the client build reads it from ` +
+        'options["@putnami/web:generate"].react.vendorChunk in putnami.json, or under putnami.react: in a ' +
+        'configuration file (conf/.env.yaml).',
+    );
   }
   if (options.publicFolder !== undefined && options.publicFolder !== served.publicFolder) {
     logger.warn(

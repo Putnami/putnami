@@ -1,6 +1,7 @@
 import { GeneratorHelper, joinPath, relativePath, getProjectRoot, toPosixPath } from '@putnami/utils';
 import { type IslandStrategy, isIslandComponent } from '../../client/island/island-types';
 import { buildEntrypoint, type CompilationResult } from './build';
+import type { ReactVendor } from './client-build.worker';
 
 /**
  * Load a `*.island.tsx` module at build time and return its hydration strategy.
@@ -34,6 +35,8 @@ export class IslandClientGenerator {
   private islands: IslandEntry[] = [];
   /** Whether the application serves locales; left unknown, the islands bundle keeps the locale code. */
   localized?: boolean;
+  /** The React file the islands bundle imports React from; absent, the bundle holds React itself. */
+  reactVendor?: ReactVendor;
 
   constructor(
     private islandsEntryPath: string,
@@ -67,6 +70,6 @@ export class IslandClientGenerator {
   }
 
   build(): Promise<CompilationResult[]> {
-    return buildEntrypoint(this.islandsEntryPath, 'islands.js', 'react-islands', this.localized);
+    return buildEntrypoint(this.islandsEntryPath, 'islands.js', 'react-islands', this.localized, this.reactVendor);
   }
 }

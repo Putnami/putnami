@@ -258,7 +258,8 @@
               "a-retired-generation-key-warns",
               "a-retired-react-option-warns",
               "a-runtime-option-reaches-the-application",
-              "a-server-option-in-react-warns"
+              "a-server-option-in-react-warns",
+              "a-build-option-in-react-warns"
             ]
           }
         },
@@ -593,6 +594,19 @@
             "checks": [
               "a-client-script-answers-gzip-only-to-a-request-that-accepts-it",
               "a-built-client-file-is-served-plain-to-a-request-that-refuses-gzip"
+            ]
+          }
+        },
+        {
+          "id": "react-file-cached-across-deploys",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-client-build-writes-react-into-one-file-both-bundles-import",
+              "vendor-chunk-false-keeps-react-in-each-bundle",
+              "a-page-that-loads-client-javascript-preloads-the-react-file"
             ]
           }
         },

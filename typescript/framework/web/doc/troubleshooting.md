@@ -345,6 +345,16 @@ browser, so what it imports must not reach the database or any other server code
 3. **Verify all dependencies:**
    Ensure production dependencies are installed.
 
+### Issue: Build fails with "is not an export of react"
+
+A client bundle imports by name something React does not export, often a name
+React 19 removed, such as `findDOMNode`, from a dependency built for an older
+React. With React in its own file, the default, the build names the import and
+fails rather than binding `undefined`. Update the dependency, import the
+module as a namespace (`import * as ReactDOM from 'react-dom'`), or set
+`options["@putnami/web:generate"].react.vendorChunk` to `false`. See
+[`vendorChunk`](./configuration.md#vendorchunk).
+
 ### Issue: Routes return 404 in production
 
 **Solutions:**
@@ -354,7 +364,8 @@ browser, so what it imports must not reach the database or any other server code
 
 2. **Verify public folder:**
    Client bundles should be in `.gen/public/`. Each `generate` run replaces
-   the bundle folders `react/` and `react-islands/` under the public folder.
+   the bundle folders `react/`, `react-islands/` and `react-vendor/` under the
+   public folder.
    The planner never runs two `generate` steps of one project at the same
    time, such as those of `putnami build` and `putnami test`, so one run
    never deletes the bundles another run is writing.

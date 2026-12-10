@@ -23,7 +23,7 @@
  *   `/docs/[...page]` catch-all, each localized page under `/fr`, and each
  *   built `/fr/docs` redirect to the English docs), the `/sitemap.xml` the
  *   build writes with an alternate per locale, and the hashed client bundle
- *   prefixes `/react/` and `/react-islands/`.
+ *   prefixes `/react/`, `/react-islands/` and `/react-vendor/`.
  *
  * What is left, and why only this plugin can state it:
  *

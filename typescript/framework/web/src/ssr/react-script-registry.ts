@@ -14,6 +14,7 @@ type ReactRuntimeConfig = ReactPluginConfig & PutnamiReactConfigExtras;
 export class ReactScriptRegistry {
   private _hydrateScript?: string;
   private _islandsScript?: string;
+  private _reactVendorScript?: string;
   private _stylesheets?: RouteStylesheets;
 
   constructor(
@@ -29,6 +30,11 @@ export class ReactScriptRegistry {
   /** URL of the islands hydration entry, when one has been registered. */
   get islandsScript(): string | undefined {
     return this._islandsScript;
+  }
+
+  /** URL of the React file the client bundles import, when React is a file of its own. */
+  get reactVendorScript(): string | undefined {
+    return this._reactVendorScript;
   }
 
   /** The stylesheets of the application's routes, when its client bundle has any. */
@@ -52,6 +58,15 @@ export class ReactScriptRegistry {
    */
   registerIslands(route: string, path: string): void {
     this._islandsScript = route;
+    registerScriptEndpoint(this.httpPlugin, route, path, this.outputDir(), this.routeOptions());
+  }
+
+  /**
+   * Register the React file the hydration and islands bundles import: a page
+   * that loads either one preloads it.
+   */
+  registerReactVendor(route: string, path: string): void {
+    this._reactVendorScript = route;
     registerScriptEndpoint(this.httpPlugin, route, path, this.outputDir(), this.routeOptions());
   }
 

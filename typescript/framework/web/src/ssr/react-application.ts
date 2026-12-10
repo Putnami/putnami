@@ -148,6 +148,7 @@ export class ReactApplication {
       () => this._i18n,
       () => this.scripts.stylesheets,
       this.staticHandlers,
+      () => this.scripts.reactVendorScript,
     );
     this.errors = new ReactErrorRegistry(
       this.cache,
@@ -304,6 +305,7 @@ export class ReactApplication {
       routes: () => this.reactRouter,
       basename: () => this._basename,
       hydrateScript: () => this.scripts.hydrateScript || '/hydrate.main.js',
+      reactVendorScript: () => this.scripts.reactVendorScript,
       stylesheets: () => this.scripts.stylesheets,
       i18n: () => this._i18n,
       staticHandlers: this.staticHandlers,
@@ -687,6 +689,16 @@ export class ReactApplication {
    */
   reactIslandsScript(route: string, path: string) {
     this.scripts.registerIslands(route, path);
+    return this;
+  }
+
+  /**
+   * Register the React file the hydration and islands bundles import: it is
+   * served like the other scripts, and every page that loads one of them
+   * preloads it.
+   */
+  reactVendorScript(route: string, path: string) {
+    this.scripts.registerReactVendor(route, path);
     return this;
   }
 

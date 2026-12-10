@@ -62,6 +62,16 @@ export const PutnamiReactConfig = Config('putnami.react', {
    * Default: `true`.
    */
   compression: Default(Boolean, true),
+  /**
+   * Build React into one client file of its own, `react.<hash>.js`, named by a
+   * hash of its bytes, which the hydration and islands bundles import and the
+   * pages preload. A deploy that leaves React unchanged keeps its URL, so a
+   * returning visitor downloads only the application code. A first visit with
+   * an empty cache pays about 4.4 KB gzip and one request more. Set to `false`
+   * to keep React in each bundle. The generate step reads it; `react()`
+   * cannot change it. Default: `true`.
+   */
+  vendorChunk: Default(Boolean, true),
 });
 
 const PAGES_FOLDER_SETTING =

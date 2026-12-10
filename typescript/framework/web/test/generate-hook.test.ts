@@ -157,13 +157,16 @@ describe('bin/generate.ts route evaluation', () => {
 
     const assetNames = Object.keys(result.summary.data?.assets ?? {});
     expect(assetNames.length).toBeGreaterThan(0);
-    expect(assetNames.every((name) => name.startsWith('public/react/'))).toBe(true);
+    // The bundle, and the React file it imports.
+    expect(assetNames.every((name) => /^public\/react(-vendor)?\//.test(name))).toBe(true);
+    expect(assetNames.filter((name) => name.startsWith('public/react-vendor/'))).toHaveLength(1);
 
     const fragment = JSON.parse(readFileSync(join(projectRoot, '.gen', 'http-routes.d', 'web.json'), 'utf8')) as {
       routes: FragmentRoute[];
     };
     expect(fragment.routes.map((route) => [route.match, route.path, route.provenance.sourceKind])).toEqual([
       ['exact', '/', 'file-route'],
+      ['prefix', '/react-vendor/', 'static-mount'],
       ['prefix', '/react/', 'static-mount'],
     ]);
     expect(fragment.routes[0]?.methods).toEqual(['GET', 'HEAD']);
