@@ -7,9 +7,10 @@ import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { EndpointBuilder } from '../../src/api/route/endpoint';
 import type { HttpRequestContext } from '../../src/http/http-context.type';
+import { CompiledRequest } from '../../src/http/compiled-route';
+import { HttpDispatcher } from '../../src/http/http-dispatcher';
 import { http } from '../../src/http/http.plugin';
 import { HttpResponse } from '../../src/http/http-response';
-import { logger } from '../../src/http/logger.plugin';
 import { bodyTooLarge, routeBodyLimit } from '../../src/http/request-body-bound';
 
 const everyRead = {
@@ -64,16 +65,81 @@ async function post(url: string, reader: Reader, size: number, chunked: boolean)
   } as RequestInit);
 }
 
-// The chain (with a middleware that has no compiled form) and the compiled
-// route Bun matches serve a request apart: both bound it.
-for (const served of ['the middleware chain', 'a compiled route'] as const) {
+type ServingPath = 'chain' | 'compiled with forms' | 'compiled with no form' | 'fast';
+
+/**
+ * The serving paths of a request: the server options that select each, and
+ * the path the request must take, so a change of the defaults that moves a
+ * serving to another path fails here rather than leaving that path untested.
+ */
+const SERVINGS: Record<string, { options: Parameters<typeof http>[0]; path: ServingPath }> = {
+  // A middleware with no compiled form keeps the chain.
+  'the middleware chain': { options: {}, path: 'chain' },
+  // The secure defaults act on the compiled route through their forms, under the request deadline.
+  'a compiled route with middleware forms and a deadline': { options: {}, path: 'compiled with forms' },
+  'a compiled route with middleware forms and no deadline': {
+    options: { requestTimeoutMs: 0 },
+    path: 'compiled with forms',
+  },
+  // No form acts on the route, but the request is held to its deadline.
+  'a compiled route with a deadline and no form': {
+    options: { secure: false, httpMethods: false, contentNegotiation: false },
+    path: 'compiled with no form',
+  },
+  // Neither: the fast path runs the handler at once.
+  'a compiled route with no form and no deadline': {
+    options: { secure: false, httpMethods: false, contentNegotiation: false, requestTimeoutMs: 0 },
+    path: 'fast',
+  },
+};
+
+/** The paths requests took since the last read, recorded by the spies below. */
+const taken: string[] = [];
+const chainHandle = HttpDispatcher.prototype.handle;
+const compiledRun = CompiledRequest.prototype.run;
+const routeRun = HttpDispatcher.prototype.runRoute;
+
+beforeAll(() => {
+  HttpDispatcher.prototype.handle = function (this: HttpDispatcher, ...args: Parameters<typeof chainHandle>) {
+    taken.push('chain');
+    return chainHandle.apply(this, args);
+  };
+  CompiledRequest.prototype.run = function (this: CompiledRequest<unknown>, ...args: Parameters<typeof compiledRun>) {
+    const forms = (this as unknown as { forms: readonly unknown[] }).forms;
+    taken.push(forms.length > 0 ? 'compiled with forms' : 'compiled with no form');
+    return compiledRun.apply(this, args);
+  };
+  HttpDispatcher.prototype.runRoute = function (this: HttpDispatcher, ...args: Parameters<typeof routeRun>) {
+    taken.push('route');
+    return routeRun.apply(this, args) as ReturnType<typeof routeRun>;
+  } as typeof routeRun;
+});
+
+afterAll(() => {
+  HttpDispatcher.prototype.handle = chainHandle;
+  CompiledRequest.prototype.run = compiledRun;
+  HttpDispatcher.prototype.runRoute = routeRun;
+});
+
+/** The path of the requests served since the last call: a compiled route that runs no CompiledRequest took the fast path. */
+function pathTaken(): ServingPath | undefined {
+  const paths = new Set(taken);
+  taken.length = 0;
+  if (paths.has('chain')) return 'chain';
+  if (paths.has('compiled with forms')) return 'compiled with forms';
+  if (paths.has('compiled with no form')) return 'compiled with no form';
+  return paths.has('route') ? 'fast' : undefined;
+}
+
+// Every path that serves a request bounds its body.
+for (const [served, { options, path }] of Object.entries(SERVINGS)) {
   describe(`request body bound, served by ${served}`, () => {
     let app: Application;
     let baseUrl: string;
     const ran: string[] = [];
 
     beforeAll(async () => {
-      const plugin = http({ port: 0, maxBodySizeBytes: LIMIT });
+      const plugin = http({ port: 0, ...options, maxBodySizeBytes: LIMIT });
       for (const reader of Object.keys(READERS) as Reader[]) {
         plugin.post(`/${reader}`, async (ctx) => {
           ran.push(reader);
@@ -115,13 +181,25 @@ for (const served of ['the middleware chain', 'a compiled route'] as const) {
         }
         return HttpResponse.json({ read });
       });
-      app = served === 'the middleware chain' ? application().use(plugin).use(logger()) : application().use(plugin);
+      if (served === 'the middleware chain') {
+        plugin.use(async function chained(_ctx, next) {
+          return next();
+        });
+      }
+      app = application().use(plugin);
       await app.start();
       baseUrl = `http://localhost:${plugin.getServer()?.port}`;
     });
 
     afterAll(async () => {
       await app.stop();
+    });
+
+    it(`serves its requests on ${path === 'fast' ? 'the fast path' : `the ${path} path`}`, async () => {
+      pathTaken();
+      const res = await post(`${baseUrl}/text`, 'text', 32, false);
+      expect(res.status).toBe(200);
+      expect(pathTaken()).toBe(path);
     });
 
     for (const reader of Object.keys(READERS) as Reader[]) {

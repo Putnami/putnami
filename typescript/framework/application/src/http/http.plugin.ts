@@ -801,6 +801,8 @@ export class HttpPlugin implements Plugin {
 
       if (deadlines === undefined && route.forms.length === 0) {
         try {
+          // Bound the body before the handler reads it, as below.
+          boundRequestBody(context, maxBodySizeBytes);
           if (!asyncContext) return httpDispatcher.runRoute(context, route.handler, finishing);
           pendingContext = context;
           return runInContext(context, route.runFinished) as FinishedAnswer;
