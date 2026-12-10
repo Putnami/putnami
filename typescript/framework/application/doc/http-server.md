@@ -428,6 +428,14 @@ correctness never depends on generation. A route with middleware forms or a
 request deadline runs them as its compiled route does, from its generated
 function.
 
+What generation does not cover: only endpoints Bun matches alone are
+generated; any other route keeps its current path. A `HEAD` request, and a
+route whose endpoint accepts given content types (its `Accept` is matched),
+are handed back to the compiled route from the generated function. The
+module is written from a started server, not by `putnami build`. With
+middleware forms on a route (the `matched` profile), the generated function
+runs the same chain as the compiled route, so it saves next to nothing yet.
+
 ## Response Handling
 
 ### Automatic Response Wrapping

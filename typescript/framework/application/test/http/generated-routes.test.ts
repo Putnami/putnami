@@ -11,7 +11,7 @@ import * as matchedRoutes from './generated-routes/matched.routes.gen';
 import * as offRoutes from './generated-routes/off.routes.gen';
 import { type ReferenceConfig, referenceApp } from './generated-routes/reference-app';
 
-const requirement = { feature: 'typescript/http-services', requirement: 'generated-route' } as const;
+const requirement = { feature: 'typescript/generated-routes', requirement: 'generated-route' } as const;
 
 /** The golden files: the routes generated for the reference application, written again with UPDATE_GOLDEN=1. */
 const GOLDEN = join(import.meta.dir, 'generated-routes');

@@ -1353,20 +1353,6 @@
           }
         },
         {
-          "id": "generated-route",
-          "stage": "coded",
-          "evidenceKinds": ["attestation"],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-generated-route-answers-as-the-compiled-route",
-              "each-route-compiles-to-one-function-that-names-its-options",
-              "a-switched-off-feature-emits-no-line",
-              "another-server-shape-keeps-the-compiled-route-and-logs-why"
-            ]
-          }
-        },
-        {
           "id": "deferred-work",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -1648,6 +1634,30 @@
             "checks": [
               "a-request-scoped-provider-is-built-once-per-request-where-injected",
               "a-preset-gives-each-route-a-fresh-builder"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "typescript/generated-routes",
+      "type": "feature",
+      "name": "TypeScript generated routes",
+      "outcome": "Opted in, each compiled endpoint of a TypeScript workload is served by one generated function that holds only the lines of the features switched on, and falls back to the compiled route when the running server differs",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "generated-route",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-generated-route-answers-as-the-compiled-route",
+              "each-route-compiles-to-one-function-that-names-its-options",
+              "a-switched-off-feature-emits-no-line",
+              "another-server-shape-keeps-the-compiled-route-and-logs-why"
             ]
           }
         }

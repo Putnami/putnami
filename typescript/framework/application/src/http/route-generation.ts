@@ -145,7 +145,7 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
     generator: GENERATOR_VERSION,
     asyncContext: shape.asyncContext,
     deadlines: shape.deadlines,
-    // The emitted code does not depend on the order the routes were registered in.
+    // Sorted, so the fingerprint does not change with the order the routes were registered in.
     routes: [...shape.routes]
       .sort(byRouteKey)
       .map((route) => [
