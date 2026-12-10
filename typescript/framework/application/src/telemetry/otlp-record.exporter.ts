@@ -46,7 +46,10 @@ import { postOtlp } from './telemetry.sender';
 const DEFAULT_FLUSH_INTERVAL_MS = 10_000;
 const DEFAULT_MAX_QUEUE = 10_000;
 
-/** The number of waiting records that makes the exporter push ahead of its timer. */
+/**
+ * The number of waiting records that makes the exporter push ahead of its
+ * timer, and the most records one request carries.
+ */
 export const RECORD_BATCH_SIZE = 512;
 
 /** One event record. */
@@ -127,7 +130,7 @@ export class OtlpRecordExporter {
   /**
    * Buffers one record. Never touches the network itself: once a batch of
    * {@link RECORD_BATCH_SIZE} records waits, it schedules a push ahead of the
-   * timer. Past the bound, the oldest records are dropped.
+   * timer. Past the bound, the oldest records are dropped and reported.
    */
   emit(record: OtlpEventRecord): void {
     if (this.timer === undefined) return;
@@ -166,6 +169,7 @@ export class OtlpRecordExporter {
   }
 
   private async finalPush(): Promise<void> {
+    await this.push();
     if (this.buf.length > 0 && getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) {
       const records = this.buf.length;
       this.buf = [];
@@ -175,9 +179,7 @@ export class OtlpRecordExporter {
         scope: this.options.scopeName,
         records,
       });
-      return;
     }
-    await this.push();
   }
 
   private serially(step: () => Promise<void>): Promise<void> {
@@ -196,14 +198,35 @@ export class OtlpRecordExporter {
     });
   }
 
+  /**
+   * Pushes the buffer in requests of at most {@link RECORD_BATCH_SIZE}
+   * records, so a backlog never makes one body a collector refuses for its
+   * size. While the collector's Retry-After holds, what is left stays queued.
+   * A batch the collector refuses or never answers, or one sent without a
+   * credential, is dropped and reported to `onDrop`.
+   */
   private async push(): Promise<void> {
     this.reportDropped();
-    if (this.buf.length === 0) return;
-    if (getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) return;
-    const records = this.buf;
-    this.buf = [];
+    while (this.buf.length > 0) {
+      if (getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) return;
+      const batch = this.buf.slice(0, RECORD_BATCH_SIZE);
+      this.buf = this.buf.slice(batch.length);
+      // biome-ignore lint/performance/noAwaitInLoops: batches go one after the other, as every push of this exporter does.
+      const sent = await this.send(batch);
+      if (sent === 'delayed') {
+        this.buf = [...batch, ...this.buf];
+        return;
+      }
+      if (sent === 'dropped') {
+        this.options.onDrop?.(batch.length);
+      }
+    }
+  }
+
+  /** Sends one batch; `delayed` when the collector's Retry-After held it back. */
+  private async send(batch: OtlpEventRecord[]): Promise<'sent' | 'dropped' | 'delayed'> {
     const credential = await this.access.credential();
-    if (!credential.ok) return;
+    if (!credential.ok) return 'dropped';
     const body = marshalCanonical(
       logsRequest([
         resourceLogs(
@@ -211,7 +234,7 @@ export class OtlpRecordExporter {
             serviceName: this.identity.serviceName,
             resourceAttributes: this.identity.resourceAttributes,
           }),
-          [scopeLogs(scope(this.options.scopeName, this.options.scopeVersion), records.map(renderRecord))],
+          [scopeLogs(scope(this.options.scopeName, this.options.scopeVersion), batch.map(renderRecord))],
         ),
       ]),
     );
@@ -221,6 +244,8 @@ export class OtlpRecordExporter {
       followRedirects: !credential.headers,
     });
     this.access.observe(result);
+    if (result.delayed) return 'delayed';
+    return result.ok ? 'sent' : 'dropped';
   }
 }
 

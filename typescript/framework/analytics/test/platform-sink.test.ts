@@ -3,7 +3,7 @@ import type { OtlpEventRecord } from '@putnami/application';
 import { OtlpRecordExporter } from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
 import { toRow } from '../src/server/http/ingest.route';
-import { requestTrace, serverPageViewRow } from '../src/server/http/page-view.middleware';
+import { serverPageViewRow } from '../src/server/http/page-view.middleware';
 import { visitorHash } from '../src/server/identity/visitor-hash';
 import { createPlatformSink, platformForwarding, bothSinks } from '../src/server/platform/sink';
 import { RECORD_SCOPE_NAME } from '../src/server/platform/record';
@@ -30,8 +30,8 @@ const CHROME =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 const TRACE = { traceId: '4bf92f3577b34da6a3ce929d0e0e4736', spanId: '00f067aa0ba902b7' };
 
-/** A request from one visitor, with the request span the telemetry middleware attaches. */
-function request(path = '/tasks/42', trace: typeof TRACE | null = TRACE) {
+/** A request from one visitor. */
+function request(path = '/tasks/42') {
   const ctx = fakeContext({
     method: 'GET',
     url: `https://tasks.example.com${path}?utm_source=newsletter&utm_campaign=jane%40example.com`,
@@ -39,9 +39,6 @@ function request(path = '/tasks/42', trace: typeof TRACE | null = TRACE) {
     route: '/tasks/[id]',
     user: { sub: 'user-42' },
   });
-  if (trace) {
-    (ctx as unknown as Record<string, unknown>)['__putnamiTrace'] = { ...trace, traceFlags: 1 };
-  }
   return ctx;
 }
 
@@ -72,7 +69,7 @@ function serverView(rt: ReturnType<typeof testRuntime>, ctx = request()): EventR
 /** Client rows of one batch, received at `receivedAt`. */
 function clientRows(rt: ReturnType<typeof testRuntime>, batch: unknown, receivedAt: Date): EventRow[] {
   const result = sanitizeBatch(batch, new Set(['signup_click']));
-  const ctx = request('/_putnami/analytics/events', null);
+  const ctx = request('/_putnami/analytics/events');
   return result.events.map((event) =>
     toRow(event, {
       ctx,
@@ -216,9 +213,10 @@ describe('platform forwarding: what is sent', () => {
     check('only-a-server-page-view-carries-its-trace'),
     () => {
       const rt = testRuntime({ sink: createFakeSink().sink, keepsVisitors: false, forwards: true });
-      const server = serverView(rt);
-      expect(server.trace).toEqual(TRACE);
-      expect(requestTrace(request('/x', null))).toBeUndefined();
+      // Outside a request span there is no trace to keep; the page-view
+      // middleware test proves the one the telemetry middleware makes active.
+      expect(serverView(rt).trace).toBeUndefined();
+      const server = { ...serverView(rt), trace: TRACE };
 
       const client = clientRows(
         rt,

@@ -109,8 +109,8 @@ platform ([privacy.md](privacy.md#on-putnami-cloud-forwarding-to-the-platform)).
 Keep the daily-code paragraph of *How you are counted* from the main template,
 not the one of [Without a database](privacy.md#without-a-database), and
 replace the paragraph on signed-in visitors there and the second paragraph of
-*Your rights*, *How long we keep it*, and *Where it is stored, and who can see
-it*, with:
+*Your rights*, *Lawful basis*, *How long we keep it*, and *Where it is stored,
+and who can see it*, with:
 
 > **How you are counted.** The daily code described above is sent with each
 > event to Putnami Cloud, our hosting provider. Your account identifier is not
@@ -123,6 +123,13 @@ it*, with:
 > your network address and the day of your visit, we cannot find your events;
 > with them, we can recompute your daily code and act on your request.
 >
+> **Lawful basis.** Audience measurement of our own site, without cross-site
+> tracking, on our servers and by Putnami Cloud acting as our processor, is
+> carried out in our legitimate interest in operating this site, and falls
+> within the exemption for audience-measurement analytics. We therefore do not
+> ask for your consent for it, and this site works identically whether or not
+> you send an opt-out signal.
+>
 > **How long we keep it.** Individual events are deleted after 90 days.
 > Totals, which identify nobody, are kept by our metrics for as long as
 > {{ our metrics retention }}.
@@ -133,7 +140,7 @@ it*, with:
 > carry no network address, browser identification string, account
 > identifier, or e-mail address. Putnami Cloud keeps no request log of a page
 > view this site served successfully, except one case: if your browser aborts
-> a request, or it times out, at Putnami Cloud's access router, an error entry
+> a request at Putnami Cloud's access router, an error entry
 > can remain for 30 days with your network address and a technical reference
 > to the page view.
 

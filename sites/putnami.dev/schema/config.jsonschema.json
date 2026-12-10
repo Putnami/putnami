@@ -114,6 +114,10 @@
           "type": "integer",
           "default": 390,
           "x-constraints": ["integer"]
+        },
+        "platform": {
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false

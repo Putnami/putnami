@@ -240,7 +240,7 @@ export function serverPageViewRow(
     renderMs: Math.max(0, now.getTime() - pv.startedAt),
   };
   if (rt.forwards) {
-    row.trace = requestTrace(ctx);
+    row.trace = requestTrace();
   }
   return row;
 }
@@ -287,18 +287,16 @@ export function formSubmitRow(
 
 /**
  * The trace and span of the request a server page view is recorded in, the
- * one join the forwarded record keeps (design §5). The request span is the
- * one the telemetry middleware attached to the context; outside it, none.
+ * one join the forwarded record keeps (design §5), read from the span the
+ * telemetry middleware made active for the request. Only a sampled trace is
+ * kept: an unsampled one is never stored, and a record pointing to it would
+ * point to nothing.
  *
- * @param ctx - The request context.
- * @returns The request's trace and span ids, or undefined.
+ * @returns The request's sampled trace and span ids, or undefined.
  */
-export function requestTrace(ctx: HttpRequestContext): { traceId: string; spanId: string } | undefined {
-  const attached = (ctx as unknown as Record<string, unknown>)['__putnamiTrace'] as
-    | { traceId?: unknown; spanId?: unknown }
-    | undefined;
-  const context = attached ?? activeTelemetryContext();
-  if (typeof context?.traceId !== 'string' || typeof context.spanId !== 'string') {
+export function requestTrace(): { traceId: string; spanId: string } | undefined {
+  const context = activeTelemetryContext();
+  if (!context || (Number.parseInt(context.traceFlags, 16) & 1) !== 1) {
     return undefined;
   }
   return { traceId: context.traceId, spanId: context.spanId };

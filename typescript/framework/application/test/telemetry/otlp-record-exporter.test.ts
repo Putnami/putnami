@@ -234,4 +234,51 @@ describe('OtlpRecordExporter', () => {
       }
     },
   );
+
+  specTest(
+    'sends a backlog in requests of at most one batch, and counts a refused one',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      const endpoint = 'https://backlog.collector.test';
+      const waiting = new SignalDelays();
+      const previous = setSignalDelays(waiting);
+      try {
+        waiting.observe(endpoint, '/v1/logs', 429, '120');
+        const drops: number[] = [];
+        const exporter = new OtlpRecordExporter({
+          endpoint,
+          scopeName: 'putnami.analytics',
+          onDrop: (n) => drops.push(n),
+        });
+        for (let i = 0; i < RECORD_BATCH_SIZE * 2 + 100; i += 1) {
+          exporter.emit(record());
+        }
+        await exporter.flush();
+        expect(calls).toHaveLength(0);
+        expect(exporter.pending).toBe(RECORD_BATCH_SIZE * 2 + 100);
+
+        setSignalDelays(new SignalDelays());
+        await exporter.close();
+        expect(calls.map((call) => logRecords(call.body).logRecords.length)).toEqual([
+          RECORD_BATCH_SIZE,
+          RECORD_BATCH_SIZE,
+          100,
+        ]);
+        expect(drops).toEqual([]);
+
+        const refused = new OtlpRecordExporter({
+          endpoint,
+          scopeName: 'putnami.analytics',
+          onDrop: (n) => drops.push(n),
+        });
+        globalThis.fetch = mock(() => Promise.resolve(new Response(null, { status: 500 }))) as unknown as typeof fetch;
+        refused.emit(record());
+        refused.emit(record());
+        await refused.close();
+        expect(drops).toEqual([2]);
+      } finally {
+        setSignalDelays(previous);
+      }
+    },
+  );
 });

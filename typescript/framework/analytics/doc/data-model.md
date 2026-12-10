@@ -381,9 +381,14 @@ engagement. Each send is forwarded, and the platform folds the records of one
 
 Forwarding is at most once and never in a response path. A write hands each
 record to a bounded queue of its own (10 000 records), which
-`@putnami/application` pushes in the background and on `stop()`. Past the
-bound, the oldest records are dropped and counted as
-`analytics.platform.dropped`; a refused push is not retried. The records are
+`@putnami/application` pushes in the background and on `stop()`, at most 512
+records a request. Each record handed to the queue counts in
+`analytics.platform.forwarded`. A record that never reaches the collector
+counts in `analytics.platform.dropped`: past the bound the oldest records are
+dropped; a push the collector refuses or never answers, or one sent without a
+credential, is not retried; and the records still queued at shutdown while the
+collector asks to wait, or past the 2 s `stop()` gives the push, are lost.
+The records are
 pushed with the workload's own telemetry credential, to the collector it
 already exports to: no new endpoint, credential or egress.
 
