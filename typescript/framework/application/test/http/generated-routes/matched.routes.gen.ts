@@ -3,33 +3,81 @@
 import type { GeneratedRouteTable, RouteAnswer, RouteRequest, RouteRuntime, RouteServer } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '0e43b5e0938194b2';
+export const fingerprint = '031f6a8af6a9c492';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
-  // GET /users
-  const R0 = rt.route('GET', '/users'); // compiled at start
-  function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
+  // GET /plain
+  const R0 = rt.route('GET', '/plain'); // compiled at start
+  function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     return rt.compiled(req, server, R0, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
   }
 
+  // GET /page
+  const R1 = rt.route('GET', '/page'); // compiled at start
+  function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    return rt.compiled(req, server, R1, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+  }
+
+  // GET /users
+  const R2 = rt.route('GET', '/users'); // compiled at start
+  function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    return rt.compiled(req, server, R2, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+  }
+
   // GET /users/[id]
-  const R1 = rt.route('GET', '/users/[id]'); // compiled at start
+  const R3 = rt.route('GET', '/users/[id]'); // compiled at start
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R1)) return rt.serve(req, server); // as the JS router reads them
-    return rt.compiled(req, server, R1, params); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+    if (!rt.paramsAgree(params, R3)) return rt.serve(req, server); // as the JS router reads them
+    return rt.compiled(req, server, R3, params); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+  }
+
+  // GET /answers/sync
+  const R4 = rt.route('GET', '/answers/sync'); // compiled at start
+  function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    return rt.compiled(req, server, R4, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+  }
+
+  // GET /answers/empty
+  const R5 = rt.route('GET', '/answers/empty'); // compiled at start
+  function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    return rt.compiled(req, server, R5, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+  }
+
+  // GET /answers/throws
+  const R6 = rt.route('GET', '/answers/throws'); // compiled at start
+  function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    return rt.compiled(req, server, R6, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
+  }
+
+  // GET /answers/thenable
+  const R7 = rt.route('GET', '/answers/thenable'); // compiled at start
+  function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    return rt.compiled(req, server, R7, undefined); // http({ securityHeaders }): passes, leave; http({ requestTimeoutMs }): on
   }
 
   // POST /users
-  const R2 = rt.route('POST', '/users'); // compiled at start
+  const R8 = rt.route('POST', '/users'); // compiled at start
   function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
-    return rt.compiled(req, server, R2, undefined); // http({ securityHeaders }): passes, leave; http({ originGuard }): passes, answer; http({ requestTimeoutMs }): on
+    return rt.compiled(req, server, R8, undefined); // http({ securityHeaders }): passes, leave; http({ originGuard }): passes, answer; http({ requestTimeoutMs }): on
   }
 
   return {
+    '/plain': { GET: GET_plain },
+    '/page': { GET: GET_page },
     '/users': { GET: GET_users, POST: POST_users },
     '/users/:id': { GET: GET_users_id },
+    '/answers/sync': { GET: GET_answers_sync },
+    '/answers/empty': { GET: GET_answers_empty },
+    '/answers/throws': { GET: GET_answers_throws },
+    '/answers/thenable': { GET: GET_answers_thenable },
   };
 }

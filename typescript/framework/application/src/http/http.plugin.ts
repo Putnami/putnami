@@ -1005,6 +1005,10 @@ export class HttpPlugin implements Plugin {
         unanswered: (context, error) => failResponse(context as HttpRequestContextInternal, error),
       };
       this.serveGeneratedRoutes(this.options.routes, runtime, nativeRoutes, this._routeShape);
+    } else if (this.options.routes !== undefined) {
+      logger.warn('generated routes not served: the compiled routes answer', {
+        reason: 'Bun matches no route of this server (no endpoint, or a rewrite routes every request)',
+      });
     }
 
     const websocket: WebSocketHandler<WsDataType> = {
@@ -1340,7 +1344,7 @@ export class HttpPlugin implements Plugin {
    * The shape of the routes the last start compiled, as `emitRoutes` reads it
    * to write the routes this server serves through `http({ routes })`.
    *
-   * @internal
+   * @experimental Route generation is opt-in until the differential test covers every route shape.
    */
   routeShape(): ServerRouteShape | undefined {
     return this._routeShape;

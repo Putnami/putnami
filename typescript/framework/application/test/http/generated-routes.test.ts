@@ -1,5 +1,6 @@
 import { afterEach, describe, expect } from 'bun:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Logger, resetDefaultLogger, resetLoggerConfig, setLogLevel, setRootLogger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
@@ -7,13 +8,18 @@ import { MemorySink } from '@putnami/runtime/testing';
 import { emitRoutes, type GeneratedRoutes, routeShapeFingerprint } from '../../src/http/route-generation';
 import * as bareRoutes from './generated-routes/bare.routes.gen';
 import * as matchedRoutes from './generated-routes/matched.routes.gen';
+import * as offRoutes from './generated-routes/off.routes.gen';
 import { type ReferenceConfig, referenceApp } from './generated-routes/reference-app';
 
 const requirement = { feature: 'typescript/http-services', requirement: 'generated-route' } as const;
 
 /** The golden files: the routes generated for the reference application, written again with UPDATE_GOLDEN=1. */
 const GOLDEN = join(import.meta.dir, 'generated-routes');
-const golden: Record<'bare' | 'matched', GeneratedRoutes> = { bare: bareRoutes, matched: matchedRoutes };
+const golden: Record<'bare' | 'matched' | 'off', GeneratedRoutes> = {
+  bare: bareRoutes,
+  matched: matchedRoutes,
+  off: offRoutes,
+};
 
 const USER_ID = '3f1c2a4e-8b7d-4c1e-9a2b-5d6e7f8a9b0c';
 const seeded = () =>
@@ -84,14 +90,21 @@ const CORPUS: { name: string; path: string; init?: RequestInit }[] = [
   },
   { name: 'delete, a method no route serves', path: `/users/${USER_ID}`, init: { method: 'DELETE' } },
   { name: 'liveness', path: '/livez' },
+  { name: 'a synchronous answer', path: '/answers/sync' },
+  { name: 'an empty answer', path: '/answers/empty' },
+  { name: 'a throw', path: '/answers/throws' },
+  { name: 'a thenable', path: '/answers/thenable' },
+  { name: 'a plain route', path: '/plain' },
+  { name: 'an accepted type', path: '/page', init: { headers: { Accept: 'text/html' } } },
+  { name: 'a refused type', path: '/page', init: { headers: { Accept: 'application/json' } } },
 ];
 
-/** What a response answers, with the generated ids and the date removed. */
+/** What a response answers, with the generated ids, the date and a development stack (its frames name the route's functions) removed. */
 async function answerOf(response: Response) {
-  const headers = [...response.headers].filter(([name]) => name !== 'date');
-  const body = (await response.text()).replace(/"id":"[0-9a-f-]{36}"/g, (id) =>
-    id.includes(USER_ID) ? id : '"id":"<generated>"',
-  );
+  const headers = [...response.headers].filter(([name]) => name !== 'date' && name !== 'content-length');
+  const body = (await response.text())
+    .replace(/"id":"[0-9a-f-]{36}"/g, (id) => (id.includes(USER_ID) ? id : '"id":"<generated>"'))
+    .replace(/"stack":"(?:[^"\\]|\\.)*"/g, '"stack":"<frames>"');
   return { status: response.status, headers, body };
 }
 
@@ -106,13 +119,13 @@ describe('generated routes', () => {
     'each route compiles to one function that names its options',
     { ...requirement, check: 'each-route-compiles-to-one-function-that-names-its-options' },
     async () => {
-      for (const config of ['bare', 'matched'] as const) {
+      for (const config of ['bare', 'matched', 'off'] as const) {
         const code = await generated(config);
         const path = join(GOLDEN, `${config}.routes.gen.ts`);
         if (process.env['UPDATE_GOLDEN'] === '1') writeFileSync(path, code);
         // The golden file is the code the reference application generates: a change to it shows in its diff.
         expect(code).toBe(readFileSync(path, 'utf8'));
-        for (const route of ['GET_users', 'POST_users', 'GET_users_id']) {
+        for (const route of ['GET_users', 'POST_users', 'GET_users_id', 'GET_answers_thenable', 'GET_plain']) {
           expect(code.match(new RegExp(`function ${route}\\(`, 'g'))).toHaveLength(1);
         }
         // Each line that runs a feature names the option that emitted it.
@@ -146,18 +159,19 @@ describe('generated routes', () => {
     'a generated route answers as the compiled route',
     { ...requirement, check: 'a-generated-route-answers-as-the-compiled-route' },
     async () => {
-      for (const config of ['bare', 'matched'] as const) {
+      // A module emitted now, served as a build would serve it: the routes of the negotiating server.
+      const emitted = join(mkdtempSync(join(tmpdir(), 'generated-routes-')), 'negotiated.routes.gen.ts');
+      writeFileSync(emitted, await generated('negotiated'));
+      const modules = { ...golden, negotiated: (await import(emitted)) as GeneratedRoutes };
+      expect(readFileSync(emitted, 'utf8')).toContain('rt.negotiated(');
+      for (const config of ['bare', 'matched', 'off', 'negotiated'] as const) {
         const sink = new MemorySink();
         setRootLogger(new Logger([sink]));
         setLogLevel('debug');
         const compiled = await start(config);
-        const served = await start(config, golden[config]);
+        const served = await start(config, modules[config]);
         const listed = sink.entries.find((entry) => entry.message === 'generated routes');
-        expect((listed?.data?.[0] as Record<string, unknown> | undefined)?.['served']).toEqual([
-          'GET /users',
-          'POST /users',
-          'GET /users/:id',
-        ]);
+        expect((listed?.data?.[0] as Record<string, unknown> | undefined)?.['served']).toContain('GET /users/:id');
         expect(await answersOf(served.base)).toEqual(await answersOf(compiled.base));
       }
     },

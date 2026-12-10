@@ -421,7 +421,8 @@ return rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
 ```
 
 The module carries the fingerprint of the shape it was generated for. A
-server of another shape (another option, middleware or route) serves its
+server of another shape (another structural option such as `asyncContext`
+or `requestTimeoutMs`, another middleware form, or another route) serves its
 compiled routes and logs `generated routes not served` with the reason:
 correctness never depends on generation. A route with middleware forms or a
 request deadline runs them as its compiled route does, from its generated
