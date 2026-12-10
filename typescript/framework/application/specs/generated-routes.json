@@ -9,7 +9,7 @@
   "requirements": [
     {
       "id": "generated-route",
-      "text": "With http({ routes }), a compiled endpoint answers from one generated function, as its compiled route does; each emitted line names the option that emitted it, a switched-off feature emits none, and a server whose shape differs from the generated one keeps the compiled route and logs why."
+      "text": "With http({ routes }), a compiled endpoint answers from one generated function, as its compiled route does; each line that runs a feature names the option that switched it on, a switched-off feature runs no line, and a server whose shape differs from the generated one keeps the compiled route and logs why."
     }
   ]
 }

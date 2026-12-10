@@ -128,7 +128,7 @@ describe('generated routes', () => {
         for (const route of ['GET_users', 'POST_users', 'GET_users_id', 'GET_answers_thenable', 'GET_plain']) {
           expect(code.match(new RegExp(`function ${route}\\(`, 'g'))).toHaveLength(1);
         }
-        // Each line that runs a feature names the option that emitted it.
+        // Each line that runs a feature names the option that switched it on.
         for (const text of code.split('\n')) {
           if (/rt\.(inContext|compiled)\(/.test(text)) expect(text).toMatch(/\/\/ .*(http|platform)\(\{/);
         }

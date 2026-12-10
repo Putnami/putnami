@@ -393,7 +393,7 @@ client's signal itself.
 
 ### Generated routes (experimental)
 
-Each endpoint Bun matches can be served by one plain TypeScript function,
+An endpoint Bun matches can be served by one plain TypeScript function,
 generated for the shape of the server: its options, the forms of the
 middlewares acting on each route, and the routes. `emitRoutes` writes the
 module of that shape, and `http({ routes })` serves it. Off by default: until
@@ -413,7 +413,7 @@ application().use(http({ requestTimeoutMs: 0, routes }));
 ```
 
 The module holds one function per route, and only the lines of the features
-switched on, each naming the option that emitted it:
+switched on, each naming the option that switched it on:
 
 ```typescript
 const ctx = rt.context(req, server, R1, params); // the one object of the request
@@ -428,10 +428,12 @@ correctness never depends on generation. A route with middleware forms or a
 request deadline runs them as its compiled route does, from its generated
 function.
 
-What generation does not cover: only endpoints Bun matches alone are
-generated; any other route keeps its current path. A `HEAD` request, and a
-route whose endpoint accepts given content types (its `Accept` is matched),
-are handed back to the compiled route from the generated function. The
+What generation does not cover: only endpoints Bun matches alone, whose
+middlewares all have a compiled form, are generated; any other route, such as
+one behind compression or telemetry, keeps its current path. A `HEAD` request
+is handed back to the full request pipeline, and a route whose endpoint
+accepts given content types (its `Accept` is matched) to its compiled
+negotiation. The
 module is written from a started server, not by `putnami build`. With
 middleware forms on a route (the `matched` profile), the generated function
 runs the same chain as the compiled route, so it saves next to nothing yet.
