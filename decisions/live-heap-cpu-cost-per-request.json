@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "live-heap-cpu-cost-per-request",
+  "statement": "a 4x live heap costs plain Bun +0.54 us per /health request (median, 24 rounds), inside the 0.55 us A/A band; 95 % interval -0.05 to 0.67: a cost of that size is not shown, nor ruled out",
+  "settled": "2026-12-10",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "typescript/bench/live-heap/live-heap.baseline.json"
+    ],
+    "pointer": "/verdict",
+    "rule": "equals",
+    "value": "live-heap-cost-within-noise",
+    "whenMissing": "violated"
+  }
+}

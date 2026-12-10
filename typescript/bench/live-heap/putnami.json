@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@putnami/typescript-live-heap-bench",
+  "type": "library",
+  "tags": ["ts"],
+  "featureAuthority": {
+    "none": "A measurement tool of this repository: it times the CPU one request costs a plain Bun server with and without the framework's modules in its heap, on demand, and ships no user outcome."
+  },
+  "extensions": ["/typescript/extension"],
+  "options": {
+    "test": {
+      "coverage": false,
+      "coverage-threshold": 0
+    }
+  }
+}

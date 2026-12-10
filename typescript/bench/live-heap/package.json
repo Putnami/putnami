@@ -1,0 +1,11 @@
+{
+  "name": "@putnami/typescript-live-heap-bench",
+  "version": "0.0.0",
+  "description": "Measures whether the size of the live heap costs a Bun server CPU per request",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/database": "workspace:*"
+  }
+}

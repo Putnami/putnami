@@ -3,6 +3,7 @@
   "line": { "tag": "ts/v{version}" },
   "includes": [
     "bench/dx",
+    "bench/live-heap",
     "bench/request-cpu",
     "create",
     "doc-examples",

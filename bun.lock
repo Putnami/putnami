@@ -72,6 +72,14 @@
         "react": "catalog:",
       },
     },
+    "typescript/bench/live-heap": {
+      "name": "@putnami/typescript-live-heap-bench",
+      "version": "0.0.0",
+      "dependencies": {
+        "@putnami/application": "workspace:*",
+        "@putnami/database": "workspace:*",
+      },
+    },
     "typescript/bench/request-cpu": {
       "name": "@putnami/typescript-request-cpu-bench",
       "version": "0.0.0",
@@ -661,6 +669,8 @@
     "@putnami/typescript-doc-examples": ["@putnami/typescript-doc-examples@workspace:typescript/doc-examples"],
 
     "@putnami/typescript-dx-bench": ["@putnami/typescript-dx-bench@workspace:typescript/bench/dx"],
+
+    "@putnami/typescript-live-heap-bench": ["@putnami/typescript-live-heap-bench@workspace:typescript/bench/live-heap"],
 
     "@putnami/typescript-request-cpu-bench": ["@putnami/typescript-request-cpu-bench@workspace:typescript/bench/request-cpu"],
 

@@ -167,6 +167,7 @@ var excludedProjects = map[string]string{
 	"/typescript/templates/proof":                          reasonTemplateProof,
 	"/typescript/doc-examples":                             reasonDocExamples,
 	"/typescript/bench/dx":                                 reasonMeasurementTool,
+	"/typescript/bench/live-heap":                          reasonMeasurementTool,
 	"/typescript/bench/request-cpu":                        reasonMeasurementTool,
 	"/typescript/create":                                   reasonProjectCreator,
 	"/typescript/templates/typescript-library":             reasonTemplate,

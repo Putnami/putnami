@@ -1,0 +1,1322 @@
+{
+  "version": 2,
+  "bun": "1.4.5",
+  "cpus": 4,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "pinned": true,
+  "settings": {
+    "rounds": 24,
+    "seconds": 10,
+    "warmup": 4,
+    "gcSeconds": 5,
+    "connections": 96,
+    "loadProcesses": 3
+  },
+  "rounds": [
+    {
+      "index": 0,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1099962,
+          "cpuUsPerRequest": 8.736665448442764,
+          "serverCpuPercent": 96.1
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 937425,
+          "cpuUsPerRequest": 10.304824385950877,
+          "serverCpuPercent": 96.6
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 955599,
+          "cpuUsPerRequest": 10.150701287883306,
+          "serverCpuPercent": 97
+        },
+        {
+          "config": "ballast",
+          "requests": 1077007,
+          "cpuUsPerRequest": 8.83002617438884,
+          "serverCpuPercent": 95.1
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 428365,
+          "fullCollections": 254,
+          "edenCollections": 255,
+          "collectionUsPerRequest": 1.2147293966593935,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 475688,
+          "fullCollections": 65,
+          "edenCollections": 67,
+          "collectionUsPerRequest": 1.4252816552025696,
+          "liveHeapKb": 3529
+        }
+      },
+      "uptimeBefore": "12:52:05 up  1:15,  0 user,  load average: 1.39, 3.32, 4.15",
+      "uptimeAfter": "12:53:20 up  1:16,  0 user,  load average: 3.96, 3.68, 4.21"
+    },
+    {
+      "index": 1,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1025307,
+          "cpuUsPerRequest": 9.480087427472942,
+          "serverCpuPercent": 97.2
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 962741,
+          "cpuUsPerRequest": 10.044238273845199,
+          "serverCpuPercent": 96.7
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1018310,
+          "cpuUsPerRequest": 9.57468747238071,
+          "serverCpuPercent": 97.5
+        },
+        {
+          "config": "ballast",
+          "requests": 1063652,
+          "cpuUsPerRequest": 9.138327197241203,
+          "serverCpuPercent": 97.2
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 512809,
+          "fullCollections": 310,
+          "edenCollections": 311,
+          "collectionUsPerRequest": 0.9450210858233763,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 432495,
+          "fullCollections": 59,
+          "edenCollections": 60,
+          "collectionUsPerRequest": 1.5509334836240856,
+          "liveHeapKb": 3523
+        }
+      },
+      "uptimeBefore": "12:53:20 up  1:16,  0 user,  load average: 3.96, 3.68, 4.21",
+      "uptimeAfter": "12:54:36 up  1:17,  0 user,  load average: 4.95, 4.03, 4.29"
+    },
+    {
+      "index": 2,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1102108,
+          "cpuUsPerRequest": 8.828535860369401,
+          "serverCpuPercent": 97.3
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1015894,
+          "cpuUsPerRequest": 9.390743522454114,
+          "serverCpuPercent": 95.4
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1089085,
+          "cpuUsPerRequest": 8.7504648397508,
+          "serverCpuPercent": 95.3
+        },
+        {
+          "config": "ballast",
+          "requests": 933804,
+          "cpuUsPerRequest": 10.376909929706876,
+          "serverCpuPercent": 96.9
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 502384,
+          "fullCollections": 302,
+          "edenCollections": 306,
+          "collectionUsPerRequest": 0.9580937290996535,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 385403,
+          "fullCollections": 52,
+          "edenCollections": 55,
+          "collectionUsPerRequest": 1.6609774443893754,
+          "liveHeapKb": 3566
+        }
+      },
+      "uptimeBefore": "12:54:36 up  1:17,  0 user,  load average: 4.95, 4.03, 4.29",
+      "uptimeAfter": "12:55:51 up  1:18,  0 user,  load average: 5.40, 4.36, 4.38"
+    },
+    {
+      "index": 3,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 948337,
+          "cpuUsPerRequest": 10.249521003609477,
+          "serverCpuPercent": 97.2
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 987854,
+          "cpuUsPerRequest": 9.5864368621274,
+          "serverCpuPercent": 94.7
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1041453,
+          "cpuUsPerRequest": 9.294706530203475,
+          "serverCpuPercent": 96.8
+        },
+        {
+          "config": "ballast",
+          "requests": 1130225,
+          "cpuUsPerRequest": 8.564666327501161,
+          "serverCpuPercent": 96.8
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 524019,
+          "fullCollections": 317,
+          "edenCollections": 318,
+          "collectionUsPerRequest": 0.8819851627517316,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 541861,
+          "fullCollections": 73,
+          "edenCollections": 77,
+          "collectionUsPerRequest": 1.3079787546990835,
+          "liveHeapKb": 3567
+        }
+      },
+      "uptimeBefore": "12:55:51 up  1:18,  0 user,  load average: 5.40, 4.36, 4.38",
+      "uptimeAfter": "12:57:07 up  1:20,  0 user,  load average: 5.25, 4.52, 4.44"
+    },
+    {
+      "index": 4,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1026478,
+          "cpuUsPerRequest": 9.352368000093524,
+          "serverCpuPercent": 96
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1030051,
+          "cpuUsPerRequest": 9.300510363079109,
+          "serverCpuPercent": 95.8
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1014509,
+          "cpuUsPerRequest": 9.41342067936312,
+          "serverCpuPercent": 95.5
+        },
+        {
+          "config": "ballast",
+          "requests": 972492,
+          "cpuUsPerRequest": 9.933243666785948,
+          "serverCpuPercent": 96.6
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 551428,
+          "fullCollections": 333,
+          "edenCollections": 336,
+          "collectionUsPerRequest": 0.9050699366009706,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 474492,
+          "fullCollections": 65,
+          "edenCollections": 65,
+          "collectionUsPerRequest": 1.419666344216555,
+          "liveHeapKb": 3556
+        }
+      },
+      "uptimeBefore": "12:57:07 up  1:20,  0 user,  load average: 5.25, 4.52, 4.44",
+      "uptimeAfter": "12:58:22 up  1:21,  0 user,  load average: 5.59, 4.84, 4.56"
+    },
+    {
+      "index": 5,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1218921,
+          "cpuUsPerRequest": 7.7855742907046475,
+          "serverCpuPercent": 94.9
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 998004,
+          "cpuUsPerRequest": 9.629219922966241,
+          "serverCpuPercent": 96.1
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 953356,
+          "cpuUsPerRequest": 10.027733606333836,
+          "serverCpuPercent": 95.6
+        },
+        {
+          "config": "ballast",
+          "requests": 753112,
+          "cpuUsPerRequest": 13.17201159986828,
+          "serverCpuPercent": 99.2
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 434442,
+          "fullCollections": 261,
+          "edenCollections": 264,
+          "collectionUsPerRequest": 1.106077439566159,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 480345,
+          "fullCollections": 66,
+          "edenCollections": 66,
+          "collectionUsPerRequest": 1.4798709219415214,
+          "liveHeapKb": 3518
+        }
+      },
+      "uptimeBefore": "12:58:22 up  1:21,  0 user,  load average: 5.59, 4.84, 4.56",
+      "uptimeAfter": "12:59:38 up  1:22,  0 user,  load average: 5.34, 4.91, 4.61"
+    },
+    {
+      "index": 6,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1053139,
+          "cpuUsPerRequest": 9.10611039948193,
+          "serverCpuPercent": 95.9
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 990317,
+          "cpuUsPerRequest": 9.683767924815994,
+          "serverCpuPercent": 95.9
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1041744,
+          "cpuUsPerRequest": 9.292110153742186,
+          "serverCpuPercent": 96.8
+        },
+        {
+          "config": "ballast",
+          "requests": 954244,
+          "cpuUsPerRequest": 10.102238002020448,
+          "serverCpuPercent": 96.4
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 460905,
+          "fullCollections": 278,
+          "edenCollections": 281,
+          "collectionUsPerRequest": 1.1737964482919478,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 514530,
+          "fullCollections": 70,
+          "edenCollections": 69,
+          "collectionUsPerRequest": 1.3650140574893581,
+          "liveHeapKb": 3618
+        }
+      },
+      "uptimeBefore": "12:59:38 up  1:22,  0 user,  load average: 5.34, 4.91, 4.61",
+      "uptimeAfter": "13:00:53 up  1:23,  0 user,  load average: 5.40, 5.05, 4.68"
+    },
+    {
+      "index": 7,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1079715,
+          "cpuUsPerRequest": 8.67821601070653,
+          "serverCpuPercent": 93.7
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1173606,
+          "cpuUsPerRequest": 8.026543831575504,
+          "serverCpuPercent": 94.2
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1006936,
+          "cpuUsPerRequest": 9.44449299657575,
+          "serverCpuPercent": 95.1
+        },
+        {
+          "config": "ballast",
+          "requests": 1086099,
+          "cpuUsPerRequest": 8.737693341030607,
+          "serverCpuPercent": 94.9
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 559093,
+          "fullCollections": 338,
+          "edenCollections": 340,
+          "collectionUsPerRequest": 0.9007688202141687,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 505690,
+          "fullCollections": 69,
+          "edenCollections": 70,
+          "collectionUsPerRequest": 1.4155127943997297,
+          "liveHeapKb": 3525
+        }
+      },
+      "uptimeBefore": "13:00:53 up  1:23,  0 user,  load average: 5.40, 5.05, 4.68",
+      "uptimeAfter": "13:02:09 up  1:25,  0 user,  load average: 5.39, 5.17, 4.76"
+    },
+    {
+      "index": 8,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1055970,
+          "cpuUsPerRequest": 9.072227430703524,
+          "serverCpuPercent": 95.8
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1058472,
+          "cpuUsPerRequest": 9.116915704902917,
+          "serverCpuPercent": 96.5
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1061541,
+          "cpuUsPerRequest": 9.015195833227356,
+          "serverCpuPercent": 95.7
+        },
+        {
+          "config": "ballast",
+          "requests": 983501,
+          "cpuUsPerRequest": 9.791550796592988,
+          "serverCpuPercent": 96.3
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 508298,
+          "fullCollections": 307,
+          "edenCollections": 310,
+          "collectionUsPerRequest": 0.9824895828824808,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 523323,
+          "fullCollections": 71,
+          "edenCollections": 74,
+          "collectionUsPerRequest": 1.2929058000508291,
+          "liveHeapKb": 3586
+        }
+      },
+      "uptimeBefore": "13:02:09 up  1:25,  0 user,  load average: 5.39, 5.17, 4.76",
+      "uptimeAfter": "13:03:24 up  1:26,  0 user,  load average: 4.63, 4.98, 4.72"
+    },
+    {
+      "index": 9,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1070559,
+          "cpuUsPerRequest": 9.079368815730847,
+          "serverCpuPercent": 97.2
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1006562,
+          "cpuUsPerRequest": 9.577154710787811,
+          "serverCpuPercent": 96.4
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1075051,
+          "cpuUsPerRequest": 8.93911079567388,
+          "serverCpuPercent": 96.1
+        },
+        {
+          "config": "ballast",
+          "requests": 985501,
+          "cpuUsPerRequest": 9.751385335986468,
+          "serverCpuPercent": 96.1
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 539813,
+          "fullCollections": 326,
+          "edenCollections": 329,
+          "collectionUsPerRequest": 0.8423776696744999,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 515912,
+          "fullCollections": 70,
+          "edenCollections": 71,
+          "collectionUsPerRequest": 1.3523177983842214,
+          "liveHeapKb": 3566
+        }
+      },
+      "uptimeBefore": "13:03:24 up  1:26,  0 user,  load average: 4.63, 4.98, 4.72",
+      "uptimeAfter": "13:04:40 up  1:27,  0 user,  load average: 5.17, 5.11, 4.79"
+    },
+    {
+      "index": 10,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1141863,
+          "cpuUsPerRequest": 8.197130478875312,
+          "serverCpuPercent": 93.6
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1022530,
+          "cpuUsPerRequest": 9.486274241342553,
+          "serverCpuPercent": 97
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 986655,
+          "cpuUsPerRequest": 9.851467838302142,
+          "serverCpuPercent": 97.2
+        },
+        {
+          "config": "ballast",
+          "requests": 963829,
+          "cpuUsPerRequest": 9.85652019185976,
+          "serverCpuPercent": 95
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 548548,
+          "fullCollections": 332,
+          "edenCollections": 332,
+          "collectionUsPerRequest": 0.8059068194579141,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 499844,
+          "fullCollections": 68,
+          "edenCollections": 68,
+          "collectionUsPerRequest": 1.3934799457430715,
+          "liveHeapKb": 3567
+        }
+      },
+      "uptimeBefore": "13:04:40 up  1:27,  0 user,  load average: 5.17, 5.11, 4.79",
+      "uptimeAfter": "13:05:55 up  1:28,  0 user,  load average: 5.46, 5.17, 4.84"
+    },
+    {
+      "index": 11,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1082557,
+          "cpuUsPerRequest": 8.858655941442345,
+          "serverCpuPercent": 95.9
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1065382,
+          "cpuUsPerRequest": 9.067170273197783,
+          "serverCpuPercent": 96.6
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1007784,
+          "cpuUsPerRequest": 9.555619061227405,
+          "serverCpuPercent": 96.3
+        },
+        {
+          "config": "ballast",
+          "requests": 1043414,
+          "cpuUsPerRequest": 9.095143442583673,
+          "serverCpuPercent": 94.9
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 553750,
+          "fullCollections": 335,
+          "edenCollections": 335,
+          "collectionUsPerRequest": 0.8531518681715564,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 503746,
+          "fullCollections": 68,
+          "edenCollections": 71,
+          "collectionUsPerRequest": 1.364476285667777,
+          "liveHeapKb": 3576
+        }
+      },
+      "uptimeBefore": "13:05:55 up  1:28,  0 user,  load average: 5.46, 5.17, 4.84",
+      "uptimeAfter": "13:07:11 up  1:30,  0 user,  load average: 5.16, 5.19, 4.88"
+    },
+    {
+      "index": 12,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1210151,
+          "cpuUsPerRequest": 7.825469714110057,
+          "serverCpuPercent": 94.7
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1128109,
+          "cpuUsPerRequest": 8.545273550694127,
+          "serverCpuPercent": 96.4
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1033336,
+          "cpuUsPerRequest": 9.2806212113001,
+          "serverCpuPercent": 95.9
+        },
+        {
+          "config": "ballast",
+          "requests": 957167,
+          "cpuUsPerRequest": 10.144520235235857,
+          "serverCpuPercent": 97.1
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 541943,
+          "fullCollections": 327,
+          "edenCollections": 330,
+          "collectionUsPerRequest": 0.787831205495781,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 497276,
+          "fullCollections": 67,
+          "edenCollections": 70,
+          "collectionUsPerRequest": 1.413468464192924,
+          "liveHeapKb": 3609
+        }
+      },
+      "uptimeBefore": "13:07:11 up  1:30,  0 user,  load average: 5.16, 5.19, 4.88",
+      "uptimeAfter": "13:08:26 up  1:31,  0 user,  load average: 4.89, 5.11, 4.87"
+    },
+    {
+      "index": 13,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1077385,
+          "cpuUsPerRequest": 8.95687242721961,
+          "serverCpuPercent": 96.5
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1157324,
+          "cpuUsPerRequest": 8.23451341197452,
+          "serverCpuPercent": 95.3
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 963029,
+          "cpuUsPerRequest": 10.072386189823982,
+          "serverCpuPercent": 97
+        },
+        {
+          "config": "ballast",
+          "requests": 956080,
+          "cpuUsPerRequest": 10.072378880428417,
+          "serverCpuPercent": 96.3
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 566054,
+          "fullCollections": 342,
+          "edenCollections": 343,
+          "collectionUsPerRequest": 0.7955246089595683,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 566761,
+          "fullCollections": 77,
+          "edenCollections": 79,
+          "collectionUsPerRequest": 1.2968309234403936,
+          "liveHeapKb": 3545
+        }
+      },
+      "uptimeBefore": "13:08:26 up  1:31,  0 user,  load average: 4.89, 5.11, 4.87",
+      "uptimeAfter": "13:09:41 up  1:32,  0 user,  load average: 5.07, 5.13, 4.90"
+    },
+    {
+      "index": 14,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1072678,
+          "cpuUsPerRequest": 9.024143312345364,
+          "serverCpuPercent": 96.8
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1189005,
+          "cpuUsPerRequest": 8.107619396049639,
+          "serverCpuPercent": 96.4
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1122960,
+          "cpuUsPerRequest": 8.539930184512361,
+          "serverCpuPercent": 95.9
+        },
+        {
+          "config": "ballast",
+          "requests": 1014977,
+          "cpuUsPerRequest": 9.694800965933219,
+          "serverCpuPercent": 98.4
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 561461,
+          "fullCollections": 340,
+          "edenCollections": 342,
+          "collectionUsPerRequest": 0.8479472269667852,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 418118,
+          "fullCollections": 57,
+          "edenCollections": 58,
+          "collectionUsPerRequest": 1.5803580520331584,
+          "liveHeapKb": 3564
+        }
+      },
+      "uptimeBefore": "13:09:41 up  1:32,  0 user,  load average: 5.07, 5.13, 4.90",
+      "uptimeAfter": "13:10:57 up  1:33,  0 user,  load average: 5.61, 5.28, 4.97"
+    },
+    {
+      "index": 15,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1206084,
+          "cpuUsPerRequest": 8.025974973550765,
+          "serverCpuPercent": 96.8
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1034228,
+          "cpuUsPerRequest": 9.349969252427899,
+          "serverCpuPercent": 96.7
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1065051,
+          "cpuUsPerRequest": 9.01365286732748,
+          "serverCpuPercent": 96
+        },
+        {
+          "config": "ballast",
+          "requests": 1118911,
+          "cpuUsPerRequest": 8.651268957048416,
+          "serverCpuPercent": 96.8
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 517318,
+          "fullCollections": 313,
+          "edenCollections": 315,
+          "collectionUsPerRequest": 0.8690246598803828,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 518760,
+          "fullCollections": 69,
+          "edenCollections": 72,
+          "collectionUsPerRequest": 1.3551877342123506,
+          "liveHeapKb": 3566
+        }
+      },
+      "uptimeBefore": "13:10:57 up  1:33,  0 user,  load average: 5.61, 5.28, 4.97",
+      "uptimeAfter": "13:12:12 up  1:35,  0 user,  load average: 5.51, 5.29, 5.01"
+    },
+    {
+      "index": 16,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1130751,
+          "cpuUsPerRequest": 8.454558076888723,
+          "serverCpuPercent": 95.6
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1069725,
+          "cpuUsPerRequest": 8.964920890883171,
+          "serverCpuPercent": 95.9
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1034521,
+          "cpuUsPerRequest": 9.414985292710346,
+          "serverCpuPercent": 97.4
+        },
+        {
+          "config": "ballast",
+          "requests": 1063025,
+          "cpuUsPerRequest": 9.171938571529362,
+          "serverCpuPercent": 97.5
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 382680,
+          "fullCollections": 227,
+          "edenCollections": 226,
+          "collectionUsPerRequest": 1.4122202100972108,
+          "liveHeapKb": 808
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 509221,
+          "fullCollections": 69,
+          "edenCollections": 71,
+          "collectionUsPerRequest": 1.3390844643092101,
+          "liveHeapKb": 3561
+        }
+      },
+      "uptimeBefore": "13:12:12 up  1:35,  0 user,  load average: 5.51, 5.29, 5.01",
+      "uptimeAfter": "13:13:28 up  1:36,  0 user,  load average: 4.96, 5.13, 4.97"
+    },
+    {
+      "index": 17,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1064717,
+          "cpuUsPerRequest": 9.007088268525814,
+          "serverCpuPercent": 95.9
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1151519,
+          "cpuUsPerRequest": 8.362866787261,
+          "serverCpuPercent": 96.3
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1102947,
+          "cpuUsPerRequest": 8.459155335659828,
+          "serverCpuPercent": 93.3
+        },
+        {
+          "config": "ballast",
+          "requests": 1011208,
+          "cpuUsPerRequest": 9.493595778514411,
+          "serverCpuPercent": 96
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 560711,
+          "fullCollections": 338,
+          "edenCollections": 342,
+          "collectionUsPerRequest": 0.7777559812452391,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 454242,
+          "fullCollections": 62,
+          "edenCollections": 63,
+          "collectionUsPerRequest": 1.5595594727039759,
+          "liveHeapKb": 3547
+        }
+      },
+      "uptimeBefore": "13:13:28 up  1:36,  0 user,  load average: 4.96, 5.13, 4.97",
+      "uptimeAfter": "13:14:43 up  1:37,  0 user,  load average: 4.60, 5.01, 4.94"
+    },
+    {
+      "index": 18,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1181511,
+          "cpuUsPerRequest": 8.023623986573126,
+          "serverCpuPercent": 94.8
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1134690,
+          "cpuUsPerRequest": 8.689598039993301,
+          "serverCpuPercent": 98.6
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1097019,
+          "cpuUsPerRequest": 8.933300152504195,
+          "serverCpuPercent": 98
+        },
+        {
+          "config": "ballast",
+          "requests": 1181842,
+          "cpuUsPerRequest": 8.105990479268803,
+          "serverCpuPercent": 95.8
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 566493,
+          "fullCollections": 343,
+          "edenCollections": 345,
+          "collectionUsPerRequest": 0.7392344830386283,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 645417,
+          "fullCollections": 88,
+          "edenCollections": 89,
+          "collectionUsPerRequest": 1.0287249778050458,
+          "liveHeapKb": 3565
+        }
+      },
+      "uptimeBefore": "13:14:43 up  1:37,  0 user,  load average: 4.60, 5.01, 4.94",
+      "uptimeAfter": "13:15:58 up  1:38,  0 user,  load average: 4.79, 5.02, 4.96"
+    },
+    {
+      "index": 19,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1171437,
+          "cpuUsPerRequest": 8.288964750131676,
+          "serverCpuPercent": 97.1
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1081659,
+          "cpuUsPerRequest": 8.856765394639162,
+          "serverCpuPercent": 95.8
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 959222,
+          "cpuUsPerRequest": 10.03938608580704,
+          "serverCpuPercent": 96.3
+        },
+        {
+          "config": "ballast",
+          "requests": 1158776,
+          "cpuUsPerRequest": 8.25008457199666,
+          "serverCpuPercent": 95.6
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 556761,
+          "fullCollections": 337,
+          "edenCollections": 338,
+          "collectionUsPerRequest": 0.7835892007522068,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 522586,
+          "fullCollections": 71,
+          "edenCollections": 74,
+          "collectionUsPerRequest": 1.2974852885458052,
+          "liveHeapKb": 3559
+        }
+      },
+      "uptimeBefore": "13:15:58 up  1:38,  0 user,  load average: 4.79, 5.02, 4.96",
+      "uptimeAfter": "13:17:14 up  1:40,  0 user,  load average: 5.09, 5.08, 4.98"
+    },
+    {
+      "index": 20,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1233377,
+          "cpuUsPerRequest": 7.726753458188372,
+          "serverCpuPercent": 95.3
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1142726,
+          "cpuUsPerRequest": 8.38346200226476,
+          "serverCpuPercent": 95.8
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1128370,
+          "cpuUsPerRequest": 8.32173843686025,
+          "serverCpuPercent": 93.9
+        },
+        {
+          "config": "ballast",
+          "requests": 1090662,
+          "cpuUsPerRequest": 8.875343598658429,
+          "serverCpuPercent": 96.8
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 555684,
+          "fullCollections": 335,
+          "edenCollections": 336,
+          "collectionUsPerRequest": 0.9013453761490348,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 592275,
+          "fullCollections": 80,
+          "edenCollections": 84,
+          "collectionUsPerRequest": 1.1300387286311266,
+          "liveHeapKb": 3558
+        }
+      },
+      "uptimeBefore": "13:17:14 up  1:40,  0 user,  load average: 5.09, 5.08, 4.98",
+      "uptimeAfter": "13:18:29 up  1:41,  0 user,  load average: 5.47, 5.19, 5.03"
+    },
+    {
+      "index": 21,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1342779,
+          "cpuUsPerRequest": 7.000407364130657,
+          "serverCpuPercent": 94
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1108465,
+          "cpuUsPerRequest": 8.786926064422422,
+          "serverCpuPercent": 97.4
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1045136,
+          "cpuUsPerRequest": 9.30022504248251,
+          "serverCpuPercent": 97.2
+        },
+        {
+          "config": "ballast",
+          "requests": 1164806,
+          "cpuUsPerRequest": 8.009917531331398,
+          "serverCpuPercent": 93.3
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 452378,
+          "fullCollections": 272,
+          "edenCollections": 274,
+          "collectionUsPerRequest": 1.0047667503724778,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 533460,
+          "fullCollections": 72,
+          "edenCollections": 74,
+          "collectionUsPerRequest": 1.2719902485659669,
+          "liveHeapKb": 3536
+        }
+      },
+      "uptimeBefore": "13:18:29 up  1:41,  0 user,  load average: 5.47, 5.19, 5.03",
+      "uptimeAfter": "13:19:44 up  1:42,  0 user,  load average: 5.32, 5.17, 5.03"
+    },
+    {
+      "index": 22,
+      "order": ["plain", "ballast"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1062492,
+          "cpuUsPerRequest": 9.148304175466732,
+          "serverCpuPercent": 97.2
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1124817,
+          "cpuUsPerRequest": 8.339134276953496,
+          "serverCpuPercent": 93.8
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1191199,
+          "cpuUsPerRequest": 8.109476250399807,
+          "serverCpuPercent": 96.6
+        },
+        {
+          "config": "ballast",
+          "requests": 1159011,
+          "cpuUsPerRequest": 8.343320296356117,
+          "serverCpuPercent": 96.7
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 560138,
+          "fullCollections": 338,
+          "edenCollections": 341,
+          "collectionUsPerRequest": 0.8166538567281643,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 567860,
+          "fullCollections": 77,
+          "edenCollections": 79,
+          "collectionUsPerRequest": 1.1765302063888994,
+          "liveHeapKb": 3545
+        }
+      },
+      "uptimeBefore": "13:19:44 up  1:42,  0 user,  load average: 5.32, 5.17, 5.03",
+      "uptimeAfter": "13:21:00 up  1:44,  0 user,  load average: 5.19, 5.22, 5.07"
+    },
+    {
+      "index": 23,
+      "order": ["ballast", "plain"],
+      "ab": {
+        "plain": {
+          "config": "plain",
+          "requests": 1210333,
+          "cpuUsPerRequest": 8.055634275856313,
+          "serverCpuPercent": 97.5
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 1161150,
+          "cpuUsPerRequest": 8.267665676269216,
+          "serverCpuPercent": 96
+        }
+      },
+      "aa": [
+        {
+          "config": "ballast",
+          "requests": 1182601,
+          "cpuUsPerRequest": 8.143067695697873,
+          "serverCpuPercent": 96.3
+        },
+        {
+          "config": "ballast",
+          "requests": 1276893,
+          "cpuUsPerRequest": 7.682711080724853,
+          "serverCpuPercent": 98.1
+        }
+      ],
+      "gc": {
+        "plain": {
+          "config": "plain",
+          "requests": 627896,
+          "fullCollections": 380,
+          "edenCollections": 380,
+          "collectionUsPerRequest": 0.6728305802234742,
+          "liveHeapKb": 804
+        },
+        "ballast": {
+          "config": "ballast",
+          "requests": 659760,
+          "fullCollections": 89,
+          "edenCollections": 93,
+          "collectionUsPerRequest": 0.9615175866981931,
+          "liveHeapKb": 3569
+        }
+      },
+      "uptimeBefore": "13:21:00 up  1:44,  0 user,  load average: 5.19, 5.22, 5.07",
+      "uptimeAfter": "13:22:15 up  1:45,  0 user,  load average: 5.12, 5.18, 5.06"
+    }
+  ],
+  "cpuUsPerRequest": {
+    "plain": 8.782600654406082,
+    "ballast": 9.016045582040476,
+    "abDiffs": [
+      1.5681589375081124, 0.5641508463722573, 0.5622076620847132, -0.6630841414820772, -0.05185763701441459,
+      1.8436456322615937, 0.5776575253340646, -0.651672179131026, 0.04468827419939281, 0.497785895056964,
+      1.2891437624672406, 0.20851433175543832, 0.7198038365840693, -0.7223590152450896, -0.9165239162957253,
+      1.3239942788771337, 0.5103628139944476, -0.6442214812648146, 0.6659740534201752, 0.5678006445074857,
+      0.6567085440763885, 1.786518700291765, -0.8091698985132361, 0.21203140041290247
+    ],
+    "aaDiffs": [
+      -1.3206751134944668, -0.43636027513950637, 1.6264450899560767, -0.7300402027023143, 0.5198229874228275,
+      3.1442779935344447, 0.8101278482782615, -0.7067996555451437, 0.7763549633656321, 0.812274540312588,
+      0.005052353557617906, -0.46047561864373243, 0.8638990239357582, -0.000007309395565258114, 1.1548707814208576,
+      -0.362383910279064, -0.2430467211809848, 1.0344404428545833, -0.8273096732353924, -1.789301513810381,
+      0.5536051617981794, -1.290307511151111, 0.23384404595631025, -0.46035661497302005
+    ],
+    "abMedianDiff": 0.5362852380395804,
+    "abInterval": [0.04468827419939281, 0.6567085440763885],
+    "aaBand": 0.5536051617981794,
+    "outsideBand": false
+  },
+  "fullCollectionsPerSecond": {
+    "plain": 65.9,
+    "ballast": 13.8,
+    "abDiffs": [
+      -37.8, -50.2, -50, -48.8, -53.599999999999994, -39, -41.6, -53.8, -47.2, -51.2, -52.800000000000004, -53.4,
+      -52.00000000000001, -53.00000000000001, -56.6, -48.8, -31.599999999999998, -55.199999999999996,
+      -50.99999999999999, -53.2, -51, -40, -52.199999999999996, -58.2
+    ],
+    "abMedianDiff": -51.1,
+    "abRange": [-58.2, -31.599999999999998]
+  },
+  "collectionUsPerRequest": {
+    "plain": 0.8755049113160571,
+    "ballast": 1.3598320099400638,
+    "abDiffs": [
+      0.21055225854317605, 0.6059123978007093, 0.7028837152897219, 0.425993591947352, 0.5145964076155843,
+      0.37379348237536236, 0.19121760919741027, 0.514743974185561, 0.31041621716834833, 0.5099401287097215,
+      0.5875731262851575, 0.5113244174962206, 0.625637258697143, 0.5013063144808253, 0.7324108250663732,
+      0.4861630743319678, -0.07313574578800064, 0.7818034914587367, 0.2894904947664175, 0.5138960877935984,
+      0.22869335248209188, 0.2672234981934891, 0.3598763496607351, 0.2886870064747189
+    ],
+    "abMedianDiff": 0.49373469440639656,
+    "abRange": [-0.07313574578800064, 0.7818034914587367]
+  },
+  "liveHeapKb": {
+    "plain": 804,
+    "ballast": 3562.5,
+    "abDiffs": [
+      2725, 2719, 2762, 2763, 2752, 2714, 2814, 2721, 2782, 2762, 2763, 2772, 2805, 2741, 2760, 2762, 2753, 2743, 2761,
+      2755, 2754, 2732, 2741, 2765
+    ],
+    "abMedianDiff": 2757.5,
+    "abRange": [2714, 2814]
+  },
+  "verdict": "live-heap-cost-within-noise"
+}

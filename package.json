@@ -40,6 +40,7 @@
     "go/samples/service-to-service/consumer-ts",
     "sites/putnami.dev",
     "typescript/bench/dx",
+    "typescript/bench/live-heap",
     "typescript/bench/request-cpu",
     "typescript/create",
     "typescript/doc-examples",
