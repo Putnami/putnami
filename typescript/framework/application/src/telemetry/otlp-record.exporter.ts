@@ -13,8 +13,10 @@
  * (the registered telemetry token source, which presents the workload token
  * to the platform collector), the same Retry-After for logs. `emit` never
  * touches the network; records are pushed on a background ticker, once a batch
- * waits, and on close. Delivery is at most once: a refused push is not
- * retried, and the queue drops the oldest records past its bound.
+ * waits, and on close, at most 512 a request. Delivery is at most once: a
+ * batch the collector answers with a 429 that carries a Retry-After goes back
+ * to the queue, any other refused batch is not retried, the queue drops the
+ * oldest records past its bound, and `close()` drops what its deadline leaves.
  *
  *   const records = new OtlpRecordExporter({ endpoint, scopeName: 'putnami.analytics', scopeVersion: '1' });
  *   records.emit({ timeUnixNano, eventName: 'putnami.analytics.event', attributes: { 'analytics.name': 'page_view' } });
@@ -103,6 +105,8 @@ export class OtlpRecordExporter {
   private readonly maxQueue: number;
   private readonly identity: ServiceIdentity;
   private readonly access: CollectorAccess;
+  /** Set by `close()`: no batch starts past it, whichever push runs it. */
+  private closeDeadline: number | undefined;
 
   /**
    * An exporter to the collector the environment names
@@ -164,7 +168,8 @@ export class OtlpRecordExporter {
 
   /**
    * Stops the ticker, then pushes what is buffered, one batch after the other,
-   * until `deadlineMs` has passed. Later records are ignored. The records left
+   * until `deadlineMs` has passed, including a push already scheduled or
+   * running. Later records are ignored. The records left
    * behind, because the deadline passed or the collector's Retry-After for
    * logs holds, are dropped, reported to `onDrop`, and named in a warning. A
    * batch already in flight at the deadline still finishes, within the
@@ -175,12 +180,12 @@ export class OtlpRecordExporter {
       clearInterval(this.timer);
       this.timer = undefined;
     }
-    const deadline = Date.now() + Math.max(0, deadlineMs);
-    await this.serially(() => this.finalPush(deadline));
+    this.closeDeadline = Date.now() + Math.max(0, deadlineMs);
+    await this.serially(() => this.finalPush());
   }
 
-  private async finalPush(deadline: number): Promise<void> {
-    await this.push(deadline);
+  private async finalPush(): Promise<void> {
+    await this.push();
     if (this.buf.length === 0) return;
     const records = this.buf.length;
     this.buf = [];
@@ -216,26 +221,45 @@ export class OtlpRecordExporter {
    * records, so a backlog never makes one body a collector refuses for its
    * size. While the collector's Retry-After holds, what is left stays queued,
    * and a batch the collector answered with a 429 goes back to the head of the
-   * queue, within its bound. A batch the collector refuses otherwise or never
-   * answers, or one without a credential, is dropped and reported to
-   * `onDrop`. With a `deadline`, no batch starts after it.
+   * queue, within its bound, when that 429 carries a Retry-After. A batch the
+   * collector refuses otherwise or never answers, or one without a credential,
+   * is dropped and reported to `onDrop`. Once `close()` set its deadline, no
+   * batch starts after it, and the credential is awaited no longer than it.
    */
-  private async push(deadline?: number): Promise<void> {
+  private async push(): Promise<void> {
     this.reportDropped();
     while (this.buf.length > 0) {
       if (getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) return;
-      if (deadline !== undefined && Date.now() >= deadline) return;
+      if (this.pastCloseDeadline()) return;
       const batch = this.buf.slice(0, RECORD_BATCH_SIZE);
       this.buf = this.buf.slice(batch.length);
       // biome-ignore lint/performance/noAwaitInLoops: batches go one after the other, as every push of this exporter does.
       const sent = await this.send(batch);
-      if (sent === 'delayed') {
+      if (sent === 'delayed' || sent === 'deadline') {
         this.requeue(batch);
         return;
       }
       if (sent === 'dropped') {
         this.options.onDrop?.(batch.length);
       }
+    }
+  }
+
+  private pastCloseDeadline(): boolean {
+    return this.closeDeadline !== undefined && Date.now() >= this.closeDeadline;
+  }
+
+  /** `work`'s answer, or undefined when `close()`'s deadline passes first. */
+  private async untilCloseDeadline<T>(work: Promise<T>): Promise<T | undefined> {
+    if (this.closeDeadline === undefined) return work;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), Math.max(0, (this.closeDeadline ?? 0) - Date.now()));
+    });
+    try {
+      return await Promise.race([work, deadline]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -251,8 +275,9 @@ export class OtlpRecordExporter {
   }
 
   /** Sends one batch; `delayed` when the collector's Retry-After held it back or a 429 started one. */
-  private async send(batch: OtlpEventRecord[]): Promise<'sent' | 'dropped' | 'delayed'> {
-    const credential = await this.access.credential();
+  private async send(batch: OtlpEventRecord[]): Promise<'sent' | 'dropped' | 'delayed' | 'deadline'> {
+    const credential = await this.untilCloseDeadline(this.access.credential());
+    if (credential === undefined) return 'deadline';
     if (!credential.ok) return 'dropped';
     const body = marshalCanonical(
       logsRequest([

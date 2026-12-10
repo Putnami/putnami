@@ -140,7 +140,7 @@ and who can see it*, with:
 > carry no network address, browser identification string, account
 > identifier, or e-mail address. Putnami Cloud keeps no request log of a page
 > view this site served successfully, except one case: if your browser aborts
-> a request, or it times out, at Putnami Cloud's access router, an error entry
+> a request, or the request times out, at Putnami Cloud's access router, an error entry
 > can remain for 30 days with your network address and a technical reference
 > to the page view.
 

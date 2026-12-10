@@ -367,7 +367,7 @@ forwarded record of `go.putnami.dev/protocol/analytics`, whose README lists its
   address exists, in identified mode too: the cookie id never leaves.
 - **The trace** of the request is kept on a server page view only, and only
   when the request's trace was sampled, so the console joins a page to the
-  latency and errors of its route, and never to a trace that was not stored.
+  latency and errors of its route through a sampled trace only.
 - **Never forwarded:** a network address, a raw user agent, a query string
   other than the five `utm_*` values, a referrer path, a page title, a form
   field, the cookie visitor id, `user_id`, and the action's properties.
@@ -387,13 +387,12 @@ records a request. Each record handed to the queue counts in
 `analytics.platform.forwarded`. A record that never reaches the collector
 counts in `analytics.platform.dropped`: past the bound the oldest records are
 dropped; a push the collector refuses or never answers, or one sent without a
-credential, is not retried; a batch the collector answers with a 429 goes back
-to the queue; and at `stop()`, which gives the push 2 s, no batch starts past
-that deadline, and the records still queued then, or while the collector asks
-to wait, are dropped. A batch already in flight at the deadline may still
-leave after `stop()` returns, or be lost uncounted.
-The records are
-pushed with the workload's own telemetry credential, to the collector it
+credential, is not retried; a batch the collector answers with a 429 that
+carries a Retry-After goes back to the queue; and at `stop()`, which gives the
+push 2 s, no batch starts past that deadline, whichever push runs it, and the
+records still queued then, or while the collector asks to wait, are dropped.
+At most one request is in flight past the deadline: it may still leave after
+`stop()` returns, or be lost uncounted. The records are pushed with the workload's own telemetry credential, to the collector it
 already exports to: no new endpoint, credential or egress.
 
 ## What a read side must do

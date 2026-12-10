@@ -28,12 +28,11 @@ A measurement that needs a dimension no closed list can hold.
 
 ## Reopened: the forwarded record
 
-A telemetry pipeline whose retention, sampling and egress fit audience data
-now exists. On Putnami Cloud, a workload without a
-database forwards each accepted event to the platform as an OTLP log record,
-through the exporter it already has: the per-workspace collector stamps the
-workspace, verifies the workload, bounds the load and keeps a daily quota, and
-the store keeps the records 90 days in the workspace's own runtime project.
+On Putnami Cloud, a workload without a database forwards each accepted event
+to the platform as an OTLP log record, through the exporter it already has:
+the per-workspace collector stamps the workspace, verifies the workload,
+bounds the load and keeps a daily quota, and the store keeps the records 90
+days in the workspace's own runtime project.
 That pipeline's retention, sampling and egress fit audience data, so the
 platform hop is OTLP.
 

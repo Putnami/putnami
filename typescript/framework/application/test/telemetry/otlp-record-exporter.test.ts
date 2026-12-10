@@ -343,4 +343,33 @@ describe('OtlpRecordExporter', () => {
       expect(stderr.mock.calls.map((call) => String(call[0])).join('\n')).toContain('the shutdown deadline passed');
     },
   );
+
+  specTest(
+    'bounds a push already scheduled when close is called, with at most one request past the deadline',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      let sent = 0;
+      globalThis.fetch = mock(
+        () =>
+          new Promise<Response>((resolve) => {
+            sent += 1;
+            setTimeout(() => resolve(new Response(null, { status: 200 })), 50);
+          }),
+      ) as unknown as typeof fetch;
+      const drops: number[] = [];
+      const exporter = new OtlpRecordExporter({
+        endpoint: ENDPOINT,
+        scopeName: 'putnami.analytics',
+        onDrop: (n) => drops.push(n),
+      });
+      for (let i = 0; i < RECORD_BATCH_SIZE * 2; i += 1) {
+        exporter.emit(record());
+      }
+      await exporter.close(10);
+
+      expect(sent).toBeLessThanOrEqual(1);
+      expect(drops.reduce((sum, n) => sum + n, 0)).toBe(RECORD_BATCH_SIZE * 2 - RECORD_BATCH_SIZE * sent);
+      expect(exporter.pending).toBe(0);
+    },
+  );
 });
