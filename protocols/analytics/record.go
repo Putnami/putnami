@@ -7,7 +7,8 @@ import "regexp"
 // A workload that composes no database, on Putnami Cloud, forwards each event
 // it accepted to the platform as one OTLP log record: this file is that
 // record's contract. The workload's collector routes the records by their
-// instrumentation scope, validates each against ValidateRecord, keeps what
+// instrumentation scope, checks it with ValidateRecordScope, validates each
+// record against ValidateRecord, keeps what
 // NormalizeRecord keeps, and stores nothing else. The TypeScript sink of
 // `@putnami/analytics` builds the records and is held to the same corpus,
 // `fixtures/record/`.
@@ -48,7 +49,8 @@ const (
 	FormSubmitAction = "__form_submit__"
 	// RouteUnmatched is the route of a server view no route pattern matched.
 	RouteUnmatched = "__unmatched__"
-	// RouteUnknown is the route of a client view outside the known routes.
+	// RouteUnknown is the route of a client view outside the known routes, and
+	// the route the sink forwards for a server route outside the record's grammar.
 	RouteUnknown = "__unknown__"
 	// RouteNone is the route of an event that has no page.
 	RouteNone = "__none__"

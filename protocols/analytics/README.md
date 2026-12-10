@@ -48,10 +48,10 @@ One expectation resolves an ambiguity in the classification rules: **tablet wins
 
 On Putnami Cloud, a workload that composes no database forwards each accepted event to the platform as one OTLP log record ([`record.go`](record.go), [`specs/forwarded-record.json`](specs/forwarded-record.json)):
 
-- **Scope `putnami.analytics`**, version `1`, event name `putnami.analytics.event`, an empty body, the event time as the record's `time_unix_nano`.
+- **Scope `putnami.analytics`**, version `1`, event name `putnami.analytics.event`, no body, the event time as the record's `time_unix_nano`.
 - **29 attributes** under `analytics.`, strings or integers, listed in [`fixtures/record/attributes.json`](fixtures/record/attributes.json), which `RecordAttributes` and the TypeScript sink's copy are tested equal to. `analytics.day` is the UTC day of the record time and keys the daily visitor hash, `analytics.visitor`.
 - **`ValidateRecord`** applies the wire's grammars and bounds and yields codes of the same closed set; **`NormalizeRecord`** keeps only the defined attributes, and the trace and span ids only on a server page view.
-- **Versioning.** The workload and the collector deploy apart, so the collector ships first: it imports a release before any sink sends what that release adds. A new attribute, enum member or bound is a change of this module both sides take in that order; `ValidateRecordScope` refuses another scope version with `analytics.invalid_version`, so a collector never applies these rules to a record they do not describe.
+- **Versioning.** The workload and the collector deploy apart, so the collector ships first: it imports a release before any sink sends what that release adds. A new attribute, enum member or bound is a change of this module both sides take in that order; `ValidateRecordScope` refuses another scope version with `analytics.invalid_version`, so a collector never applies these rules to a record they do not describe. An attribute the record does not define is stripped, never refused; a value outside a closed vocabulary stays refused, with no lenient fold, so a new member reaches workloads only after a collector release that accepts it, and the collector's analytics floor is raised to that release.
 - **The corpus**: valid records, one invalid record per code a record yields, normalize pairs, and mapping pairs of `analytics_event` columns and the record the TypeScript sink must build for them.
 
 ## Producers and consumers
@@ -66,7 +66,7 @@ On Putnami Cloud, a workload that composes no database forwards each accepted ev
 
 ## Versioning
 
-Additive only. A new event name, a new enum member, or a new optional field is a **minor** change: it lands with new fixtures in the corpus, and both runtimes pick it up together. A new **required** field, a removed field, a narrowed bound, or a removed enum member is a breaking change and requires `protocolVersion: 2` — deployed browser trackers keep sending `1` long after a server ships, so the version is the only thing that lets a server tell an old tracker from a hostile one.
+Additive only. A new event name, a new enum member, or a new optional field is a **minor** change: it lands with new fixtures in the corpus, and both runtimes pick it up together; for the forwarded record, the collector takes it first (below). A new **required** field, a removed field, a narrowed bound, or a removed enum member is a breaking change and requires `protocolVersion: 2` — deployed browser trackers keep sending `1` long after a server ships, so the version is the only thing that lets a server tell an old tracker from a hostile one.
 
 ## Non-goals
 

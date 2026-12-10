@@ -48,3 +48,6 @@ properties or an e-mail. The collector validates each record against
 `ValidateRecord` and keeps only what `NormalizeRecord` keeps, because the
 sender is a workload, not a party it trusts.
 
+The workload and the collector deploy apart, so the collector takes a change
+of the record first: a new attribute or member reaches workloads only once a
+collector release accepts it.
