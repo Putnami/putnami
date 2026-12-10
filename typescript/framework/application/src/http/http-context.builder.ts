@@ -201,13 +201,25 @@ type OwnSlots = {
   _scope?: DetachedScope;
 };
 
-/** {@link HttpContext._flags}: the request read `req.signal`; Bun builds it on its first read. */
+/*
+ * The fields the framework keeps on the context under symbols: a handler may
+ * write any string key on its context but `handleEvent` and the names that
+ * start with an underscore.
+ */
+const SERVED: unique symbol = Symbol('served');
+const COLD: unique symbol = Symbol('cold');
+const FLAGS: unique symbol = Symbol('flags');
+const ABORT_LISTENER: unique symbol = Symbol('abortListener');
+const RESOLVE: unique symbol = Symbol('resolve');
+const REJECT: unique symbol = Symbol('reject');
+
+/** {@link FLAGS}: the request read `req.signal`; Bun builds it on its first read. */
 const SIGNAL_READ = 1;
-/** {@link HttpContext._flags}: the request listens to its client's signal. */
+/** {@link FLAGS}: the request listens to its client's signal. */
 const FOLLOWING = 2;
-/** {@link HttpContext._flags}: the request stopped, at its timeout. */
+/** {@link FLAGS}: the request stopped, at its timeout. */
 const STOPPED = 4;
-/** {@link HttpContext._flags}: the deadline answered the request with a 408. */
+/** {@link FLAGS}: the deadline answered the request with a 408. */
 const TIMED_OUT = 8;
 
 /** Defines `key` on a context derived from the request's, as an assignment to a data field would. */
@@ -270,7 +282,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   [REQUEST_ABORT_HOOKS]: AbortHookProtocol | undefined;
 
   /** What the server run that serves the request shares with its other requests. */
-  private readonly _served: ServedBy | undefined;
+  private readonly [SERVED]: ServedBy | undefined;
   /**
    * The work the request deferred, built on its first `defer`; once the
    * response went out with nothing deferred, the runner a later `defer`
@@ -288,9 +300,9 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   /** The method of the deferred `http` log context, as the request arrived. */
   private _logMethod: string | undefined;
   /** The fields few requests use, built on the first write of one. */
-  private _cold: ColdState | undefined;
+  private [COLD]: ColdState | undefined;
   /** {@link SIGNAL_READ}, {@link FOLLOWING}, {@link STOPPED} and {@link TIMED_OUT}. */
-  private _flags: number;
+  private [FLAGS]: number;
 
   [SWEEP_PREV]: SweptClient | undefined;
   [SWEEP_NEXT]: SweptClient | undefined;
@@ -300,15 +312,15 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    * The abort listener while the request holds one alone: the common case, a
    * request whose queries run one at a time, needs no set.
    */
-  private _abortListener: (() => void) | undefined;
+  private [ABORT_LISTENER]: (() => void) | undefined;
 
   [DEADLINE_AT]: number;
   [DEADLINE_PREV]: RequestDeadline | undefined;
   [DEADLINE_NEXT]: RequestDeadline | undefined;
   [DEADLINE_QUEUED]: boolean;
   /** The resolving functions of the promise the request answers through, from {@link HttpContext.start}. */
-  private _resolve: ((response: Response) => void) | undefined;
-  private _reject: ((reason: unknown) => void) | undefined;
+  private [RESOLVE]: ((response: Response) => void) | undefined;
+  private [REJECT]: ((reason: unknown) => void) | undefined;
 
   constructor(
     req: Request,
@@ -338,7 +350,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
     const deadlines = served?.deadlines;
     this.deadlineAt = deadlines !== undefined ? Date.now() + deadlines.timeoutMs : undefined;
     this[REQUEST_ABORT_HOOKS] = this;
-    this._served = served;
+    this[SERVED] = served;
     this._deferred = undefined;
     this._body = undefined;
     this._queryParams = undefined;
@@ -346,35 +358,35 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
     this._logContext = undefined;
     this._logRoute = undefined;
     this._logMethod = undefined;
-    this._cold = undefined;
-    this._flags = 0;
+    this[COLD] = undefined;
+    this[FLAGS] = 0;
     this[SWEEP_PREV] = undefined;
     this[SWEEP_NEXT] = undefined;
     this[SWEEP_TICK] = 0;
     this[SWEPT] = false;
-    this._abortListener = undefined;
+    this[ABORT_LISTENER] = undefined;
     this[DEADLINE_AT] = 0;
     this[DEADLINE_PREV] = undefined;
     this[DEADLINE_NEXT] = undefined;
     this[DEADLINE_QUEUED] = false;
-    this._resolve = undefined;
-    this._reject = undefined;
+    this[RESOLVE] = undefined;
+    this[REJECT] = undefined;
   }
 
   /** The request's cold fields, built on first use: the request's own, for a derived context too. */
   private static coldOf(ctx: HttpContext): ColdState {
     const owner = requestOf(ctx);
-    let cold = owner._cold;
+    let cold = owner[COLD];
     if (cold === undefined) {
       cold = new ColdState();
-      owner._cold = cold;
+      owner[COLD] = cold;
     }
     return cold;
   }
 
   /** Whether this is the request's own context, not one derived from it with `Object.create`. */
   private static isRequest(ctx: HttpContext): boolean {
-    return Object.hasOwn(ctx, '_cold');
+    return Object.hasOwn(ctx, COLD);
   }
 
   /** The URL the request is routed and handled at: its caller's, or `req.url` read on first use. */
@@ -411,7 +423,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    */
   private static slotOf<K extends keyof OwnSlots>(ctx: HttpContext, key: K): OwnSlots[K] {
     const own = (ctx as OwnSlots)[key];
-    return own !== undefined ? own : (ctx._cold?.[key] as OwnSlots[K]);
+    return own !== undefined ? own : (ctx[COLD]?.[key] as OwnSlots[K]);
   }
 
   /** Sets an accessor slot: on the request's cold fields, or as a derived context's own. */
@@ -551,14 +563,14 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   /** The request's signal, built on first read: its builder's, its lifetime's, or its client's. */
   get signal(): AbortSignal {
     const owner = requestOf(this);
-    const cold = owner._cold;
+    const cold = owner[COLD];
     if (cold?._signal !== undefined) return cold._signal;
     let signal: AbortSignal;
     if (cold?._signalSource !== undefined) {
       signal = cold._signalSource();
     } else if (cold?._lifetime !== undefined) {
       signal = cold._lifetime.signal();
-    } else if (owner._served?.deadlines !== undefined) {
+    } else if (owner[SERVED]?.deadlines !== undefined) {
       signal = HttpContext.lifetimeSignal(owner);
     } else {
       signal = owner.req.signal;
@@ -584,14 +596,14 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    * a request with a deadline has one; the function is built on first read.
    */
   get __endRequest(): (() => void) | undefined {
-    const cold = this._cold;
+    const cold = this[COLD];
     if (cold?._endRequest !== undefined) return cold._endRequest;
     const owner = requestOf(this);
     let endRequest: (() => void) | undefined;
     const lifetime = cold?._lifetime;
     if (lifetime !== undefined) {
       endRequest = () => lifetime.stop();
-    } else if (owner._served?.deadlines !== undefined) {
+    } else if (owner[SERVED]?.deadlines !== undefined) {
       endRequest = () => HttpContext.stop(owner);
     }
     if (endRequest !== undefined) HttpContext.coldOf(owner)._endRequest = endRequest;
@@ -609,7 +621,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    * forward it. Header names are case-insensitive: one lookup finds either spelling.
    */
   get __authorizationHeader(): string | undefined {
-    const cold = this._cold;
+    const cold = this[COLD];
     if (cold === undefined || cold._authorization === null) {
       const authorization = this.headers.get('Authorization') ?? undefined;
       HttpContext.coldOf(this)._authorization = authorization;
@@ -625,8 +637,8 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** Aborts when the server drains: a long stream ends on it. Set by the HTTP plugin on every request it serves. */
   get __drain(): AbortSignal | undefined {
-    const cold = this._cold;
-    return cold?._drainSet === true ? cold.__drain : this._served?.drain;
+    const cold = this[COLD];
+    return cold?._drainSet === true ? cold.__drain : this[SERVED]?.drain;
   }
 
   set __drain(drain: AbortSignal | undefined) {
@@ -640,7 +652,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   }
 
   get __requestError(): unknown {
-    return this._cold?.__requestError;
+    return this[COLD]?.__requestError;
   }
 
   set __requestError(error: unknown) {
@@ -649,7 +661,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   }
 
   get __requestErrorLogged(): boolean {
-    return this._cold?.__requestErrorLogged ?? false;
+    return this[COLD]?.__requestErrorLogged ?? false;
   }
 
   set __requestErrorLogged(logged: boolean) {
@@ -658,7 +670,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   }
 
   get __callbacks(): ((r: HttpResponse) => HttpResponse)[] | undefined {
-    return this._cold?.__callbacks;
+    return this[COLD]?.__callbacks;
   }
 
   set __callbacks(callbacks: ((r: HttpResponse) => HttpResponse)[] | undefined) {
@@ -668,7 +680,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** Set by a route that answers an `HttpException` with a body of its own. */
   get __httpExceptionBody(): { exception: unknown; body: unknown; status?: number } | undefined {
-    return this._cold?.__httpExceptionBody;
+    return this[COLD]?.__httpExceptionBody;
   }
 
   set __httpExceptionBody(body: { exception: unknown; body: unknown; status?: number } | undefined) {
@@ -678,7 +690,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** See `HttpRequestContextInternal.__bodyRefusal`. */
   get __bodyRefusal(): HttpException | undefined {
-    return this._cold?.__bodyRefusal;
+    return this[COLD]?.__bodyRefusal;
   }
 
   set __bodyRefusal(refusal: HttpException | undefined) {
@@ -831,7 +843,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** Records the DI context so a request scope can be materialised on demand. */
   attachScope(containerContext: ContainerContext): void {
-    if (this._served?.containerContext === containerContext) return;
+    if (this[SERVED]?.containerContext === containerContext) return;
     HttpContext.coldOf(this)._scopeContainerContext = containerContext;
   }
 
@@ -849,7 +861,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
     let scope = HttpContext.scopeSlot(this);
     if (scope === undefined) {
       const owner = requestOf(this);
-      const containerContext = owner._cold?._scopeContainerContext ?? owner._served?.containerContext;
+      const containerContext = owner[COLD]?._scopeContainerContext ?? owner[SERVED]?.containerContext;
       if (containerContext === undefined) return undefined;
       scope = containerContext.createScopeSync();
       if (Object.hasOwn(this, '_scope')) (this as OwnSlots)._scope = scope;
@@ -860,7 +872,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** The DI scope this context holds: its own, for a late deferred run, else the request's. */
   private static scopeSlot(ctx: HttpContext): DetachedScope | undefined {
-    return Object.hasOwn(ctx, '_scope') ? (ctx as OwnSlots)._scope : ctx._cold?._scope;
+    return Object.hasOwn(ctx, '_scope') ? (ctx as OwnSlots)._scope : ctx[COLD]?._scope;
   }
 
   /** Disposes the request scope if (and only if) it was materialised. */
@@ -882,7 +894,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    * {@link clientSweep} within one interval once the statement holds a listener.
    */
   [REQUEST_ABORTED](): boolean {
-    const flags = this._flags;
+    const flags = this[FLAGS];
     return (flags & STOPPED) !== 0 || ((flags & SIGNAL_READ) !== 0 && this.req.signal.aborted);
   }
 
@@ -896,33 +908,33 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   [REQUEST_ON_ABORT](listener: () => void): void {
     // A short statement ends before its second sweep tick: no listener on the
     // client's signal, which costs Bun about 2.5 us a request.
-    if ((this._flags & FOLLOWING) === 0) clientSweep.add(this);
-    const listeners = this._cold?._abortListeners;
+    if ((this[FLAGS] & FOLLOWING) === 0) clientSweep.add(this);
+    const listeners = this[COLD]?._abortListeners;
     if (listeners !== undefined) {
       listeners.add(listener);
-    } else if (this._abortListener === undefined) {
-      this._abortListener = listener;
+    } else if (this[ABORT_LISTENER] === undefined) {
+      this[ABORT_LISTENER] = listener;
     } else {
-      HttpContext.coldOf(this)._abortListeners = new Set([this._abortListener, listener]);
-      this._abortListener = undefined;
+      HttpContext.coldOf(this)._abortListeners = new Set([this[ABORT_LISTENER], listener]);
+      this[ABORT_LISTENER] = undefined;
     }
   }
 
   [REQUEST_OFF_ABORT](listener: () => void): void {
-    const listeners = this._cold?._abortListeners;
-    if (this._abortListener === listener) {
-      this._abortListener = undefined;
+    const listeners = this[COLD]?._abortListeners;
+    if (this[ABORT_LISTENER] === listener) {
+      this[ABORT_LISTENER] = undefined;
     } else {
       listeners?.delete(listener);
     }
-    if (this[SWEPT] && this._abortListener === undefined && (listeners === undefined || listeners.size === 0)) {
+    if (this[SWEPT] && this[ABORT_LISTENER] === undefined && (listeners === undefined || listeners.size === 0)) {
       clientSweep.remove(this);
     }
   }
 
   /** Whether the client left, read for the {@link clientSweep} without a listener. */
   [CLIENT_LEFT](): boolean {
-    this._flags |= SIGNAL_READ;
+    this[FLAGS] |= SIGNAL_READ;
     return this.req.signal.aborted;
   }
 
@@ -932,9 +944,9 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    * added leaves the request to the sweep for its next statement.
    */
   [CLIENT_FOLLOW](): void {
-    this._flags |= SIGNAL_READ;
+    this[FLAGS] |= SIGNAL_READ;
     this.req.signal.addEventListener('abort', this, { once: true });
-    this._flags |= FOLLOWING;
+    this[FLAGS] |= FOLLOWING;
   }
 
   /** The sweep saw the client leave. */
@@ -945,7 +957,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   /**
    * The client left: the context is the listener on its client's signal, an
    * EventListener object. `handleEvent` is the one name the context reserves
-   * for the framework; see `Context`.
+   * for the framework; see `HttpRequestContext`.
    */
   handleEvent(): void {
     HttpContext.abortListeners(this);
@@ -954,9 +966,9 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   /** Calls every abort listener the request holds, once: the request ended. */
   private static abortListeners(ctx: HttpContext): void {
     clientSweep.remove(ctx);
-    const one = ctx._abortListener;
-    ctx._abortListener = undefined;
-    const listeners = ctx._cold?._abortListeners;
+    const one = ctx[ABORT_LISTENER];
+    ctx[ABORT_LISTENER] = undefined;
+    const listeners = ctx[COLD]?._abortListeners;
     if (one !== undefined) {
       callAbortListener(one);
     }
@@ -974,7 +986,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** Whether the deadline answered the request with a 408. */
   static timedOut(ctx: HttpContext): boolean {
-    return (ctx._flags & TIMED_OUT) !== 0;
+    return (ctx[FLAGS] & TIMED_OUT) !== 0;
   }
 
   /**
@@ -985,7 +997,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
   private static lifetimeSignal(ctx: HttpContext): AbortSignal {
     const cold = HttpContext.coldOf(ctx);
     if (cold._controller !== undefined) return cold._controller.signal;
-    ctx._flags |= SIGNAL_READ;
+    ctx[FLAGS] |= SIGNAL_READ;
     const controller = new LinkedAbortController(ctx.req.signal);
     cold._controller = controller;
     if (cold._stopReason !== undefined) {
@@ -998,8 +1010,8 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** Ends the request now: its signal aborts with a `TimeoutError`, and its abort listeners are called. */
   private static stop(ctx: HttpContext): void {
-    if ((ctx._flags & STOPPED) !== 0) return;
-    ctx._flags |= STOPPED;
+    if ((ctx[FLAGS] & STOPPED) !== 0) return;
+    ctx[FLAGS] |= STOPPED;
     const cold = HttpContext.coldOf(ctx);
     cold._stopReason = new DOMException('Request Timeout', 'TimeoutError');
     cold._controller?.abort(cold._stopReason);
@@ -1008,9 +1020,9 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
 
   /** The deadline came first: the request stops and answers 408. */
   [DEADLINE_EXPIRE](): void {
-    this._flags |= TIMED_OUT;
+    this[FLAGS] |= TIMED_OUT;
     HttpContext.stop(this);
-    this._resolve?.((this._served as ServedBy).timeoutAnswer(this as unknown as HttpRequestContextInternal));
+    this[RESOLVE]?.((this[SERVED] as ServedBy).timeoutAnswer(this as unknown as HttpRequestContextInternal));
   }
 
   /**
@@ -1020,7 +1032,7 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    * requestEnded() reads the signal, which still sees the client leave.
    */
   static release(ctx: HttpContext): void {
-    if ((ctx._flags & (TIMED_OUT | STOPPED)) === 0 && !ctx._cold?._controller?.signal.aborted) {
+    if ((ctx[FLAGS] & (TIMED_OUT | STOPPED)) === 0 && !ctx[COLD]?._controller?.signal.aborted) {
       ctx.deadlineAt = undefined;
     }
   }
@@ -1033,11 +1045,11 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    */
   static start(ctx: HttpContext, arrivedAt?: number): Promise<Response> {
     const promise = new Promise<Response>(captureResolvers);
-    ctx._resolve = capturedResolve;
-    ctx._reject = capturedReject;
+    ctx[RESOLVE] = capturedResolve;
+    ctx[REJECT] = capturedReject;
     capturedResolve = undefined;
     capturedReject = undefined;
-    ((ctx._served as ServedBy).deadlines as RequestDeadlines).enqueue(ctx, arrivedAt);
+    ((ctx[SERVED] as ServedBy).deadlines as RequestDeadlines).enqueue(ctx, arrivedAt);
     return promise;
   }
 
@@ -1088,14 +1100,14 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
       );
       return;
     }
-    ctx._served?.deadlines?.remove(ctx);
+    ctx[SERVED]?.deadlines?.remove(ctx);
     HttpContext.release(ctx);
-    ctx._resolve?.(response);
+    ctx[RESOLVE]?.(response);
   }
 
   private static fail(ctx: HttpContext, error: unknown): void {
-    ctx._served?.deadlines?.remove(ctx);
-    ctx._reject?.(error);
+    ctx[SERVED]?.deadlines?.remove(ctx);
+    ctx[REJECT]?.(error);
   }
 }
 
@@ -1215,7 +1227,7 @@ export function buildHttpContext<C extends HttpRequestContext>(args: BuildContex
     if (typeof args.signal === 'function') cold._signalSource = args.signal;
     else cold._signal = args.signal;
     cold._lifetime = args.lifetime;
-    (ctx as unknown as { _cold: ColdState })._cold = cold;
+    (ctx as unknown as { [COLD]: ColdState })[COLD] = cold;
   }
   const hooks = args.abortHooks ?? args.lifetime;
   ctx[REQUEST_ABORT_HOOKS] = hooks === undefined ? undefined : hookProtocolOf(hooks);
@@ -1297,8 +1309,8 @@ export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext 
   links[DEADLINE_PREV] = undefined;
   links[DEADLINE_NEXT] = undefined;
   links[DEADLINE_QUEUED] = false;
-  links['_resolve'] = undefined;
-  links['_reject'] = undefined;
+  links[RESOLVE] = undefined;
+  links[REJECT] = undefined;
   return copy;
 }
 

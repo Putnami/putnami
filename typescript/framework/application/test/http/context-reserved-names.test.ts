@@ -13,8 +13,8 @@ import { type HttpPlugin, http } from '../../src/http/http.plugin';
  * Every member the framework calls on it lives under a symbol or outside
  * it, so a handler that writes any string key leaves its own answer, the
  * other requests' deadlines and its client's cancellation intact.
- * `handleEvent` is the one name it reserves: the context is the listener
- * object on its client's signal.
+ * `handleEvent` is the one name it reserves, with the names that start with
+ * an underscore: the context is the listener object on its client's signal.
  */
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -69,6 +69,13 @@ function poison(ctx: object): void {
     };
   }
   target['expiresAt'] = Date.now() + 3_600_000;
+  // Names the framework once kept as string fields on the context.
+  target['_served'] = true;
+  target['_resolve'] = undefined;
+  target['_reject'] = undefined;
+  target['_cold'] = true;
+  target['_flags'] = 'x';
+  target['_abortListener'] = 'x';
   target['swept'] = true;
   target['deadlineQueued'] = false;
 }

@@ -3,6 +3,9 @@ import { application, type Application, http } from '@putnami/application';
 import { runInContext } from '@putnami/runtime';
 import { type AbortContext, abortableQuery, abortableQueryIn, QueryAbortError, throwIfAborted } from '../src/abort';
 import type { SqlQuery } from '../src/sql-client';
+// The test configuration names the database session store: its registration
+// runs on import, as the package's entry does.
+import '../src/session/database.store';
 
 /**
  * The abort hooks of a request served by `@putnami/application`, as the SQL
@@ -74,16 +77,32 @@ describe('the abort hooks of a served request', () => {
 });
 
 describe('a context with the hooks of another shape', () => {
-  it('runs a query under the legacy string-named hooks, following its own signal', async () => {
-    const context = {
-      signal: new AbortController().signal,
-      [Symbol.for('putnami.request.abortHooks')]: {
-        aborted: () => true,
-        onAbort: () => {},
-        offAbort: () => {},
+  /** A context as an older `@putnami/application` builds it: its signal on its prototype, its hooks string-named under the unversioned key. */
+  function legacyContext(signal: AbortSignal): AbortContext {
+    const proto = {
+      get signal(): AbortSignal {
+        return signal;
       },
     };
-    const rows = await abortableQueryIn(answeringQuery(), context as unknown as AbortContext);
+    const context = Object.create(proto) as Record<PropertyKey, unknown>;
+    context[Symbol.for('putnami.request.abortHooks')] = {
+      aborted: () => false,
+      onAbort: () => {},
+      offAbort: () => {},
+    };
+    return context as AbortContext;
+  }
+
+  it('runs a query under the legacy string-named hooks, following its signal', async () => {
+    const rows = await abortableQueryIn(answeringQuery(), legacyContext(new AbortController().signal));
     expect([...rows]).toEqual([{ ok: 1 }]);
+  });
+
+  it('refuses a query under the legacy hooks once its signal aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(abortableQueryIn(answeringQuery(), legacyContext(controller.signal))).rejects.toBeInstanceOf(
+      QueryAbortError,
+    );
   });
 });
