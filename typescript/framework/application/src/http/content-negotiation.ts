@@ -79,6 +79,16 @@ const OFFERED_TYPES = [
 ] as const;
 
 /**
+ * Whether the negotiation answers JSON for `acceptHeader` without parsing it:
+ * no header, any type, or `application/json` alone, as most API clients send.
+ */
+export function acceptsJsonAlone(acceptHeader: string | null): boolean {
+  if (acceptHeader === null) return true;
+  const trimmed = acceptHeader.trim();
+  return trimmed === '*/*' || trimmed === 'application/json';
+}
+
+/**
  * Serialise a handler result based on the negotiated content type.
  *
  * Supported serialisation targets:
@@ -94,11 +104,7 @@ export function negotiateResponse(data: unknown, acceptHeader: string | null): H
   // client either omits Accept or sends `*/*` / `application/json`. For those
   // exact inputs the full negotiation below provably resolves to JSON, so we
   // skip parsing + sorting + the offered-type scan entirely.
-  if (acceptHeader === null) {
-    return serializeJson(data);
-  }
-  const trimmed = acceptHeader.trim();
-  if (trimmed === '*/*' || trimmed === 'application/json') {
+  if (acceptHeader === null || acceptsJsonAlone(acceptHeader)) {
     return serializeJson(data);
   }
 

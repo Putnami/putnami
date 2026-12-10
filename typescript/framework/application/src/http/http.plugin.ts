@@ -9,7 +9,13 @@ import { Application, type GenerateResult, type Module, type Plugin } from '../a
 import { PutnamiConfig } from '../application/putnami.config';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
-import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteContinuation } from './compiled-route';
+import {
+  type CompiledAnswer,
+  CompiledRequest,
+  compiledForms,
+  nativeForms,
+  type RouteContinuation,
+} from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
@@ -94,6 +100,8 @@ interface CompiledRoute {
   readonly handler: RouteHandler<HttpRequestContext>;
   /** The forms of the middlewares acting on the route, the first outermost. */
   readonly forms: readonly MiddlewareForm<unknown>[];
+  /** No form leaves: the handler's JSON value is answered with its native Response. */
+  readonly native: boolean;
   /** Runs the handler of the {@link takeContext pending} request straight to its Response: the route has no form. */
   readonly runFinished: () => FinishedAnswer;
   /** Runs the forms and the handler of the {@link takeRequest pending} compiled request. */
@@ -600,14 +608,16 @@ export class HttpPlugin implements Plugin {
     // the request never opened one, as most do.
     const finishResponse = (
       context: HttpRequestContextInternal,
-      res: HttpResponse | undefined,
+      res: HttpResponse | Response | undefined,
     ): Response | Promise<Response> => {
       let response: Response;
       try {
         if (!res) {
           response = this.unmatchedResponse(context);
         } else {
-          response = res.get();
+          // A form of another copy of the framework answers its own HttpResponse:
+          // only a native Response goes to Bun as it is.
+          response = res instanceof Response ? res : res.get();
           const timedOut = requestTimedOut(context);
           if (context.__rawHttpStreamResponse && response.body && !timedOut) {
             // The stream owns the scope from here, and closes it.
@@ -726,6 +736,8 @@ export class HttpPlugin implements Plugin {
      * past the handler's own, and the request builds no `CompiledRequest`.
      */
     const finishing: RouteContinuation<FinishedAnswer> = {
+      // Nothing runs between the handler and the Response.
+      native: true,
       answered: finishResponse,
       failed: (context, error) => {
         let answer: HttpResponse | Promise<HttpResponse>;
@@ -787,7 +799,7 @@ export class HttpPlugin implements Plugin {
       try {
         // Bound the body before any middleware or handler reads it.
         boundRequestBody(context, maxBodySizeBytes);
-        const request = new CompiledRequest(context, route.forms, undefined, answerCompiledError);
+        const request = new CompiledRequest(context, route.forms, undefined, answerCompiledError, route.native);
         if (asyncContext) {
           pendingRequest = request;
           answered = runInContext(context, route.runForms) as CompiledAnswer;
@@ -864,6 +876,7 @@ export class HttpPlugin implements Plugin {
         firstPartyErrors: match.firstPartyErrors,
         handler: match.handler,
         forms: compiled.forms,
+        native: nativeForms(compiled.forms),
         runFinished: () => httpDispatcher.runRoute(takeContext(), match.handler, finishing),
         runForms: () => takeRequest().run(httpDispatcher, match.handler),
       };

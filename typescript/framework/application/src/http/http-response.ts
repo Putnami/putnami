@@ -1,18 +1,22 @@
 import { getHttpStatusText } from './http-status.type';
+import { JSON_HEADER_ENTRIES, JSON_HEADERS, sharedInit } from './response-init';
 
 /** Shared empty header list returned by {@link HttpResponse.rawHeaderEntries} to avoid per-call allocation. */
 const EMPTY_HEADERS: readonly [string, string][] = [];
 
-/** The init of a JSON response built with none: read by the constructor, never changed. */
-const JSON_OK_INIT: ResponseInit = Object.freeze({ status: 200, statusText: undefined });
+/** The init of a response built with a status alone, by status: read by the constructor, never changed. */
+const statusInits: ResponseInit[] = [];
 
-/** The header list of a JSON response built without headers: shared, never mutated (see `useHeaderTemplate`). */
-const JSON_HEADERS: readonly [string, string][] = Object.freeze([
-  Object.freeze(['Content-Type', 'application/json']) as unknown as [string, string],
-]);
-
-/** {@link JSON_HEADERS}, prebuilt once: the native `Response` copies it instead of reading the list again. */
-const JSON_HEADERS_TEMPLATE = new Headers(JSON_HEADERS as [string, string][]);
+/** The init carrying `status` alone, frozen and shared for a status from 0 to 999. */
+function statusInit(status: number): ResponseInit {
+  if (!Number.isInteger(status) || status < 0 || status > 999) return { status };
+  let init = statusInits[status];
+  if (init === undefined) {
+    init = Object.freeze({ status });
+    statusInits[status] = init;
+  }
+  return init;
+}
 
 type XMLHttpRequestBodyInit = Blob | BufferSource | FormData | URLSearchParams | string;
 type BodyInit = ReadableStream | XMLHttpRequestBodyInit;
@@ -121,11 +125,9 @@ export class HttpResponse {
 
     if (this.headerTemplate) {
       const status = this.status || 200;
-      return new Response(this.bodyInit, {
-        headers: this.headerTemplate,
-        status,
-        statusText: this.statusText || getHttpStatusText(status),
-      });
+      // The template and its status share one frozen init across responses.
+      if (!this.statusText) return new Response(this.bodyInit, sharedInit(this.headerTemplate, status));
+      return new Response(this.bodyInit, { headers: this.headerTemplate, status, statusText: this.statusText });
     }
 
     if (this.redirected) {
@@ -238,12 +240,9 @@ export class HttpResponse {
 
   static json(data: unknown, init?: ResponseInit): HttpResponse {
     if (init?.headers === undefined) {
-      const rh = new HttpResponse(
-        JSON.stringify(data),
-        init === undefined ? JSON_OK_INIT : { status: init.status ?? 200, statusText: init.statusText },
-      );
+      const rh = new HttpResponse(JSON.stringify(data), statusInit(init?.status ?? 200));
       // The shared list and its prebuilt template: a header change copies the list first.
-      rh.useHeaderTemplate(JSON_HEADERS, JSON_HEADERS_TEMPLATE);
+      rh.useHeaderTemplate(JSON_HEADER_ENTRIES, JSON_HEADERS);
       rh._rawData = data;
       return rh;
     }
