@@ -169,9 +169,9 @@ describe('request abort hooks', () => {
     let ended = false;
     return {
       [Symbol.for('putnami.request.abortHooks')]: {
-        aborted: () => ended,
-        onAbort: (listener: () => void) => listeners.add(listener),
-        offAbort: (listener: () => void) => listeners.delete(listener),
+        [Symbol.for('putnami.request.aborted')]: () => ended,
+        [Symbol.for('putnami.request.onAbort')]: (listener: () => void) => listeners.add(listener),
+        [Symbol.for('putnami.request.offAbort')]: (listener: () => void) => listeners.delete(listener),
       },
       end: () => {
         ended = true;

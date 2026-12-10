@@ -543,9 +543,9 @@ describe('the cancellation of a compiled find on the pool client', () => {
       },
       context: {
         [HOOKS]: {
-          aborted: () => aborted,
-          onAbort: (listener: () => void) => listeners.add(listener),
-          offAbort: (listener: () => void) => listeners.delete(listener),
+          [Symbol.for('putnami.request.aborted')]: () => aborted,
+          [Symbol.for('putnami.request.onAbort')]: (listener: () => void) => listeners.add(listener),
+          [Symbol.for('putnami.request.offAbort')]: (listener: () => void) => listeners.delete(listener),
         },
       },
     };

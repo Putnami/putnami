@@ -1,14 +1,24 @@
 import { useLogger } from '@putnami/runtime';
 
 /** One request waiting on its deadline in a {@link RequestDeadlines} queue. */
+/*
+ * The members a queued entry holds under symbols: the request context is an
+ * entry, and its string keys are the handler's to write.
+ */
+export const DEADLINE_AT: unique symbol = Symbol('deadlineAt');
+export const DEADLINE_EXPIRE: unique symbol = Symbol('deadlineExpire');
+export const DEADLINE_PREV: unique symbol = Symbol('deadlinePrev');
+export const DEADLINE_NEXT: unique symbol = Symbol('deadlineNext');
+export const DEADLINE_QUEUED: unique symbol = Symbol('deadlineQueued');
+
 export interface RequestDeadline {
   /** When the request expires, on the `performance.now()` clock; set when it is queued. */
-  expiresAt: number;
+  [DEADLINE_AT]: number;
   /** Called, as a method of the entry, when the deadline passes first. */
-  expire(): void;
-  deadlinePrev: RequestDeadline | undefined;
-  deadlineNext: RequestDeadline | undefined;
-  deadlineQueued: boolean;
+  [DEADLINE_EXPIRE](): void;
+  [DEADLINE_PREV]: RequestDeadline | undefined;
+  [DEADLINE_NEXT]: RequestDeadline | undefined;
+  [DEADLINE_QUEUED]: boolean;
 }
 
 /**
@@ -35,43 +45,43 @@ export class RequestDeadlines {
   enqueue(entry: RequestDeadline, from: number = performance.now()): void {
     const at = from + this.timeoutMs;
     const tail = this.tail;
-    entry.expiresAt = tail !== undefined && tail.expiresAt > at ? tail.expiresAt : at;
-    entry.deadlinePrev = tail;
-    entry.deadlineNext = undefined;
-    entry.deadlineQueued = true;
+    entry[DEADLINE_AT] = tail !== undefined && tail[DEADLINE_AT] > at ? tail[DEADLINE_AT] : at;
+    entry[DEADLINE_PREV] = tail;
+    entry[DEADLINE_NEXT] = undefined;
+    entry[DEADLINE_QUEUED] = true;
     if (tail) {
-      tail.deadlineNext = entry;
+      tail[DEADLINE_NEXT] = entry;
     } else {
       this.head = entry;
     }
     this.tail = entry;
     if (this.timer === undefined) {
-      this.arm(entry.expiresAt);
+      this.arm(entry[DEADLINE_AT]);
     }
   }
 
   /** Removes a request that answered before its deadline. Removing it twice does nothing. */
   remove(entry: RequestDeadline): void {
-    if (!entry.deadlineQueued) return;
-    entry.deadlineQueued = false;
-    if (entry.deadlinePrev) {
-      entry.deadlinePrev.deadlineNext = entry.deadlineNext;
+    if (!entry[DEADLINE_QUEUED]) return;
+    entry[DEADLINE_QUEUED] = false;
+    if (entry[DEADLINE_PREV]) {
+      entry[DEADLINE_PREV][DEADLINE_NEXT] = entry[DEADLINE_NEXT];
     } else {
-      this.head = entry.deadlineNext;
+      this.head = entry[DEADLINE_NEXT];
     }
-    if (entry.deadlineNext) {
-      entry.deadlineNext.deadlinePrev = entry.deadlinePrev;
+    if (entry[DEADLINE_NEXT]) {
+      entry[DEADLINE_NEXT][DEADLINE_PREV] = entry[DEADLINE_PREV];
     } else {
-      this.tail = entry.deadlinePrev;
+      this.tail = entry[DEADLINE_PREV];
     }
-    entry.deadlinePrev = undefined;
-    entry.deadlineNext = undefined;
+    entry[DEADLINE_PREV] = undefined;
+    entry[DEADLINE_NEXT] = undefined;
   }
 
   /** The number of requests still waiting on their deadline. */
   get size(): number {
     let size = 0;
-    for (let entry = this.head; entry; entry = entry.deadlineNext) size++;
+    for (let entry = this.head; entry; entry = entry[DEADLINE_NEXT]) size++;
     return size;
   }
 
@@ -86,18 +96,18 @@ export class RequestDeadlines {
   private readonly sweep = (): void => {
     this.timer = undefined;
     const now = performance.now();
-    while (this.head !== undefined && this.head.expiresAt <= now) {
+    while (this.head !== undefined && this.head[DEADLINE_AT] <= now) {
       const entry = this.head;
       this.remove(entry);
       try {
-        entry.expire();
+        entry[DEADLINE_EXPIRE]();
       } catch (error) {
         // One expiry that fails must not keep the next requests from theirs.
         useLogger('http').error('Request deadline expiry failed', error);
       }
     }
     if (this.head !== undefined) {
-      this.arm(this.head.expiresAt);
+      this.arm(this.head[DEADLINE_AT]);
     }
   };
 }

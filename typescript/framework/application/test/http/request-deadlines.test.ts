@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'bun:test';
-import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from '../../src/http/request-deadlines';
+import {
+  DEADLINE_AT,
+  DEADLINE_EXPIRE,
+  DEADLINE_NEXT,
+  DEADLINE_PREV,
+  DEADLINE_QUEUED,
+  LinkedAbortController,
+  type RequestDeadline,
+  RequestDeadlines,
+} from '../../src/http/request-deadlines';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Queues an entry that calls `expire` at its deadline. */
 function add(deadlines: RequestDeadlines, expire: () => void): RequestDeadline {
   const entry: RequestDeadline = {
-    expiresAt: 0,
-    expire,
-    deadlinePrev: undefined,
-    deadlineNext: undefined,
-    deadlineQueued: false,
+    [DEADLINE_AT]: 0,
+    [DEADLINE_EXPIRE]: expire,
+    [DEADLINE_PREV]: undefined,
+    [DEADLINE_NEXT]: undefined,
+    [DEADLINE_QUEUED]: false,
   };
   deadlines.enqueue(entry);
   return entry;
@@ -89,12 +98,12 @@ describe('RequestDeadlines.enqueue', () => {
     const deadlines = new RequestDeadlines(20);
     const expired: string[] = [];
     const entry = {
-      expiresAt: 0,
-      deadlinePrev: undefined,
-      deadlineNext: undefined,
-      deadlineQueued: false,
+      [DEADLINE_AT]: 0,
+      [DEADLINE_PREV]: undefined,
+      [DEADLINE_NEXT]: undefined,
+      [DEADLINE_QUEUED]: false,
       name: 'owned',
-      expire(this: { name: string }) {
+      [DEADLINE_EXPIRE](this: { name: string }) {
         expired.push(this.name);
       },
     };

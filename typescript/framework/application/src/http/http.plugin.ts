@@ -18,8 +18,13 @@ import {
   NO_PARAMS,
   endRequestScope,
   DEFAULT_MAX_BODY_SIZE_BYTES,
+  failServed,
+  finishServed,
+  releaseServed,
   requestTimedOut,
   ServedBy,
+  settleServed,
+  startServed,
   serveContext,
 } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server as HttpServer } from './http-context.type';
@@ -705,10 +710,10 @@ export class HttpPlugin implements Plugin {
       }
       // The promise the deadline also answers. The chain's answer settles it
       // directly: no promise waits on the response in between.
-      const response = context.__start();
+      const response = startServed(context);
       executeRequest(context, matched).then(
-        (res) => context.__finish(finishResponse, res),
-        (error: unknown) => context.__finishFailed(failResponse, error),
+        (res) => finishServed(context, finishResponse, res),
+        (error: unknown) => failServed(context, failResponse, error),
       );
       return response;
     };
@@ -799,11 +804,11 @@ export class HttpPlugin implements Plugin {
         const response = finishResponse(context, answered);
         if (deadlines === undefined) return response;
         if (!(response instanceof Promise)) {
-          context.__release();
+          releaseServed(context);
           return response;
         }
-        const held = context.__start(arrivedAt);
-        context.__settle(sameResponse, response);
+        const held = startServed(context, arrivedAt);
+        settleServed(context, sameResponse, response);
         return held;
       }
       if (deadlines === undefined) {
@@ -812,10 +817,10 @@ export class HttpPlugin implements Plugin {
           (error: unknown) => failResponse(context, error),
         );
       }
-      const held = context.__start(arrivedAt);
+      const held = startServed(context, arrivedAt);
       answered.then(
-        (res) => context.__finish(finishResponse, res),
-        (error: unknown) => context.__finishFailed(failResponse, error),
+        (res) => finishServed(context, finishResponse, res),
+        (error: unknown) => failServed(context, failResponse, error),
       );
       return held;
     };
