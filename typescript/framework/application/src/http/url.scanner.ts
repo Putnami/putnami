@@ -96,28 +96,7 @@ export class UrlScanner {
    * the router matches, read without slicing the URL again.
    */
   get pathname(): string {
-    if (this._pathname !== undefined) {
-      return this._pathname;
-    }
-
-    let start = 0;
-    // If absolute, skip scheme and host
-    if (this.url.startsWith('http')) {
-      const doubleSlashIndex = this.url.indexOf('//');
-      if (doubleSlashIndex !== -1) {
-        const nextSlash = this.url.indexOf('/', doubleSlashIndex + 2);
-        if (nextSlash === -1) {
-          // http://example.com and http://example.com?foo have the path /
-          this._pathname = '/';
-          return this._pathname;
-        }
-        start = nextSlash;
-      }
-    }
-
-    const queryIndex = this.url.indexOf('?', start);
-    const end = queryIndex === -1 ? this.url.length : queryIndex;
-    this._pathname = start === 0 && end === this.url.length ? this.url : this.url.slice(start, end);
+    if (this._pathname === undefined) this._pathname = pathnameOf(this.url);
     return this._pathname;
   }
 
@@ -148,4 +127,25 @@ export class UrlScanner {
 
     return this._query;
   }
+}
+
+/**
+ * The path of a request URL with its leading slash and without its query,
+ * as the router matches it: `/` for an absolute URL with no path.
+ */
+export function pathnameOf(url: string): string {
+  let start = 0;
+  // If absolute, skip scheme and host
+  if (url.startsWith('http')) {
+    const doubleSlashIndex = url.indexOf('//');
+    if (doubleSlashIndex !== -1) {
+      const nextSlash = url.indexOf('/', doubleSlashIndex + 2);
+      // http://example.com and http://example.com?foo have the path /
+      if (nextSlash === -1) return '/';
+      start = nextSlash;
+    }
+  }
+  const queryIndex = url.indexOf('?', start);
+  const end = queryIndex === -1 ? url.length : queryIndex;
+  return start === 0 && end === url.length ? url : url.slice(start, end);
 }

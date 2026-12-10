@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = 'd7394a1faadfe5c0';
+export const fingerprint = '0f0b0e654f203171';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -196,7 +196,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R3)) return rt.serve(req, server); // as the JS router reads them
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
     const ctx = rt.context(req, server, R3, params); // the one object of the request
     let answer: RouteResult;
@@ -575,7 +574,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F9_1 = rt.form(R9, 1); // http({ originGuard })
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R9)) return rt.serve(req, server); // as the JS router reads them
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
     const ctx = rt.context(req, server, R9, params); // the one object of the request
     let answer: RouteResult;
@@ -644,7 +642,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F10_1 = rt.form(R10, 1); // http({ originGuard })
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads them
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
     const ctx = rt.context(req, server, R10, params); // the one object of the request
     let answer: RouteResult;

@@ -3,7 +3,7 @@
 import type { GeneratedRouteTable, RouteAnswer, RouteRequest, RouteRuntime, RouteServer } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '1ffc3b7fcafc1774';
+export const fingerprint = '3b755764f7a94776';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -99,7 +99,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R3)) return rt.serve(req, server); // as the JS router reads them
     const ctx = rt.context(req, server, R3, params); // the one object of the request
     try {
       return rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
@@ -273,7 +272,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H9 = R9.handler; // endpoint: input validated
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R9)) return rt.serve(req, server); // as the JS router reads them
     const ctx = rt.context(req, server, R9, params); // the one object of the request
     try {
       return rt.inContext(ctx, run_PATCH_users_id); // http({ asyncContext }): on
@@ -303,7 +301,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H10 = R10.handler; // endpoint: input validated
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads them
     const ctx = rt.context(req, server, R10, params); // the one object of the request
     try {
       return rt.inContext(ctx, run_DELETE_users_id); // http({ asyncContext }): on

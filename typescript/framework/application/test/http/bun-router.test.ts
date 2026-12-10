@@ -16,6 +16,7 @@ describe("Bun's router", () => {
       routes: {
         '/health': { GET: () => new Response('static') },
         '/tasks/:id': { GET: (req) => new Response(`param ${JSON.stringify(req.params)}`) },
+        '/files/*': { GET: (req) => new Response(`rest ${new URL(req.url).pathname}`) },
       },
       fetch: () => new Response('fetch'),
     });
@@ -117,5 +118,20 @@ describe("Bun's router", () => {
     ];
     const answers = await Promise.all(targets.map(async (target) => `${target} ${await idOf(target)}`));
     expect(answers).toEqual(targets.map((target) => `${target} fetch`));
+  });
+
+  it('hands a wildcard route targets the URL reads another way, and the URL as the JS router reads it', async () => {
+    const cases: [string, string][] = [
+      ['/files/a/b', 'rest /files/a/b'],
+      ['/files/', 'rest /files/'],
+      ['/files//a', 'rest /files//a'],
+      ['/files/../x', 'rest /x'],
+      ['/files/%2e%2e/x', 'rest /x'],
+      ['/files/./a', 'rest /files/a'],
+      ['/files/a\\b', 'rest /files/a/b'],
+      ['/files', 'fetch'],
+    ];
+    const answers = await Promise.all(cases.map(([target]) => send(target)));
+    expect(answers).toEqual(cases.map(([, answer]) => answer));
   });
 });

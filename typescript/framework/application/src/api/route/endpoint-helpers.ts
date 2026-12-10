@@ -1,10 +1,12 @@
 import type { AotFieldValidator, AotValidators, SchemaDefinition, TagSelector, Token } from '@putnami/runtime';
 import { compileAcceptedInput } from '@putnami/utils';
+import { isSchemaDescriptor } from '@putnami/runtime';
 import { useLogger } from '@putnami/runtime';
 import { resolveInjection, SCOPE_CONTAINER_KEY, type ScopeContext, useContainer } from '@putnami/runtime/inject';
 import type { HttpRequestContext, HttpRequestContextInternal } from '../../http/http-context.type';
 import type { HttpMiddleware } from '../../http/http-middleware.type';
 import { withEndpointAnswer } from '../../http/endpoint-answer';
+import { withSegmentSafeParams } from '../../http/native-endpoints';
 import { HttpResponse } from '../../http/http-response';
 import type { RouteHandler, RouteHandlerResult } from '../../http/route.type';
 import { ENDPOINT_MARKER, type EndpointDefinition } from './endpoint.types';
@@ -89,7 +91,34 @@ export function buildHttpEndpointHandler(def: EndpointDefinition, aot?: AotValid
   if (def.schemas?.standard) validated = validatingStandardSchemas(validated, def.schemas.standard);
   validated = withDeclaredCookies(validated, def.schemas);
   const answered = answeringNoContent(validated);
-  return middleware.length > 0 ? wrapWithMiddleware(answered, middleware) : answered;
+  const routed = middleware.length > 0 ? wrapWithMiddleware(answered, middleware) : answered;
+  return withSegmentSafeParams(routed, segmentSafeParamNames(def.schemas?.params));
+}
+
+/**
+ * The path parameters `schema` refuses whenever they hold `.`, `..`, `#`, `\`
+ * or U+FFFD, the values Bun's router and the JS router read apart: a UUID, a
+ * number (such a value coerces to no number) or a boolean (only `true` and
+ * `false` pass).
+ */
+function segmentSafeParamNames(schema: SchemaDefinition | undefined): string[] {
+  if (schema === undefined) return [];
+  const names: string[] = [];
+  for (const [name, field] of Object.entries(schema)) {
+    if (field === Number || field === Boolean) {
+      names.push(name);
+      continue;
+    }
+    if (!isSchemaDescriptor(field) || field.array || field.map || field.optional) continue;
+    if (
+      field.baseType === 'number' ||
+      field.baseType === 'boolean' ||
+      field.constraints?.some((constraint) => constraint.name === 'uuid')
+    ) {
+      names.push(name);
+    }
+  }
+  return names;
 }
 
 /** The handler, wrapped to read and write its declared cookies when the endpoint declares any. */

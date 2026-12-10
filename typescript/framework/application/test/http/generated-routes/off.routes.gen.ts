@@ -10,7 +10,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '5e0e016b11b66046';
+export const fingerprint = 'ff1bb34b5da01d74';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -103,7 +103,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R3)) return rt.serve(req, server); // as the JS router reads them
     const ctx = rt.context(req, server, R3, params); // the one object of the request
     try {
       return run_GET_users_id(ctx); // http({ asyncContext }): off
@@ -271,7 +270,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H9 = R9.handler; // endpoint: input validated
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R9)) return rt.serve(req, server); // as the JS router reads them
     const ctx = rt.context(req, server, R9, params); // the one object of the request
     try {
       return run_PATCH_users_id(ctx); // http({ asyncContext }): off
@@ -300,7 +298,6 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H10 = R10.handler; // endpoint: input validated
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads them
     const ctx = rt.context(req, server, R10, params); // the one object of the request
     try {
       return run_DELETE_users_id(ctx); // http({ asyncContext }): off

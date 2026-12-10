@@ -65,19 +65,32 @@ httpPlugin.route('OPTIONS', '/custom', handler);
 ### Route Matching
 
 Bun's own router matches a `GET`, `POST`, `PUT`, `PATCH` or `DELETE` route
-whose pattern holds only static segments and whole-segment parameters, when
-no other route of that method can match the same path. The request then runs
-the same middleware and handler as any other. The framework's router matches
-everything else:
+whose pattern holds only static segments, whole-segment parameters and a
+final `*`. The request then runs the same middleware and handler as any
+other, and answers as the framework's router would answer it, but for the
+typed parameters below. Where several
+patterns match a path, Bun picks by the first segment where they differ, a
+static segment before a parameter before a `*`; the framework's router ranks
+them by score and falls through to the next match when a handler answers
+nothing. So a route Bun matches hands the request to the framework's router
+whenever another route may also match its path: `/tasks/stats` beside
+`/tasks/[id]` runs the framework's whole match on its path, fallthrough
+included, and `/tasks/[id]` serves `/tasks/1` alone. A `*` route reads the
+rest of its path from the URL, as the framework's router reads it. A server
+with rewrites runs them first on each request Bun matches, and hands a
+rewritten request to the framework's router.
+
+The framework's router matches everything else:
 
 - `HEAD`, `OPTIONS`, and the 404 and 405 answers;
-- every route of a method that has a wildcard, optional or suffixed pattern;
+- every route of a method that has an optional or suffixed pattern, or a `*`
+  before the end;
 - a route whose path a `native()` route may share;
-- every route of a server with rewrites;
 - a request whose parameter Bun reads another way than its URL (a `.` or
-  `..` parameter, a backslash, a `#`, an escape that does not decode). Bun
-  sends every other spelling of a path, such as a leading `//`, to the
-  framework's router.
+  `..` parameter, a backslash, a `#`, an escape that does not decode), unless
+  the endpoint's schema types the parameter as a `Uuid`, a number or a
+  boolean, which refuses such a value with a 400. Bun sends every other
+  spelling of a path, such as a leading `//`, to the framework's router.
 
 The pages of a React application, `api()` stream and WebSocket routes and
 gRPC calls stay on the framework's router. Wrap a handler in `servedByFetch`

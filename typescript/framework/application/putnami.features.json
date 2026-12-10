@@ -1617,6 +1617,21 @@
           }
         },
         {
+          "id": "native-route-parity",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "bun-and-the-js-router-pick-the-same-route-where-a-route-stays-native",
+              "an-overlapping-route-answers-as-the-js-router-fallthrough-included",
+              "a-wildcard-route-answers-with-the-rest-of-the-path-the-js-router-reads",
+              "a-rewritten-request-goes-to-the-js-router-and-the-others-stay-native",
+              "a-parameter-whose-schema-refuses-unsafe-segments-is-not-checked-again"
+            ]
+          }
+        },
+        {
           "id": "cleartext-http2",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

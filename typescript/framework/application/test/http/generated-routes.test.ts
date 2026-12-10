@@ -656,8 +656,7 @@ const TABLE: { method: string; path: RegExp; route: string }[] = [
 
 /**
  * The code a probe should reach in `config`. Bun's table matches the path as sent, slashes
- * collapsed; a HEAD goes to the whole pipeline, and so does a path parameter the JS router reads
- * otherwise (a dot segment); a negotiated route goes to its negotiation.
+ * collapsed; a HEAD goes to the whole pipeline; a negotiated route goes to its negotiation.
  */
 function expectedAnswer(probe: Probe, config: ReferenceConfig): Answered {
   const path = (probe.path.split('?')[0] ?? '').replace(/\/{2,}/g, '/');
@@ -665,8 +664,8 @@ function expectedAnswer(probe: Probe, config: ReferenceConfig): Answered {
   const route = TABLE.find((entry) => entry.method === method && entry.path.test(path));
   if (!route) return 'outside';
   if (probe.method === 'HEAD') return 'serve';
-  const param = route.route.endsWith('[id]') ? decodeURIComponent(path.slice('/users/'.length)) : undefined;
-  if (param === '.' || param === '..') return 'serve';
+  // The `[id]` of every route is a Uuid: its schema refuses a dot segment, which the route then
+  // answers with its 400 instead of handing it to the pipeline (paramsAgree checks no Uuid).
   if (route.route === 'GET /page' && config === 'negotiated') return 'negotiated';
   return 'generated';
 }
@@ -1137,12 +1136,16 @@ describe('generated routes with forms and a deadline', () => {
     const shape: ServerRouteShape = {
       asyncContext: false,
       deadlines: false,
+      rewrites: false,
       routes: [
         {
           method: 'GET',
           route: 'x',
           bunPath: '/x',
           params: [],
+          checkedParams: [],
+          shadowed: false,
+          rest: false,
           forms: [
             { option: 'test({ a })', hooks: ['fail'] },
             { option: 'test({ b })', hooks: ['leave', 'fail'] },
@@ -1196,6 +1199,9 @@ describe('generated routes with forms and a deadline', () => {
       route: 'users',
       bunPath: '/users',
       params: [],
+      checkedParams: [],
+      shadowed: false,
+      rest: false,
       forms: [],
       anyAccept: true,
       endpoint: false,
@@ -1204,6 +1210,7 @@ describe('generated routes with forms and a deadline', () => {
     const shape = (changed: Partial<GeneratedRouteShape>): ServerRouteShape => ({
       asyncContext: true,
       deadlines: false,
+      rewrites: false,
       routes: [{ ...route, ...changed }],
     });
     expect(() => emitRoutes(shape({}))).not.toThrow();
@@ -1211,5 +1218,55 @@ describe('generated routes with forms and a deadline', () => {
     expect(() => emitRoutes(shape({ route: 'users\nprocess.exit()' }))).toThrow('line terminator');
     expect(() => emitRoutes(shape({ bunPath: '/users\u2028x' }))).toThrow('line terminator');
     expect(() => emitRoutes(shape({ params: ['id = 1'] }))).toThrow('is not a name');
+    expect(() => emitRoutes(shape({ params: ['*'] }))).toThrow('is not a name');
+    expect(() => emitRoutes(shape({ params: ['*'], rest: true }))).not.toThrow();
+    expect(() => emitRoutes(shape({ params: ['id'], checkedParams: ['other'] }))).toThrow('is not one of its params');
+  });
+});
+
+describe('generated routes of overlapping, wildcard and rewritten routes', () => {
+  /** A server with overlapping, wildcard and rewritten routes, serving `routes` when given. */
+  async function serveRoutes(routes?: GeneratedRoutes) {
+    const plugin = http({ port: 0, ...(routes ? { routes } : {}) })
+      .get('/tasks/[id]', (ctx: HttpRequestContext) => ({ id: ctx.params['id'] }))
+      .get('/tasks/mine/[view]', (ctx: HttpRequestContext) => ({ view: ctx.params['view'] }))
+      .get('/tasks/[id]/notes', (ctx: HttpRequestContext) => ({ notes: ctx.params['id'] }))
+      .get('/files/*', (ctx: HttpRequestContext) => ({ rest: ctx.params['*'] }))
+      .get('/fr/tasks/[id]', (ctx: HttpRequestContext) => ({ fr: ctx.params['id'] }))
+      .rewrite((req, path) => (req.headers.get('host')?.startsWith('fr.') ? `/fr${path}` : undefined));
+    const app = application().use(plugin);
+    await app.start();
+    stops.push(() => app.stop());
+    return plugin;
+  }
+
+  it('emits the lines that hand a request another route or a rewrite may take to the JS router', async () => {
+    const shape = (await serveRoutes()).routeShape();
+    if (!shape) throw new Error('the server compiled no route shape');
+    const code = emitRoutes(shape);
+    expect(code).toContain('if (rt.rewritten(req)) return rt.serve(req, server); // http().rewrite: on');
+    expect(code).toContain('const params = rt.rest(req, R3); // wildcard: *, from the URL path');
+    expect(code).toContain('if (rt.shadowed(params, R1)) return rt.serve(req, server); // another route may match it');
+    // A route nothing else may match checks no other route.
+    expect(code.split('rt.shadowed(').length).toBe(2);
+
+    const routes = await importRoutes(code);
+    const compiled = await serveRoutes();
+    const generatedServer = await serveRoutes(routes);
+    for (const [path, host] of [
+      ['/tasks/1', 'localhost'],
+      ['/tasks/1/notes', 'localhost'],
+      ['/tasks/mine/board', 'localhost'],
+      ['/tasks/mine/notes', 'localhost'],
+      ['/files/a/b', 'localhost'],
+      ['/files//a', 'localhost'],
+      ['/tasks/1', 'fr.localhost'],
+    ] as const) {
+      const answer = async (port: number | undefined) => {
+        const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { host } });
+        return `${res.status} ${await res.text()}`;
+      };
+      expect(await answer(generatedServer.getServer()?.port)).toBe(await answer(compiled.getServer()?.port));
+    }
   });
 });

@@ -73,8 +73,18 @@ export interface RouteRuntime {
   form(route: GeneratedRoute, index: number): GeneratedForm;
   /** Serves `req` through the whole pipeline, as an unmatched request. */
   serve(req: Request, server: RouteServer): RouteAnswer;
-  /** Whether Bun's decoded `params` are the ones the JS router reads. */
+  /** Whether Bun's decoded `params` are the ones the JS router reads, for the params the route's validation leaves open. */
   paramsAgree(params: Record<string, string>, route: GeneratedRoute): boolean;
+  /** Whether another route may match the path Bun handed `route` with `params`: the JS router then picks. */
+  shadowed(params: Record<string, string>, route: GeneratedRoute): boolean;
+  /**
+   * The params of a wildcard `route`, read from the URL path as the JS router
+   * reads it, the rest of the path as `*`; `undefined` when the JS router could
+   * match the request otherwise.
+   */
+  rest(req: Request, route: GeneratedRoute): Record<string, string> | undefined;
+  /** Whether a rewrite of the server routes `req` elsewhere. */
+  rewritten(req: Request): boolean;
   /** Serves `req` on its compiled route once its Accept is matched. */
   negotiated(
     req: Request,
@@ -139,7 +149,7 @@ export interface GeneratedRoutes {
 }
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 2;
+const GENERATOR_VERSION = 3;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -156,8 +166,17 @@ export interface GeneratedRouteShape {
   readonly route: string;
   /** The pattern of Bun's table, such as `/users/:id`. */
   readonly bunPath: string;
-  /** The names of the path parameters, in order. */
+  /** The names of the path parameters, in order; `*` for the rest of a wildcard route's path. */
   readonly params: readonly string[];
+  /**
+   * The parameters whose value Bun and the JS router may read apart, which
+   * the route checks: those its validation does not already refuse.
+   */
+  readonly checkedParams: readonly string[];
+  /** Whether another route may match a path Bun hands the route. */
+  readonly shadowed: boolean;
+  /** Whether the route ends with `*`, and reads its params from the URL path. */
+  readonly rest: boolean;
   /** The forms of the middlewares acting on the route, outermost first. */
   readonly forms: readonly GeneratedFormShape[];
   /** Whether the route answers any Accept, so its request reads no header to match. */
@@ -179,6 +198,8 @@ export interface ServerRouteShape {
   readonly asyncContext: boolean;
   /** `http({ requestTimeoutMs })` over 0: each request is held to its deadline. */
   readonly deadlines: boolean;
+  /** `http().rewrite(...)`: a rewrite may route a request elsewhere. */
+  readonly rewrites: boolean;
   /** The compiled routes, in the order the server registered them. */
   readonly routes: readonly GeneratedRouteShape[];
 }
@@ -196,6 +217,7 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
     generator: GENERATOR_VERSION,
     asyncContext: shape.asyncContext,
     deadlines: shape.deadlines,
+    rewrites: shape.rewrites,
     // Sorted, so the fingerprint does not change with the order the routes were registered in.
     routes: [...shape.routes]
       .sort(byRouteKey)
@@ -204,6 +226,9 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
         route.route,
         route.bunPath,
         route.params,
+        route.checkedParams,
+        route.shadowed,
+        route.rest,
         route.forms.map((form) => [form.option, form.hooks]),
         route.anyAccept,
         route.endpoint,
@@ -272,9 +297,18 @@ function checkRoute(route: GeneratedRouteShape): void {
   if (breaksLine(route.route) || breaksLine(route.bunPath)) {
     throw new Error(`emitRoutes: route ${at}: its pattern holds a control character or a line terminator`);
   }
-  for (const param of route.params) {
+  route.params.forEach((param, i) => {
+    // A wildcard route's last parameter is the rest of its path.
+    if (route.rest && param === '*' && i === route.params.length - 1) return;
     if (!PARAM.test(param)) {
       throw new Error(`emitRoutes: route ${at}: the parameter ${JSON.stringify(param)} is not a name`);
+    }
+  });
+  for (const param of route.checkedParams) {
+    if (!route.params.includes(param) || param === '*') {
+      throw new Error(
+        `emitRoutes: route ${at}: the checked parameter ${JSON.stringify(param)} is not one of its params`,
+      );
     }
   }
 }
@@ -355,15 +389,34 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     line(2, `const ${record} = rt.route(${literal(route.method)}, ${literal(route.route)});`, 'compiled at start'),
   );
   const head: string[] = [line(2, `function ${name}(req: RouteRequest, server: RouteServer): RouteAnswer {`)];
+  if (shape.rewrites) {
+    head.push(line(4, 'if (rt.rewritten(req)) return rt.serve(req, server);', 'http().rewrite: on, routes elsewhere'));
+  }
   if (route.method === 'GET') {
     head.push(line(4, "if (req.method !== 'GET') return rt.serve(req, server);", 'Bun serves HEAD from GET'));
   }
   const params = route.params.length > 0 ? 'params' : 'undefined';
-  if (route.params.length > 0) {
-    head.push(line(4, 'const params = req.params;', `path parameters: ${route.params.join(', ')}`));
+  if (route.rest) {
     head.push(
-      line(4, `if (!rt.paramsAgree(params, ${record})) return rt.serve(req, server);`, 'as the JS router reads them'),
+      line(4, `const params = rt.rest(req, ${record});`, `wildcard: ${route.params.join(', ')}, from the URL path`),
     );
+    head.push(line(4, 'if (params === undefined) return rt.serve(req, server);', 'another route may match it'));
+  } else if (route.params.length > 0) {
+    head.push(line(4, 'const params = req.params;', `path parameters: ${route.params.join(', ')}`));
+    if (route.checkedParams.length > 0) {
+      head.push(
+        line(
+          4,
+          `if (!rt.paramsAgree(params, ${record})) return rt.serve(req, server);`,
+          `as the JS router reads ${route.checkedParams.join(', ')}`,
+        ),
+      );
+    }
+    if (route.shadowed) {
+      head.push(
+        line(4, `if (rt.shadowed(params, ${record})) return rt.serve(req, server);`, 'another route may match it'),
+      );
+    }
   }
   if (!route.anyAccept) {
     out.push(...head);

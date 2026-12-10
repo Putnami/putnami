@@ -69,6 +69,21 @@ export class RouteController<CONTEXT extends HttpRequestContext = HttpRequestCon
   }
 
   /**
+   * Returns all handlers of `method` matching `path`, ordered by score, for a
+   * request whose `Accept` header is `accept`: {@link find} for a path the
+   * caller already holds, such as the pattern of a static route Bun matched.
+   */
+  findPath<FC extends CONTEXT = CONTEXT>(
+    method: string,
+    path: string,
+    accept: string | null,
+  ): HandlerResult<RouteHandler<FC>>[] {
+    const router = this.routes?.[method];
+    if (router === undefined) return [];
+    return router.find(path, requestAcceptOf(this.contentNegotiation ? accept : null));
+  }
+
+  /**
    * Return all HTTP methods that have at least one handler matching the given path.
    */
   findMethods(path: string): string[] {

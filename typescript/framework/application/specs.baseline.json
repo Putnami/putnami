@@ -95,6 +95,7 @@
     "typescript/http-services#error-answers",
     "typescript/http-services#malformed-json-body",
     "typescript/http-services#method-fallbacks",
+    "typescript/http-services#native-route-parity",
     "typescript/http-services#precompressed-files",
     "typescript/http-services#problem-details",
     "typescript/http-services#rate-limit",

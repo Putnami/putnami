@@ -43,7 +43,7 @@ import { HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
 import type { MiddlewareForm } from './middleware-form';
-import { type NativeEndpoint, nativeEndpoints, paramsAgree, patternsMayOverlap } from './native-endpoints';
+import { type NativeEndpoint, nativeEndpoints, paramsAgree } from './native-endpoints';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
 import {
   answersProblemDetails,
@@ -57,6 +57,7 @@ import {
 } from './problem-details';
 import { retainRawHttpStreamScope } from './raw-http-stream';
 import { requestAcceptOf } from './request-accept';
+import { pathnameOf } from './url.scanner';
 import { boundRequestBody, requestBodyBound } from './request-body-bound';
 import { RequestDeadlines } from './request-deadlines';
 import { RouteController } from './route.controller';
@@ -987,7 +988,10 @@ export class HttpPlugin implements Plugin {
             method,
             route: compiled.route,
             bunPath: endpoint.bunPath,
-            params: endpoint.paramNames,
+            params: endpoint.rest !== undefined ? [...endpoint.paramNames, '*'] : endpoint.paramNames,
+            checkedParams: endpoint.checkedParams,
+            shadowed: endpoint.shadowed !== undefined,
+            rest: endpoint.rest !== undefined,
             forms: compiled.forms.map((form) => ({
               option: form.option ?? 'a middleware of the application',
               hooks: FORM_HOOKS.filter((hook) => form[hook] !== undefined),
@@ -1001,7 +1005,12 @@ export class HttpPlugin implements Plugin {
       });
       generation = {
         routes,
-        shape: { asyncContext, deadlines: deadlines !== undefined, routes: routes.map((g) => g.shape) },
+        shape: {
+          asyncContext,
+          deadlines: deadlines !== undefined,
+          rewrites: this._rewrites.length > 0,
+          routes: routes.map((g) => g.shape),
+        },
       };
       return generation;
     };
@@ -1029,7 +1038,13 @@ export class HttpPlugin implements Plugin {
           if (form === undefined) throw new Error(`the route ${describeRoute(route)} has no form ${index}`);
           return form as unknown as GeneratedForm;
         },
-        paramsAgree: (params, route) => paramsAgree(params, (route as GeneratableRoute).endpoint.paramNames),
+        paramsAgree: (params, route) => paramsAgree(params, (route as GeneratableRoute).endpoint.checkedParams),
+        shadowed: (params, route) => {
+          const { shadowed } = (route as GeneratableRoute).endpoint;
+          return shadowed !== undefined && (shadowed === true || shadowed(params));
+        },
+        rest: (req, route) => ((route as GeneratableRoute).endpoint.rest as RestParams)(pathnameOf(req.url)),
+        rewritten: (req) => this._rewrites.length !== 0 && this.rewrittenUrl(req) !== undefined,
         // A route whose Accept is matched keeps the native handler that matches it.
         negotiated: (req, server, route) =>
           (nativeOf.get(route as GeneratableRoute) as BunNativeHandler)(req, server as Server<WsDataType>),
@@ -1317,14 +1332,16 @@ export class HttpPlugin implements Plugin {
    * wrapped to coerce `HttpResponse` results, per-method routes become a
    * method map.
    *
-   * Then each endpoint Bun can match alone ({@link nativeEndpoints}) joins
-   * the map under its method, unless a native route holds its path: Bun
-   * matches it and hands the match to `serveRequest`, which runs the whole
-   * pipeline without the JS router. A request that could be answered
-   * differently goes back to `serveRequest` unmatched: a HEAD Bun serves
-   * from the GET route, a path Bun reads another way (an encoded param, a
-   * leading `//`), an Accept the endpoint refuses. A server with rewrites
-   * maps no endpoint: a rewrite may route the request elsewhere.
+   * Then each endpoint Bun can match ({@link nativeEndpoints}) joins the
+   * map under its method, unless a native route may share a path with it:
+   * Bun matches it and hands the match to `serveRequest`, which runs the
+   * whole pipeline without the JS router. A request that could be answered
+   * differently goes back to `serveRequest` unmatched: a HEAD Bun serves from
+   * the GET route, a path Bun reads another way (an encoded param, a leading
+   * `//`), a path another route may also match, an Accept the endpoint
+   * refuses, a request a rewrite routes elsewhere. A static route another
+   * route also matches hands the JS router's whole match on its path to the
+   * pipeline, its fallthrough included.
    */
   private buildNativeRoutes(
     serveRequest: ServeRequest,
@@ -1350,18 +1367,29 @@ export class HttpPlugin implements Plugin {
 
     // A native route runs ahead of the pipeline: an endpoint whose pattern any
     // native route may share a path with stays on the fetch path.
-    const nativePaths = this._nativeRoutes.map(({ path }) => path);
-    const endpoints = this._rewrites.length === 0 ? nativeEndpoints(this._routeEntries) : [];
+    // Each route's params take the names the JS router gives them.
+    const endpoints = nativeEndpoints(
+      this._routeEntries,
+      this._nativeRoutes.map(({ path }) => path),
+      (route, witness) => {
+        const found = this.router
+          .findPath(route.method, witness, null)
+          .find((match) => match.handler === route.handler && match.route === routerPathOf(route.path));
+        return found === undefined ? undefined : Object.keys(found.params ?? {}).filter((name) => name !== '*');
+      },
+    );
     const compiledRoutes: string[] = [];
     const chained: { method: string; route: string; reason: string }[] = [];
+    const rewrites = this._rewrites;
+    const rewritten = (req: Request) => this.rewrittenUrl(req) !== undefined;
     for (const endpoint of endpoints) {
-      if (nativePaths.some((path) => patternsMayOverlap(endpoint.route, path))) continue;
       let byMethod = routes[endpoint.bunPath] as Record<string, BunNativeHandler> | undefined;
       if (byMethod === undefined) {
         byMethod = {};
         routes[endpoint.bunPath] = byMethod;
       }
-      const compiled = compile(endpoint);
+      // A route another route matches on every path Bun hands it runs the JS router's match.
+      const compiled = endpoint.shadowed === true ? 'another route matches its paths' : compile(endpoint);
       if (typeof compiled === 'string')
         chained.push({ method: endpoint.method, route: endpoint.route, reason: compiled });
       else compiledRoutes.push(`${endpoint.method} ${endpoint.route}`);
@@ -1370,6 +1398,9 @@ export class HttpPlugin implements Plugin {
         serveRequest,
         typeof compiled === 'string' ? undefined : compiled,
         this.options.contentNegotiation !== false,
+        rewrites,
+        rewritten,
+        (req) => this.router.findPath(endpoint.method, endpoint.route, req.headers.get('Accept')),
       );
       empty = false;
     }
@@ -1532,7 +1563,16 @@ function createJsonErrorResponse(status: number, error: string, headers?: Header
   });
 }
 
+/** The params a wildcard route reads from a request's URL path; see {@link NativeEndpoint.rest}. */
+type RestParams = NonNullable<NativeEndpoint['rest']>;
+
 const NATIVE_PARAM_RE = /\[([^\]]+)\]/g;
+
+/** A route path as the JS router records it: a leading slash, trimmed. */
+function routerPathOf(path: string): string {
+  const route = path === '' ? '/' : path[0] === '/' ? path : `/${path}`;
+  return route.trim();
+}
 
 /** Convert a Putnami route path (`/users/[id]`) to Bun's native router syntax (`/users/:id`). */
 function toBunPath(path: string): string {
@@ -1577,24 +1617,39 @@ function nativeEndpointHandler(
   serveRequest: ServeRequest,
   compiled: CompiledServe | undefined,
   negotiate: boolean,
+  rewrites: readonly unknown[],
+  rewritten: (req: Request) => boolean,
+  matchAll: (req: Request) => HandlerResult<RouteHandler<HttpRequestContext>>[],
 ): BunNativeHandler {
-  const { method, match, slashes, hasParams, paramNames } = endpoint;
+  const { method, match, slashes, hasParams, checkedParams, shadowed, rest } = endpoint;
   // No Accept header refuses a route that declares no media type or `*​/*`, nor
   // any route of a server that does not negotiate: a compiled route then reads
   // no header to match.
   const answersAnyAccept = !negotiate || match.accept.size === 0 || match.accept.has('*/*');
   return (req, server) => {
+    // A rewrite may route the request elsewhere: the pipeline rewrites it and the JS router matches it.
+    if (rewrites.length !== 0 && rewritten(req)) return serveRequest(req, server);
     // Bun serves HEAD from the GET route: the pipeline derives HEAD itself.
     if (req.method !== method) return serveRequest(req, server);
     // Bun hands a route only a target that spells it (`/health`, with a
     // query or in absolute form); `//health`, `/./health`, `/h%65alth` or
     // `/HEALTH` go to fetch (bun-router.test.ts). A route Bun matches reads
     // no URL: Bun builds `req.url` on each read, and the context reads it on
-    // demand. Bun's decoded params stand when the JS router reads them the same way.
+    // demand. Bun's decoded params stand when the JS router reads them the
+    // same way, and no other route may match the path.
     let params: Record<string, string> | undefined;
-    if (hasParams) {
+    if (rest !== undefined) {
+      // A wildcard route reads the path the JS router reads.
+      params = rest(pathnameOf(req.url));
+      if (params === undefined) return serveRequest(req, server);
+    } else if (hasParams) {
       params = (req as Request & { params: Record<string, string> }).params;
-      if (!paramsAgree(params, paramNames)) return serveRequest(req, server);
+      if (checkedParams.length > 0 && !paramsAgree(params, checkedParams)) return serveRequest(req, server);
+      if (shadowed !== undefined && (shadowed === true || shadowed(params))) return serveRequest(req, server);
+    } else if (shadowed === true) {
+      // A static route another route also matches: the JS router's whole match on its path, in its order.
+      const matched = matchAll(req);
+      return matched.length === 0 ? serveRequest(req, server) : serveRequest(req, server, matched, undefined, method);
     }
     if (compiled !== undefined && answersAnyAccept) return compiled(req, server, params);
     const accepted = acceptScore(match.accept, requestAcceptOf(negotiate ? req.headers.get('Accept') : null));

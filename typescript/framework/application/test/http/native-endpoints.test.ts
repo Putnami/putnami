@@ -34,6 +34,11 @@ const fetchRoute = (method: RegisteredRoute['method'], path: string): Registered
   handler: servedByFetch(() => ({ ok: true })),
 });
 const mapped = (routes: RegisteredRoute[]) => nativeEndpoints(routes).map((e) => `${e.method} ${e.bunPath}`);
+/** Each mapped route, with whether another route may match a path Bun hands it. */
+const shadowing = (routes: RegisteredRoute[]) =>
+  nativeEndpoints(routes).map(
+    (e) => `${e.method} ${e.bunPath}${e.shadowed === true ? ' always' : e.shadowed === undefined ? '' : ' maybe'}`,
+  );
 
 describe('nativeEndpoints', () => {
   it('maps a route alone at its pattern, in Bun syntax', () => {
@@ -52,7 +57,10 @@ describe('nativeEndpoints', () => {
 
   it('leaves out a route kept on the fetch path, and still reads its pattern', () => {
     expect(mapped([fetchRoute('GET', '/health'), endpointRoute('GET', '/items')])).toEqual(['GET /items']);
-    expect(mapped([fetchRoute('GET', '/users/[id]'), endpointRoute('GET', '/users/me')])).toEqual([]);
+    // The route kept on fetch also matches /users/me: the JS router answers it.
+    expect(shadowing([fetchRoute('GET', '/users/[id]'), endpointRoute('GET', '/users/me')])).toEqual([
+      'GET /users/me always',
+    ]);
   });
 
   it('leaves out a method Bun does not serve by name', () => {
@@ -61,22 +69,53 @@ describe('nativeEndpoints', () => {
     );
   });
 
-  it('leaves out overlapping patterns of one method, and only of that method', () => {
+  it('maps overlapping patterns of one method, each knowing the routes Bun ranks after it', () => {
     const routes = [
       endpointRoute('GET', '/users/[id]'),
       endpointRoute('GET', '/users/me'),
       endpointRoute('POST', '/users/me'),
       endpointRoute('GET', '/users/[id]/tasks'),
+      endpointRoute('GET', '/users/[id]/[view]'),
     ];
-    expect(mapped(routes)).toEqual(['GET /users/:id/tasks', 'POST /users/me']);
+    // Bun picks /users/me over /users/:id; /users/:id/:view may still match a path Bun hands /users/:id/tasks.
+    expect(shadowing(routes)).toEqual([
+      'GET /users/:id',
+      'GET /users/me always',
+      'GET /users/:id/tasks always',
+      'GET /users/:id/:view',
+      'POST /users/me',
+    ]);
+    const mixed = nativeEndpoints([endpointRoute('GET', '/a/[x]/c'), endpointRoute('GET', '/a/b/[y]')]);
+    const [first, second] = mixed;
+    // Bun hands /a/b/c to /a/b/:y; the JS router answers it with /a/[x]/c.
+    expect(first?.shadowed).toBeUndefined();
+    expect(typeof second?.shadowed === 'function' && second.shadowed({ y: 'c' })).toBe(true);
+    expect(typeof second?.shadowed === 'function' && second.shadowed({ y: 'd' })).toBe(false);
   });
 
-  it('leaves out a pattern with two handlers', () => {
-    expect(mapped([endpointRoute('GET', '/items'), endpointRoute('GET', '/items')])).toEqual([]);
+  it('keeps a pattern with two handlers on the fetch path, and the routes it overlaps defer to it', () => {
+    expect(shadowing([endpointRoute('GET', '/items'), endpointRoute('GET', '/items')])).toEqual([]);
+    expect(
+      shadowing([endpointRoute('GET', '/items/[id]'), endpointRoute('GET', '/items/[id]'), plainRoute('GET', '/x')]),
+    ).toEqual(['GET /x']);
   });
 
-  it('maps no route of a method with a wildcard, an optional or a suffixed pattern', () => {
-    for (const other of ['/[...rest]', '/files/*', '/report.[format]', '/docs/(lang)', '/trailing/']) {
+  it('maps a wildcard route, and keeps one whose prefix ends where another route has a param on fetch', () => {
+    const wildcard = nativeEndpoints([plainRoute('GET', '/files/*'), plainRoute('GET', '/files/readme')]);
+    expect(wildcard.map((e) => `${e.bunPath} ${e.rest === undefined ? '' : 'rest'}`)).toEqual([
+      '/files/* rest',
+      '/files/readme ',
+    ]);
+    const rest = wildcard[0]?.rest;
+    expect(rest?.('/files/a/b')).toEqual({ '*': 'a/b' });
+    expect(rest?.('/files/readme')).toBeUndefined();
+    expect(rest?.('/files//a')).toBeUndefined();
+    expect(rest?.('/other/a')).toBeUndefined();
+    expect(mapped([plainRoute('GET', '/files/*'), plainRoute('GET', '/files/[name]')])).toEqual(['GET /files/:name']);
+  });
+
+  it('maps no route of a method with an optional, a suffixed or a catch-all pattern', () => {
+    for (const other of ['/[...rest]', '/files/*/x', '/report.[format]', '/docs/(lang)', '/trailing/']) {
       expect(
         mapped([endpointRoute('GET', '/items'), plainRoute('GET', other), endpointRoute('PUT', '/items')]),
       ).toEqual(['PUT /items']);
@@ -250,13 +289,17 @@ describe('endpoints served through Bun routes', () => {
     await missing.arrayBuffer();
   });
 
-  it('maps no endpoint on a server with rewrites', async () => {
-    const { base, routed } = await start((plugin) => plugin.rewrite(() => undefined));
+  it('maps the endpoints of a server with rewrites, and hands a rewritten request to the JS router', async () => {
+    const { base, routed } = await start((plugin) =>
+      plugin.rewrite((_req, path) => (path === '/users/me' ? '/users/7' : undefined)),
+    );
     const res = await fetch(`${base}/users/7`);
     expect(await res.json()).toEqual({ id: '7', route: '/users/[id]' });
     const encoded = await fetch(`${base}/users/a%20b`);
     expect(await encoded.json()).toEqual({ id: 'a b', route: '/users/[id]' });
-    expect(routed()).toBe(2);
+    expect(routed()).toBe(0);
+    expect(await (await fetch(`${base}/users/me`)).json()).toEqual({ id: '7', route: '/users/[id]' });
+    expect(routed()).toBe(1);
   });
 
   it('matches a plain http() route in Bun, and leaves a route kept on fetch to the JS router', async () => {

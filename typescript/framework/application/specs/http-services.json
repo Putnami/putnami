@@ -111,6 +111,10 @@
       "text": "A rewrite runs before matching, the first served path winning; the handler sees the rewritten URL."
     },
     {
+      "id": "native-route-parity",
+      "text": "A request Bun's router matches answers as the JS router would: overlapping, wildcard and rewritten routes stay on Bun's table, and a request the routers could answer apart goes to the JS router, unless the endpoint's schema types the parameter they read apart as a Uuid, number or boolean, which answers 400."
+    },
+    {
       "id": "request-scoped-providers-carry-per-request-data",
       "text": "A 'scoped' provider is built once per request, only when its endpoint injects it, and read on ctx.deps."
     }
