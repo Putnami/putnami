@@ -114,6 +114,29 @@ describe('installTracker', () => {
     expect(event?.page?.route).toBeUndefined();
     expect(event?.page?.path).toBe('/docs/routing');
   });
+
+  it('drops a route the protocol grammar refuses, and keeps the page view', () => {
+    // A declared path may hold a character no route may, and a router pattern
+    // a shape the grammar refuses; the server resolves the route from the path.
+    for (const route of [
+      '/docs/tooling-&-workspace',
+      '/a/[[...slug]]',
+      '/users/[id].json',
+      '/blog/[post]-id',
+      '/docs/',
+      '/a//b',
+      `/${'a'.repeat(300)}`,
+    ]) {
+      const boot = fakeBootstrap({ route });
+      installTracker(boot);
+
+      const [event] = queued(fake, boot);
+      expect({ route, sent: event?.page?.route }).toEqual({ route, sent: undefined });
+      expect(event?.page?.path).toBe('/docs/routing');
+      uninstallTracker();
+      fake.localStorage.entries.clear();
+    }
+  });
 });
 
 describe('client navigation', () => {

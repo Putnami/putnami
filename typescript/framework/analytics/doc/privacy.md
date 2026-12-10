@@ -54,7 +54,7 @@ plugin only asks. `forget(ctx)` erases the cookie on the response.
 | `app`, `env`, `app_version` | strings | Your application's own envelope. |
 | `visitor_id`, `visitor_kind` | 22 characters, `daily` / `cookie` | See the identity section below. |
 | `user_id` | `ctx.user.sub`, or null | The authenticated subject, when your application has one. Never sent to the browser. |
-| `route`, `path` | pattern and root-relative path | Query and fragment stripped, 512 bytes maximum. |
+| `route`, `path` | declared path or route pattern, and root-relative path | Query and fragment stripped, 512 bytes maximum. |
 | `referrer`, `referrer_type` | origin plus pathname, and a five-value class | Query and fragment stripped. |
 | `utm_source` … `utm_term` | five strings, 128 characters each | Only the five `utm_*` keys are read from the query string. |
 | `status_code`, `render_ms`, `engagement_ms` | numbers | |

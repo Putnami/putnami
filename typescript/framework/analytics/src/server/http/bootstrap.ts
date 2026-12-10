@@ -11,7 +11,7 @@ import type { AnalyticsRuntime } from '../runtime';
 export interface AnalyticsBootstrap {
   /** The server-minted page-view event id the client re-sends enrichment for. */
   pv: string;
-  /** The matched route pattern of this view. */
+  /** The route of this view: the path the build declared, or the matched pattern. */
   route: string;
   /** Where the tracker POSTs its batches. */
   endpoint: string;
@@ -35,7 +35,7 @@ export interface AnalyticsBootstrap {
  *
  * @param rt - The analytics runtime.
  * @param pv - The server-minted page-view event id.
- * @param route - The matched route pattern, or `__unmatched__`.
+ * @param route - The declared path, the matched route pattern, or `__unmatched__`.
  * @returns The bootstrap payload.
  */
 export function buildBootstrap(

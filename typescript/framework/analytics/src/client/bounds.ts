@@ -12,6 +12,9 @@ export const MAX_PROP_STRING_LEN = 256;
 export const MAX_PROP_KEYS = 20;
 /** Action property key (protocol `PropKeyRe`). */
 export const PROP_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
+/** Putnami route pattern with `[param]` and `[...rest]` (protocol `RouteRe`). */
+export const ROUTE_RE =
+  /^\/([A-Za-z0-9._~-]+|\[[A-Za-z0-9_]+\]|\[\.\.\.[A-Za-z0-9_]+\])(\/([A-Za-z0-9._~-]+|\[[A-Za-z0-9_]+\]|\[\.\.\.[A-Za-z0-9_]+\]))*$|^\/$/;
 
 /** Bytes one code point occupies when UTF-8 encoded. */
 function codePointBytes(codePoint: number): number {

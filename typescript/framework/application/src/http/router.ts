@@ -17,6 +17,12 @@ export interface HandlerResult<T> {
 }
 
 type Handler<T> = {
+  /**
+   * The route this handler was registered under. A trie node can end several
+   * routes, a catch-all `/docs/*` and the `/docs/` route it hangs from among
+   * them, so a match names the handler's own route, never the node's.
+   */
+  route: string;
   handler: T;
   accept: Set<string>;
   statusCode: number;
@@ -214,6 +220,7 @@ export class Router<T = undefined> {
         mapEligible = false;
         n.wildcard ||= [];
         n.wildcard.push({
+          route,
           handler,
           statusCode: option.statusCode || 200,
           accept: new Set(option.accept || []),
@@ -284,6 +291,7 @@ export class Router<T = undefined> {
     }
     n.route = route;
     const entryHandler: Handler<T> = {
+      route,
       handler,
       accept: new Set(option?.accept || []),
       statusCode: option?.statusCode || 200,
@@ -327,9 +335,8 @@ export class Router<T = undefined> {
     if (entry.exclusive === undefined) {
       const matches: NodeMatch<T>[] = [];
       visitNode({ path, n: this.tree, i: 0, matches, requestAccept: [] });
-      // By handler identity: a trie node keeps one route string, so a
-      // catch-all, group or optional route ending on the same node as the
-      // static route can carry its string.
+      // By handler identity: a catch-all, group or optional route can end on
+      // the same trie node as the static route.
       entry.exclusive =
         matches.length === entry.handlers.length && matches.every((m) => entry.handlers.includes(m.handler));
     }
@@ -465,7 +472,7 @@ function matchStaticEntry<T>(entry: StaticEntry<T>, requestAccept: readonly stri
     }
     results.push({
       handler: handler.handler,
-      route: entry.route,
+      route: handler.route,
       score: entry.slashes * 10 * acceptScore,
       accept: handler.accept,
       statusCode: handler.statusCode,
@@ -607,7 +614,6 @@ function extractParameterValue<T>(
  */
 function pushMatch<T>(
   ctx: Context<T>,
-  node: Node<T>,
   coef: number,
   slashesCounter: number,
   handler: Handler<T>,
@@ -621,7 +627,7 @@ function pushMatch<T>(
     return;
   }
   const match: NodeMatch<T> = {
-    route: node.route as string,
+    route: handler.route,
     handler,
     score: slashesCounter * coef * acceptScore,
   };
@@ -646,7 +652,7 @@ function visitWildcard<T>(ctx: Context<T>, slashesCounter: number): void {
         '*': remainingPath.startsWith('/') ? remainingPath.slice(1) : remainingPath,
       };
     }
-    pushMatch(ctx, n, 0.1, slashesCounter, handler, currentParams);
+    pushMatch(ctx, 0.1, slashesCounter, handler, currentParams);
   }
 }
 
@@ -689,7 +695,7 @@ function visitParamNode<T>(ctx: Context<T>, startIndex: number, slashesCounter: 
 
   if (n.handlers && i === path.length) {
     for (const handler of n.handlers) {
-      pushMatch(ctx, n, 0.3, slashesCounter, handler, currentParams);
+      pushMatch(ctx, 0.3, slashesCounter, handler, currentParams);
     }
   }
 
@@ -719,7 +725,7 @@ function visitNode<T>(context: Context<T>): void {
     if (i >= path.length) {
       if (n.handlers && !n.paramName) {
         for (const handler of n.handlers) {
-          pushMatch(context, n, 10, slashesCounter, handler, params);
+          pushMatch(context, 10, slashesCounter, handler, params);
         }
       }
       return;

@@ -22,6 +22,10 @@
       "text": "No response waits for the sink; a full queue drops and counts its oldest rows, and stop() drains within its deadline."
     },
     {
+      "id": "a-view-counts-under-the-path-the-build-declared",
+      "text": "A page view records the path the build declared for the requested page as its route, a path outside that set keeps its matched pattern, and only an HTML document counts as a view."
+    },
+    {
       "id": "acceptance-is-not-an-oracle",
       "text": "Ingest answers 202 whatever it stored; only a non-JSON body (400) or an oversized one (413) differ."
     },

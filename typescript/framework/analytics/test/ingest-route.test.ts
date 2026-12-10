@@ -114,6 +114,44 @@ afterEach(async () => {
   resetConfigLoader();
 });
 
+describe('a client page view of a page the build declared', () => {
+  specTest(
+    'counts under its own path, and a page outside the set keeps its pattern',
+    {
+      feature: FEATURE,
+      requirement: 'a-view-counts-under-the-path-the-build-declared',
+      check: 'a-client-view-counts-under-its-declared-path',
+    },
+    async () => {
+      const sink = await startApp({}, { knownRoutes: ['/', '/docs/[...page]', '/docs/getting-started'] });
+      const other = {
+        ...PAGE_VIEW,
+        eventId: '01920000-0000-7000-8000-000000000003',
+        page: { ...PAGE_VIEW.page, path: '/docs/elsewhere' },
+      };
+      const forged = {
+        ...PAGE_VIEW,
+        eventId: '01920000-0000-7000-8000-000000000004',
+        page: { path: '/wp-admin', route: '/wp-admin' },
+      };
+
+      await testApp?.fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { ...JSON_TYPE, 'user-agent': CHROME_UA },
+        body: body([PAGE_VIEW, other, forged]),
+      });
+      await flush();
+
+      const routes = sink.named('page_view').map((row) => [row.path, row.route]);
+      expect(routes).toEqual([
+        ['/docs/getting-started', '/docs/getting-started'],
+        ['/docs/elsewhere', '/docs/[...page]'],
+        ['/wp-admin', '__unknown__'],
+      ]);
+    },
+  );
+});
+
 describe('the ingest route', () => {
   it('accepts a valid batch with an empty 202 and stores client rows', async () => {
     const sink = await startApp();
