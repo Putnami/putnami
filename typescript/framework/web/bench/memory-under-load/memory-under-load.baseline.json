@@ -1,0 +1,5285 @@
+{
+  "host": "4-vCPU Intel Xeon @ 2.10 GHz Linux container, server pinned to one CPU, client on two others, no Docker",
+  "bun": "1.4.5",
+  "builds": {
+    "0.6.2": "the published 0.6.2: the subject web/subjects/putnami-web/cache of Putnami/bench at tag 2026-12-07-web (beaaa038), unchanged, built by its own CLI 0.6.2 (sha256 bccd154db0a769000e5c51436885885c110230c5bae43c81adcd948f4f27c30f for linux/amd64, as its putnami.lock.json pins) with putnami build --compile on the published packages",
+    "main": "the same subject on this workspace's sources at 7ee7bce5d, built with ./putnamiw build --compile",
+    "change": "main with the sweep of expired in-memory cache entries"
+  },
+  "pageCache": {
+    "entries": 1000,
+    "bytesPerEntry": 12187,
+    "representation": "one 8-bit JSC string per page, its HTML of 11,767 ASCII characters: the cache holds 11.6 MiB of strings, outside the collected heap; React alone stores 6.4 kB pages without hydration data",
+    "method": "a heap snapshot after /user/cached filled under 1,000 users, strings over 5,000 bytes: 1,000 of 11,783 to 12,389 bytes",
+    "release": {
+      "method": "after /user/cached filled under 1,000 users for 8 s, 70 s idle, then a full collection through heap-preload.ts (SIGUSR2): VmRSS and the heap; m2 is main, sweep is main with the sweep",
+      "rounds": [
+        {
+          "round": 1,
+          "variant": "m2",
+          "rssMiB": 95.832,
+          "stats": {
+            "heapSize": 17972277,
+            "extraMemorySize": 14162117
+          }
+        },
+        {
+          "round": 1,
+          "variant": "sweep",
+          "rssMiB": 76.6914,
+          "stats": {
+            "heapSize": 5516158,
+            "extraMemorySize": 1932190
+          }
+        },
+        {
+          "round": 2,
+          "variant": "m2",
+          "rssMiB": 96.8789,
+          "stats": {
+            "heapSize": 17947793,
+            "extraMemorySize": 14139057
+          }
+        },
+        {
+          "round": 2,
+          "variant": "sweep",
+          "rssMiB": 76.6758,
+          "stats": {
+            "heapSize": 5527651,
+            "extraMemorySize": 1943859
+          }
+        }
+      ]
+    },
+    "liveMiB": 11.6,
+    "kept": "kept by web-memory-under-load-is-kept: the entries within their TTL, 1,000 x 12.2 kB, 11.6 MiB of strings against React alone's 6.4 kB pages; the subject caches each user's page for 60 s, and the page hydrates with its data",
+    "passUs": {
+      "method": "run by hand: an InMemoryCacheStorage of @putnami/application filled with 10,000 entries of a 60 s TTL, then 50 calls of sweepExpired() timed with Bun.nanoseconds(), Bun 1.4.5 pinned to one CPU; the first passes run before the JIT",
+      "samples": [
+        924.3, 1773.5, 579.1, 289.6, 361.7, 242.6, 1706.1, 1856.4, 1114.6, 133.9, 120.1, 129.9, 118.7, 112.2, 901.5,
+        606.9, 130.7, 118, 247.8, 132, 191.3, 185.1, 212.7, 281.9, 353.5, 281.7, 1864.1, 385.1, 1825, 189.8, 114.4,
+        111.5, 171.9, 117.2, 117.6, 124, 123.3, 117.8, 118.3, 166.8, 118.9, 115.1, 126.1, 1631.4, 127.9, 111.7, 131,
+        109.7, 113.1, 128
+      ],
+      "medianUs": 150.4,
+      "maxUs": 1864.1
+    }
+  },
+  "cutsTried": [
+    {
+      "cut": "the api() plugin, which the subject's /health and /publish need",
+      "rounds": 2,
+      "saved": "1.4 MiB idle, 2.5 to 3.0 MiB at peak",
+      "outcome": "kept by web-memory-under-load-is-kept: the application serves endpoints with it"
+    },
+    {
+      "cut": "every plugin but http(): the framework core at boot",
+      "rounds": 1,
+      "saved": "3.3 MiB idle; its peak was not measured",
+      "outcome": "kept by web-memory-under-load-is-kept: what boots is what serves a request"
+    },
+    {
+      "cut": "the page's hydration data",
+      "rounds": 2,
+      "saved": "0 MiB with /user/live alone, nothing cached, and 10 % of the CPU per request; in the sequence its data is cached once per user, about (12.2 - 6.4) kB x 1,000 = 5.5 MiB, not measured",
+      "outcome": "kept by web-memory-under-load-is-kept: the page hydrates with it"
+    },
+    {
+      "cut": "the copy of a page cache entry on each read, and the disk files of per-user pages",
+      "rounds": 1,
+      "saved": "0 MiB at peak, 15 % of the CPU of a /user/cached hit, and 16 MB of disk files",
+      "outcome": "landed: per-user cached pages stay in memory only, and a hit serves the frozen entry"
+    },
+    {
+      "cut": "compile variants, 3 rounds each: bytes of the embedded bundle, resident MiB under load, median peak MiB (range): as built 7.10 MB, 5.9, 103.4 (101.6 to 103.7); no bytecode 2.42 MB, 2.8, 105.0 (103.4 to 106.2); minified 5.55 MB, 5.2, 103.6 (103.2 to 103.8); NODE_ENV inlined, no React development build, 5.67 MB, 5.3, 104.2 (101.3 to 104.4); inlined and minified 4.55 MB, 4.6, 101.2 (101.1 to 102.8); inlined without bytecode 1.62 MB, 2.0, 103.3 (102.9 to 103.8)",
+      "rounds": 3,
+      "saved": "up to 3.9 MiB of resident bundle; every peak within the spread of its rounds, 0.6 to 3.1 MiB",
+      "outcome": "kept by web-memory-under-load-is-kept, as built: inlining NODE_ENV saves 1.43 MB of bytes and 0.6 MiB resident, not memory at peak, and would freeze the framework's own run-time reads of NODE_ENV"
+    },
+    {
+      "cut": "modules the application never uses, reached through the @putnami/* barrels: the server pages imported statically and sideEffects false on application, runtime, utils, web and migration",
+      "rounds": 2,
+      "saved": "518 to 345 bundled modules, heap at rest 4.54 to 4.25-4.36 MB, 2 to 2.5 MiB at peak, full collection cycle 17.8 to 17.1 ms",
+      "outcome": "kept by web-memory-under-load-is-kept: 2 to 2.5 MiB at peak here; the same cut on /table/1000 (507 to 335 modules) gave no p99 gain in bench/fixed-rate; a bundle-size cut stays the owner's call"
+    },
+    {
+      "cut": "expired in-memory cache entries, released by a sweep without waiting for a read or for 10,000 entries",
+      "rounds": 3,
+      "saved": "after the TTL: see pageCache.release; at peak in the sequence, nothing: the entries are within their TTL",
+      "outcome": "landed: the sweep"
+    }
+  ],
+  "alone": {
+    "page": "part B /user/live alone, profile minimal, 64 connections, 1,000 users in turn, 5 s warm-up, 20 s window, VmRSS sampled every 100 ms, main with the sweep against React alone, 4 rounds alternated",
+    "putnamiPeakMiB": 107,
+    "reactFloorPeakMiB": 72.9,
+    "putnamiCpuPerRequestUs": 715.3,
+    "reactFloorCpuPerRequestUs": 427,
+    "peakGapMiB": 33.8,
+    "gapMiB": 32.7,
+    "spreadMiB": 2.6,
+    "parts": [
+      {
+        "part": "collected heap",
+        "cutTried": true,
+        "MiB": 13.7
+      },
+      {
+        "part": "memory cells hold outside the heap, string buffers among it",
+        "cutTried": true,
+        "MiB": 1.3
+      },
+      {
+        "part": "other anonymous memory, JIT compilers and malloc among it, not split",
+        "cutTried": false,
+        "MiB": 5.3
+      },
+      {
+        "part": "bundle embedded in the executable",
+        "cutTried": true,
+        "MiB": 5.6
+      },
+      {
+        "part": "the executable's read-only data",
+        "cutTried": false,
+        "MiB": 0
+      },
+      {
+        "part": "Bun native code the framework reaches",
+        "cutTried": false,
+        "MiB": 5.3
+      },
+      {
+        "part": "JIT code",
+        "cutTried": false,
+        "MiB": 1.5
+      },
+      {
+        "part": "shared libraries and stack",
+        "cutTried": false,
+        "MiB": 0
+      }
+    ],
+    "residualMiB": 0,
+    "attributed": true,
+    "rounds": {
+      "putnami": [
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 1364,
+          "ok": 27282,
+          "failed": 0,
+          "cpuPerRequestUs": 694.2,
+          "rssStartMiB": 102.1,
+          "rssPeakMiB": 106.6,
+          "rssMeanMiB": 102.3,
+          "rssEndMiB": 102,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 36.9,
+            "executableData": 5.7,
+            "executableReadOnly": 5.9,
+            "anonymous": 48.7,
+            "brkHeap": 0,
+            "jitCode": 2.8,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 27.5,
+          "heapExtraMiB": 4
+        },
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 1394,
+          "ok": 27883,
+          "failed": 0,
+          "cpuPerRequestUs": 672.1,
+          "rssStartMiB": 102.2,
+          "rssPeakMiB": 107,
+          "rssMeanMiB": 101.5,
+          "rssEndMiB": 101.7,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 36.8,
+            "executableData": 5.7,
+            "executableReadOnly": 5.9,
+            "anonymous": 47.8,
+            "brkHeap": 0,
+            "jitCode": 2.6,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 27.8,
+          "heapExtraMiB": 4.3
+        },
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 1277,
+          "ok": 25547,
+          "failed": 0,
+          "cpuPerRequestUs": 736.3,
+          "rssStartMiB": 100.5,
+          "rssPeakMiB": 107.8,
+          "rssMeanMiB": 102.5,
+          "rssEndMiB": 102.5,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 36.9,
+            "executableData": 5.7,
+            "executableReadOnly": 5.9,
+            "anonymous": 48.8,
+            "brkHeap": 0,
+            "jitCode": 2.6,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 28.5,
+          "heapExtraMiB": 4.5
+        },
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 1256,
+          "ok": 25114,
+          "failed": 0,
+          "cpuPerRequestUs": 771.7,
+          "rssStartMiB": 102.6,
+          "rssPeakMiB": 107,
+          "rssMeanMiB": 102.2,
+          "rssEndMiB": 101.8,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 36.9,
+            "executableData": 5.7,
+            "executableReadOnly": 5.9,
+            "anonymous": 48.4,
+            "brkHeap": 0,
+            "jitCode": 2.6,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 27.8,
+          "heapExtraMiB": 4.3
+        }
+      ],
+      "reactFloor": [
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 2241,
+          "ok": 44825,
+          "failed": 0,
+          "cpuPerRequestUs": 369.4,
+          "rssStartMiB": 66.9,
+          "rssPeakMiB": 72.1,
+          "rssMeanMiB": 68.2,
+          "rssEndMiB": 67,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 31.6,
+            "executableData": 0.1,
+            "executableReadOnly": 5.9,
+            "anonymous": 26.9,
+            "brkHeap": 0,
+            "jitCode": 1.2,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 14.2,
+          "heapExtraMiB": 3
+        },
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 1988,
+          "ok": 39765,
+          "failed": 0,
+          "cpuPerRequestUs": 444.1,
+          "rssStartMiB": 68.8,
+          "rssPeakMiB": 73.6,
+          "rssMeanMiB": 69.8,
+          "rssEndMiB": 68.4,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 31.6,
+            "executableData": 0.1,
+            "executableReadOnly": 5.9,
+            "anonymous": 28.6,
+            "brkHeap": 0,
+            "jitCode": 1.1,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 13.8,
+          "heapExtraMiB": 2.8
+        },
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 1969,
+          "ok": 39386,
+          "failed": 0,
+          "cpuPerRequestUs": 446.1,
+          "rssStartMiB": 83,
+          "rssPeakMiB": 75.3,
+          "rssMeanMiB": 71,
+          "rssEndMiB": 68.7,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 31.6,
+            "executableData": 0.1,
+            "executableReadOnly": 5.9,
+            "anonymous": 29.7,
+            "brkHeap": 0,
+            "jitCode": 1.1,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 14.3,
+          "heapExtraMiB": 3
+        },
+        {
+          "url": "http://127.0.0.1:8085/user/live",
+          "rps": 2110,
+          "ok": 42208,
+          "failed": 0,
+          "cpuPerRequestUs": 409.9,
+          "rssStartMiB": 68,
+          "rssPeakMiB": 72.3,
+          "rssMeanMiB": 68.8,
+          "rssEndMiB": 67.8,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 31.6,
+            "executableData": 0.1,
+            "executableReadOnly": 5.9,
+            "anonymous": 27.3,
+            "brkHeap": 0,
+            "jitCode": 1.1,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 14.5,
+          "heapExtraMiB": 3
+        }
+      ]
+    }
+  },
+  "sequence": {
+    "method": "part B pages in the benchmark's order in one fresh process per round (sequence.ts), 5 s warm-up and 20 s window per page, the peak reset by clear_refs 5 and read as VmHWM, then 65 s idle; 3 rounds alternated 0.6.2, main, change, React alone; the /user/live attribution is main with the sweep against React alone",
+    "idleMiB": {
+      "0.6.2": 50.7,
+      "main": 58.4,
+      "change": 58.4,
+      "reactFloor": 49.5
+    },
+    "pages": [
+      {
+        "page": "/",
+        "peakMiB": {
+          "0.6.2": 68.7,
+          "main": 77.9,
+          "change": 77.6,
+          "reactFloor": 56.4
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": 25.2,
+          "main": 31.1,
+          "change": 29.5,
+          "reactFloor": 10.7
+        }
+      },
+      {
+        "page": "/static",
+        "peakMiB": {
+          "0.6.2": 71.4,
+          "main": 80.7,
+          "change": 80.5,
+          "reactFloor": 55.8
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": 37.1,
+          "main": 42.3,
+          "change": 36.5,
+          "reactFloor": 20.3
+        }
+      },
+      {
+        "page": "/isr",
+        "peakMiB": {
+          "0.6.2": 89.4,
+          "main": 92.1,
+          "change": 95.4,
+          "reactFloor": 67.9
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": 75.1,
+          "main": 31.9,
+          "change": 29.7,
+          "reactFloor": 21.4
+        }
+      },
+      {
+        "page": "/tagged",
+        "peakMiB": {
+          "0.6.2": 74.9,
+          "main": 85.2,
+          "change": 89.8,
+          "reactFloor": 58.2
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": 34.6,
+          "main": 35.7,
+          "change": 30.7,
+          "reactFloor": 20.4
+        }
+      },
+      {
+        "page": "/user/cached",
+        "peakMiB": {
+          "0.6.2": 128.4,
+          "main": 136.9,
+          "change": 137.2,
+          "reactFloor": 80.3
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": 48.1,
+          "main": 45.2,
+          "change": 40.8,
+          "reactFloor": 16.8
+        }
+      },
+      {
+        "page": "/user/live",
+        "peakMiB": {
+          "0.6.2": 148.7,
+          "main": 156.4,
+          "change": 156.1,
+          "reactFloor": 94.9
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": 784.1,
+          "main": 623,
+          "change": 481.1,
+          "reactFloor": 346.6
+        }
+      }
+    ],
+    "rssAfterIdleMiB": {
+      "0.6.2": 96.7,
+      "main": 103.4,
+      "change": 105.3,
+      "reactFloor": 67
+    },
+    "userLive": {
+      "putnamiPeakMiB": 156.1,
+      "reactFloorPeakMiB": 94.9,
+      "putnamiCpuPerRequestUs": 481.1,
+      "reactFloorCpuPerRequestUs": 346.6,
+      "peakGapMiB": 61.7,
+      "gapMiB": 60.4,
+      "spreadMiB": 4.2,
+      "parts": [
+        {
+          "part": "collected heap",
+          "cutTried": true,
+          "MiB": 30.9
+        },
+        {
+          "part": "memory cells hold outside the heap, string buffers among it",
+          "cutTried": true,
+          "MiB": 6.1
+        },
+        {
+          "part": "other anonymous memory, JIT compilers and malloc among it, not split",
+          "cutTried": false,
+          "MiB": 8.3
+        },
+        {
+          "part": "bundle embedded in the executable",
+          "cutTried": true,
+          "MiB": 5.8
+        },
+        {
+          "part": "the executable's read-only data",
+          "cutTried": false,
+          "MiB": 0.7
+        },
+        {
+          "part": "Bun native code the framework reaches",
+          "cutTried": false,
+          "MiB": 6.4
+        },
+        {
+          "part": "JIT code",
+          "cutTried": false,
+          "MiB": 1.9
+        },
+        {
+          "part": "shared libraries and stack",
+          "cutTried": false,
+          "MiB": 0
+        }
+      ],
+      "residualMiB": 0.3,
+      "attributed": true
+    },
+    "rounds": {
+      "0.6.2": [
+        {
+          "idleMiB": 48.4,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 66.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 39232,
+                "ok": 784643,
+                "failed": 0,
+                "cpuPerRequestUs": 25.2,
+                "rssStartMiB": 66.2,
+                "rssPeakMiB": 66.7,
+                "rssMeanMiB": 66.2,
+                "rssEndMiB": 65.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.3,
+                  "executableData": 4.7,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 24.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.4,
+                "heapExtraMiB": 3.5
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 69.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 23855,
+                "ok": 477101,
+                "failed": 0,
+                "cpuPerRequestUs": 40.7,
+                "rssStartMiB": 66.3,
+                "rssPeakMiB": 69.5,
+                "rssMeanMiB": 66.4,
+                "rssEndMiB": 66.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.3,
+                  "executableData": 4.7,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 24.4,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.2,
+                "heapExtraMiB": 3.3
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 88.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 12695,
+                "ok": 253885,
+                "failed": 0,
+                "cpuPerRequestUs": 77.9,
+                "rssStartMiB": 68.2,
+                "rssPeakMiB": 88.7,
+                "rssMeanMiB": 82.1,
+                "rssEndMiB": 80.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.7,
+                  "executableData": 5.3,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 37.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.5,
+                "heapExtraMiB": 5.5
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 72.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 26364,
+                "ok": 527261,
+                "failed": 0,
+                "cpuPerRequestUs": 36.6,
+                "rssStartMiB": 72.6,
+                "rssPeakMiB": 72.9,
+                "rssMeanMiB": 72.5,
+                "rssEndMiB": 71.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.7,
+                  "executableData": 5.3,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 27.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.8,
+                "heapExtraMiB": 5.9
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 126.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 18985,
+                "ok": 379695,
+                "failed": 0,
+                "cpuPerRequestUs": 52.5,
+                "rssStartMiB": 124.9,
+                "rssPeakMiB": 126.2,
+                "rssMeanMiB": 124.8,
+                "rssEndMiB": 124.5,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.5,
+                  "executableData": 5.5,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 76.8,
+                  "brkHeap": 0,
+                  "jitCode": 3.1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 42.5,
+                "heapExtraMiB": 17
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 148.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1249,
+                "ok": 24985,
+                "failed": 0,
+                "cpuPerRequestUs": 784.1,
+                "rssStartMiB": 139.6,
+                "rssPeakMiB": 147.4,
+                "rssMeanMiB": 142.5,
+                "rssEndMiB": 144.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.8,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 94.5,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 62.9,
+                "heapExtraMiB": 17.8
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 94.8
+        },
+        {
+          "idleMiB": 50.8,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 69,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 34959,
+                "ok": 699167,
+                "failed": 0,
+                "cpuPerRequestUs": 28.1,
+                "rssStartMiB": 68.4,
+                "rssPeakMiB": 69,
+                "rssMeanMiB": 68.4,
+                "rssEndMiB": 67.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30,
+                  "executableData": 4.8,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 24.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16,
+                "heapExtraMiB": 3
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 71.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 26315,
+                "ok": 526284,
+                "failed": 0,
+                "cpuPerRequestUs": 37.1,
+                "rssStartMiB": 68.3,
+                "rssPeakMiB": 71.5,
+                "rssMeanMiB": 68.4,
+                "rssEndMiB": 68.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30,
+                  "executableData": 4.8,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 24.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.6,
+                "heapExtraMiB": 3.6
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 89.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 13177,
+                "ok": 263542,
+                "failed": 0,
+                "cpuPerRequestUs": 75.1,
+                "rssStartMiB": 71.7,
+                "rssPeakMiB": 88.2,
+                "rssMeanMiB": 83.8,
+                "rssEndMiB": 83.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 5.3,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 38.2,
+                  "brkHeap": 0,
+                  "jitCode": 1.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.1,
+                "heapExtraMiB": 5.1
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 74.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 29478,
+                "ok": 589567,
+                "failed": 0,
+                "cpuPerRequestUs": 32.8,
+                "rssStartMiB": 74.7,
+                "rssPeakMiB": 75,
+                "rssMeanMiB": 74.5,
+                "rssEndMiB": 73.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 5.3,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 28.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.5,
+                "heapExtraMiB": 4.5
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 132.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 20711,
+                "ok": 414229,
+                "failed": 0,
+                "cpuPerRequestUs": 48.1,
+                "rssStartMiB": 131.9,
+                "rssPeakMiB": 132.3,
+                "rssMeanMiB": 130.6,
+                "rssEndMiB": 128.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 81.3,
+                  "brkHeap": 0,
+                  "jitCode": 3.1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 42.4,
+                "heapExtraMiB": 15.4
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 148.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1209,
+                "ok": 24175,
+                "failed": 0,
+                "cpuPerRequestUs": 819.9,
+                "rssStartMiB": 144.1,
+                "rssPeakMiB": 148.3,
+                "rssMeanMiB": 143.2,
+                "rssEndMiB": 141.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.8,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 94.4,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 62.6,
+                "heapExtraMiB": 17.5
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 96.7
+        },
+        {
+          "idleMiB": 50.7,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 68.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 41556,
+                "ok": 831113,
+                "failed": 0,
+                "cpuPerRequestUs": 23.8,
+                "rssStartMiB": 68.3,
+                "rssPeakMiB": 68.7,
+                "rssMeanMiB": 68.3,
+                "rssEndMiB": 67.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30,
+                  "executableData": 4.8,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 24.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.8,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 15.8,
+                "heapExtraMiB": 2.8
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 71.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 29868,
+                "ok": 597354,
+                "failed": 0,
+                "cpuPerRequestUs": 32.1,
+                "rssStartMiB": 68.4,
+                "rssPeakMiB": 71.8,
+                "rssMeanMiB": 68.5,
+                "rssEndMiB": 68.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30,
+                  "executableData": 4.8,
+                  "executableReadOnly": 5.5,
+                  "anonymous": 24.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.2,
+                "heapExtraMiB": 3.2
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 90.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 15078,
+                "ok": 301578,
+                "failed": 0,
+                "cpuPerRequestUs": 65.8,
+                "rssStartMiB": 70.6,
+                "rssPeakMiB": 93.5,
+                "rssMeanMiB": 84.9,
+                "rssEndMiB": 86.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 5.3,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 38.7,
+                  "brkHeap": 0,
+                  "jitCode": 1.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.6,
+                "heapExtraMiB": 5.6
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 79,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 28211,
+                "ok": 564187,
+                "failed": 0,
+                "cpuPerRequestUs": 34.6,
+                "rssStartMiB": 76.5,
+                "rssPeakMiB": 78.4,
+                "rssMeanMiB": 76.4,
+                "rssEndMiB": 76.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 5.4,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 30.2,
+                  "brkHeap": 0,
+                  "jitCode": 1.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.3,
+                "heapExtraMiB": 5.3
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 128.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 25156,
+                "ok": 503118,
+                "failed": 0,
+                "cpuPerRequestUs": 39.4,
+                "rssStartMiB": 126.4,
+                "rssPeakMiB": 128.5,
+                "rssMeanMiB": 126.6,
+                "rssEndMiB": 124.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 77.4,
+                  "brkHeap": 0,
+                  "jitCode": 3,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 41.8,
+                "heapExtraMiB": 17.3
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 149.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1620,
+                "ok": 32406,
+                "failed": 0,
+                "cpuPerRequestUs": 578.3,
+                "rssStartMiB": 145.4,
+                "rssPeakMiB": 148.7,
+                "rssMeanMiB": 144.9,
+                "rssEndMiB": 145.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.8,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 95,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 64.5,
+                "heapExtraMiB": 17.9
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 119.5
+        }
+      ],
+      "main": [
+        {
+          "idleMiB": 58.5,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 78.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 31789,
+                "ok": 635756,
+                "failed": 0,
+                "cpuPerRequestUs": 31.1,
+                "rssStartMiB": 77.5,
+                "rssPeakMiB": 78.3,
+                "rssMeanMiB": 77.6,
+                "rssEndMiB": 76.5,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 27.1,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.4,
+                "heapExtraMiB": 3.8
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 80.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 23477,
+                "ok": 469532,
+                "failed": 0,
+                "cpuPerRequestUs": 42.3,
+                "rssStartMiB": 77.1,
+                "rssPeakMiB": 81.1,
+                "rssMeanMiB": 77.3,
+                "rssEndMiB": 78,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.8,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.5,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.3,
+                "heapExtraMiB": 3.8
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 94.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 25356,
+                "ok": 507119,
+                "failed": 0,
+                "cpuPerRequestUs": 37.9,
+                "rssStartMiB": 80.2,
+                "rssPeakMiB": 98.6,
+                "rssMeanMiB": 85.7,
+                "rssEndMiB": 86,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 32.5,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18,
+                "heapExtraMiB": 4.5
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 89,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 24830,
+                "ok": 496605,
+                "failed": 0,
+                "cpuPerRequestUs": 38.8,
+                "rssStartMiB": 86.3,
+                "rssPeakMiB": 88.4,
+                "rssMeanMiB": 85.7,
+                "rssEndMiB": 83.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 32.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.5,
+                "heapExtraMiB": 5
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 137.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 21986,
+                "ok": 439694,
+                "failed": 0,
+                "cpuPerRequestUs": 45.2,
+                "rssStartMiB": 136.4,
+                "rssPeakMiB": 137.3,
+                "rssMeanMiB": 135.9,
+                "rssEndMiB": 135.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 80.1,
+                  "brkHeap": 0,
+                  "jitCode": 2.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 49.8,
+                "heapExtraMiB": 23.7
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 153.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1530,
+                "ok": 30593,
+                "failed": 0,
+                "cpuPerRequestUs": 623,
+                "rssStartMiB": 149.4,
+                "rssPeakMiB": 152.9,
+                "rssMeanMiB": 148.4,
+                "rssEndMiB": 147.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 92.8,
+                  "brkHeap": 0,
+                  "jitCode": 2.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 59.5,
+                "heapExtraMiB": 16.5
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 103.2
+        },
+        {
+          "idleMiB": 58.4,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 77.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 29931,
+                "ok": 598597,
+                "failed": 0,
+                "cpuPerRequestUs": 33.1,
+                "rssStartMiB": 77.3,
+                "rssPeakMiB": 77.9,
+                "rssMeanMiB": 77.1,
+                "rssEndMiB": 76.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.8,
+                "heapExtraMiB": 3.3
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 80.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 22167,
+                "ok": 443359,
+                "failed": 0,
+                "cpuPerRequestUs": 44.2,
+                "rssStartMiB": 76.6,
+                "rssPeakMiB": 79.7,
+                "rssMeanMiB": 76.9,
+                "rssEndMiB": 77.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.8,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.1,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.7,
+                "heapExtraMiB": 3.2
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 89.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 30983,
+                "ok": 619664,
+                "failed": 0,
+                "cpuPerRequestUs": 30.7,
+                "rssStartMiB": 78.6,
+                "rssPeakMiB": 97.3,
+                "rssMeanMiB": 83,
+                "rssEndMiB": 83.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 37,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 30.1,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.3,
+                "heapExtraMiB": 3.8
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 83.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 26867,
+                "ok": 537329,
+                "failed": 0,
+                "cpuPerRequestUs": 35.7,
+                "rssStartMiB": 83.9,
+                "rssPeakMiB": 83.9,
+                "rssMeanMiB": 83.3,
+                "rssEndMiB": 81.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 37,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 30.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 19.1,
+                "heapExtraMiB": 5.6
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 136.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 19977,
+                "ok": 399520,
+                "failed": 0,
+                "cpuPerRequestUs": 49.9,
+                "rssStartMiB": 136.5,
+                "rssPeakMiB": 137,
+                "rssMeanMiB": 136,
+                "rssEndMiB": 135.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 79.6,
+                  "brkHeap": 0,
+                  "jitCode": 3.3,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 53.8,
+                "heapExtraMiB": 25.3
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 156.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1667,
+                "ok": 33339,
+                "failed": 0,
+                "cpuPerRequestUs": 545,
+                "rssStartMiB": 150.1,
+                "rssPeakMiB": 156.5,
+                "rssMeanMiB": 150.3,
+                "rssEndMiB": 148.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 94.4,
+                  "brkHeap": 0,
+                  "jitCode": 2.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 61.6,
+                "heapExtraMiB": 17.4
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 103.4
+        },
+        {
+          "idleMiB": 58.2,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 77.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 32080,
+                "ok": 641586,
+                "failed": 0,
+                "cpuPerRequestUs": 31,
+                "rssStartMiB": 77.4,
+                "rssPeakMiB": 77.9,
+                "rssMeanMiB": 77.2,
+                "rssEndMiB": 75.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.8,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.6,
+                "heapExtraMiB": 3.2
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 77.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 26984,
+                "ok": 539693,
+                "failed": 0,
+                "cpuPerRequestUs": 36.1,
+                "rssStartMiB": 76.8,
+                "rssPeakMiB": 77.2,
+                "rssMeanMiB": 76.8,
+                "rssEndMiB": 76.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.1,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.9,
+                "heapExtraMiB": 3.5
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 92.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 30395,
+                "ok": 607885,
+                "failed": 0,
+                "cpuPerRequestUs": 31.9,
+                "rssStartMiB": 79,
+                "rssPeakMiB": 96.5,
+                "rssMeanMiB": 82.8,
+                "rssEndMiB": 83.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 29.9,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.6,
+                "heapExtraMiB": 5.2
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 85.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 29922,
+                "ok": 598506,
+                "failed": 0,
+                "cpuPerRequestUs": 31.7,
+                "rssStartMiB": 83.5,
+                "rssPeakMiB": 85.3,
+                "rssMeanMiB": 83,
+                "rssEndMiB": 81.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 30.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.4,
+                "heapExtraMiB": 4.9
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 136.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 24511,
+                "ok": 490219,
+                "failed": 0,
+                "cpuPerRequestUs": 40.6,
+                "rssStartMiB": 136.4,
+                "rssPeakMiB": 136.7,
+                "rssMeanMiB": 135.8,
+                "rssEndMiB": 135.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 79.6,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 48.7,
+                "heapExtraMiB": 22.8
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 156.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1488,
+                "ok": 29752,
+                "failed": 0,
+                "cpuPerRequestUs": 638.3,
+                "rssStartMiB": 149,
+                "rssPeakMiB": 156.3,
+                "rssMeanMiB": 151.3,
+                "rssEndMiB": 151.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 94.9,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 61.2,
+                "heapExtraMiB": 16.8
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 128.1
+        }
+      ],
+      "change": [
+        {
+          "idleMiB": 58.4,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 77.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 31906,
+                "ok": 638105,
+                "failed": 0,
+                "cpuPerRequestUs": 31.1,
+                "rssStartMiB": 77.1,
+                "rssPeakMiB": 77.7,
+                "rssMeanMiB": 76.9,
+                "rssEndMiB": 75.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.6,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17,
+                "heapExtraMiB": 3.6
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 80.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 26680,
+                "ok": 533598,
+                "failed": 0,
+                "cpuPerRequestUs": 36.5,
+                "rssStartMiB": 76.5,
+                "rssPeakMiB": 80.6,
+                "rssMeanMiB": 76.6,
+                "rssEndMiB": 77.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.8,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 25.9,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.8,
+                "heapExtraMiB": 3.4
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 91.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 31766,
+                "ok": 635316,
+                "failed": 0,
+                "cpuPerRequestUs": 29.2,
+                "rssStartMiB": 78.8,
+                "rssPeakMiB": 100,
+                "rssMeanMiB": 82.4,
+                "rssEndMiB": 82.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 29.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 19,
+                "heapExtraMiB": 5.6
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 87.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 30704,
+                "ok": 614053,
+                "failed": 0,
+                "cpuPerRequestUs": 30.7,
+                "rssStartMiB": 83.3,
+                "rssPeakMiB": 87.7,
+                "rssMeanMiB": 83.8,
+                "rssEndMiB": 83.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 30.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.8,
+                "heapExtraMiB": 4.4
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 137.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 24265,
+                "ok": 485270,
+                "failed": 0,
+                "cpuPerRequestUs": 40.8,
+                "rssStartMiB": 136.2,
+                "rssPeakMiB": 137.3,
+                "rssMeanMiB": 136.3,
+                "rssEndMiB": 135.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 80.1,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 50,
+                "heapExtraMiB": 23.4
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 156.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1837,
+                "ok": 36742,
+                "failed": 0,
+                "cpuPerRequestUs": 479.8,
+                "rssStartMiB": 152.5,
+                "rssPeakMiB": 155.3,
+                "rssMeanMiB": 151.1,
+                "rssEndMiB": 151.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 94.5,
+                  "brkHeap": 0,
+                  "jitCode": 3.3,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 61.9,
+                "heapExtraMiB": 17.6
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 102.6
+        },
+        {
+          "idleMiB": 58.3,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 77.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 38129,
+                "ok": 762545,
+                "failed": 0,
+                "cpuPerRequestUs": 25.9,
+                "rssStartMiB": 77.2,
+                "rssPeakMiB": 77.4,
+                "rssMeanMiB": 76.9,
+                "rssEndMiB": 75.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17,
+                "heapExtraMiB": 3.6
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 80.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 25479,
+                "ok": 509566,
+                "failed": 0,
+                "cpuPerRequestUs": 38.5,
+                "rssStartMiB": 76.3,
+                "rssPeakMiB": 80.6,
+                "rssMeanMiB": 76.5,
+                "rssEndMiB": 77,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 25.9,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.1,
+                "heapExtraMiB": 3.7
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 95.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 31988,
+                "ok": 639756,
+                "failed": 0,
+                "cpuPerRequestUs": 29.7,
+                "rssStartMiB": 78.3,
+                "rssPeakMiB": 96.8,
+                "rssMeanMiB": 86,
+                "rssEndMiB": 86,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 32.9,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.1,
+                "heapExtraMiB": 3.7
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 89.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 33646,
+                "ok": 672892,
+                "failed": 0,
+                "cpuPerRequestUs": 27.9,
+                "rssStartMiB": 86.6,
+                "rssPeakMiB": 89.8,
+                "rssMeanMiB": 86.6,
+                "rssEndMiB": 86.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 33.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.7,
+                "heapExtraMiB": 5.3
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 142.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 24578,
+                "ok": 491545,
+                "failed": 0,
+                "cpuPerRequestUs": 40.3,
+                "rssStartMiB": 142.1,
+                "rssPeakMiB": 142.4,
+                "rssMeanMiB": 141.2,
+                "rssEndMiB": 139,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 85.2,
+                  "brkHeap": 0,
+                  "jitCode": 3.1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 49.9,
+                "heapExtraMiB": 23.6
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 158.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1847,
+                "ok": 36938,
+                "failed": 0,
+                "cpuPerRequestUs": 481.1,
+                "rssStartMiB": 152.4,
+                "rssPeakMiB": 158.8,
+                "rssMeanMiB": 153.7,
+                "rssEndMiB": 152.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 97.3,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 61.5,
+                "heapExtraMiB": 17.2
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 105.3
+        },
+        {
+          "idleMiB": 58.7,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 77.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 33474,
+                "ok": 669458,
+                "failed": 0,
+                "cpuPerRequestUs": 29.5,
+                "rssStartMiB": 77,
+                "rssPeakMiB": 77.9,
+                "rssMeanMiB": 77.1,
+                "rssEndMiB": 75.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 16.9,
+                "heapExtraMiB": 3.5
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 80.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 27759,
+                "ok": 555180,
+                "failed": 0,
+                "cpuPerRequestUs": 35.3,
+                "rssStartMiB": 76.6,
+                "rssPeakMiB": 79.7,
+                "rssMeanMiB": 76.8,
+                "rssEndMiB": 77.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 26.1,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.3,
+                "heapExtraMiB": 4
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 95.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 30935,
+                "ok": 618725,
+                "failed": 0,
+                "cpuPerRequestUs": 30.5,
+                "rssStartMiB": 82,
+                "rssPeakMiB": 101,
+                "rssMeanMiB": 87.4,
+                "rssEndMiB": 87.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 34.2,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 18.3,
+                "heapExtraMiB": 4.9
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 91.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 26598,
+                "ok": 531963,
+                "failed": 0,
+                "cpuPerRequestUs": 35.4,
+                "rssStartMiB": 88.3,
+                "rssPeakMiB": 91.2,
+                "rssMeanMiB": 88,
+                "rssEndMiB": 87.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.8,
+                  "anonymous": 35.1,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 17.9,
+                "heapExtraMiB": 4.5
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 133.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 20219,
+                "ok": 404373,
+                "failed": 0,
+                "cpuPerRequestUs": 48.9,
+                "rssStartMiB": 133.5,
+                "rssPeakMiB": 134,
+                "rssMeanMiB": 132.9,
+                "rssEndMiB": 131.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 77.1,
+                  "brkHeap": 0,
+                  "jitCode": 2.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 49,
+                "heapExtraMiB": 22.5
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 154.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1586,
+                "ok": 31728,
+                "failed": 0,
+                "cpuPerRequestUs": 583.1,
+                "rssStartMiB": 152,
+                "rssPeakMiB": 154.6,
+                "rssMeanMiB": 149.8,
+                "rssEndMiB": 149.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 38,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.6,
+                  "anonymous": 93.6,
+                  "brkHeap": 0,
+                  "jitCode": 2.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 62.2,
+                "heapExtraMiB": 17.9
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 117.4
+        }
+      ],
+      "reactFloor": [
+        {
+          "idleMiB": 50,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 56.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 81530,
+                "ok": 1630612,
+                "failed": 0,
+                "cpuPerRequestUs": 10.7,
+                "rssStartMiB": 56.1,
+                "rssPeakMiB": 57,
+                "rssMeanMiB": 56.7,
+                "rssEndMiB": 56.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.7,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 17,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 10.1,
+                "heapExtraMiB": 5.8
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 56.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 35189,
+                "ok": 703781,
+                "failed": 0,
+                "cpuPerRequestUs": 22,
+                "rssStartMiB": 56.8,
+                "rssPeakMiB": 56.9,
+                "rssMeanMiB": 56.1,
+                "rssEndMiB": 55.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.8,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.4,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 11.9,
+                "heapExtraMiB": 7.5
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 68.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 39321,
+                "ok": 786449,
+                "failed": 0,
+                "cpuPerRequestUs": 21.4,
+                "rssStartMiB": 57.9,
+                "rssPeakMiB": 67.1,
+                "rssMeanMiB": 58.1,
+                "rssEndMiB": 58.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 17.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 8.6,
+                "heapExtraMiB": 4.1
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 59.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 38742,
+                "ok": 774850,
+                "failed": 0,
+                "cpuPerRequestUs": 20.8,
+                "rssStartMiB": 59.1,
+                "rssPeakMiB": 59.4,
+                "rssMeanMiB": 58.8,
+                "rssEndMiB": 57.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.4,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 18.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 10.2,
+                "heapExtraMiB": 5.7
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 81.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 55266,
+                "ok": 1105285,
+                "failed": 0,
+                "cpuPerRequestUs": 17.3,
+                "rssStartMiB": 81.8,
+                "rssPeakMiB": 82,
+                "rssMeanMiB": 81,
+                "rssEndMiB": 80.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.6,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 39.9,
+                  "brkHeap": 0,
+                  "jitCode": 1.1,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 29.4,
+                "heapExtraMiB": 14.8
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 95.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 2265,
+                "ok": 45291,
+                "failed": 0,
+                "cpuPerRequestUs": 346.6,
+                "rssStartMiB": 92.1,
+                "rssPeakMiB": 95.2,
+                "rssMeanMiB": 91.4,
+                "rssEndMiB": 90.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.6,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 50.1,
+                  "brkHeap": 0,
+                  "jitCode": 1.2,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 30.5,
+                "heapExtraMiB": 11.3
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 67.8
+        },
+        {
+          "idleMiB": 49.5,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 56.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 110421,
+                "ok": 2208381,
+                "failed": 0,
+                "cpuPerRequestUs": 7.9,
+                "rssStartMiB": 55,
+                "rssPeakMiB": 56.4,
+                "rssMeanMiB": 56,
+                "rssEndMiB": 56.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.8,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.6,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 10.5,
+                "heapExtraMiB": 6.1
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 55.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 47476,
+                "ok": 949523,
+                "failed": 0,
+                "cpuPerRequestUs": 15.9,
+                "rssStartMiB": 56.3,
+                "rssPeakMiB": 55.8,
+                "rssMeanMiB": 55.3,
+                "rssEndMiB": 55.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.9,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 15.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.6,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 10.9,
+                "heapExtraMiB": 6.5
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 67.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 37104,
+                "ok": 742075,
+                "failed": 0,
+                "cpuPerRequestUs": 21.3,
+                "rssStartMiB": 56,
+                "rssPeakMiB": 67.5,
+                "rssMeanMiB": 57,
+                "rssEndMiB": 58.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.6,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.6,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 8.8,
+                "heapExtraMiB": 4.4
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 58.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 39904,
+                "ok": 798054,
+                "failed": 0,
+                "cpuPerRequestUs": 20.1,
+                "rssStartMiB": 58.2,
+                "rssPeakMiB": 58.2,
+                "rssMeanMiB": 57,
+                "rssEndMiB": 56.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.3,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.6,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 8.9,
+                "heapExtraMiB": 4.4
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 80.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 74596,
+                "ok": 1491883,
+                "failed": 0,
+                "cpuPerRequestUs": 13.1,
+                "rssStartMiB": 79.9,
+                "rssPeakMiB": 80.2,
+                "rssMeanMiB": 79.3,
+                "rssEndMiB": 78.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.6,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 38,
+                  "brkHeap": 0,
+                  "jitCode": 1.1,
+                  "libraries": 2.6,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 28.8,
+                "heapExtraMiB": 15
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 93.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 2392,
+                "ok": 47846,
+                "failed": 0,
+                "cpuPerRequestUs": 311,
+                "rssStartMiB": 90.8,
+                "rssPeakMiB": 94.8,
+                "rssMeanMiB": 90.9,
+                "rssEndMiB": 90,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.6,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 49.5,
+                  "brkHeap": 0,
+                  "jitCode": 1.2,
+                  "libraries": 2.6,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 31.2,
+                "heapExtraMiB": 11.8
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 66.8
+        },
+        {
+          "idleMiB": 49.5,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 56,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 75652,
+                "ok": 1513038,
+                "failed": 0,
+                "cpuPerRequestUs": 11.4,
+                "rssStartMiB": 55.4,
+                "rssPeakMiB": 56.2,
+                "rssMeanMiB": 55.9,
+                "rssEndMiB": 55.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.9,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 9.1,
+                "heapExtraMiB": 4.7
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 55.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 38713,
+                "ok": 774266,
+                "failed": 0,
+                "cpuPerRequestUs": 20.3,
+                "rssStartMiB": 55.8,
+                "rssPeakMiB": 55.9,
+                "rssMeanMiB": 55.2,
+                "rssEndMiB": 54.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 15.2,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 12.7,
+                "heapExtraMiB": 8.3
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 67.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 37006,
+                "ok": 740158,
+                "failed": 0,
+                "cpuPerRequestUs": 22.3,
+                "rssStartMiB": 55.9,
+                "rssPeakMiB": 67.8,
+                "rssMeanMiB": 56.7,
+                "rssEndMiB": 58.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.1,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 9.1,
+                "heapExtraMiB": 4.7
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 58,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 39780,
+                "ok": 795582,
+                "failed": 0,
+                "cpuPerRequestUs": 20.4,
+                "rssStartMiB": 58,
+                "rssPeakMiB": 58.1,
+                "rssMeanMiB": 56.8,
+                "rssEndMiB": 56.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.4,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.4,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 10.2,
+                "heapExtraMiB": 5.8
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 80.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 56364,
+                "ok": 1127274,
+                "failed": 0,
+                "cpuPerRequestUs": 16.8,
+                "rssStartMiB": 80.3,
+                "rssPeakMiB": 80.5,
+                "rssMeanMiB": 79.5,
+                "rssEndMiB": 78.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.6,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 38.4,
+                  "brkHeap": 0,
+                  "jitCode": 1.1,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 29.2,
+                "heapExtraMiB": 15.1
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 94.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 2109,
+                "ok": 42177,
+                "failed": 0,
+                "cpuPerRequestUs": 397.1,
+                "rssStartMiB": 91.4,
+                "rssPeakMiB": 94.7,
+                "rssMeanMiB": 91.2,
+                "rssEndMiB": 91,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.6,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 49.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.2,
+                  "libraries": 2.4,
+                  "other": 0.1
+                },
+                "heapCapacityMiB": 31.1,
+                "heapExtraMiB": 11.2
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 67
+        }
+      ]
+    }
+  },
+  "table": {
+    "page": "part A /table/1000 alone, profile minimal, 64 connections, 5 s warm-up, 20 s window, VmRSS sampled every 100 ms, main against React alone, 4 rounds alternated",
+    "putnamiPeakMiB": 135.8,
+    "reactFloorPeakMiB": 117.4,
+    "putnamiCpuPerRequestUs": 2475.7,
+    "reactFloorCpuPerRequestUs": 2025.9,
+    "peakGapMiB": 17.8,
+    "gapMiB": 27.9,
+    "spreadMiB": 4,
+    "parts": [
+      {
+        "part": "collected heap",
+        "cutTried": true,
+        "MiB": 12.6
+      },
+      {
+        "part": "memory cells hold outside the heap, string buffers among it",
+        "cutTried": true,
+        "MiB": 2.1
+      },
+      {
+        "part": "other anonymous memory, JIT compilers and malloc among it, not split",
+        "cutTried": false,
+        "MiB": 5
+      },
+      {
+        "part": "bundle embedded in the executable",
+        "cutTried": true,
+        "MiB": 5.1
+      },
+      {
+        "part": "the executable's read-only data",
+        "cutTried": false,
+        "MiB": -0.1
+      },
+      {
+        "part": "Bun native code the framework reaches",
+        "cutTried": false,
+        "MiB": 1.4
+      },
+      {
+        "part": "JIT code",
+        "cutTried": false,
+        "MiB": 1.4
+      },
+      {
+        "part": "shared libraries and stack",
+        "cutTried": false,
+        "MiB": 0.1
+      }
+    ],
+    "residualMiB": 0.3,
+    "attributed": true,
+    "rounds": {
+      "putnami": [
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 385,
+          "ok": 7694,
+          "failed": 0,
+          "cpuPerRequestUs": 2592.9,
+          "rssStartMiB": 126.6,
+          "rssPeakMiB": 136.6,
+          "rssMeanMiB": 127.5,
+          "rssEndMiB": 127.7,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 30.1,
+            "executableData": 5.1,
+            "executableReadOnly": 5.5,
+            "anonymous": 81.7,
+            "brkHeap": 0,
+            "jitCode": 2.4,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 47.3,
+          "heapExtraMiB": 4.8
+        },
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 395,
+          "ok": 7891,
+          "failed": 0,
+          "cpuPerRequestUs": 2525.7,
+          "rssStartMiB": 124.3,
+          "rssPeakMiB": 132.3,
+          "rssMeanMiB": 125.1,
+          "rssEndMiB": 128.3,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 30.1,
+            "executableData": 5.2,
+            "executableReadOnly": 5.5,
+            "anonymous": 79,
+            "brkHeap": 0,
+            "jitCode": 2.4,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 45.7,
+          "heapExtraMiB": 4.6
+        },
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 411,
+          "ok": 8212,
+          "failed": 0,
+          "cpuPerRequestUs": 2425.7,
+          "rssStartMiB": 125.9,
+          "rssPeakMiB": 135.3,
+          "rssMeanMiB": 125.7,
+          "rssEndMiB": 127.3,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 30.1,
+            "executableData": 5.2,
+            "executableReadOnly": 5.5,
+            "anonymous": 80.3,
+            "brkHeap": 0,
+            "jitCode": 2.4,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 46.6,
+          "heapExtraMiB": 4.6
+        },
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 413,
+          "ok": 8258,
+          "failed": 0,
+          "cpuPerRequestUs": 2412.2,
+          "rssStartMiB": 121.6,
+          "rssPeakMiB": 136.3,
+          "rssMeanMiB": 128.1,
+          "rssEndMiB": 129.7,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 30.1,
+            "executableData": 5.2,
+            "executableReadOnly": 5.5,
+            "anonymous": 82.2,
+            "brkHeap": 0,
+            "jitCode": 2.4,
+            "libraries": 2.5,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 48.4,
+          "heapExtraMiB": 4.7
+        }
+      ],
+      "reactFloor": [
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 430,
+          "ok": 8592,
+          "failed": 0,
+          "cpuPerRequestUs": 2324.3,
+          "rssStartMiB": 98,
+          "rssPeakMiB": 117.3,
+          "rssMeanMiB": 99,
+          "rssEndMiB": 99,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 28.7,
+            "executableData": 0.1,
+            "executableReadOnly": 5.6,
+            "anonymous": 60.9,
+            "brkHeap": 0,
+            "jitCode": 1,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 34.3,
+          "heapExtraMiB": 2.6
+        },
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 474,
+          "ok": 9477,
+          "failed": 0,
+          "cpuPerRequestUs": 2092.4,
+          "rssStartMiB": 97.9,
+          "rssPeakMiB": 117.9,
+          "rssMeanMiB": 99,
+          "rssEndMiB": 100.7,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 28.7,
+            "executableData": 0.1,
+            "executableReadOnly": 5.6,
+            "anonymous": 61.2,
+            "brkHeap": 0,
+            "jitCode": 1,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 34.7,
+          "heapExtraMiB": 2.8
+        },
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 519,
+          "ok": 10375,
+          "failed": 0,
+          "cpuPerRequestUs": 1916.1,
+          "rssStartMiB": 95.5,
+          "rssPeakMiB": 117.5,
+          "rssMeanMiB": 99,
+          "rssEndMiB": 100.2,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 28.7,
+            "executableData": 0.1,
+            "executableReadOnly": 5.6,
+            "anonymous": 62.8,
+            "brkHeap": 0,
+            "jitCode": 1,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 34.7,
+          "heapExtraMiB": 2.6
+        },
+        {
+          "url": "http://127.0.0.1:8085/table/1000",
+          "rps": 508,
+          "ok": 10156,
+          "failed": 0,
+          "cpuPerRequestUs": 1959.4,
+          "rssStartMiB": 94.3,
+          "rssPeakMiB": 116.6,
+          "rssMeanMiB": 98,
+          "rssEndMiB": 98.8,
+          "readings": 10,
+          "mappingsMiB": {
+            "executableText": 28.7,
+            "executableData": 0.1,
+            "executableReadOnly": 5.6,
+            "anonymous": 59.9,
+            "brkHeap": 0,
+            "jitCode": 1,
+            "libraries": 2.4,
+            "other": 0.1
+          },
+          "heapCapacityMiB": 33.9,
+          "heapExtraMiB": 2.5
+        }
+      ]
+    }
+  },
+  "kpi": {
+    "idleMiB": {
+      "0.6.2": {
+        "median": 48.8,
+        "min": 48.7,
+        "max": 48.9
+      },
+      "main": {
+        "median": 56.1,
+        "min": 55.8,
+        "max": 56.3
+      },
+      "change": {
+        "median": 56.1,
+        "min": 56,
+        "max": 56.3
+      },
+      "reactFloor": {
+        "median": 48.9,
+        "min": 48.8,
+        "max": 50.3
+      }
+    },
+    "pages": [
+      {
+        "page": "/",
+        "peakMiB": {
+          "0.6.2": {
+            "median": 67,
+            "min": 66.9,
+            "max": 67.1
+          },
+          "main": {
+            "median": 75.1,
+            "min": 75,
+            "max": 75.3
+          },
+          "change": {
+            "median": 75.4,
+            "min": 75.3,
+            "max": 75.5
+          },
+          "reactFloor": {
+            "median": 55.2,
+            "min": 55.2,
+            "max": 56.5
+          }
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": {
+            "median": 22.7,
+            "min": 22.4,
+            "max": 24.2
+          },
+          "main": {
+            "median": 31.2,
+            "min": 27,
+            "max": 32.1
+          },
+          "change": {
+            "median": 30.6,
+            "min": 26.9,
+            "max": 32
+          },
+          "reactFloor": {
+            "median": 9.2,
+            "min": 8.9,
+            "max": 10.4
+          }
+        }
+      },
+      {
+        "page": "/static",
+        "peakMiB": {
+          "0.6.2": {
+            "median": 69.3,
+            "min": 66.6,
+            "max": 69.5
+          },
+          "main": {
+            "median": 78,
+            "min": 77.7,
+            "max": 78.2
+          },
+          "change": {
+            "median": 78.1,
+            "min": 75.3,
+            "max": 78.4
+          },
+          "reactFloor": {
+            "median": 54.7,
+            "min": 54.6,
+            "max": 54.7
+          }
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": {
+            "median": 39,
+            "min": 30,
+            "max": 39.7
+          },
+          "main": {
+            "median": 38.1,
+            "min": 38,
+            "max": 38.6
+          },
+          "change": {
+            "median": 39.9,
+            "min": 35.3,
+            "max": 48.7
+          },
+          "reactFloor": {
+            "median": 17,
+            "min": 16.1,
+            "max": 21
+          }
+        }
+      },
+      {
+        "page": "/isr",
+        "peakMiB": {
+          "0.6.2": {
+            "median": 91.9,
+            "min": 88.1,
+            "max": 94.8
+          },
+          "main": {
+            "median": 88.8,
+            "min": 87.3,
+            "max": 95.3
+          },
+          "change": {
+            "median": 89.4,
+            "min": 87,
+            "max": 91.9
+          },
+          "reactFloor": {
+            "median": 67.5,
+            "min": 67.1,
+            "max": 67.5
+          }
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": {
+            "median": 63.2,
+            "min": 59.6,
+            "max": 69.3
+          },
+          "main": {
+            "median": 36,
+            "min": 35,
+            "max": 37.7
+          },
+          "change": {
+            "median": 34.5,
+            "min": 28.3,
+            "max": 36.9
+          },
+          "reactFloor": {
+            "median": 17.4,
+            "min": 16.8,
+            "max": 22.2
+          }
+        }
+      },
+      {
+        "page": "/tagged",
+        "peakMiB": {
+          "0.6.2": {
+            "median": 79.5,
+            "min": 74.2,
+            "max": 81.3
+          },
+          "main": {
+            "median": 84.4,
+            "min": 83.2,
+            "max": 87.2
+          },
+          "change": {
+            "median": 84.6,
+            "min": 80.8,
+            "max": 88.2
+          },
+          "reactFloor": {
+            "median": 57.6,
+            "min": 57.6,
+            "max": 57.7
+          }
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": {
+            "median": 35.9,
+            "min": 29.9,
+            "max": 37.9
+          },
+          "main": {
+            "median": 31.5,
+            "min": 31.3,
+            "max": 33.8
+          },
+          "change": {
+            "median": 31.4,
+            "min": 29.6,
+            "max": 32.5
+          },
+          "reactFloor": {
+            "median": 17.9,
+            "min": 17.1,
+            "max": 21.7
+          }
+        }
+      },
+      {
+        "page": "/user/cached",
+        "peakMiB": {
+          "0.6.2": {
+            "median": 130,
+            "min": 128.9,
+            "max": 131.3
+          },
+          "main": {
+            "median": 133.7,
+            "min": 129.3,
+            "max": 134.1
+          },
+          "change": {
+            "median": 135.1,
+            "min": 133.9,
+            "max": 140.6
+          },
+          "reactFloor": {
+            "median": 79.3,
+            "min": 78.7,
+            "max": 79.9
+          }
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": {
+            "median": 40.8,
+            "min": 38.5,
+            "max": 41.5
+          },
+          "main": {
+            "median": 42.3,
+            "min": 40.4,
+            "max": 52.1
+          },
+          "change": {
+            "median": 43.5,
+            "min": 41.8,
+            "max": 46.6
+          },
+          "reactFloor": {
+            "median": 15,
+            "min": 12.9,
+            "max": 17.2
+          }
+        }
+      },
+      {
+        "page": "/user/live",
+        "peakMiB": {
+          "0.6.2": {
+            "median": 149.6,
+            "min": 149.4,
+            "max": 152.6
+          },
+          "main": {
+            "median": 151.5,
+            "min": 151.1,
+            "max": 153.3
+          },
+          "change": {
+            "median": 153.6,
+            "min": 151.9,
+            "max": 153.9
+          },
+          "reactFloor": {
+            "median": 93.9,
+            "min": 93.5,
+            "max": 93.9
+          }
+        },
+        "cpuPerRequestUs": {
+          "0.6.2": {
+            "median": 665.3,
+            "min": 538.3,
+            "max": 700.8
+          },
+          "main": {
+            "median": 466.1,
+            "min": 440.1,
+            "max": 467.5
+          },
+          "change": {
+            "median": 506.4,
+            "min": 477.7,
+            "max": 596.5
+          },
+          "reactFloor": {
+            "median": 372.9,
+            "min": 369.6,
+            "max": 403.8
+          }
+        }
+      }
+    ],
+    "rssAfterIdleMiB": {
+      "0.6.2": {
+        "median": 126.5,
+        "min": 95.1,
+        "max": 128.3
+      },
+      "main": {
+        "median": 101.1,
+        "min": 101,
+        "max": 127.3
+      },
+      "change": {
+        "median": 99.4,
+        "min": 99.4,
+        "max": 100.1
+      },
+      "reactFloor": {
+        "median": 65.9,
+        "min": 65.8,
+        "max": 66.1
+      }
+    },
+    "rounds": {
+      "0.6.2": [
+        {
+          "idleMiB": 48.7,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 67,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 43839,
+                "ok": 876754,
+                "failed": 0,
+                "cpuPerRequestUs": 22.4,
+                "rssStartMiB": 66.5,
+                "rssPeakMiB": 67.1,
+                "rssMeanMiB": 66.5,
+                "rssEndMiB": 66.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.2,
+                  "executableData": 4.9,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 24.8,
+                  "brkHeap": 0,
+                  "jitCode": 0.8,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 69.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 32700,
+                "ok": 653994,
+                "failed": 0,
+                "cpuPerRequestUs": 30,
+                "rssStartMiB": 66.5,
+                "rssPeakMiB": 69.6,
+                "rssMeanMiB": 66.5,
+                "rssEndMiB": 66.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.2,
+                  "executableData": 4.9,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 24.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 94.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 16593,
+                "ok": 331850,
+                "failed": 0,
+                "cpuPerRequestUs": 59.6,
+                "rssStartMiB": 69.2,
+                "rssPeakMiB": 93.9,
+                "rssMeanMiB": 88.3,
+                "rssEndMiB": 85.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.4,
+                  "executableData": 5.4,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 44.7,
+                  "brkHeap": 0,
+                  "jitCode": 1.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 79.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 32396,
+                "ok": 647911,
+                "failed": 0,
+                "cpuPerRequestUs": 29.9,
+                "rssStartMiB": 77.2,
+                "rssPeakMiB": 79.8,
+                "rssMeanMiB": 76.7,
+                "rssEndMiB": 76.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.4,
+                  "executableData": 5.4,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 32.5,
+                  "brkHeap": 0,
+                  "jitCode": 1.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 128.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 25774,
+                "ok": 515457,
+                "failed": 0,
+                "cpuPerRequestUs": 38.5,
+                "rssStartMiB": 127.4,
+                "rssPeakMiB": 128.9,
+                "rssMeanMiB": 127.6,
+                "rssEndMiB": 126.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.1,
+                  "executableData": 5.6,
+                  "executableReadOnly": 6.3,
+                  "anonymous": 80.1,
+                  "brkHeap": 0,
+                  "jitCode": 3,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 149.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1701,
+                "ok": 34017,
+                "failed": 0,
+                "cpuPerRequestUs": 538.3,
+                "rssStartMiB": 144.8,
+                "rssPeakMiB": 149.4,
+                "rssMeanMiB": 144.6,
+                "rssEndMiB": 143.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.2,
+                  "executableData": 6,
+                  "executableReadOnly": 6.3,
+                  "anonymous": 96.3,
+                  "brkHeap": 0,
+                  "jitCode": 3.3,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 128.3
+        },
+        {
+          "idleMiB": 48.9,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 67.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 43351,
+                "ok": 867003,
+                "failed": 0,
+                "cpuPerRequestUs": 22.7,
+                "rssStartMiB": 66.3,
+                "rssPeakMiB": 67.1,
+                "rssMeanMiB": 66.2,
+                "rssEndMiB": 65.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.2,
+                  "executableData": 4.9,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 24.4,
+                  "brkHeap": 0,
+                  "jitCode": 0.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 66.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 24647,
+                "ok": 492953,
+                "failed": 0,
+                "cpuPerRequestUs": 39.7,
+                "rssStartMiB": 66.3,
+                "rssPeakMiB": 66.7,
+                "rssMeanMiB": 66.2,
+                "rssEndMiB": 66.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.2,
+                  "executableData": 4.9,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 24.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 88.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 15585,
+                "ok": 311692,
+                "failed": 0,
+                "cpuPerRequestUs": 63.2,
+                "rssStartMiB": 69,
+                "rssPeakMiB": 90,
+                "rssMeanMiB": 84.1,
+                "rssEndMiB": 82.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.4,
+                  "executableData": 5.4,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 40.6,
+                  "brkHeap": 0,
+                  "jitCode": 1.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 74.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 25620,
+                "ok": 512401,
+                "failed": 0,
+                "cpuPerRequestUs": 37.9,
+                "rssStartMiB": 74.1,
+                "rssPeakMiB": 74.3,
+                "rssMeanMiB": 73.8,
+                "rssEndMiB": 72.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.4,
+                  "executableData": 5.4,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 29.5,
+                  "brkHeap": 0,
+                  "jitCode": 1.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 130,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 23854,
+                "ok": 477074,
+                "failed": 0,
+                "cpuPerRequestUs": 41.5,
+                "rssStartMiB": 128,
+                "rssPeakMiB": 130.1,
+                "rssMeanMiB": 128.5,
+                "rssEndMiB": 128.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.1,
+                  "executableData": 5.6,
+                  "executableReadOnly": 6.3,
+                  "anonymous": 80.8,
+                  "brkHeap": 0,
+                  "jitCode": 3.1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 149.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1386,
+                "ok": 27713,
+                "failed": 0,
+                "cpuPerRequestUs": 700.8,
+                "rssStartMiB": 146,
+                "rssPeakMiB": 149.2,
+                "rssMeanMiB": 144.4,
+                "rssEndMiB": 144.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.2,
+                  "executableData": 6,
+                  "executableReadOnly": 6.3,
+                  "anonymous": 96.3,
+                  "brkHeap": 0,
+                  "jitCode": 3.3,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 126.5
+        },
+        {
+          "idleMiB": 48.8,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 66.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 40672,
+                "ok": 813427,
+                "failed": 0,
+                "cpuPerRequestUs": 24.2,
+                "rssStartMiB": 66.5,
+                "rssPeakMiB": 66.9,
+                "rssMeanMiB": 66.4,
+                "rssEndMiB": 65.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.2,
+                  "executableData": 4.9,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 24.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 69.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 25183,
+                "ok": 503658,
+                "failed": 0,
+                "cpuPerRequestUs": 39,
+                "rssStartMiB": 66.3,
+                "rssPeakMiB": 69.3,
+                "rssMeanMiB": 66.4,
+                "rssEndMiB": 66.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 28.2,
+                  "executableData": 4.9,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 24.4,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 91.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 14255,
+                "ok": 285089,
+                "failed": 0,
+                "cpuPerRequestUs": 69.3,
+                "rssStartMiB": 68.9,
+                "rssPeakMiB": 92,
+                "rssMeanMiB": 85.8,
+                "rssEndMiB": 87.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.4,
+                  "executableData": 5.3,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 41.7,
+                  "brkHeap": 0,
+                  "jitCode": 1.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 81.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 26621,
+                "ok": 532402,
+                "failed": 0,
+                "cpuPerRequestUs": 35.9,
+                "rssStartMiB": 78.7,
+                "rssPeakMiB": 81.3,
+                "rssMeanMiB": 78.8,
+                "rssEndMiB": 79.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 29.4,
+                  "executableData": 5.4,
+                  "executableReadOnly": 5.4,
+                  "anonymous": 34.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 131.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 24240,
+                "ok": 484792,
+                "failed": 0,
+                "cpuPerRequestUs": 40.8,
+                "rssStartMiB": 131.9,
+                "rssPeakMiB": 131.6,
+                "rssMeanMiB": 129.8,
+                "rssEndMiB": 126.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.1,
+                  "executableData": 5.6,
+                  "executableReadOnly": 6.3,
+                  "anonymous": 82.2,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 152.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1434,
+                "ok": 28680,
+                "failed": 0,
+                "cpuPerRequestUs": 665.3,
+                "rssStartMiB": 151.6,
+                "rssPeakMiB": 151.8,
+                "rssMeanMiB": 146.3,
+                "rssEndMiB": 145.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.2,
+                  "executableData": 6,
+                  "executableReadOnly": 6.3,
+                  "anonymous": 98.2,
+                  "brkHeap": 0,
+                  "jitCode": 3.3,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 95.1
+        }
+      ],
+      "main": [
+        {
+          "idleMiB": 56.1,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 75.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 31731,
+                "ok": 634620,
+                "failed": 0,
+                "cpuPerRequestUs": 31.2,
+                "rssStartMiB": 74.9,
+                "rssPeakMiB": 75.3,
+                "rssMeanMiB": 74.7,
+                "rssEndMiB": 73.5,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 26.2,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 78.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 25470,
+                "ok": 509388,
+                "failed": 0,
+                "cpuPerRequestUs": 38.6,
+                "rssStartMiB": 74.1,
+                "rssPeakMiB": 78.3,
+                "rssMeanMiB": 74.3,
+                "rssEndMiB": 74.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 25.7,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 95.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 26283,
+                "ok": 525658,
+                "failed": 0,
+                "cpuPerRequestUs": 36,
+                "rssStartMiB": 76.4,
+                "rssPeakMiB": 98,
+                "rssMeanMiB": 85.2,
+                "rssEndMiB": 85.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 34.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 87.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 29831,
+                "ok": 596596,
+                "failed": 0,
+                "cpuPerRequestUs": 31.3,
+                "rssStartMiB": 85.4,
+                "rssPeakMiB": 87.3,
+                "rssMeanMiB": 84.4,
+                "rssEndMiB": 84,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 33.6,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 129.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 19154,
+                "ok": 383087,
+                "failed": 0,
+                "cpuPerRequestUs": 52.1,
+                "rssStartMiB": 129,
+                "rssPeakMiB": 129,
+                "rssMeanMiB": 127.8,
+                "rssEndMiB": 126.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 74,
+                  "brkHeap": 0,
+                  "jitCode": 2.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 151.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1892,
+                "ok": 37836,
+                "failed": 0,
+                "cpuPerRequestUs": 467.5,
+                "rssStartMiB": 148.6,
+                "rssPeakMiB": 150.3,
+                "rssMeanMiB": 146.7,
+                "rssEndMiB": 146.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 93.1,
+                  "brkHeap": 0,
+                  "jitCode": 2.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 101.1
+        },
+        {
+          "idleMiB": 56.3,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 75,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 30827,
+                "ok": 616536,
+                "failed": 0,
+                "cpuPerRequestUs": 32.1,
+                "rssStartMiB": 74.5,
+                "rssPeakMiB": 75.1,
+                "rssMeanMiB": 74.4,
+                "rssEndMiB": 73.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.7,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 26.1,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 77.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 25231,
+                "ok": 504591,
+                "failed": 0,
+                "cpuPerRequestUs": 38.1,
+                "rssStartMiB": 73.9,
+                "rssPeakMiB": 76.4,
+                "rssMeanMiB": 74,
+                "rssEndMiB": 74.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.8,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 25.5,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 87.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 27406,
+                "ok": 548123,
+                "failed": 0,
+                "cpuPerRequestUs": 35,
+                "rssStartMiB": 75.9,
+                "rssPeakMiB": 95,
+                "rssMeanMiB": 80.8,
+                "rssEndMiB": 80.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 34.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 30.4,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 84.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 28082,
+                "ok": 561628,
+                "failed": 0,
+                "cpuPerRequestUs": 33.8,
+                "rssStartMiB": 81,
+                "rssPeakMiB": 83.8,
+                "rssMeanMiB": 80.7,
+                "rssEndMiB": 78.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 34.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 30.1,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 134.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 24440,
+                "ok": 488801,
+                "failed": 0,
+                "cpuPerRequestUs": 40.4,
+                "rssStartMiB": 134.1,
+                "rssPeakMiB": 134.2,
+                "rssMeanMiB": 133.3,
+                "rssEndMiB": 132.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.1,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 79.5,
+                  "brkHeap": 0,
+                  "jitCode": 2.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 153.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1990,
+                "ok": 39806,
+                "failed": 0,
+                "cpuPerRequestUs": 440.1,
+                "rssStartMiB": 148.1,
+                "rssPeakMiB": 150.1,
+                "rssMeanMiB": 147.9,
+                "rssEndMiB": 147.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.1,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 93.6,
+                  "brkHeap": 0,
+                  "jitCode": 2.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 127.3
+        },
+        {
+          "idleMiB": 55.8,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 75.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 36586,
+                "ok": 731754,
+                "failed": 0,
+                "cpuPerRequestUs": 27,
+                "rssStartMiB": 74.8,
+                "rssPeakMiB": 75.2,
+                "rssMeanMiB": 74.5,
+                "rssEndMiB": 73.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.8,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 26.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 78,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 25613,
+                "ok": 512261,
+                "failed": 0,
+                "cpuPerRequestUs": 38,
+                "rssStartMiB": 74.1,
+                "rssPeakMiB": 78,
+                "rssMeanMiB": 74.3,
+                "rssEndMiB": 74.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 25.8,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 88.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 25520,
+                "ok": 510399,
+                "failed": 0,
+                "cpuPerRequestUs": 37.7,
+                "rssStartMiB": 77.1,
+                "rssPeakMiB": 94.4,
+                "rssMeanMiB": 80.3,
+                "rssEndMiB": 80.5,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 29.5,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 83.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 30308,
+                "ok": 606172,
+                "failed": 0,
+                "cpuPerRequestUs": 31.5,
+                "rssStartMiB": 81.6,
+                "rssPeakMiB": 83.1,
+                "rssMeanMiB": 80.3,
+                "rssEndMiB": 79.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 29.5,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 133.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 23411,
+                "ok": 468210,
+                "failed": 0,
+                "cpuPerRequestUs": 42.3,
+                "rssStartMiB": 133.5,
+                "rssPeakMiB": 133.9,
+                "rssMeanMiB": 132.6,
+                "rssEndMiB": 131.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.1,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 78.3,
+                  "brkHeap": 0,
+                  "jitCode": 3.3,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 151.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1907,
+                "ok": 38148,
+                "failed": 0,
+                "cpuPerRequestUs": 466.1,
+                "rssStartMiB": 147.1,
+                "rssPeakMiB": 151.5,
+                "rssMeanMiB": 146.7,
+                "rssEndMiB": 146.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 93.2,
+                  "brkHeap": 0,
+                  "jitCode": 2.9,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 101
+        }
+      ],
+      "change": [
+        {
+          "idleMiB": 56.1,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 75.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 36518,
+                "ok": 730324,
+                "failed": 0,
+                "cpuPerRequestUs": 26.9,
+                "rssStartMiB": 75.1,
+                "rssPeakMiB": 75.5,
+                "rssMeanMiB": 74.8,
+                "rssEndMiB": 73.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 26.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 75.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 24754,
+                "ok": 495074,
+                "failed": 0,
+                "cpuPerRequestUs": 39.9,
+                "rssStartMiB": 74.4,
+                "rssPeakMiB": 75.3,
+                "rssMeanMiB": 74.4,
+                "rssEndMiB": 74.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 25.8,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 89.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 25888,
+                "ok": 517754,
+                "failed": 0,
+                "cpuPerRequestUs": 36.9,
+                "rssStartMiB": 75.3,
+                "rssPeakMiB": 95.3,
+                "rssMeanMiB": 80.9,
+                "rssEndMiB": 80.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 34.9,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 30.4,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 80.8,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 29111,
+                "ok": 582217,
+                "failed": 0,
+                "cpuPerRequestUs": 32.5,
+                "rssStartMiB": 81.2,
+                "rssPeakMiB": 81.2,
+                "rssMeanMiB": 80.4,
+                "rssEndMiB": 79,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 29.6,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 133.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 21270,
+                "ok": 425392,
+                "failed": 0,
+                "cpuPerRequestUs": 46.6,
+                "rssStartMiB": 132.9,
+                "rssPeakMiB": 133.8,
+                "rssMeanMiB": 133.2,
+                "rssEndMiB": 133,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 79.4,
+                  "brkHeap": 0,
+                  "jitCode": 2.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 153.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1857,
+                "ok": 37138,
+                "failed": 0,
+                "cpuPerRequestUs": 477.7,
+                "rssStartMiB": 147.4,
+                "rssPeakMiB": 153.6,
+                "rssMeanMiB": 149.5,
+                "rssEndMiB": 148.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 95.4,
+                  "brkHeap": 0,
+                  "jitCode": 2.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 99.4
+        },
+        {
+          "idleMiB": 56,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 75.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 30874,
+                "ok": 617468,
+                "failed": 0,
+                "cpuPerRequestUs": 32,
+                "rssStartMiB": 74.7,
+                "rssPeakMiB": 75.3,
+                "rssMeanMiB": 74.6,
+                "rssEndMiB": 73.5,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.8,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 26.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 78.4,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 20352,
+                "ok": 407019,
+                "failed": 0,
+                "cpuPerRequestUs": 48.7,
+                "rssStartMiB": 74.3,
+                "rssPeakMiB": 78.4,
+                "rssMeanMiB": 74.4,
+                "rssEndMiB": 75.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 25.9,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 87,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 27642,
+                "ok": 552868,
+                "failed": 0,
+                "cpuPerRequestUs": 34.5,
+                "rssStartMiB": 77.1,
+                "rssPeakMiB": 95,
+                "rssMeanMiB": 80.6,
+                "rssEndMiB": 80.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 29.8,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 84.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 31939,
+                "ok": 638801,
+                "failed": 0,
+                "cpuPerRequestUs": 29.6,
+                "rssStartMiB": 81.7,
+                "rssPeakMiB": 84.7,
+                "rssMeanMiB": 81.5,
+                "rssEndMiB": 81.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 30.7,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 135.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 23852,
+                "ok": 477041,
+                "failed": 0,
+                "cpuPerRequestUs": 41.8,
+                "rssStartMiB": 134.5,
+                "rssPeakMiB": 135.2,
+                "rssMeanMiB": 133.9,
+                "rssEndMiB": 132.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.1,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 79.7,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 151.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1582,
+                "ok": 31634,
+                "failed": 0,
+                "cpuPerRequestUs": 596.5,
+                "rssStartMiB": 144.1,
+                "rssPeakMiB": 150.8,
+                "rssMeanMiB": 147.5,
+                "rssEndMiB": 147.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.1,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 93.3,
+                  "brkHeap": 0,
+                  "jitCode": 3,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 100.1
+        },
+        {
+          "idleMiB": 56.3,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 75.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 32225,
+                "ok": 644497,
+                "failed": 0,
+                "cpuPerRequestUs": 30.6,
+                "rssStartMiB": 74.9,
+                "rssPeakMiB": 75.6,
+                "rssMeanMiB": 74.8,
+                "rssEndMiB": 73.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 26.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.9,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 78.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 27966,
+                "ok": 559314,
+                "failed": 0,
+                "cpuPerRequestUs": 35.3,
+                "rssStartMiB": 74.4,
+                "rssPeakMiB": 78.3,
+                "rssMeanMiB": 74.5,
+                "rssEndMiB": 75,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 33.9,
+                  "executableData": 5.6,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 25.8,
+                  "brkHeap": 0,
+                  "jitCode": 1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 91.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 33513,
+                "ok": 670239,
+                "failed": 0,
+                "cpuPerRequestUs": 28.3,
+                "rssStartMiB": 76.6,
+                "rssPeakMiB": 99.5,
+                "rssMeanMiB": 84.9,
+                "rssEndMiB": 85,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 33.9,
+                  "brkHeap": 0,
+                  "jitCode": 1.7,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 88.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 29703,
+                "ok": 594099,
+                "failed": 0,
+                "cpuPerRequestUs": 31.4,
+                "rssStartMiB": 86.7,
+                "rssPeakMiB": 87.8,
+                "rssMeanMiB": 86.1,
+                "rssEndMiB": 86,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 35,
+                  "executableData": 5.8,
+                  "executableReadOnly": 5.6,
+                  "anonymous": 35.2,
+                  "brkHeap": 0,
+                  "jitCode": 1.8,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 140.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 22727,
+                "ok": 454530,
+                "failed": 0,
+                "cpuPerRequestUs": 43.5,
+                "rssStartMiB": 139.5,
+                "rssPeakMiB": 140.7,
+                "rssMeanMiB": 139.9,
+                "rssEndMiB": 138.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 85.6,
+                  "brkHeap": 0,
+                  "jitCode": 3.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 153.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 1792,
+                "ok": 35841,
+                "failed": 0,
+                "cpuPerRequestUs": 506.4,
+                "rssStartMiB": 148.2,
+                "rssPeakMiB": 153.8,
+                "rssMeanMiB": 149.1,
+                "rssEndMiB": 149,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 36.2,
+                  "executableData": 5.9,
+                  "executableReadOnly": 6.4,
+                  "anonymous": 94.7,
+                  "brkHeap": 0,
+                  "jitCode": 3,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 99.4
+        }
+      ],
+      "reactFloor": [
+        {
+          "idleMiB": 50.3,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 56.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 96022,
+                "ok": 1920396,
+                "failed": 0,
+                "cpuPerRequestUs": 9.2,
+                "rssStartMiB": 56.3,
+                "rssPeakMiB": 56.5,
+                "rssMeanMiB": 55.5,
+                "rssEndMiB": 54.9,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.5,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.1,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 54.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 45236,
+                "ok": 904688,
+                "failed": 0,
+                "cpuPerRequestUs": 17,
+                "rssStartMiB": 54.8,
+                "rssPeakMiB": 54.8,
+                "rssMeanMiB": 54.4,
+                "rssEndMiB": 54.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.5,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 14.9,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 67.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 44771,
+                "ok": 895448,
+                "failed": 0,
+                "cpuPerRequestUs": 17.4,
+                "rssStartMiB": 55.3,
+                "rssPeakMiB": 66.6,
+                "rssMeanMiB": 56.6,
+                "rssEndMiB": 57.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.7,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 57.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 43698,
+                "ok": 873969,
+                "failed": 0,
+                "cpuPerRequestUs": 17.9,
+                "rssStartMiB": 57.8,
+                "rssPeakMiB": 57.8,
+                "rssMeanMiB": 56.4,
+                "rssEndMiB": 55.8,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.9,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.4,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 79.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 63382,
+                "ok": 1267607,
+                "failed": 0,
+                "cpuPerRequestUs": 15,
+                "rssStartMiB": 79.7,
+                "rssPeakMiB": 79.9,
+                "rssMeanMiB": 79.1,
+                "rssEndMiB": 78.2,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.2,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 38.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 93.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 2194,
+                "ok": 43886,
+                "failed": 0,
+                "cpuPerRequestUs": 369.6,
+                "rssStartMiB": 91.2,
+                "rssPeakMiB": 93.2,
+                "rssMeanMiB": 91.5,
+                "rssEndMiB": 90.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.2,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 50.6,
+                  "brkHeap": 0,
+                  "jitCode": 1.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 66.1
+        },
+        {
+          "idleMiB": 48.8,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 55.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 97734,
+                "ok": 1954674,
+                "failed": 0,
+                "cpuPerRequestUs": 8.9,
+                "rssStartMiB": 55,
+                "rssPeakMiB": 55.3,
+                "rssMeanMiB": 54.9,
+                "rssEndMiB": 54.5,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.3,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 15.7,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 54.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 46297,
+                "ok": 925924,
+                "failed": 0,
+                "cpuPerRequestUs": 16.1,
+                "rssStartMiB": 54.6,
+                "rssPeakMiB": 54.6,
+                "rssMeanMiB": 54.1,
+                "rssEndMiB": 54,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.4,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 14.8,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 67.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 47369,
+                "ok": 947398,
+                "failed": 0,
+                "cpuPerRequestUs": 16.8,
+                "rssStartMiB": 55.4,
+                "rssPeakMiB": 67.5,
+                "rssMeanMiB": 56.5,
+                "rssEndMiB": 57.4,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.7,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.5,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 57.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 45029,
+                "ok": 900577,
+                "failed": 0,
+                "cpuPerRequestUs": 17.1,
+                "rssStartMiB": 57.6,
+                "rssPeakMiB": 57.6,
+                "rssMeanMiB": 56.3,
+                "rssEndMiB": 55.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.9,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.3,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 78.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 74793,
+                "ok": 1495859,
+                "failed": 0,
+                "cpuPerRequestUs": 12.9,
+                "rssStartMiB": 78.5,
+                "rssPeakMiB": 78.8,
+                "rssMeanMiB": 77.9,
+                "rssEndMiB": 77.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.2,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 37.3,
+                  "brkHeap": 0,
+                  "jitCode": 1.1,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 93.5,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 2202,
+                "ok": 44033,
+                "failed": 0,
+                "cpuPerRequestUs": 372.9,
+                "rssStartMiB": 89.6,
+                "rssPeakMiB": 93.4,
+                "rssMeanMiB": 90.5,
+                "rssEndMiB": 90.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.2,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 49.6,
+                  "brkHeap": 0,
+                  "jitCode": 1.2,
+                  "libraries": 2.4,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 65.9
+        },
+        {
+          "idleMiB": 48.9,
+          "pages": [
+            {
+              "page": "/",
+              "hwmMiB": 55.2,
+              "load": {
+                "url": "http://127.0.0.1:8085/",
+                "rps": 84660,
+                "ok": 1693195,
+                "failed": 0,
+                "cpuPerRequestUs": 10.4,
+                "rssStartMiB": 55,
+                "rssPeakMiB": 55.3,
+                "rssMeanMiB": 55.1,
+                "rssEndMiB": 55.3,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.3,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 15.8,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/static",
+              "hwmMiB": 54.7,
+              "load": {
+                "url": "http://127.0.0.1:8085/static",
+                "rps": 36839,
+                "ok": 736799,
+                "failed": 0,
+                "cpuPerRequestUs": 21,
+                "rssStartMiB": 55.1,
+                "rssPeakMiB": 54.6,
+                "rssMeanMiB": 54.2,
+                "rssEndMiB": 54,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.4,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 14.8,
+                  "brkHeap": 0,
+                  "jitCode": 0.5,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/isr",
+              "hwmMiB": 67.1,
+              "load": {
+                "url": "http://127.0.0.1:8085/isr",
+                "rps": 36790,
+                "ok": 735825,
+                "failed": 0,
+                "cpuPerRequestUs": 22.2,
+                "rssStartMiB": 55.6,
+                "rssPeakMiB": 66.2,
+                "rssMeanMiB": 56.3,
+                "rssEndMiB": 58,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.7,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.2,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/tagged",
+              "hwmMiB": 57.6,
+              "load": {
+                "url": "http://127.0.0.1:8085/tagged",
+                "rps": 35805,
+                "ok": 716115,
+                "failed": 0,
+                "cpuPerRequestUs": 21.7,
+                "rssStartMiB": 57.7,
+                "rssPeakMiB": 57.7,
+                "rssMeanMiB": 56.3,
+                "rssEndMiB": 55.7,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 30.9,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 16.2,
+                  "brkHeap": 0,
+                  "jitCode": 0.6,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/cached",
+              "hwmMiB": 79.3,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/cached",
+                "rps": 55276,
+                "ok": 1105472,
+                "failed": 0,
+                "cpuPerRequestUs": 17.2,
+                "rssStartMiB": 79.3,
+                "rssPeakMiB": 79.4,
+                "rssMeanMiB": 78.5,
+                "rssEndMiB": 77.6,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.2,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 37.7,
+                  "brkHeap": 0,
+                  "jitCode": 1.1,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            },
+            {
+              "page": "/user/live",
+              "hwmMiB": 93.9,
+              "load": {
+                "url": "http://127.0.0.1:8085/user/live",
+                "rps": 2122,
+                "ok": 42443,
+                "failed": 0,
+                "cpuPerRequestUs": 403.8,
+                "rssStartMiB": 89.7,
+                "rssPeakMiB": 93.8,
+                "rssMeanMiB": 90.5,
+                "rssEndMiB": 90.1,
+                "readings": 10,
+                "mappingsMiB": {
+                  "executableText": 31.2,
+                  "executableData": 0.1,
+                  "executableReadOnly": 5.9,
+                  "anonymous": 49.6,
+                  "brkHeap": 0,
+                  "jitCode": 1.2,
+                  "libraries": 2.5,
+                  "other": 0.1
+                }
+              }
+            }
+          ],
+          "idleSeconds": 65,
+          "rssAfterIdleMiB": 65.8
+        }
+      ]
+    }
+  },
+  "attributed": true,
+  "cpuCheck": {
+    "method": "main (m2) against main with the sweep (sweep), 4 rounds alternated, a fresh server per round: /user/cached then /user/live, load.ts, no preload",
+    "rounds": [
+      {
+        "round": 1,
+        "v": "m2",
+        "cached": {
+          "rps": 21869,
+          "cpuPerRequestUs": 45.4
+        },
+        "live": {
+          "rps": 1409,
+          "cpuPerRequestUs": 680.8
+        }
+      },
+      {
+        "round": 1,
+        "v": "sweep",
+        "cached": {
+          "rps": 22016,
+          "cpuPerRequestUs": 45
+        },
+        "live": {
+          "rps": 1643,
+          "cpuPerRequestUs": 562.4
+        }
+      },
+      {
+        "round": 2,
+        "v": "m2",
+        "cached": {
+          "rps": 22695,
+          "cpuPerRequestUs": 43.4
+        },
+        "live": {
+          "rps": 1361,
+          "cpuPerRequestUs": 698.6
+        }
+      },
+      {
+        "round": 2,
+        "v": "sweep",
+        "cached": {
+          "rps": 20372,
+          "cpuPerRequestUs": 48.7
+        },
+        "live": {
+          "rps": 1503,
+          "cpuPerRequestUs": 634.3
+        }
+      },
+      {
+        "round": 3,
+        "v": "m2",
+        "cached": {
+          "rps": 21512,
+          "cpuPerRequestUs": 46.1
+        },
+        "live": {
+          "rps": 1298,
+          "cpuPerRequestUs": 745.4
+        }
+      },
+      {
+        "round": 3,
+        "v": "sweep",
+        "cached": {
+          "rps": 20376,
+          "cpuPerRequestUs": 48.8
+        },
+        "live": {
+          "rps": 1507,
+          "cpuPerRequestUs": 629
+        }
+      },
+      {
+        "round": 4,
+        "v": "m2",
+        "cached": {
+          "rps": 20947,
+          "cpuPerRequestUs": 47.5
+        },
+        "live": {
+          "rps": 1414,
+          "cpuPerRequestUs": 678.4
+        }
+      },
+      {
+        "round": 4,
+        "v": "sweep",
+        "cached": {
+          "rps": 22741,
+          "cpuPerRequestUs": 43.3
+        },
+        "live": {
+          "rps": 1216,
+          "cpuPerRequestUs": 800.4
+        }
+      }
+    ]
+  }
+}

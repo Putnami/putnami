@@ -475,6 +475,38 @@ describe('InMemoryCacheStorage', () => {
     },
   );
 
+  specTest(
+    'releases an expired entry nobody reads, with bounded work per step',
+    {
+      feature: 'typescript/cache-lifecycle',
+      requirement: 'expiration',
+      check: 'an-expired-in-memory-entry-is-released-unread',
+    },
+    async () => {
+      const storage = new InMemoryCacheStorage(10);
+      for (let i = 0; i < 5; i++) await storage.set(`short${i}`, 'value', 50);
+      await storage.set('long', 'value', 60_000);
+      await storage.set('forever', 'value');
+      const later = Date.now() + 100;
+
+      // A pass reads each entry once, at most maxSize, and releases the expired ones.
+      expect(storage.sweepExpired(later)).toEqual({ released: 5, withTtl: 1 });
+      expect(storage.size()).toBe(2);
+      expect(storage.sweepExpired(later)).toEqual({ released: 0, withTtl: 1 });
+
+      // The storage sweeps on its own, without a read, within seconds.
+      const timed = new InMemoryCacheStorage();
+      await timed.set('short', 'value', 50);
+      await timed.set('forever', 'value');
+      expect(timed.sweeping).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+      expect(timed.size()).toBe(1);
+      expect((await timed.get('forever'))?.value).toBe('value');
+      // No entry carries a TTL any more: the sweep stops, whatever entries remain.
+      expect(timed.sweeping).toBe(false);
+    },
+  );
+
   test('should delete values', async () => {
     const storage = new InMemoryCacheStorage();
 

@@ -46,7 +46,10 @@ const builder = cache('users');
 
 ### `.ttl(milliseconds: number)`
 
-Sets the time-to-live for cached entries.
+Sets the time-to-live for cached entries. Once it elapses, the entry is not
+served, and the in-memory store releases it within seconds even if nobody
+reads it again: once a second, while some entry carries a TTL, a sweep reads
+every entry, maxSize entries at most (10,000 by default).
 
 ```typescript
 cache('users')

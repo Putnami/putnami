@@ -987,6 +987,7 @@
             "checks": [
               "a-fetch-after-the-ttl-runs-the-loader-again",
               "an-in-memory-entry-expires-after-its-ttl",
+              "an-expired-in-memory-entry-is-released-unread",
               "a-disk-entry-expires-after-its-ttl",
               "an-entry-without-ttl-does-not-expire"
             ]

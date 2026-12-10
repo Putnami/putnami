@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "web-memory-under-load-is-kept",
+  "statement": "@putnami/web keeps 60.4 MiB over React alone on /user/live in the bench sequence: heap 30.9, outside it 6.1, other anonymous 8.3, bundle 5.8, Bun native 6.4, JIT 1.9, read-only 0.7; of which page cache in TTL 11.6; and the cuts the record marks kept",
+  "settled": "2026-12-10",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": ["bench/memory-under-load/memory-under-load.baseline.json"],
+    "pointer": "/attributed",
+    "rule": "equals",
+    "value": true,
+    "whenMissing": "violated"
+  }
+}

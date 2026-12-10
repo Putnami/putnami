@@ -79,6 +79,8 @@ export class InMemoryCacheStorage implements CacheStorage {
   private storage = new Map<string, CacheEntry<unknown>>();
   private readonly maxSize: number;
   private readonly compiledPatterns = new Map<string, RegExp>();
+  /** The timer of the sweep steps, while some entry has a TTL. */
+  private sweepTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(maxSize = 10_000) {
     this.maxSize = maxSize;
@@ -123,7 +125,49 @@ export class InMemoryCacheStorage implements CacheStorage {
     // Store an isolated copy so a producer mutating its reference after set()
     // cannot retroactively change the cached value.
     this.storage.set(key, { value: isolate(value), expiresAt });
+    if (expiresAt !== null) this.startSweeping();
     return Promise.resolve();
+  }
+
+  /**
+   * Release expired entries that no read reaches: a get drops an expired
+   * entry it reads, but an entry nobody asks for again would otherwise stay
+   * until maxSize evicts it. A pass reads every entry once, maxSize at most,
+   * and holds no iterator after it: an iterator kept alive while reads move
+   * their keys to the end would keep the map's old tables alive.
+   * @returns Number of released entries, and of the entries left with a TTL
+   */
+  sweepExpired(now = Date.now()): { released: number; withTtl: number } {
+    let released = 0;
+    let withTtl = 0;
+    for (const [key, entry] of this.storage) {
+      if (entry.expiresAt === null) continue;
+      if (entry.expiresAt < now) {
+        this.storage.delete(key);
+        released++;
+      } else {
+        withTtl++;
+      }
+    }
+    return { released, withTtl };
+  }
+
+  /** Whether a sweep pass is scheduled: while some entry carries a TTL. */
+  get sweeping(): boolean {
+    return this.sweepTimer !== undefined;
+  }
+
+  /** Runs a sweep pass every SWEEP_INTERVAL_MS until no entry carries a TTL. */
+  private startSweeping(): void {
+    if (this.sweepTimer) return;
+    this.sweepTimer = setInterval(() => {
+      if (this.sweepExpired().withTtl === 0) {
+        clearInterval(this.sweepTimer);
+        this.sweepTimer = undefined;
+      }
+    }, InMemoryCacheStorage.SWEEP_INTERVAL_MS);
+    // The sweep never keeps a process alive.
+    this.sweepTimer.unref?.();
   }
 
   delete(key: string): Promise<void> {
@@ -197,4 +241,7 @@ export class InMemoryCacheStorage implements CacheStorage {
   }
 
   private static readonly MAX_COMPILED_PATTERNS = 256;
+
+  /** Milliseconds between two sweep passes. */
+  private static readonly SWEEP_INTERVAL_MS = 1000;
 }

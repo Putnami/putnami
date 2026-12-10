@@ -19,7 +19,7 @@
     },
     {
       "id": "expiration",
-      "text": "An entry with a positive TTL is not served once it elapses, and the next fetch reloads; one without TTL never expires."
+      "text": "An entry with a positive TTL is not served once it elapses, and the next fetch reloads; memory releases it within seconds, read or not, with bounded work per step; one without TTL never expires."
     },
     {
       "id": "eviction",
