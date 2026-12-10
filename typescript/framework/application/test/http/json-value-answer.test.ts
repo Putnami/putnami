@@ -7,6 +7,8 @@ import { HttpResponse } from '../../src/http/http-response';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
 import { JSON_HEADERS, jsonResponse, sharedInit } from '../../src/http/response-init';
 
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
 type BunHandler = (req: Request, server: unknown) => Response | Promise<Response>;
 
 /** Starts `plugin` and keeps the routes table it handed Bun, to call a compiled route as Bun would. */
@@ -46,18 +48,28 @@ async function startCapturing(plugin: HttpPlugin, ...modules: Parameters<ReturnT
   };
 }
 
-/** Counts the `HttpResponse`s turned into a native `Response` while `run` runs. */
-async function countBuilt<T>(run: () => Promise<T>): Promise<{ result: T; built: number }> {
+/**
+ * Counts the `HttpResponse`s turned into a native `Response` while `run`
+ * runs, and the JSON ones made: a native answer makes neither.
+ */
+async function countBuilt<T>(run: () => Promise<T>): Promise<{ result: T; built: number; made: number }> {
   const get = HttpResponse.prototype.get;
+  const json = HttpResponse.json;
   let built = 0;
+  let made = 0;
   HttpResponse.prototype.get = function (this: HttpResponse) {
     built++;
     return get.call(this);
   };
+  HttpResponse.json = (data, init) => {
+    made++;
+    return json.call(HttpResponse, data, init);
+  };
   try {
-    return { result: await run(), built };
+    return { result: await run(), built, made };
   } finally {
     HttpResponse.prototype.get = get;
+    HttpResponse.json = json;
   }
 }
 
@@ -136,6 +148,7 @@ describe('a compiled route that answers a JSON value', () => {
 
     const sync = await countBuilt(() => served.call('GET', '/items/:id', '/items/7', undefined, { id: '7' }));
     expect(sync.built).toBe(0);
+    expect(sync.made).toBe(0);
     expect(sync.result.status).toBe(200);
     expect(sync.result.statusText).toBe('Ok');
     expect(sync.result.headers.get('content-type')).toBe('application/json');
@@ -143,6 +156,7 @@ describe('a compiled route that answers a JSON value', () => {
 
     const later = await countBuilt(() => served.call('GET', '/later', '/later'));
     expect(later.built).toBe(0);
+    expect(later.made).toBe(0);
     expect(await later.result.json()).toEqual([1, 2]);
 
     const count = await countBuilt(() => served.call('GET', '/count', '/count'));
@@ -176,6 +190,7 @@ describe('a compiled route that answers a JSON value', () => {
 
     const value = await countBuilt(() => served.call('GET', '/things', '/things'));
     expect(value.built).toBe(0);
+    expect(value.made).toBe(0);
     expect(value.result.status).toBe(200);
     expect(await value.result.json()).toEqual({ things: [] });
 
@@ -222,6 +237,36 @@ describe('a compiled route that answers a JSON value', () => {
     expect(res.built).toBe(1);
     expect(res.result.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.result.headers.get('content-type')).toBe('application/json');
+  });
+
+  it('answers natively through the forms of a route held to its deadline', async () => {
+    const plugin = http({ ...BARE, requestTimeoutMs: 200 });
+    plugin.get('/now', () => ({ at: 'now' }));
+    plugin.get('/soon', async () => {
+      await sleep(5);
+      return { at: 'soon' };
+    });
+    plugin.get('/late', async () => {
+      await sleep(400);
+      return { at: 'late' };
+    });
+    const served = await startCapturing(plugin);
+    stop = () => served.app.stop();
+
+    const now = await countBuilt(() => served.call('GET', '/now', '/now'));
+    expect(now.built + now.made).toBe(0);
+    expect(now.result.status).toBe(200);
+    expect(await now.result.json()).toEqual({ at: 'now' });
+
+    const soon = await countBuilt(() => served.call('GET', '/soon', '/soon'));
+    expect(soon.built + soon.made).toBe(0);
+    expect(await soon.result.json()).toEqual({ at: 'soon' });
+
+    // Past the deadline the request answers 408, whatever the handler gives after.
+    const late = await served.call('GET', '/late', '/late');
+    expect(late.status).toBe(408);
+    expect(await late.json()).toEqual({ error: 'Request Timeout', statusCode: 408 });
+    await sleep(250);
   });
 
   it('negotiates as before: JSON natively for a JSON Accept, another type through HttpResponse', async () => {
