@@ -9,7 +9,7 @@
   "requirements": [
     {
       "id": "event-records-on-their-own-channel",
-      "text": "OtlpRecordExporter pushes each record with its scope, event name, attributes and trace, without a body, authenticated as the logs are, from a bounded queue of its own that drops the oldest and that the minimum log level does not filter."
+      "text": "OtlpRecordExporter pushes each record with its scope, event name, attributes and trace, without a body, authenticated as the logs are, from a bounded queue of its own that drops the oldest, in requests of at most 512 records."
     }
   ]
 }
