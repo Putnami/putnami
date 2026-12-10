@@ -27,7 +27,7 @@ export function validateSchema<S extends SchemaDefinition>(
 }
 
 /** The 400 answer of a rejected input: one message joining the errors, and the errors themselves. */
-export function validationFailure(errors: ValidationError[]): Error {
+export function validationFailure(errors: readonly ValidationError[]): Error {
   return new BadRequestException({
     statusCode: 400,
     message: formatErrors(errors),
@@ -36,6 +36,6 @@ export function validationFailure(errors: ValidationError[]): Error {
   });
 }
 
-function formatErrors(errors: ValidationError[]): string {
+function formatErrors(errors: readonly ValidationError[]): string {
   return errors.map((e) => e.message).join('; ');
 }

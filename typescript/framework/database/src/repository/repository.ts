@@ -1,10 +1,10 @@
-import { type InferConfig, tryContext } from '@putnami/runtime';
+import type { InferConfig } from '@putnami/runtime';
 import {
   type AbortContext,
   AbortableStatement,
-  abortableQuery,
+  abortableQueryIn,
   abortableRun,
-  throwIfAborted,
+  currentContext,
   throwIfAbortedIn,
 } from '../abort';
 import { effectiveConfig } from '../datasource-config';
@@ -17,9 +17,10 @@ import { resolveDatasourceName } from '../primary-datasource';
 import type { SqlClient, SqlQuery, SqlRow } from '../sql-client';
 import type { TableDefinition } from '../table';
 import type { InferTable } from '../table/table-inference';
-import { poolClientNow, useTxConnection } from '../transaction';
+import { poolClientNow, txConnectionIn } from '../transaction';
 import { Outcome } from '../transaction-outcome';
 import { driverEntity } from './driver-entity';
+import { repositorySql } from './repository-sql';
 import { compiledFind } from './find-statement';
 import type { QueryFilters } from './query-builder';
 import { buildWhere, buildWhereFromColumnNames } from './repository-where';
@@ -101,6 +102,7 @@ class FindStatement<T extends TableDefinition, R> extends AbortableStatement<R> 
     readonly datasource: string | undefined,
     private readonly slowQueryThresholdMs: number,
     private readonly pick: (entities: Entity<T>[]) => R,
+    private readonly context: AbortContext | undefined,
   ) {
     super();
   }
@@ -121,14 +123,14 @@ class FindStatement<T extends TableDefinition, R> extends AbortableStatement<R> 
   private recorded(rowCount: number): void {
     this.duration = performance.now() - this.start;
     this.rowCount = rowCount;
-    recordQuery(this);
+    recordQuery(this, this.context);
     if (this.slowQueryThresholdMs > 0) {
-      recordSlowQuery(this, this.slowQueryThresholdMs);
+      recordSlowQuery(this, this.slowQueryThresholdMs, this.context);
     }
   }
 
   failed(error: unknown): void {
-    recordQueryError('find', this.table, performance.now() - this.start, error, this.datasource);
+    recordQueryError('find', this.table, performance.now() - this.start, error, this.datasource, this.context);
   }
 }
 
@@ -140,6 +142,7 @@ export class Repository<T extends TableDefinition> {
   protected helper: EntityHelper<T>;
   private _slowQueryThresholdMs: number | undefined;
   private _maxRowLimit: number | undefined;
+  private _sql: SqlClient | undefined;
 
   constructor(private tableDef: T) {
     this.helper = entityHelper(this.tableDef);
@@ -183,7 +186,44 @@ export class Repository<T extends TableDefinition> {
 
   conn(mode: 'read' | 'write' = 'write'): Promise<SqlClient> {
     try {
-      return useTxConnection(this.datasourceName(), mode);
+      return txConnectionIn(currentContext(), this.datasourceName(), mode);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  /**
+   * The SQL tag of this Repository, for the queries its methods write: it
+   * builds a query with no await, and the query runs on the connection
+   * {@link conn} answers, chosen when it runs: the request's transaction
+   * connection, which its first query opens, or the pool's, at once. A query
+   * built in a transaction that ended before it ran fails instead of running
+   * outside it. Once the request signal aborted, a query rejects with
+   * QueryAbortError unsent.
+   *
+   * ```ts nocheck
+   * const rows = await this.sql`SELECT id FROM ${this.sql('orders')} WHERE total > ${min}`;
+   * ```
+   */
+  get sql(): SqlClient {
+    this._sql ??= repositorySql({
+      datasource: () => this.datasourceName(),
+      clientNow: (context) =>
+        this.conn === Repository.prototype.conn ? poolClientNow(this.datasourceName(), context) : undefined,
+      client: (context) => this.connIn(context),
+    });
+    return this._sql;
+  }
+
+  /**
+   * {@link conn} in `context`, the caller's `tryContext()`: the operations of
+   * the Repository read the async context once. A subclass that overrides
+   * {@link conn} keeps it: its own connection is used.
+   */
+  private connIn(context: AbortContext | undefined, mode: 'read' | 'write' = 'write'): Promise<SqlClient> {
+    try {
+      if (this.conn !== Repository.prototype.conn) return this.conn(mode);
+      return txConnectionIn(context, this.datasourceName(), mode);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -209,10 +249,12 @@ export class Repository<T extends TableDefinition> {
    */
   private async observe<R>(
     operation: SqlOperation,
-    queryFn: () => Promise<R>,
+    queryFn: (context: AbortContext | undefined) => Promise<R>,
     rowCount?: (result: R) => number,
   ): Promise<R> {
-    throwIfAborted();
+    // Read once: the abort check, the connection, the cancellation and the query log all read it.
+    const context = currentContext();
+    throwIfAbortedIn(context);
 
     // performance.now() rather than Date.now(): the log record carries both
     // durationMs and durationUs (sub-millisecond queries are the norm), and
@@ -222,12 +264,12 @@ export class Repository<T extends TableDefinition> {
     const datasource = this.datasourceName();
 
     try {
-      const result = await queryFn();
-      this.recordSuccess(operation, start, table, datasource, result, rowCount);
+      const result = await queryFn(context);
+      this.recordSuccess(operation, start, table, datasource, result, rowCount, context);
       return result;
     } catch (error) {
       const duration = performance.now() - start;
-      recordQueryError(operation, table, duration, error, datasource);
+      recordQueryError(operation, table, duration, error, datasource, context);
       throw error;
     }
   }
@@ -240,6 +282,7 @@ export class Repository<T extends TableDefinition> {
     datasource: string | undefined,
     result: R,
     rowCount: ((result: R) => number) | undefined,
+    context: AbortContext | undefined,
   ): void {
     const duration = performance.now() - start;
     const metrics: QueryMetrics = {
@@ -249,10 +292,10 @@ export class Repository<T extends TableDefinition> {
       rowCount: rowCount?.(result),
       datasource,
     };
-    recordQuery(metrics);
+    recordQuery(metrics, context);
 
     if (this.slowQueryThresholdMs > 0) {
-      recordSlowQuery(metrics, this.slowQueryThresholdMs);
+      recordSlowQuery(metrics, this.slowQueryThresholdMs, context);
     }
   }
 
@@ -268,16 +311,19 @@ export class Repository<T extends TableDefinition> {
 
     return this.observe(
       'exists',
-      async () => {
-        const sql = await this.conn('read');
+      async (context) => {
+        const sql = await this.connIn(context, 'read');
         const { fragment: where } = buildWhereFromColumnNames(sql, keys);
 
-        const rows = await abortableQuery(sql`
+        const rows = await abortableQueryIn(
+          sql`
           SELECT 1
           FROM ${sql(this.helper.tableName)}
           WHERE ${where}
           LIMIT 1
-        `);
+        `,
+          context,
+        );
 
         return rows.length > 0;
       },
@@ -315,19 +361,20 @@ export class Repository<T extends TableDefinition> {
       throw new RepositoryError(`Validation failed: ${messages}`, 'VALIDATION_ERROR');
     }
 
-    // What observe('save', …) does, in this frame.
-    throwIfAborted();
+    // What observe('save', …) does, in this frame, with one read of the context.
+    const context = currentContext();
+    throwIfAbortedIn(context);
     const start = performance.now();
     const table = this.helper.tableName;
     const datasource = this.datasourceName();
 
     try {
-      const sql = await this.conn();
+      const sql = await this.connIn(context);
       const query = this.saveQuery(sql, record);
       asDriverRows(query);
       let saved: Entity<T>;
       try {
-        const rows = await abortableQuery(query);
+        const rows = await abortableQueryIn(query, context);
 
         if (rows.length === 0) {
           throw new RepositoryError('Insert/Update failed: no row returned', 'SAVE_FAILED');
@@ -339,11 +386,11 @@ export class Repository<T extends TableDefinition> {
       } catch (error) {
         throw RepositoryError.fromDatabaseError('Failed to save entity', error);
       }
-      this.recordSuccess('save', start, table, datasource, saved, one);
+      this.recordSuccess('save', start, table, datasource, saved, one, context);
       return saved;
     } catch (error) {
       const duration = performance.now() - start;
-      recordQueryError('save', table, duration, error, datasource);
+      recordQueryError('save', table, duration, error, datasource, context);
       throw error;
     }
   }
@@ -437,8 +484,8 @@ export class Repository<T extends TableDefinition> {
 
     return this.observe(
       'delete',
-      async () => {
-        const sql = await this.conn();
+      async (context) => {
+        const sql = await this.connIn(context);
         const { fragment: where } = buildWhereFromColumnNames(sql, keys);
 
         const query = sql`
@@ -447,7 +494,7 @@ export class Repository<T extends TableDefinition> {
           RETURNING *
         `;
         asDriverRows(query);
-        const deleted = await abortableQuery(query);
+        const deleted = await abortableQueryIn(query, context);
 
         if (deleted.length === 0) {
           return { success: false };
@@ -477,7 +524,7 @@ export class Repository<T extends TableDefinition> {
 
     return this.observe(
       'saveMany',
-      async () => {
+      async (context) => {
         const keyProperties = this.helper.keyProperties;
 
         // Validate all entities upfront
@@ -510,7 +557,7 @@ export class Repository<T extends TableDefinition> {
           group.entities.push(entity);
         }
 
-        const sql = await this.conn();
+        const sql = await this.connIn(context);
         const results: Entity<T>[] = [];
 
         for (const { props, entities: groupEntities } of groups.values()) {
@@ -552,7 +599,7 @@ export class Repository<T extends TableDefinition> {
                 RETURNING *
               `;
               asDriverRows(query);
-              const saved = await abortableQuery(query);
+              const saved = await abortableQueryIn(query, context);
               if (isDriverResult(saved)) {
                 for (const entity of this.helper.driverEntities<Entity<T>>(saved)) {
                   results.push(entity);
@@ -580,19 +627,22 @@ export class Repository<T extends TableDefinition> {
   async deleteMany(filters: Partial<Entity<T>> | QueryFilters<Entity<T>>): Promise<number> {
     return this.observe(
       'deleteMany',
-      async () => {
-        const sql = await this.conn();
+      async (context) => {
+        const sql = await this.connIn(context);
         const { fragment: where, hasConditions } = buildWhere(sql, filters, (prop) => this.helper.columnName(prop));
 
         if (!hasConditions) {
           throw new RepositoryError('Cannot delete without filters for safety', 'DELETE_WITHOUT_FILTERS');
         }
 
-        const deletedRows = await abortableQuery(sql`
+        const deletedRows = await abortableQueryIn(
+          sql`
           DELETE FROM ${sql(this.helper.tableName)}
           WHERE ${where}
           RETURNING *
-        `);
+        `,
+          context,
+        );
 
         return Array.isArray(deletedRows) ? deletedRows.length : 0;
       },
@@ -628,16 +678,19 @@ export class Repository<T extends TableDefinition> {
   async count(filters: Partial<Entity<T>> | QueryFilters<Entity<T>> = {} as Partial<Entity<T>>): Promise<number> {
     return this.observe(
       'count',
-      async () => {
-        const sql = await this.conn('read');
+      async (context) => {
+        const sql = await this.connIn(context, 'read');
         const { fragment: where, hasConditions } = buildWhere(sql, filters, (prop) => this.helper.columnName(prop));
         const whereClause: SqlQuery = hasConditions ? sql`WHERE ${where}` : sql``;
 
-        const rows = await abortableQuery(sql`
+        const rows = await abortableQueryIn(
+          sql`
           SELECT count(*)::int AS total
           FROM ${sql(this.helper.tableName)}
           ${whereClause}
-        `);
+        `,
+          context,
+        );
         return Number(rows[0]?.['total'] ?? 0);
       },
       (total) => total,
@@ -676,7 +729,7 @@ export class Repository<T extends TableDefinition> {
     let datasource: string | undefined;
     try {
       // Read once: the abort check, the transaction and the statement's cancellation all read it.
-      context = tryContext<AbortContext>();
+      context = currentContext();
       throwIfAbortedIn(context);
       start = performance.now();
       table = this.helper.tableName;
@@ -694,11 +747,11 @@ export class Repository<T extends TableDefinition> {
       const offset = Math.max(0, Math.floor(Number(options.offset ?? 0)));
       return (
         this.findNow(filters, limit, offset, options.orderBy, start, table, datasource, context, pick) ??
-        this.findOnConnection(filters, limit, offset, options.orderBy, start, table, datasource, pick)
+        this.findOnConnection(filters, limit, offset, options.orderBy, start, table, datasource, context, pick)
       );
     } catch (error) {
       const duration = performance.now() - start;
-      recordQueryError('find', table, duration, error, datasource);
+      recordQueryError('find', table, duration, error, datasource, context);
       return Promise.reject(error);
     }
   }
@@ -716,17 +769,18 @@ export class Repository<T extends TableDefinition> {
     start: number,
     table: string,
     datasource: string | undefined,
+    context: AbortContext | undefined,
     pick: (entities: Entity<T>[]) => R,
   ): Promise<R> {
     try {
-      const sql = await this.conn('read');
+      const sql = await this.connIn(context, 'read');
       const query = this.findQuery(sql, filters, limit, offset, orderBy);
       asDriverRows(query);
-      const rows = await abortableQuery(query);
+      const rows = await abortableQueryIn(query, context);
       if (pick === firstOf && isDriverResult(rows)) {
         // The find of findOne: its one row read into its entity, with no array.
         const entity = driverEntity<T, Entity<T>>(this.helper, rows);
-        this.recordSuccess('find', start, table, datasource, entity, oneOrNone);
+        this.recordSuccess('find', start, table, datasource, entity, oneOrNone, context);
         return entity as R;
       }
       let entities: Entity<T>[];
@@ -738,11 +792,11 @@ export class Repository<T extends TableDefinition> {
           entities[i] = this.helper.toEntity<Entity<T>>(rows[i] as SqlRow);
         }
       }
-      this.recordSuccess('find', start, table, datasource, entities, countOf);
+      this.recordSuccess('find', start, table, datasource, entities, countOf, context);
       return pick(entities);
     } catch (error) {
       const duration = performance.now() - start;
-      recordQueryError('find', table, duration, error, datasource);
+      recordQueryError('find', table, duration, error, datasource, context);
       throw error;
     }
   }
@@ -796,7 +850,7 @@ export class Repository<T extends TableDefinition> {
       run,
       strings,
       values,
-      new FindStatement(this.helper, start, table, datasource, this.slowQueryThresholdMs, pick),
+      new FindStatement(this.helper, start, table, datasource, this.slowQueryThresholdMs, pick, context),
       context,
     );
   }
@@ -919,11 +973,12 @@ export class Repository<T extends TableDefinition> {
    * an active transaction when one is open. Mirrors Go's `UpdateWhere`.
    */
   async updateWhere(set: string, where: string, ...args: unknown[]): Promise<number> {
-    const sql = await this.conn();
+    const context = currentContext();
+    const sql = await this.connIn(context);
     const table = quoteIdentifier(this.helper.tableName, 'table');
     const query = `UPDATE ${table} SET ${set} WHERE ${where}`;
     try {
-      const result = await abortableQuery(sql.unsafe(query, args));
+      const result = await abortableQueryIn(sql.unsafe(query, args), context);
       return result.count;
     } catch (error) {
       throw RepositoryError.fromDatabaseError('Update where failed', error);
@@ -1026,13 +1081,14 @@ export class Repository<T extends TableDefinition> {
 
     // Insert the successor; both writes share the ambient transaction, so a
     // failure here rolls the revoke back with it.
-    const sql = await this.conn();
+    const context = currentContext();
+    const sql = await this.connIn(context);
     const table = quoteIdentifier(this.helper.tableName, 'table');
     const columns = spec.successorColumns.map((c) => quoteIdentifier(c, 'rotate successor column')).join(', ');
     const placeholders = spec.successorValues.map((_, i) => `$${i + 1}`).join(', ');
     const insertQuery = `INSERT INTO ${table} (${columns}) VALUES (${placeholders})`;
     try {
-      await abortableQuery(sql.unsafe(insertQuery, spec.successorValues));
+      await abortableQueryIn(sql.unsafe(insertQuery, spec.successorValues), context);
       return Outcome.Applied;
     } catch (error) {
       // A unique violation on the successor is a conflict, not an I/O error.
@@ -1055,11 +1111,12 @@ export class Repository<T extends TableDefinition> {
    * outcome. Mirrors Go's `resolveTransition`.
    */
   private async resolveTransition(query: string, args: unknown[], qKey: string, keyArg: unknown): Promise<Outcome> {
-    const sql = await this.conn();
+    const context = currentContext();
+    const sql = await this.connIn(context);
 
     let count: number;
     try {
-      const result = await abortableQuery(sql.unsafe(query, args));
+      const result = await abortableQueryIn(sql.unsafe(query, args), context);
       count = result.count;
     } catch (error) {
       const outcome = classifyOutcome(error);
@@ -1073,7 +1130,7 @@ export class Repository<T extends TableDefinition> {
     const table = quoteIdentifier(this.helper.tableName, 'table');
     const existsQuery = `SELECT EXISTS(SELECT 1 FROM ${table} WHERE ${qKey} = $1) AS present`;
     try {
-      const rows = await abortableQuery(sql.unsafe<{ present: boolean }[]>(existsQuery, [keyArg]));
+      const rows = await abortableQueryIn(sql.unsafe<{ present: boolean }[]>(existsQuery, [keyArg]), context);
       return rows[0]?.present ? Outcome.AlreadyConsumedConflict : Outcome.NotFound;
     } catch (error) {
       const outcome = classifyOutcome(error);

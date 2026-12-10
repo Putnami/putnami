@@ -403,7 +403,7 @@ export const HookContextSchema = schema({
  * present `config` must still be a plain object.
  */
 export function validateHookContext(value: unknown): ValidationError[] {
-  const { errors } = validateSchema(HookContextSchema, value, { label: 'context' });
+  const errors = [...validateSchema(HookContextSchema, value, { label: 'context' }).errors];
   const record = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
   const config = record['config'];
   if (config !== undefined && (typeof config !== 'object' || config === null || Array.isArray(config))) {

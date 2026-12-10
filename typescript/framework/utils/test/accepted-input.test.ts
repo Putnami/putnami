@@ -19,6 +19,7 @@ import {
   type SchemaDescriptor,
   type SchemaPrimitive,
   Uuid,
+  type ValidationError,
   validateSchema,
 } from '../src/shared/schema';
 import { compileAcceptedInputTree } from '../src/shared/schema/validate';
@@ -393,13 +394,28 @@ describe('validateSchema with a compiled check', () => {
     }
   });
 
-  it('returns new data and errors on every call', () => {
+  it('returns new data on every call, and one frozen empty errors array for a valid input', () => {
     const schema = { title: String };
     const first = validateSchema(schema, { title: 't' });
     first.data['title'] = 'changed';
-    first.errors.push({ field: 'x', message: 'x' });
+    expect(Object.isFrozen(first.errors)).toBe(true);
+    expect(() => (first.errors as ValidationError[]).push({ field: 'x', message: 'x' })).toThrow(TypeError);
     for (let call = 0; call < 3; call++) {
-      expect(validateSchema(schema, { title: 't' })).toEqual({ data: { title: 't' }, errors: [] });
+      const result = validateSchema(schema, { title: 't' });
+      expect(result).toEqual({ data: { title: 't' }, errors: [] });
+      // The walk of the first call and the compiled check of the later ones give the same array.
+      expect(result.errors).toBe(first.errors);
+    }
+  });
+
+  it('returns new errors for every rejected input', () => {
+    const schema = { title: String };
+    for (let call = 0; call < 3; call++) {
+      const first = validateSchema(schema, {});
+      const second = validateSchema(schema, {});
+      expect(first.errors).toEqual([{ field: 'field.title', message: 'field.title is required' }]);
+      expect(second.errors).not.toBe(first.errors);
+      expect(Object.isFrozen(first.errors)).toBe(false);
     }
   });
 });

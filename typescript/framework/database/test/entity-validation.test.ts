@@ -132,15 +132,17 @@ describe('the validation of a save', () => {
     }
   });
 
-  it('hands out a new error list on each call', () => {
+  it('hands out one frozen empty error list for a valid entity on its fast paths', () => {
     const helper = new EntityHelper(Users);
-    const first = helper.validateEntity({ id: ID });
-    first.push({ field: 'x', message: 'y' });
+    const full = { id: ID, email: 'a@b.co', name: 'Ada', age: 1, rank: 1, active: true };
+    for (const errors of [
+      helper.validateEntity({ id: ID }),
+      helper.validateEntity({ id: ID, unknown: 1 }),
+      helper.validateFullEntity(full),
+    ]) {
+      expect(errors).toEqual([]);
+      expect(Object.isFrozen(errors)).toBe(true);
+    }
     expect(helper.validateEntity({ id: ID })).toEqual([]);
-    const strict = helper.validateFullEntity({ id: ID, email: 'a@b.co', name: 'Ada', age: 1, rank: 1, active: true });
-    strict.push({ field: 'x', message: 'y' });
-    expect(helper.validateFullEntity({ id: ID, email: 'a@b.co', name: 'Ada', age: 1, rank: 1, active: true })).toEqual(
-      [],
-    );
   });
 });

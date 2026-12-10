@@ -50,7 +50,8 @@ A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`
 | `save(entity, { strict? })` | `T` | Insert or update (upsert) |
 | `saveMany(entities)` | `T[]` | Batch upsert |
 | `delete(filters)` | `{ success, item? }` | Delete the matching row |
-| `this.conn(mode?)` | `SqlClient` | Transaction-aware raw SQL; `'read'` for read-only queries |
+| `this.sql` | `SqlClient` | Raw SQL with no `await` of a connection: each query runs on the request's transaction connection, which its first query opens as `conn()` does, else on the pool |
+| `this.conn(mode?)` | `Promise<SqlClient>` | The connection itself, transaction-aware; `'read'` opens no transaction |
 | `consumeOnce`, `compareAndSet`, `rotateRow` | `Outcome` | Optimistic concurrency: `applied`, `already-consumed-conflict`, `not-found`, `retryable-serialization-failure` |
 
 Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `$and`: see
@@ -98,11 +99,16 @@ export class UserRepository extends Repository<typeof UsersTable> {
   }
 
   async countActive() {
+    // A read: `conn('read')` opens no transaction; it joins one the request already opened.
     const conn = await this.conn('read');
     const [row] = await conn<[{ count: number }]>`
       SELECT COUNT(*)::int AS count FROM users WHERE name <> ''
     `;
     return row.count;
+  }
+
+  async rename(id: string, name: string) {
+    await this.sql`UPDATE users SET name = ${name} WHERE id = ${id}`;
   }
 }
 
@@ -170,7 +176,7 @@ database share one pool. See `doc/connections.md`.
   commit is raised as an error (an `AggregateError` when several failed).
 - Each migration runs once, keyed by name, in byte order of the name. Editing
   an applied migration's SQL aborts with a drift error: add a new migration.
-- Rows from `this.conn()` come back camelCase; a server error's `code` is the
+- Rows from `this.sql` and `this.conn()` come back camelCase; a server error's `code` is the
   SQLSTATE. The client needs Bun 1.4.5 or later and has no `cursor()`,
   `forEach()` or COPY streams.
 - Rollback telemetry carries a classified cause code only: never add an error

@@ -461,7 +461,7 @@ export function resolveEnvValues(schema: SchemaDefinition, raw: Record<string, u
 }
 
 export function redactErrors(
-  errors: { field: string; message: string }[],
+  errors: readonly { field: string; message: string }[],
   schema: SchemaDefinition,
   label?: string,
 ): string {

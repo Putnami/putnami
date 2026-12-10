@@ -142,9 +142,9 @@ export class EntityHelper<T extends TableDefinition> {
   }
 
   /** Validate a partial entity against the table schema. Only validates provided fields. */
-  validateEntity(entity: Record<string, unknown>): ValidationError[] {
+  validateEntity(entity: Record<string, unknown>): readonly ValidationError[] {
     if (this.acceptsFields(entity)) {
-      return [];
+      return NO_ERRORS;
     }
     // Build a schema containing only the fields present in the entity
     const partialSchema: SchemaDefinition = {};
@@ -163,12 +163,12 @@ export class EntityHelper<T extends TableDefinition> {
    * Auto-generated keys and columns with SQL defaults are treated as optional.
    * Use this for insert-style validation where all required fields must be present.
    */
-  validateFullEntity(entity: Record<string, unknown>): ValidationError[] {
+  validateFullEntity(entity: Record<string, unknown>): readonly ValidationError[] {
     if (this.fullCheck === undefined) {
       this.fullCheck = compileAcceptedInput(this.fullSchemaDefinition()) ?? null;
     }
     if (this.fullCheck !== null && this.fullCheck(entity) !== undefined) {
-      return [];
+      return NO_ERRORS;
     }
     const { errors } = validateSchema(this.fullSchemaDefinition(), entity, { label: this.tableName });
     return errors;
@@ -395,6 +395,9 @@ interface DriverShape {
 
 /** What {@link driverValue} answers for a row that lacks a column it reads. */
 const MISSING: unique symbol = Symbol('missing column');
+
+/** The errors of every valid entity: one frozen empty array, as `validateSchema` gives a valid input. */
+const NO_ERRORS: readonly ValidationError[] = Object.freeze([]);
 
 /**
  * The value of one field in a driver row, as the client hands it out: the

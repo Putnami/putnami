@@ -42,7 +42,7 @@
     },
     {
       "id": "connection-lifetime",
-      "text": "A connection retires after maxLifetime seconds once idle; maxLifetime 0 draws 45 to 90 minutes per connection, and a negative value never retires it."
+      "text": "A connection past maxLifetime seconds takes no new operation and retires once idle, at the latest when the pool next reaches it to lease or hand it on; maxLifetime 0 draws 45 to 90 minutes per connection, and a negative value never retires it. An operation on a connection of its own reads the pool clock once."
     }
   ]
 }

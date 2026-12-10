@@ -480,8 +480,14 @@ const getDefaultLogger = (): Logger => {
   return _defaultLogger;
 };
 
-export const useLogger = (loggerName?: string): Logger => {
-  const context = tryContext<Context>();
+export const useLogger = (loggerName?: string): Logger => loggerOf(tryContext<Context>(), loggerName);
+
+/**
+ * The logger {@link useLogger} answers in `context`, a context its caller
+ * already read with `tryContext()`: the request's logger, else the root one.
+ * It reads no async context itself.
+ */
+export const loggerOf = (context: Context | undefined, loggerName?: string): Logger => {
   const baseLogger = (context?.logger as Logger | undefined) || getDefaultLogger();
   return loggerName ? baseLogger.named(loggerName) : baseLogger;
 };

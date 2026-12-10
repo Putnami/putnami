@@ -42,7 +42,9 @@ import { SQL } from 'bun';
  * keeps one prepared statement per distinct statement text it ran. A negative
  * `maxLifetime` turns the lifetime off, as `Bun.SQL`'s default: a member never
  * retires, and giving one back reads no clock for its lifetime. The pool
- * retires the member itself, once no operation runs on it: `Bun.SQL` would
+ * retires the member itself, once no operation runs on it, when it next
+ * leases a member or hands this one to a waiter: an operation on a member of
+ * its own reads the pool clock once, at its lease. `Bun.SQL` would
  * retire a busy connection and run the statements queued on it on a new
  * session at the server-default `search_path`.
  */
@@ -311,11 +313,12 @@ class MemberSet {
 
   /**
    * Gives back a member no operation uses any more. A member past its lifetime
-   * retires, and the first waiter gets a new member when the pool has room.
+   * at `at` retires, and the first waiter gets a new member when the pool has room.
    * Otherwise the member goes to the first waiter; when that waiter shares it,
    * the waiters right behind it that need the same path share it too, up to
    * an even share of the waiting operations per member. Without a waiter, it
-   * goes back to the idle list. `at` is undefined when members never retire.
+   * goes back to the idle list. `at` is undefined when members never retire,
+   * and when no operation waits: the idle list is checked at the next lease.
    */
   private settle(member: Member, at: number | undefined): void {
     let next = member;
@@ -378,7 +381,11 @@ class MemberSet {
   /**
    * Gives back what one operation held. The pool clock is read once while
    * other operations still use the member, for the stall guard, and once when
-   * none does, for its lifetime: with the lifetime off, not then.
+   * none does and an operation waits, for its lifetime: that reading is the
+   * waiter's lease. A member none uses and nothing waits for reads no clock:
+   * it goes back to the idle list, where the next lease, which reads the
+   * clock, retires it past its lifetime. With the lifetime off, a release
+   * reads the clock only for the stall guard.
    */
   release(grant: Grant): void {
     const member = grant.member;
@@ -391,7 +398,7 @@ class MemberSet {
     } else {
       member.exclusive = false;
     }
-    this.settle(member, this.retires ? this.now() : undefined);
+    this.settle(member, this.retires && this.waiters.length > 0 ? this.now() : undefined);
   }
 
   /** Rejects every waiting operation. */

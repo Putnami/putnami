@@ -183,7 +183,7 @@ export class DocumentHelper<T extends CollectionDefinition> {
     return objectId;
   }
 
-  validateDocument(document: Record<string, unknown>): ValidationError[] {
+  validateDocument(document: Record<string, unknown>): readonly ValidationError[] {
     const partialSchema: SchemaDefinition = {};
     const schemaDef = this.schemaDefinition;
     for (const key of Object.keys(document)) {
@@ -194,7 +194,7 @@ export class DocumentHelper<T extends CollectionDefinition> {
     return validateSchema(partialSchema, document, { label: this.collectionName }).errors;
   }
 
-  validateFullDocument(document: Record<string, unknown>): ValidationError[] {
+  validateFullDocument(document: Record<string, unknown>): readonly ValidationError[] {
     const fullSchema: SchemaDefinition = {};
     for (const [property, field] of Object.entries(this.collectionDef.schema)) {
       let type: SchemaPrimitive = field.type;
@@ -205,7 +205,8 @@ export class DocumentHelper<T extends CollectionDefinition> {
       }
       fullSchema[property] = type;
     }
-    const errors = validateSchema(fullSchema, document, { label: this.collectionName }).errors;
+    const validated = validateSchema(fullSchema, document, { label: this.collectionName }).errors;
+    let errors: ValidationError[] | undefined;
     // Reject keys present in the input but absent from the schema. A full
     // (replace) write persists only known fields via `toDocument`, so an
     // unknown/typo'd key would otherwise validate clean and be silently
@@ -213,10 +214,11 @@ export class DocumentHelper<T extends CollectionDefinition> {
     for (const key of Object.keys(document)) {
       if (!(key in this.collectionDef.schema)) {
         const field = `${this.collectionName}.${key}`;
+        errors ??= [...validated];
         errors.push({ field, message: `${field} is not a known field` });
       }
     }
-    return errors;
+    return errors ?? validated;
   }
 }
 

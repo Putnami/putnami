@@ -233,6 +233,22 @@ const deletedCount = await userRepo.deleteMany({ status: "inactive" });
 
 **Note:** Throws `RepositoryError` if no filters are provided.
 
+### `sql: SqlClient`
+
+The SQL tag of this repository, for the writes of custom methods: the package's own `SqlClient` (see [The SQL client](advanced-queries.md#the-sql-client)), with no connection to await first. A query is built at once and runs when awaited, on the request's transaction connection when it is in transactional mode (its first query opens it, as `conn()` does), else on the pool, sent in the same turn. For a read, use `await this.conn('read')`: `conn('read')` opens no transaction: it reads on the pool, or on the transaction's connection once the request opened it. A query built in a transaction that ended before it ran fails instead of running outside it. Once the request is aborted, a query not sent yet, waiting for its connection included, rejects with `QueryAbortError` and is never sent; a query already sent is not cancelled, unless wrapped in `abortableQuery`.
+
+```typescript
+const result = await userRepo.sql`
+  SELECT u.*, COUNT(o.id) as order_count
+  FROM users u
+  LEFT JOIN orders o ON o.user_id = u.id
+  WHERE u.id = ${userId}
+  GROUP BY u.id
+`;
+```
+
+Its builders (`sql(name)`, `sql(rows, ...columns)`, `json`, `array`) build at once, whether the datasource is open yet or not.
+
 ### `conn(): Promise<SqlClient>`
 
 Get the database connection for this repository: the package's own `SqlClient`, over `Bun.SQL` (see [The SQL client](advanced-queries.md#the-sql-client)). Useful for custom queries.
@@ -288,7 +304,7 @@ class UserRepository extends Repository<typeof UsersTable> {
 
   // Find users with custom query
   async findUsersWithOrders(): Promise<User[]> {
-    const sql = await this.conn();
+    const sql = await this.conn('read');
     const rows = await sql`
       SELECT DISTINCT u.*
       FROM users u
@@ -300,12 +316,17 @@ class UserRepository extends Repository<typeof UsersTable> {
 
   // Count entities
   async count(filters: Partial<User>): Promise<number> {
-    const sql = await this.conn();
+    const sql = await this.conn('read');
     const result = await sql`
       SELECT COUNT(*) as count
       FROM ${sql(this.helper.tableName)}
     `;
     return Number(result[0].count);
+  }
+
+  // A write: joins the request's transaction, with no connection to await
+  async deactivate(id: string): Promise<void> {
+    await this.sql`UPDATE ${this.sql(this.helper.tableName)} SET status = ${"inactive"} WHERE id = ${id}`;
   }
 }
 ```
@@ -667,7 +688,7 @@ class UserRepository extends Repository<typeof UsersTable> {
   }
 
   async findUsersWithStats(): Promise<UserWithStats[]> {
-    const sql = await this.conn();
+    const sql = await this.conn('read');
     return await sql`
       SELECT
         u.*,

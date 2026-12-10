@@ -305,6 +305,71 @@ describe('driver pool — connection lifetime', () => {
   );
 
   specTest(
+    'an operation on a member of its own reads the pool clock once, at its lease',
+    {
+      feature: FEATURE,
+      requirement: 'connection-lifetime',
+      check: 'an-operation-alone-reads-the-pool-clock-once',
+    },
+    async () => {
+      let clock = 0;
+      let reads = 0;
+      const { created, factory } = fakeMembers();
+      const pool = createDriverPool({ max: 1, maxLifetime: 60 }, factory, () => {
+        reads++;
+        return clock;
+      });
+      const lease = async (searchPath?: string) => {
+        const leased = await leaseMember(pool, searchPath);
+        if (!leased) throw new Error('no lease');
+        return leased;
+      };
+      const count = async (operation: () => Promise<void>): Promise<number> => {
+        reads = 0;
+        await operation();
+        return reads;
+      };
+
+      // A new member: its creation is the reading; giving it back reads none.
+      expect(
+        await count(async () => {
+          const first = await lease();
+          first.session.searchPath = 'app';
+          first.release();
+        }),
+      ).toBe(1);
+      // An idle member, alone or under the path its session holds.
+      expect(await count(async () => (await lease()).release())).toBe(1);
+      expect(
+        await count(async () => {
+          const member = await lease('app');
+          member.session.searchPath = 'app';
+          member.release();
+        }),
+      ).toBe(1);
+      // A waiter: the release that hands it the member is its lease's reading.
+      const busy = await lease();
+      busy.session.searchPath = 'app';
+      reads = 0;
+      const waiting = leaseMember(pool) as Promise<{ release(): void }>;
+      expect(reads).toBe(0);
+      busy.release();
+      const handed = await waiting;
+      expect(reads).toBe(1);
+      handed.release();
+      expect(reads).toBe(1);
+
+      // Past its lifetime, the idle member takes no new operation: the next lease retires it.
+      clock = 60_000;
+      expect(created[0]?.ended).toBe(false);
+      const renewed = await lease();
+      expect(created[0]?.ended).toBe(true);
+      expect(created).toHaveLength(2);
+      renewed.release();
+    },
+  );
+
+  specTest(
     'a negative lifetime never retires a member, and reads the clock only for the stall guard',
     {
       feature: FEATURE,

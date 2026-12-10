@@ -61,6 +61,18 @@ type Mode = 'rows' | 'values' | 'raw' | 'driver' | 'tracked';
 /** Runs a captured query on a connection the client chooses and settles with its result. */
 export type Dispatch = (query: CapturedQuery) => Promise<unknown>;
 
+/** The member of a client that holds its {@link Dispatch}. */
+const DISPATCH: unique symbol = Symbol('putnami.database.dispatch');
+
+/**
+ * The {@link Dispatch} of a client of this package: where it runs a query it
+ * did not build, as its own; a guarded client's checks its guard first.
+ * `undefined` for any other object.
+ */
+export function dispatchOf(client: SqlClient): Dispatch | undefined {
+  return (client as unknown as { [DISPATCH]?: Dispatch })[DISPATCH];
+}
+
 /** What a statement sent through {@link RunNow} settles into; neither member may throw. */
 export interface RunSettle {
   /** The driver's result, as the driver made it: rows unconverted. */
@@ -441,7 +453,7 @@ function buildFragment(pool: DriverSql, first: unknown, rest: readonly unknown[]
   return call(first, ...rest);
 }
 
-function isTemplateStringsArray(value: unknown): value is TemplateStringsArray {
+export function isTemplateStringsArray(value: unknown): value is TemplateStringsArray {
   return Array.isArray(value) && Array.isArray((value as { raw?: unknown }).raw);
 }
 
@@ -551,6 +563,11 @@ export class CapturedQuery implements SqlQuery {
   /** Whether {@link cancel} was called. */
   get cancelled(): boolean {
     return this.#cancelled;
+  }
+
+  /** Whether its driver query was built and sent. */
+  get dispatched(): boolean {
+    return this.#driver !== undefined;
   }
 
   // biome-ignore lint/suspicious/noExplicitAny: a row's column values are untyped
@@ -845,6 +862,7 @@ export function createSqlClient<C extends SqlClient = SqlClient>(parts: ClientPa
         : parts.begin(first as string, second as (sql: TransactionSqlClient) => unknown),
     end: (options?: { timeout?: number }) => parts.end(options),
     close: (options?: { timeout?: number }) => parts.end(options),
+    [DISPATCH]: parts.dispatch,
     ...parts.extra,
   };
   return Object.assign(client, members) as unknown as C;
@@ -968,20 +986,23 @@ export function guardClient<C extends SqlClient>(
   guard: () => void,
   around?: <T>(dispatch: () => T) => T,
 ): C {
-  const guarded = (result: unknown): unknown => {
-    if (!(result instanceof CapturedQuery)) {
-      return result;
-    }
-    const dispatch = result.dispatch;
-    return new CapturedQuery((query) => {
+  const guardedDispatch =
+    (dispatch: Dispatch): Dispatch =>
+    (query) => {
       try {
         guard();
       } catch (error) {
         return Promise.reject(error);
       }
       return around ? around(() => dispatch(query)) : dispatch(query);
-    }, result.template);
+    };
+  const guarded = (result: unknown): unknown => {
+    if (!(result instanceof CapturedQuery)) {
+      return result;
+    }
+    return new CapturedQuery(guardedDispatch(result.dispatch), result.template);
   };
+  let ownDispatch: Dispatch | undefined;
   return new Proxy(client, {
     apply(target, thisArg, args) {
       guard();
@@ -989,6 +1010,10 @@ export function guardClient<C extends SqlClient>(
     },
     get(target, property, receiver) {
       const value = Reflect.get(target, property, receiver);
+      if (property === DISPATCH && typeof value === 'function') {
+        ownDispatch ??= guardedDispatch(value as Dispatch);
+        return ownDispatch;
+      }
       if ((property === 'unsafe' || property === 'file') && typeof value === 'function') {
         return (...args: unknown[]) => {
           guard();

@@ -299,7 +299,9 @@ function validateSchema<S extends SchemaDefinition>(
 - `options.coerce` (boolean): Coerce strings to target types
 - `options.label` (string): Label for error messages
 
-**Returns:** `{ data: Record<string, unknown>, errors: ValidationError[] }`
+**Returns:** `{ data: Record<string, unknown>, errors: readonly ValidationError[] }`
+
+A valid input gets new `data` and one shared, frozen, empty `errors` array, so it allocates no array. Copy `errors` before you add an error of your own: `const errors = [...result.errors]`.
 
 At the second call with the same schema object, `validateSchema` compiles a check of that schema and keeps it. A valid input then costs one pass over the compiled fields. An invalid input still gets the same errors. The check covers `String`, `Number` and `Boolean` values with their constraints, `Optional` and `Default`, and `ArrayOf`, `MapOf` and nested objects of them.
 
