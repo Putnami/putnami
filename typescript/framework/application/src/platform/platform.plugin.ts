@@ -23,6 +23,10 @@ import {
   validateProbeName,
 } from './protocol';
 
+/** The `/livez` envelope and its init: the same on every answer, so built once and frozen. */
+const LIVE_ENVELOPE = Object.freeze({ status: STATUS_OK } satisfies Envelope);
+const LIVE_INIT = Object.freeze({ status: HTTP_STATUS_OK });
+
 /**
  * Per-probe callback shape used by explicit registration. Mirrors the
  * canonical {@link HealthChecker.checkHealth} signature: receive an
@@ -254,7 +258,7 @@ export class PlatformPlugin implements Plugin {
    * depend on `ready` here cause restart loops during startup/drain.
    */
   private livez(): HttpResponse {
-    return HttpResponse.json({ status: STATUS_OK } satisfies Envelope, { status: HTTP_STATUS_OK });
+    return HttpResponse.json(LIVE_ENVELOPE, LIVE_INIT);
   }
 
   private async aggregate(

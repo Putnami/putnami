@@ -1,6 +1,6 @@
 import { HttpException, NotAcceptableException, runInContext, tryContext, useLogger } from '@putnami/runtime';
 import { stableWireCode } from '../api/route/error-codes';
-import { negotiateResponse } from './content-negotiation';
+import { acceptsJsonAlone, negotiateResponse } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
 import type { RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
@@ -8,6 +8,7 @@ import { buildHttpContext, NO_PARAMS } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
 import { HttpResponse } from './http-response';
 import { getHttpStatusText } from './http-status.type';
+import { jsonResponse } from './response-init';
 import {
   answersProblemDetails,
   type ProblemScope,
@@ -158,16 +159,19 @@ export class HttpDispatcher {
     httpContext: HttpRequestContextInternal,
     continuation: RouteContinuation<A>,
   ): A | Promise<Awaited<A>> {
-    let wrapped: HttpResponse | undefined;
+    let wrapped: HttpResponse | Response | undefined;
     try {
-      wrapped = wrapResponse(
-        parts === undefined ? value : parts.answer(httpContext, value),
-        httpContext,
-        this.contentNegotiation,
-      );
+      const answer = parts === undefined ? value : parts.answer(httpContext, value);
+      // A JSON value nothing reads after the handler: its native answer at
+      // once, with no HttpResponse in between.
+      wrapped =
+        continuation.native === true && answersJsonNatively(answer, httpContext, this.contentNegotiation)
+          ? jsonResponse(answer, 200)
+          : wrapResponse(answer, httpContext, this.contentNegotiation);
     } catch (e) {
       return this.routeError(e, httpContext, continuation);
     }
+    if (wrapped instanceof Response) return continuation.answered(httpContext, wrapped);
     let flushed: HttpResponse | undefined;
     try {
       flushed = flushRequest(httpContext, wrapped);
@@ -481,6 +485,24 @@ const wrapResponse = (result: unknown, context: HttpRequestContext, negotiate: b
   if (!negotiate) return HttpResponse.json(result);
   return negotiateResponse(result, context.headers.get('Accept'));
 };
+
+/**
+ * Whether `answer` is a value {@link wrapResponse} answers as JSON with
+ * status 200 and its `Content-Type` alone, for a request whose response no
+ * callback changes: an object, an array, a number or a boolean, with the
+ * negotiation off or an `Accept` it answers with JSON at once. A string, an
+ * `HttpResponse`, and a value JSON cannot serialize keep `wrapResponse`.
+ */
+function answersJsonNatively(answer: unknown, context: HttpRequestContextInternal, negotiate: boolean): boolean {
+  const kind = typeof answer;
+  if (kind === 'object') {
+    if (answer === null || answer instanceof HttpResponse) return false;
+  } else if (kind !== 'number' && kind !== 'boolean') {
+    return false;
+  }
+  if ((context as ContextWithCallback).__callbacks !== undefined) return false;
+  return !negotiate || acceptsJsonAlone(context.headers.get('Accept'));
+}
 
 /** The request's response callbacks applied to `r`, read from the request's own context. */
 const flushContext = <R = undefined | HttpResponse | Promise<HttpResponse>>(context: object, r: R | undefined): R => {

@@ -4,8 +4,12 @@ import type { HttpResponse } from './http-response';
 import { type MiddlewareForm, middlewareFormOf } from './middleware-form';
 import type { RouteHandler } from './route.type';
 
-/** What a compiled route's middlewares answer: at once, or through a promise. */
-export type CompiledAnswer = HttpResponse | undefined | Promise<HttpResponse | undefined>;
+/**
+ * What a compiled route's middlewares answer: at once, or through a promise.
+ * A native `Response` is the answer of a JSON value that no form changes
+ * after the handler (see {@link RouteContinuation.native}).
+ */
+export type CompiledAnswer = HttpResponse | Response | undefined | Promise<HttpResponse | Response | undefined>;
 
 /**
  * Where the handler of a compiled route hands its answer, or the error past
@@ -13,7 +17,14 @@ export type CompiledAnswer = HttpResponse | undefined | Promise<HttpResponse | u
  * every request of a route. `A` is what it makes of them.
  */
 export interface RouteContinuation<A = CompiledAnswer> {
-  answered(ctx: HttpRequestContextInternal, response: HttpResponse | undefined): A;
+  /**
+   * Whether nothing reads or changes the answer once the handler gave it: a
+   * JSON value is then answered with its native `Response`, built with
+   * `Response.json` and a shared init, and `answered` takes it in place of an
+   * `HttpResponse`.
+   */
+  readonly native?: boolean;
+  answered(ctx: HttpRequestContextInternal, response: HttpResponse | Response | undefined): A;
   failed(ctx: HttpRequestContextInternal, error: unknown): A;
 }
 
@@ -45,6 +56,15 @@ export function compiledForms(
     forms.push(form);
   }
   return { forms };
+}
+
+/**
+ * Whether a route served through `forms` can take the native answer of its
+ * handler's JSON value: no form leaves, so none reads or changes the answer.
+ */
+export function nativeForms(forms: readonly MiddlewareForm<unknown>[]): boolean {
+  for (let i = 0; i < forms.length; i++) if (forms[i].leave !== undefined) return false;
+  return true;
 }
 
 /** The state of a form that let the request pass: it runs no other hook. */
@@ -85,6 +105,8 @@ export class CompiledRequest<E> implements RouteContinuation {
       served: E,
       error: unknown,
     ) => HttpResponse | Promise<HttpResponse>,
+    /** No form leaves: the handler's JSON value is answered natively (see {@link nativeForms}). */
+    readonly native = false,
   ) {}
 
   /** The state form `i` entered with, or PASSED. */
@@ -140,7 +162,9 @@ export class CompiledRequest<E> implements RouteContinuation {
     return dispatcher.runRoute(ctx, handler, this);
   }
 
-  answered(_ctx: HttpRequestContextInternal, response: HttpResponse | undefined): CompiledAnswer {
+  answered(_ctx: HttpRequestContextInternal, response: HttpResponse | Response | undefined): CompiledAnswer {
+    // A native answer only comes back when no form leaves: none reads it.
+    if (response instanceof Response) return response;
     return this.unwind(this.forms.length, response);
   }
 
