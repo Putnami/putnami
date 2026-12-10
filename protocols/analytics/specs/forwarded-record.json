@@ -16,17 +16,17 @@
     {
       "id": "the-record-names-its-scope-and-attributes",
       "text": [
-        "A record has scope putnami.analytics at version 1, event name putnami.analytics.event and an empty body.",
+        "A record has scope putnami.analytics at version 1, event name putnami.analytics.event and no body; another scope name or version is analytics.invalid_version.",
         "It defines 29 analytics. attributes, each a string or an integer, ten required: event_id, name, source, day, visitor, route, referrer_type, browser, os and device_type. fixtures/record/attributes.json lists them; the Go table and the TypeScript sink equal it."
       ]
     },
     {
       "id": "a-record-is-decoded-strictly-and-validated",
       "text": [
-        "analytics.day is the UTC day of the record time; another day or a zero time is analytics.invalid_timestamp.",
-        "Each attribute follows the wire's grammar and bounds; a path is on a page view only, a referrer is a lowercase host, and a utm value holding @ is analytics.invalid_utm.",
-        "The corpus holds one invalid record per code a record yields, named after it, and four or more valid records.",
-        "An undefined top-level member is analytics.unknown_attribute, a value neither string nor integer analytics.attribute_kind."
+        "analytics.day is the UTC day of the record time, or analytics.invalid_timestamp.",
+        "Attributes follow the wire's grammars and bounds; a route may end in /*, a path is on a page view only, a referrer is a lowercase host, a utm value holding @ is analytics.invalid_utm.",
+        "The corpus holds an invalid record per code but the scope's, named after it, and four valid ones.",
+        "An undefined member is analytics.unknown_attribute, a value neither string nor integer analytics.attribute_kind."
       ]
     },
     {
@@ -41,7 +41,7 @@
       "text": [
         "The mapping corpus pairs analytics_event columns with the record forwarded for them, and each expected record validates in Go.",
         "@putnami/analytics maps each event to its expected record: the given daily hash as visitor, the referrer as its external host, the trace on a server page view only.",
-        "A user id, properties, a cookie id, a referrer path or a utm value holding @ never reaches the record."
+        "A user id, properties or a cookie id never reaches the record, nor a referrer path. A utm value holding @ is folded to other, as in the metrics, and a route outside the record's grammar to __unknown__."
       ]
     }
   ],
