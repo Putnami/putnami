@@ -3,7 +3,15 @@ import { registerTelemetryTokenSource, resetDefaultLogger, setRootLogger } from 
 import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger, resetTelemetryTokenSourceForTest } from '@putnami/runtime/testing';
 import { OtlpLogSink } from '../../src/telemetry/otlp-log.sink';
-import { type OtlpEventRecord, OtlpRecordExporter, RECORD_BATCH_SIZE } from '../../src/telemetry/otlp-record.exporter';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { SignalDelays, setSignalDelays } from '../../src/telemetry/export-directive';
+import {
+  type OtlpEventRecord,
+  OtlpRecordExporter,
+  RECORD_BATCH_SIZE,
+  renderRecord,
+} from '../../src/telemetry/otlp-record.exporter';
 
 interface OtlpAny {
   stringValue?: string;
@@ -153,6 +161,73 @@ describe('OtlpRecordExporter', () => {
       await exporter.close();
       exporter.emit(record());
       expect(exporter.pending).toBe(0);
+    },
+  );
+
+  specTest(
+    'renders the record the telemetry protocol fixture holds, event name included',
+    { ...REQUIREMENT, check: 'a-record-carries-its-scope-event-name-and-trace' },
+    () => {
+      const fixture = JSON.parse(
+        readFileSync(
+          join(__dirname, '../../../../../protocols/telemetry/fixtures/logs/valid/event-record.json'),
+          'utf8',
+        ),
+      ) as OtlpLogsRequest;
+      const [expected] = fixture.resourceLogs[0].scopeLogs[0].logRecords;
+      const rendered = renderRecord(
+        record({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736', spanId: '00f067aa0ba902b7' }),
+      );
+      expect(JSON.parse(JSON.stringify(rendered))).toEqual(expected);
+      expect(renderRecord(record({ attributes: { ratio: 0.5 } }))['attributes']).toEqual([
+        { key: 'ratio', value: { doubleValue: 0.5 } },
+      ]);
+    },
+  );
+
+  specTest(
+    'is built from the environment, and not when telemetry is off',
+    { ...REQUIREMENT, check: 'records-are-pushed-with-the-collector-credential' },
+    () => {
+      const options = { scopeName: 'putnami.analytics' };
+      expect(OtlpRecordExporter.fromEnvironment(options, { OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT })).toBeInstanceOf(
+        OtlpRecordExporter,
+      );
+      expect(OtlpRecordExporter.fromEnvironment(options, {})).toBeUndefined();
+      expect(
+        OtlpRecordExporter.fromEnvironment(options, {
+          OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT,
+          OTEL_SDK_DISABLED: 'true',
+        }),
+      ).toBeUndefined();
+    },
+  );
+
+  specTest(
+    'drops what is left at close while the collector asks to wait, and says so',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      const endpoint = 'https://waiting.collector.test';
+      const delays = new SignalDelays();
+      const previous = setSignalDelays(delays);
+      try {
+        delays.observe(endpoint, '/v1/logs', 429, '120');
+        const drops: number[] = [];
+        const exporter = new OtlpRecordExporter({
+          endpoint,
+          scopeName: 'putnami.analytics',
+          onDrop: (n) => drops.push(n),
+        });
+        exporter.emit(record());
+        await exporter.close();
+        expect(calls).toHaveLength(0);
+        expect(drops).toEqual([1]);
+        expect(stderr.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+          'dropped event records at shutdown',
+        );
+      } finally {
+        setSignalDelays(previous);
+      }
     },
   );
 });

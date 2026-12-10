@@ -357,6 +357,21 @@ The sink batches records and POSTs them to `<endpoint>/v1/logs` on a background 
 
 Its resource carries the same service identity as metrics and traces: `OTEL_SERVICE_NAME`, then the `service.name` pair of `OTEL_RESOURCE_ATTRIBUTES`, then its `serviceName` option, then `unknown`, with every other pair of `OTEL_RESOURCE_ATTRIBUTES`. Before each push it asks the registered telemetry token source for its bearer; a static `bearer` option wins. A credential failure drops the batch, and the first credential failure and the first refusal each write one warning to stderr, as for metrics.
 
+## Event records
+
+A package that emits its own events, such as the analytics records of `@putnami/analytics`, pushes them with an `OtlpRecordExporter`: each record is an OTLP log record with its own instrumentation scope, an `eventName`, typed attributes, an optional trace and span, and no body.
+
+```typescript
+import { OtlpRecordExporter } from '@putnami/application';
+
+const records = OtlpRecordExporter.fromEnvironment({ scopeName: 'acme.events', scopeVersion: '1' });
+records?.emit({ timeUnixNano: '1788343198250000000', eventName: 'acme.signup', attributes: { plan: 'pro', seats: 3 } });
+// on shutdown:
+await records?.close();
+```
+
+`fromEnvironment` answers `undefined` when the environment names no collector or `OTEL_SDK_DISABLED=true`. Records never go through a logger, so the minimum log level of an export directive does not filter them, and their bounded queue (10 000 records by default) is their own: a burst of records cannot evict the service's logs, nor the reverse. The transport is the log sink's: the same resource, the same credential, the same Retry-After. `emit` never touches the network; records are pushed on a background ticker, once a batch of 512 waits, and on `close()`. Delivery is at most once: past the bound the oldest records are dropped and reported to `onDrop`, a refused push is not retried, and records left at `close()` while the collector asks to wait are dropped with a warning. An integer attribute is sent as an `intValue`, another number as a `doubleValue`.
+
 ## Lifecycle
 
 | Phase | Behavior |

@@ -25,6 +25,7 @@ import { runUntraced } from './client-telemetry';
 import { getSignalDelays } from './export-directive';
 import {
   attr,
+  doubleVal,
   intVal,
   logRecord,
   logsRequest,
@@ -39,7 +40,7 @@ import {
   stringVal,
 } from './otlp';
 import { CollectorAccess, telemetryDiagnostics } from './telemetry.credential';
-import { type ServiceIdentity, serviceIdentity } from './telemetry.environment';
+import { type Environment, environmentEndpoint, type ServiceIdentity, serviceIdentity } from './telemetry.environment';
 import { postOtlp } from './telemetry.sender';
 
 const DEFAULT_FLUSH_INTERVAL_MS = 10_000;
@@ -54,7 +55,7 @@ export interface OtlpEventRecord {
   timeUnixNano: string;
   /** The OTLP event name. */
   eventName: string;
-  /** The attributes: a string, or an integer sent as an OTLP intValue. */
+  /** The attributes: a string, an integer sent as an OTLP intValue, or another number as a doubleValue. */
   attributes: Readonly<Record<string, string | number>>;
   /** The trace the record belongs to, 32 lowercase hex characters. */
   traceId?: string;
@@ -92,6 +93,19 @@ export class OtlpRecordExporter {
   private readonly maxQueue: number;
   private readonly identity: ServiceIdentity;
   private readonly access: CollectorAccess;
+
+  /**
+   * An exporter to the collector the environment names
+   * (`OTEL_EXPORTER_OTLP_ENDPOINT`), as the log sink `application()` attaches;
+   * undefined when it names none or turns telemetry off (`OTEL_SDK_DISABLED`).
+   */
+  static fromEnvironment(
+    options: Omit<OtlpRecordExporterOptions, 'endpoint'>,
+    env: Environment = process.env,
+  ): OtlpRecordExporter | undefined {
+    const endpoint = environmentEndpoint(env);
+    return endpoint ? new OtlpRecordExporter({ ...options, endpoint }) : undefined;
+  }
 
   constructor(private readonly options: OtlpRecordExporterOptions) {
     this.maxQueue = options.maxQueue ?? DEFAULT_MAX_QUEUE;
@@ -138,13 +152,32 @@ export class OtlpRecordExporter {
     return this.serially(() => this.push());
   }
 
-  /** Stops the ticker, then pushes what is buffered. Later records are ignored. */
+  /**
+   * Stops the ticker, then pushes what is buffered. Later records are ignored.
+   * While the collector's Retry-After for logs holds, the records left behind
+   * are dropped with a warning.
+   */
   async close(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = undefined;
     }
-    await this.serially(() => this.push());
+    await this.serially(() => this.finalPush());
+  }
+
+  private async finalPush(): Promise<void> {
+    if (this.buf.length > 0 && getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) {
+      const records = this.buf.length;
+      this.buf = [];
+      this.options.onDrop?.(records);
+      telemetryDiagnostics().warn('dropped event records at shutdown: the collector asked to wait', {
+        endpoint: this.options.endpoint,
+        scope: this.options.scopeName,
+        records,
+      });
+      return;
+    }
+    await this.push();
   }
 
   private serially(step: () => Promise<void>): Promise<void> {
@@ -194,7 +227,10 @@ export class OtlpRecordExporter {
 /** Renders one record as an OTLP log record with no body. */
 export function renderRecord(record: OtlpEventRecord): OtlpNode {
   const attributes = Object.entries(record.attributes).map(([key, value]) =>
-    attr(key, typeof value === 'number' && Number.isInteger(value) ? intVal(value) : stringVal(String(value))),
+    attr(
+      key,
+      typeof value === 'string' ? stringVal(value) : Number.isInteger(value) ? intVal(value) : doubleVal(value),
+    ),
   );
   return logRecord({
     timeUnixNano: record.timeUnixNano,

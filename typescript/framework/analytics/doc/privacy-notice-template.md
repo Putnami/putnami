@@ -106,22 +106,29 @@ CNIL (Commission Nationale de l'Informatique et des Libertés).
 
 Without a database on Putnami Cloud, the plugin forwards each event to the
 platform ([privacy.md](privacy.md#on-putnami-cloud-forwarding-to-the-platform)).
-Replace the paragraph on signed-in visitors in *How you are counted* and in
-*Your rights*, *How long we keep it*, and *Where it is stored, and who can see
-it*, with:
+Keep the daily-code paragraph of *How you are counted* from the main template,
+not the one of [Without a database](privacy.md#without-a-database), and
+replace the paragraph on signed-in visitors there and in *Your rights*, *How
+long we keep it*, and *Where it is stored, and who can see it*, with:
 
-> **How you are counted.** Your account identifier is not recorded, even when
-> you are signed in, so we hold nothing that can be traced back to you.
+> **How you are counted.** The daily code described above is sent with each
+> event to Putnami Cloud, our hosting provider. Your account identifier is not
+> recorded, even when you are signed in. Without our key, which never leaves
+> our servers, the code cannot be attributed to you; with it, we could
+> recompute your code only for a given day, from your network address and
+> browser family.
 >
 > **How long we keep it.** Individual events are deleted after 90 days.
+> Totals, which identify nobody, are kept by our metrics for as long as
+> {{ our metrics retention }}.
 >
 > **Where it is stored, and who can see it.** Putnami Cloud, acting as our
 > processor, keeps these audience events for 90 days in {{ hosting region }},
-> the region where this site runs, and shows us only totals. It does not
-> receive your network address, your browser identification string, your
-> account identifier, or any e-mail address. Putnami Cloud keeps no request
-> log of a page view this site served successfully, except one case: if your
-> browser abandons a request at Putnami Cloud's access router, an error entry
+> the region where this site runs, and shows us only totals. These events
+> carry no network address, browser identification string, account
+> identifier, or e-mail address. Putnami Cloud keeps no request log of a page
+> view this site served successfully, except one case: if your browser aborts
+> a request, or it times out, at Putnami Cloud's access router, an error entry
 > can remain for 30 days with your network address and a technical reference
 > to the page view.
 

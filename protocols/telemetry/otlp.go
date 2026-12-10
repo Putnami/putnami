@@ -241,4 +241,7 @@ type LogRecord struct {
 	Attributes           []KeyValue     `json:"attributes,omitempty"`
 	TraceID              string         `json:"traceId,omitempty"`
 	SpanID               string         `json:"spanId,omitempty"`
+	// EventName is the OTLP event name of a log record that is an event, such
+	// as a forwarded analytics record; empty for an ordinary log line.
+	EventName string `json:"eventName,omitempty"`
 }

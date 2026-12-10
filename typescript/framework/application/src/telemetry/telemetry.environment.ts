@@ -18,7 +18,7 @@ export const ENV_SERVICE_NAME = 'OTEL_SERVICE_NAME';
 /** Comma-separated key=value pairs every pushed resource carries. */
 export const ENV_RESOURCE_ATTRIBUTES = 'OTEL_RESOURCE_ATTRIBUTES';
 
-type Environment = Readonly<Record<string, string | undefined>>;
+export type Environment = Readonly<Record<string, string | undefined>>;
 
 let instanceId: string | undefined;
 

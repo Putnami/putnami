@@ -1,4 +1,4 @@
-import { environmentEndpoint, incCounter, type OtlpEventRecord } from '@putnami/application';
+import { incCounter, type OtlpEventRecord } from '@putnami/application';
 import type { EventRow } from '../sink/fold';
 import type { Sink, SinkCounts } from '../sink/sink';
 import { toAnalyticsRecord } from './record';
@@ -20,27 +20,58 @@ export interface RecordEmitter {
   emit(record: OtlpEventRecord): void;
 }
 
+/** The exporter endpoint the OTLP environment names. */
+const OTLP_ENDPOINT_ENV = 'OTEL_EXPORTER_OTLP_ENDPOINT';
+
+/** Why a workload Runtime marked does not forward: it exports to another collector. */
+export const FORWARD_ELSEWHERE_WARNING =
+  'analytics: not forwarding to Putnami Cloud: OTEL_EXPORTER_OTLP_ENDPOINT names another collector than the platform one';
+
+/** What {@link platformForwarding} decided. */
+export type ForwardingDecision = 'forward' | 'off' | 'elsewhere';
+
 /**
- * The collector a workload forwards to, or undefined when it does not.
+ * Whether a workload forwards its events to the platform.
  *
- * All four must hold: `analytics.platform` is not false; Runtime stamped
- * `PUTNAMI_ANALYTICS_FORWARD=1`, which it does only once the workspace's
- * store exists and its collector routes the scope; the workload runs on
- * Putnami Cloud (`PUTNAMI_TELEMETRY_COLLECTOR_URL`); and the environment
- * names the collector the exporter pushes to (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+ * It forwards when all of these hold: `analytics.platform` is not false;
+ * Runtime stamped `PUTNAMI_ANALYTICS_FORWARD=1`, which it does only once the
+ * workspace's store exists and its collector routes the scope; and the
+ * collector the environment exports to (`OTEL_EXPORTER_OTLP_ENDPOINT`) is the
+ * platform's (`PUTNAMI_TELEMETRY_COLLECTOR_URL`), compared by origin. A
+ * workload that points its telemetry at a collector of its own forwards
+ * nothing: its audience events never go to a third party, and `elsewhere`
+ * says so.
  *
  * @param platform - The `analytics.platform` option.
  * @param env - The process environment.
- * @returns The collector's base URL, or undefined.
+ * @returns `forward`, `off`, or `elsewhere` when telemetry goes to another collector.
  */
 export function platformForwarding(
   platform: boolean,
   env: Readonly<Record<string, string | undefined>> = process.env,
-): string | undefined {
-  if (!platform || env[ANALYTICS_FORWARD_ENV]?.trim() !== '1' || !env[PLATFORM_COLLECTOR_ENV]?.trim()) {
+): ForwardingDecision {
+  if (!platform || env[ANALYTICS_FORWARD_ENV]?.trim() !== '1') {
+    return 'off';
+  }
+  const platformCollector = originOf(env[PLATFORM_COLLECTOR_ENV]);
+  if (!platformCollector) {
+    return 'off';
+  }
+  return originOf(env[OTLP_ENDPOINT_ENV]) === platformCollector ? 'forward' : 'elsewhere';
+}
+
+/** The origin of a URL, scheme and lowercase host with its default port dropped; undefined when it is none. */
+function originOf(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) {
     return undefined;
   }
-  return environmentEndpoint(env as NodeJS.ProcessEnv);
+  try {
+    const origin = new URL(trimmed).origin;
+    return origin === 'null' ? undefined : origin;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

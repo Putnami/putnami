@@ -15,7 +15,13 @@ import { registerDeclared } from './declare';
 import { INGEST_PATH, registerIngestRoute } from './http/ingest.route';
 import { loadKnownRoutes } from './http/known-routes';
 import { RECORD_SCOPE_NAME, RECORD_SCOPE_VERSION } from './platform/record';
-import { bothSinks, createPlatformSink, PLATFORM_DROPPED_METRIC, platformForwarding } from './platform/sink';
+import {
+  bothSinks,
+  createPlatformSink,
+  FORWARD_ELSEWHERE_WARNING,
+  PLATFORM_DROPPED_METRIC,
+  platformForwarding,
+} from './platform/sink';
 import { pageViewMiddleware } from './http/page-view.middleware';
 import { registerTrackerAsset } from './http/tracker-asset';
 import { type AnalyticsRuntime, createRuntime, setAnalyticsRuntime } from './runtime';
@@ -52,9 +58,25 @@ interface ResolvedSinkInputs {
   dedup: ReturnType<typeof createDedupCache>;
 }
 
+/**
+ * How long `stop()` waits for the forwarded records to be pushed: the rest
+ * of the 10 000 ms shutdown budget once the queue drained in half of it.
+ */
+export const RECORDS_CLOSE_DEADLINE_MS = 2000;
+
+/** Resolves when `work` settles or `ms` elapsed, whichever comes first. */
+async function withDeadline(work: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  await Promise.race([work.catch(() => undefined), deadline]);
+  clearTimeout(timer);
+}
+
 /** Logged once when the workload forwards its events to Putnami Cloud. */
 export const FORWARD_INFO =
-  'analytics: forwarding accepted events to Putnami Cloud (analytics.platform: false turns it off)';
+  'analytics: no sql() plugin — events are counted in metrics and forwarded to Putnami Cloud (analytics.platform: false turns it off)';
 
 /** Logged once when the application composes no database. */
 export const NO_SQL_WARNING = 'analytics: no sql() plugin — events are counted in metrics only and not stored';
@@ -246,7 +268,9 @@ export class AnalyticsPlugin implements Plugin {
     // After the drain, which hands the exporter what the queue held.
     const records = this.records;
     this.records = undefined;
-    await records?.close();
+    if (records) {
+      await withDeadline(records.close(), RECORDS_CLOSE_DEADLINE_MS);
+    }
   }
 
   /** Picks the Postgres sink or the metrics one, and contributes accordingly. */
@@ -257,25 +281,31 @@ export class AnalyticsPlugin implements Plugin {
     const { datasource, secret, logger, dedup } = resolved;
     if (!hasSqlPlugin(owner)) {
       // Never throw: the measurement is optional, the application is not.
-      logger.warn(NO_SQL_WARNING);
       this.countsInMetrics = true;
       const metrics = createMetricsSink({
         config,
         isServerPageView: (eventId) => isPageViewId(eventId, secret),
         now: () => new Date(),
       });
-      const endpoint = platformForwarding(config.platform);
-      if (!endpoint) {
+      const decision = platformForwarding(config.platform);
+      if (decision === 'elsewhere') {
+        logger.warn(FORWARD_ELSEWHERE_WARNING);
+      }
+      const records =
+        decision === 'forward'
+          ? OtlpRecordExporter.fromEnvironment({
+              scopeName: RECORD_SCOPE_NAME,
+              scopeVersion: RECORD_SCOPE_VERSION,
+              onDrop: (dropped) => incCounter(PLATFORM_DROPPED_METRIC, dropped),
+            })
+          : undefined;
+      if (!records) {
+        logger.warn(NO_SQL_WARNING);
         return metrics;
       }
       logger.info(FORWARD_INFO);
-      this.records = new OtlpRecordExporter({
-        endpoint,
-        scopeName: RECORD_SCOPE_NAME,
-        scopeVersion: RECORD_SCOPE_VERSION,
-        onDrop: (records) => incCounter(PLATFORM_DROPPED_METRIC, records),
-      });
-      return bothSinks(metrics, createPlatformSink(this.records));
+      this.records = records;
+      return bothSinks(metrics, createPlatformSink(records));
     }
     const contribution: Contribution = { owner, datasource, config };
     this.contribution = contribution;

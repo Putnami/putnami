@@ -132,9 +132,10 @@ counts as `other`, so an address in a link never reaches the telemetry
 backend. The
 retention settings above do not apply: the counts live as long as
 the telemetry backend the application exports to keeps them, and nowhere when
-it exports none. No visitor id is derived: the network address and the browser
-family feed no hash, and identified mode mints no cookie. The address is still
-read for the per-peer rate limit of the ingest route.
+it exports none. No visitor id is derived for the metrics, and identified mode
+mints no cookie; a workload that forwards to Putnami Cloud (below) derives the
+daily hash of each event and forwards it. The address is still read for the
+per-peer rate limit of the ingest route.
 
 ### On Putnami Cloud: forwarding to the platform
 

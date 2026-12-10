@@ -13,7 +13,7 @@ Before this protocol the two runtimes pushed differently: the Go framework wired
 The canonical push transport is **OTLP/JSON over HTTP** — the documented OpenTelemetry wire format ([OTLP/HTTP spec](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/otlp.md#otlphttp)) — POSTed to a standard collector. The protocol pins:
 
 - **Signal endpoints.** `/v1/metrics`, `/v1/traces`, `/v1/logs`, joined onto the configured collector base URL.
-- **Envelope shape per signal.** The subset of the OTLP types Putnami emits (`MetricsRequest`, `TracesRequest`, `LogsRequest` and the nested resource/scope/data-point types), with the proto3-JSON encodings the spec requires: 64-bit integers (timestamps, counts, int values) as **decimal strings**, trace/span IDs as **lowercase hex**, enums as **integers**, lowerCamelCase field names.
+- **Envelope shape per signal.** The subset of the OTLP types Putnami emits (`MetricsRequest`, `TracesRequest`, `LogsRequest` and the nested resource/scope/data-point types), with the proto3-JSON encodings the spec requires: 64-bit integers (timestamps, counts, int values) as **decimal strings**, trace/span IDs as **lowercase hex**, enums as **integers**, lowerCamelCase field names. A log record may carry the OTLP `eventName` when it is an event rather than a log line, as the analytics records `@putnami/application`'s `OtlpRecordExporter` pushes are ([`fixtures/logs/valid/event-record.json`](fixtures/logs/valid/event-record.json)).
 - **Canonical serialization.** `AttrsFromStrings` sorts attributes by key and `MarshalCanonical` emits compact JSON with HTML escaping off and a fixed field order, so two runtimes produce **byte-identical** bytes for equivalent input. The equivalence goldens + pinned SHA-256 digests guard it.
 - **Resource attributes** every runtime populates: `service.name`, `service.version`, `putnami.framework`, and `service.instance.id`, which names the process that pushes.
 - **Exporter behaviour** (`ExportContract`): log records every 10s, metrics every 60s and spans in batches of at most 512 at most 30s apart, mandatory final flush on shutdown, drop-on-collector-error (telemetry never affects the workload), and a bounded in-memory queue.
@@ -45,7 +45,7 @@ Regenerate goldens after an intentional encoding change with `UPDATE_GOLDEN=1 go
 | Role | Implementation |
 | --- | --- |
 | Producer (Go framework) | `go.putnami.dev/telemetry` — metrics, traces, and logs exporters. |
-| Producer (TypeScript framework) | `@putnami/application` — metrics, traces, and logs exporters. |
+| Producer (TypeScript framework) | `@putnami/application` — metrics, traces, and logs exporters, and the event-record exporter. |
 | Producer (CLI) | `tooling/cli/internal/telemetry` sends CLI usage sessions as OTLP logs, using the `cliusage` vocabulary below as its data-minimization guard. |
 | Consumer (in repo) | `sites/telemetry.putnami.dev` strict-parses incoming OTLP/JSON requests with this package, sanitizes CLI usage records against `cliusage`, and adds them to OTel counters. |
 | Consumer (out of repo) | Any standard OTLP/HTTP collector. Nothing in the envelope is Putnami-specific beyond the resource attributes. |

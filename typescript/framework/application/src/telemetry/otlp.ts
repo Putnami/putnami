@@ -63,7 +63,7 @@ function keyOf(n: OtlpNode): string {
 export const stringVal = (s: string): OtlpNode => ({ stringValue: s });
 const boolVal = (b: boolean): OtlpNode => ({ boolValue: b });
 export const intVal = (n: number | bigint): OtlpNode => ({ intValue: String(n) });
-const doubleVal = (n: number): OtlpNode => ({ doubleValue: n });
+export const doubleVal = (n: number): OtlpNode => ({ doubleValue: n });
 
 export const attr = (key: string, value: OtlpNode): OtlpNode => ({ key, value });
 

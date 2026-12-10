@@ -94,15 +94,28 @@ const hashOn = (iso: string) => {
 
 describe('platform forwarding: when it happens', () => {
   specTest(
-    'needs the runtime flag, the platform collector and an exporter endpoint',
+    'needs the runtime flag and an exporter endpoint on the platform collector',
     check('forwarding-needs-the-runtime-flag-and-the-platform-collector'),
     () => {
-      expect(platformForwarding(true, CLOUD_ENV)).toBe('https://collector.workspace.test');
-      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_ANALYTICS_FORWARD: undefined })).toBeUndefined();
-      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_ANALYTICS_FORWARD: '0' })).toBeUndefined();
-      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_TELEMETRY_COLLECTOR_URL: '' })).toBeUndefined();
-      expect(platformForwarding(true, { ...CLOUD_ENV, OTEL_EXPORTER_OTLP_ENDPOINT: undefined })).toBeUndefined();
-      expect(platformForwarding(true, { ...CLOUD_ENV, OTEL_SDK_DISABLED: 'true' })).toBeUndefined();
+      expect(platformForwarding(true, CLOUD_ENV)).toBe('forward');
+      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_ANALYTICS_FORWARD: undefined })).toBe('off');
+      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_ANALYTICS_FORWARD: '0' })).toBe('off');
+      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_TELEMETRY_COLLECTOR_URL: '' })).toBe('off');
+      expect(platformForwarding(true, { ...CLOUD_ENV, PUTNAMI_TELEMETRY_COLLECTOR_URL: 'not a url' })).toBe('off');
+      expect(platformForwarding(true, { ...CLOUD_ENV, OTEL_EXPORTER_OTLP_ENDPOINT: undefined })).toBe('elsewhere');
+      const sameOrigin = { ...CLOUD_ENV, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://COLLECTOR.workspace.test:443/v1' };
+      expect(platformForwarding(true, sameOrigin)).toBe('forward');
+    },
+  );
+
+  specTest(
+    'never forwards to a collector the workload chose itself',
+    check('forwarding-needs-the-runtime-flag-and-the-platform-collector'),
+    () => {
+      const vendor = { ...CLOUD_ENV, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otlp.vendor.example' };
+      expect(platformForwarding(true, vendor)).toBe('elsewhere');
+      const plainHttp = { ...CLOUD_ENV, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.workspace.test' };
+      expect(platformForwarding(true, plainHttp)).toBe('elsewhere');
     },
   );
 
@@ -110,7 +123,7 @@ describe('platform forwarding: when it happens', () => {
     'is off with platform: false whatever the environment says',
     check('platform-false-turns-forwarding-off'),
     () => {
-      expect(platformForwarding(false, CLOUD_ENV)).toBeUndefined();
+      expect(platformForwarding(false, CLOUD_ENV)).toBe('off');
     },
   );
 

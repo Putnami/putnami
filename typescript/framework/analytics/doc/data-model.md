@@ -329,8 +329,9 @@ keeps a batch it handed to `sendBeacon` and sends it again at its next flush
 delivery counts nothing for the second, but another instance, or the same one
 after a restart, counts it again, and observes its engagement time again.
 
-No visitor id is derived: the daily hash is not computed, and identified mode
-mints no cookie. The metrics cannot give unique visitors, sessions, raw
+No visitor id is derived for the metrics, and identified mode mints no cookie;
+a workload that forwards to Putnami Cloud (below) derives the daily hash of
+each event and forwards it. The metrics cannot give unique visitors, sessions, raw
 events, action properties or funnels: those need the tables.
 
 ## Without a database, on Putnami Cloud: the forwarded record
@@ -342,8 +343,10 @@ to the platform, beside its metrics, when all of these hold:
   forwarding off);
 - Runtime set `PUTNAMI_ANALYTICS_FORWARD=1` on the workload, which it does only
   once the workspace's store exists and its collector accepts the records;
-- the workload runs on Putnami Cloud (`PUTNAMI_TELEMETRY_COLLECTOR_URL`) and
-  exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+- the workload runs on Putnami Cloud and exports its telemetry to the
+  platform collector: `OTEL_EXPORTER_OTLP_ENDPOINT` has the origin of
+  `PUTNAMI_TELEMETRY_COLLECTOR_URL`. A workload that points its telemetry at a
+  collector of its own forwards nothing, and logs why at startup.
 
 Each event becomes one OTLP log record of scope `putnami.analytics`, the
 forwarded record of `go.putnami.dev/protocol/analytics`, whose README lists its
