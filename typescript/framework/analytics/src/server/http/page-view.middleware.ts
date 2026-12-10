@@ -16,6 +16,7 @@ import { awaitFlush } from '../sink/queue';
 import { pageViewId, uuidv7 } from '../uuidv7';
 import { type AnalyticsBootstrap, buildBootstrap } from './bootstrap';
 import { injectTrackerTag } from './inject';
+import { declaredRoute } from './known-routes';
 import { baseRow, ROUTE_UNMATCHED } from './rows';
 import { attachPendingCookies, resolveVisitor, type VisitorIdentity } from './visitor';
 
@@ -23,6 +24,8 @@ import { attachPendingCookies, resolveVisitor, type VisitorIdentity } from './vi
 interface PageViewStart {
   eventId: string;
   startedAt: number;
+  /** The route this view records: see {@link pageRoute}. */
+  route: string;
   /** What the browser is told about this view, whichever way it reaches it. */
   bootstrap: AnalyticsBootstrap;
 }
@@ -80,19 +83,36 @@ export function pageViewMiddleware(rt: AnalyticsRuntime): HttpMiddleware {
  * The id carries the server's tag (`pageViewId`), so the metrics sink tells the
  * browser's sends of this view from a client navigation on any instance.
  *
- * `ctx.route` is the matched pattern, populated before the middleware chain
- * runs. Falling back to the raw path would let an attacker turn a 404 sweep
- * into an unbounded counter series, so an unmatched request folds under one
- * sentinel instead.
+ * The view's route is read here, once, so the bootstrap and the row name the
+ * same one: see {@link pageRoute}.
  */
 function openPageView(ctx: HttpRequestContext, rt: AnalyticsRuntime): PageViewStart {
-  const bootstrap = buildBootstrap(rt, pageViewId(rt.secret), ctx.route ?? ROUTE_UNMATCHED);
-  const pv: PageViewStart = { eventId: bootstrap.pv, startedAt: rt.now().getTime(), bootstrap };
+  const route = pageRoute(ctx, rt);
+  const bootstrap = buildBootstrap(rt, pageViewId(rt.secret), route);
+  const pv: PageViewStart = { eventId: bootstrap.pv, startedAt: rt.now().getTime(), route, bootstrap };
   mergeClientBootstrap(ctx, { analytics: bootstrap });
   if (rt.trackerUrl) {
     pushClientScript(ctx, rt.trackerUrl);
   }
   return pv;
+}
+
+/**
+ * The route a server page view records.
+ *
+ * The path itself when the build declared it as a page (a docs page the build
+ * pre-rendered from a catch-all counts under its own path), otherwise the
+ * pattern that matched the request. `ctx.route` is populated before the
+ * middleware chain runs. Falling back to the raw path would let an attacker
+ * turn a 404 sweep into an unbounded counter series, so an unmatched request
+ * folds under one sentinel instead.
+ *
+ * @param ctx - The request context.
+ * @param rt - The analytics runtime, which holds the known-route set.
+ * @returns The declared path, the matched pattern, or `__unmatched__`.
+ */
+function pageRoute(ctx: HttpRequestContext, rt: AnalyticsRuntime): string {
+  return declaredRoute(ctx.path(), rt.knownRoutes) ?? ctx.route ?? ROUTE_UNMATCHED;
 }
 
 /**
@@ -202,7 +222,7 @@ export function serverPageViewRow(
   const utm = extractUtm(ctx.queryParams());
   return {
     ...baseRow({ ctx, rt, identity, ua, ts: now, eventId: pv.eventId, name: EVENT_PAGE_VIEW, source: 'server' }),
-    route: ctx.route ?? ROUTE_UNMATCHED,
+    route: pv.route,
     path: normalizePath(ctx.path()),
     referrer: referrer.referrer,
     referrerType: referrer.referrerType,
@@ -249,7 +269,8 @@ export function formSubmitRow(
       name: EVENT_FORM_SUBMIT,
       source: 'server',
     }),
-    route: outcome.route ?? ROUTE_UNMATCHED,
+    // The page the form posted from, under the route its views count under.
+    route: declaredRoute(ctx.path(), rt.knownRoutes) ?? outcome.route ?? ROUTE_UNMATCHED,
     outcome: outcome.outcome,
     statusCode: res.status ?? 200,
   };

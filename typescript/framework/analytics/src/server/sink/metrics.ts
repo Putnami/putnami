@@ -16,15 +16,15 @@ import { type EventRow, NONE_KEY, referrerHostOf } from './fold';
 import type { Sink, SinkCounts } from './sink';
 
 /**
- * Page views, by route pattern, referrer type and host, UTM source and campaign,
- * country, device type and status class.
+ * Page views, by route (declared path or pattern), referrer type and host, UTM
+ * source and campaign, country, device type and status class.
  */
 export const PAGE_VIEWS_METRIC = 'analytics.page_views';
 /** Declared actions and form submissions, by action name and outcome. */
 export const ACTIONS_METRIC = 'analytics.actions';
-/** The server render time of a page view, in milliseconds, by route pattern. */
+/** The server render time of a page view, in milliseconds, by route. */
 export const RENDER_METRIC = 'analytics.page_view.render_ms';
-/** The visible time of a page view, in seconds, by route pattern. */
+/** The visible time of a page view, in seconds, by route. */
 export const ENGAGEMENT_METRIC = 'analytics.page_view.engagement_s';
 
 /** The value an attribute takes outside its vocabulary, or past the daily cap. */

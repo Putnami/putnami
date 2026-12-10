@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { bounded, MAX_UTM_LEN, utf8Bytes as clientUtf8Bytes } from '../src/client/bounds';
-import { utf8Bytes } from '../src/server/sanitize/vocabulary';
+import { bounded, MAX_UTM_LEN, ROUTE_RE as CLIENT_ROUTE_RE, utf8Bytes as clientUtf8Bytes } from '../src/client/bounds';
+import { ROUTE_RE, utf8Bytes } from '../src/server/sanitize/vocabulary';
 
 // Each binding proves a requirement of the analytics protocol's feature
 // under a check of this package's own.
@@ -50,5 +50,12 @@ describe('bounded', () => {
 
     expect(truncated).toBe('😀');
     expect(clientUtf8Bytes(truncated)).toBe(4);
+  });
+});
+
+describe('the tracker copy of the route grammar', () => {
+  it('is the protocol route regex, character for character', () => {
+    // The server copy is held equal to Go `RouteRe` by vocabulary-guard.test.ts.
+    expect(CLIENT_ROUTE_RE.source).toBe(ROUTE_RE.source);
   });
 });

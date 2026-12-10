@@ -801,6 +801,13 @@ describe('putnami.dev', () => {
       expect(html).toContain('/docs/frameworks/typescript/document');
     });
 
+    it('should not answer a docs page under a .json alias', async () => {
+      // Route data has its own `.data` endpoint: a `.json` suffix names no page,
+      // so it never serves the page's HTML a second time, nor counts as a view of it.
+      const res = await fetch(`${baseUrl}/docs/frameworks/typescript/web.json`, { redirect: 'manual' });
+      expect(res.status).toBe(404);
+    });
+
     it('should redirect legacy framework URL paths to TypeScript docs', async () => {
       const res = await fetch(`${baseUrl}/docs/framework/overview`, { redirect: 'manual' });
       expect(res.status).toBe(301);

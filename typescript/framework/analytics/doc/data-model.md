@@ -118,15 +118,38 @@ page title, a form field, a token, or an e-mail.** The column list is the
 privacy boundary: what a schema has no column for cannot be stored by accident
 upstream.
 
-## The three `route` sentinels
+## What `route` holds
 
 `route` is `NOT NULL` and is a counter dimension, so it can never carry a value
 a caller chose freely — that would turn a 404 sweep into an unbounded series.
+It takes one of three shapes:
+
+- **The declared path.** When the build declared the requested path as a page
+  of its own, the view records that path. A `[...page]` catch-all the build
+  pre-rendered page by page declares each page by its path, so
+  `/docs/frameworks/go/http` counts as itself, not as `/docs/*`. The query, the
+  fragment and one trailing slash are not part of the path, and each segment
+  is compared percent-decoded. The server's view and the browser's sends
+  resolve it from the path each carries. A form submitted from such a page
+  counts under the same path.
+- **The route pattern.** Any other view records the pattern that matched it:
+  `/blog/[slug]` for a parameterized page, whose paths the route fragment does
+  not list even when the build pre-rendered them (only a catch-all is listed
+  path by path), and `/docs/*` for a catch-all path the build did not
+  pre-render.
+- **A sentinel**, below.
+
+A declared path comes from the known-route set. A server pattern comes from the
+routes the application registered, and a client route counts only when it is
+in the known-route set. So neither a request nor a browser can add a value the
+build or the application did not write.
+
+### The three sentinels
 
 | Sentinel | Means | Written when |
 |---|---|---|
-| `__unmatched__` | A server view whose request matched no route pattern. | The middleware records a view and `ctx.route` is undefined. |
-| `__unknown__` | A client route outside the set the build declared. | The browser named a route that is not in `.gen/http-routes.d/web.json`. |
+| `__unmatched__` | A server view whose request matched no route pattern and whose path the build did not declare. | The middleware records a view, the path is not in the known-route set, and `ctx.route` is undefined. |
+| `__unknown__` | A client route outside the set the build declared. | The browser named neither a path nor a route that is in `.gen/http-routes.d/web.json`. |
 | `__none__` | Not applicable. | Actions: the wire `action` event carries no page. |
 
 The known-route set is read once at warmup. When the fragment is absent — a
@@ -242,8 +265,11 @@ application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or
 | `analytics.page_view.render_ms` | histogram, milliseconds | `route` |
 | `analytics.page_view.engagement_s` | histogram, seconds | `route` |
 
-- `route` is the route pattern, never the path, with the sentinels of the
-  tables (`__unmatched__`, `__unknown__`).
+- `route` is what the `route` column holds: the path when the build declared
+  it as a page, the route pattern otherwise, never an undeclared path, with
+  the sentinels of the tables (`__unmatched__`, `__unknown__`).
+- Only a successful HTML document is a view: a JSON answer, an asset or an
+  error page counts nothing, whatever route served it.
 - `referrer_host` is the host of an external referrer, lowercased, without
   `www.`. A direct visit is `__none__`, and so is an internal one, and
   `referrer_type` tells the two apart. A referrer is internal when its host is

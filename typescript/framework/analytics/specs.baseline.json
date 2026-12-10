@@ -5,6 +5,7 @@
     "typescript/web-analytics-collection#a-pre-rendered-page-reports-from-the-browser",
     "typescript/web-analytics-collection#a-retried-event-is-stored-once",
     "typescript/web-analytics-collection#a-slow-database-never-delays-a-response",
+    "typescript/web-analytics-collection#a-view-counts-under-the-path-the-build-declared",
     "typescript/web-analytics-collection#acceptance-is-not-an-oracle",
     "typescript/web-analytics-collection#bots-leave-no-trace",
     "typescript/web-analytics-collection#identified-mode-needs-consent",

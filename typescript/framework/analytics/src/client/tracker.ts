@@ -8,6 +8,7 @@ import {
   MAX_ROUTE_LEN,
   MAX_UTM_LEN,
   PROP_KEY_RE,
+  ROUTE_RE,
   utf8Bytes,
 } from './bounds';
 import { createEngagement, type Engagement } from './engagement';
@@ -137,15 +138,17 @@ export function utmFromSearch(search: string): WireUtm {
 }
 
 /**
- * Keeps a route only when it is a real pattern.
+ * Keeps a route only when the protocol admits it whole.
  *
  * The server bootstraps `__unmatched__` when nothing matched and the router
- * reports `__unknown__` when it cannot name the leaf. Neither starts with `/`,
- * so both fail the protocol's route regex — sending one would drop the whole
- * page view instead of the route alone.
+ * reports `__unknown__` when it cannot name the leaf; a declared path may hold
+ * a character no route may (`/docs/tooling-&-workspace`), and a router pattern
+ * a shape the grammar refuses (`/users/[id].json`). Sending one, or one cut
+ * past the byte bound, would drop the whole page view instead of the route
+ * alone; without it the server resolves the route from the page's path.
  */
 function wireRoute(route: string): string | undefined {
-  return route.startsWith('/') ? bounded(route, MAX_ROUTE_LEN) : undefined;
+  return utf8Bytes(route) <= MAX_ROUTE_LEN && ROUTE_RE.test(route) ? route : undefined;
 }
 
 /** Drops properties the protocol would reject, and bounds the ones it keeps. */

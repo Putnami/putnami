@@ -43,7 +43,9 @@ the viewport class, and an optional country from a trusted edge header.
 Pre-rendered pages count. A `page().static()` route is served from build output
 the renderer never touched, so the middleware injects the tracker and that
 request's page-view id into the response — a fully pre-rendered site collects
-sessions, engagement, and declared actions like any other.
+sessions, engagement, and declared actions like any other. Each page the build
+declared counts under its own path: the pages a `[...page]` catch-all
+pre-rendered count one by one, not under the catch-all.
 
 ## What is never collected
 
@@ -59,7 +61,7 @@ The database decides, with no option:
 | Composition | Sink | What it gives |
 |---|---|---|
 | with `sql()` | four tables in the application's own database: `analytics_event` and the daily `analytics_daily_counter`, `analytics_daily_visitor`, and `analytics_daily_session` folds | raw events, page views and actions by every dimension, unique visitors, sessions, bounce, entry and exit, action properties |
-| without `sql()` | the application's OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by route pattern, referrer type and host, UTM source and campaign, country, device type and status class; actions by name and outcome; render and engagement time by route |
+| without `sql()` | the application's OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by route (the declared path, or the route pattern), referrer type and host, UTM source and campaign, country, device type and status class; actions by name and outcome; render and engagement time by route |
 
 The metrics cannot give unique visitors, sessions, raw events, action
 properties or funnels. They leave the process only when the application exports

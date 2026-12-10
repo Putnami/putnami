@@ -67,3 +67,48 @@ export function loadKnownRoutes(projectRoot: string = getProjectRoot()): Readonl
   }
   return known;
 }
+
+/**
+ * The route a page view of `path` records when the build declared that path
+ * as a page of its own, or `undefined` when it did not.
+ *
+ * A request reports the pattern that matched it: a docs page the build
+ * pre-rendered from a `[...page]` catch-all reports the catch-all, and every
+ * page it serves would count as one. The build declared each of those pages
+ * by its path, so a path in the known-route set is a route in its own right,
+ * and the set stays the bound: a path outside it keeps the pattern that
+ * matched it, and a browser cannot mint a value the build did not write.
+ *
+ * The query, the fragment and one trailing slash are not part of the path,
+ * and each segment is compared percent-decoded: the build declares
+ * `/docs/tooling-&-workspace`, and a link reaches it as
+ * `/docs/tooling-%26-workspace`.
+ *
+ * @param path - The requested path, rooted or not (the empty path is the root), as the request or the browser carries it.
+ * @param known - The known page routes, from {@link loadKnownRoutes}.
+ * @returns The declared path, or `undefined` when the build did not declare it.
+ */
+export function declaredRoute(path: string | null | undefined, known: ReadonlySet<string>): string | undefined {
+  if (path === null || path === undefined || known.size === 0) {
+    return undefined;
+  }
+  const cut = path.search(/[?#]/);
+  const bare = cut === -1 ? path : path.slice(0, cut);
+  const rooted = bare.startsWith('/') ? bare : `/${bare}`;
+  const trimmed = rooted.length > 1 && rooted.endsWith('/') ? rooted.slice(0, -1) : rooted;
+  const candidate = trimmed.includes('%') ? trimmed.split('/').map(decodeSegment).join('/') : trimmed;
+  return known.has(candidate) ? candidate : undefined;
+}
+
+/**
+ * One path segment, percent-decoded. A segment that does not decode, or that
+ * would decode to a `/`, stays as written: a segment never becomes two.
+ */
+function decodeSegment(segment: string): string {
+  try {
+    const decoded = decodeURIComponent(segment);
+    return decoded.includes('/') ? segment : decoded;
+  } catch {
+    return segment;
+  }
+}

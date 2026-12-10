@@ -53,6 +53,20 @@
           }
         },
         {
+          "id": "a-view-counts-under-the-path-the-build-declared",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-pre-rendered-page-counts-under-its-declared-path",
+              "a-client-view-counts-under-its-declared-path",
+              "a-path-the-build-did-not-declare-keeps-its-route-pattern",
+              "a-response-that-is-not-an-html-document-counts-no-view"
+            ]
+          }
+        },
+        {
           "id": "acceptance-is-not-an-oracle",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

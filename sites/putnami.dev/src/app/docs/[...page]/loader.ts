@@ -109,25 +109,17 @@ export default loader()
     // provides the raw URL path without decoding.
     splatPath = decodeURIComponent(splatPath);
 
-    // Strip .json suffix (added by client-side loader fetch)
-    const isLoaderJsonRequest = splatPath.endsWith('.json');
-    if (isLoaderJsonRequest) {
-      splatPath = splatPath.slice(0, -5);
-    }
-
     const pathSegments = splatPath.split('/').filter(Boolean);
     const urlPath = splatPath;
     const legacyRedirectPath = resolveLegacyDocsRedirect(urlPath);
     if (legacyRedirectPath) {
-      const location = isLoaderJsonRequest ? `${legacyRedirectPath}.json` : legacyRedirectPath;
-      throw Response.redirect(location, 301);
+      throw Response.redirect(legacyRedirectPath, 301);
     }
 
     // A moved page redirects only when no published page answers its old path.
     const resolved = await resolveDocsPath(urlPath, resolveContentPath);
     if (resolved.kind === 'moved') {
-      const location = isLoaderJsonRequest ? `${resolved.location}.json` : resolved.location;
-      throw Response.redirect(location, 301);
+      throw Response.redirect(resolved.location, 301);
     }
     if (resolved.kind === 'missing') {
       throw new Response('Document not found', { status: 404 });

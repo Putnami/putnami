@@ -320,6 +320,23 @@ describe('Router static paths that share a trie node with another route', () => 
     expect(handlers(router, '/', ['application/json'])).toContain('catch-all');
   });
 
+  it('names each match by the route it was registered under, whichever is added last', () => {
+    for (const order of [
+      ['/', '/*', '/docs/*', '/docs/*.json'],
+      ['/docs/*.json', '/docs/*', '/*', '/'],
+    ]) {
+      const router = new Router<string>();
+      for (const route of order) router.add(route, route);
+      const routes = (path: string) => router.find(path).map((m) => [m.handler, m.route]);
+      // The root page and the catch-all end on one trie node: each keeps its own pattern.
+      expect(routes('/')).toContainEqual(['/', '/']);
+      expect(routes('/')).toContainEqual(['/*', '/*']);
+      // A catch-all and a catch-all with a suffix hang from the same node.
+      expect(routes('/docs/frameworks/go/http')).toContainEqual(['/docs/*', '/docs/*']);
+      for (const [handler, route] of routes('/docs/frameworks/go/http')) expect(route).toBe(handler);
+    }
+  });
+
   it('keeps a group route that ends on the same path', () => {
     const router = new Router<string>();
     router.add('/(marketing)/about', 'group');

@@ -92,7 +92,8 @@ describe('putnami-route', () => {
     expect(router.find('/a/b/c')).toMatchObject([{ handler: 'surper-wild' }, { handler: 'wild' }]);
     router = new Router<string>();
     router.add('/*', '/*').add('/', 'home');
-    expect(router.find('/b')).toMatchObject([{ handler: '/*', route: '/' }]);
+    // The catch-all keeps its own pattern, though the root page ends on the same trie node.
+    expect(router.find('/b')).toMatchObject([{ handler: '/*', route: '/*' }]);
   });
   it('groups /a/(group)/b', () => {
     const router = new Router<string>();
