@@ -9,7 +9,10 @@ export const ANALYTICS_FORWARD_ENV = 'PUTNAMI_ANALYTICS_FORWARD';
 /** Set by Putnami Cloud on every workload it runs: the platform collector. */
 export const PLATFORM_COLLECTOR_ENV = 'PUTNAMI_TELEMETRY_COLLECTOR_URL';
 
-/** Counts the records a full exporter queue dropped. */
+/**
+ * Counts the records that never reached the collector: past the exporter's
+ * queue bound, in a refused, unanswered or uncredentialed batch, and at stop.
+ */
 export const PLATFORM_DROPPED_METRIC = 'analytics.platform.dropped';
 
 /** Counts the records handed to the exporter. */

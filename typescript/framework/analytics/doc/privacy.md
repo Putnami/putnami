@@ -159,8 +159,8 @@ suppressed.
   `utm_*` value holding an `@` is sent as `other`.
 - **The trace**: a server page view carries the trace of the request that
   rendered it. For a workload that forwards, the platform keeps no request log
-  of a successful page view, except one case: a client that aborts at the
-  access router can leave a 502 entry at ERROR, kept 30 days with the visitor's
+  of a successful page view, except one case: a client that aborts or times
+  out at the access router can leave a 502 entry at ERROR, kept 30 days with the visitor's
   address, carrying the trace of a recorded page view.
 - **Opt-out**: `analytics({ platform: false })` keeps every event in the
   process's own metrics.

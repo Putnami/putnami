@@ -281,4 +281,66 @@ describe('OtlpRecordExporter', () => {
       }
     },
   );
+
+  specTest(
+    'puts a batch the collector answered with a 429 back at the head, and drops one sent without a credential',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      const endpoint = 'https://throttling.collector.test';
+      const previous = setSignalDelays(new SignalDelays());
+      try {
+        globalThis.fetch = mock(() =>
+          Promise.resolve(new Response(null, { status: 429, headers: { 'Retry-After': '120' } })),
+        ) as unknown as typeof fetch;
+        const drops: number[] = [];
+        const exporter = new OtlpRecordExporter({
+          endpoint,
+          scopeName: 'putnami.analytics',
+          onDrop: (n) => drops.push(n),
+        });
+        exporter.emit(record());
+        exporter.emit(record());
+        await exporter.flush();
+        expect(exporter.pending).toBe(2);
+        expect(drops).toEqual([]);
+        await exporter.close();
+        expect(drops).toEqual([2]);
+
+        setSignalDelays(new SignalDelays());
+        registerTelemetryTokenSource(async () => {
+          throw new Error('no token');
+        });
+        const uncredentialed = new OtlpRecordExporter({
+          endpoint,
+          scopeName: 'putnami.analytics',
+          onDrop: (n) => drops.push(n),
+        });
+        for (let i = 0; i < RECORD_BATCH_SIZE + 1; i += 1) {
+          uncredentialed.emit(record());
+        }
+        await uncredentialed.close();
+        expect(drops).toEqual([2, RECORD_BATCH_SIZE, 1]);
+      } finally {
+        setSignalDelays(previous);
+      }
+    },
+  );
+
+  specTest(
+    'starts no batch past its close deadline, and counts what it leaves',
+    { ...REQUIREMENT, check: 'the-record-queue-is-bounded-and-its-own' },
+    async () => {
+      const drops: number[] = [];
+      const exporter = new OtlpRecordExporter({
+        endpoint: ENDPOINT,
+        scopeName: 'putnami.analytics',
+        onDrop: (n) => drops.push(n),
+      });
+      exporter.emit(record());
+      await exporter.close(0);
+      expect(calls).toHaveLength(0);
+      expect(drops).toEqual([1]);
+      expect(stderr.mock.calls.map((call) => String(call[0])).join('\n')).toContain('the shutdown deadline passed');
+    },
+  );
 });

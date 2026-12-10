@@ -270,7 +270,9 @@ export class AnalyticsPlugin implements Plugin {
     const records = this.records;
     this.records = undefined;
     if (records) {
-      await withDeadline(records.close(), RECORDS_CLOSE_DEADLINE_MS);
+      // close() starts no batch past the deadline and counts what it leaves;
+      // the outer bound covers a batch still in flight at that moment.
+      await withDeadline(records.close(RECORDS_CLOSE_DEADLINE_MS), RECORDS_CLOSE_DEADLINE_MS);
     }
   }
 
