@@ -99,6 +99,10 @@
         {
           "name": "cookieMaxAgeDays",
           "type": "int"
+        },
+        {
+          "name": "platform",
+          "type": "bool"
         }
       ],
       "provenance": {
