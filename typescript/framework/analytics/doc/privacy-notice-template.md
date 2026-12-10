@@ -108,8 +108,9 @@ Without a database on Putnami Cloud, the plugin forwards each event to the
 platform ([privacy.md](privacy.md#on-putnami-cloud-forwarding-to-the-platform)).
 Keep the daily-code paragraph of *How you are counted* from the main template,
 not the one of [Without a database](privacy.md#without-a-database), and
-replace the paragraph on signed-in visitors there and in *Your rights*, *How
-long we keep it*, and *Where it is stored, and who can see it*, with:
+replace the paragraph on signed-in visitors there and the second paragraph of
+*Your rights*, *How long we keep it*, and *Where it is stored, and who can see
+it*, with:
 
 > **How you are counted.** The daily code described above is sent with each
 > event to Putnami Cloud, our hosting provider. Your account identifier is not
@@ -117,6 +118,10 @@ long we keep it*, and *Where it is stored, and who can see it*, with:
 > our servers, the code cannot be attributed to you; with it, we could
 > recompute your code only for a given day, from your network address and
 > browser family.
+>
+> **Your rights.** We hold no account identifier with these events. Without
+> your network address and the day of your visit, we cannot find your events;
+> with them, we can recompute your daily code and act on your request.
 >
 > **How long we keep it.** Individual events are deleted after 90 days.
 > Totals, which identify nobody, are kept by our metrics for as long as

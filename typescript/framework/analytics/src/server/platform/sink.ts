@@ -25,7 +25,7 @@ const OTLP_ENDPOINT_ENV = 'OTEL_EXPORTER_OTLP_ENDPOINT';
 
 /** Why a workload Runtime marked does not forward: it exports to another collector. */
 export const FORWARD_ELSEWHERE_WARNING =
-  'analytics: not forwarding to Putnami Cloud: OTEL_EXPORTER_OTLP_ENDPOINT names another collector than the platform one';
+  'analytics: not forwarding to Putnami Cloud: OTEL_EXPORTER_OTLP_ENDPOINT is unset or names another collector than the platform one';
 
 /** What {@link platformForwarding} decided. */
 export type ForwardingDecision = 'forward' | 'off' | 'elsewhere';

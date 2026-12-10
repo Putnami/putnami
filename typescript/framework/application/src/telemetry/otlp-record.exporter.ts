@@ -227,10 +227,7 @@ export class OtlpRecordExporter {
 /** Renders one record as an OTLP log record with no body. */
 export function renderRecord(record: OtlpEventRecord): OtlpNode {
   const attributes = Object.entries(record.attributes).map(([key, value]) =>
-    attr(
-      key,
-      typeof value === 'string' ? stringVal(value) : Number.isInteger(value) ? intVal(value) : doubleVal(value),
-    ),
+    attr(key, typeof value === 'string' || !Number.isFinite(value) ? stringVal(String(value)) : numberVal(value)),
   );
   return logRecord({
     timeUnixNano: record.timeUnixNano,
@@ -241,4 +238,9 @@ export function renderRecord(record: OtlpEventRecord): OtlpNode {
     spanId: record.spanId,
     eventName: record.eventName,
   });
+}
+
+/** An integer an OTLP intValue holds exactly as an intValue, any other finite number as a doubleValue. */
+function numberVal(value: number): ReturnType<typeof intVal> {
+  return Number.isSafeInteger(value) ? intVal(value) : doubleVal(value);
 }

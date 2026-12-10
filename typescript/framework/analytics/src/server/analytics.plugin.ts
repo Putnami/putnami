@@ -59,8 +59,9 @@ interface ResolvedSinkInputs {
 }
 
 /**
- * How long `stop()` waits for the forwarded records to be pushed: the rest
- * of the 10 000 ms shutdown budget once the queue drained in half of it.
+ * How long `stop()` waits for the forwarded records to be pushed, within the
+ * 5000 ms the 10 000 ms shutdown budget leaves once the queue drained: the
+ * rest stays for the application's own telemetry flush.
  */
 export const RECORDS_CLOSE_DEADLINE_MS = 2000;
 

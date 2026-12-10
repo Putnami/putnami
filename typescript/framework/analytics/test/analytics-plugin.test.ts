@@ -165,6 +165,9 @@ describe('the analytics plugin forwarding to Putnami Cloud', () => {
       configure();
       testApp = await createTestApp({ plugins: [analytics({ platform: false })] });
       expect(analyticsRuntime().forwards).toBe(false);
+      // Stopped while the collector double is in place, so no push leaves.
+      await testApp.stop();
+      testApp = undefined;
     },
   );
 });

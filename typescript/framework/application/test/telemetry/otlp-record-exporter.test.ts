@@ -182,6 +182,10 @@ describe('OtlpRecordExporter', () => {
       expect(renderRecord(record({ attributes: { ratio: 0.5 } }))['attributes']).toEqual([
         { key: 'ratio', value: { doubleValue: 0.5 } },
       ]);
+      expect(renderRecord(record({ attributes: { big: 1e21, nan: Number.NaN } }))['attributes']).toEqual([
+        { key: 'big', value: { doubleValue: 1e21 } },
+        { key: 'nan', value: { stringValue: 'NaN' } },
+      ]);
     },
   );
 
@@ -190,9 +194,9 @@ describe('OtlpRecordExporter', () => {
     { ...REQUIREMENT, check: 'records-are-pushed-with-the-collector-credential' },
     () => {
       const options = { scopeName: 'putnami.analytics' };
-      expect(OtlpRecordExporter.fromEnvironment(options, { OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT })).toBeInstanceOf(
-        OtlpRecordExporter,
-      );
+      const exporter = OtlpRecordExporter.fromEnvironment(options, { OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT });
+      expect(exporter).toBeInstanceOf(OtlpRecordExporter);
+      void exporter?.close();
       expect(OtlpRecordExporter.fromEnvironment(options, {})).toBeUndefined();
       expect(
         OtlpRecordExporter.fromEnvironment(options, {
