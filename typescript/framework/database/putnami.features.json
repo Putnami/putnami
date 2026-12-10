@@ -126,6 +126,24 @@
               "a-server-error-carries-its-sqlstate-in-code"
             ]
           }
+        },
+        {
+          "id": "repository-sql-tag",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-sql-tag-runs-on-the-transaction-connection", "the-sql-tag-refuses-a-query-after-abort"]
+          }
+        },
+        {
+          "id": "one-context-read-per-query",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-repository-operation-reads-the-async-context-once"]
+          }
         }
       ]
     },
@@ -166,6 +184,7 @@
             "checks": [
               "a-busy-member-retires-once-drained-and-takes-no-new-operation",
               "a-negative-lifetime-never-retires-a-connection",
+              "an-operation-alone-reads-the-pool-clock-once",
               "an-unset-lifetime-draws-45-to-90-minutes-per-connection"
             ]
           }

@@ -48,16 +48,18 @@ export interface QueryMetrics {
  * - Histogram: `sql.query.duration` (aggregate across all tables)
  *
  * Logs the contract's `query executed` record at `debug` (see
- * ./database-logging.ts, which owns every record shape of this boundary).
+ * ./database-logging.ts, which owns every record shape of this boundary), with
+ * the logger of `context`: the async context the caller already read, read
+ * here when it passes none.
  */
-export function recordQuery(metrics: QueryMetrics): void {
+export function recordQuery(metrics: QueryMetrics, context?: object): void {
   const { operation, table, duration } = metrics;
   const names = queryMetricNames(operation, table);
   incCounter(names.count);
   observeHistogram(names.duration, duration);
   observeHistogram('sql.query.duration', duration);
 
-  logQueryExecuted(metrics);
+  logQueryExecuted(metrics, context);
 }
 
 /** The metric names of one query kind: built once per operation and table, not per query. */
@@ -107,7 +109,8 @@ function queryMetricNames(operation: SqlOperation, table: string): QueryMetricNa
  * and the boundary that fails owns `error` severity exactly once. Passing the
  * error as a param (rather than an `{ error: '…' }` field) is what puts it in
  * `entry.error` — the JSON sink skips reserved keys, so a field form would be
- * silently dropped from the JSON output.
+ * silently dropped from the JSON output. The logger is that of `context`, as
+ * {@link recordQuery}.
  */
 export function recordQueryError(
   operation: SqlOperation,
@@ -115,12 +118,13 @@ export function recordQueryError(
   duration: number,
   error: unknown,
   datasource?: string,
+  context?: object,
 ): void {
   incCounter(`sql.${operation}.${table}.error`);
   incCounter('sql.query.error');
   observeHistogram('sql.query.duration', duration);
 
-  logQueryFailed({ operation, table, duration, datasource }, error);
+  logQueryFailed({ operation, table, duration, datasource }, error, context);
 }
 
 /**
@@ -131,12 +135,12 @@ export function recordQueryError(
  *
  * Logs the contract's `slow query` record at `warn` with the breached
  * `thresholdMs` as a field — the message stays a constant so log-based metrics
- * can match on it.
+ * can match on it — with the logger of `context`, as {@link recordQuery}.
  */
-export function recordSlowQuery(metrics: QueryMetrics, thresholdMs: number): void {
+export function recordSlowQuery(metrics: QueryMetrics, thresholdMs: number, context?: object): void {
   if (metrics.duration >= thresholdMs) {
     incCounter('sql.query.slow');
-    logSlowQuery(metrics, thresholdMs);
+    logSlowQuery(metrics, thresholdMs, context);
   }
 }
 

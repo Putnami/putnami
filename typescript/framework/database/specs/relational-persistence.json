@@ -49,6 +49,14 @@
     {
       "id": "the-sql-client-is-putnami-owned",
       "text": "A row query returns camelCase keys and plain arrays, and a server error carries its SQLSTATE in code."
+    },
+    {
+      "id": "repository-sql-tag",
+      "text": "A Repository's sql tag builds a query with no await and one read of the async context: the query runs on the request's transaction connection, which its first query opens as conn() does, else on the pool. Built in a transaction that ended before it ran, it fails instead of running outside it, and once the request signal aborted it raises QueryAbortError without being sent."
+    },
+    {
+      "id": "one-context-read-per-query",
+      "text": "A Repository operation reads the async context once: its abort check, its connection, the cancellation of its statements and the logger of its query record use that one read."
     }
   ]
 }

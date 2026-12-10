@@ -1,5 +1,5 @@
 import { DEFAULT_DATASOURCE } from '@putnami/migration';
-import { type Logger, useLogger } from '@putnami/runtime';
+import { type Context, type Logger, loggerOf, tryContext, useLogger } from '@putnami/runtime';
 
 // ---------------------------------------------------------------------------
 // Database boundary log contract — the TypeScript twin of Go's
@@ -125,9 +125,9 @@ function queryGroup(record: QueryRecord, outcome: string): Record<string, unknow
 let queryLoggerBase: Logger | undefined;
 let queryLogger: Logger | undefined;
 
-/** The `database` logger, derived again only when the base logger changes. */
-function databaseLogger(): Logger {
-  const base = useLogger();
+/** The `database` logger of `context`, derived again only when the base logger changes. */
+function databaseLogger(context: Context | undefined): Logger {
+  const base = loggerOf(context);
   if (base !== queryLoggerBase || queryLogger === undefined) {
     queryLoggerBase = base;
     queryLogger = base.named(DATABASE_LOGGER);
@@ -138,10 +138,11 @@ function databaseLogger(): Logger {
 /**
  * Emit the contract's DEBUG `query executed` record. Every query reaches it,
  * so its fields are built only when DEBUG records are written; a dropped one
- * is still counted.
+ * is still counted. `context` is the async context the caller already read,
+ * whose logger writes the record: read here when the caller passes none.
  */
-export function logQueryExecuted(record: QueryRecord): void {
-  const logger = databaseLogger();
+export function logQueryExecuted(record: QueryRecord, context: object | undefined = tryContext()): void {
+  const logger = databaseLogger(context as Context | undefined);
   if (logger.isEnabled('debug')) {
     logger.debug(MSG_QUERY_EXECUTED, databaseFields(queryGroup(record, OUTCOME_SUCCESS)));
   } else {
@@ -156,8 +157,8 @@ export function logQueryExecuted(record: QueryRecord): void {
  * never produces error-level noise. The error travels as a log param — the only
  * way it reaches `entry.error` and therefore the JSON output.
  */
-export function logQueryFailed(record: QueryRecord, error: unknown): void {
-  useLogger(DATABASE_LOGGER).warn(
+export function logQueryFailed(record: QueryRecord, error: unknown, context: object | undefined = tryContext()): void {
+  databaseLogger(context as Context | undefined).warn(
     MSG_QUERY_FAILED,
     asError(error),
     databaseFields(queryGroup(record, OUTCOME_FAILURE)),
@@ -169,8 +170,12 @@ export function logQueryFailed(record: QueryRecord, error: unknown): void {
  * success) but crossed the configured threshold, which travels as `thresholdMs`
  * instead of being interpolated into the message.
  */
-export function logSlowQuery(record: QueryRecord, thresholdMs: number): void {
-  useLogger(DATABASE_LOGGER).warn(
+export function logSlowQuery(
+  record: QueryRecord,
+  thresholdMs: number,
+  context: object | undefined = tryContext(),
+): void {
+  databaseLogger(context as Context | undefined).warn(
     MSG_SLOW_QUERY,
     databaseFields({ ...queryGroup(record, OUTCOME_SUCCESS), thresholdMs }),
   );

@@ -72,6 +72,18 @@ export function throwIfAborted(): void {
   if (requestAbort) throwIfAbortedIn(tryContext<AbortContext>());
 }
 
+/** The context of code that runs outside any: it carries no signal, no request and no transaction. */
+const NO_CONTEXT: AbortContext = Object.freeze({});
+
+/**
+ * The async context, read once, for a caller that hands it on to the helpers
+ * that take one (`throwIfAbortedIn`, `abortableQueryIn`, the query log):
+ * outside any context, an empty one, so none of them reads it again.
+ */
+export function currentContext(): AbortContext {
+  return tryContext<AbortContext>() ?? NO_CONTEXT;
+}
+
 /** {@link throwIfAborted} on a context its caller already read. */
 export function throwIfAbortedIn(context: AbortContext | undefined): void {
   if (!requestAbort) return;
@@ -101,8 +113,19 @@ export function throwIfAbortedIn(context: AbortContext | undefined): void {
  * every failure rejects.
  */
 export function abortableQuery<T extends readonly any[]>(pending: SqlQuery<T>): Promise<SqlResult<T>> {
+  return abortableQueryIn(pending, requestAbort ? tryContext<AbortContext>() : undefined);
+}
+
+/**
+ * {@link abortableQuery} governed by `context`, the caller's `tryContext()`:
+ * it reads no async context itself.
+ */
+export function abortableQueryIn<T extends readonly any[]>(
+  pending: SqlQuery<T>,
+  context: AbortContext | undefined,
+): Promise<SqlResult<T>> {
   try {
-    const context = requestAbort ? tryContext<AbortContext>() : undefined;
+    if (!requestAbort) context = undefined;
     const hooks = requestHooksOf(context);
     if (hooks !== undefined) {
       // Never await nor cancel a query refused here: cancel() on a query
@@ -119,6 +142,48 @@ export function abortableQuery<T extends readonly any[]>(pending: SqlQuery<T>): 
   } catch (error) {
     return Promise.reject(error);
   }
+}
+
+/**
+ * `pending`, governed by `context` (the caller's `tryContext()`): at the
+ * request's abort, it rejects at once with a `QueryAbortError` and calls
+ * `cancel`; one listener, removed once `pending` settles. `pending` itself
+ * when nothing governs it, and a rejection without waiting when the request
+ * already ended. What `pending` settles with later is dropped.
+ */
+export function followAbort<T>(pending: Promise<T>, context: AbortContext | undefined, cancel: () => void): Promise<T> {
+  const watched = requestAbort ? context : undefined;
+  const hooks = requestHooksOf(watched);
+  const signal = hooks === undefined ? watched?.signal : undefined;
+  if (hooks === undefined && signal === undefined) return pending;
+  if (hooks !== undefined ? hooks.aborted() : signal?.aborted) {
+    pending.catch(() => {});
+    cancel();
+    return Promise.reject(new QueryAbortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const settled = (): void => {
+      if (hooks !== undefined) hooks.offAbort(onAbort);
+      else signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = (): void => {
+      settled();
+      reject(new QueryAbortError());
+      cancel();
+    };
+    if (hooks !== undefined) hooks.onAbort(onAbort);
+    else signal?.addEventListener('abort', onAbort, { once: true });
+    pending.then(
+      (value) => {
+        settled();
+        resolve(value);
+      },
+      (error: unknown) => {
+        settled();
+        reject(error);
+      },
+    );
+  });
 }
 
 /**

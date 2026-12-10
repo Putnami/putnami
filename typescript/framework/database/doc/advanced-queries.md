@@ -1,6 +1,6 @@
 # Advanced Queries
 
-The Repository covers CRUD and filtering. For JOINs, subqueries, CTEs, and aggregations, use the SQL client directly through `database()` or `this.conn()`. This guide shows how to write these queries safely and idiomatically within the `@putnami/database` ecosystem.
+The Repository covers CRUD and filtering. For JOINs, subqueries, CTEs, and aggregations, use the SQL client directly through `this.sql`, `this.conn()` or `database()`. This guide shows how to write these queries safely and idiomatically within the `@putnami/database` ecosystem.
 
 ## Table of contents
 
@@ -22,7 +22,7 @@ The Repository covers CRUD and filtering. For JOINs, subqueries, CTEs, and aggre
 |---|---|
 | CRUD on a single table | `Repository` methods (`find`, `save`, `delete`) |
 | Filtering with operators | `QueryFilters` (`$or`, `$and`, `IN`, `LIKE`, etc.) |
-| JOINs across tables | Raw SQL via `this.conn()` or `database()` |
+| JOINs across tables | Raw SQL via `this.sql` or `database()` |
 | Aggregations (COUNT, SUM, AVG) | Raw SQL |
 | Subqueries, EXISTS, IN (select) | Raw SQL |
 | CTEs / recursive queries | Raw SQL |
@@ -32,7 +32,7 @@ The rule of thumb: if it touches more than one table or uses SQL features beyond
 
 ## Getting a connection
 
-**Inside a custom repository method** — use `this.conn()`. It is transaction-aware and abort-checked:
+**Inside a custom repository method** — use `this.sql` for a write, and `this.conn('read')` for a read. Both are transaction-aware and abort-checked. `this.sql` needs no connection awaited first: each query runs on the request's transaction connection, which its first query opens, else on the pool; a query the request's abort finds unsent is never sent. `this.conn('read')` opens no transaction: it reads on the pool, or on the transaction's connection once the request opened it:
 
 ```ts
 import { Repository } from '@putnami/database';
@@ -50,6 +50,10 @@ class OrderRepository extends Repository<typeof OrdersTable> {
       INNER JOIN order_items i ON i.order_id = o.id
       WHERE o.id = ${orderId}
     `;
+  }
+
+  async markShipped(orderId: string) {
+    await this.sql`UPDATE orders SET status = ${'shipped'} WHERE id = ${orderId}`;
   }
 }
 ```
@@ -462,7 +466,7 @@ async findOrdersWithRunningTotal(userId: string) {
 
 ## Mixing raw SQL with transactions
 
-Raw queries through `this.conn()` or `useTxConnection()` participate in the current transaction automatically. No extra work needed:
+Raw queries through `this.sql`, `this.conn()` or `useTxConnection()` participate in the current transaction automatically. No extra work needed:
 
 ```ts
 import { runInTransaction } from '@putnami/database';
@@ -472,14 +476,13 @@ await runInTransaction(async () => {
   await orderRepo.save({ id: orderId, status: 'shipped' });
 
   // Raw SQL — same transaction connection
-  const sql = await orderRepo.conn();
-  await sql`
+  await orderRepo.sql`
     INSERT INTO audit_log (entity, entity_id, action, created_at)
     VALUES (${'order'}, ${orderId}, ${'shipped'}, NOW())
   `;
 
   // Another raw query — still the same transaction
-  await sql`
+  await orderRepo.sql`
     UPDATE inventory
     SET reserved = reserved - 1
     WHERE product_id IN (
@@ -490,7 +493,7 @@ await runInTransaction(async () => {
 // All three operations commit together or roll back together
 ```
 
-This works because `this.conn()` calls `useTxConnection()` internally, which returns the reserved transaction connection when one is active.
+This works because `this.sql` and `this.conn()` resolve their connection as `useTxConnection()` does, which returns the reserved transaction connection when one is active.
 
 ## Abort-safe raw queries
 

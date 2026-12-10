@@ -6,7 +6,7 @@ export { installExceptionHandler } from './exception-handler';
 // LogEntry — so any test asserting what the forwarder sees must render through
 // the real sink path rather than intercepting console.log.
 export { buildJsonRecord, JsonSink } from './json.sink';
-export { Logger, useLogger, resetDefaultLogger, setRootLogger, MAX_APPENDED_FIELD_VALUES } from './logger';
+export { Logger, loggerOf, useLogger, resetDefaultLogger, setRootLogger, MAX_APPENDED_FIELD_VALUES } from './logger';
 export { readLocalLogLevel, resolveLogLevel, watchLogLevel } from './log-level';
 export { type LogRecordListener, type LogRecordOutcome, observeLogRecords } from './log-records';
 export {

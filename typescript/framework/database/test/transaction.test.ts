@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { runInContext } from '@putnami/runtime';
 import {
   Column,
@@ -192,6 +193,52 @@ describe.skipIf(!dockerAvailable)('Transaction support', () => {
 
       const outsideRows = await sql`SELECT * FROM tx_test_items WHERE id = 'primary-raw-1'`;
       expect(outsideRows.length).toBe(0);
+    });
+  });
+
+  describe('async context reads on the real pool', () => {
+    it('reads the context once per operation and per sql query, compiled find included', async () => {
+      await sql`INSERT INTO tx_test_items (id, name, value) VALUES ('reads-1', 'reads', 1)`;
+      const reads = spyOn(AsyncLocalStorage.prototype, 'getStore');
+      try {
+        const counts = await runInContext({}, async () => {
+          const count = async (operation: () => PromiseLike<unknown>) => {
+            reads.mockClear();
+            await operation();
+            return reads.mock.calls.length;
+          };
+          return [
+            await count(() => repository.findOne({ id: 'reads-1' })),
+            await count(() => repository.save({ id: 'reads-2', name: 'reads', value: 2 })),
+            await count(() => repository.sql`SELECT id FROM tx_test_items WHERE name = ${'reads'}`),
+          ];
+        });
+        expect(counts).toEqual([1, 1, 1]);
+      } finally {
+        reads.mockRestore();
+      }
+    });
+  });
+
+  describe('the sql tag of a Repository', () => {
+    it('runs on the pool outside a transaction, and on the transaction connection inside one', async () => {
+      await runInContext({}, async () => {
+        const pending = repository.sql`INSERT INTO tx_test_items (id, name, value) VALUES (${'sql-1'}, ${'pool'}, ${1})`;
+        await pending;
+      });
+      expect((await sql`SELECT * FROM tx_test_items WHERE id = 'sql-1'`).length).toBe(1);
+
+      await runInContext({}, async () => {
+        withTransaction();
+        await repository.sql`INSERT INTO tx_test_items (id, name, value) VALUES (${'sql-2'}, ${'tx'}, ${2})`;
+        await repository.save({ id: 'sql-3', name: 'tx', value: 3 });
+        const inside =
+          await repository.sql`SELECT id FROM ${repository.sql('tx_test_items')} WHERE name = ${'tx'} ORDER BY id`;
+        expect(inside.map((row) => row['id'])).toEqual(['sql-2', 'sql-3']);
+        expect((await sql`SELECT * FROM tx_test_items WHERE name = 'tx'`).length).toBe(0);
+        await rollback();
+      });
+      expect((await sql`SELECT * FROM tx_test_items WHERE name = 'tx'`).length).toBe(0);
     });
   });
 

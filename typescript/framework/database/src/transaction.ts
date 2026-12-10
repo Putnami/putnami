@@ -183,14 +183,25 @@ export function withTransaction(options?: TransactionOptions): void {
  * - In transactional mode + read/write + tx already opened for this db: returns the tx connection.
  */
 export function useTxConnection(dbName: string | undefined, mode: 'read' | 'write'): Promise<SqlClient> {
+  // One read of the context for the abort check and the transaction.
+  return txConnectionIn(tryContext<AbortContext>(), dbName, mode);
+}
+
+/**
+ * {@link useTxConnection} in `context`, the caller's `tryContext()`: it reads
+ * no async context itself.
+ */
+export function txConnectionIn(
+  context: AbortContext | undefined,
+  dbName: string | undefined,
+  mode: 'read' | 'write',
+): Promise<SqlClient> {
   // Not an async function: a query outside a transaction takes the pool's
   // client with no frame of its own. A check or a connection source that
   // throws still rejects.
   try {
-    // One read of the context for the abort check and the transaction.
-    const context = tryContext<AbortContext & Record<symbol, unknown>>();
     throwIfAbortedIn(context);
-    const tx = context?.[TX_KEY] as TransactionState | undefined;
+    const tx = (context as Record<symbol, unknown> | undefined)?.[TX_KEY] as TransactionState | undefined;
     const resolvedDbName = resolveDatasourceName(dbName);
     // Check timeout before active — rollback sets active=false, but we still want to reject operations
     if (tx?.timedOut) {
@@ -223,6 +234,29 @@ export function poolClientNow(dbName: string | undefined, context: object | unde
     return undefined;
   }
   return openClient(resolveDatasourceName(dbName));
+}
+
+/**
+ * The transaction active in `context`, the caller's `tryContext()`, or
+ * undefined: a query built in it runs in it, or fails once it ended (see
+ * {@link assertTransactionOpen}).
+ */
+export function activeTransactionOf(context: object | undefined): object | undefined {
+  const tx = (context as Record<symbol, unknown> | undefined)?.[TX_KEY] as TransactionState | undefined;
+  // A transaction that is ending is captured too: the query then fails.
+  return tx?.active ? tx : undefined;
+}
+
+/**
+ * Throw when `tx`, from {@link activeTransactionOf}, timed out, ended or is
+ * ending: a query built in it must not run outside it.
+ */
+export function assertTransactionOpen(tx: object): void {
+  const state = tx as TransactionState;
+  assertOpen(state);
+  if (!state.active) {
+    throw new Error('Transaction was committed or rolled back before this query ran');
+  }
 }
 
 /** The connection of an active transaction for one datasource, opened on its first write. */
