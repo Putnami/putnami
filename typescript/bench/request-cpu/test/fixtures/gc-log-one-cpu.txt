@@ -1,0 +1,40 @@
+[GC<0x4ff291b8118>: starting 1.077156ms]
+Requesting GC because bytes allocated this cycle: 1055850 exceed bytes allowed: 1048576 normal bytes: 1055850 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 1600kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=0 b=0 i#1:N<CsMsrShDMsm(0)SrbBcs> 449+0 v=128kb (C:128 M:0) o=1 b=0 i#2:N<WsOJw>Pbc 0+0 v=128kb (C:128 M:0) o=1 b=0 i#3:P<MsrShCsSrbDMsm(0)BcsCbDomoWsOJw>Pbc => 142kb, p=2.643589ms (max 2.643589), cycle 2.603517ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 2.713171ms]
+Requesting GC because bytes allocated this cycle: 1054864 exceed bytes allowed: 1048576 normal bytes: 1054864 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 1677kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=1 i#1:N<CsMsrShDMsm(2)SrbBcs> 2+2 v=72kb (C:72 M:0) o=1 b=1 i#2:N<WsOJw>Pbc 0+0 v=72kb (C:72 M:0) o=1 b=1 i#3:P<CsMsm(0)MsrShSrbDBcsCbDomoWsOJw>Pbc => 222kb, p=0.328020ms (max 2.643589), cycle 0.323370ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.004156ms]
+Requesting GC because bytes allocated this cycle: 1062944 exceed bytes allowed: 1048576 normal bytes: 1062944 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 1780kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(3)SrbBcs> 2+3 v=63kb (C:63 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 2+0 v=118kb (C:118 M:0) o=1 b=2 i#3:P<JwWsOMsm(0)CsMsrShSrbDBcsCbDomo>Pbc => 353kb, p=2.929037ms (max 2.929037), cycle 2.902548ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.004560ms]
+Requesting GC because bytes allocated this cycle: 1052192 exceed bytes allowed: 1048576 normal bytes: 1052192 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 1921kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(4)SrbBcs> 2+4 v=55kb (C:55 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 0+0 v=55kb (C:55 M:0) o=1 b=2 i#3:P<Msm(0)CsMsrShSrbDBcsCbDomoJwWsO>Pbc => 414kb, p=0.349042ms (max 2.929037), cycle 0.332826ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.012970ms]
+Requesting GC because bytes allocated this cycle: 1051968 exceed bytes allowed: 1048576 normal bytes: 1051968 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 1991kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(4)SrbBcs> 2+4 v=54kb (C:54 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 0+0 v=54kb (C:54 M:0) o=1 b=2 i#3:P<Msm(0)CsMsrShSrbDBcsCbDomoJwWsO>Pbc => 475kb, p=0.287647ms (max 2.929037), cycle 0.265078ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.011214ms]
+Requesting GC because bytes allocated this cycle: 1051536 exceed bytes allowed: 1048576 normal bytes: 1051536 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 2061kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(4)SrbBcs> 2+4 v=53kb (C:53 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 0+0 v=53kb (C:53 M:0) o=1 b=2 i#3:P<Msm(0)CsMsrShSrbDBcsCbDomoJwWsO>Pbc => 535kb, p=0.324316ms (max 2.929037), cycle 0.305902ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.012107ms]
+Requesting GC because bytes allocated this cycle: 1052704 exceed bytes allowed: 1048576 normal bytes: 1052704 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 2132kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(4)SrbBcs> 2+4 v=54kb (C:54 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 0+0 v=54kb (C:54 M:0) o=1 b=2 i#3:P<Msm(0)CsMsrShSrbDBcsCbDomoJwWsO>Pbc => 597kb, p=0.283016ms (max 2.929037), cycle 0.266176ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.014472ms]
+Requesting GC because bytes allocated this cycle: 1052672 exceed bytes allowed: 1048576 normal bytes: 1052672 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 2202kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(4)SrbBcs> 2+4 v=54kb (C:54 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 0+0 v=54kb (C:54 M:0) o=1 b=2 i#3:P<Msm(0)CsMsrShSrbDBcsCbDomoJwWsO>Pbc => 659kb, p=0.358047ms (max 2.929037), cycle 0.329906ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.013535ms]
+Requesting GC because bytes allocated this cycle: 1058976 exceed bytes allowed: 1048576 normal bytes: 1058976 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 2353kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=3 i#1:N<CsMsrShDMsm(5)SrbBcs> 1026+5 v=56kb (C:56 M:0) o=1 b=3 i#2:N<WsOJw>Pbc 0+0 v=56kb (C:56 M:0) o=1 b=3 i#3:P<ShMsm(0)CsMsrSrbDBcsCbDomoJwWsO>Pbc => 721kb, p=0.352510ms (max 2.929037), cycle 0.348730ms END]
+GC END!
+[GC<0x4ff291b8118>: epilogue 0.004041ms]
+Requesting GC because bytes allocated this cycle: 1049488 exceed bytes allowed: 1048576 normal bytes: 1049488 oversized bytes: 0 last oversized: 0
+[GC<0x4ff291b8118>: START M 2390kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=1 b=2 i#1:N<CsMsrShDMsm(4)SrbBcs> 1026+4 v=140kb (C:140 M:0) o=1 b=2 i#2:N<WsOJw>Pbc 0+0 v=140kb (C:140 M:0) o=1 b=2 i#3:P<ShMsm(0)CsMsrSrbDBcsCbDomoJwWsO>Pbc => 870kb, p=0.321529ms (max 2.929037), cycle 0.317223ms END]
+GC END!

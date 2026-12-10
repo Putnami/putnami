@@ -1,7 +1,13 @@
 {
   "name": "@putnami/typescript-request-cpu-bench",
   "version": "0.0.0",
-  "description": "Measures the server CPU one request costs on the request path of a Putnami TypeScript service",
+  "description": "Measures what one request costs the server (CPU, bytes allocated, collections, live heap) on the request path of a Putnami TypeScript service",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/database": "workspace:*",
+    "@putnami/migration": "workspace:*",
+    "@putnami/runtime": "workspace:*"
+  }
 }

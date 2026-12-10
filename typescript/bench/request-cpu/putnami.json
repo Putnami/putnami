@@ -4,7 +4,7 @@
   "type": "library",
   "tags": ["ts"],
   "featureAuthority": {
-    "none": "A measurement tool of this repository: it times the CPU one request of the 06-database sample costs, on demand, and ships no user outcome."
+    "none": "A measurement tool of this repository: it measures what one request of its own subject costs the server (CPU, bytes allocated, collections, live heap), on demand, and ships no user outcome."
   },
   "extensions": ["/typescript/extension"],
   "options": {

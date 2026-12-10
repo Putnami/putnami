@@ -75,6 +75,12 @@
     "typescript/bench/request-cpu": {
       "name": "@putnami/typescript-request-cpu-bench",
       "version": "0.0.0",
+      "dependencies": {
+        "@putnami/application": "workspace:*",
+        "@putnami/database": "workspace:*",
+        "@putnami/migration": "workspace:*",
+        "@putnami/runtime": "workspace:*",
+      },
     },
     "typescript/create": {
       "name": "@putnami/create",

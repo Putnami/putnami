@@ -1,7 +1,41 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'bun';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type Baseline, compare, processCpuUs, roundOrder } from '../request-cpu';
+import {
+  allocModeOf,
+  type Baseline,
+  bytesMismatch,
+  CONFIGS,
+  type ConfigResult,
+  compare,
+  GcLog,
+  measuredTreeDirty,
+  parseOptions,
+  readBaseline,
+  processCpuUs,
+  roundOrder,
+  SCENARIOS,
+  type ScenarioCost,
+  summarize,
+  windowCost,
+} from '../request-cpu';
+
+const cost = (cpuUs: number, bytes: number): ScenarioCost => ({
+  cpuUs,
+  bytes,
+  edenPer100k: 10,
+  fullPer100k: 1,
+  unlogged: 0,
+});
+
+const result = (cpuUs: number, bytes: number): ConfigResult => ({
+  scenarios: Object.fromEntries(
+    SCENARIOS.map((scenario) => [scenario, cost(cpuUs, bytes)]),
+  ) as ConfigResult['scenarios'],
+  liveHeap: { bytes: 5_000_000, objects: 37_000 },
+});
 
 describe('request CPU bench', () => {
   it('reads user and system time from a /proc stat line whose command holds spaces', () => {
@@ -11,33 +45,205 @@ describe('request CPU bench', () => {
     expect(processCpuUs(stat)).toBe((250 + 30) * 10_000);
   });
 
-  it('rotates the route order each round', () => {
-    const routes = ['health', 'get', 'list', 'insert'];
-    expect(roundOrder(routes, 0)).toEqual(['health', 'get', 'list', 'insert']);
-    expect(roundOrder(routes, 1)).toEqual(['get', 'list', 'insert', 'health']);
-    expect(roundOrder(routes, 4)).toEqual(routes);
+  it('rotates the order each round', () => {
+    const routes = ['health', 'get', 'list', 'insert', 'mixed'];
+    expect(roundOrder(routes, 0)).toEqual(routes);
+    expect(roundOrder(routes, 1)).toEqual(['get', 'list', 'insert', 'mixed', 'health']);
+    expect(roundOrder(routes, 5)).toEqual(routes);
   });
 
-  it('compares each route with the baseline', () => {
-    const rows = compare(
-      { health: 11, get: 44, list: 100, insert: 50 },
-      { health: 10, get: 44, list: 125, insert: 50 },
-    );
-    expect(rows.map((row) => [row.route, row.deltaPercent])).toEqual([
-      ['health', 10],
-      ['get', 0],
-      ['list', -20],
-      ['insert', 0],
+  describe('the collection log', () => {
+    it('reads the bytes of a collection an allocation started, from the line before it', () => {
+      const log = new GcLog();
+      const lines = [
+        '[GC<0x1>: starting 0.04ms]',
+        'Requesting GC because bytes allocated this cycle: 1057821 exceed bytes allowed: 1048576 normal bytes: 1057821 oversized bytes: 0 last oversized: 0',
+        '[GC<0x1>: START M 1824kb => EdenCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=0 b=0 i#1:N<CsMsrShDMsm(0)SrbBcs> 442+0 p=0.9ms...]',
+        '[GC<0x1>: M a=6kb hf=0.014 mu=0.592 v=64kb (C:64 M:0) o=0 b=0 0+0 p=0.34ms (max 0.99)...]',
+        'GC END!',
+        '[GC<0x1>: epilogue 0.02ms]',
+        'Requesting GC because bytes allocated this cycle: 2000000 exceed bytes allowed: 1469869 normal bytes: 2000000 oversized bytes: 0 last oversized: 0',
+        '[GC<0x1>: START M 3264kb => FullCollection, a=0kb hf=0.000 mu=0.600 v=0kb (C:0 M:0) o=0 b=2204 => 900kb, p=1ms END]',
+      ];
+      expect(lines.map((line) => log.read(line))).toEqual(lines.map(() => true));
+      expect(log.totals).toEqual({ bytes: 3_057_821, eden: 1, full: 1, unmeasured: 0 });
+    });
+
+    it('reads the bytes of a concurrent collection from its ca= field', () => {
+      const log = new GcLog();
+      log.read(
+        '[GC<0x2>: START M 1600kb => EdenCollection, ca=1033.353516kb h=516.676758kb a=0kb hf=0.000 mu=0.700 v=0kb => 147kb, p=1.4ms END]',
+      );
+      expect(log.totals.bytes).toBeCloseTo(1033.353_516 * 1024, 3);
+      expect(log.totals.eden).toBe(1);
+    });
+
+    it('counts a collection that logs no bytes apart, and does not reuse the bytes of an earlier one', () => {
+      const log = new GcLog();
+      log.read(
+        'Requesting GC because bytes allocated this cycle: 1000 exceed bytes allowed: 900 normal bytes: 1000 oversized bytes: 0',
+      );
+      log.read('[GC<0x3>: START M 10kb => EdenCollection, a=0kb]');
+      log.read('[GC<0x3>: START M 12kb => FullCollection, a=0kb]');
+      expect(log.totals).toEqual({ bytes: 1000, eden: 1, full: 1, unmeasured: 1 });
+    });
+
+    // Real logs of Bun 1.4.5 for the same program: on one CPU, and on four, where it collects concurrently.
+    it('reads a real one-CPU log and a real concurrent log alike', () => {
+      const totals = (name: string) => {
+        const log = new GcLog();
+        for (const line of readFileSync(join(import.meta.dir, 'fixtures', name), 'utf8').split('\n')) log.read(line);
+        return log.totals;
+      };
+      const oneCpu = totals('gc-log-one-cpu.txt');
+      const concurrent = totals('gc-log-concurrent.txt');
+      expect(oneCpu).toEqual({ bytes: 10_543_194, eden: 10, full: 0, unmeasured: 0 });
+      expect(concurrent).toMatchObject({ eden: 10, full: 0, unmeasured: 0 });
+      expect(concurrent.bytes).toBeCloseTo(10_568_074, 0);
+      // The same allocations, read from two formats, agree within 0.3 %.
+      expect(Math.abs(concurrent.bytes - oneCpu.bytes) / oneCpu.bytes).toBeLessThan(0.003);
+    });
+
+    it('leaves the server output that is not the collection log', () => {
+      const log = new GcLog();
+      expect(log.read('{"severity":"INFO","message":"ready"}')).toBe(false);
+      expect(log.read('request-cpu-heap {"heapSize":1,"objectCount":2}')).toBe(false);
+      expect(log.totals).toEqual({ bytes: 0, eden: 0, full: 0, unmeasured: 0 });
+    });
+  });
+
+  it('divides a window by the requests it served', () => {
+    const before = { bytes: 1000, eden: 2, full: 1, unmeasured: 0 };
+    const after = { bytes: 2_001_000, eden: 42, full: 3, unmeasured: 1 };
+    expect(windowCost(1_000_000, 12_000_000, before, after)).toEqual({
+      cpuUs: 12,
+      bytes: 2,
+      edenPer100k: 4,
+      fullPer100k: 0.2,
+      unlogged: 1,
+    });
+  });
+
+  it('keeps the median of each measure over the rounds', () => {
+    const samples = Object.fromEntries(
+      SCENARIOS.map((scenario) => [scenario, [cost(11, 1800), cost(10, 1750.4), cost(30, 1760)]]),
+    ) as Record<(typeof SCENARIOS)[number], ScenarioCost[]>;
+    const summary = summarize(samples, [
+      { bytes: 5_000_000, objects: 37_000 },
+      { bytes: 5_200_000, objects: 37_100 },
+      { bytes: 5_100_000, objects: 36_900 },
     ]);
+    expect(summary.scenarios.health).toEqual({ cpuUs: 11, bytes: 1760, edenPer100k: 10, fullPer100k: 1, unlogged: 0 });
+    expect(summary.liveHeap).toEqual({ bytes: 5_100_000, objects: 37_000 });
   });
 
-  it('commits a machine-readable baseline for the four routes', () => {
+  it('compares each configuration and scenario with the baseline, CPU and bytes apart', () => {
+    const rows = compare({ bare: result(11, 1800) }, { bare: result(10, 2000), matched: result(10, 2000) });
+    expect(rows).toHaveLength(SCENARIOS.length);
+    expect(rows[0]).toMatchObject({ config: 'bare', scenario: 'health', cpuDeltaPercent: 10, bytesDeltaPercent: -10 });
+    expect(compare({ matched: result(11, 1800) }, undefined)[0]?.cpuDeltaPercent).toBeUndefined();
+  });
+
+  describe('the baseline', () => {
+    const valid = (): Baseline => ({
+      version: 2,
+      method: 'test',
+      recorded: {
+        commit: 'abc',
+        date: '2026-12-10',
+        bun: '1.4.5',
+        postgres: '16',
+        cpus: 4,
+        cpuModel: 'x',
+        pinned: true,
+        load1: 1,
+      },
+      settings: { rounds: 3, seconds: 10, allocSeconds: 5, warmup: 3, connections: 64 },
+      allocMode: 'pinned-1-cpu',
+      configs: { bare: result(10, 2000), matched: result(11, 2500) },
+    });
+
+    it('reads a baseline that has every configuration the run measures', () => {
+      expect(readBaseline(JSON.stringify(valid()), ['bare', 'matched'])).toMatchObject({ version: 2 });
+    });
+
+    it('says why it cannot compare: missing, another version, another shape, or a configuration it lacks', () => {
+      expect(readBaseline(undefined, ['bare'])).toBe('no baseline file');
+      expect(readBaseline('{', ['bare'])).toBe('the baseline is not JSON');
+      expect(readBaseline(JSON.stringify({ ...valid(), version: 1 }), ['bare'])).toMatch(/version 1, not 2/);
+      expect(readBaseline(JSON.stringify(valid()), ['bare', 'off'])).toBe('the baseline has no off configuration');
+      const { allocMode: _, ...noMode } = valid();
+      expect(readBaseline(JSON.stringify(noMode), ['bare'])).toBe('the baseline records no allocation mode');
+      const broken = valid();
+      (broken.configs.bare as ConfigResult).scenarios.get = { cpuUs: 1 } as ScenarioCost;
+      expect(readBaseline(JSON.stringify(broken), ['bare'])).toBe("the baseline's bare get is not a measure");
+    });
+
+    it('compares bytes only with a run of the same allocation mode and Bun', () => {
+      expect(allocModeOf(true, 4)).toBe('pinned-1-cpu');
+      expect(allocModeOf(false, 4)).toBe('unpinned-4-cpus');
+      expect(bytesMismatch(valid(), 'pinned-1-cpu', '1.4.5')).toBeUndefined();
+      expect(bytesMismatch(valid(), 'unpinned-4-cpus', '1.4.5')).toMatch(/ran pinned-1-cpu, this one unpinned-4-cpus/);
+      expect(bytesMismatch(valid(), 'pinned-1-cpu', '1.4.6')).toMatch(/Bun 1.4.5, this run Bun 1.4.6/);
+      const rows = compare({ bare: result(11, 1800) }, valid().configs, false);
+      expect(rows[0]?.cpuDeltaPercent).toBeCloseTo(10, 6);
+      expect(rows[0]?.bytesDeltaPercent).toBeUndefined();
+    });
+  });
+
+  it("counts a change to the bench's subject as a change of the measured code, and not one to its tooling", () => {
+    const root = mkdtempSync(join(tmpdir(), 'request-cpu-dirty-'));
+    try {
+      const git = (...args: string[]) => {
+        const run = spawnSync(['git', '-c', 'user.email=bench@example.com', '-c', 'user.name=bench', ...args], {
+          cwd: root,
+        });
+        if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+      };
+      const write = (path: string, text: string) => {
+        mkdirSync(join(root, path, '..'), { recursive: true });
+        writeFileSync(join(root, path), text);
+      };
+      git('init', '-q');
+      write('typescript/framework/a.ts', '1');
+      write('typescript/bench/request-cpu/request-cpu.ts', '1');
+      write('typescript/bench/request-cpu/subject/users.ts', '1');
+      git('add', '-A');
+      git('commit', '-q', '-m', 'init');
+      expect(measuredTreeDirty(root)).toBe(false);
+      write('typescript/bench/request-cpu/request-cpu.ts', '2');
+      expect(measuredTreeDirty(root)).toBe(false);
+      write('typescript/bench/request-cpu/subject/users.ts', '2');
+      expect(measuredTreeDirty(root)).toBe(true);
+      git('checkout', '-q', '--', 'typescript/bench/request-cpu/subject/users.ts');
+      write('typescript/framework/a.ts', '2');
+      expect(measuredTreeDirty(root)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('runs bare and matched unless told otherwise, and refuses an unknown configuration', () => {
+    expect(parseOptions([]).configs).toEqual(['bare', 'matched']);
+    expect(parseOptions([]).allocSeconds).toBe(5);
+    expect(parseOptions(['--configs', 'default,off,off']).configs).toEqual(['default', 'off']);
+    expect(() => parseOptions(['--configs', 'fast'])).toThrow(/--configs/);
+  });
+
+  it('commits a machine-readable baseline for every scenario of bare and matched', () => {
     const baseline = JSON.parse(
       readFileSync(join(import.meta.dir, '..', 'request-cpu.baseline.json'), 'utf8'),
     ) as Baseline;
-    expect(baseline.version).toBe(1);
-    for (const route of ['health', 'get', 'list', 'insert'] as const) {
-      expect(baseline.cpuUsPerRequest[route]).toBeGreaterThan(0);
+    expect(readBaseline(JSON.stringify(baseline), ['bare', 'matched'])).toEqual(baseline);
+    expect(baseline.allocMode).toBe('pinned-1-cpu');
+    for (const config of ['bare', 'matched'] as const) {
+      expect(CONFIGS).toContain(config);
+      const measured = baseline.configs[config] as ConfigResult;
+      for (const scenario of SCENARIOS) {
+        expect(measured.scenarios[scenario].cpuUs).toBeGreaterThan(0);
+        expect(measured.scenarios[scenario].bytes).toBeGreaterThan(0);
+      }
+      expect(measured.liveHeap.bytes).toBeGreaterThan(0);
     }
     expect(baseline.recorded.cpus).toBeGreaterThan(0);
   });
