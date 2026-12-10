@@ -8,6 +8,10 @@
     "analytics/collection-wire-contract#lengths-are-utf-8-bytes",
     "analytics/collection-wire-contract#the-fixture-corpus-is-the-contract",
     "analytics/collection-wire-contract#the-version-codes-and-bounds-are-pinned",
-    "analytics/collection-wire-contract#the-vocabulary-is-closed"
+    "analytics/collection-wire-contract#the-vocabulary-is-closed",
+    "analytics/forwarded-record#a-record-is-decoded-strictly-and-validated",
+    "analytics/forwarded-record#the-collector-keeps-only-what-the-record-defines",
+    "analytics/forwarded-record#the-record-names-its-scope-and-attributes",
+    "analytics/forwarded-record#the-typescript-mapping-follows-the-corpus"
   ]
 }

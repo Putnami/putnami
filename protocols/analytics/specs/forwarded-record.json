@@ -1,0 +1,51 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "analytics/forwarded-record",
+  "outcomes": [
+    "A workload without a database forwards each accepted event as one OTLP log record of scope putnami.analytics, which the collector validates against this module before it stores anything",
+    "Nothing that identifies a person crosses: no IP address, raw user agent, referrer path, cookie visitor id, user id, action property or e-mail",
+    "The record a Go collector admits is the record the TypeScript sink builds, on one shared fixture corpus"
+  ],
+  "nonGoals": [
+    "The browser wire, which does not change",
+    "The exporter, its queue and its credential, which @putnami/analytics and @putnami/application own",
+    "The routing of the scope, the store and the read views, which Putnami Cloud owns"
+  ],
+  "requirements": [
+    {
+      "id": "the-record-names-its-scope-and-attributes",
+      "text": [
+        "A record has scope putnami.analytics at version 1, event name putnami.analytics.event and an empty body.",
+        "It defines 29 analytics. attributes, each a string or an integer, ten required: event_id, name, source, day, visitor, route, referrer_type, browser, os and device_type. fixtures/record/attributes.json lists them; the Go table and the TypeScript sink equal it."
+      ]
+    },
+    {
+      "id": "a-record-is-decoded-strictly-and-validated",
+      "text": [
+        "analytics.day is the UTC day of the record time; another day or a zero time is analytics.invalid_timestamp.",
+        "Each attribute follows the wire's grammar and bounds; a path is on a page view only, a referrer is a lowercase host, and a utm value holding @ is analytics.invalid_utm.",
+        "The corpus holds one invalid record per code a record yields, named after it, and four or more valid records.",
+        "An undefined top-level member is analytics.unknown_attribute, a value neither string nor integer analytics.attribute_kind."
+      ]
+    },
+    {
+      "id": "the-collector-keeps-only-what-the-record-defines",
+      "text": [
+        "Normalizing keeps only the defined attributes, so one a sender adds is dropped before any store.",
+        "Only a server page view keeps its trace and span ids; normalizing clears them on every other record."
+      ]
+    },
+    {
+      "id": "the-typescript-mapping-follows-the-corpus",
+      "text": [
+        "The mapping corpus pairs analytics_event columns with the record forwarded for them, and each expected record validates in Go.",
+        "@putnami/analytics maps each event to its expected record: the given daily hash as visitor, the referrer as its external host, the trace on a server page view only.",
+        "A user id, properties, a cookie id, a referrer path or a utm value holding @ never reaches the record."
+      ]
+    }
+  ],
+  "decisions": [
+    "protocols/analytics/doc/adr/putnami-owned-wire-with-closed-vocabulary.md"
+  ]
+}
