@@ -12,7 +12,7 @@
 import { Email, Int, Optional, Uuid } from '@putnami/runtime';
 import { api } from '../../../src/api';
 import { endpoint } from '../../../src/api/route/endpoint';
-import { application } from '../../../src/application';
+import { application, type Plugin } from '../../../src/application';
 import { HttpResponse, json, notFound } from '../../../src/http/http-response';
 import type { HttpPlugin } from '../../../src/http/http.plugin';
 import { http } from '../../../src/http/http.plugin';
@@ -105,14 +105,24 @@ function usersApi(users: Map<string, User>) {
     );
 }
 
-/** The reference application in `config`, on an ephemeral port, serving `routes` when given. */
-export function referenceApp(config: ReferenceConfig, routes?: GeneratedRoutes, users = new Map<string, User>()) {
+/**
+ * The reference application in `config`, on an ephemeral port, serving `routes` when given,
+ * with `plugins` used before its routes.
+ */
+export function referenceApp(
+  config: ReferenceConfig,
+  routes?: GeneratedRoutes,
+  users = new Map<string, User>(),
+  plugins: Plugin[] = [],
+) {
   const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes ? { routes } : {}) });
   // A plain route, and one that answers HTML only: its Accept is matched when the server negotiates.
   server.get('/plain', () => ({ plain: true }));
   server.get('/page', () => new HttpResponse('<p>page</p>', { headers: { 'Content-Type': 'text/html' } }), {
     accept: ['text/html'],
   });
-  const app = application().use(server).use(platform()).use(usersApi(users));
+  const app = application();
+  for (const plugin of plugins) app.use(plugin);
+  app.use(server).use(platform()).use(usersApi(users));
   return { app, server, users };
 }

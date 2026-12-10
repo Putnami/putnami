@@ -50,6 +50,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
   };
 
   return middlewareFromForm<LoggedRequest>({
+    option: 'logger()',
     passes:
       exclude.size > 0 ? (context) => exclude.has(loggedRoute(context)) || exclude.has(context.path()) : undefined,
     enter: (context) => {

@@ -430,7 +430,7 @@ function.
 
 What generation does not cover: only endpoints Bun matches alone, whose
 middlewares all have a compiled form, are generated; any other route, such as
-one behind compression or telemetry, keeps its current path. A `HEAD` request
+one behind compression, keeps its current path. A `HEAD` request
 is handed back to the full request pipeline, and a route whose endpoint
 accepts given content types (its `Accept` is matched) to its compiled
 negotiation. The

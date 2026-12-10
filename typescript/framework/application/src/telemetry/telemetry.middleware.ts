@@ -61,6 +61,7 @@ export const TelemetryMiddleware = (collector: TelemetryCollector): HttpMiddlewa
   };
 
   return middlewareFromForm<ObservedRequest>({
+    option: 'telemetry()',
     enter: (ctx) => {
       const start = performance.now();
       const method = httpMethodLabel(ctx.method);
