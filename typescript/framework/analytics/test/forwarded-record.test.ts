@@ -218,6 +218,11 @@ describe('forwarded record: the shared edge corpus', () => {
 
   specTest('guards each bound and pattern as the Go record does', GRAMMAR, () => {
     expect(corpus.cases.length).toBeGreaterThanOrEqual(40);
+    for (const key of Object.keys(RECORD_GRAMMAR)) {
+      const rows = corpus.cases.filter((entry) => entry.attribute === key);
+      expect({ key, valid: rows.some((entry) => entry.valid) }).toEqual({ key, valid: true });
+      expect({ key, refused: rows.some((entry) => !entry.valid) }).toEqual({ key, refused: true });
+    }
     for (const entry of corpus.cases) {
       const admits = RECORD_GRAMMAR[entry.attribute as keyof typeof RECORD_GRAMMAR];
       expect(admits).toBeDefined();

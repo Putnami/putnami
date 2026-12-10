@@ -35,6 +35,7 @@ export {
   tracesRequestFromSpans,
 } from './otlp';
 export { OtlpLogSink, type OtlpLogSinkOptions } from './otlp-log.sink';
+export { type OtlpEventRecord, OtlpRecordExporter, type OtlpRecordExporterOptions } from './otlp-record.exporter';
 export {
   checkSubResourceSpan,
   type HttpClientRequest,

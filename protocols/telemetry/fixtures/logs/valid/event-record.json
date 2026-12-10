@@ -1,0 +1,48 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "site"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "putnami.analytics",
+            "version": "1"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "1788343198250000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "attributes": [
+                {
+                  "key": "analytics.name",
+                  "value": {
+                    "stringValue": "page_view"
+                  }
+                },
+                {
+                  "key": "analytics.seq",
+                  "value": {
+                    "intValue": "3"
+                  }
+                }
+              ],
+              "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+              "spanId": "00f067aa0ba902b7",
+              "eventName": "putnami.analytics.event"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@
     "typescript/web-analytics-collection#bots-leave-no-trace",
     "typescript/web-analytics-collection#identified-mode-needs-consent",
     "typescript/web-analytics-collection#no-network-address-or-raw-user-agent-is-persisted",
+    "typescript/web-analytics-collection#on-putnami-cloud-events-are-forwarded-to-the-platform",
     "typescript/web-analytics-collection#opt-out-signals-force-cookieless",
     "typescript/web-analytics-collection#page-views-are-collected-without-cookies",
     "typescript/web-analytics-collection#raw-events-expire",

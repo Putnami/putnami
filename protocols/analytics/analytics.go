@@ -11,9 +11,10 @@
 // serves traffic. It exists so the TypeScript sanitizer in `@putnami/analytics`
 // has an executable twin and a shared fixture corpus to prove parity against.
 //
-// The package also owns the forwarded record (record.go): the OTLP log record a
-// workload without a database forwards to Putnami Cloud, which the platform's
-// collector validates with ValidateRecord before it stores anything.
+// The package also owns the forwarded record, Record: the OTLP log record a
+// workload without a database forwards to Putnami Cloud. A collector checks
+// its scope with ValidateRecordScope, validates it with ValidateRecord, and
+// stores only what NormalizeRecord returns.
 package analytics
 
 import "regexp"

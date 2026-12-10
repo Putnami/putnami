@@ -2094,6 +2094,29 @@
           }
         }
       ]
+    },
+    {
+      "id": "typescript/event-records",
+      "type": "feature",
+      "name": "TypeScript event records",
+      "outcome": "A package pushes its own event records to the environment's collector as OTLP log records under their own scope, event name and trace, in a bounded queue of their own, so a burst of events never evicts the service's logs and the minimum log level never filters them",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "event-records-on-their-own-channel",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-record-carries-its-scope-event-name-and-trace",
+              "records-are-pushed-with-the-collector-credential",
+              "the-record-queue-is-bounded-and-its-own"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

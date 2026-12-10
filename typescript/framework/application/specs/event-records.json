@@ -1,0 +1,15 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/event-records",
+  "outcomes": [
+    "A package's event records reach the collector apart from the service's logs, and never block the code that emits them"
+  ],
+  "nonGoals": ["The content of a record, which the package that emits it owns"],
+  "requirements": [
+    {
+      "id": "event-records-on-their-own-channel",
+      "text": "OtlpRecordExporter pushes each record with its scope, event name, attributes and trace, without a body, authenticated as the logs are, from a bounded queue of its own that drops the oldest, in requests of at most 512 records."
+    }
+  ]
+}

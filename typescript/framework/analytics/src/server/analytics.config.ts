@@ -27,6 +27,12 @@ import type { Sink } from './sink/sink';
  * a-slow-database-never-delays-a-response requirement of
  * specs/web-analytics-collection.json).
  *
+ * `platform` turns off forwarding to Putnami Cloud: without `sql()`, on a
+ * workload Runtime marked with `PUTNAMI_ANALYTICS_FORWARD`, each accepted
+ * event is also forwarded to the platform as the forwarded record of
+ * `go.putnami.dev/protocol/analytics`. `analytics({ platform: false })`
+ * keeps every event in the process's own metrics.
+ *
  * `schema` is unset by default: the tables then follow the schema another SQL
  * source, or `sql({ datasource })`, declares for the same datasource, and
  * land in `public` when nothing does.
@@ -62,6 +68,7 @@ export const AnalyticsConfig = Config('analytics', {
   flushDeadlineMs: Default(Int, 5000),
   cookieName: Default(String, '_pa'),
   cookieMaxAgeDays: Default(Int, 390),
+  platform: Default(Boolean, true),
 });
 
 /** Resolved shape of {@link AnalyticsConfig}. */

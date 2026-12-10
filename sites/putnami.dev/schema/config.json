@@ -1,7 +1,7 @@
 {
   "appName": "putnami.dev",
   "version": "0.84.1",
-  "schemaHash": "sha256:95c18b36b105f3d0",
+  "schemaHash": "sha256:0a382c4b4840e6f1",
   "configs": [
     {
       "path": "app",
@@ -138,6 +138,11 @@
           "type": "int",
           "default": "390",
           "constraints": ["integer"]
+        },
+        {
+          "name": "platform",
+          "type": "bool",
+          "default": "true"
         }
       ]
     }

@@ -72,6 +72,7 @@
     "typescript/cache-lifecycle#layered-storage",
     "typescript/cache-lifecycle#single-flight",
     "typescript/cache-lifecycle#value-isolation",
+    "typescript/event-records#event-records-on-their-own-channel",
     "typescript/grpc-services#binary-codec",
     "typescript/grpc-services#duplex-stream-budgets",
     "typescript/grpc-services#duplex-streams-over-http2",

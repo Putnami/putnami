@@ -115,6 +115,23 @@
           }
         },
         {
+          "id": "on-putnami-cloud-events-are-forwarded-to-the-platform",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-accepted-event-is-forwarded-once-as-the-record",
+              "forwarding-needs-the-runtime-flag-and-the-platform-collector",
+              "forwarding-never-delays-a-response",
+              "only-a-server-page-view-carries-its-trace",
+              "platform-false-turns-forwarding-off",
+              "strings-are-sent-well-formed",
+              "the-visitor-is-the-hash-of-the-event-day"
+            ]
+          }
+        },
+        {
           "id": "opt-out-signals-force-cookieless",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

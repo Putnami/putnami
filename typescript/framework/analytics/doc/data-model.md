@@ -329,9 +329,72 @@ keeps a batch it handed to `sendBeacon` and sends it again at its next flush
 delivery counts nothing for the second, but another instance, or the same one
 after a restart, counts it again, and observes its engagement time again.
 
-No visitor id is derived: the daily hash is not computed, and identified mode
-mints no cookie. The metrics cannot give unique visitors, sessions, raw
+No visitor id is derived for the metrics, and identified mode mints no cookie;
+a workload that forwards to Putnami Cloud (below) derives the daily hash of
+each event and forwards it. The metrics cannot give unique visitors, sessions, raw
 events, action properties or funnels: those need the tables.
+
+## Without a database, on Putnami Cloud: the forwarded record
+
+On Putnami Cloud, a workload without `sql()` also forwards each accepted event
+to the platform, beside its metrics, when all of these hold:
+
+- `analytics.platform` is not `false` (`analytics({ platform: false })` turns
+  forwarding off);
+- Runtime set `PUTNAMI_ANALYTICS_FORWARD=1` on the workload, which it does only
+  once the workspace's store exists and its collector accepts the records;
+- the workload runs on Putnami Cloud and exports its telemetry to the
+  platform collector: `OTEL_EXPORTER_OTLP_ENDPOINT` has the origin of
+  `PUTNAMI_TELEMETRY_COLLECTOR_URL`. A workload that points its telemetry at a
+  collector of its own forwards nothing, and logs why at startup.
+
+Each event becomes one OTLP log record of scope `putnami.analytics`, the
+forwarded record of `go.putnami.dev/protocol/analytics`, whose README lists its
+29 attributes. It carries the event's bounded columns:
+
+- event id, name and source, time and UTC `day`, app version;
+- session and sequence;
+- route and path, referrer host and type, the five `utm_*` values;
+- status and render time of a server view, engagement;
+- the declared action, or `__form_submit__` with its outcome;
+- browser and OS families, browser major version, device type, language,
+  viewport class and country.
+
+- **The visitor** is the daily hash, `analytics.visitor`, keyed on the event's
+  own `day`, not on the day the server received it: a client event queued
+  before midnight and sent after keeps its day's hash, so one visitor has one
+  hash per event day. It is derived per event at ingest, while the request's
+  address exists, in identified mode too: the cookie id never leaves.
+- **The trace** of the request is kept on a server page view only, and only
+  when the request's trace was sampled, so the console joins a page to the
+  latency and errors of its route through a sampled trace only.
+- **Never forwarded:** a network address, a raw user agent, a query string
+  other than the five `utm_*` values, a referrer path, a page title, a form
+  field, the cookie visitor id, `user_id`, and the action's properties.
+- **Folded or left out**: a `utm_*` value holding an `@` is `other`, as in the
+  metrics. A route outside the record's grammar is `__unknown__`. An
+  app version, browser version, country or trace the record would refuse is
+  left out, so the collector never drops an event for one of them.
+
+The browser re-sends a page view under the same id, with its session and
+engagement. Each send is forwarded, and the platform folds the records of one
+`event_id` into one event.
+
+Forwarding is at most once and never in a response path. A write hands each
+record to a bounded queue of its own (10 000 records), which
+`@putnami/application` pushes in the background and on `stop()`, at most 512
+records a request. Each record handed to the queue counts in
+`analytics.platform.forwarded`. A record that never reaches the collector
+counts in `analytics.platform.dropped`: past the bound the oldest records are
+dropped; a push the collector refuses or never answers, or one sent without a
+credential, is not retried; a batch the collector answers with a 429 that
+carries a Retry-After goes back to the queue; and at `stop()`, which gives the
+push 2 s, no batch starts past that deadline, whichever push runs it, and the
+records still queued then, or while the collector asks to wait, are dropped.
+At most one request is in flight past the deadline: it may still leave after
+`stop()` returns, or be lost uncounted. The records are pushed with the
+workload's own telemetry credential, to the collector it already exports to:
+no new endpoint, credential or egress.
 
 ## What a read side must do
 

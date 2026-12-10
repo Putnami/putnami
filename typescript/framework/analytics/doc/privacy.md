@@ -132,9 +132,38 @@ counts as `other`, so an address in a link never reaches the telemetry
 backend. The
 retention settings above do not apply: the counts live as long as
 the telemetry backend the application exports to keeps them, and nowhere when
-it exports none. No visitor id is derived: the network address and the browser
-family feed no hash, and identified mode mints no cookie. The address is still
-read for the per-peer rate limit of the ingest route.
+it exports none. No visitor id is derived for the metrics, and identified mode
+mints no cookie; a workload that forwards to Putnami Cloud (below) derives the
+daily hash of each event and forwards it. The address is still read for the
+per-peer rate limit of the ingest route.
+
+### On Putnami Cloud: forwarding to the platform
+
+On Putnami Cloud, where Runtime marked the workload with
+`PUTNAMI_ANALYTICS_FORWARD`, each accepted event is also forwarded to the
+platform as the record the [data model](data-model.md#without-a-database-on-putnami-cloud-the-forwarded-record)
+describes. Putnami Cloud is then the processor of those audience events: it
+keeps them 90 days in the workload's region, in the workspace's own store,
+and only the workspace's readers see them, as aggregates with small groups
+suppressed.
+
+- **The visitor** is the daily hash, keyed on the event's own UTC day
+  (`analytics.day`), not on the day of receipt, so one visitor has one hash per
+  event day. The key still rotates at UTC midnight and never leaves the
+  workload; without it, the record alone cannot be attributed to a person. The
+  hash is derived for each event while the request's address exists, in
+  identified mode too: the cookie id never leaves.
+- **What never leaves**: the network address, the raw user agent, any query
+  string other than the five `utm_*` values, the referrer path, a form field,
+  a token, the user id, the action's properties, and an e-mail address: a
+  `utm_*` value holding an `@` is sent as `other`.
+- **The trace**: a server page view carries the trace of the request that
+  rendered it. For a workload that forwards, the platform keeps no request log
+  of a successful page view, except one case: a client that aborts or times
+  out at the access router can leave a 502 entry at ERROR, kept 30 days with
+  the visitor's address, carrying the trace of a recorded page view.
+- **Opt-out**: `analytics({ platform: false })` keeps every event in the
+  process's own metrics.
 
 ## Opt-out signals
 

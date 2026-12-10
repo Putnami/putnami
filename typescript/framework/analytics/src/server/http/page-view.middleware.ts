@@ -1,4 +1,9 @@
-import type { HttpMiddleware, HttpRequestContext, HttpResponse } from '@putnami/application';
+import {
+  activeTelemetryContext,
+  type HttpMiddleware,
+  type HttpRequestContext,
+  type HttpResponse,
+} from '@putnami/application';
 import {
   ACTION_OUTCOME_CONTEXT_KEY,
   type ActionOutcomeSlot,
@@ -220,7 +225,7 @@ export function serverPageViewRow(
   const now = rt.now();
   const referrer = classifyReferrer(ctx.headers.get('referer'), ctx.host());
   const utm = extractUtm(ctx.queryParams());
-  return {
+  const row: EventRow = {
     ...baseRow({ ctx, rt, identity, ua, ts: now, eventId: pv.eventId, name: EVENT_PAGE_VIEW, source: 'server' }),
     route: pv.route,
     path: normalizePath(ctx.path()),
@@ -234,6 +239,10 @@ export function serverPageViewRow(
     statusCode: res.status ?? 200,
     renderMs: Math.max(0, now.getTime() - pv.startedAt),
   };
+  if (rt.forwards) {
+    row.trace = requestTrace();
+  }
+  return row;
 }
 
 /**
@@ -274,4 +283,21 @@ export function formSubmitRow(
     outcome: outcome.outcome,
     statusCode: res.status ?? 200,
   };
+}
+
+/**
+ * The trace and span of the request a server page view is recorded in, the
+ * one join the forwarded record keeps (design §5), read from the span the
+ * telemetry middleware made active for the request. Only a sampled trace is
+ * kept: an unsampled one is never stored, and a record pointing to it would
+ * point to nothing.
+ *
+ * @returns The request's sampled trace and span ids, or undefined.
+ */
+export function requestTrace(): { traceId: string; spanId: string } | undefined {
+  const context = activeTelemetryContext();
+  if (!context || (Number.parseInt(context.traceFlags, 16) & 1) !== 1) {
+    return undefined;
+  }
+  return { traceId: context.traceId, spanId: context.spanId };
 }

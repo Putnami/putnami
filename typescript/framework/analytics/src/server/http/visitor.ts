@@ -55,8 +55,9 @@ async function deriveVisitor(
   ua: string | null,
 ): Promise<VisitorIdentity> {
   if (!rt.keepsVisitors) {
-    // The sink drops the visitor id, so nothing derives one: the address and
-    // the browser family feed no hash, and no cookie is minted.
+    // The sink drops the visitor id, so none is derived here and no cookie is
+    // minted. A workload that forwards to the platform derives the daily hash
+    // of each event's own day in baseRow (rows.ts) instead.
     return { visitorId: NONE_KEY, visitorKind: 'daily' };
   }
   const identified = await resolveIdentifiedVisitor(ctx, rt);

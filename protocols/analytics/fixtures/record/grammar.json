@@ -236,6 +236,132 @@
       "case": "outside the grammar"
     },
     {
+      "attribute": "analytics.route",
+      "value": "/a.b",
+      "valid": true,
+      "case": "a dot in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a_b",
+      "valid": true,
+      "case": "an underscore in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a~b",
+      "valid": true,
+      "case": "a tilde in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a-b",
+      "valid": true,
+      "case": "a hyphen in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/v2",
+      "valid": true,
+      "case": "a digit in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/Docs",
+      "valid": true,
+      "case": "an uppercase letter in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[id2]",
+      "valid": true,
+      "case": "a digit in a parameter"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[the_id]",
+      "valid": true,
+      "case": "an underscore in a parameter"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[...rest_2]",
+      "valid": true,
+      "case": "a digit and an underscore in a catch-all"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a%20b",
+      "valid": false,
+      "case": "a percent sign in a segment"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[id-x]",
+      "valid": false,
+      "case": "a hyphen in a parameter"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[]",
+      "valid": false,
+      "case": "an empty parameter"
+    },
+    {
+      "attribute": "analytics.route",
+      "value": "/a/[x]/*/",
+      "valid": false,
+      "case": "a slash after the catch-all"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "my-site.example",
+      "valid": true,
+      "case": "a hyphen inside the host"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "my-site-:8080",
+      "valid": false,
+      "case": "a hyphen before the port"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "host9:8080",
+      "valid": true,
+      "case": "a digit before the port"
+    },
+    {
+      "attribute": "analytics.referrer_host",
+      "value": "host:123456",
+      "valid": false,
+      "case": "a six-digit port"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "1.4.2 build 7",
+      "valid": true,
+      "case": "a space"
+    },
+    {
+      "attribute": "analytics.app_version",
+      "value": "1.4.2\t7",
+      "valid": false,
+      "case": "a tab"
+    },
+    {
+      "attribute": "analytics.country",
+      "value": "F1",
+      "valid": false,
+      "case": "a digit"
+    },
+    {
+      "attribute": "analytics.browser_major",
+      "value": 128,
+      "valid": true,
+      "case": "a version"
+    },
+    {
       "attribute": "traceId",
       "value": "4bf92f3577b34da6a3ce929d0e0e4736",
       "valid": true,

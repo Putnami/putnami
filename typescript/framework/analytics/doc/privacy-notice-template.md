@@ -11,7 +11,8 @@ you changed `mode`, `countryHeader`, `retentionRawDays`, or
 `retentionAggregateDays`, change the corresponding sentence. Without a
 database, the plugin keeps counts only: rewrite what you collect, how visitors
 are counted, how long you keep it and where it is stored from
-[Without a database](privacy.md#without-a-database).
+[Without a database](privacy.md#without-a-database); on Putnami Cloud, also
+apply [the section below](#if-your-workload-forwards-to-putnami-cloud).
 
 ---
 
@@ -100,6 +101,48 @@ You may also complain to your national supervisory authority — in France, the
 CNIL (Commission Nationale de l'Informatique et des Libertés).
 
 ---
+
+## If your workload forwards to Putnami Cloud
+
+Without a database on Putnami Cloud, the plugin forwards each event to the
+platform ([privacy.md](privacy.md#on-putnami-cloud-forwarding-to-the-platform)).
+Keep the daily-code paragraph of *How you are counted* from the main template,
+not the one of [Without a database](privacy.md#without-a-database), and
+replace the paragraph on signed-in visitors there and the second paragraph of
+*Your rights*, *Lawful basis*, *How long we keep it*, and *Where it is stored,
+and who can see it*, with:
+
+> **How you are counted.** The daily code described above is sent with each
+> event to Putnami Cloud, our hosting provider. Your account identifier is not
+> recorded, even when you are signed in. Without our key, which never leaves
+> our servers, the code cannot be attributed to you; with it, we could
+> recompute your code only for a given day, from your network address and
+> browser family.
+>
+> **Your rights.** We hold no account identifier with these events. Without
+> your network address and the day of your visit, we cannot find your events;
+> with them, we can recompute your daily code and act on your request.
+>
+> **Lawful basis.** Audience measurement of our own site, without cross-site
+> tracking, on our servers and by Putnami Cloud acting as our processor, is
+> carried out in our legitimate interest in operating this site, and falls
+> within the exemption for audience-measurement analytics. We therefore do not
+> ask for your consent for it, and this site works identically whether or not
+> you send an opt-out signal.
+>
+> **How long we keep it.** Individual events are deleted after 90 days.
+> Totals, which identify nobody, are kept by our metrics for as long as
+> {{ our metrics retention }}.
+>
+> **Where it is stored, and who can see it.** Putnami Cloud, acting as our
+> processor, keeps these audience events for 90 days in {{ hosting region }},
+> the region where this site runs, and shows us only totals. These events
+> carry no network address, browser identification string, account
+> identifier, or e-mail address. Putnami Cloud keeps no request log of a page
+> view this site served successfully, except one case: if your browser aborts
+> a request, or the request times out, at Putnami Cloud's access router, an
+> error entry can remain for 30 days with your network address and a technical
+> reference to the page view.
 
 ## If you run `mode: 'identified'`
 

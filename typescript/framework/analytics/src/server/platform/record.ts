@@ -188,7 +188,9 @@ export function toAnalyticsRecord(row: EventRow, input: RecordInput): AnalyticsR
   const attributes: Record<string, string | number> = {};
   const put = (key: string, value: string | number | null | undefined): void => {
     if (value !== null && value !== undefined) {
-      attributes[`analytics.${key}`] = value;
+      // A JavaScript string can hold a lone surrogate, which an exporter
+      // sends as invalid UTF-8 and the collector refuses with the record.
+      attributes[`analytics.${key}`] = typeof value === 'string' ? value.toWellFormed() : value;
     }
   };
   const pageView = row.name === EVENT_PAGE_VIEW;

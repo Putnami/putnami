@@ -61,7 +61,7 @@ On Putnami Cloud, a workload that composes no database forwards each accepted ev
 | Producer | `@putnami/analytics` browser tracker — builds and POSTs the batch. |
 | Consumer | `@putnami/analytics` server ingest — sanitizes against this vocabulary, then folds into the application's own Postgres. |
 | Reference payload | `GoldenBatchJSON` — the one importable batch, proven conforming by `golden_test.go`. |
-| Record mapping | `@putnami/analytics` — maps an accepted row to its record (`src/server/platform/record.ts`); no sink sends it yet. |
+| Record producer | `@putnami/analytics` platform sink — without a database, on Putnami Cloud, forwards each accepted event as its record (`src/server/platform/`). |
 | Record consumer | The Putnami Cloud collector — validates and normalizes each record before it stores it. |
 
 ## Versioning

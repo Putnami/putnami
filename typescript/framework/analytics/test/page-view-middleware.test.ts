@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { HttpPlugin, HttpResponse } from '@putnami/application';
+import { HttpPlugin, HttpResponse, TelemetryCollector, TelemetryMiddleware } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { resetConfigLoader } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
@@ -57,6 +57,10 @@ async function startApp(options: Omit<TestRuntimeOptions, 'sink'>): Promise<{ rt
   testApp = await createTestApp({
     configure: (app) => {
       const http = app.getPlugin(HttpPlugin);
+      if (options.forwards) {
+        // The request span a server page view keeps the trace of.
+        http.use(TelemetryMiddleware(new TelemetryCollector()));
+      }
       http.use(pageViewMiddleware(rt));
       http.get('/', (ctx) => {
         seenBootstrap = readClientBootstrap(ctx);
@@ -401,5 +405,44 @@ describe('pageViewMiddleware and the write queue', () => {
 
     expect(sink.rows).toHaveLength(3);
     expect(sink.batches).toHaveLength(3);
+  });
+});
+
+describe('pageViewMiddleware on a workload that forwards to the platform', () => {
+  const FORWARDING = {
+    feature: FEATURE,
+    requirement: 'on-putnami-cloud-events-are-forwarded-to-the-platform',
+    check: 'only-a-server-page-view-carries-its-trace',
+  };
+  const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
+
+  specTest(
+    'keeps the trace of the request span the telemetry middleware opened, when sampled',
+    FORWARDING,
+    async () => {
+      const { sink } = await startApp({ forwards: true });
+
+      await testApp?.fetch('/', {
+        headers: { 'user-agent': CHROME_UA, traceparent: `00-${TRACE_ID}-00f067aa0ba902b7-01` },
+      });
+      await flush();
+
+      const row = sink.rows[0];
+      expect(row?.trace?.traceId).toBe(TRACE_ID);
+      expect(row?.trace?.spanId).toMatch(/^[0-9a-f]{16}$/);
+      expect(row?.trace?.spanId).not.toBe('00f067aa0ba902b7');
+      expect(row?.dayVisitor).toHaveLength(22);
+    },
+  );
+
+  specTest('keeps no trace the request did not sample', FORWARDING, async () => {
+    const { sink } = await startApp({ forwards: true });
+
+    await testApp?.fetch('/', {
+      headers: { 'user-agent': CHROME_UA, traceparent: `00-${TRACE_ID}-00f067aa0ba902b7-00` },
+    });
+    await flush();
+
+    expect(sink.rows[0]?.trace).toBeUndefined();
   });
 });

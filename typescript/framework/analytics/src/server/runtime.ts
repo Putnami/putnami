@@ -54,6 +54,12 @@ export interface AnalyticsRuntime extends IdentityRuntime {
    */
   keepsVisitors: boolean;
   /**
+   * Whether accepted rows are forwarded to the platform. Each row then
+   * carries the daily hash of its own day and, for a server page view, its
+   * trace, which only the request can give.
+   */
+  forwards: boolean;
+  /**
    * The bounded queue every accepted row goes through.
    *
    * No response path ever awaits {@link Sink.write}. The queue is what turns a
@@ -85,6 +91,8 @@ export interface RuntimeInput {
   sink: Sink;
   /** Whether the sink keeps the visitor id; defaults to true. */
   keepsVisitors?: boolean;
+  /** Whether rows are forwarded to the platform; defaults to false. */
+  forwards?: boolean;
   /** The shared dedup cache; a fresh one is built when absent. */
   dedup?: DedupCache;
   logger: Logger;
@@ -119,6 +127,7 @@ export function createRuntime(input: RuntimeInput): AnalyticsRuntime {
     endpoint: input.endpoint,
     sink: input.sink,
     keepsVisitors: input.keepsVisitors ?? true,
+    forwards: input.forwards ?? false,
     queue: createWriteQueue({
       sink: input.sink,
       capacity: input.config.queueCapacity,

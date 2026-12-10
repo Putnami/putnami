@@ -28,6 +28,7 @@ default mode.
 | `consent` | — | **Code only.** `(ctx) => boolean \| Promise<boolean>`; required in `identified` mode |
 | `events` | `{}` | **Code only.** The `declareEvents()` result |
 | `retentionRawDays` / `retentionAggregateDays` | `90` / `760` | Retention of raw rows and daily aggregates |
+| `platform` | `true` | Forward to Putnami Cloud without `sql()`, where Runtime set `PUTNAMI_ANALYTICS_FORWARD`; `doc/data-model.md`, "the forwarded record" |
 
 Every other option (`enabled`, `serverPageViews`, `respectGpc`, `respectDnt`,
 `countryHeader`, `trustedProxies`, rate limit, queue and flush bounds, cookie
@@ -41,6 +42,7 @@ The database decides the sink; there is no option.
 | Composition | Sink | Gives | Cannot give |
 |---|---|---|---|
 | with `sql()` | four tables in the app's Postgres | raw events, every dimension, unique visitors, sessions, entry and exit, action properties | — |
+| without `sql()`, on Putnami Cloud with `PUTNAMI_ANALYTICS_FORWARD` | the metrics, and each event forwarded to the platform as the protocol's record (`platform: false` turns it off) | per-page events kept 90 days by the platform, for its read views | action properties, `user_id` |
 | without `sql()` | OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by `route`, `referrer_type`, `referrer_host`, `utm_source`, `utm_campaign`, `country`, `device_type`, `status_class`; actions by `action` and `outcome`; render and engagement time by `route` | unique visitors, sessions, raw events, action properties, funnels |
 
 Metric attribute values are bounded: a value outside its vocabulary, a new

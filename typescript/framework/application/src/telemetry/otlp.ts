@@ -28,7 +28,7 @@ import { HISTOGRAM_BOUNDS } from './telemetry.collector';
 
 // A rendered OTLP node. Builders return plain objects whose key order is the
 // canonical wire order.
-type OtlpNode = Record<string, unknown>;
+export type OtlpNode = Record<string, unknown>;
 
 // Canonical signal paths (mirrors the protocol's PathMetrics/Traces/Logs).
 export const PATH_METRICS = '/v1/metrics';
@@ -63,7 +63,7 @@ function keyOf(n: OtlpNode): string {
 export const stringVal = (s: string): OtlpNode => ({ stringValue: s });
 const boolVal = (b: boolean): OtlpNode => ({ boolValue: b });
 export const intVal = (n: number | bigint): OtlpNode => ({ intValue: String(n) });
-const doubleVal = (n: number): OtlpNode => ({ doubleValue: n });
+export const doubleVal = (n: number): OtlpNode => ({ doubleValue: n });
 
 export const attr = (key: string, value: OtlpNode): OtlpNode => ({ key, value });
 
@@ -258,6 +258,8 @@ interface LogRecordInit {
   attributes?: OtlpNode[];
   traceId?: string;
   spanId?: string;
+  /** The OTLP event name, for a log record that is an event. */
+  eventName?: string;
 }
 
 export function logRecord(r: LogRecordInit): OtlpNode {
@@ -270,6 +272,7 @@ export function logRecord(r: LogRecordInit): OtlpNode {
     attributes: r.attributes?.length ? r.attributes : undefined,
     traceId: r.traceId || undefined,
     spanId: r.spanId || undefined,
+    eventName: r.eventName || undefined,
   };
 }
 
@@ -448,7 +451,7 @@ interface MetricsRenderOptions {
 }
 
 /** Build the Putnami resource (framework marker + service identity). */
-function putnamiResource(opts: {
+export function putnamiResource(opts: {
   serviceName: string;
   serviceVersion?: string;
   resourceAttributes?: Readonly<Record<string, string>>;

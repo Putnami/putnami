@@ -64,6 +64,7 @@ export interface TestRuntimeOptions {
   consent?: AnalyticsRuntime['consent'];
   now?: () => Date;
   keepsVisitors?: boolean;
+  forwards?: boolean;
 }
 
 /**
@@ -86,6 +87,7 @@ export function testRuntime(options: TestRuntimeOptions): AnalyticsRuntime {
     endpoint: INGEST_PATH,
     sink: options.sink,
     keepsVisitors: options.keepsVisitors,
+    forwards: options.forwards,
     logger: useLogger('@putnami/analytics'),
     consent: options.consent,
     app: 'demo',
