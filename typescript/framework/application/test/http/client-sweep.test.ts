@@ -1,29 +1,40 @@
 import { describe, expect, it } from 'bun:test';
-import { CLIENT_SWEEP_INTERVAL_MS, ClientSweep, type SweptClient } from '../../src/http/client-sweep';
+import {
+  CLIENT_FOLLOW,
+  CLIENT_GONE,
+  CLIENT_LEFT,
+  CLIENT_SWEEP_INTERVAL_MS,
+  ClientSweep,
+  SWEEP_NEXT,
+  SWEEP_PREV,
+  SWEEP_TICK,
+  SWEPT,
+  type SweptClient,
+} from '../../src/http/client-sweep';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A request as the sweep sees it: whether its client left, and what the sweep did with it. */
 class Entry implements SweptClient {
-  sweepPrev: SweptClient | undefined = undefined;
-  sweepNext: SweptClient | undefined = undefined;
-  sweepTick = 0;
-  swept = false;
+  [SWEEP_PREV]: SweptClient | undefined = undefined;
+  [SWEEP_NEXT]: SweptClient | undefined = undefined;
+  [SWEEP_TICK] = 0;
+  [SWEPT] = false;
   left = false;
   aborted = 0;
   followed = 0;
   onLeft: () => void = () => {};
 
-  clientLeft(): boolean {
+  [CLIENT_LEFT](): boolean {
     return this.left;
   }
 
-  handleEvent(): void {
+  [CLIENT_GONE](): void {
     this.aborted++;
     this.onLeft();
   }
 
-  follow(): void {
+  [CLIENT_FOLLOW](): void {
     this.followed++;
   }
 }
@@ -43,7 +54,7 @@ describe('ClientSweep', () => {
     expect(entry.aborted).toBe(1);
     expect(entry.followed).toBe(0);
     expect(sweep.size).toBe(0);
-    expect(entry.swept).toBe(false);
+    expect(entry[SWEPT]).toBe(false);
   });
 
   it('follows an entry still held after a whole interval, once, and sweeps it no more', async () => {
@@ -119,7 +130,7 @@ describe('ClientSweep', () => {
     ]);
     expect(sweep.size).toBe(0);
     expect(
-      entries.every((entry) => !entry.swept && entry.sweepPrev === undefined && entry.sweepNext === undefined),
+      entries.every((entry) => !entry[SWEPT] && entry[SWEEP_PREV] === undefined && entry[SWEEP_NEXT] === undefined),
     ).toBe(true);
   });
 
@@ -192,12 +203,12 @@ describe('ClientSweep', () => {
     const sweepPath = new URL('../../src/http/client-sweep.ts', import.meta.url).pathname;
     const script = `
       import { Logger, setRootLogger } from ${JSON.stringify(runtime)};
-      import { ClientSweep } from ${JSON.stringify(sweepPath)};
+      import { ClientSweep, CLIENT_LEFT, CLIENT_GONE, CLIENT_FOLLOW, SWEEP_PREV, SWEEP_NEXT, SWEEP_TICK, SWEPT } from ${JSON.stringify(sweepPath)};
       let thrown = 0;
       process.on('uncaughtException', () => { thrown++; });
       setRootLogger(new Logger([{ write() { throw new Error('sink failed'); } }]));
-      const entry = (clientLeft) => ({ sweepPrev: undefined, sweepNext: undefined, sweepTick: 0, swept: false,
-        aborted: 0, clientLeft, handleEvent() { this.aborted++; }, follow() {} });
+      const entry = (clientLeft) => ({ [SWEEP_PREV]: undefined, [SWEEP_NEXT]: undefined, [SWEEP_TICK]: 0, [SWEPT]: false,
+        aborted: 0, [CLIENT_LEFT]: clientLeft, [CLIENT_GONE]() { this.aborted++; }, [CLIENT_FOLLOW]() {} });
       const sweep = new ClientSweep(5);
       const thrower = entry(() => { throw new Error('signal failed'); });
       const after = entry(() => true);
@@ -221,7 +232,7 @@ describe('ClientSweep', () => {
   it('sweeps the next entries when one of them throws, and drops the one that threw', async () => {
     const sweep = new ClientSweep(10);
     const thrower = new Entry();
-    thrower.clientLeft = () => {
+    thrower[CLIENT_LEFT] = () => {
       throw new Error('signal failed');
     };
     const after = new Entry();
@@ -235,10 +246,10 @@ describe('ClientSweep', () => {
 
   it('does not keep the process alive', async () => {
     const script = `
-      import { ClientSweep } from ${JSON.stringify(new URL('../../src/http/client-sweep.ts', import.meta.url).pathname)};
+      import { ClientSweep, CLIENT_LEFT, CLIENT_GONE, CLIENT_FOLLOW, SWEEP_PREV, SWEEP_NEXT, SWEEP_TICK, SWEPT } from ${JSON.stringify(new URL('../../src/http/client-sweep.ts', import.meta.url).pathname)};
       const sweep = new ClientSweep(5);
-      sweep.add({ sweepPrev: undefined, sweepNext: undefined, sweepTick: 0, swept: false,
-        clientLeft: () => false, handleEvent() {}, follow() { sweep.add(this); } });
+      sweep.add({ [SWEEP_PREV]: undefined, [SWEEP_NEXT]: undefined, [SWEEP_TICK]: 0, [SWEPT]: false,
+        [CLIENT_LEFT]: () => false, [CLIENT_GONE]() {}, [CLIENT_FOLLOW]() { sweep.add(this); } });
     `;
     const child = Bun.spawn([process.execPath, '-e', script], { stdout: 'ignore', stderr: 'pipe' });
     const exited = await Promise.race([child.exited, sleep(5000).then(() => 'timeout' as const)]);

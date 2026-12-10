@@ -276,6 +276,10 @@ URL (the `X-Forwarded-Proto` header) and `host()` on a relative URL.
 | `deadlineAt` | `number \| undefined` | Epoch milliseconds at which the request times out |
 | `defer(fn)` | `void` | Run `fn` once the response is handed to the server; see [Deferred work](#deferred-work) |
 
+A handler may write any key on `ctx` except `handleEvent` and the names that
+start with an underscore, which the framework uses: the context listens to its
+client's signal through `handleEvent`.
+
 ### Request timeout
 
 `http({ requestTimeoutMs })` bounds each request. Past it, the server answers

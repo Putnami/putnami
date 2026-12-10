@@ -1,14 +1,24 @@
 import { useLogger } from '@putnami/runtime';
 
 /** One request waiting on its deadline in a {@link RequestDeadlines} queue. */
+/*
+ * The members a queued entry holds under symbols: the request context is an
+ * entry, and its string keys are the handler's to write.
+ */
+export const DEADLINE_AT: unique symbol = Symbol('deadlineAt');
+export const DEADLINE_EXPIRE: unique symbol = Symbol('deadlineExpire');
+export const DEADLINE_PREV: unique symbol = Symbol('deadlinePrev');
+export const DEADLINE_NEXT: unique symbol = Symbol('deadlineNext');
+export const DEADLINE_QUEUED: unique symbol = Symbol('deadlineQueued');
+
 export interface RequestDeadline {
   /** When the request expires, on the `performance.now()` clock; set when it is queued. */
-  at: number;
+  [DEADLINE_AT]: number;
   /** Called, as a method of the entry, when the deadline passes first. */
-  expire(): void;
-  prev: RequestDeadline | undefined;
-  next: RequestDeadline | undefined;
-  queued: boolean;
+  [DEADLINE_EXPIRE](): void;
+  [DEADLINE_PREV]: RequestDeadline | undefined;
+  [DEADLINE_NEXT]: RequestDeadline | undefined;
+  [DEADLINE_QUEUED]: boolean;
 }
 
 /**
@@ -23,7 +33,7 @@ export class RequestDeadlines {
   private tail: RequestDeadline | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly timeoutMs: number) {}
+  constructor(readonly timeoutMs: number) {}
 
   /**
    * Queues an entry the caller owns, such as the request itself, so queuing
@@ -35,43 +45,43 @@ export class RequestDeadlines {
   enqueue(entry: RequestDeadline, from: number = performance.now()): void {
     const at = from + this.timeoutMs;
     const tail = this.tail;
-    entry.at = tail !== undefined && tail.at > at ? tail.at : at;
-    entry.prev = tail;
-    entry.next = undefined;
-    entry.queued = true;
+    entry[DEADLINE_AT] = tail !== undefined && tail[DEADLINE_AT] > at ? tail[DEADLINE_AT] : at;
+    entry[DEADLINE_PREV] = tail;
+    entry[DEADLINE_NEXT] = undefined;
+    entry[DEADLINE_QUEUED] = true;
     if (tail) {
-      tail.next = entry;
+      tail[DEADLINE_NEXT] = entry;
     } else {
       this.head = entry;
     }
     this.tail = entry;
     if (this.timer === undefined) {
-      this.arm(entry.at);
+      this.arm(entry[DEADLINE_AT]);
     }
   }
 
   /** Removes a request that answered before its deadline. Removing it twice does nothing. */
   remove(entry: RequestDeadline): void {
-    if (!entry.queued) return;
-    entry.queued = false;
-    if (entry.prev) {
-      entry.prev.next = entry.next;
+    if (!entry[DEADLINE_QUEUED]) return;
+    entry[DEADLINE_QUEUED] = false;
+    if (entry[DEADLINE_PREV]) {
+      entry[DEADLINE_PREV][DEADLINE_NEXT] = entry[DEADLINE_NEXT];
     } else {
-      this.head = entry.next;
+      this.head = entry[DEADLINE_NEXT];
     }
-    if (entry.next) {
-      entry.next.prev = entry.prev;
+    if (entry[DEADLINE_NEXT]) {
+      entry[DEADLINE_NEXT][DEADLINE_PREV] = entry[DEADLINE_PREV];
     } else {
-      this.tail = entry.prev;
+      this.tail = entry[DEADLINE_PREV];
     }
-    entry.prev = undefined;
-    entry.next = undefined;
+    entry[DEADLINE_PREV] = undefined;
+    entry[DEADLINE_NEXT] = undefined;
   }
 
   /** The number of requests still waiting on their deadline. */
   get size(): number {
     let size = 0;
-    for (let entry = this.head; entry; entry = entry.next) size++;
+    for (let entry = this.head; entry; entry = entry[DEADLINE_NEXT]) size++;
     return size;
   }
 
@@ -86,18 +96,18 @@ export class RequestDeadlines {
   private readonly sweep = (): void => {
     this.timer = undefined;
     const now = performance.now();
-    while (this.head !== undefined && this.head.at <= now) {
+    while (this.head !== undefined && this.head[DEADLINE_AT] <= now) {
       const entry = this.head;
       this.remove(entry);
       try {
-        entry.expire();
+        entry[DEADLINE_EXPIRE]();
       } catch (error) {
         // One expiry that fails must not keep the next requests from theirs.
         useLogger('http').error('Request deadline expiry failed', error);
       }
     }
     if (this.head !== undefined) {
-      this.arm(this.head.at);
+      this.arm(this.head[DEADLINE_AT]);
     }
   };
 }

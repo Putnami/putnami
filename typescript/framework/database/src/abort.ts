@@ -21,12 +21,25 @@ export class QueryAbortError extends Error {
  * request ended, and a listener called when it ends, without building the
  * request's AbortSignal.
  */
-const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks');
+const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks.v2');
+// The key carries the version of the hooks' shape: a copy of
+// `@putnami/application` that sets another shape (the string-named hooks under
+// `putnami.request.abortHooks`) leaves this key unset, and a query follows the
+// context's signal instead.
+
+/*
+ * The members of the hooks, under the `Symbol.for` keys
+ * `@putnami/application` defines them with: the hooks are the request's
+ * context, whose string keys are the handler's to write.
+ */
+const ABORTED: unique symbol = Symbol.for('putnami.request.aborted');
+const ON_ABORT: unique symbol = Symbol.for('putnami.request.onAbort');
+const OFF_ABORT: unique symbol = Symbol.for('putnami.request.offAbort');
 
 interface RequestAbortHooks {
-  aborted(): boolean;
-  onAbort(listener: () => void): void;
-  offAbort(listener: () => void): void;
+  [ABORTED](): boolean;
+  [ON_ABORT](listener: () => void): void;
+  [OFF_ABORT](listener: () => void): void;
 }
 
 /**
@@ -88,7 +101,7 @@ export function currentContext(): AbortContext {
 export function throwIfAbortedIn(context: AbortContext | undefined): void {
   if (!requestAbort) return;
   const hooks = requestHooksOf(context);
-  if (hooks !== undefined ? hooks.aborted() : context?.signal?.aborted) {
+  if (hooks !== undefined ? hooks[ABORTED]() : context?.signal?.aborted) {
     throw new QueryAbortError();
   }
 }
@@ -130,7 +143,7 @@ export function abortableQueryIn<T extends readonly any[]>(
     if (hooks !== undefined) {
       // Never await nor cancel a query refused here: cancel() on a query
       // nobody awaits rejects a promise without a reader, an unhandled rejection.
-      if (hooks.aborted()) return Promise.reject(new QueryAbortError());
+      if (hooks[ABORTED]()) return Promise.reject(new QueryAbortError());
       return hookedQuery(pending, hooks);
     }
     const signal = context?.signal;
@@ -156,14 +169,14 @@ export function followAbort<T>(pending: Promise<T>, context: AbortContext | unde
   const hooks = requestHooksOf(watched);
   const signal = hooks === undefined ? watched?.signal : undefined;
   if (hooks === undefined && signal === undefined) return pending;
-  if (hooks !== undefined ? hooks.aborted() : signal?.aborted) {
+  if (hooks !== undefined ? hooks[ABORTED]() : signal?.aborted) {
     pending.catch(() => {});
     cancel();
     return Promise.reject(new QueryAbortError());
   }
   return new Promise<T>((resolve, reject) => {
     const settled = (): void => {
-      if (hooks !== undefined) hooks.offAbort(onAbort);
+      if (hooks !== undefined) hooks[OFF_ABORT](onAbort);
       else signal?.removeEventListener('abort', onAbort);
     };
     const onAbort = (): void => {
@@ -171,7 +184,7 @@ export function followAbort<T>(pending: Promise<T>, context: AbortContext | unde
       reject(new QueryAbortError());
       cancel();
     };
-    if (hooks !== undefined) hooks.onAbort(onAbort);
+    if (hooks !== undefined) hooks[ON_ABORT](onAbort);
     else signal?.addEventListener('abort', onAbort, { once: true });
     pending.then(
       (value) => {
@@ -205,16 +218,16 @@ function hookedQuery<T extends readonly any[]>(pending: SqlQuery<T>, hooks: Requ
   };
   pending.then(
     (result) => {
-      hooks.offAbort(onAbort);
+      hooks[OFF_ABORT](onAbort);
       resolve(result);
     },
     (error: unknown) => {
-      hooks.offAbort(onAbort);
+      hooks[OFF_ABORT](onAbort);
       reject(error);
     },
   );
   try {
-    hooks.onAbort(onAbort);
+    hooks[ON_ABORT](onAbort);
   } catch (error) {
     // The query runs already: the caller reads the failure through the answer,
     // and the query is stopped; it settles, if ever, into the handlers above.
@@ -332,7 +345,7 @@ export abstract class AbortableStatement<R> implements RunSettle {
   /** Listens to the request for the statement; a listener that cannot be added stops the statement. */
   listen(): void {
     try {
-      if (this.hooks !== undefined) this.hooks.onAbort(this.onAbort);
+      if (this.hooks !== undefined) this.hooks[ON_ABORT](this.onAbort);
       else this.signal?.addEventListener('abort', this.onAbort, { once: true });
     } catch (error) {
       // The statement runs already: the caller reads the failure through the
@@ -362,7 +375,7 @@ export abstract class AbortableStatement<R> implements RunSettle {
 
   /** The statement settled: its listener goes, and whether the answer was settled already. */
   private settled(): boolean {
-    if (this.hooks !== undefined) this.hooks.offAbort(this.onAbort);
+    if (this.hooks !== undefined) this.hooks[OFF_ABORT](this.onAbort);
     else this.signal?.removeEventListener('abort', this.onAbort);
     if (this.done) return true;
     this.done = true;
@@ -399,7 +412,7 @@ export function abortableRun<R>(
     const watched = requestAbort ? context : undefined;
     const hooks = requestHooksOf(watched);
     const signal = hooks === undefined ? watched?.signal : undefined;
-    if (hooks !== undefined ? hooks.aborted() : signal?.aborted) {
+    if (hooks !== undefined ? hooks[ABORTED]() : signal?.aborted) {
       return Promise.reject(failure(statement, new QueryAbortError()));
     }
     statement.governBy(hooks, signal);

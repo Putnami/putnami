@@ -10,7 +10,7 @@ import type { SqlQuery } from '../src/sql-client';
  * never cancels a statement that already answered.
  */
 
-const HOOKS = Symbol.for('putnami.request.abortHooks');
+const HOOKS = Symbol.for('putnami.request.abortHooks.v2');
 
 /** A query that records when something subscribes to it and when it is cancelled; it settles on demand. */
 function controlledQuery<T extends readonly unknown[]>() {
@@ -54,9 +54,9 @@ function hookedContext() {
   };
   const context = Object.create(proto) as Record<PropertyKey, unknown>;
   context[HOOKS] = {
-    aborted: () => ended,
-    onAbort: (listener: () => void) => listeners.add(listener),
-    offAbort: (listener: () => void) => listeners.delete(listener),
+    [Symbol.for('putnami.request.aborted')]: () => ended,
+    [Symbol.for('putnami.request.onAbort')]: (listener: () => void) => listeners.add(listener),
+    [Symbol.for('putnami.request.offAbort')]: (listener: () => void) => listeners.delete(listener),
   };
   return {
     context,
@@ -167,11 +167,11 @@ describe('abortableQuery on the path of a query that is not aborted', () => {
     const broken = new Error('hooks broke');
     const context = {
       [HOOKS]: {
-        aborted: () => {
+        [Symbol.for('putnami.request.aborted')]: () => {
           throw broken;
         },
-        onAbort: () => {},
-        offAbort: () => {},
+        [Symbol.for('putnami.request.onAbort')]: () => {},
+        [Symbol.for('putnami.request.offAbort')]: () => {},
       },
     };
     let result: Promise<unknown> | undefined;
@@ -187,11 +187,11 @@ describe('abortableQuery on the path of a query that is not aborted', () => {
     const pending = controlledQuery<[]>();
     const context = {
       [HOOKS]: {
-        aborted: () => false,
-        onAbort: () => {
+        [Symbol.for('putnami.request.aborted')]: () => false,
+        [Symbol.for('putnami.request.onAbort')]: () => {
           throw broken;
         },
-        offAbort: () => {},
+        [Symbol.for('putnami.request.offAbort')]: () => {},
       },
     };
     const unhandled = await unhandledRejectionsOf(async () => {

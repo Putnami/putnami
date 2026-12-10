@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { SWEEP_NEXT } from '../../src/http/client-sweep';
 import { buildHttpContext, copyRequestContext, type RequestLifetime } from '../../src/http/http-context.builder';
 import type { HttpRequestContextInternal } from '../../src/http/http-context.type';
+import { DEADLINE_PREV } from '../../src/http/request-deadlines';
 
 type Reads = { url: number; method: number; signal: number };
 
@@ -194,7 +196,13 @@ describe('the slots of a context', () => {
     const drain = new AbortController().signal;
     ctx.__drain = drain;
     ctx.deadlineAt = 42;
+    // A request on the shared sweep links to its neighbours: its copy, which outlives it, does not.
+    const neighbour = buildHttpContext({ req: request() });
+    (ctx as unknown as Record<PropertyKey, unknown>)[SWEEP_NEXT] = neighbour;
+    (ctx as unknown as Record<PropertyKey, unknown>)[DEADLINE_PREV] = neighbour;
     const copy = copyRequestContext(ctx) as HttpRequestContextInternal;
+    expect((copy as unknown as Record<PropertyKey, unknown>)[SWEEP_NEXT]).toBeUndefined();
+    expect((copy as unknown as Record<PropertyKey, unknown>)[DEADLINE_PREV]).toBeUndefined();
     expect(copy.__drain).toBe(drain);
     expect(copy.deadlineAt).toBe(42);
     expect(copy.path()).toBe('a');

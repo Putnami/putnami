@@ -1,22 +1,33 @@
 import { useLogger } from '@putnami/runtime';
-import type { RequestAbortHooks } from './http-context.builder';
 
 /**
  * One request whose client a {@link ClientSweep} watches while the request
  * holds abort listeners and no listener on its client's signal yet.
  */
+/*
+ * The members a swept entry holds under symbols: the request context is an
+ * entry, and its string keys are the handler's to write.
+ */
+export const CLIENT_LEFT: unique symbol = Symbol('clientLeft');
+export const CLIENT_GONE: unique symbol = Symbol('clientGone');
+export const CLIENT_FOLLOW: unique symbol = Symbol('clientFollow');
+export const SWEEP_PREV: unique symbol = Symbol('sweepPrev');
+export const SWEEP_NEXT: unique symbol = Symbol('sweepNext');
+export const SWEEP_TICK: unique symbol = Symbol('sweepTick');
+export const SWEPT: unique symbol = Symbol('swept');
+
 export interface SweptClient {
   /** Whether the client left: `req.signal.aborted`, read without a listener. */
-  clientLeft(): boolean;
+  [CLIENT_LEFT](): boolean;
   /** The sweep saw the client leave: the request calls its abort listeners. */
-  handleEvent(): void;
+  [CLIENT_GONE](): void;
   /** The request held its listeners across a whole sweep interval: it listens to its client's signal from now on. */
-  follow(): void;
-  sweepPrev: SweptClient | undefined;
-  sweepNext: SweptClient | undefined;
-  /** The sweep tick the entry was added in; meaningful only while {@link swept}. */
-  sweepTick: number;
-  swept: boolean;
+  [CLIENT_FOLLOW](): void;
+  [SWEEP_PREV]: SweptClient | undefined;
+  [SWEEP_NEXT]: SweptClient | undefined;
+  /** The sweep tick the entry was added in; meaningful only while {@link SWEPT}. */
+  [SWEEP_TICK]: number;
+  [SWEPT]: boolean;
 }
 
 /**
@@ -39,10 +50,10 @@ export const CLIENT_SWEEP_INTERVAL_MS = 5;
  * request's `req.signal`: in Bun, adding that listener costs about 2.5 µs a
  * request, reading `signal.aborted` about 0.08 µs.
  *
- * Every tick reads `clientLeft()` of each entry: a client that left gets its
+ * Every tick reads `[CLIENT_LEFT]()` of each entry: a client that left gets its
  * request's listeners called. An entry still held at its second tick (added
  * before the previous tick, so held one to two intervals) gets the real
- * listener through `follow()`, so a long statement keeps an immediate
+ * listener through `[CLIENT_FOLLOW]()`, so a long statement keeps an immediate
  * cancellation; a statement that ends before that never pays for it. The
  * timer runs only while an entry is held, never keeps the process alive, and
  * adding and removing an entry is O(1) and allocates nothing: the request is
@@ -64,13 +75,13 @@ export class ClientSweep {
 
   /** Watches `entry` from the next tick on. Adding an entry already watched does nothing. */
   add(entry: SweptClient): void {
-    if (entry.swept) return;
-    entry.swept = true;
-    entry.sweepTick = this.ticks;
-    entry.sweepPrev = this.tail;
-    entry.sweepNext = undefined;
+    if (entry[SWEPT]) return;
+    entry[SWEPT] = true;
+    entry[SWEEP_TICK] = this.ticks;
+    entry[SWEEP_PREV] = this.tail;
+    entry[SWEEP_NEXT] = undefined;
     if (this.tail !== undefined) {
-      this.tail.sweepNext = entry;
+      this.tail[SWEEP_NEXT] = entry;
     } else {
       this.head = entry;
     }
@@ -80,27 +91,27 @@ export class ClientSweep {
 
   /** Stops watching `entry`. Removing it twice does nothing; the timer stops at its next tick once none is left. */
   remove(entry: SweptClient): void {
-    if (!entry.swept) return;
-    entry.swept = false;
-    if (entry === this.cursor) this.cursor = entry.sweepNext;
-    if (entry.sweepPrev !== undefined) {
-      entry.sweepPrev.sweepNext = entry.sweepNext;
+    if (!entry[SWEPT]) return;
+    entry[SWEPT] = false;
+    if (entry === this.cursor) this.cursor = entry[SWEEP_NEXT];
+    if (entry[SWEEP_PREV] !== undefined) {
+      entry[SWEEP_PREV][SWEEP_NEXT] = entry[SWEEP_NEXT];
     } else {
-      this.head = entry.sweepNext;
+      this.head = entry[SWEEP_NEXT];
     }
-    if (entry.sweepNext !== undefined) {
-      entry.sweepNext.sweepPrev = entry.sweepPrev;
+    if (entry[SWEEP_NEXT] !== undefined) {
+      entry[SWEEP_NEXT][SWEEP_PREV] = entry[SWEEP_PREV];
     } else {
-      this.tail = entry.sweepPrev;
+      this.tail = entry[SWEEP_PREV];
     }
-    entry.sweepPrev = undefined;
-    entry.sweepNext = undefined;
+    entry[SWEEP_PREV] = undefined;
+    entry[SWEEP_NEXT] = undefined;
   }
 
   /** The number of entries watched. */
   get size(): number {
     let size = 0;
-    for (let entry = this.head; entry !== undefined; entry = entry.sweepNext) size++;
+    for (let entry = this.head; entry !== undefined; entry = entry[SWEEP_NEXT]) size++;
     return size;
   }
 
@@ -123,16 +134,16 @@ export class ClientSweep {
       while (entry !== undefined) {
         // A listener called below may remove or add entries: the cursor
         // follows a removal, and an entry added now goes to the tail.
-        this.cursor = entry.sweepNext;
+        this.cursor = entry[SWEEP_NEXT];
         // An entry added while this tick runs waits for the next one.
-        if (entry.sweepTick < tick) {
+        if (entry[SWEEP_TICK] < tick) {
           try {
-            if (entry.clientLeft()) {
+            if (entry[CLIENT_LEFT]()) {
               this.remove(entry);
-              entry.handleEvent();
-            } else if (entry.sweepTick < tick - 1) {
+              entry[CLIENT_GONE]();
+            } else if (entry[SWEEP_TICK] < tick - 1) {
               this.remove(entry);
-              entry.follow();
+              entry[CLIENT_FOLLOW]();
             }
           } catch (error) {
             // One request that fails must not keep the next ones from their sweep.
@@ -153,128 +164,3 @@ export class ClientSweep {
 
 /** The sweep every server of the process shares. */
 export const clientSweep = new ClientSweep();
-
-/**
- * The abort hooks of one request, which follow its client: the
- * {@link clientSweep} watches the client while the request holds listeners,
- * and the request listens to `req.signal` once it held them for one to two
- * sweep intervals. A request served with no deadline has these hooks alone; a
- * request with a deadline extends them with its timeout.
- */
-export class FollowedClient implements RequestAbortHooks, SweptClient {
-  sweepPrev: SweptClient | undefined = undefined;
-  sweepNext: SweptClient | undefined = undefined;
-  sweepTick = 0;
-  swept = false;
-  /**
-   * Whether the request follows its client for its abort listeners: one
-   * listener on `req.signal`, added at its second tick of the shared
-   * {@link clientSweep}, once it held them for one to two intervals.
-   */
-  private following = false;
-  /**
-   * The abort listener while the request holds one alone: the common case, a
-   * request whose queries run one at a time, needs no set.
-   */
-  private listener: (() => void) | undefined = undefined;
-  /** The abort listeners, in the order they came, once the request held two at once. */
-  private listeners: Set<() => void> | undefined = undefined;
-  /**
-   * Whether the request read `req.signal`: Bun builds the signal on its first
-   * read, about 0.2 µs, and a request whose statements all end within one
-   * sweep interval never reads it.
-   */
-  protected signalRead = false;
-
-  constructor(protected readonly req: Request) {}
-
-  /**
-   * Whether the request ended: its client left, as the sweep or the listener
-   * on its signal saw. It does not build `req.signal` to look: a client that
-   * left before a statement is seen by the {@link clientSweep} within one
-   * interval once the statement holds a listener.
-   */
-  aborted(): boolean {
-    return this.signalRead && this.req.signal.aborted;
-  }
-
-  /**
-   * Calls `listener` once, when the request ends. On the client leaving:
-   * within one interval of the shared {@link clientSweep} (later while the
-   * event loop is saturated) while the request is on the sweep, which it
-   * leaves once it held its listeners for one to two intervals; at once
-   * afterwards.
-   */
-  onAbort(listener: () => void): void {
-    // A short statement ends before its second sweep tick: no listener on the
-    // client's signal, which costs Bun about 2.5 us a request.
-    if (!this.following) clientSweep.add(this);
-    if (this.listeners !== undefined) {
-      this.listeners.add(listener);
-    } else if (this.listener === undefined) {
-      this.listener = listener;
-    } else {
-      this.listeners = new Set([this.listener, listener]);
-      this.listener = undefined;
-    }
-  }
-
-  offAbort(listener: () => void): void {
-    if (this.listener === listener) {
-      this.listener = undefined;
-    } else {
-      this.listeners?.delete(listener);
-    }
-    if (this.swept && this.listener === undefined && (this.listeners === undefined || this.listeners.size === 0)) {
-      clientSweep.remove(this);
-    }
-  }
-
-  /** Whether the client left, read for the {@link clientSweep} without a listener. */
-  clientLeft(): boolean {
-    this.signalRead = true;
-    return this.req.signal.aborted;
-  }
-
-  /**
-   * The request held its listeners until its second sweep tick: one listener
-   * on the client's signal for every later one. A listener that could not be
-   * added leaves the request to the sweep for its next statement.
-   */
-  follow(): void {
-    this.signalRead = true;
-    this.req.signal.addEventListener('abort', this, { once: true });
-    this.following = true;
-  }
-
-  /** The client left. */
-  handleEvent(): void {
-    this.abortListeners();
-  }
-
-  /** Calls every abort listener the request holds, once: the request ended. */
-  protected abortListeners(): void {
-    clientSweep.remove(this);
-    const one = this.listener;
-    this.listener = undefined;
-    const listeners = this.listeners;
-    if (one !== undefined) {
-      callAbortListener(one);
-    }
-    if (listeners === undefined || listeners.size === 0) return;
-    const called = [...listeners];
-    listeners.clear();
-    for (const listener of called) {
-      callAbortListener(listener);
-    }
-  }
-}
-
-/** Calls one abort listener of a request; what it throws is logged, and the others are still called. */
-function callAbortListener(listener: () => void): void {
-  try {
-    listener();
-  } catch (error) {
-    useLogger().error('Request abort listener failed', error);
-  }
-}

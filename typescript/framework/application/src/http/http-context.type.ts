@@ -24,6 +24,12 @@ export type Server = {
  * route matches, captured errors, response callbacks, the forwarded
  * Authorization header) is intentionally NOT part of this type — it lives on
  * {@link HttpRequestContextInternal}, which is not exported from the package.
+ *
+ * A handler may write any key on its context except `handleEvent` and the
+ * names that start with an underscore, which the framework uses. The context
+ * is the listener object on its client's signal, and the signal calls
+ * `handleEvent` when the client leaves: a handler that writes it stops the
+ * request's cancellation.
  */
 export type HttpRequestContext = Context & {
   /**

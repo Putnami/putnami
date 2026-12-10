@@ -3,7 +3,7 @@ import { connect } from 'node:net';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { CLIENT_SWEEP_INTERVAL_MS, clientSweep } from '../../src/http/client-sweep';
-import { REQUEST_ABORT_HOOKS, type RequestAbortHooks, type RequestLifetime } from '../../src/http/http-context.builder';
+import { type RequestAbortHooks, type RequestLifetime, requestAbortHooks } from '../../src/http/http-context.builder';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 
 /**
@@ -38,7 +38,7 @@ describe('the abort hooks of a request', () => {
   async function serve(timeoutMs: number): Promise<void> {
     plugin = http({ port: 0, requestTimeoutMs: timeoutMs });
     plugin.get('/hooks', async (ctx) => {
-      const hooks = (ctx as unknown as Record<symbol, RequestAbortHooks | undefined>)[REQUEST_ABORT_HOOKS];
+      const hooks = requestAbortHooks(ctx);
       if (hooks === undefined) throw new Error('no hooks');
       held = hooks;
       script(hooks, calls, ctx.req);
