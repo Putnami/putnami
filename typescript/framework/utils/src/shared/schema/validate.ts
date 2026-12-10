@@ -25,7 +25,11 @@ export interface ValidateOptions {
 
 export interface ValidateResult {
   data: Record<string, unknown>;
-  errors: ValidationError[];
+  /**
+   * The errors found, empty for a valid input. A valid input gets one shared
+   * frozen empty array: copy it before you add an error of your own.
+   */
+  errors: readonly ValidationError[];
 }
 
 /**
@@ -46,6 +50,9 @@ export interface ValidateResult {
  * the generic walk, so the errors stay the same. The compiled check reads the
  * schema once: change no schema object after you validate with it.
  *
+ * A valid input gets new `data` and one shared frozen empty `errors` array,
+ * which allocates nothing: copy `errors` before you add to it.
+ *
  * @returns An object with the validated `data` and any `errors` found
  */
 export function validateSchema<S extends SchemaDefinition>(
@@ -56,13 +63,13 @@ export function validateSchema<S extends SchemaDefinition>(
   const accepted = cachedAcceptedInput(schema, options?.coerce === true);
   if (accepted !== undefined) {
     const data = accepted(value);
-    if (data !== undefined) return { data, errors: [] };
+    if (data !== undefined) return { data, errors: NO_ERRORS };
   }
   const errors: ValidationError[] = [];
   const label = options?.label ?? 'field';
   const input = asInputObject(value);
   const data = validateObjectFields(schema, input, label, options ?? NO_OPTIONS, errors);
-  return { data, errors };
+  return { data, errors: errors.length === 0 ? NO_ERRORS : errors };
 }
 
 /**
@@ -71,6 +78,14 @@ export function validateSchema<S extends SchemaDefinition>(
  * would keep.
  */
 const NO_OPTIONS: Readonly<ValidateOptions> = {};
+
+/**
+ * The errors of every valid input: one empty array, so a valid input allocates
+ * none. {@link cachedAcceptedInput} freezes it at the first validation of each
+ * schema, before any call returns it: a literal, not an `Object.freeze` call,
+ * which a bundle that never validates would keep.
+ */
+const NO_ERRORS: readonly ValidationError[] = [];
 
 /**
  * The check of one schema, compiled once: for an input {@link validateSchema}
@@ -383,6 +398,7 @@ function cachedAcceptedInput(schema: SchemaDefinition, coerceStrings: boolean): 
   if (typeof state === 'function') return state;
   if (state === 'walk') return undefined;
   if (state === undefined) {
+    Object.freeze(NO_ERRORS);
     known.set(schema, 'seen-once');
     return undefined;
   }

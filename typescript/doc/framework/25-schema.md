@@ -151,8 +151,9 @@ import { validateSchema } from '@putnami/runtime';
 
 const result = validateSchema(TaskSchema, requestBody);
 
+// result.errors: readonly { field: string, message: string }[]. A valid input
+// gets one shared frozen empty array: copy it before you add to it.
 if (result.errors.length > 0) {
-  // result.errors: Array<{ field: string, message: string }>
   return new Response(JSON.stringify({ errors: result.errors }), { status: 400 });
 }
 

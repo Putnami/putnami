@@ -64,6 +64,8 @@ const DatabaseSchema = {
 const { data, errors } = validateSchema(DatabaseSchema, input);
 ```
 
+`errors` is `readonly ValidationError[]`. A valid input gets new `data` and one shared, frozen, empty `errors` array: copy it before you add an error of your own, `const all = [...errors]`.
+
 | Helper | Description |
 |--------|-------------|
 | `Optional(type)` | Field may be absent |

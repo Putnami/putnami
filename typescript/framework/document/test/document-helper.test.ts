@@ -161,6 +161,26 @@ describe('DocumentHelper', () => {
     expect(helper.validateFullDocument({ id: 'p-1', name: 'Ada', email: 'ada@example.com' })).toEqual([]);
   });
 
+  it('reports an unknown key of a document whose known fields are all valid', () => {
+    const helper = documentHelper(
+      Collection('profiles', {
+        id: DocumentId(String),
+        name: Field(String),
+        email: Field(String),
+      }),
+    );
+    const document = { id: 'p-1', name: 'Ada', email: 'ada@example.com', extra: 1 };
+
+    // The known fields are valid, so validateSchema gives its shared frozen empty
+    // errors: the unknown key's error goes to a copy, on every call.
+    for (let call = 0; call < 3; call++) {
+      expect(helper.validateFullDocument(document)).toEqual([
+        { field: 'profiles.extra', message: 'profiles.extra is not a known field' },
+      ]);
+      expect(helper.validateFullDocument({ id: 'p-1', name: 'Ada', email: 'ada@example.com' })).toEqual([]);
+    }
+  });
+
   it('allows a partial update of a subset of known fields', () => {
     const helper = documentHelper(
       Collection('profiles', {
