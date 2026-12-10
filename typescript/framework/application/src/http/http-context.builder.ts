@@ -1069,8 +1069,11 @@ class HttpContext implements AbortHookProtocol, SweptClient, RequestDeadline {
    */
   static finish(
     ctx: HttpContext,
-    finish: (context: HttpRequestContextInternal, res: HttpResponse | undefined) => Response | Promise<Response>,
-    res: HttpResponse | undefined,
+    finish: (
+      context: HttpRequestContextInternal,
+      res: HttpResponse | Response | undefined,
+    ) => Response | Promise<Response>,
+    res: HttpResponse | Response | undefined,
   ): void {
     try {
       HttpContext.respond(ctx, finish(ctx as unknown as HttpRequestContextInternal, res));
@@ -1178,8 +1181,11 @@ export function settleServed<T>(
 /** Answers a served request with what `finish` makes of `res`, unless its deadline answered first. */
 export function finishServed(
   ctx: ServedContext,
-  finish: (context: HttpRequestContextInternal, res: HttpResponse | undefined) => Response | Promise<Response>,
-  res: HttpResponse | undefined,
+  finish: (
+    context: HttpRequestContextInternal,
+    res: HttpResponse | Response | undefined,
+  ) => Response | Promise<Response>,
+  res: HttpResponse | Response | undefined,
 ): void {
   HttpContext.finish(ctx as unknown as HttpContext, finish, res);
 }

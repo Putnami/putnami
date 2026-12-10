@@ -384,6 +384,8 @@ httpPlugin.get('/count', () => 42);
 
 A raw route that returns `undefined` has not answered: the next route that matches the request runs, and the request answers 404 when none does. An [`endpoint()`](./endpoint-builder.md) served by `api()` is the operation its path names, so its `undefined` answers 204 No Content instead.
 
+A JSON answer on a route Bun matches, when nothing acts on the answer after its handler (no middleware that changes the response, no cookie set, and JSON negotiated without parsing `Accept`), is built with `Response.json` and an init shared by every response of its status: the request allocates no `HttpResponse`. The answer is the same as before: status 200 and `Content-Type: application/json`. A handler that returns an `HttpResponse` keeps it.
+
 ### Content negotiation
 
 An object answer takes the format the request's `Accept` header asks for: JSON for `application/json`, `*/*` or no header, YAML for `application/yaml`, `text/yaml` or `text/plain`, and HTML or XML on request. A route answers only the media types it declares.
