@@ -228,6 +228,9 @@ describe('request CPU bench', () => {
     expect(parseOptions([]).allocSeconds).toBe(5);
     expect(parseOptions(['--configs', 'default,off,off']).configs).toEqual(['default', 'off']);
     expect(() => parseOptions(['--configs', 'fast'])).toThrow(/--configs/);
+    expect(parseOptions([]).routes).toBe('compiled');
+    expect(parseOptions(['--routes', 'generated']).routes).toBe('generated');
+    expect(() => parseOptions(['--routes', 'cached'])).toThrow(/--routes/);
   });
 
   it('commits a machine-readable baseline for every scenario of bare and matched', () => {

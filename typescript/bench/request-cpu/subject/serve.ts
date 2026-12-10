@@ -24,6 +24,8 @@ import {
   api,
   application,
   bootstrapServe,
+  emitRoutes,
+  type GeneratedRoutes,
   http,
   logger,
   platform,
@@ -67,8 +69,18 @@ const migrations: Plugin & MigrationContributor = {
   ],
 };
 
-await bootstrapServe(() => {
-  const app = application().use(http(config.http));
+/**
+ * With `REQUEST_CPU_ROUTES`, the server serves the routes generated for its
+ * shape at that path (`http({ routes })`); with `REQUEST_CPU_EMIT_ROUTES`, it
+ * starts, writes the routes of its shape there, as a build would, and exits.
+ */
+const routesPath = process.env['REQUEST_CPU_ROUTES'];
+const routes = routesPath ? ((await import(routesPath)) as GeneratedRoutes) : undefined;
+const emitPath = process.env['REQUEST_CPU_EMIT_ROUTES'];
+
+const server = http({ ...config.http, ...(routes ? { routes } : {}) });
+const build = () => {
+  const app = application().use(server);
   if (config.logger) app.use(logger());
   return app
     .use(sql({ autoApply: true, requestAbort: config.requestAbort }))
@@ -80,4 +92,15 @@ await bootstrapServe(() => {
         .register('users', createUser, 'POST')
         .register('users/[id]', getUser, 'GET'),
     );
-});
+};
+
+if (emitPath) {
+  const app = build();
+  await app.start();
+  const shape = server.routeShape();
+  if (!shape) throw new Error('the server compiled no route shape');
+  await Bun.write(emitPath, emitRoutes(shape));
+  await app.stop();
+  process.exit(0);
+}
+await bootstrapServe(build);

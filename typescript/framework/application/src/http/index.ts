@@ -31,6 +31,21 @@ export * from './security-headers.plugin';
 export { requireClient } from './require-client.middleware';
 export * from './http-response';
 export * from './route.controller';
+export {
+  emitRoutes,
+  type GeneratedFormShape,
+  type GeneratedRoute,
+  type GeneratedRouteShape,
+  type GeneratedRouteTable,
+  type GeneratedRoutes,
+  type RouteAnswer,
+  type RouteContext,
+  type RouteRequest,
+  type RouteRuntime,
+  type RouteServer,
+  routeShapeFingerprint,
+  type ServerRouteShape,
+} from './route-generation';
 export * from './route.type';
 export type { ServerOptions } from './server.config';
 export * from './source-description';

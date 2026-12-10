@@ -3,6 +3,7 @@ import type { CsrfOptions } from './csrf.middleware';
 import type { ErrorHandler } from './http-dispatcher';
 import type { HttpMethodsOptions } from './http-methods.middleware';
 import type { OriginGuardOptions } from './origin-guard.middleware';
+import type { GeneratedRoutes } from './route-generation';
 import type { SecurityHeadersOptions } from './security-headers.middleware';
 
 export interface ServerOptions {
@@ -129,6 +130,16 @@ export interface ServerOptions {
    * endpoint's `.inject()` still work.
    */
   asyncContext?: boolean;
+  /**
+   * The generated routes this server serves: the `routes.gen.ts` module that
+   * `emitRoutes` wrote for its shape, one plain function per compiled route.
+   * Off by default: each route is served by the compiled path. A module
+   * generated for another shape (other options, middlewares or routes) is not
+   * served: the compiled routes answer, and the log says why.
+   *
+   * @experimental Opt-in until the differential test covers every route shape.
+   */
+  routes?: GeneratedRoutes;
   /**
    * Enable response compression (gzip/deflate) for compressible content types.
    *

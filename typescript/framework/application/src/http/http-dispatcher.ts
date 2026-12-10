@@ -152,8 +152,13 @@ export class HttpDispatcher {
     return this.routeValue(parts, result, httpContext, continuation);
   }
 
-  /** The answer of a compiled route's handler that gave `value`, as `runHandler` wraps and flushes it. */
-  private routeValue<A>(
+  /**
+   * The answer of a compiled route's handler that gave `value`, as `runHandler` wraps and flushes it.
+   * A generated route calls it with its endpoint's parts.
+   *
+   * @internal
+   */
+  routeValue<A>(
     parts: EndpointAnswer | undefined,
     value: unknown,
     httpContext: HttpRequestContextInternal,
@@ -181,8 +186,12 @@ export class HttpDispatcher {
     return continuation.answered(httpContext, flushed);
   }
 
-  /** The answer of a compiled route's handler that failed with `e`, as `runHandler` answers it. */
-  private routeError<A>(
+  /**
+   * The answer of a compiled route's handler that failed with `e`, as `runHandler` answers it.
+   *
+   * @internal
+   */
+  routeError<A>(
     e: unknown,
     httpContext: HttpRequestContextInternal,
     continuation: RouteContinuation<A>,

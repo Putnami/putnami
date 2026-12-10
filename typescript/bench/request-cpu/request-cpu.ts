@@ -43,6 +43,7 @@
  *   --json                            print the result as one JSON object
  *   --no-pin                          do not pin the CPU pass's server and the load (the allocation pass stays pinned)
  *   --database-url URL                use this database instead of a throwaway cluster
+ *   --routes compiled|generated       serve the compiled routes (default) or the routes generated for each configuration
  */
 
 import { type Subprocess, spawn, spawnSync } from 'bun';
@@ -108,6 +109,8 @@ interface Options {
   json: boolean;
   pin: boolean;
   databaseUrl?: string;
+  /** `generated`: each configuration serves the routes generated for its shape (`http({ routes })`). */
+  routes: 'compiled' | 'generated';
 }
 
 /** What one scenario costs per request, median of the rounds. */
@@ -334,6 +337,7 @@ export function parseOptions(argv: string[]): Options {
     writeBaseline: false,
     json: false,
     pin: true,
+    routes: 'compiled',
   };
   const number = (flag: string, raw: string | undefined) => {
     const value = Number(raw);
@@ -385,6 +389,12 @@ export function parseOptions(argv: string[]): Options {
       case '--no-pin':
         options.pin = false;
         break;
+      case '--routes': {
+        const routes = argv[++i];
+        if (routes !== 'compiled' && routes !== 'generated') throw new Error('--routes takes compiled or generated');
+        options.routes = routes;
+        break;
+      }
       case '--database-url':
         options.databaseUrl = argv[++i];
         if (!options.databaseUrl) throw new Error('--database-url needs a URL');
@@ -520,11 +530,40 @@ interface Served {
   liveHeap(): Promise<LiveHeap>;
 }
 
+/** The environment of the subject in `config`, on `port`. */
+function subjectEnv(config: Config, databaseUrl: string, port: number): Record<string, string | undefined> {
+  return {
+    ...process.env,
+    NODE_ENV: 'production',
+    PORT: String(port),
+    DATABASE_URL: databaseUrl,
+    PUTNAMI_PROJECT_ROOT: import.meta.dir,
+    REQUEST_CPU_CONFIG: config,
+    // A binding set in the caller's environment would point the server at another database.
+    DATABASE_BINDINGS: undefined,
+  };
+}
+
+/**
+ * Writes the routes generated for the shape of the subject in `config` to
+ * `path`, as a build would: the subject starts, emits them and exits.
+ */
+async function emitSubjectRoutes(config: Config, databaseUrl: string, path: string): Promise<void> {
+  const emit = spawnSync([process.execPath, 'run', '--no-install', SUBJECT], {
+    cwd: import.meta.dir,
+    env: { ...subjectEnv(config, databaseUrl, await freePort()), REQUEST_CPU_EMIT_ROUTES: path },
+  });
+  if (emit.exitCode !== 0 || !existsSync(path)) {
+    throw new Error(`${config}: the subject wrote no generated routes:\n${emit.stderr.toString().slice(-4000)}`);
+  }
+}
+
 async function startServer(
   config: Config,
   pass: Pass,
   databaseUrl: string,
   cpuList: string | undefined,
+  routes?: string,
 ): Promise<Served> {
   const port = await freePort();
   const server = spawn(
@@ -541,16 +580,10 @@ async function startServer(
     {
       cwd: import.meta.dir,
       env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        PORT: String(port),
-        DATABASE_URL: databaseUrl,
-        PUTNAMI_PROJECT_ROOT: import.meta.dir,
-        REQUEST_CPU_CONFIG: config,
+        ...subjectEnv(config, databaseUrl, port),
         BUN_JSC_logGC: '1',
         BUN_GC_TIMER_DISABLE: pass === 'alloc' ? '1' : undefined,
-        // A binding set in the caller's environment would point the server at another database.
-        DATABASE_BINDINGS: undefined,
+        REQUEST_CPU_ROUTES: routes,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -601,11 +634,18 @@ async function startServer(
       await Bun.sleep(100);
       throw new Error(`the ${config} server exited before it served:\n${output}`);
     }
+    let served = false;
     try {
-      if ((await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) })).ok) {
-        return { config, pass, server, url, gc: gcLog.totals, liveHeap };
-      }
+      served = (await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) })).ok;
     } catch {}
+    if (served) {
+      // A server that falls back to its compiled routes would measure them under the generated label.
+      if (routes !== undefined && output.includes('generated routes not served')) {
+        server.kill();
+        throw new Error(`the ${config} server did not serve its generated routes:\n${output}`);
+      }
+      return { config, pass, server, url, gc: gcLog.totals, liveHeap };
+    }
     await Bun.sleep(100);
   }
   server.kill();
@@ -785,9 +825,15 @@ async function main() {
   try {
     // Two servers per configuration, started one after the other so their
     // migrations do not race, and all kept up so the rounds interleave them.
+    const routesDir = options.routes === 'generated' ? mkdtempSync(join(tmpdir(), 'request-cpu-routes-')) : undefined;
     for (const config of options.configs) {
-      const cpu = await startServer(config, 'cpu', databaseUrl, serverCpus);
-      const alloc = await startServer(config, 'alloc', databaseUrl, allocCpus).catch((error) => {
+      let routes: string | undefined;
+      if (routesDir) {
+        routes = join(routesDir, `${config}.routes.gen.ts`);
+        await emitSubjectRoutes(config, databaseUrl, routes);
+      }
+      const cpu = await startServer(config, 'cpu', databaseUrl, serverCpus, routes);
+      const alloc = await startServer(config, 'alloc', databaseUrl, allocCpus, routes).catch((error) => {
         cpu.server.kill();
         throw error;
       });
@@ -950,6 +996,7 @@ async function main() {
       }
       lines.push(
         `host: ${recorded.cpus} CPUs (${recorded.cpuModel}), Bun ${recorded.bun}, commit ${recorded.commit}, ` +
+          `${options.routes} routes, ` +
           `max load1 ${recorded.load1}, ${pin ? 'pinned' : 'not pinned'}, allocation pass ${allocMode}`,
       );
       if (baseline) {

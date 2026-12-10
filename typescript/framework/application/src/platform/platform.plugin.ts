@@ -181,6 +181,7 @@ export class PlatformPlugin implements Plugin {
 
     // A probe path is answered before the inner chain; any other request goes on untouched.
     const probes = middlewareFromForm({
+      option: 'platform()',
       passes: (ctx) => ctx.method !== 'GET',
       answer: (ctx) => {
         // ctx.path() returns the request path; compare against the

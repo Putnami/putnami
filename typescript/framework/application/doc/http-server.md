@@ -391,6 +391,42 @@ neither the sweep entry nor the deadline state only when no deadline bounds it
 and nothing follows it. A listener added on such a request listens to the
 client's signal itself.
 
+### Generated routes (experimental)
+
+Each endpoint Bun matches can be served by one plain TypeScript function,
+generated for the shape of the server: its options, the forms of the
+middlewares acting on each route, and the routes. `emitRoutes` writes the
+module of that shape, and `http({ routes })` serves it. Off by default: until
+a differential test covers every route shape, each route is served by the
+compiled path.
+
+```typescript
+import { application, emitRoutes, http } from '@putnami/application';
+import * as routes from './routes.gen';
+
+// Once the server has started, its shape gives the module to write:
+const shape = server.routeShape();
+if (shape) await Bun.write('src/routes.gen.ts', emitRoutes(shape));
+
+// Then the server serves it:
+application().use(http({ requestTimeoutMs: 0, routes }));
+```
+
+The module holds one function per route, and only the lines of the features
+switched on, each naming the option that emitted it:
+
+```typescript
+const ctx = rt.context(req, server, R1, params); // the one object of the request
+return rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
+```
+
+The module carries the fingerprint of the shape it was generated for. A
+server of another shape (another option, middleware or route) serves its
+compiled routes and logs `generated routes not served` with the reason:
+correctness never depends on generation. A route with middleware forms or a
+request deadline runs them as its compiled route does, from its generated
+function.
+
 ## Response Handling
 
 ### Automatic Response Wrapping

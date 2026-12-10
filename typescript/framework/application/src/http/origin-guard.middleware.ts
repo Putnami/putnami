@@ -30,6 +30,7 @@ export function OriginGuardMiddleware(options: OriginGuardOptions = {}): HttpMid
   // A request the guard lets through goes on untouched; a refused one is
   // answered 403 before the inner chain, or only reported in `report` mode.
   const middleware = middlewareFromForm({
+    option: 'http({ originGuard })',
     passes: (ctx) =>
       // Per-route opt-out: skip only when every matched candidate is minimal.
       isMinimalRoute(ctx) || SAFE_METHODS.has(ctx.method) || isOriginAllowed(ctx, trustedHosts, allowSameSite),
