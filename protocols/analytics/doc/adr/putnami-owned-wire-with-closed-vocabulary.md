@@ -29,7 +29,7 @@ pipeline whose retention, sampling and egress fit audience data.
 
 ## Reopened: the forwarded record
 
-The second condition came true. On Putnami Cloud, a workload without a
+The second condition is met. On Putnami Cloud, a workload without a
 database forwards each accepted event to the platform as an OTLP log record,
 through the exporter it already has: the per-workspace collector stamps the
 workspace, verifies the workload, bounds the load and keeps a daily quota, and
@@ -51,3 +51,7 @@ sender is a workload, not a party it trusts.
 The workload and the collector deploy apart, so the collector takes a change
 of the record first: a new attribute or member reaches workloads only once a
 collector release accepts it.
+
+The record would reopen in turn for a view that needs the action's
+properties or the user id: neither crosses today, and a view that needs one
+names its declared type and bound first.

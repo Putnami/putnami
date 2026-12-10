@@ -5,6 +5,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import {
   RECORD_ATTRIBUTES,
   RECORD_EVENT_NAME,
+  RECORD_GRAMMAR,
   RECORD_SCOPE_NAME,
   RECORD_SCOPE_VERSION,
   type RecordTrace,
@@ -89,12 +90,13 @@ describe('forwarded record: the attributes', () => {
 });
 
 describe('forwarded record: the mapping corpus', () => {
-  specTest('reads the six mapping fixtures', MAPPING, () => {
+  specTest('reads the seven mapping fixtures', MAPPING, () => {
     expect(MAPPINGS.map(({ name }) => name)).toEqual([
       'action.json',
       'campaign-with-email.json',
       'catch-all-page-view.json',
       'client-page-view.json',
+      'folded-and-left-out.json',
       'form-submit.json',
       'server-page-view.json',
     ]);
@@ -200,6 +202,26 @@ describe('forwarded record: what never crosses', () => {
       expect(
         toAnalyticsRecord(row, { visitor: 'q3F9k2LmZ8xTn4Rb7Wc1Ya' }).attributes['analytics.referrer_host'],
       ).toBeUndefined();
+    }
+  });
+});
+
+describe('forwarded record: the shared edge corpus', () => {
+  const GRAMMAR = {
+    feature: FEATURE,
+    requirement: 'the-typescript-mapping-follows-the-corpus',
+    check: 'the-typescript-mapping-gives-each-expected-record',
+  };
+  const corpus = readJson<{ cases: { attribute: string; value: unknown; valid: boolean; case: string }[] }>(
+    'grammar.json',
+  );
+
+  specTest('guards each bound and pattern as the Go record does', GRAMMAR, () => {
+    expect(corpus.cases.length).toBeGreaterThanOrEqual(40);
+    for (const entry of corpus.cases) {
+      const admits = RECORD_GRAMMAR[entry.attribute as keyof typeof RECORD_GRAMMAR];
+      expect(admits).toBeDefined();
+      expect({ ...entry, admitted: admits(entry.value) }).toEqual({ ...entry, admitted: entry.valid });
     }
   });
 });

@@ -49,10 +49,10 @@ One expectation resolves an ambiguity in the classification rules: **tablet wins
 On Putnami Cloud, a workload that composes no database forwards each accepted event to the platform as one OTLP log record ([`record.go`](record.go), [`specs/forwarded-record.json`](specs/forwarded-record.json)):
 
 - **Scope `putnami.analytics`**, version `1`, event name `putnami.analytics.event`, no body, the event time as the record's `time_unix_nano`.
-- **29 attributes** under `analytics.`, strings or integers, listed in [`fixtures/record/attributes.json`](fixtures/record/attributes.json), which `RecordAttributes` and the TypeScript sink's copy are tested equal to. `analytics.day` is the UTC day of the record time and keys the daily visitor hash, `analytics.visitor`.
-- **`ValidateRecord`** applies the wire's grammars and bounds and yields codes of the same closed set; **`NormalizeRecord`** keeps only the defined attributes, and the trace and span ids only on a server page view.
+- **29 attributes** under `analytics.`, strings or integers, listed in [`fixtures/record/attributes.json`](fixtures/record/attributes.json), which `RecordAttributes()` and the TypeScript mapping's copy are tested equal to. `analytics.day` is the UTC day of the record time and keys the daily visitor hash, `analytics.visitor`.
+- **`ValidateRecordScope`** checks the scope; **`ValidateRecord`** applies the wire's grammars and bounds and yields codes of the same closed set, listed by `RecordErrorCodes()`; **`NormalizeRecord`** keeps only the defined attributes, integers as `int64`, and the trace and span ids only on a server page view. A collector stores only what `NormalizeRecord` returns.
 - **Versioning.** The workload and the collector deploy apart, so the collector ships first: it imports a release before any sink sends what that release adds. A new attribute, enum member or bound is a change of this module both sides take in that order; `ValidateRecordScope` refuses another scope version with `analytics.invalid_version`, so a collector never applies these rules to a record they do not describe. An attribute the record does not define is stripped, never refused; a value outside a closed vocabulary stays refused, with no lenient fold, so a new member reaches workloads only after a collector release that accepts it, and the collector's analytics floor is raised to that release.
-- **The corpus**: valid records, one invalid record per code a record yields, normalize pairs, and mapping pairs of `analytics_event` columns and the record the TypeScript sink must build for them.
+- **The corpus**: valid records; one invalid record per code a record yields, except `parse_error`, which a JSON corpus cannot hold, and `invalid_version`, which concerns the scope; normalize pairs; mapping pairs of `analytics_event` columns and the record the TypeScript mapping must build for them; and `grammar.json`, the edge cases of each bound and pattern the mapping guards, which both runtimes run.
 
 ## Producers and consumers
 
@@ -61,7 +61,7 @@ On Putnami Cloud, a workload that composes no database forwards each accepted ev
 | Producer | `@putnami/analytics` browser tracker — builds and POSTs the batch. |
 | Consumer | `@putnami/analytics` server ingest — sanitizes against this vocabulary, then folds into the application's own Postgres. |
 | Reference payload | `GoldenBatchJSON` — the one importable batch, proven conforming by `golden_test.go`. |
-| Record producer | `@putnami/analytics` platform sink — builds the forwarded record without a database, on Putnami Cloud. |
+| Record mapping | `@putnami/analytics` — maps an accepted row to its record (`src/server/platform/record.ts`); no sink sends it yet. |
 | Record consumer | The Putnami Cloud collector — validates and normalizes each record before it stores it. |
 
 ## Versioning

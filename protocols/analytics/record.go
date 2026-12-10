@@ -1,6 +1,9 @@
 package analytics
 
-import "regexp"
+import (
+	"regexp"
+	"slices"
+)
 
 // The forwarded record.
 //
@@ -109,9 +112,14 @@ type RecordAttribute struct {
 	Required bool `json:"required"`
 }
 
-// RecordAttributes is the closed list of the record's attributes, in the
-// order of `fixtures/record/attributes.json`, which it equals.
-var RecordAttributes = []RecordAttribute{
+// RecordAttributes returns the closed list of the record's attributes, in the
+// order of `fixtures/record/attributes.json`, which it equals. It is a copy.
+func RecordAttributes() []RecordAttribute {
+	return slices.Clone(recordAttributes)
+}
+
+// recordAttributes is the list RecordAttributes copies and the index reads.
+var recordAttributes = []RecordAttribute{
 	{AttrEventID, RecordKindString, true},
 	{AttrName, RecordKindString, true},
 	{AttrSource, RecordKindString, true},
@@ -143,11 +151,21 @@ var RecordAttributes = []RecordAttribute{
 	{AttrCountry, RecordKindString, false},
 }
 
-// RecordErrorCodes is the subset of ValidErrorCodes a record can yield. The
-// record corpus carries one invalid record per code, but parse_error, which a
-// JSON corpus cannot hold, and invalid_version, which ValidateRecordScope
-// yields for the scope rather than for one record.
-var RecordErrorCodes = map[string]bool{
+// RecordErrorCodes returns, sorted, the subset of ValidErrorCodes a record can
+// yield. The record corpus carries one invalid record per code, but
+// parse_error, which a JSON corpus cannot hold, and invalid_version, which
+// ValidateRecordScope yields for the scope rather than for one record.
+func RecordErrorCodes() []string {
+	codes := make([]string, 0, len(recordErrorCodes))
+	for code := range recordErrorCodes {
+		codes = append(codes, code)
+	}
+	slices.Sort(codes)
+	return codes
+}
+
+// recordErrorCodes is the set RecordErrorCodes lists.
+var recordErrorCodes = map[string]bool{
 	ErrorCodeParseError:       true,
 	ErrorCodeInvalidVersion:   true,
 	ErrorCodeUnknownEvent:     true,
@@ -206,8 +224,8 @@ func IsRecordAttribute(key string) bool {
 
 // recordAttributeIndex maps each defined key to its declaration.
 var recordAttributeIndex = func() map[string]RecordAttribute {
-	index := make(map[string]RecordAttribute, len(RecordAttributes))
-	for _, attribute := range RecordAttributes {
+	index := make(map[string]RecordAttribute, len(recordAttributes))
+	for _, attribute := range recordAttributes {
 		index[attribute.Key] = attribute
 	}
 	return index

@@ -1,51 +1,17 @@
 package analytics
 
 import (
-	"bytes"
 	"encoding/json"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	diag "go.putnami.dev/protocol/diagnostic"
 )
-
-// ParseRecordJSON decodes one record document, the JSON shape of the corpus
-// (`fixtures/record/`), not an OTLP request: a collector builds a Record from
-// the OTLP log record it decoded. It rejects an undefined top-level member. An attribute decodes to
-// a string or an int64; any other JSON value is left as decoded, and
-// ValidateRecord reports it as analytics.attribute_kind. It returns only
-// decode diagnostics.
-func ParseRecordJSON(data []byte) (*Record, []diag.Diagnostic) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	dec.UseNumber()
-
-	var record Record
-	if err := dec.Decode(&record); err != nil {
-		return nil, []diag.Diagnostic{decodeDiagnostic(err)}
-	}
-	for key, value := range record.Attributes {
-		if number, ok := value.(json.Number); ok {
-			if integer, err := number.Int64(); err == nil {
-				record.Attributes[key] = integer
-			}
-		}
-	}
-	return &record, nil
-}
-
-// ParseAndValidateRecord decodes a record document strictly and, when it
-// decodes, validates it.
-func ParseAndValidateRecord(data []byte) (*Record, []diag.Diagnostic) {
-	record, diags := ParseRecordJSON(data)
-	if diag.HasErrors(diags) {
-		return nil, diags
-	}
-	return record, ValidateRecord(*record)
-}
 
 // ValidateRecordScope checks the instrumentation scope a record was emitted
 // under: RecordScopeName at RecordScopeVersion. A record of another version is
@@ -56,7 +22,7 @@ func ValidateRecordScope(name, version string) []diag.Diagnostic {
 		return nil
 	}
 	return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidVersion, "scope",
-		"scope %s@%s is not %s@%s", name, version, RecordScopeName, RecordScopeVersion)}
+		"scope %s@%s is not %s@%s", excerpt(name), excerpt(version), RecordScopeName, RecordScopeVersion)}
 }
 
 // ValidateRecord checks a record against the contract and returns one
@@ -68,14 +34,14 @@ func ValidateRecord(r Record) []diag.Diagnostic {
 	var diags []diag.Diagnostic
 	if r.EventName != RecordEventName {
 		diags = append(diags, diag.Errorf(ErrorCodeUnknownEvent, "eventName",
-			"eventName %q is not %s", r.EventName, RecordEventName))
+			"eventName %s is not %s", excerpt(r.EventName), RecordEventName))
 	}
 	if r.TimeUnixNano == 0 {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidTimestamp, "timeUnixNano", "timeUnixNano is required"))
 	}
 
 	values := recordValues{strings: map[string]string{}, ints: map[string]int64{}}
-	for _, attribute := range RecordAttributes {
+	for _, attribute := range recordAttributes {
 		diags = append(diags, values.take(r.Attributes, attribute)...)
 	}
 
@@ -105,9 +71,14 @@ func RecordKeepsTrace(r Record) bool {
 func NormalizeRecord(r Record) Record {
 	normalized := Record{TimeUnixNano: r.TimeUnixNano, EventName: r.EventName, Attributes: map[string]any{}}
 	for key, value := range r.Attributes {
-		if IsRecordAttribute(key) {
-			normalized.Attributes[key] = value
+		attribute, defined := recordAttributeIndex[key]
+		if !defined {
+			continue
 		}
+		if integer, ok := asInt64(value); ok && attribute.Kind == RecordKindInt {
+			value = integer
+		}
+		normalized.Attributes[key] = value
 	}
 	if RecordKeepsTrace(r) {
 		normalized.TraceID = r.TraceID
@@ -136,6 +107,10 @@ func (v recordValues) take(attributes map[string]any, attribute RecordAttribute)
 	switch attribute.Kind {
 	case RecordKindString:
 		if text, ok := value.(string); ok {
+			if !utf8.ValidString(text) {
+				return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidValue, attribute.Key,
+					"%s is not valid UTF-8", attribute.Key)}
+			}
 			v.strings[attribute.Key] = text
 			return nil
 		}
@@ -197,17 +172,17 @@ func (c recordCheck) known() bool {
 func (c recordCheck) identity() []diag.Diagnostic {
 	var diags []diag.Diagnostic
 	if id, ok := c.str(AttrEventID); ok && !UUIDv7Re.MatchString(id) {
-		diags = append(diags, diag.Errorf(ErrorCodeInvalidEventID, AttrEventID, "%q is not a lowercase UUID v7", id))
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidEventID, AttrEventID, "%s is not a lowercase UUID v7", excerpt(id)))
 	}
 	source, hasSource := c.str(AttrSource)
 	if hasSource && !IsSource(source) {
-		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrSource, "%q is not one of %s",
-			source, strings.Join(Sources, ", ")))
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrSource, "%s is not one of %s",
+			excerpt(source), strings.Join(Sources, ", ")))
 	}
 	if name, ok := c.str(AttrName); ok {
 		switch {
 		case name != EventPageView && name != EventAction && name != EventFormSubmit:
-			diags = append(diags, diag.Errorf(ErrorCodeUnknownEvent, AttrName, "%q is not an analytics event", name))
+			diags = append(diags, diag.Errorf(ErrorCodeUnknownEvent, AttrName, "%s is not an analytics event", excerpt(name)))
 		case name == EventFormSubmit && source == "client":
 			diags = append(diags, diag.Errorf(ErrorCodeUnknownEvent, AttrName,
 				"%s is recorded by the server, never by the browser", EventFormSubmit))
@@ -215,7 +190,7 @@ func (c recordCheck) identity() []diag.Diagnostic {
 	}
 	if day, ok := c.str(AttrDay); ok && (!dayRe.MatchString(day) || (c.time != 0 && day != utcDayOf(c.time))) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidTimestamp, AttrDay,
-			"%q is not the UTC day of the record time", day))
+			"%s is not the UTC day of the record time", excerpt(day)))
 	}
 	if version, ok := c.str(AttrAppVersion); ok && !isBoundedText(version, MaxAppVersionLen) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrAppVersion,
@@ -230,7 +205,7 @@ func (c recordCheck) identity() []diag.Diagnostic {
 		diags = append(diags, diag.Errorf(ErrorCodeMissingAttribute, AttrSessionID, "a client event carries its session"))
 	}
 	if hasSession && !UUIDv7Re.MatchString(session) {
-		diags = append(diags, diag.Errorf(ErrorCodeInvalidEventID, AttrSessionID, "%q is not a lowercase UUID v7", session))
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidEventID, AttrSessionID, "%s is not a lowercase UUID v7", excerpt(session)))
 	}
 	if seq, ok := c.integer(AttrSeq); ok && (seq < 0 || seq > MaxSeq) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrSeq, "seq is %d, the record accepts 0..%d", seq, MaxSeq))
@@ -246,7 +221,7 @@ func (c recordCheck) page() []diag.Diagnostic {
 	known := c.known()
 	if route, ok := c.str(AttrRoute); ok && (!isRecordRoute(route) || (pageView && route == RouteNone)) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidRoute, AttrRoute,
-			"%q is neither a route pattern of at most %d bytes nor a route sentinel", route, MaxRouteLen))
+			"%s is neither a route pattern of at most %d bytes nor a route sentinel", excerpt(route), MaxRouteLen))
 	}
 	path, hasPath := c.str(AttrPath)
 	switch {
@@ -260,11 +235,11 @@ func (c recordCheck) page() []diag.Diagnostic {
 	}
 	referrerType, hasType := c.str(AttrReferrerType)
 	if hasType && !IsReferrerType(referrerType) {
-		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrReferrerType, "%q is not one of %s",
-			referrerType, strings.Join(ReferrerTypes, ", ")))
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrReferrerType, "%s is not one of %s",
+			excerpt(referrerType), strings.Join(ReferrerTypes, ", ")))
 	}
 	if host, ok := c.str(AttrReferrerHost); ok &&
-		(len(host) > MaxReferrerHostLen || !referrerHostRe.MatchString(host) || referrerType == "direct") {
+		(!isReferrerHost(host) || referrerType == "direct") {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidReferrer, AttrReferrerHost,
 			"referrer_host is not a lowercase host of at most %d bytes after a referrer", MaxReferrerHostLen))
 	}
@@ -318,7 +293,7 @@ func (c recordCheck) action() []diag.Diagnostic {
 	case (name == EventAction || name == EventFormSubmit) && !hasAction:
 		diags = append(diags, diag.Errorf(ErrorCodeMissingAttribute, AttrAction, "%s carries its action", name))
 	case name == EventAction && !ActionNameRe.MatchString(action):
-		diags = append(diags, diag.Errorf(ErrorCodeInvalidAction, AttrAction, "%q is not a declared action name", action))
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidAction, AttrAction, "%s is not a declared action name", excerpt(action)))
 	case name == EventFormSubmit && action != FormSubmitAction:
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidAction, AttrAction,
 			"the action of a form submission is %s", FormSubmitAction))
@@ -332,8 +307,8 @@ func (c recordCheck) action() []diag.Diagnostic {
 		case c.known() && name != EventFormSubmit:
 			diags = append(diags, diag.Errorf(ErrorCodeUnknownAttribute, AttrOutcome, "an outcome is carried by a form submission only"))
 		case name == EventFormSubmit && !IsOutcome(outcome):
-			diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrOutcome, "%q is not one of %s",
-				outcome, strings.Join(Outcomes, ", ")))
+			diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrOutcome, "%s is not one of %s",
+				excerpt(outcome), strings.Join(Outcomes, ", ")))
 		}
 	}
 	return diags
@@ -353,8 +328,8 @@ func (c recordCheck) client() []diag.Diagnostic {
 	}
 	for _, field := range closed {
 		if value, ok := c.str(field.key); ok && !slices.Contains(field.members, value) {
-			diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, field.key, "%q is not one of %s",
-				value, strings.Join(field.members, ", ")))
+			diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, field.key, "%s is not one of %s",
+				excerpt(value), strings.Join(field.members, ", ")))
 		}
 	}
 	if major, ok := c.integer(AttrBrowserMajor); ok && (major < 0 || major > MaxBrowserMajor) {
@@ -363,10 +338,10 @@ func (c recordCheck) client() []diag.Diagnostic {
 	}
 	if language, ok := c.str(AttrLanguage); ok && !LanguageRe.MatchString(language) {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrLanguage,
-			"%q is not a BCP 47 primary tag with an optional subtag", language))
+			"%s is not a BCP 47 primary tag with an optional subtag", excerpt(language)))
 	}
 	if country, ok := c.str(AttrCountry); ok && !countryRe.MatchString(country) {
-		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrCountry, "%q is not a two-letter country", country))
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, AttrCountry, "%s is not a two-letter country", excerpt(country)))
 	}
 	return diags
 }
@@ -410,4 +385,31 @@ func utcDayOf(nanos uint64) string {
 		return ""
 	}
 	return time.Unix(0, int64(nanos)).UTC().Format(time.DateOnly)
+}
+
+// isReferrerHost accepts a lowercase host of at most MaxReferrerHostLen
+// bytes, the bound of a DNS name, with an optional port the bound leaves out.
+func isReferrerHost(value string) bool {
+	if !referrerHostRe.MatchString(value) {
+		return false
+	}
+	host, _, _ := strings.Cut(value, ":")
+	return len(host) <= MaxReferrerHostLen
+}
+
+// maxExcerptBytes bounds the sender's value a diagnostic quotes, so a
+// message never grows with what a sender wrote.
+const maxExcerptBytes = 64
+
+// excerpt quotes a sender's value, cut to maxExcerptBytes on a character
+// boundary and marked with an ellipsis when cut.
+func excerpt(value string) string {
+	if len(value) <= maxExcerptBytes {
+		return strconv.Quote(value)
+	}
+	cut := maxExcerptBytes
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
+		cut--
+	}
+	return strconv.Quote(value[:cut]) + "…"
 }

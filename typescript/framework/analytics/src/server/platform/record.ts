@@ -108,6 +108,34 @@ const ROUTE_SENTINELS: ReadonlySet<string> = new Set([ROUTE_UNMATCHED, ROUTE_UNK
 const hexId = (value: string, length: number): boolean =>
   value.length === length && /^[0-9a-f]+$/.test(value) && /[1-9a-f]/.test(value);
 
+/**
+ * The values the record admits where the sink guards a value it would
+ * otherwise forward as it is: the twin of the Go rules, held to the shared
+ * edge corpus `fixtures/record/grammar.json`, which both runtimes run. A
+ * value one refuses, the sink leaves out or folds, so the collector never
+ * drops a record for it.
+ */
+export const RECORD_GRAMMAR = {
+  'analytics.app_version': (value: unknown): boolean =>
+    typeof value === 'string' &&
+    value !== '' &&
+    utf8Bytes(value) <= MAX_APP_VERSION_LEN &&
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
+    !/[\u0000-\u001f\u007f-\u009f]/.test(value),
+  'analytics.route': (value: unknown): boolean =>
+    typeof value === 'string' &&
+    (ROUTE_SENTINELS.has(value) || (utf8Bytes(value) <= MAX_ROUTE_LEN && RECORD_ROUTE_RE.test(value))),
+  'analytics.referrer_host': (value: unknown): boolean =>
+    typeof value === 'string' &&
+    REFERRER_HOST_RE.test(value) &&
+    utf8Bytes(value.split(':')[0] ?? '') <= MAX_REFERRER_HOST_LEN,
+  'analytics.browser_major': (value: unknown): boolean =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_BROWSER_MAJOR,
+  'analytics.country': (value: unknown): boolean => typeof value === 'string' && COUNTRY_RE.test(value),
+  traceId: (value: unknown): boolean => typeof value === 'string' && hexId(value, 32),
+  spanId: (value: unknown): boolean => typeof value === 'string' && hexId(value, 16),
+} as const;
+
 /** The trace of the request a server page view was recorded in. */
 export interface RecordTrace {
   /** 32 lowercase hex characters. */
@@ -189,19 +217,24 @@ export function toAnalyticsRecord(row: EventRow, input: RecordInput): AnalyticsR
   put('action', actionOf(row));
   put('outcome', row.name === EVENT_FORM_SUBMIT ? row.outcome : null);
   put('browser', row.browser);
-  put('browser_major', isBrowserMajor(row.browserMajor) ? row.browserMajor : null);
+  put('browser_major', RECORD_GRAMMAR['analytics.browser_major'](row.browserMajor) ? row.browserMajor : null);
   put('os', row.os);
   put('device_type', row.deviceType);
   put('language', row.language);
   put('viewport_class', row.viewportClass);
-  put('country', row.country !== null && COUNTRY_RE.test(row.country) ? row.country : null);
+  put('country', RECORD_GRAMMAR['analytics.country'](row.country) ? row.country : null);
 
   const record: AnalyticsRecord = {
     timeUnixNano: `${BigInt(row.ts.getTime()) * 1_000_000n}`,
     eventName: RECORD_EVENT_NAME,
     attributes,
   };
-  if (serverView && input.trace && hexId(input.trace.traceId, 32) && hexId(input.trace.spanId, 16)) {
+  if (
+    serverView &&
+    input.trace &&
+    RECORD_GRAMMAR.traceId(input.trace.traceId) &&
+    RECORD_GRAMMAR.spanId(input.trace.spanId)
+  ) {
     record.traceId = input.trace.traceId;
     record.spanId = input.trace.spanId;
   }
@@ -217,7 +250,7 @@ function referrerHost(row: EventRow): string | null {
     return null;
   }
   const host = referrerHostOf(row.referrer);
-  if (host === NONE_KEY || host.length > MAX_REFERRER_HOST_LEN || !REFERRER_HOST_RE.test(host)) {
+  if (host === NONE_KEY || !RECORD_GRAMMAR['analytics.referrer_host'](host)) {
     return null;
   }
   return host;
@@ -241,20 +274,15 @@ function campaignValue(value: string | null): string | null {
  * collector would refuse with the whole record, is `__unknown__`.
  */
 function routeOf(row: EventRow): string {
-  const route = row.route;
-  if (ROUTE_SENTINELS.has(route)) {
-    return row.name === EVENT_PAGE_VIEW && route === ROUTE_NONE ? ROUTE_UNKNOWN : route;
+  if (row.name === EVENT_PAGE_VIEW && row.route === ROUTE_NONE) {
+    return ROUTE_UNKNOWN;
   }
-  return utf8Bytes(route) <= MAX_ROUTE_LEN && RECORD_ROUTE_RE.test(route) ? route : ROUTE_UNKNOWN;
+  return RECORD_GRAMMAR['analytics.route'](row.route) ? row.route : ROUTE_UNKNOWN;
 }
 
 /** `APP_VERSION` when it is 1..128 bytes of printable text, otherwise none. */
 function appVersionOf(version: string | null): string | null {
-  if (version === null || version === '' || utf8Bytes(version) > MAX_APP_VERSION_LEN) {
-    return null;
-  }
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
-  return /[\u0000-\u001f\u007f-\u009f]/.test(version) ? null : version;
+  return RECORD_GRAMMAR['analytics.app_version'](version) ? version : null;
 }
 
 /** The declared action name, or the form-submission sentinel. */
@@ -263,8 +291,4 @@ function actionOf(row: EventRow): string | null {
     return row.actionName;
   }
   return row.name === EVENT_FORM_SUBMIT ? RECORD_FORM_SUBMIT_ACTION : null;
-}
-
-function isBrowserMajor(value: number | null): value is number {
-  return value !== null && Number.isInteger(value) && value >= 0 && value <= MAX_BROWSER_MAJOR;
 }
