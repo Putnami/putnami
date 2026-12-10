@@ -74,7 +74,11 @@ const CORPUS: { name: string; path: string; init?: RequestInit }[] = [
     path: '/users',
     init: {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'https://elsewhere.example', 'Sec-Fetch-Site': 'cross-site' },
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://elsewhere.example',
+        'Sec-Fetch-Site': 'cross-site',
+      },
       body: JSON.stringify({ email: 'eve@example.com', name: 'Eve', age: 30 }),
     },
   },
@@ -170,7 +174,9 @@ describe('generated routes', () => {
       const compiled = await start('matched');
       // The routes of the bare server, given to the matched one: it serves its compiled routes.
       const served = await start('matched', bareRoutes);
-      const refused = sink.entries.find((entry) => entry.message === 'generated routes not served: the compiled routes answer');
+      const refused = sink.entries.find(
+        (entry) => entry.message === 'generated routes not served: the compiled routes answer',
+      );
       expect(refused?.level).toBe('warn');
       expect(String((refused?.data?.[0] as Record<string, unknown> | undefined)?.['reason'])).toContain(
         bareRoutes.fingerprint,
