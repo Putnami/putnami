@@ -25,8 +25,8 @@
       "text": [
         "analytics.day is the UTC day of the record time, or analytics.invalid_timestamp.",
         "Attributes follow the wire's grammars and bounds; a route may end in /*, a path is on a page view only, a referrer is a lowercase host, a utm value holding @ is analytics.invalid_utm.",
-        "The corpus holds an invalid record per code but the scope's, named after it, and four valid ones.",
-        "An undefined member is analytics.unknown_attribute, a value neither string nor integer analytics.attribute_kind."
+        "The corpus holds an invalid record per code but parse_error and invalid_version, named after it, and four or more valid ones.",
+        "An undefined top-level member is analytics.unknown_attribute; an attribute of another kind analytics.attribute_kind."
       ]
     },
     {
