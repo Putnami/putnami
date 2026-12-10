@@ -5,6 +5,7 @@
  * shared Cache-Control.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { unmaskCsrfToken } from '../fixtures/csrf-mask';
 import { application, HttpPlugin } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { specTest } from '@putnami/runtime/spectest';
@@ -118,9 +119,9 @@ describe('a page a shared cache may store', () => {
       const first = await open('/contact');
       const returning = await open('/contact', first.cookie);
 
-      expect(first.token).toBe(first.cookie as string);
+      expect(unmaskCsrfToken(first.token)).toBe(first.cookie as string);
       expect(first.cacheControl).toBe('private, max-age=60');
-      expect(returning.token).toBe(first.cookie as string);
+      expect(unmaskCsrfToken(returning.token)).toBe(first.cookie as string);
       expect(returning.cacheControl).toBe('private, max-age=60');
     },
   );
@@ -135,7 +136,7 @@ describe('a page a shared cache may store', () => {
   it('is sent private when the token is rendered in a Suspense boundary that resolves after the shell', async () => {
     const answer = await open('/late-contact');
 
-    expect(answer.token).toBe(answer.cookie as string);
+    expect(unmaskCsrfToken(answer.token)).toBe(answer.cookie as string);
     expect(answer.cacheControl).toBe('private, max-age=60');
   });
 
@@ -154,7 +155,7 @@ describe('a page a shared cache may store', () => {
     const returning = await open('/cached-contact', miss.cookie);
 
     for (const answer of [miss, hit, returning]) {
-      expect(answer.token).toBe(answer.cookie as string);
+      expect(unmaskCsrfToken(answer.token)).toBe(answer.cookie as string);
       expect(answer.cacheControl).toBe('private, max-age=60');
     }
     expect(hit.token).not.toBe(miss.token);

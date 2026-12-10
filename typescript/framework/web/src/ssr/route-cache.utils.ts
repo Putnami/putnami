@@ -14,7 +14,7 @@ import { escapeHtml } from '@putnami/utils';
 import { contextSlots, setContextSlot } from '../shared/context-slots';
 import type { EvictPattern } from './action';
 import { generateCspNonce } from './csp';
-import { requestCsrfToken } from './csrf-token';
+import { renderedCsrfToken, requestCsrfToken, setCsrfRenderMarker } from './csrf-token';
 import type { LoaderCacheOptions } from './loader';
 import type { PageCacheOptions } from './page';
 
@@ -175,9 +175,15 @@ function publishedNonce(ctx: HttpRequestContext): string | undefined {
  * wrote it, whatever the page reflects from its request.
  */
 async function renderForCache(renderer: RouteHandler, ctx: HttpRequestContext): Promise<CachedPageData> {
+  // The render reads the marker wherever it reads the token: from the
+  // middleware's slot, which a loader or a handler can read too, and as the
+  // value the page renderer renders.
   const published = contextSlots(ctx)[CSRF_TOKEN_CONTEXT_KEY];
   const marker = requestCsrfToken(ctx) ? `putnami-csrf-${crypto.randomUUID()}` : undefined;
-  if (marker) setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, marker);
+  if (marker) {
+    setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, marker);
+    setCsrfRenderMarker(ctx, marker);
+  }
   try {
     const responseHelper = (await renderer(ctx)) as HttpResponse;
 
@@ -197,7 +203,10 @@ async function renderForCache(renderer: RouteHandler, ctx: HttpRequestContext): 
     // restart is not frozen, and is copied on each hit until its TTL elapses.
     return Object.freeze({ html, status, nonce: publishedNonce(ctx), ...(csrfMarker ? { csrfMarker } : {}) });
   } finally {
-    if (marker) setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, published);
+    if (marker) {
+      setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, published);
+      setCsrfRenderMarker(ctx, undefined);
+    }
   }
 }
 
@@ -212,8 +221,9 @@ async function renderForCache(renderer: RouteHandler, ctx: HttpRequestContext): 
  * base64: it occurs in the HTML only where the render wrote it.
  *
  * Every request, the one that rendered the page included, gets its own CSRF
- * token in place of the marker, escaped as the render escapes it: a token can
- * come from the request's cookie, which its client chooses. Its response is
+ * token in place of the marker, masked anew for this response, and escaped as
+ * the render escapes it: a token can come from the request's cookie, which its
+ * client chooses. Its response is
  * then marked private, so no shared cache stores that token.
  */
 function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string {
@@ -225,7 +235,7 @@ function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string
     html = html.replaceAll(recorded, nonce);
   }
   if (cached.csrfMarker) {
-    const token = requestCsrfToken(ctx) ?? '';
+    const token = renderedCsrfToken(ctx) ?? '';
     html = html.replaceAll(cached.csrfMarker, escapeHtml(token));
     if (token) setContextSlot(ctx, PRIVATE_RESPONSE_CONTEXT_KEY, true);
   }

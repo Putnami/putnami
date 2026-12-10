@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { CSRF_TOKEN_CONTEXT_KEY } from '../../src/http/csrf.middleware';
+import { CSRF_TOKEN_CONTEXT_KEY, type CsrfOptions, maskCsrfToken } from '../../src/http/csrf.middleware';
 import { http } from '../../src/http/http.plugin';
 import { HttpResponse } from '../../src/http/http-response';
 import { application } from '../../src/application';
@@ -16,6 +16,11 @@ const apiExempt = {
   feature: 'typescript/authentication-authorization',
   requirement: 'cross-site-request-forgery',
   check: 'api-routes-are-csrf-exempt-unless-they-opt-in',
+};
+const maskedToken = {
+  feature: 'typescript/authentication-authorization',
+  requirement: 'cross-site-request-forgery',
+  check: 'a-masked-csrf-token-is-accepted-and-a-tampered-one-refused',
 };
 const oversizedForm = {
   feature: 'typescript/authentication-authorization',
@@ -718,5 +723,137 @@ describe('CsrfMiddleware', () => {
     expect(secondBody.token).toBe(firstBody.token);
 
     await app.stop();
+  });
+
+  describe('a token masked per response', () => {
+    /** A server whose page answers its token masked, as a renderer embeds it. */
+    async function serve(csrf: true | CsrfOptions) {
+      const httpPlugin = http({ port: 0, csrf });
+      httpPlugin.get('/form', (ctx) => {
+        const token = (ctx as unknown as Record<string, unknown>)[CSRF_TOKEN_CONTEXT_KEY] as string;
+        return HttpResponse.json({ masked: maskCsrfToken(token) });
+      });
+      httpPlugin.post('/submit', () => HttpResponse.json({ submitted: true }));
+      const app = application().use(httpPlugin);
+      await app.start();
+      const baseUrl = `http://localhost:${httpPlugin.getServer()?.port}`;
+      return { app, baseUrl };
+    }
+
+    /** Opens the page; answers the cookie the client holds and the masked value the page carried. */
+    async function open(baseUrl: string, cookie?: string): Promise<{ cookie: string; masked: string }> {
+      const res = await fetch(`${baseUrl}/form`, cookie ? { headers: { Cookie: `_csrf=${cookie}` } } : {});
+      const set = /_csrf=([^;]+)/.exec(res.headers.get('Set-Cookie') ?? '')?.[1];
+      const { masked } = (await res.json()) as { masked: string };
+      return { cookie: set ?? (cookie as string), masked };
+    }
+
+    function postHeader(baseUrl: string, cookie: string, value: string) {
+      return fetch(`${baseUrl}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: `_csrf=${cookie}`, 'X-CSRF-Token': value },
+        body: '{}',
+      });
+    }
+
+    function postField(baseUrl: string, cookie: string, value: string) {
+      return fetch(`${baseUrl}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `_csrf=${cookie}` },
+        body: new URLSearchParams({ _csrf: value }),
+      });
+    }
+
+    function tamper(masked: string): string {
+      const bytes = Buffer.from(masked, 'base64url');
+      bytes[bytes.length - 1] = (bytes[bytes.length - 1] as number) ^ 1;
+      return bytes.toString('base64url');
+    }
+
+    it('masks the same token differently on each call, 171 characters for the default token', () => {
+      const token = 'ab'.repeat(32);
+      const first = maskCsrfToken(token);
+      const second = maskCsrfToken(token);
+      expect(first).not.toBe(second);
+      expect(first).toHaveLength(171);
+      expect(first).toMatch(/^[A-Za-z0-9_-]+$/);
+    });
+
+    for (const [mode, csrf] of [
+      ['the default cookie', true],
+      ['a signed cookie', { secret: 'super-secret' }],
+      ['the memory store', { storage: 'memory' }],
+    ] as const) {
+      specTest(`accepts each response's mask by header and by field, with ${mode}`, maskedToken, async () => {
+        const { app, baseUrl } = await serve(csrf);
+        try {
+          const first = await open(baseUrl);
+          const second = await open(baseUrl, first.cookie);
+          expect(second.cookie).toBe(first.cookie);
+          expect(second.masked).not.toBe(first.masked);
+
+          expect((await postHeader(baseUrl, first.cookie, first.masked)).status).toBe(200);
+          expect((await postField(baseUrl, first.cookie, second.masked)).status).toBe(200);
+        } finally {
+          await app.stop();
+        }
+      });
+    }
+
+    specTest('accepts a mask with a custom store', maskedToken, async () => {
+      const issued = new Map<string, number>();
+      const store = {
+        get: (token: string) => (issued.has(token) ? { expiresAt: issued.get(token) } : undefined),
+        set: (token: string, entry: { expiresAt?: number }) => {
+          issued.set(token, entry.expiresAt ?? Date.now() + 60_000);
+        },
+      };
+      const { app, baseUrl } = await serve({ store });
+      try {
+        const { cookie, masked } = await open(baseUrl);
+        expect(issued.has(cookie)).toBe(true);
+        expect((await postField(baseUrl, cookie, masked)).status).toBe(200);
+        expect((await postHeader(baseUrl, cookie, tamper(masked))).status).toBe(403);
+      } finally {
+        await app.stop();
+      }
+    });
+
+    specTest('still accepts the raw token a client reads from the cookie', maskedToken, async () => {
+      const { app, baseUrl } = await serve(true);
+      try {
+        const { cookie } = await open(baseUrl);
+        expect((await postHeader(baseUrl, cookie, cookie)).status).toBe(200);
+        expect((await postField(baseUrl, cookie, cookie)).status).toBe(200);
+      } finally {
+        await app.stop();
+      }
+    });
+
+    specTest('refuses a tampered, malformed or foreign mask with 403', maskedToken, async () => {
+      const { app, baseUrl } = await serve(true);
+      try {
+        const { cookie, masked } = await open(baseUrl);
+        const other = await open(baseUrl);
+        for (const value of [tamper(masked), masked.slice(1), `${masked}!`, 'A', other.masked]) {
+          expect((await postHeader(baseUrl, cookie, value)).status).toBe(403);
+          expect((await postField(baseUrl, cookie, value)).status).toBe(403);
+        }
+      } finally {
+        await app.stop();
+      }
+    });
+
+    specTest('masks a token that is not hex, as a client or a custom store sets it', maskedToken, async () => {
+      const { app, baseUrl } = await serve(true);
+      try {
+        const { masked } = await open(baseUrl, 'qa-token');
+        expect(masked).not.toContain('qa-token');
+        expect((await postField(baseUrl, 'qa-token', masked)).status).toBe(200);
+        expect((await postField(baseUrl, 'other-token', masked)).status).toBe(403);
+      } finally {
+        await app.stop();
+      }
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
+import { unmaskCsrfToken } from '../fixtures/csrf-mask';
 import {
   application,
   cache,
@@ -1796,7 +1797,9 @@ describe('ReactApplication', () => {
         const cookieToken = readBrowserCookieToken(setCookies[0] ?? '', '_csrf');
         const renderedToken = readHiddenToken(html, '_csrf');
         expect(cookieToken).toBeTruthy();
-        expect(renderedToken).toBe(cookieToken);
+        // The page renders the cookie's token masked for this response.
+        expect(renderedToken).not.toBe(cookieToken);
+        expect(unmaskCsrfToken(renderedToken)).toBe(cookieToken as string);
 
         const form = new FormData();
         form.set('_csrf', renderedToken as string);
@@ -1840,7 +1843,9 @@ describe('ReactApplication', () => {
         const cookieToken = readBrowserCookieToken(setCookies[0] ?? '', 'http-csrf');
         const renderedToken = readHiddenToken(html, 'http_csrf');
         expect(cookieToken).toBeTruthy();
-        expect(renderedToken).toBe(cookieToken);
+        // The page renders the cookie's token masked for this response.
+        expect(renderedToken).not.toBe(cookieToken);
+        expect(unmaskCsrfToken(renderedToken)).toBe(cookieToken as string);
 
         const form = new FormData();
         form.set('http_csrf', renderedToken as string);

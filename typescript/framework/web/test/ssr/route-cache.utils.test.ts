@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
+import { unmaskCsrfToken } from '../fixtures/csrf-mask';
 import {
   cache,
   clearCache,
@@ -19,6 +20,7 @@ import {
   serializeParams,
   wrapPageWithCache,
 } from '../../src/ssr/route-cache.utils';
+import { renderedCsrfToken } from '../../src/ssr/csrf-token';
 
 function createMockContext(overrides: Record<string, unknown> = {}) {
   return {
@@ -569,11 +571,12 @@ describe('route-cache.utils', () => {
       const tokenOf = (ctx: unknown) => (ctx as Record<string, unknown>)[CSRF_TOKEN_CONTEXT_KEY];
       const withToken = (token: string) => createMockContext({ [CSRF_TOKEN_CONTEXT_KEY]: token });
       const fieldsOf = (html: string) => [...html.matchAll(/name="_csrf" value="([^"]*)"/g)].map((m) => m[1]);
+      const tokensOf = (html: string) => fieldsOf(html).map(unmaskCsrfToken);
 
       // A renderer that writes the request's CSRF token twice, as `<CsrfInput />` does, and records each HTML.
       function tokenRenderer(rendered: string[] = []) {
         return mock(async (ctx: unknown) => {
-          const token = tokenOf(ctx);
+          const token = renderedCsrfToken(ctx as never);
           const field = typeof token === 'string' ? `<input type="hidden" name="_csrf" value="${token}"/>` : '';
           const html = `<form>${field}${field}</form>`;
           rendered.push(html);
@@ -587,10 +590,30 @@ describe('route-cache.utils', () => {
 
         for (const token of ['token-a', 'token-b', 'token-c']) {
           const html = await ((await wrapped(withToken(token))) as HttpResponse).get().text();
-          expect(fieldsOf(html)).toEqual([token, token]);
+          expect(tokensOf(html)).toEqual([token, token]);
         }
         expect(renderer).toHaveBeenCalledTimes(1);
       });
+
+      specTest(
+        'masks the token anew on each hit of the same visitor',
+        {
+          feature: 'typescript/web-application-delivery',
+          requirement: 'csrf-and-csp',
+          check: 'each-response-renders-a-fresh-csrf-mask',
+        },
+        async () => {
+          const wrapped = wrapPageWithCache(tokenRenderer(), '/form', { ttl: 60_000 });
+
+          const first = await ((await wrapped(withToken('token-a'))) as HttpResponse).get().text();
+          const second = await ((await wrapped(withToken('token-a'))) as HttpResponse).get().text();
+
+          expect(fieldsOf(first)[0]).not.toBe(fieldsOf(second)[0]);
+          expect(first).not.toContain('token-a');
+          expect(tokensOf(first)).toEqual(['token-a', 'token-a']);
+          expect(tokensOf(second)).toEqual(['token-a', 'token-a']);
+        },
+      );
 
       it('never stores the token of the request that rendered the page', async () => {
         const rendered: string[] = [];
@@ -607,13 +630,34 @@ describe('route-cache.utils', () => {
         expect(tokenOf(ctx)).toBe('token-a');
       });
 
+      it("never stores the token a loader reads from the middleware's slot", async () => {
+        // A renderer that writes the raw slot, as a loader or a handler can.
+        const rawRenderer = mock(async (ctx: unknown) => {
+          const token = tokenOf(ctx);
+          return new HttpResponse(`<p data-token="${typeof token === 'string' ? token : ''}"></p>`);
+        });
+        const wrapped = wrapPageWithCache(rawRenderer, '/raw', { ttl: 60_000 });
+
+        const first = await ((await wrapped(withToken('token-a'))) as HttpResponse).get().text();
+        const second = await ((await wrapped(withToken('token-b'))) as HttpResponse).get().text();
+        const stored = await cache('page')
+          .for('/raw:::anon')
+          .fetch(async () => ({ html: '' }));
+
+        expect(rawRenderer).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(stored)).not.toContain('token-a');
+        expect(second).not.toContain('token-a');
+        expect(unmaskCsrfToken(/data-token="([^"]*)"/.exec(first)?.[1])).toBe('token-a');
+        expect(unmaskCsrfToken(/data-token="([^"]*)"/.exec(second)?.[1])).toBe('token-b');
+      });
+
       it('gives a request that waited on another render its own token', async () => {
         const wrapped = wrapPageWithCache(tokenRenderer(), '/form', { ttl: 60_000 });
 
         const [a, b] = await Promise.all([wrapped(withToken('token-a')), wrapped(withToken('token-b'))]);
 
-        expect(fieldsOf(await (a as HttpResponse).get().text())).toEqual(['token-a', 'token-a']);
-        expect(fieldsOf(await (b as HttpResponse).get().text())).toEqual(['token-b', 'token-b']);
+        expect(tokensOf(await (a as HttpResponse).get().text())).toEqual(['token-a', 'token-a']);
+        expect(tokensOf(await (b as HttpResponse).get().text())).toEqual(['token-b', 'token-b']);
       });
 
       it("escapes the token of the request's cookie", async () => {

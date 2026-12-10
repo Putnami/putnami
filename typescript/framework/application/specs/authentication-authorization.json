@@ -41,7 +41,7 @@
     },
     {
       "id": "cross-site-request-forgery",
-      "text": "An unsafe request marked cross-site, or from a foreign Origin, answers 403 unless trusted, in report mode or disabled; with csrf on, an http() route also needs its double-submit token."
+      "text": "An unsafe request marked cross-site, or from a foreign Origin, answers 403 unless trusted, in report mode or disabled; with csrf on, an http() route also needs its double-submit token, raw or masked with a one-time pad as a page renders it, and a tampered mask answers 403."
     },
     {
       "id": "signing-key-lifecycle",

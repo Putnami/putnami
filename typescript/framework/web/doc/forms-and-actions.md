@@ -151,6 +151,15 @@ export default function ContactPage() {
 }
 ```
 
+The value `<CsrfInput />` renders is the token masked anew for each response:
+`base64url(pad || token XOR pad)` with a random pad, 171 characters for the
+default token, from the page cache too. Two responses never carry the same
+value, so a compressed page reveals nothing of the token (BREACH). The CSRF
+middleware accepts the masked value and the raw cookie token alike; once the
+page hydrates, the input holds the raw token the browser reads from the cookie.
+`useCsrfToken()` returns the masked value during SSR and the raw one in the
+browser.
+
 > **Statically rendered pages:** on a prerendered page (`static:` — SSG/ISR) the
 > per-request token is not known at build time, so `<CsrfInput />` renders
 > nothing and a **no-JavaScript** form submit is rejected with `403`. For a

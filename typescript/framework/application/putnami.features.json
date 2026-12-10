@@ -910,6 +910,7 @@
               "a-trusted-or-non-browser-request-passes",
               "report-mode-and-a-disabled-guard-let-requests-through",
               "an-unsafe-request-needs-a-matching-csrf-token",
+              "a-masked-csrf-token-is-accepted-and-a-tampered-one-refused",
               "api-routes-are-csrf-exempt-unless-they-opt-in",
               "an-oversized-form-body-is-refused-first"
             ]

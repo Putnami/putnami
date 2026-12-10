@@ -34,7 +34,7 @@ import { CsrfTokenRenderedContext } from '../shared/csrf-render-context';
 import { I18nProvider, type I18nState } from '../shared/i18n/messages';
 import { localeRoutes } from '../shared/i18n/route-aliases';
 import { generateCspNonce } from './csp';
-import { requestCsrfToken } from './csrf-token';
+import { renderedCsrfToken } from './csrf-token';
 import {
   applyLocaleHead,
   createI18nState,
@@ -181,10 +181,10 @@ export const pageRenderer = (
     const documentMeta = ensureDocumentMeta(reqContext);
     if (i18nState) seedDocumentLocale(documentMeta, i18nState);
 
-    // The CSRF token for SSR components (<CsrfInput />). A component that
-    // renders it marks the response private: CacheMiddleware then sends it
-    // with a Cache-Control no shared cache stores.
-    const csrfToken = requestCsrfToken(reqContext);
+    // The CSRF token for SSR components (<CsrfInput />), masked for this
+    // response. A component that renders it marks the response private:
+    // CacheMiddleware then sends it with a Cache-Control no shared cache stores.
+    const csrfToken = renderedCsrfToken(reqContext);
     const csrfTokenRendered = () => setContextSlot(reqContext, PRIVATE_RESPONSE_CONTEXT_KEY, true);
 
     // Wrap the router with context providers to ensure all components

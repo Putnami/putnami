@@ -4,6 +4,7 @@
  * visitor whose request filled the cache, and the form it posts is accepted.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { unmaskCsrfToken } from '../fixtures/csrf-mask';
 import { application, HttpPlugin } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { specTest } from '@putnami/runtime/spectest';
@@ -115,8 +116,8 @@ describe('a page served from the page cache', () => {
       expect(first.cookie).toBeDefined();
       expect(second.cookie).toBeDefined();
       expect(second.cookie).not.toBe(first.cookie);
-      expect(firstToken).toBe(first.cookie as string);
-      expect(secondToken).toBe(second.cookie as string);
+      expect(unmaskCsrfToken(firstToken)).toBe(first.cookie as string);
+      expect(unmaskCsrfToken(secondToken)).toBe(second.cookie as string);
       expect(secondToken).not.toBe(firstToken);
     },
   );
@@ -143,6 +144,28 @@ describe('a page served from the page cache', () => {
     const token = await visitor.open();
 
     expect(visitor.cookie).toBe(cookie as string);
-    expect(token).toBe(cookie as string);
+    expect(unmaskCsrfToken(token)).toBe(cookie as string);
   });
+
+  specTest(
+    'renders a different mask on each hit, each accepted on a POST',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'csrf-and-csp',
+      check: 'each-response-renders-a-fresh-csrf-mask',
+    },
+    async () => {
+      renders = 0;
+      const visitor = new Visitor();
+      const first = await visitor.open();
+      const second = await visitor.open();
+
+      expect(renders).toBeLessThanOrEqual(1);
+      expect(second).not.toBe(first);
+      expect(first).not.toContain(visitor.cookie as string);
+      expect((await visitor.post(first)).status).toBe(200);
+      expect((await visitor.post(second)).status).toBe(200);
+      expect((await visitor.post(visitor.cookie as string)).status).toBe(200);
+    },
+  );
 });

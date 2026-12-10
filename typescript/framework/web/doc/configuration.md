@@ -141,7 +141,8 @@ react({
 Validate CSRF tokens on `action()` POST endpoints (double-submit cookie). Page GETs
 issue a `_csrf` cookie; action POSTs must echo the token back — via the
 `X-CSRF-Token` header (sent automatically by the client action handler) or a
-`_csrf` form field (`<CsrfInput />`) — or they are rejected with `403`.
+`_csrf` form field (`<CsrfInput />`, which renders the token masked anew for
+each response) — or they are rejected with `403`.
 
 A page served from the page cache (`page().cache({ ttl })`) carries the token
 of each visitor: the cache stores a marker in place of the token, and each

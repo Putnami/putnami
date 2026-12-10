@@ -47,7 +47,8 @@ export type CsrfStorage = 'cookie' | 'memory';
  * one the response's `Set-Cookie` will carry). SSR renderers read it so the
  * token can be embedded (e.g. as a hidden `_csrf` form field) on the very
  * first response — before the client has ever received the cookie — which
- * completes the no-JavaScript form round-trip.
+ * completes the no-JavaScript form round-trip. A renderer embeds it through
+ * {@link maskCsrfToken}, so no two responses carry the same value.
  */
 export const CSRF_TOKEN_CONTEXT_KEY = 'csrfToken';
 
@@ -156,6 +157,54 @@ function constantTimeEqual(a: string, b: string): boolean {
     return false;
   }
   return timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Masks a CSRF token for one response, so a page that renders it never repeats
+ * the same bytes twice: compressing the page then reveals nothing of the
+ * token (BREACH). Each call draws a random pad as long as the token's UTF-8
+ * bytes and answers `base64url(pad || token XOR pad)`; the default 64-character
+ * hex token masks to 171 characters. {@link CsrfMiddleware} accepts the masked
+ * value in its header and its form field as it accepts the raw token.
+ */
+export function maskCsrfToken(token: string): string {
+  const bytes = Buffer.from(token, 'utf8');
+  const masked = Buffer.allocUnsafe(bytes.length * 2);
+  crypto.getRandomValues(masked.subarray(0, bytes.length));
+  for (let i = 0; i < bytes.length; i++) {
+    masked[bytes.length + i] = (bytes[i] as number) ^ (masked[i] as number);
+  }
+  return masked.toString('base64url');
+}
+
+const BASE64URL_VALUE_RE = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * The token a masked value carries, or undefined when the value is no mask of
+ * a token of `tokenBytes` bytes. The length is checked before decoding, so an
+ * oversized value costs nothing.
+ */
+function unmaskCsrfToken(value: string, tokenBytes: number): string | undefined {
+  if (tokenBytes === 0 || value.length !== Math.ceil((tokenBytes * 2 * 4) / 3)) return undefined;
+  if (!BASE64URL_VALUE_RE.test(value)) return undefined;
+  const masked = Buffer.from(value, 'base64url');
+  if (masked.length !== tokenBytes * 2) return undefined;
+  const half = tokenBytes;
+  const token = Buffer.allocUnsafe(half);
+  for (let i = 0; i < half; i++) {
+    token[i] = (masked[i] as number) ^ (masked[half + i] as number);
+  }
+  return token.toString('utf8');
+}
+
+/**
+ * Whether a submitted value carries the request's token, raw (a client that
+ * read the cookie) or masked (a value a page rendered), in constant time.
+ */
+function submittedTokenMatches(submitted: string, token: string): boolean {
+  if (constantTimeEqual(submitted, token)) return true;
+  const unmasked = unmaskCsrfToken(submitted, Buffer.byteLength(token, 'utf8'));
+  return unmasked !== undefined && constantTimeEqual(unmasked, token);
 }
 
 function signToken(token: string, secret: string): string {
@@ -285,7 +334,7 @@ export const CsrfMiddleware = (options: CsrfOptions = {}): HttpMiddleware => {
         );
         submittedToken = normalizeHeaderToken(bodyToken ?? null, cookieValue, secret);
       }
-      if (!submittedToken || !csrfToken || !constantTimeEqual(submittedToken, csrfToken)) {
+      if (!submittedToken || !csrfToken || !submittedTokenMatches(submittedToken, csrfToken)) {
         return refusal(ctx, 403, { error: 'CSRF token mismatch' }, 'CSRF token mismatch');
       }
       if (store && !stored) {

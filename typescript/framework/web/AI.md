@@ -271,8 +271,8 @@ translation. The full guide is
   grants access, and function guards default-deny there because they cannot be
   serialized.
 - React routes enable CSP/security headers and action CSRF checks by default.
-  Use `<CsrfInput />` for no-JavaScript forms; enhanced clients echo the same
-  cookie token in the request header.
+  Use `<CsrfInput />` (masked per response) for no-JavaScript forms; enhanced
+  clients echo the cookie token in a header.
 - SSR serializes loader/action data through script-context escaping and includes
   only bounded role/scope state, never tokens or general user claims.
 - Default page-cache keys include user identity and query parameters. A custom
