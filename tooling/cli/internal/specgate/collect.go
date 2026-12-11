@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -248,6 +249,7 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 			unsupportedHostDiagnostic(criteria.Feature, criteria.Spec, exemption.host, verdicts, moved))
 	}
 
+	group.Diagnostics = append(group.Diagnostics, missedObjectiveDiagnostics(criteria, verdicts)...)
 	group.Diagnostics = append(group.Diagnostics, duplicateDiagnostics(criteria, verdicts, reporters)...)
 	group.Diagnostics = append(group.Diagnostics, unexpected...)
 	group.Requirements = verdicts
@@ -714,4 +716,55 @@ func orderedJobs(planned []*jobs.ScheduledJob, results map[string]*jobs.JobResul
 func sortRecord(record *features.SpecVerificationRecord) {
 	canonical := features.CanonicalSpecVerificationRecord(record)
 	*record = *canonical
+}
+
+// missedObjectiveDiagnostics names each threshold check whose measured value
+// misses its authored target, with the value and the target: the verdict row
+// echoes the measurement alone, and a reader of a failed gate needs both.
+func missedObjectiveDiagnostics(criteria features.SpecCriteriaGroup, verdicts []features.SpecRequirementVerdict) []diag.Diagnostic {
+	criterionOf := make(map[string]*features.VerificationCriterion, len(criteria.Requirements))
+	for i := range criteria.Requirements {
+		criterionOf[criteria.Requirements[i].ID] = criteria.Requirements[i].Verification
+	}
+	var diagnostics []diag.Diagnostic
+	for _, verdict := range verdicts {
+		criterion := criterionOf[verdict.Requirement]
+		if criterion == nil || criterion.Kind != features.VerificationKindThreshold || criterion.Target == nil {
+			continue
+		}
+		for _, check := range verdict.Checks {
+			if check.Reason != features.ReasonObjectiveMissed || check.Measurement == nil {
+				continue
+			}
+			diagnostics = append(diagnostics, diag.Warningf(features.WarningCodeObjectiveMissed, criteria.Spec,
+				"requirement %q of feature %q: check %q measured %s %s %s, which misses its budget of %s %s %s",
+				verdict.Requirement, criteria.Feature, check.Check, check.Measurement.Name,
+				readableValue(check.Measurement.Value, *criterion.Target), check.Measurement.Unit,
+				operatorWords[criterion.Operator], readableValue(*criterion.Target, check.Measurement.Value), criterion.Unit))
+		}
+	}
+	return diagnostics
+}
+
+// readableValue prints a measured or authored value with six significant
+// digits at most, in plain notation: an average per task reads 135.783, not
+// 135.78333333333333. When the value and the budget it is compared with read
+// the same that way, it prints the value whole, so a missed budget never reads
+// as met.
+func readableValue(value, against float64) string {
+	short := func(v float64) string {
+		rounded, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 6, 64), 64)
+		return strconv.FormatFloat(rounded, 'f', -1, 64)
+	}
+	if value != against && short(value) == short(against) {
+		return strconv.FormatFloat(value, 'f', -1, 64)
+	}
+	return short(value)
+}
+
+// operatorWords says a threshold operator as a budget reads.
+var operatorWords = map[features.VerificationOperator]string{
+	features.OperatorLte: "at most",
+	features.OperatorGte: "at least",
+	features.OperatorEq:  "exactly",
 }

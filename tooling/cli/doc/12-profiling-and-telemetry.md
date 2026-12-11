@@ -174,6 +174,21 @@ a long run reuses pids. A process a tool started is in neither. The processes th
 session is settled, such as the git reads of the run report, are left out by
 their trace time.
 
+### Hot path budgets
+
+The budgets of the CLI's hot paths are thresholds of the feature
+`cli/hot-path-budgets` (`tooling/cli/features/hot-path-budgets.json`, spec
+`tooling/cli/specs/hot-path-budgets.json`): the processes that listing the
+projects, an impacted selection, planning, a cold run and a fully cached run
+start, the file contents input hashing reads, and the heap objects each
+allocates per project or per task, on a generated workspace of 60 projects.
+`internal/cli/e2e/orchestration/budgets_test.go` measures each one and
+publishes the value through `spectest.ObserveMeasurement`; the spec gate of a
+run that tests and validates `/tooling/cli` compares it with the budget, and a
+missed one fails the run with a `features.objective_missed` finding that names
+both. A change that raises a budget raises it in the feature declaration and in
+the spec sentence that states it, and says why in its pull request.
+
 ### Garbage collection
 
 Every `putnami` process, the engine and the ones it starts, collects garbage at

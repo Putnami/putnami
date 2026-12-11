@@ -643,6 +643,12 @@ blocks, so a CI job on a host that cannot run it fails until it runs on one
 that can. A requirement that also misses a check this host can run stays
 missing and starts recovery as usual.
 
+A `threshold` check whose measured value misses its target is `violated`, and
+its requirement `contradicted`. The gate adds a `features.objective_missed`
+finding that names the requirement, the check, the measured value and the
+target: the failure of an enforced project repeats it, and a run that does not
+enforce prints it as a warning.
+
 ## When a proof is outside the scope
 
 The evidence scope of a spec-owning project is the project itself plus the

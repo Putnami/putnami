@@ -10,6 +10,13 @@
 // within a margin of their baseline either way, so a change that lowers them
 // past it lowers the baseline. Wall times are not tested: they are read from the tooling bench.
 //
+// The budgets of the CLI's hot paths (budgets_test.go) are the exception to
+// "here": their tests publish what they measure and hold nothing, and each
+// budget is a threshold of tooling/cli/features/hot-path-budgets.json, which
+// the spec gate holds the measure to. A pull request that raises one raises
+// it there and in the sentence of tooling/cli/specs/hot-path-budgets.json that
+// states it.
+//
 // The tests swap the process streams and the working directory, so they run
 // in their own test binary, one after another.
 package orchestration

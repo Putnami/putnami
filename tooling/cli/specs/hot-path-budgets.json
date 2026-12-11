@@ -1,0 +1,70 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/hot-path-budgets",
+  "outcomes": [
+    "Workspace discovery, project selection, planning, a cold run, a fully cached run and input hashing each hold a budget a test measures in a CLI process already started",
+    "A change that exceeds a budget fails the gate with the measured value and the budget"
+  ],
+  "nonGoals": [
+    "Wall-clock budgets, which follow the host's speed and load",
+    "Budgets measured in a deployed environment",
+    "The work of the tasks a run executes",
+    "Reads of one file by tasks that digest it at the same moment, which the file index does not share",
+    "Process start and package initialization, which the measures leave out"
+  ],
+  "requirements": [
+    {
+      "id": "discovery-starts-no-process",
+      "text": "Listing the projects of a workspace starts no process."
+    },
+    {
+      "id": "discovery-allocations",
+      "text": "Listing the projects of a workspace allocates at most 120 heap objects per project."
+    },
+    {
+      "id": "selection-processes",
+      "text": "Selecting and planning the projects a change impacts starts at most 18 processes."
+    },
+    {
+      "id": "selection-allocations",
+      "text": "Selecting and planning the projects a change impacts allocates at most 280 heap objects per project of the workspace."
+    },
+    {
+      "id": "planning-processes",
+      "text": "Planning every task of a workspace, keyed to show what the cache serves, starts at most 8 processes."
+    },
+    {
+      "id": "planning-allocations",
+      "text": "Planning every task of a workspace allocates at most 3000 heap objects per task."
+    },
+    {
+      "id": "cold-run-processes",
+      "text": "A cold run on one worker of the 180 tasks of 60 projects, each task starting one process, starts at most 202 processes."
+    },
+    {
+      "id": "cold-run-allocations",
+      "text": "A cold run on one worker allocates at most 1900 heap objects per task in the engine."
+    },
+    {
+      "id": "cached-run-starts-no-process",
+      "text": "A run of an unchanged workspace, whose every task the cache serves, starts no process."
+    },
+    {
+      "id": "cached-run-allocations",
+      "text": "A run of an unchanged workspace computes its cache keys and serves its entries with at most 870 heap objects per task."
+    },
+    {
+      "id": "input-hashing-reads-no-content",
+      "text": "A run of an unchanged workspace hashes its inputs without reading any file content."
+    },
+    {
+      "id": "input-hashing-reads-each-file-once",
+      "text": "A cold run on one worker reads each input file at most once for each reading it takes of it."
+    },
+    {
+      "id": "a-missed-budget-names-its-value-and-its-budget",
+      "text": "A budget a change exceeds fails the spec gate with the measured value and the budget, and a run that does not enforce warns it."
+    }
+  ]
+}

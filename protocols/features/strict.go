@@ -75,6 +75,10 @@ const (
 	WarningCodeUnresolvedFeatureAuthority = "features.unresolved_feature_authority"
 	WarningCodeUnobservedRequirement      = "features.unobserved_requirement"
 	WarningCodeUnsupportedHostRequirement = "features.unsupported_host_requirement"
+	// WarningCodeObjectiveMissed names a threshold check whose measured value
+	// misses its authored target, with both: the failure of a blocked group
+	// repeats it, and a run that does not block says it.
+	WarningCodeObjectiveMissed = "features.objective_missed"
 
 	// FindingCodeSpecNeedsClarification is a warning in report and an error in
 	// enforce, so its name claims no severity.
@@ -105,8 +109,8 @@ var ValidDiagnosticCodes = map[string]bool{
 	WarningCodeContradictedEvidence: true, WarningCodeMissingHumanAuthority: true,
 	WarningCodeUnclassifiedContribution: true, WarningCodeUnresolvedFeatureAuthority: true,
 	WarningCodeUnobservedRequirement: true, WarningCodeSpecScenarioMismatch: true,
-	WarningCodeUnsupportedHostRequirement: true,
-	ErrorCodeInvalidSpecReference:         true, ErrorCodeSpecFormatNotEnabled: true, ErrorCodeSpecFormatUnavailable: true,
+	WarningCodeUnsupportedHostRequirement: true, WarningCodeObjectiveMissed: true,
+	ErrorCodeInvalidSpecReference: true, ErrorCodeSpecFormatNotEnabled: true, ErrorCodeSpecFormatUnavailable: true,
 	ErrorCodeSpecRead: true, FindingCodeSpecTextTooLong: true, ErrorCodeSpecRequirementUnanchored: true,
 	WarningCodeSpecDerivedFact: true, WarningCodeSpecPlaceholderOutcome: true, WarningCodeSpecRequirementIgnored: true, FindingCodeSpecNeedsClarification: true,
 	WarningCodeSpecCriterionMalformed: true,

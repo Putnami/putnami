@@ -1,0 +1,281 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/hot-path-budgets",
+    "type": "feature",
+    "name": "Hot path budgets",
+    "outcome": "Each hot path of the CLI holds a budget of the processes it starts, the files it reads and the heap objects it allocates, and a change that exceeds one fails the gate with the measured value and the budget",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-missed-budget-names-its-value-and-its-budget",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "only-a-missed-threshold-is-named",
+            "the-failure-names-the-measured-value-and-the-budget"
+          ]
+        }
+      },
+      {
+        "id": "cached-run-allocations",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "an-unchanged-run-allocates-within-its-budget"
+          ],
+          "metric": "cached-run.allocations",
+          "aggregation": "avg",
+          "operator": "lte",
+          "target": 870,
+          "unit": "allocations-per-task",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "cached-run-starts-no-process",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "an-unchanged-run-starts-no-process"
+          ],
+          "metric": "cached-run.processes",
+          "aggregation": "value",
+          "operator": "lte",
+          "target": 0,
+          "unit": "processes",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "cold-run-allocations",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "a-cold-run-allocates-within-its-budget"
+          ],
+          "metric": "cold-run.allocations",
+          "aggregation": "avg",
+          "operator": "lte",
+          "target": 1900,
+          "unit": "allocations-per-task",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "cold-run-processes",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "a-cold-run-starts-at-most-its-budget-of-processes"
+          ],
+          "metric": "cold-run.processes",
+          "aggregation": "value",
+          "operator": "lte",
+          "target": 202,
+          "unit": "processes",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "discovery-allocations",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "listing-the-projects-allocates-within-its-budget"
+          ],
+          "metric": "discovery.allocations",
+          "aggregation": "avg",
+          "operator": "lte",
+          "target": 120,
+          "unit": "allocations-per-project",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "discovery-starts-no-process",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "listing-the-projects-starts-no-process"
+          ],
+          "metric": "discovery.processes",
+          "aggregation": "value",
+          "operator": "lte",
+          "target": 0,
+          "unit": "processes",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "input-hashing-reads-each-file-once",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "a-cold-run-reads-each-input-file-at-most-once"
+          ],
+          "metric": "input-hashing.reads-per-file",
+          "aggregation": "max",
+          "operator": "lte",
+          "target": 1,
+          "unit": "reads",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "input-hashing-reads-no-content",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "an-unchanged-run-reads-no-file-content"
+          ],
+          "metric": "input-hashing.content-reads",
+          "aggregation": "value",
+          "operator": "lte",
+          "target": 0,
+          "unit": "reads",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "planning-allocations",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "planning-allocates-within-its-budget"
+          ],
+          "metric": "planning.allocations",
+          "aggregation": "avg",
+          "operator": "lte",
+          "target": 3000,
+          "unit": "allocations-per-task",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "planning-processes",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "planning-starts-at-most-its-budget-of-processes"
+          ],
+          "metric": "planning.processes",
+          "aggregation": "value",
+          "operator": "lte",
+          "target": 8,
+          "unit": "processes",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "selection-allocations",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "an-impacted-selection-allocates-within-its-budget"
+          ],
+          "metric": "selection.allocations",
+          "aggregation": "avg",
+          "operator": "lte",
+          "target": 280,
+          "unit": "allocations-per-project",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      },
+      {
+        "id": "selection-processes",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "threshold",
+          "checks": [
+            "an-impacted-selection-starts-at-most-its-budget-of-processes"
+          ],
+          "metric": "selection.processes",
+          "aggregation": "value",
+          "operator": "lte",
+          "target": 18,
+          "unit": "processes",
+          "window": {
+            "kind": "invocation"
+          }
+        }
+      }
+    ]
+  }
+}

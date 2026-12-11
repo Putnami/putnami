@@ -151,12 +151,14 @@ func onlyDuplicated(checks []features.SpecCheckVerdict) bool {
 
 // repeatedFindings returns the group findings its failure repeats: each
 // duplicated-check finding, which names the requirement, the check and the
-// reporting projects, and each error finding, which blocks the group on its own
+// reporting projects, each missed objective, which names the measured value
+// and the budget, and each error finding, which blocks the group on its own
 // whatever its requirement counts say.
 func repeatedFindings(group features.SpecVerificationGroup) []string {
 	var messages []string
 	for _, finding := range group.Diagnostics {
-		if finding.Code == features.ErrorCodeDuplicateObservation || finding.Severity == diag.Error {
+		if finding.Code == features.ErrorCodeDuplicateObservation || finding.Code == features.WarningCodeObjectiveMissed ||
+			finding.Severity == diag.Error {
 			messages = append(messages, finding.Message)
 		}
 	}
@@ -217,8 +219,8 @@ func WarningMessages(record *features.SpecVerificationRecord) map[string][]strin
 	for _, group := range record.Groups {
 		for _, finding := range group.Diagnostics {
 			// A blocked group's repeated findings are in its sanction already.
-			repeated := (finding.Code == features.ErrorCodeDuplicateObservation || finding.Severity == diag.Error) &&
-				!group.Blocked
+			repeated := (finding.Code == features.ErrorCodeDuplicateObservation || finding.Code == features.WarningCodeObjectiveMissed ||
+				finding.Severity == diag.Error) && !group.Blocked
 			if finding.Code != features.WarningCodeUnobservedRequirement &&
 				finding.Code != features.WarningCodeUnsupportedHostRequirement && !repeated {
 				continue
