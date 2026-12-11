@@ -8,7 +8,7 @@ of its own subject and a mix of the six, compares it with
 
 | Scenario | Request | What it exercises |
 | --- | --- | --- |
-| probe | `GET /livez` | `platform()`'s liveness probe through the middleware chain, no database |
+| probe | `GET /livez` | `platform()`'s liveness probe, a route of Bun's table, no database |
 | health | `GET /health` | a compiled route answering a constant JSON value, no database |
 | get | `GET /users/:id` | a validated path parameter and a point read |
 | list | `GET /users?limit=20` | query validation, a 20-row read and a count |

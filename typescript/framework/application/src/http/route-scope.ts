@@ -50,6 +50,34 @@ export function actsOnRoutes(middleware: HttpMiddleware, actsOn: ActsOnRoute): H
   return middleware;
 }
 
+/**
+ * The key a middleware carries the predicate of the routes it fronts under:
+ * the routes it serves itself, ahead of the middlewares registered after it.
+ */
+const FRONTS_ROUTE = Symbol.for('putnami.http.middleware.frontsRoute');
+
+type FrontingMiddleware = HttpMiddleware & { [FRONTS_ROUTE]?: ActsOnRoute };
+
+/**
+ * Declares on `middleware` the routes it fronts, and returns the same
+ * function. A request matched to such a route alone runs only the middlewares
+ * ahead of `middleware`, then the route's handler: neither `middleware` nor
+ * any middleware after it in the pipeline runs on it. Any other request runs
+ * the full chain, where `middleware` must answer such a route's requests
+ * itself, as the route would: a probe of `platform()` is answered ahead of the
+ * application's middlewares whether Bun's table or the JS router serves it.
+ */
+export function frontsRoutes(middleware: HttpMiddleware, fronts: ActsOnRoute): HttpMiddleware {
+  (middleware as FrontingMiddleware)[FRONTS_ROUTE] = fronts;
+  return middleware;
+}
+
+/** Whether `middleware` fronts `route`: the middlewares from it on do not run on it. */
+export function middlewareFronts(middleware: HttpMiddleware, route: RouteTraits): boolean {
+  const fronts = (middleware as FrontingMiddleware)[FRONTS_ROUTE];
+  return fronts !== undefined && fronts(route);
+}
+
 /** Whether `middleware` acts on `route`. A middleware that declares nothing acts on every route. */
 export function middlewareActsOn(middleware: HttpMiddleware, route: RouteTraits): boolean {
   const actsOn = (middleware as ScopedMiddleware)[ACTS_ON_ROUTE];
@@ -151,9 +179,17 @@ export class RouteChains {
     return chain;
   }
 
-  /** The middlewares, in order, that act on a route with these traits. */
+  /**
+   * The middlewares, in order, that act on a route with these traits: up to
+   * the first one that fronts the route, which serves it ahead of the others.
+   */
   middlewaresFor(route: RouteTraits): HttpMiddleware[] {
-    return this.middlewares.filter((mw) => middlewareActsOn(mw, route));
+    const acting: HttpMiddleware[] = [];
+    for (const mw of this.middlewares) {
+      if (middlewareFronts(mw, route)) break;
+      if (middlewareActsOn(mw, route)) acting.push(mw);
+    }
+    return acting;
   }
 }
 

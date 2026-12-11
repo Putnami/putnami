@@ -3,7 +3,8 @@ import type { HealthContribution, Module, Plugin } from '../application';
 import { HttpPlugin } from '../http/http.plugin';
 import { HttpResponse } from '../http/http-response';
 import { middlewareFromForm } from '../http/middleware-form';
-import { actsOnRoutes, routeMayMatch } from '../http/route-scope';
+import { withoutBody } from '../http/http-methods.middleware';
+import { actsOnRoutes, frontsRoutes, routeMayMatch } from '../http/route-scope';
 import { isHealthChecker, isReadinessChecker } from './checker';
 import {
   DEFAULT_PROBE_TIMEOUT_MS,
@@ -22,6 +23,9 @@ import {
   normalizePrefix,
   validateProbeName,
 } from './protocol';
+
+/** A prefix of plain path segments, as the router matches them literally. */
+const PLAIN_PREFIX = /^(?:\/[A-Za-z0-9._~!$&'+,;=@-]+)*$/;
 
 /** The `/livez` envelope and its init: the same on every answer, so built once and frozen. */
 const LIVE_ENVELOPE = Object.freeze({ status: STATUS_OK } satisfies Envelope);
@@ -132,9 +136,18 @@ export class PlatformPlugin implements Plugin {
   private readonly healthCheckers = new Map<string, ProbeFunction>();
   private readonly readinessCheckers = new Map<string, ProbeFunction>();
   private root?: Module;
+  /** The servers this plugin mounted its probes on. */
+  private readonly mounted = new WeakSet<HttpPlugin>();
 
   constructor(options: PlatformOptions = {}) {
     this.prefix = normalizePrefix(options.prefix ?? '');
+    // The probes are routes: a prefix segment the router would read as a
+    // parameter, a group or a wildcard would mount them elsewhere.
+    if (!PLAIN_PREFIX.test(this.prefix)) {
+      throw new Error(
+        `platform: the prefix ${JSON.stringify(options.prefix)} must be plain path segments (letters, digits and -._~!$&'+,;=@)`,
+      );
+    }
     this.probeTimeoutMs = options.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
     this.version = options.version ?? {};
     this.required = options.required ?? [];
@@ -173,45 +186,62 @@ export class PlatformPlugin implements Plugin {
 
     const httpPlugin = await owner.ensurePlugin(HttpPlugin);
     // The probe paths, under the prefix: it is fixed at construction.
-    const livez = joinPrefix(this.prefix, PATH_LIVEZ);
-    const healthz = joinPrefix(this.prefix, PATH_HEALTHZ);
-    const readyz = joinPrefix(this.prefix, PATH_READYZ);
-    const version = joinPrefix(this.prefix, PATH_VERSION);
-    const probePaths = [livez, healthz, readyz, version];
-
-    // A probe path is answered before the inner chain; any other request goes on untouched.
-    const probes = middlewareFromForm({
-      option: 'platform()',
-      passes: (ctx) => ctx.method !== 'GET',
-      answer: (ctx) => {
-        // ctx.path() returns the request path; compare against the
-        // configured mount paths via joinPrefix so the matching shape
-        // matches the published helper.
-        const path = `/${ctx.path()}`.replace(/^\/+/, '/');
-
-        if (path === livez) {
-          return this.livez();
-        }
-        if (path === healthz) {
+    const probes = new Map<string, () => HttpResponse | Promise<HttpResponse>>([
+      [joinPrefix(this.prefix, PATH_LIVEZ), () => this.livez()],
+      [
+        joinPrefix(this.prefix, PATH_HEALTHZ),
+        () => {
           this.discoverHealthContributions();
           return this.aggregate(this.running, this.healthCheckers);
-        }
-        if (path === readyz) {
+        },
+      ],
+      [
+        joinPrefix(this.prefix, PATH_READYZ),
+        () => {
           this.discoverHealthContributions();
           return this.aggregate(this.running && this.ready, this.readinessCheckers, this.required);
-        }
-        if (path === version) {
-          return HttpResponse.json(this.version);
-        }
-        return undefined;
+        },
+      ],
+      [joinPrefix(this.prefix, PATH_VERSION), () => HttpResponse.json(this.version)],
+    ]);
+    const probePaths = [...probes.keys()];
+
+    // A warmup again (a restarted application) finds its probes mounted: twice, each would shadow the other.
+    if (this.mounted.has(httpPlugin)) return;
+    this.mounted.add(httpPlugin);
+
+    // Each probe is a GET route of Bun's table: compiled, and generated with
+    // `http({ routes })`. A HEAD answers as its GET without a body.
+    for (const [path, probe] of probes) httpPlugin.get(path, probe);
+
+    // In front of the application's middlewares, the probes' place in the
+    // pipeline: a GET matched to a probe route alone runs only the middlewares
+    // ahead of it; any other request at a probe path (a HEAD that no HEAD route
+    // matched, a path another route may also match) runs the full chain, where
+    // this answers it as the probe route would.
+    const front = middlewareFromForm({
+      option: 'platform()',
+      passes: (ctx) => ctx.method !== 'GET' && (ctx.method !== 'HEAD' || ctx.route !== undefined),
+      answer: (ctx) => {
+        const probe = probes.get(`/${ctx.path()}`.replace(/^\/+/, '/'));
+        if (probe === undefined) return undefined;
+        if (ctx.method === 'GET') return probe();
+        const answer = probe();
+        return answer instanceof Promise ? answer.then(withoutBody) : withoutBody(answer);
       },
     });
-    // The probes answer GET on their own paths only: a route that cannot
-    // match one of them never runs them.
     httpPlugin.prepend(
-      actsOnRoutes(
-        probes,
-        (route) => route.method === 'GET' && probePaths.some((probe) => routeMayMatch(route.route, probe)),
+      frontsRoutes(
+        // On a route chain it acts on GET routes that may match a probe path
+        // only: a HEAD route of the application keeps its own middlewares. It
+        // also answers an unmatched HEAD at a probe path, which it declares
+        // no act on: where Bun's table answers that HEAD itself, it runs the
+        // probe's GET route without its body, the same answer.
+        actsOnRoutes(
+          front,
+          (route) => route.method === 'GET' && probePaths.some((probe) => routeMayMatch(route.route, probe)),
+        ),
+        (route) => route.method === 'GET' && probePaths.includes(route.route),
       ),
     );
   }

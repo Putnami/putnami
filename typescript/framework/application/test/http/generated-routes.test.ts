@@ -10,7 +10,7 @@ import { api } from '../../src/api';
 import { endpoint } from '../../src/api/route/endpoint';
 import type { Plugin } from '../../src/application';
 import { application } from '../../src/application';
-import { http } from '../../src/http/http.plugin';
+import { HttpPlugin, http } from '../../src/http/http.plugin';
 import type { HttpRequestContext } from '../../src/http/http-context.type';
 import { HttpResponse } from '../../src/http/http-response';
 import { logger } from '../../src/http/logger.plugin';
@@ -368,6 +368,11 @@ const PROBES: Probe[] = [
   },
   { name: 'a null origin', method: 'POST', path: '/users', headers: { ...JSON_TYPE, Origin: 'null' }, body: GRACE },
   { name: 'readiness', method: 'GET', path: '/readyz' },
+  { name: 'liveness aggregate', method: 'GET', path: '/healthz' },
+  { name: 'version', method: 'GET', path: '/version' },
+  { name: 'head readiness', method: 'HEAD', path: '/readyz' },
+  { name: 'options of a probe', method: 'OPTIONS', path: '/livez' },
+  { name: 'a write on a probe', method: 'POST', path: '/livez', headers: JSON_TYPE, body: '{}' },
 ];
 
 /** A fixed seed: a difference the drawn corpus finds replays from it. */
@@ -412,6 +417,10 @@ function drawn(seed: number, count: number): Probe[] {
     ['GET', '/answers/thenable'],
     ['GET', '/answers/fields/ada'],
     ['GET', '/answers/query?q=1'],
+    ['GET', '/livez'],
+    ['GET', '/healthz'],
+    ['GET', '/readyz'],
+    ['GET', '/version'],
   ];
   const paths = [
     '/users',
@@ -442,6 +451,9 @@ function drawn(seed: number, count: number): Probe[] {
     '/answers/fields/ada',
     '/answers/query?q=%20',
     '/livez',
+    '/healthz',
+    '/readyz',
+    '/version',
     '/nowhere',
     '/users/a%20b',
     '/users/%E2%82%AC',
@@ -663,6 +675,7 @@ const TABLE: { method: string; path: RegExp; route: string }[] = [
   { method: 'GET', path: /^\/answers\/(sync|empty|throws|thenable|slow)$/, route: 'GET /answers/<name>' },
   { method: 'GET', path: /^\/answers\/fields\/[^/]+$/, route: 'GET /answers/fields/[word]' },
   { method: 'GET', path: /^\/answers\/query$/, route: 'GET /answers/query' },
+  { method: 'GET', path: /^\/(livez|healthz|readyz|version)$/, route: 'GET /<probe>' },
 ];
 
 /**
@@ -1431,6 +1444,110 @@ describe('generated route contexts', () => {
             'GET /users': true,
           },
         });
+      }
+    },
+  );
+});
+
+describe("platform()'s probes", () => {
+  const probeRoutes = { ...requirement, requirement: 'probe-routes' } as const;
+  const PROBE_ROUTES = ['GET /healthz', 'GET /livez', 'GET /readyz', 'GET /version'];
+
+  specTest(
+    "the platform probes are routes of Bun's table",
+    { ...probeRoutes, check: 'the-platform-probes-are-routes-of-buns-table' },
+    async () => {
+      for (const config of ['bare', 'matched', 'off'] as const) {
+        const { module, calls } = watched(golden[config]);
+        const served = await start(config, module);
+        // Each probe is a compiled route, in the server's shape and its generated module.
+        const routes = (served.server.routeShape()?.routes ?? []).map((route) => `${route.method} ${route.route}`);
+        expect(routes).toEqual(expect.arrayContaining(PROBE_ROUTES));
+        const code = readFileSync(join(GOLDEN, `${config}.routes.gen.ts`), 'utf8');
+        for (const name of ['GET_livez', 'GET_healthz', 'GET_readyz', 'GET_version']) {
+          expect(code).toContain(`function ${name}(`);
+        }
+        // Each answers from its generated function, as the compiled route does.
+        for (const route of PROBE_ROUTES) {
+          const path = route.slice('GET '.length);
+          const from = calls.length;
+          const response = await fetch(`${served.base}${path}`);
+          expect({ config, path, status: response.status }).toEqual({ config, path, status: 200 });
+          expect({ config, path, calls: calls.slice(from) }).toEqual({
+            config,
+            path,
+            calls: [{ answered: 'generated', route }],
+          });
+        }
+        expect(await (await fetch(`${served.base}/livez`)).json()).toEqual({ status: 'ok' });
+      }
+    },
+  );
+
+  specTest(
+    'a HEAD on a probe answers as its GET without a body',
+    { ...probeRoutes, check: 'a-head-on-a-probe-answers-as-its-get-without-a-body' },
+    async () => {
+      for (const config of ['bare', 'matched', 'off'] as const) {
+        for (const routes of [undefined, golden[config]]) {
+          const { base } = await start(config, routes);
+          for (const path of ['/livez', '/healthz', '/readyz', '/version']) {
+            const get = await send(base, { name: 'get', method: 'GET', path });
+            const head = await send(base, { name: 'head', method: 'HEAD', path });
+            const mode = routes === undefined ? 'compiled' : 'generated';
+            expect({ config, mode, path, status: head.status }).toEqual({ config, mode, path, status: 200 });
+            expect({ config, mode, path, body: head.body }).toEqual({ config, mode, path, body: '' });
+            // Its headers are the GET's, the length of the body it does not carry aside.
+            const lengthless = (headers: [string, string][]) => headers.filter(([name]) => name !== 'content-length');
+            expect({ config, mode, path, headers: lengthless(head.headers) }).toEqual({
+              config,
+              mode,
+              path,
+              headers: lengthless(get.headers),
+            });
+          }
+        }
+      }
+    },
+  );
+
+  specTest(
+    'only the middlewares ahead of platform() run on a probe',
+    { ...probeRoutes, check: 'only-the-middlewares-ahead-of-platform-run-on-a-probe' },
+    async () => {
+      // An application middleware that refuses every request, and an outermost one that marks every answer.
+      const refusing = () =>
+        ({
+          name: 'refusing',
+          warmup: async (owner) => {
+            const server = await owner.ensurePlugin(HttpPlugin);
+            server.use(async () => new HttpResponse('refused', { status: 401 }));
+            server.useOutermost(
+              middlewareFromForm({
+                option: 'test({ outermost })',
+                leave: (_ctx, response) => response?.setHeader('X-Outermost', 'seen'),
+              }),
+            );
+          },
+        }) as Plugin;
+      for (const config of ['bare', 'matched'] as const) {
+        const compiled = await start(config, undefined, [refusing()]);
+        const routes = (compiled.server.routeShape()?.routes ?? []).map((route) => `${route.method} ${route.route}`);
+        // The refusing middleware has no form: a route it acted on would keep the chain, and leave the shape.
+        expect(routes).toEqual(expect.arrayContaining(PROBE_ROUTES));
+        expect(routes).not.toContain('GET /users');
+        for (const routes of [undefined, await importRoutes(await generated(config, [refusing()]))]) {
+          const { base } = routes === undefined ? compiled : await start(config, routes, [refusing()]);
+          for (const method of ['GET', 'HEAD']) {
+            // `//livez` is no route of Bun's table: the full chain serves it, and answers it ahead of the application.
+            for (const path of ['/livez', '//livez', '/readyz']) {
+              const answer = await send(base, { name: 'probe', method, path });
+              expect({ config, method, path, status: answer.status }).toEqual({ config, method, path, status: 200 });
+              expect(answer.headers).toContainEqual(['x-outermost', 'seen']);
+            }
+          }
+          expect((await fetch(`${base}/users`)).status).toBe(401);
+        }
       }
     },
   );

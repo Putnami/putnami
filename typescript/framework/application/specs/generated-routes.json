@@ -30,6 +30,10 @@
     {
       "id": "golden-routes",
       "text": "The code the build emits for the reference application, in bare and in matched, is versioned as golden files in the framework tests: a change to the emitted code shows in its diff."
+    },
+    {
+      "id": "probe-routes",
+      "text": "platform()'s probes (/livez, /healthz, /readyz, /version, under its prefix) are GET routes of Bun's table, compiled and, with http({ routes }), generated like the other routes, run by the middlewares registered ahead of platform() only, as before; a HEAD on a probe answers as its GET without a body."
     }
   ]
 }

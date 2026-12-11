@@ -10,7 +10,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '09df235dcdfb95e8';
+export const fingerprint = 'a27ad7337256219e';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -100,20 +100,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /users
-  const R3 = rt.route('GET', '/users'); // compiled at start
-  const H3 = R3.handler; // endpoint: input validated
+  // GET /livez
+  const R3 = rt.route('GET', '/livez'); // compiled at start
+  const H3 = R3.handler; // the handler
   const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
-  function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_livez(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const ctx = C3(req, server, undefined); // the one object of the request
     try {
-      return run_GET_users(ctx); // http({ asyncContext }): off
+      return run_GET_livez(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_users(ctx: RouteContext): RouteAnswer {
+  function run_GET_livez(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H3(ctx);
@@ -121,7 +121,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
       return rt.failed(ctx, error);
     }
     if (!rt.isThenable(value)) {
-      return rt.answer(ctx, R3, value); // endpoint: undefined answers 204; JSON: Response.json
+      return rt.answer(ctx, R3, value); // JSON: Response.json
     }
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R3, settled),
@@ -129,21 +129,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /users/[id]
-  const R4 = rt.route('GET', '/users/[id]'); // compiled at start
-  const H4 = R4.handler; // endpoint: input validated
+  // GET /healthz
+  const R4 = rt.route('GET', '/healthz'); // compiled at start
+  const H4 = R4.handler; // the handler
   const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
-  function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_healthz(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const params = req.params; // path parameters: id
-    const ctx = C4(req, server, params); // the one object of the request
+    const ctx = C4(req, server, undefined); // the one object of the request
     try {
-      return run_GET_users_id(ctx); // http({ asyncContext }): off
+      return run_GET_healthz(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_users_id(ctx: RouteContext): RouteAnswer {
+  function run_GET_healthz(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H4(ctx);
@@ -151,7 +150,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
       return rt.failed(ctx, error);
     }
     if (!rt.isThenable(value)) {
-      return rt.answer(ctx, R4, value); // endpoint: undefined answers 204; JSON: Response.json
+      return rt.answer(ctx, R4, value); // JSON: Response.json
     }
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R4, settled),
@@ -159,20 +158,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /answers/sync
-  const R5 = rt.route('GET', '/answers/sync'); // compiled at start
-  const H5 = R5.handler; // endpoint: input validated
+  // GET /readyz
+  const R5 = rt.route('GET', '/readyz'); // compiled at start
+  const H5 = R5.handler; // the handler
   const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
-  function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_readyz(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const ctx = C5(req, server, undefined); // the one object of the request
     try {
-      return run_GET_answers_sync(ctx); // http({ asyncContext }): off
+      return run_GET_readyz(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_answers_sync(ctx: RouteContext): RouteAnswer {
+  function run_GET_readyz(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H5(ctx);
@@ -180,7 +179,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
       return rt.failed(ctx, error);
     }
     if (!rt.isThenable(value)) {
-      return rt.answer(ctx, R5, value); // endpoint: undefined answers 204; JSON: Response.json
+      return rt.answer(ctx, R5, value); // JSON: Response.json
     }
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R5, settled),
@@ -188,22 +187,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /answers/fields/[word]
-  const R6 = rt.route('GET', '/answers/fields/[word]'); // compiled at start
-  const H6 = R6.handler; // endpoint: input validated
+  // GET /version
+  const R6 = rt.route('GET', '/version'); // compiled at start
+  const H6 = R6.handler; // the handler
   const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
-  function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_version(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const params = req.params; // path parameters: word
-    if (!rt.paramsAgree(params, R6)) return rt.serve(req, server); // as the JS router reads word
-    const ctx = C6(req, server, params); // the one object of the request
+    const ctx = C6(req, server, undefined); // the one object of the request
     try {
-      return run_GET_answers_fields_word(ctx); // http({ asyncContext }): off
+      return run_GET_version(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_answers_fields_word(ctx: RouteContext): RouteAnswer {
+  function run_GET_version(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H6(ctx);
@@ -211,7 +208,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
       return rt.failed(ctx, error);
     }
     if (!rt.isThenable(value)) {
-      return rt.answer(ctx, R6, value); // endpoint: undefined answers 204; JSON: Response.json
+      return rt.answer(ctx, R6, value); // JSON: Response.json
     }
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R6, settled),
@@ -219,20 +216,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /answers/empty
-  const R7 = rt.route('GET', '/answers/empty'); // compiled at start
+  // GET /users
+  const R7 = rt.route('GET', '/users'); // compiled at start
   const H7 = R7.handler; // endpoint: input validated
   const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
-  function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const ctx = C7(req, server, undefined); // the one object of the request
     try {
-      return run_GET_answers_empty(ctx); // http({ asyncContext }): off
+      return run_GET_users(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_answers_empty(ctx: RouteContext): RouteAnswer {
+  function run_GET_users(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H7(ctx);
@@ -248,20 +245,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /answers/throws
-  const R8 = rt.route('GET', '/answers/throws'); // compiled at start
+  // GET /users/[id]
+  const R8 = rt.route('GET', '/users/[id]'); // compiled at start
   const H8 = R8.handler; // endpoint: input validated
   const C8 = rt.contextOf(R8); // the route's context: its constants, written with the request's fields
-  function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const ctx = C8(req, server, undefined); // the one object of the request
+    const params = req.params; // path parameters: id
+    const ctx = C8(req, server, params); // the one object of the request
     try {
-      return run_GET_answers_throws(ctx); // http({ asyncContext }): off
+      return run_GET_users_id(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_answers_throws(ctx: RouteContext): RouteAnswer {
+  function run_GET_users_id(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H8(ctx);
@@ -277,20 +275,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // GET /answers/thenable
-  const R9 = rt.route('GET', '/answers/thenable'); // compiled at start
+  // GET /answers/sync
+  const R9 = rt.route('GET', '/answers/sync'); // compiled at start
   const H9 = R9.handler; // endpoint: input validated
   const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
-  function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
+  function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const ctx = C9(req, server, undefined); // the one object of the request
     try {
-      return run_GET_answers_thenable(ctx); // http({ asyncContext }): off
+      return run_GET_answers_sync(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_GET_answers_thenable(ctx: RouteContext): RouteAnswer {
+  function run_GET_answers_sync(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H9(ctx);
@@ -306,19 +304,22 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // POST /users
-  const R10 = rt.route('POST', '/users'); // compiled at start
+  // GET /answers/fields/[word]
+  const R10 = rt.route('GET', '/answers/fields/[word]'); // compiled at start
   const H10 = R10.handler; // endpoint: input validated
   const C10 = rt.contextOf(R10); // the route's context: its constants, written with the request's fields
-  function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
-    const ctx = C10(req, server, undefined); // the one object of the request
+  function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const params = req.params; // path parameters: word
+    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads word
+    const ctx = C10(req, server, params); // the one object of the request
     try {
-      return run_POST_users(ctx); // http({ asyncContext }): off
+      return run_GET_answers_fields_word(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_POST_users(ctx: RouteContext): RouteAnswer {
+  function run_GET_answers_fields_word(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H10(ctx);
@@ -334,20 +335,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // PATCH /users/[id]
-  const R11 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  // GET /answers/empty
+  const R11 = rt.route('GET', '/answers/empty'); // compiled at start
   const H11 = R11.handler; // endpoint: input validated
   const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
-  function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
-    const params = req.params; // path parameters: id
-    const ctx = C11(req, server, params); // the one object of the request
+  function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const ctx = C11(req, server, undefined); // the one object of the request
     try {
-      return run_PATCH_users_id(ctx); // http({ asyncContext }): off
+      return run_GET_answers_empty(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_PATCH_users_id(ctx: RouteContext): RouteAnswer {
+  function run_GET_answers_empty(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H11(ctx);
@@ -363,20 +364,20 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
-  // DELETE /users/[id]
-  const R12 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  // GET /answers/throws
+  const R12 = rt.route('GET', '/answers/throws'); // compiled at start
   const H12 = R12.handler; // endpoint: input validated
   const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
-  function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
-    const params = req.params; // path parameters: id
-    const ctx = C12(req, server, params); // the one object of the request
+  function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const ctx = C12(req, server, undefined); // the one object of the request
     try {
-      return run_DELETE_users_id(ctx); // http({ asyncContext }): off
+      return run_GET_answers_throws(ctx); // http({ asyncContext }): off
     } catch (error) {
       return rt.unanswered(ctx, error);
     }
   }
-  function run_DELETE_users_id(ctx: RouteContext): RouteAnswer {
+  function run_GET_answers_throws(ctx: RouteContext): RouteAnswer {
     let value: unknown;
     try {
       value = H12(ctx);
@@ -392,10 +393,129 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     );
   }
 
+  // GET /answers/thenable
+  const R13 = rt.route('GET', '/answers/thenable'); // compiled at start
+  const H13 = R13.handler; // endpoint: input validated
+  const C13 = rt.contextOf(R13); // the route's context: its constants, written with the request's fields
+  function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const ctx = C13(req, server, undefined); // the one object of the request
+    try {
+      return run_GET_answers_thenable(ctx); // http({ asyncContext }): off
+    } catch (error) {
+      return rt.unanswered(ctx, error);
+    }
+  }
+  function run_GET_answers_thenable(ctx: RouteContext): RouteAnswer {
+    let value: unknown;
+    try {
+      value = H13(ctx);
+    } catch (error) {
+      return rt.failed(ctx, error);
+    }
+    if (!rt.isThenable(value)) {
+      return rt.answer(ctx, R13, value); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => rt.answer(ctx, R13, settled),
+      (error: unknown) => rt.failed(ctx, error),
+    );
+  }
+
+  // POST /users
+  const R14 = rt.route('POST', '/users'); // compiled at start
+  const H14 = R14.handler; // endpoint: input validated
+  const C14 = rt.contextOf(R14); // the route's context: its constants, written with the request's fields
+  function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const ctx = C14(req, server, undefined); // the one object of the request
+    try {
+      return run_POST_users(ctx); // http({ asyncContext }): off
+    } catch (error) {
+      return rt.unanswered(ctx, error);
+    }
+  }
+  function run_POST_users(ctx: RouteContext): RouteAnswer {
+    let value: unknown;
+    try {
+      value = H14(ctx);
+    } catch (error) {
+      return rt.failed(ctx, error);
+    }
+    if (!rt.isThenable(value)) {
+      return rt.answer(ctx, R14, value); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => rt.answer(ctx, R14, settled),
+      (error: unknown) => rt.failed(ctx, error),
+    );
+  }
+
+  // PATCH /users/[id]
+  const R15 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  const H15 = R15.handler; // endpoint: input validated
+  const C15 = rt.contextOf(R15); // the route's context: its constants, written with the request's fields
+  function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    const ctx = C15(req, server, params); // the one object of the request
+    try {
+      return run_PATCH_users_id(ctx); // http({ asyncContext }): off
+    } catch (error) {
+      return rt.unanswered(ctx, error);
+    }
+  }
+  function run_PATCH_users_id(ctx: RouteContext): RouteAnswer {
+    let value: unknown;
+    try {
+      value = H15(ctx);
+    } catch (error) {
+      return rt.failed(ctx, error);
+    }
+    if (!rt.isThenable(value)) {
+      return rt.answer(ctx, R15, value); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => rt.answer(ctx, R15, settled),
+      (error: unknown) => rt.failed(ctx, error),
+    );
+  }
+
+  // DELETE /users/[id]
+  const R16 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  const H16 = R16.handler; // endpoint: input validated
+  const C16 = rt.contextOf(R16); // the route's context: its constants, written with the request's fields
+  function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    const ctx = C16(req, server, params); // the one object of the request
+    try {
+      return run_DELETE_users_id(ctx); // http({ asyncContext }): off
+    } catch (error) {
+      return rt.unanswered(ctx, error);
+    }
+  }
+  function run_DELETE_users_id(ctx: RouteContext): RouteAnswer {
+    let value: unknown;
+    try {
+      value = H16(ctx);
+    } catch (error) {
+      return rt.failed(ctx, error);
+    }
+    if (!rt.isThenable(value)) {
+      return rt.answer(ctx, R16, value); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => rt.answer(ctx, R16, settled),
+      (error: unknown) => rt.failed(ctx, error),
+    );
+  }
+
   return {
     '/plain': { GET: GET_plain },
     '/answers/query': { GET: GET_answers_query },
     '/page': { GET: GET_page },
+    '/livez': { GET: GET_livez },
+    '/healthz': { GET: GET_healthz },
+    '/readyz': { GET: GET_readyz },
+    '/version': { GET: GET_version },
     '/users': { GET: GET_users, POST: POST_users },
     '/users/:id': { GET: GET_users_id, PATCH: PATCH_users_id, DELETE: DELETE_users_id },
     '/answers/sync': { GET: GET_answers_sync },

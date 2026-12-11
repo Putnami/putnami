@@ -1746,6 +1746,19 @@
             "kind": "acceptance",
             "checks": ["golden-files-hold-the-emitted-code"]
           }
+        },
+        {
+          "id": "probe-routes",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-platform-probes-are-routes-of-buns-table",
+              "a-head-on-a-probe-answers-as-its-get-without-a-body",
+              "only-the-middlewares-ahead-of-platform-run-on-a-probe"
+            ]
+          }
         }
       ]
     },

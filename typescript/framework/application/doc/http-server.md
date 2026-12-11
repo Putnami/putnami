@@ -103,8 +103,9 @@ runs the `GET` route's compiled function and strips its answer's body. The
 answers are those of the pipeline. The request log, CORS, CSRF tokens,
 telemetry, compression, the origin guard on an unsafe method, or any
 middleware that declares no route scope keeps those requests on the
-pipeline, as does a `GET` route with `headMeta`; the platform probes keep a
-wrong `GET` on the pipeline at a path that may match a probe path. A
+pipeline, as does a `GET` route with `headMeta`; `platform()` keeps a
+wrong `GET` on the pipeline at a path that may match one of its probe
+routes. A
 generated route (below) hands `HEAD` to the pipeline. A route registered after start takes these answers out of Bun's
 table. The `debug` list of compiled routes names them (`methodAnswered`).
 

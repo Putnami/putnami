@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import type { Application, HealthChecker, Module, Plugin, ReadinessChecker } from '../../src';
-import { application, http, module, platform } from '../../src';
+import { application, HttpResponse, http, module, platform } from '../../src';
 import {
   type Envelope,
   HTTP_STATUS_OK,
@@ -526,6 +526,41 @@ describe('PlatformPlugin', () => {
       expect(res.status).toBe(200);
       const body = (await res.json()) as Record<string, unknown>;
       expect(body).toEqual({ name: 'my-service', version: '1.0.0', sha: 'abc123' });
+    });
+  });
+
+  describe('probe routes', () => {
+    it('keeps the middlewares of an application HEAD route at a probe path', async () => {
+      const httpPlugin = http({ port: 0 });
+      httpPlugin.use((ctx, next) =>
+        ctx.method === 'HEAD' ? Promise.resolve(new HttpResponse(undefined, { status: 401 })) : next(),
+      );
+      httpPlugin.route('HEAD', '/livez', () => new HttpResponse(undefined, { status: 299 }));
+      app = application().use(httpPlugin).use(platform());
+      await app.start();
+
+      const baseUrl = `http://localhost:${httpPlugin.getServer()?.port}`;
+      expect((await fetch(`${baseUrl}/livez`, { method: 'HEAD' })).status).toBe(401);
+      expect((await fetch(`${baseUrl}/livez`)).status).toBe(200);
+    });
+
+    it('mounts its probes once when the application starts again', async () => {
+      const httpPlugin = http({ port: 0 });
+      app = application().use(httpPlugin).use(platform());
+      await app.start();
+      await app.stop();
+      await app.start();
+
+      const shape = httpPlugin.routeShape()?.routes.map((route) => `${route.method} ${route.route}`) ?? [];
+      expect(shape.filter((route) => route === 'GET /livez')).toEqual(['GET /livez']);
+      const baseUrl = `http://localhost:${httpPlugin.getServer()?.port}`;
+      expect((await fetch(`${baseUrl}/livez`)).status).toBe(200);
+    });
+
+    it('refuses a prefix the router would not match literally', () => {
+      expect(() => platform({ prefix: '/[x]' })).toThrow('plain path segments');
+      expect(() => platform({ prefix: '/a/:b' })).toThrow('plain path segments');
+      expect(() => platform({ prefix: '/_' })).not.toThrow();
     });
   });
 

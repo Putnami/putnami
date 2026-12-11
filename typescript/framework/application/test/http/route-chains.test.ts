@@ -9,7 +9,7 @@ import { http } from '../../src/http/http.plugin';
 import { HttpResponse } from '../../src/http/http-response';
 import { OriginGuardMiddleware } from '../../src/http/origin-guard.middleware';
 import { RouteController } from '../../src/http/route.controller';
-import { actsOnRoutes, RouteChains, type RouteTraits, routeMayMatch } from '../../src/http/route-scope';
+import { actsOnRoutes, frontsRoutes, RouteChains, type RouteTraits, routeMayMatch } from '../../src/http/route-scope';
 import { platform } from '../../src/platform/platform.plugin';
 import { SecurityHeadersMiddleware } from '../../src/http/security-headers.middleware';
 
@@ -77,6 +77,22 @@ describe('route chains', () => {
     const chains = new RouteChains(all);
     expect(chains.middlewaresFor(route({ method: 'HEAD', csrfExempt: true }))).toContain(methods);
     expect(chains.middlewaresFor(route({ method: 'OPTIONS', csrfExempt: true }))).toContain(methods);
+  });
+
+  it('a route a middleware fronts runs only the middlewares ahead of it', () => {
+    const { headers, guard, user, csrf, methods } = builtIns();
+    const front = frontsRoutes(
+      actsOnRoutes(
+        (_ctx, next) => next(),
+        () => false,
+      ),
+      (traits) => traits.method === 'GET' && traits.route === '/livez',
+    );
+    const chains = new RouteChains([headers, guard, front, user, csrf, methods]);
+    expect(chains.middlewaresFor(route({ route: '/livez' }))).toEqual([headers]);
+    // Another method, or another route, keeps every middleware that acts on it.
+    expect(chains.middlewaresFor(route({ method: 'HEAD', route: '/livez' }))).toEqual([headers, user, csrf, methods]);
+    expect(chains.middlewaresFor(route({ route: '/items' }))).toEqual([headers, user, csrf]);
   });
 
   it('runs the full chain for an unmatched request or several candidates, and caches a route chain', () => {
