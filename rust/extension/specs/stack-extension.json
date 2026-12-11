@@ -3,50 +3,47 @@
   "protocolVersion": 1,
   "feature": "rust/stack-extension",
   "outcomes": [
-    "Each crate is a project; lint, test and build run its cargo steps, cached on the inputs each task reads, with tests and coverage attributed to it",
-    "Missing Rust and test tools are installed; run, serve, package and publish start and ship a binary crate",
-    "Crates are fetched from Cargo.lock, a hosted run builds offline, and deps-upgrade refreshes each Cargo.lock"
+    "Each crate is a project; lint, test and build run its cargo steps, cached on the inputs each task reads.",
+    "Missing Rust and test tools are installed, and run, serve, package and publish start and ship a binary crate.",
+    "Crates are fetched from Cargo.lock, and a hosted run builds offline."
   ],
   "nonGoals": [
-    "A C linker, or toolchain components beyond rustfmt, clippy and llvm-tools",
-    "A nested workspace member its root package depends on",
-    "Rust artifacts in a release set",
-    "Major version upgrades",
-    "Offline use of tools installed under the Putnami home",
-    "Passing a hosted run's credential to cargo"
+    "A C linker or extra toolchain components.",
+    "Rust artifacts in a release set.",
+    "Major version upgrades."
   ],
   "requirements": [
     {
       "id": "crates-become-projects",
-      "text": "Each crate is a project named by its package and tagged rust, with an edge to each crate it depends on by path; its metadata names its stack root and toolchain."
+      "text": "Each crate is a project named by its package, with an edge to each crate it depends on by path."
     },
     {
       "id": "nested-roots-reach-the-key",
-      "text": "A nested Cargo workspace root is an input-only project: its Cargo.lock reruns its crates' test and build, not lint. A crate its root package depends on is left out with stacks.stack_root_unsupported."
+      "text": "A nested Cargo workspace's Cargo.lock reruns its crates' test and build, not lint."
     },
     {
       "id": "tasks-run-the-profile",
-      "text": "Each task checks rustc against the stated version, failing with stacks.toolchain_mismatch, then runs the profile steps."
+      "text": "Each task checks rustc against the stated version, then runs the profile steps."
     },
     {
       "id": "reports-become-the-summary",
-      "text": "test copies the nextest JUnit report into its output and reads it, with LCOV, into the summary; a failed case fails the task."
+      "text": "test reads its JUnit and LCOV reports into the summary, and a failed case fails it."
     },
     {
       "id": "cases-are-attributed",
-      "text": "A case goes to the crate its nextest binary names, - and _ alike; another crate's case is dropped, an unnamed one warned as stacks.test_unattributed."
+      "text": "Each test case goes to the crate its binary names, and another crate's case is dropped."
     },
     {
       "id": "coverage-is-attributed",
-      "text": "A coverage file goes to the deepest crate holding it; another crate's is dropped, one in no crate warned as stacks.coverage_unmapped."
+      "text": "Each coverage file is reported on the deepest crate holding it."
     },
     {
       "id": "inputs-are-per-task",
-      "text": "lint ignores lockfile and nextest configuration changes; build reads no tests and copies the crate's binary into its output."
+      "text": "lint ignores lockfile changes, and build reads no tests."
     },
     {
       "id": "overrides-are-honored",
-      "text": "A crate's putnami.json override changes the steps and inputs; an invalid one fails the task."
+      "text": "A crate's putnami.json overrides its profile, and an invalid override fails the task."
     },
     {
       "id": "manifest-follows-the-profile",
@@ -54,15 +51,15 @@
     },
     {
       "id": "provides-its-toolchain",
-      "text": "A missing or unsatisfying rustc gets the stated, else default, release once, through a SHA-256-pinned rustup; a bad channel or digest is refused. A satisfying rustc is kept; offline, nothing is installed and the task fails with stacks.toolchain_missing."
+      "text": "Online, a missing or unsatisfying rustc is replaced by the stated, else default, release through a pinned rustup."
     },
     {
       "id": "provides-its-test-tools",
-      "text": "Only test installs the missing cargo-nextest and cargo-llvm-cov."
+      "text": "Of the tasks, only test installs its missing test tools."
     },
     {
       "id": "coverage-is-optional",
-      "text": "Without llvm-tools, test runs without coverage, warning stacks.coverage_unavailable."
+      "text": "Without llvm-tools, test runs and warns that coverage is unavailable."
     },
     {
       "id": "crate-kind-is-detected",
@@ -70,55 +67,55 @@
     },
     {
       "id": "run-forwards-the-exit-code",
-      "text": "run passes --args and returns the program's exit code; non-zero fails."
+      "text": "run passes its arguments and returns the program's exit code."
     },
     {
       "id": "serve-sets-the-port",
-      "text": "serve runs the crate with its --args and PORT from --port, 3000 by default."
+      "text": "serve runs the crate with PORT set from the port flag."
     },
     {
       "id": "package-builds-each-platform",
-      "text": "package compiles each platform its channels need, picking default-run among binaries; a library compiles nothing; an impossible request is refused."
+      "text": "package compiles each platform its channels need; a library compiles nothing."
     },
     {
       "id": "package-provides-its-cross-tools",
-      "text": "package installs pinned cargo-zigbuild, zig and targets, refusing a differing digest or bad channel; offline, it names what is missing."
+      "text": "package installs its pinned cross-compilation tools, refusing a differing digest."
     },
     {
       "id": "package-writes-archives",
-      "text": "--archives writes one archive per platform, binary at the root; it fails without a binary or version."
+      "text": "--archives writes one archive per platform."
     },
     {
       "id": "package-assembles-an-image",
-      "text": "--docker assembles an OCI image without a daemon; it fails on an unknown platform or no binary."
+      "text": "--docker assembles an OCI image without a Docker daemon."
     },
     {
       "id": "package-dry-run-builds-nothing",
-      "text": "package --dry-run checks the platforms its flags name, builds nothing and writes the channel record."
+      "text": "package --dry-run builds nothing and writes the channel record."
     },
     {
       "id": "publish-sends-the-staged-crate",
-      "text": "publish --crates sends each staged crate at the release version, path dependencies pinned, checkout untouched, ignored files excluded, submodules included. A held version is reused; a corrupt Git index or unstaged crate stops it; --dry-run uploads nothing."
+      "text": "publish --crates sends each staged crate at the release version, leaving the checkout untouched."
     },
     {
       "id": "publish-pushes-the-image",
-      "text": "publish --docker pushes through the shared Docker publisher."
+      "text": "publish --docker pushes the image through the shared publisher."
     },
     {
       "id": "fetches-the-locked-crates",
-      "text": "workspace-fetch reads the credential before any process, then runs cargo fetch --locked per stack root, running no repository code; a missing Cargo.lock is warned, a failure names its root."
+      "text": "workspace-fetch closes the hosted run's credential before any process, then fetches each stack root's locked crates without running repository code."
     },
     {
       "id": "offline-tasks-stay-offline",
-      "text": "Offline, every job but publish runs cargo offline on the fetched home; online jobs are unchanged."
+      "text": "Offline, every job but publish runs cargo offline."
     },
     {
       "id": "workspace-install-runs-cargo-fetch",
-      "text": "workspace-install fetches each included stack root, a current one only when forced, and installs the test tools once; offline, it only checks, warning on a missing Cargo.lock."
+      "text": "Online, workspace-install fetches each stack root that is not current and installs the test tools; offline, it only checks cargo's home."
     },
     {
       "id": "upgrades-the-lockfile",
-      "text": "deps-upgrade runs cargo update per stack root; offline, it runs no cargo and fails with rust.cargo_update_failed, saying cargo update needs the network."
+      "text": "deps-upgrade runs cargo update at each stack root, and fails offline."
     },
     {
       "id": "checks-documentation-links",
@@ -126,11 +123,11 @@
     },
     {
       "id": "filters-the-tests",
-      "text": "test -t passes one escaped name matcher to nextest, adding --no-tests=pass when supported, and keys the task."
+      "text": "test -t runs the tests the filter names, and the filter keys the task."
     },
     {
       "id": "tools-take-the-cpu-budget",
-      "text": "A CPU budget of 2 sets CARGO_BUILD_JOBS, NEXTEST_TEST_THREADS and RUST_TEST_THREADS to 2."
+      "text": "A CPU budget of 2 runs cargo builds and test threads two at a time."
     }
   ],
   "decisions": [

@@ -3,98 +3,65 @@
   "protocolVersion": 1,
   "feature": "python/experimental-workspace-integration",
   "outcomes": [
-    "An experimenter can explicitly add the Python extension and run Python lint, test, serve, run, dependency-install, package and publish jobs through Putnami",
-    "Python dependency installation and upgrades remain scoped to explicitly configured Python workspace projects",
-    "Python integration remains usable for experiments without claiming stable compatibility, default adoption, or parity with Go or TypeScript"
+    "An experimenter who adds the Python extension runs Python lint, test, serve, run, install, package and publish jobs through Putnami.",
+    "The integration stays experimental: no stable compatibility, default adoption or parity with Go or TypeScript."
   ],
   "nonGoals": [
-    "Providing a Python application framework or framework-package compatibility layer",
-    "Making Python a default workspace path",
-    "Providing feature, API, or operational parity with Go or TypeScript",
-    "Changing CLI extension discovery, workspace initialization, or upgrade orchestration"
+    "A Python application framework.",
+    "Making Python a default workspace path."
   ],
   "requirements": [
     {
       "id": "explicit-opt-in",
-      "text": "Documentation and generated project manifests require an explicit Python extension selection; no Python template or sample is presented as the default project path."
+      "text": "Python is selected explicitly; no Python template or sample is the default project path."
     },
     {
       "id": "workspace-scope",
-      "text": "Python workspace installation and upgrade jobs operate on the Python projects selected from the workspace and report a skipped or failed result instead of inventing a missing project. A project whose [project] name is no valid project name, such as a template's placeholder, is no uv workspace member."
+      "text": "Install and upgrade jobs act on the selected Python projects and never invent a missing one."
     },
     {
       "id": "native-tools",
-      "text": "The extension delegates Python dependency, lint, test, and workload execution to uv, Ruff, pytest, and the configured application entrypoint, exposing their result through Putnami jobs."
+      "text": "The extension delegates to uv, Ruff, pytest and the application entrypoint, and reports their results as Putnami jobs."
     },
     {
       "id": "pinned-uv",
-      "text": [
-        "Every task that runs uv requires the uv runtime toolchain bound to the uv pin of the workspace lock, so it runs and is keyed on that release.",
-        "The toolchain lists uv on PATH, then the uv the CLI provisions under the Putnami home; a uv of another release never runs.",
-        "The extension installs no uv: workspace-install runs the resolved uv and, outside a hosted run, declares its release as the [tool.uv] required-version of the root pyproject.toml.",
-        "With none, a job fails naming the release and `putnami install`."
-      ]
+      "text": "Every task that runs uv runs the release the workspace lock pins, and never another."
     },
     {
       "id": "the-repository-uv-pin-is-kept",
-      "text": "When the repository pins uv for its own tools in .prototools, mise.toml, .mise.toml, .tool-versions or a moon toolchain file, workspace-install declares no [tool.uv] required-version, which would make uv refuse the repository's own setup."
+      "text": "workspace-install declares no uv version when the repository already pins uv for its own tools."
     },
     {
       "id": "exact-uv-declaration",
-      "text": "A [tool.uv] required-version in the root pyproject.toml that names no single uv release, such as a range, or a release older than 0.11.8, the oldest one Putnami runs, fails workspace-install and every task that runs uv with a diagnostic that names the exact declaration to write, and runs no uv."
+      "text": "A uv declaration that names no single supported release fails before any uv runs, naming the declaration to write."
     },
     {
       "id": "uv-answers-its-toolchain-pin",
-      "text": [
-        "The extension answers `__putnami toolchain-resolve` with one uv pin: the release the root pyproject.toml declares as [tool.uv] required-version, else the default.",
-        "A committed lock version 5 pin of that release is kept as committed.",
-        "The default is pinned offline from the digests the extension ships, another declared release from its release checksum file;",
-        "offline that is a problem whose remedy is `putnami install` with network access.",
-        "A declaration or host platform it cannot pin is a problem with a remedy."
-      ]
+      "text": "toolchain-resolve pins the declared uv release, else the default, keeping a committed pin."
     },
     {
       "id": "packages-an-application-image",
-      "text": [
-        "package with the docker channel assembles an OCI image of an application with no Docker daemon, on the official python:<pinned>-slim image of the Python minor uv selects, pinned by digest, or on a digest-pinned base the project names;",
-        "a base with no digest fails.",
-        "The image runs python on the entrypoint option of package, src/main.py by default, as an unprivileged user.",
-        "A library packages nothing."
-      ]
+      "text": "package assembles an application's image on a digest-pinned Python base with no Docker daemon; a library packages nothing."
     },
     {
       "id": "image-installs-the-locked-wheels",
-      "text": [
-        "An image holds the production dependencies of uv.lock, installed as wheels for its platform and the Python release of its base, checked against their locked hashes, and the local packages uv export lists built from a staging copy.",
-        "A path dependency outside the project's dependency closure fails."
-      ]
+      "text": "An image holds the locked production dependencies, checked against their hashes."
     },
     {
       "id": "image-ships-the-application-files",
-      "text": [
-        "An image holds the application files, without tests, environment files or registry credentials.",
-        "The cache key of package-docker covers the files the image ships, the uv workspace files and the path dependencies."
-      ]
+      "text": "An image holds the application files without tests, environment files or credentials."
     },
     {
       "id": "publishes-an-application-image",
-      "text": [
-        "publish with the docker channel pushes the packaged image to the declared OCI registry through the shared publisher, and the workspace probe declares it as an oci release-set member of an application that publishes the docker channel.",
-        "A library publishes nothing."
-      ]
+      "text": "publish pushes the packaged image to the declared OCI registry; a library publishes nothing."
     },
     {
       "id": "experimental-boundary",
-      "text": "The extension's support status is experimental, non-default, and unsupported for parity; upgrade documentation must not imply a supported Python framework release set."
+      "text": "The extension's documented support status is experimental, non-default and without parity, and its upgrade documentation implies no supported Python framework release set."
     },
     {
       "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
-      "text": [
-        "Under the CLI's watch loop (PUTNAMI_SERVE_RESTARTS=watch), a watching serve watches files until the server announces readiness, which arms the loop's watcher, then leaves restarts to the loop.",
-        "One change restarts the server once when the loop's serves have all announced readiness or none does; a server that announces none keeps the serve's watcher.",
-        "A ready server then restarts only on files the loop watches, not Git-ignored paths.",
-        "Outside the loop the watch flag decides."
-      ]
+      "text": "Under the CLI's watch loop, a ready server leaves restarts to the loop, which restarts it once per change to the files the loop watches."
     }
   ]
 }
