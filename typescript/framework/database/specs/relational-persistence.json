@@ -60,7 +60,7 @@
     },
     {
       "id": "compiled-find-reads-rows-in-place",
-      "text": "A find whose filter compares each property to a value selects the schema's columns, each under its property name when the client reads it under that name, and reads each driver row whose columns are the properties, in order, as its entity, with no copy: its entities hold the fields they held before, a column the schema lacks is not read, and a table that lacks a schema column fails the find with SQLSTATE 42703. A find with an operator and a query of the sql client return what they returned before."
+      "text": "A find whose filter compares each property to a value selects the schema's columns by name and reads each driver row whose columns are the properties as its entity, with no copy and the fields it held before. A table lacking a schema column fails it with SQLSTATE 42703; finds with operators and sql client queries are unchanged."
     }
   ]
 }
