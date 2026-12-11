@@ -1109,6 +1109,102 @@ describe('ContainerContext', () => {
       await ctx.close();
     });
 
+    it('keeps the root children bounded over many requests through a scoped provider', async () => {
+      class RequestData {
+        value = crypto.randomUUID();
+      }
+
+      const ctx = new ContainerContext('test');
+      ctx.register(provide(RequestData, { scope: 'scoped' }));
+      await ctx.start();
+
+      const requests = 500;
+      for (let i = 0; i < requests; i++) {
+        const { scope, close } = ctx.createScopeSync();
+        scope.get(RequestData);
+        await close();
+        await ctx.scope((s) => s.get(RequestData));
+      }
+
+      expect(ctx.describe().children).toHaveLength(0);
+
+      // Open scopes stay reachable while they live.
+      const open = ctx.createScopeSync();
+      expect(ctx.describe().children).toHaveLength(1);
+      await open.close();
+      expect(ctx.describe().children).toHaveLength(0);
+
+      await ctx.close();
+    });
+
+    it('closes every open scope when the context closes', async () => {
+      const closed: string[] = [];
+      class ScopedResource {
+        id = crypto.randomUUID();
+      }
+
+      const ctx = new ContainerContext('test');
+      ctx.register(
+        provide(ScopedResource, () => new ScopedResource(), {
+          scope: 'scoped',
+          onClose: (r) => {
+            closed.push(r.id);
+          },
+        }),
+      );
+      await ctx.start();
+
+      const done = ctx.createScopeSync();
+      done.scope.get(ScopedResource);
+      await done.close();
+
+      const a = ctx.createScopeSync();
+      const b = ctx.createScopeSync();
+      const idA = a.scope.get(ScopedResource).id;
+      const idB = b.scope.get(ScopedResource).id;
+      closed.length = 0;
+
+      await ctx.close();
+      expect(closed.sort()).toEqual([idA, idB].sort());
+
+      // A scope closed by its parent closes once.
+      await a.close();
+      expect(closed).toHaveLength(2);
+    });
+
+    it('still describes its modules once closed', async () => {
+      class AuthService {}
+
+      const ctx = new ContainerContext('test');
+      ctx.mount({ getRegistrations: () => [provide(AuthService)], getRequirements: () => [] }, 'auth');
+      await ctx.start();
+      await ctx.close();
+
+      expect(ctx.describe().children.map((c) => c.name)).toEqual(['auth']);
+    });
+
+    it('runs the close hooks of a scope once when it and the context close together', async () => {
+      let closes = 0;
+      class ScopedResource {}
+
+      const ctx = new ContainerContext('test');
+      ctx.register(
+        provide(ScopedResource, () => new ScopedResource(), {
+          scope: 'scoped',
+          onClose: async () => {
+            await Promise.resolve();
+            closes++;
+          },
+        }),
+      );
+      await ctx.start();
+
+      const { scope, close } = ctx.createScopeSync();
+      scope.get(ScopedResource);
+      await Promise.all([close(), ctx.close()]);
+      expect(closes).toBe(1);
+    });
+
     it('should throw when context is not started', async () => {
       const ctx = new ContainerContext('test');
       await expect(ctx.createScope()).rejects.toThrow('requires the context to be started');
@@ -1186,6 +1282,31 @@ describe('ContainerContext', () => {
       expect(ctx.unitScopeSync()).not.toBe(first);
       await first.close();
       await ctx.close();
+    });
+
+    it('keeps the root children bounded over many units, scoped or not', async () => {
+      class RequestData {}
+
+      const shared = new ContainerContext('test');
+      shared.register(provide(Database));
+      await shared.start();
+      const scoped = new ContainerContext('test');
+      scoped.register(provide(RequestData, { scope: 'scoped' }));
+      await scoped.start();
+
+      for (let i = 0; i < 500; i++) {
+        const unit = shared.unitScopeSync();
+        unit.scope.get(Database);
+        await unit.close();
+        const own = scoped.unitScopeSync();
+        own.scope.get(RequestData);
+        await own.close();
+      }
+
+      expect(shared.describe().children).toHaveLength(1);
+      expect(scoped.describe().children).toHaveLength(0);
+      await shared.close();
+      await scoped.close();
     });
   });
 

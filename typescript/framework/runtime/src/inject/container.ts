@@ -28,7 +28,11 @@ export class Container {
   readonly name: string;
 
   private parent?: Container;
-  private children: Container[] = [];
+  /**
+   * Open children only: a child leaves this set once it has closed. Built on
+   * the first child, so a leaf container, such as a request scope, holds none.
+   */
+  private children?: Set<Container>;
   private providers = new Map<Token, Provider>();
   private instances = new Map<Token, unknown>();
   /** In-flight async resolutions, keyed by token, for concurrent de-duplication. */
@@ -36,6 +40,10 @@ export class Container {
   private tags = new Map<string, Set<Token>>();
   private resolving = new Set<Token>();
   private closed = false;
+  /** The close in flight or done, so concurrent or repeated closes run it once. */
+  private closing?: Promise<void>;
+  /** Set as a close starts, before its first await, so its children see it. */
+  private closeStarted = false;
   private closeHooks: Array<{ token: Token; hook: (instance: unknown) => void | Promise<void> }> = [];
   /** @internal */
   debugLogger?: DiDebugLogger;
@@ -44,7 +52,8 @@ export class Container {
     this.name = name;
     this.parent = parent;
     if (parent) {
-      parent.children.push(this);
+      parent.children ??= new Set();
+      parent.children.add(this);
       this.debugLogger = parent.debugLogger;
     }
   }
@@ -474,7 +483,7 @@ export class Container {
       (token, fromChild) => this.hasToken(token, fromChild),
       (token) => this.findProvider(token),
     );
-    for (const child of this.children) {
+    for (const child of this.children ?? []) {
       issues.push(...child.validateRecursive());
     }
     return issues;
@@ -505,7 +514,7 @@ export class Container {
     }
 
     // Resolve children
-    for (const child of this.children) {
+    for (const child of this.children ?? []) {
       await child.resolveAll();
     }
   }
@@ -576,24 +585,38 @@ export class Container {
     }
 
     // Recurse into children
-    for (const child of this.children) {
+    for (const child of this.children ?? []) {
       await child.refreshDynamic();
     }
   }
 
   /**
    * Closes this container and all children, calling onClose hooks in reverse order.
+   *
+   * Once closed, the container leaves its parent's children, so a parent that
+   * outlives many short-lived scopes holds only the open ones; a child its
+   * closing parent closes stays listed, so a closed tree still describes its
+   * modules. A later call, while the close is in flight or after it, shares
+   * that close.
    */
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    this.closing ??= this.runClose();
+    return this.closing;
+  }
+
+  private async runClose(): Promise<void> {
+    this.closeStarted = true;
     const logger = useLogger('putnami:di');
 
-    // Close children first (reverse order). A single child's failure must not
-    // abort closing the remaining children.
-    for (let i = this.children.length - 1; i >= 0; i--) {
+    // Close children first (reverse order), from a snapshot since each child
+    // leaves the set as it closes. A single child's failure must not abort
+    // closing the remaining children.
+    const children = this.children ? [...this.children] : [];
+    for (let i = children.length - 1; i >= 0; i--) {
       try {
-        await this.children[i].close();
+        await children[i].close();
       } catch (err) {
-        logger.error(`[close] child container '${this.children[i].name}' failed to close`, err);
+        logger.error(`[close] child container '${children[i].name}' failed to close`, err);
       }
     }
 
@@ -616,6 +639,7 @@ export class Container {
     this.instances.clear();
     this.pendingAsync.clear();
     this.closeHooks = [];
+    if (this.parent?.closeStarted === false) this.parent.children?.delete(this);
   }
 
   /**
@@ -651,7 +675,7 @@ export class Container {
       name: this.name,
       closed: this.closed,
       providers,
-      children: this.children.map((c) => c.describe(options)),
+      children: this.children ? [...this.children].map((c) => c.describe(options)) : [],
     };
 
     if (options?.validate) {
