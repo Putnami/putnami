@@ -240,6 +240,7 @@
     "cli/job-planning-execution#an-interactive-command-stops-on-its-own-terms",
     "cli/job-planning-execution#an-interactive-launch-names-the-directory-it-was-typed-in",
     "cli/job-planning-execution#an-interactive-subcommand-refuses-a-preview-it-cannot-honor",
+    "cli/job-planning-execution#an-unreachable-machine-process-stops",
     "cli/job-planning-execution#batch-parity-and-live-cells-follow-declared-kinds",
     "cli/job-planning-execution#candidate-cut-and-history-follow-the-key",
     "cli/job-planning-execution#canonical-result",

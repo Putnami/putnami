@@ -1857,6 +1857,20 @@
         }
       },
       {
+        "id": "an-unreachable-machine-process-stops",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-supervisor-whose-directory-is-removed-stops-with-its-workers",
+            "a-replaced-socket-stops-the-supervisor-and-stays-in-place"
+          ]
+        }
+      },
+      {
         "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",
         "stage": "coded",
         "evidenceKinds": [

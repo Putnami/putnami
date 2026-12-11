@@ -1588,7 +1588,11 @@ Putnami home. The supervisor lives in `$XDG_RUNTIME_DIR/putnami` on Linux,
 `$TMPDIR/putnami-<uid>` on macOS, else `~/.putnami/machine`, a directory only
 the user can open; it accepts only connections from its own user. A worker
 stops after an hour with no run, the supervisor after three hours with no
-worker.
+worker. A supervisor whose socket is removed, with its directory or alone, or
+replaced, stops with its workers, at once on Linux and within a minute on
+macOS, since no client can reach it again, and one whose directory is gone
+when it starts exits without creating it
+([ADR](adr/an-unreachable-machine-supervisor-stops.md)).
 
 ### `completion`
 

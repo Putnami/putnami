@@ -80,6 +80,11 @@ type supervisor struct {
 	exeInfo  os.FileInfo
 	started  time.Time
 	listener *net.UnixListener
+	// sock is the socket's path, and sockID the file the listener bound
+	// there: once the path names no file or another one, no client can reach
+	// this supervisor again (socketOurs).
+	sock   string
+	sockID fileID
 
 	// cpu shares the machine's CPU between the runs of the workers.
 	cpu *cpuLedger
@@ -98,10 +103,14 @@ type supervisor struct {
 // Supervise runs the supervisor until it stops: idle, asked to, or replaced.
 // It returns at once when another supervisor holds the lock.
 func Supervise() int {
-	dir, err := Dir(os.Getenv, true)
+	// The client that starts the supervisor creates its directory (Start).
+	// One that is gone by the time the supervisor looks for it was removed
+	// with what held it, such as a test's home: creating it again would
+	// leave a supervisor no client looks for.
+	dir, err := Dir(os.Getenv, false)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "machine:", err)
-		return 1
+		fmt.Fprintln(os.Stderr, "machine: no directory to serve from")
+		return 0
 	}
 	lock, err := os.OpenFile(filepath.Join(dir, lockName), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
@@ -124,18 +133,28 @@ func Supervise() int {
 		fmt.Fprintln(os.Stderr, "machine:", err)
 		return 1
 	}
-	listener.SetUnlinkOnClose(true)
+	// shutdown unlinks the socket only while it is this supervisor's.
+	listener.SetUnlinkOnClose(false)
+	sockID, ok, err := identify(sock)
+	if !ok || err != nil {
+		_ = listener.Close()
+		fmt.Fprintln(os.Stderr, "machine: the socket is gone as it was bound")
+		return 1
+	}
 	becomeSubreaper()
 	exe, _ := os.Executable()
 	exeInfo, _ := os.Stat(exe)
 	s := &supervisor{exeInfo: exeInfo,
-		dir: dir, exe: exe, started: time.Now(), listener: listener,
+		dir: dir, exe: exe, started: time.Now(), listener: listener, sock: sock, sockID: sockID,
 		cpu: newCPULedger(), workers: map[string]*worker{}, pids: map[int]bool{}, lastUsed: time.Now(), stopped: make(chan struct{}),
 	}
 	trackWorkers(s.workerPIDs)
 	reapOnExit()
 	s.describe()
 	fmt.Fprintf(os.Stderr, "machine: supervisor %d listening, protocol %d\n", os.Getpid(), ProtocolVersion)
+	watchSocket(dir, s.stopIfUnreachable)
+	// The directory may have gone before its watch started.
+	s.stopIfUnreachable()
 	go s.watchIdle()
 	go s.accept()
 	<-s.stopped
@@ -531,10 +550,15 @@ func (s *supervisor) watchIdle() {
 			}
 		}
 		replaced := !sameFile(s.exe, s.exeInfo)
+		unreachable := s.socketGone()
 		empty := len(s.workers) == len(idle) && now.Sub(s.lastUsed) > supervisorIdle
 		s.mu.Unlock()
 		for _, w := range idle {
 			_ = w.ctrl.c.Close() // the worker exits when its channel closes
+		}
+		if unreachable {
+			s.stop(unreachableReason)
+			return
 		}
 		if empty {
 			s.stop("idle")
@@ -549,7 +573,11 @@ func (s *supervisor) watchIdle() {
 }
 
 func (s *supervisor) shutdown() {
+	ours := s.socketOurs()
 	_ = s.listener.Close()
+	if ours {
+		_ = os.Remove(s.sock)
+	}
 	s.mu.Lock()
 	workers := make([]*worker, 0, len(s.workers))
 	for _, w := range s.workers {
@@ -565,8 +593,60 @@ func (s *supervisor) shutdown() {
 		}
 	}
 	s.describeMu.Lock()
-	_ = os.Remove(filepath.Join(s.dir, descriptionName))
+	if ours {
+		_ = os.Remove(filepath.Join(s.dir, descriptionName))
+	}
 	s.describeMu.Unlock()
+}
+
+// unreachableReason is the log's reason when the supervisor stops because
+// its socket is gone.
+const unreachableReason = "its socket was removed or replaced"
+
+// fileID is the device and inode of a file.
+type fileID struct{ dev, ino uint64 }
+
+// identify is the file path names, not following a link, or false when it
+// names none. An error that does not say the path is absent, such as a
+// transient I/O error, returns err.
+func identify(path string) (fileID, bool, error) {
+	var st unix.Stat_t
+	if err := unix.Lstat(path, &st); err != nil {
+		if errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ENOTDIR) {
+			return fileID{}, false, nil
+		}
+		return fileID{}, false, err
+	}
+	return fileID{dev: uint64(st.Dev), ino: uint64(st.Ino)}, true, nil //nolint:unconvert // Dev is 32-bit on darwin
+}
+
+// socketOurs reports whether the socket's path still names the file this
+// supervisor's listener bound. A removed path, or a directory removed with
+// it, leaves no way for a client to reach this supervisor; a path that names
+// another file is a successor's.
+// A path the supervisor cannot stat for another reason is neither: the
+// supervisor neither stops for it nor removes or writes what may be a
+// successor's.
+func (s *supervisor) socketOurs() bool {
+	id, ok, err := identify(s.sock)
+	return err == nil && ok && id == s.sockID
+}
+
+// socketGone reports whether the socket's path is known to name no file or
+// another one.
+func (s *supervisor) socketGone() bool {
+	id, ok, err := identify(s.sock)
+	return err == nil && (!ok || id != s.sockID)
+}
+
+// stopIfUnreachable stops the supervisor, with its workers once their runs
+// end, when no client can reach it any more: what it holds would serve no
+// run, and it would otherwise wait for its idle bound. It removes nothing a
+// successor wrote (shutdown).
+func (s *supervisor) stopIfUnreachable() {
+	if s.socketGone() {
+		s.stop(unreachableReason)
+	}
 }
 
 func (s *supervisor) status() *Status {
@@ -596,6 +676,9 @@ func (s *supervisor) describe() {
 	case <-s.stopped:
 		return // shutdown removes the description
 	default:
+	}
+	if !s.socketOurs() {
+		return // supervisor.json may be a successor's
 	}
 	data, err := json.MarshalIndent(s.status(), "", "  ")
 	if err != nil {

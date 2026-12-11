@@ -90,7 +90,7 @@
     },
     {
       "id": "a-workspace-once-command-plans-one-job",
-      "text": "A workspace-once command plans exactly one job per session, whatever the selection holds, unless the workspace disables its extension."
+      "text": "A workspace-once command plans one job per session, whatever the selection holds, unless the workspace disables its extension."
     },
     {
       "id": "preview-no-effects",
@@ -262,7 +262,7 @@
     },
     {
       "id": "tree-keyed-task-cache",
-      "text": "Runs on one tree at one base version compute one task cache key, except that a version-aware task follows its publish version."
+      "text": "Runs on one tree at one base version compute one cache key, except that a version-aware task follows its publish version."
     },
     {
       "id": "a-verdict-policy-is-no-build-input",
@@ -454,11 +454,11 @@
     },
     {
       "id": "a-background-job-is-never-held-by-its-terminal",
-      "text": "On Linux, a non-interactive job writes to its terminal without stopping, and one that job control stops anyway fails within two seconds."
+      "text": "On Linux, a non-interactive job writes to its terminal without stopping, and one job control stops anyway fails within two seconds."
     },
     {
       "id": "a-workspace-hook-is-never-held-by-its-terminal",
-      "text": "On Linux, a workspace hook writes to its terminal without stopping, and one that job control stops anyway fails as stopped within two seconds."
+      "text": "On Linux, a workspace hook writes to its terminal without stopping, and one job control stops anyway fails as stopped within two seconds."
     },
     {
       "id": "a-cycle-among-delegated-projects-loads",
@@ -467,6 +467,10 @@
     {
       "id": "the-machine-process-accelerates-and-never-decides",
       "text": "A machine process run gives the plan, keys, outcomes and exit code its own process would."
+    },
+    {
+      "id": "an-unreachable-machine-process-stops",
+      "text": "An unreachable supervisor stops."
     },
     {
       "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",
@@ -481,6 +485,7 @@
     "tooling/cli/doc/adr/cli-vnext-contracts.md",
     "tooling/cli/doc/adr/the-core-declares-no-development-verb.md",
     "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md",
-    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md",
+    "tooling/cli/doc/adr/an-unreachable-machine-supervisor-stops.md"
   ]
 }
