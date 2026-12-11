@@ -1,6 +1,6 @@
 import { type DatabaseSpanTarget, startQuerySpan } from '../observability/database-tracing';
 import type { ReservedSqlClient, SqlClient, TransactionSqlClient } from '../sql-client';
-import { type LeasedMember, leaseMember, memberLeaserNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
+import { type LeasedMember, leaseMember, memberSharerNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
 import {
   beginOn,
   type CapturedQuery,
@@ -257,20 +257,18 @@ function runNowOn(
   closed: () => boolean,
   target: DatabaseSpanTarget | undefined,
 ): RunNow {
-  // The pool's own leaser, read once: the pool of a client never changes.
-  const leaseNow = memberLeaserNow(physical);
+  // The pool's own sharer, read once: the pool of a client never changes.
+  const sharer = memberSharerNow(physical);
   return (strings, values, settle) => {
-    if (closed() || leaseNow === undefined) {
+    if (closed() || sharer === undefined) {
       return undefined;
     }
-    const leased = leaseNow(wanted);
+    // A member whose session holds the path, shared: a member it would lease
+    // alone, whose path must be set, it gives back at once, and the set goes
+    // through the client's own path, which leases this member again: no idle
+    // member holds the path, and it is the most recently released.
+    const leased = sharer.share(wanted);
     if (leased === undefined) {
-      return undefined;
-    }
-    if (leased.session.searchPath !== wanted) {
-      // The set goes through the client's own path, which leases this member
-      // again: no idle member holds the path, and it is the most recently released.
-      leased.release();
       return undefined;
     }
     const span = startQuerySpan(target, () => statementText({ kind: 'template', strings, values }));
@@ -279,7 +277,7 @@ function runNowOn(
       query = driverQuery(leased.sql, strings, values);
       query.execute();
     } catch (error) {
-      leased.release();
+      sharer.release(leased);
       const reason = normalizeError(error);
       span?.fail(reason);
       throw reason;
@@ -292,7 +290,7 @@ function runNowOn(
       (result) => {
         span?.end(result);
         try {
-          leased.release();
+          sharer.release(leased);
         } catch (releaseError) {
           settle.error(normalizeError(releaseError));
           return;
@@ -303,7 +301,7 @@ function runNowOn(
         const reason = normalizeError(error);
         span?.fail(reason);
         try {
-          leased.release();
+          sharer.release(leased);
         } catch (releaseError) {
           settle.error(normalizeError(releaseError));
           return;

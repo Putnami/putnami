@@ -87,6 +87,28 @@ export interface LeasedMember {
 
 const LEASE: unique symbol = Symbol('putnami.database.lease');
 const LEASE_NOW: unique symbol = Symbol('putnami.database.leaseNow');
+const SHARE_NOW: unique symbol = Symbol('putnami.database.shareNow');
+
+/**
+ * A member shared at once by one operation, with no lease object: the
+ * operation gives it back through its {@link MemberSharer}, exactly once.
+ */
+export interface SharedMember {
+  readonly sql: SQL;
+  readonly session: MemberSession;
+}
+
+/**
+ * What {@link memberSharerNow} answers: `share` hands a member whose session
+ * holds `searchPath`, shared, where {@link leaseMemberNow} would grant one
+ * shared; `undefined` where it would wait, or grant one alone (a member
+ * whose session holds another path, which it then gives back as that lease's
+ * release would). `release` gives a shared member back, once per `share`.
+ */
+export interface MemberSharer {
+  share(searchPath: string): SharedMember | undefined;
+  release(member: SharedMember): void;
+}
 
 /**
  * leaseMember leases a member of `pool` for one operation, or returns
@@ -116,6 +138,15 @@ export function leaseMemberNow(pool: SQL, searchPath?: string): LeasedMember | u
  */
 export function memberLeaserNow(pool: SQL): ((searchPath?: string) => LeasedMember | undefined) | undefined {
   return (pool as unknown as { [LEASE_NOW]?: (searchPath?: string) => LeasedMember | undefined })[LEASE_NOW];
+}
+
+/**
+ * memberSharerNow returns the {@link MemberSharer} of `pool`, read once;
+ * undefined when `pool` is not a pool {@link createDriverPool} built. An
+ * operation that only ever shares its member leases it with no lease object.
+ */
+export function memberSharerNow(pool: SQL): MemberSharer | undefined {
+  return (pool as unknown as { [SHARE_NOW]?: MemberSharer })[SHARE_NOW];
 }
 
 /** The lower bound of the lifetime a member draws when the configuration sets none, in seconds. */
@@ -205,6 +236,12 @@ function isTemplateStringsArray(value: unknown): value is TemplateStringsArray {
   return Array.isArray(value) && Array.isArray((value as { raw?: unknown }).raw);
 }
 
+/** Removes `list[at]`, keeping the order of the others, with no array of the removed (`splice` builds one). */
+function removeAt<T>(list: T[], at: number): void {
+  for (let i = at + 1; i < list.length; i++) list[i - 1] = list[i] as T;
+  list.length--;
+}
+
 /**
  * The members of one pool and who uses them: the lease state machine that
  * lets datasource operations share a connection.
@@ -269,7 +306,7 @@ class MemberSet {
       if (at !== undefined && at >= member.retiresAt) {
         this.retire(member);
       } else if (searchPath !== undefined && member.session.searchPath === searchPath) {
-        this.free.splice(i, 1);
+        removeAt(this.free, i);
         return member;
       }
     }
@@ -379,6 +416,34 @@ class MemberSet {
   }
 
   /**
+   * What {@link leaseNow} grants shared at once under `searchPath`, as the
+   * member itself; undefined where it would wait or grant a member alone. A
+   * member it would grant alone is given back at once, as releasing that
+   * grant would: no operation holds it.
+   */
+  shareNow(searchPath: string): Member | undefined {
+    if (this.waiters.length > 0) return undefined;
+    const at = this.retires && this.free.length > 0 ? this.now() : undefined;
+    const idle = this.takeIdle(searchPath, at);
+    if (idle) {
+      if (idle.session.searchPath === searchPath) {
+        if (idle.shared === 0) idle.progressAt = at ?? this.now();
+        idle.shared++;
+        return idle;
+      }
+      // Granted alone and released: nothing waits, so it goes back to the idle list.
+      this.settle(idle, undefined);
+      return undefined;
+    }
+    const busy = this.takeShared(searchPath, at ?? this.now());
+    if (busy) {
+      busy.shared++;
+      return busy;
+    }
+    return undefined;
+  }
+
+  /**
    * Gives back what one operation held. The pool clock is read once while
    * other operations still use the member, for the stall guard, and once when
    * none does and an operation waits, for its lifetime: that reading is the
@@ -388,8 +453,12 @@ class MemberSet {
    * reads the clock only for the stall guard.
    */
   release(grant: Grant): void {
-    const member = grant.member;
-    if (grant.shared) {
+    this.releaseMember(grant.member, grant.shared);
+  }
+
+  /** {@link release} of `member`, held shared or alone, once. */
+  releaseMember(member: Member, shared: boolean): void {
+    if (shared) {
       member.shared--;
       if (member.shared > 0 || member.exclusive) {
         member.progressAt = this.now();
@@ -502,6 +571,12 @@ export function createDriverPool(
     return set.leaseNow(searchPath);
   };
 
+  /** The shared leases of {@link MemberSharer}: none once the pool ends. */
+  const sharer: MemberSharer = {
+    share: (searchPath) => (ending ? undefined : set.shareNow(searchPath)),
+    release: (member) => set.releaseMember(member as Member, true),
+  };
+
   const helpers = (): SQL => {
     builder ??= makeMember(memberOptions);
     return builder;
@@ -546,5 +621,6 @@ export function createDriverPool(
     close: end,
     [LEASE]: leaseForOperation,
     [LEASE_NOW]: leaseNow,
+    [SHARE_NOW]: sharer,
   }) as unknown as SQL;
 }
