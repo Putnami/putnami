@@ -111,6 +111,15 @@ export interface RouteRuntime {
    * constants, in the shape of the generated routes' contexts.
    */
   contextOf(route: GeneratedRoute): RouteContextOf;
+  /**
+   * The answer of a route whose handler answers a literal, built at start:
+   * the native Response its handler's value gives, its JSON written once,
+   * when nothing reads the request to answer it (the handler it serves
+   * answers a literal, no content negotiation, and a JSON object, array,
+   * number or boolean); `undefined` otherwise, and the route answers as any
+   * other.
+   */
+  literal(route: GeneratedRoute): (() => Response) | undefined;
   /** Bounds every read of the request's body at its route's limit, before any form or handler reads it. */
   bound(ctx: RouteContext): void;
   /** The 413 of a request whose body is over its limit, which answers in place of the handler; `undefined` otherwise. */
@@ -193,7 +202,7 @@ export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
 export const ROUTES_LOADER_KEY = 'routes-loader';
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 6;
+const GENERATOR_VERSION = 7;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -240,6 +249,14 @@ export interface GeneratedRouteShape {
    * the module writes; `undefined` when the route validates no input.
    */
   readonly checks?: Readonly<Record<string, { readonly digest: string; readonly source: string }>>;
+  /**
+   * Whether the handler of a route with no form answers a literal value and
+   * reads nothing else (`answersLiteral`): the module asks the runtime for
+   * the Response it answers. Out of the fingerprint: the runtime checks the
+   * handler it serves again, and a route it does not take answers as any
+   * other, so a module stays valid whichever printer read the source.
+   */
+  readonly literal?: true;
 }
 
 /** What a server's generated routes depend on. */
@@ -544,9 +561,22 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
       "the route's context: its constants, written with the request's fields",
     ),
   );
-  out.push(...head);
   // A route with no form and no deadline answers with the Response of its handler's value itself.
   const direct = route.forms.length === 0 && !shape.deadlines;
+  const literalAnswer = direct && route.literal === true && route.bodyBound === undefined;
+  if (literalAnswer) {
+    out.push(
+      line(
+        2,
+        `const L${index} = rt.literal(${record});`,
+        'the handler answers a literal: its Response, built at start',
+      ),
+    );
+  }
+  out.push(...head);
+  if (literalAnswer) {
+    out.push(line(4, `if (L${index} !== undefined) return L${index}();`, 'nothing reads the request to answer it'));
+  }
   out.push(
     line(
       4,

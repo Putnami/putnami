@@ -624,7 +624,7 @@ type Answered = 'generated' | 'serve' | 'negotiated' | 'outside' | 'more than on
 
 /**
  * `module`, its runtime watched: each request the generated table takes is recorded as its route's
- * generated code (it builds the request's context with its route's factory), `rt.serve` (the whole pipeline) or
+ * generated code (it builds the request's context with its route's factory, or answers its literal), `rt.serve` (the whole pipeline) or
  * `rt.negotiated` (the compiled negotiation). A request it does not record never reached the table.
  */
 function watched(module: GeneratedRoutes) {
@@ -649,6 +649,17 @@ function watched(module: GeneratedRoutes) {
             return (...args: unknown[]) => {
               calls.push({ answered: 'generated', route: names.get(route) });
               return make(...args);
+            };
+          };
+        }
+        if (key === 'literal') {
+          // A literal route answers from the Response it built at start, with no context.
+          return (route: unknown) => {
+            const answer = call(route) as (() => Response) | undefined;
+            if (answer === undefined) return undefined;
+            return () => {
+              calls.push({ answered: 'generated', route: names.get(route) });
+              return answer();
             };
           };
         }
@@ -1011,6 +1022,41 @@ describe('generated routes', () => {
           section,
           bounded: unsafe,
         });
+      }
+    },
+  );
+
+  specTest(
+    'a literal route answers from a Response built at start, as its compiled route',
+    { ...requirement, check: 'a-literal-route-answers-from-a-response-built-at-start-as-its-compiled-route' },
+    async () => {
+      /** The section of `code` that emits the route whose function is `name`. */
+      const section = (code: string, name: string) =>
+        code.split('\n\n').find((part) => part.includes(`function ${name}(`)) as string;
+      const bare = sourceRoutes(await generated('bare'));
+      // `() => ({ plain: true })` and `() => ({ sync: true })`: their Response is built at start.
+      for (const name of ['GET_plain', 'GET_answers_sync']) {
+        const route = section(bare, name);
+        expect(route).toMatch(/const L\d+ = rt\.literal\(R\d+\);/);
+        expect(route).toMatch(/if \(L\d+ !== undefined\) return L\d+\(\);/);
+        // A request the runtime does not answer from it runs in its async context, as any other.
+        expect(route).toContain(`rt.inContext(ctx, run_${name})`);
+      }
+      // A handler that reads its request builds its context.
+      expect(section(bare, 'GET_answers_query')).not.toContain('rt.literal(');
+      // A form may act on the answer: a literal route that runs one answers as any other.
+      expect(sourceRoutes(await generated('matched'))).not.toContain('rt.literal(');
+
+      // Served, the literal route answers as its compiled route, from the Response built at start.
+      const compiled = await start('bare');
+      const served = await start('bare', golden.bare);
+      for (const path of ['/plain', '/answers/sync']) {
+        const [want, got] = [await fetch(`${compiled.base}${path}`), await fetch(`${served.base}${path}`)];
+        expect([got.status, got.headers.get('content-type'), await got.text()]).toEqual([
+          want.status,
+          want.headers.get('content-type'),
+          await want.text(),
+        ]);
       }
     },
   );

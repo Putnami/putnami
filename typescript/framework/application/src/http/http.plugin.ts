@@ -1,5 +1,6 @@
 import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
+import { answersLiteral } from './literal-handler';
 import { type Server, serve } from 'bun';
 import { type ContainerContext, HttpException, runInContext, tryContext, useConfig, useLogger } from '@putnami/runtime';
 import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
@@ -75,6 +76,7 @@ import { requestAcceptOf } from './request-accept';
 import { pathnameOf } from './url.scanner';
 import { boundRequestBody, requestBodyBound } from './request-body-bound';
 import { RequestDeadlines } from './request-deadlines';
+import { JSON_HEADERS, sharedInit } from './response-init';
 import { RouteController } from './route.controller';
 import type { NativeResponder, RequestRewrite, RouteHandler, RouteOptions } from './route.type';
 import {
@@ -1093,10 +1095,11 @@ export class HttpPlugin implements Plugin {
       const routes = compiledEndpoints.map(({ endpoint, compiled, accept }): GeneratableRoute => {
         const parts = endpointAnswerOf(compiled.handler as RouteHandler);
         const method = endpoint.method;
+        const handler = parts === undefined ? compiled.handler : (parts.inner as RouteHandler<HttpRequestContext>);
         return {
           endpoint,
           compiled,
-          handler: parts === undefined ? compiled.handler : (parts.inner as RouteHandler<HttpRequestContext>),
+          handler,
           parts,
           shape: {
             method,
@@ -1115,6 +1118,7 @@ export class HttpPlugin implements Plugin {
             bodyBound:
               method === 'GET' || method === 'HEAD' ? undefined : requestBodyBound(compiled.matched, maxBodySizeBytes),
             ...checksOf(endpoint.match.handler as RouteHandler),
+            ...(compiled.forms.length === 0 && answersLiteral(handler) ? { literal: true as const } : {}),
           },
         };
       });
@@ -1180,6 +1184,26 @@ export class HttpPlugin implements Plugin {
             dispatcher: httpDispatcher,
             maxBodySizeBytes,
           }) as unknown as RouteContextOf;
+        },
+        literal: (route) => {
+          const { handler, parts } = route as GeneratableRoute;
+          // Checked again here: the module may have been written where another printer read the source.
+          if (contentNegotiation || !answersLiteral(handler)) return undefined;
+          // The handler reads nothing: its value is the same on every call, and the same as at start.
+          const value = (handler as () => unknown)();
+          const kind = typeof value;
+          if (!((kind === 'object' && value !== null) || kind === 'number' || kind === 'boolean')) return undefined;
+          // An endpoint answers its handler's value itself when it is not `undefined`, natively as JSON.
+          try {
+            if (parts !== undefined && parts.answer(undefined as unknown as HttpRequestContext, value) !== value) {
+              return undefined;
+            }
+          } catch {
+            return undefined;
+          }
+          const text = JSON.stringify(value);
+          const init = sharedInit(JSON_HEADERS, 200);
+          return () => new Response(text, init);
         },
         bound: (context) => boundRequestBody(context as HttpRequestContextInternal, maxBodySizeBytes),
         refusal: (context) => (context as HttpRequestContextInternal).__bodyRefusal,
