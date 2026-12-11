@@ -347,6 +347,10 @@ describe('ctx.defer', () => {
       // Each scope a distinct object, so a read of the wrong one shows.
       const scopes: ScopeContext[] = [];
       const containerContext = {
+        // A provider is scoped: each request scope, and each later run's, is its own.
+        unitScopeSync(): DetachedScope {
+          return containerContext.createScopeSync();
+        },
         createScopeSync(): DetachedScope {
           counters.created++;
           const scope = { id: counters.created } as unknown as ScopeContext;

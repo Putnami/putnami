@@ -1122,6 +1122,73 @@ describe('ContainerContext', () => {
     });
   });
 
+  describe('unitScopeSync (the scope of one unit of work)', () => {
+    class Database {
+      query() {
+        return 'data';
+      }
+    }
+
+    it('shares one scope between units when no provider is scoped, and its close does nothing', async () => {
+      const ctx = new ContainerContext('test');
+      ctx.register(provide(Database));
+      await ctx.start();
+
+      const first = ctx.unitScopeSync();
+      const second = ctx.unitScopeSync();
+      expect(first.shared).toBe(true);
+      expect(second).toBe(first);
+      expect(first.scope.get(Database)).toBe(ctx.get(Database));
+      await first.close();
+      // A unit that closed its scope leaves it whole for the others.
+      expect(second.scope.get(Database).query()).toBe('data');
+      // Not the scope createScopeSync gives: that one is the caller's own.
+      expect(ctx.createScopeSync()).not.toBe(first);
+
+      await ctx.close();
+      expect(() => ctx.unitScopeSync()).toThrow();
+    });
+
+    specTest(
+      'gives each unit a scope of its own when a provider is scoped',
+      {
+        feature: 'typescript/dependency-injection',
+        requirement: 'scope-isolation',
+        check: 'a-unit-scope-is-its-own-when-a-provider-is-scoped',
+      },
+      async () => {
+        class RequestId {
+          id = crypto.randomUUID();
+        }
+        const ctx = new ContainerContext('test');
+        ctx.register(provide(Database));
+        ctx.register(provide(RequestId, { scope: 'scoped' }));
+        await ctx.start();
+
+        const first = ctx.unitScopeSync();
+        const second = ctx.unitScopeSync();
+        expect(first.shared).toBeUndefined();
+        expect(second).not.toBe(first);
+        expect(first.scope.get(RequestId)).toBe(first.scope.get(RequestId));
+        expect(first.scope.get(RequestId)).not.toBe(second.scope.get(RequestId));
+        await first.close();
+        await second.close();
+        await ctx.close();
+      },
+    );
+
+    it('gives each unit a scope of its own with the debug logger on, so it counts each one', async () => {
+      const ctx = new ContainerContext('test', { debug: true });
+      ctx.register(provide(Database));
+      await ctx.start();
+      const first = ctx.unitScopeSync();
+      expect(first.shared).toBeUndefined();
+      expect(ctx.unitScopeSync()).not.toBe(first);
+      await first.close();
+      await ctx.close();
+    });
+  });
+
   describe('debug mode', () => {
     it('should not throw when debug is enabled', async () => {
       class Service {}

@@ -46,6 +46,7 @@ async function userBody(request: Request): Promise<UserBody | undefined> {
 
 const invalid = () => Response.json({ error: 'Invalid input' }, { status: 400 });
 const health = () => Response.json({ status: 'ok' });
+const greeting = { text: 'hello' };
 
 /** A query parameter as a number, the default when absent, or NaN when it is not one. */
 function numberParam(params: URLSearchParams, name: string, fallback: number): number {
@@ -60,6 +61,8 @@ Bun.serve({
     '/healthz': () => new Response('ok'),
     '/livez': health,
     '/health': { GET: health },
+    // The same answer as the framework's `inject` route, from a module-level instance.
+    '/inject': { GET: async () => Response.json({ greeting: greeting.text }) },
     '/check': {
       POST: async (request) => {
         const body = await userBody(request);

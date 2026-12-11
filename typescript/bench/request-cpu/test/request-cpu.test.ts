@@ -293,6 +293,8 @@ describe('request CPU bench', () => {
       'wrong',
     ]);
     expect(() => parseOptions(['--scenarios', 'head'])).toThrow(/without plain/);
+    // The DI request scope is measured on demand, on plain too.
+    expect(parseOptions(['--scenarios', 'inject,health']).scenarios).toEqual(['health', 'inject']);
     expect(() => parseOptions(['--scenarios', 'trace'])).toThrow(/--scenarios/);
     // The default run measures what a built application serves by default: its generated routes.
     expect(parseOptions([]).routes).toBe('generated');

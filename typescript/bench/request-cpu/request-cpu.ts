@@ -136,7 +136,13 @@ export const SCENARIOS = [...ROUTES, 'mixed'] as const;
  * it does not serve, 405).
  */
 export const METHOD_SCENARIOS = ['head', 'options', 'wrong'] as const;
-export const ALL_SCENARIOS = [...SCENARIOS, ...METHOD_SCENARIOS] as const;
+/**
+ * The routes measured on demand (`--scenarios`) on every configuration,
+ * `plain` included: `inject` (a handler that injects a singleton, no
+ * database), the cost of the DI request scope.
+ */
+export const ON_DEMAND_SCENARIOS = ['inject'] as const;
+export const ALL_SCENARIOS = [...SCENARIOS, ...METHOD_SCENARIOS, ...ON_DEMAND_SCENARIOS] as const;
 /** The framework's configurations, then `plain`: the same routes on `Bun.serve` alone, the floor. */
 export const CONFIGS = ['default', 'bare', 'matched', 'off', 'plain'] as const;
 /** The request shapes that carry an allocation budget: each route of the service, not the probe or the mix. */
@@ -150,7 +156,8 @@ type RouteName = (typeof ROUTES)[number];
 /** A scenario every run measures and every baseline holds. */
 export type CoreScenario = (typeof SCENARIOS)[number];
 export type MethodScenario = (typeof METHOD_SCENARIOS)[number];
-export type Scenario = CoreScenario | MethodScenario;
+export type OnDemandScenario = (typeof ON_DEMAND_SCENARIOS)[number];
+export type Scenario = CoreScenario | MethodScenario | OnDemandScenario;
 export type Config = (typeof CONFIGS)[number];
 
 /** One route as the load process sends it. */
@@ -227,7 +234,7 @@ export interface LiveHeap {
 
 export interface ConfigResult {
   /** Every core scenario in a baseline; a method scenario when the run measured it. */
-  scenarios: Record<CoreScenario, ScenarioCost> & Partial<Record<MethodScenario, ScenarioCost>>;
+  scenarios: Record<CoreScenario, ScenarioCost> & Partial<Record<MethodScenario | OnDemandScenario, ScenarioCost>>;
   liveHeap: LiveHeap;
 }
 
@@ -1285,6 +1292,7 @@ function routesFor(id: string): (scenario: Scenario, config: Config) => RouteReq
   };
   return (scenario, config) => {
     if (scenario === 'mixed') return ROUTES.map((route) => requests[route]);
+    if (scenario === 'inject') return [{ method: 'GET', path: '/inject', expectStatus: 200 }];
     if (scenario === 'head' || scenario === 'options' || scenario === 'wrong') {
       return [methodRequest(scenario, config, `/users/${id}`)];
     }

@@ -48,6 +48,8 @@ export class ContainerContext {
   private root: Container;
   private moduleContainers: Container[] = [];
   private scopedProviderCache?: Array<{ provider: Provider }>;
+  /** The scope {@link unitScopeSync} shares while no provider is scoped, built on its first call. */
+  private sharedScope?: DetachedScope;
   private state: 'idle' | 'started' | 'closed' = 'idle';
   private options: ContainerContextOptions;
   private diDebugLogger?: DiDebugLogger;
@@ -318,6 +320,28 @@ export class ContainerContext {
         this.diDebugLogger?.onScopeClose();
       },
     };
+  }
+
+  /**
+   * The scope of one unit of work, such as an HTTP request: a fresh one, as
+   * {@link createScopeSync} gives, when a provider is scoped. When none is,
+   * a scope would hold nothing of its own: every unit then shares one scope,
+   * built once, that resolves what the root and the modules hold, and whose
+   * `close` does nothing. With the debug logger on, every unit gets a fresh
+   * scope, so the logger counts each one.
+   *
+   * @internal Used by `@putnami/application` for its request scopes.
+   */
+  unitScopeSync(): DetachedScope {
+    if (this.diDebugLogger !== undefined || (this.scopedProviderCache?.length ?? 0) > 0) {
+      return this.createScopeSync();
+    }
+    this.assertStarted('createScope');
+    if (this.sharedScope === undefined) {
+      const scope = this.buildScopeContext(new ScopedContainer('scope', this.root));
+      this.sharedScope = { scope, close: async () => {}, shared: true };
+    }
+    return this.sharedScope;
   }
 
   /**

@@ -307,6 +307,12 @@ export interface DetachedScope {
   scope: ScopeContext;
   /** Closes the scope and disposes scoped instances */
   close: () => Promise<void>;
+  /**
+   * Whether every unit of work shares this scope, as
+   * `ContainerContext.unitScopeSync()` gives it when no provider is scoped:
+   * it holds nothing of its own, and its `close` does nothing.
+   */
+  readonly shared?: true;
 }
 
 /**

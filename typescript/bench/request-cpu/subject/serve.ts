@@ -34,7 +34,7 @@ import {
 } from '@putnami/application';
 import { sql, sqlSourceInline } from '@putnami/database';
 import type { MigrationContributor } from '@putnami/migration';
-import { check, createUser, getUser, health, listUsers, usersMigration } from './users';
+import { check, createUser, Greeting, getUser, health, inject, listUsers, usersMigration } from './users';
 
 const bare: ServerOptions = {
   secure: false,
@@ -82,7 +82,9 @@ const emitPath = process.env['REQUEST_CPU_EMIT_ROUTES'];
 // Without a module, the compiled routes, whatever a build left in the project's .gen.
 const server = http({ ...config.http, routes: routes ?? false });
 const build = () => {
-  const app = application().use(server);
+  const app = application()
+    .provide(Greeting, () => new Greeting())
+    .use(server);
   if (config.logger) app.use(logger());
   return app
     .use(sql({ autoApply: true, requestAbort: config.requestAbort }))
@@ -92,6 +94,7 @@ const build = () => {
       api({ autoScan: false })
         .register('health', health, 'GET')
         .register('check', check, 'POST')
+        .register('inject', inject, 'GET')
         .register('users', listUsers, 'GET')
         .register('users', createUser, 'POST')
         .register('users/[id]', getUser, 'GET'),

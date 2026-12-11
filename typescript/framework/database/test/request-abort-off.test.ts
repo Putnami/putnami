@@ -128,3 +128,31 @@ describe('the request context of a server with sql()', () => {
     expect(swept(await contextKeys({}))).toBe(true);
   });
 });
+
+describe('sql({ unitOfWork })', () => {
+  let app: Application | undefined;
+
+  afterEach(async () => {
+    await app?.stop();
+    app = undefined;
+  });
+
+  /** Whether the requests of a server with `sql(config)` share one DI scope: no provider is request-scoped. */
+  async function sharesRequestScope(config: Parameters<typeof sql>[0]): Promise<boolean> {
+    app = application()
+      .use(http({ port: 0, requestTimeoutMs: 0 }))
+      .use(sql(config));
+    await app.start();
+    const context = app.getActiveContext();
+    if (context === undefined) throw new Error('the application has no DI context');
+    return context.unitScopeSync().shared === true;
+  }
+
+  it('off, the default, registers no request-scoped provider: the requests share one DI scope', async () => {
+    expect(await sharesRequestScope({})).toBe(true);
+  });
+
+  it('on, provides the request-scoped UnitOfWork: each request builds its own DI scope', async () => {
+    expect(await sharesRequestScope({ unitOfWork: true })).toBe(false);
+  });
+});

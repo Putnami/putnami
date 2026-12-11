@@ -40,7 +40,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["a-scoped-provider-is-one-instance-per-scope", "concurrent-scopes-never-share-an-instance"]
+            "checks": [
+              "a-scoped-provider-is-one-instance-per-scope",
+              "concurrent-scopes-never-share-an-instance",
+              "a-unit-scope-is-its-own-when-a-provider-is-scoped"
+            ]
           }
         },
         {

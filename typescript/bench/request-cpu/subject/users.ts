@@ -24,6 +24,16 @@ export { usersMigration } from './users-migration';
 /** GET /health: a compiled route that answers a constant JSON value, no database. */
 export const health = endpoint().handle(() => ({ status: 'ok' }));
 
+/** A service the application provides as a singleton: no provider of the subject is request-scoped. */
+export class Greeting {
+  readonly text = 'hello';
+}
+
+/** GET /inject: a handler that injects a singleton, answered without a database. */
+export const inject = endpoint()
+  .inject({ greeting: Greeting })
+  .handle(async (ctx) => ({ greeting: ctx.deps.greeting.text }));
+
 /** POST /check: a validated body, answered without a database. */
 export const check = endpoint()
   .body({

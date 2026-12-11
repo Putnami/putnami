@@ -1373,7 +1373,19 @@
               "a-switched-off-protection-leaves-no-form-on-the-route",
               "a-request-without-deadline-carries-no-deadline-state",
               "a-request-nothing-follows-carries-no-client-follower",
-              "a-request-without-async-context-enters-none"
+              "a-request-without-async-context-enters-none",
+              "switched-off-security-headers-emit-no-line",
+              "a-switched-off-origin-guard-emits-no-line",
+              "secure-false-emits-no-protection-line",
+              "switched-off-http-methods-leave-the-route-code",
+              "a-route-without-deadline-emits-no-deadline-line",
+              "an-unbounded-body-emits-no-bound-line",
+              "a-server-without-negotiation-matches-no-accept",
+              "a-server-without-async-context-emits-none",
+              "a-server-without-compression-runs-no-compression",
+              "a-server-without-request-log-emits-no-log-line",
+              "a-cookie-session-store-runs-no-session-middleware",
+              "a-request-with-no-scoped-provider-builds-no-scope"
             ]
           }
         },

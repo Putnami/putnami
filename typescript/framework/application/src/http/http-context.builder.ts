@@ -857,7 +857,9 @@ class HttpContext implements AbortHookProtocol {
 
   /**
    * Returns the per-request DI scope, creating it on first use. Requests whose
-   * handler and middleware never resolve a dependency never pay for a scope.
+   * handler and middleware never resolve a dependency never pay for a scope;
+   * when no provider is registered as scoped, every request shares one scope,
+   * which the request holds no slot for and never closes.
    * Returns `undefined` when no DI context is attached (no registrations).
    */
   resolveScope(): ScopeContext | undefined {
@@ -871,7 +873,9 @@ class HttpContext implements AbortHookProtocol {
       const owner = requestOf(this);
       const containerContext = owner[COLD]?._scopeContainerContext ?? owner[SERVED]?.containerContext;
       if (containerContext === undefined) return undefined;
-      scope = containerContext.createScopeSync();
+      scope = containerContext.unitScopeSync();
+      // No provider is scoped: every request shares one scope, which nothing closes, and keeps no slot for it.
+      if (scope.shared === true) return scope.scope;
       if (Object.hasOwn(this, '_scope')) (this as OwnSlots)._scope = scope;
       else HttpContext.coldOf(this)._scope = scope;
     }

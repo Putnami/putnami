@@ -26,6 +26,13 @@ configurations only (not `plain`); a baseline holds none of them:
 | options | `OPTIONS /users/:id` | 204 with `Allow` where the server handles OPTIONS, 404 otherwise |
 | wrong | `PUT /users/:id` | 405 with `Allow` |
 
+On demand too, on every configuration, `plain` included, one more measures
+the DI request scope; a baseline holds none of it:
+
+| Scenario | Request | What it exercises |
+| --- | --- | --- |
+| inject | `GET /inject` | a handler that injects a singleton (`.inject()`), no database; no provider of the subject is request-scoped. `plain` answers the same JSON from a module-level object |
+
 For each scenario it reports, per request:
 
 - the server's CPU time (user and system);
@@ -39,8 +46,9 @@ and its objects.
 
 The bench owns the service it measures, under `subject/`: a `users` table,
 its migration, three endpoints (`subject/users.ts`) that mirror the
-`users` routes of the `typescript/samples/06-database` sample, and two
-without a database, `health` and `check`, all registered on
+`users` routes of the `typescript/samples/06-database` sample, and three
+without a database, `health`, `check` and `inject` (a handler that injects
+the `Greeting` singleton the application provides), all registered on
 `api()` the way the generated route loader registers them, beside
 `platform()`'s `/livez`. `subject/plain.ts` serves the same routes, with the
 same successful answers (paths, statuses, JSON bodies), on `Bun.serve` and Bun's SQL client alone, its validation
@@ -191,7 +199,7 @@ are summarized below, not committed.
 | Flag | Meaning |
 | --- | --- |
 | `--configs LIST` | configurations, comma-separated: `default`, `bare`, `matched`, `off` (`bare,matched`) |
-| `--scenarios LIST` | scenarios, comma-separated: the seven above and the method scenarios `head`, `options`, `wrong` (the seven above) |
+| `--scenarios LIST` | scenarios, comma-separated: the seven above and the method scenarios `head`, `options`, `wrong`, and `inject` (the seven above) |
 | `--rounds N` | rounds over every configuration and scenario (3) |
 | `--seconds S` | measured seconds of the CPU pass per scenario and round (10) |
 | `--alloc-seconds S` | measured seconds of the allocation pass per scenario and round (5) |

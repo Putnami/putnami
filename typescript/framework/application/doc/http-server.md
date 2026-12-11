@@ -354,8 +354,9 @@ providers are still open. A task that throws or rejects is logged as
 and does not change. A task deferred while the tasks run joins them; one
 deferred once they ran, or once the response went out with nothing deferred
 (from a stream, a WebSocket handler or background work), starts at once; such a run
-opens a DI scope of its own and closes it after; the request's scope stays
-closed. `ctx.defer` keeps working
+opens a DI scope of its own and closes it after (when no provider is
+registered as `scoped`, it reads the one scope every request shares); the
+request's scope stays closed. `ctx.defer` keeps working
 once destructured.
 
 Deferred work is not bound to the request's end: the context it runs in
@@ -412,6 +413,7 @@ says what still runs or stays.
 | no `logger()` | the request log middleware | two context fields of the deferred log context |
 | `sql({ requestAbort: false })` | the context read of each query; with `requestTimeoutMs: 0` (`http()` bounds requests by default) and no other plugin that follows the requests, the client sweep entry and its fields on the context | nothing |
 | no request-scoped provider resolved | the request's DI scope, built on the first resolve only | nothing |
+| no provider registered as `scoped` (`sql()` without `unitOfWork`, say) | the request's own DI scope: a request that resolves shares one scope, built once, which nothing closes | nothing |
 
 A plugin of the `@putnami/*` packages that holds abort listeners on the
 requests follows them, as `sql()` does (see the plugins guide): the server

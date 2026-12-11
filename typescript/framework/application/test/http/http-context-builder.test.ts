@@ -11,11 +11,15 @@ import {
 } from '../../src/http/http-context.builder';
 import type { HttpRequestContext } from '../../src/http/http-context.type';
 
-/** Minimal ContainerContext stub that counts scope creation/disposal. */
+/** Minimal ContainerContext stub, with a scoped provider, that counts scope creation/disposal. */
 function fakeContainerContext() {
   const scope = { get: () => undefined, list: () => [], has: () => false } as unknown as ScopeContext;
   const counters = { created: 0, closed: 0 };
   const containerContext = {
+    // A provider is scoped: each request scope is its own.
+    unitScopeSync(): DetachedScope {
+      return containerContext.createScopeSync();
+    },
     createScopeSync(): DetachedScope {
       counters.created++;
       return {
@@ -248,6 +252,37 @@ describe('buildHttpContext lazy DI scope', () => {
 
     await closeRequestScope(ctx);
     expect(counters.closed).toBe(1);
+  });
+});
+
+describe('a request scope shared by every request', () => {
+  it('reads the shared scope, holds no slot for it, and closes nothing', async () => {
+    const scope = { get: () => undefined, list: () => [], has: () => false } as unknown as ScopeContext;
+    let closed = 0;
+    // No provider is scoped: the context hands out its one shared scope.
+    const shared: DetachedScope = {
+      scope,
+      shared: true,
+      close: async () => {
+        closed++;
+      },
+    };
+    const containerContext = { unitScopeSync: () => shared } as unknown as ContainerContext;
+    const contexts = [0, 1].map(() => {
+      const ctx = buildHttpContext<HttpRequestContext>({ req: new Request('http://localhost/test') });
+      attachRequestScope(ctx, containerContext);
+      return ctx;
+    });
+    for (const ctx of contexts) {
+      const before = Reflect.ownKeys(ctx).length;
+      expect(readScope(ctx)).toBe(scope);
+      // A context derived from the request reads the same scope.
+      expect(readScope(Object.create(ctx) as HttpRequestContext)).toBe(scope);
+      expect(Reflect.ownKeys(ctx).length).toBe(before);
+      await closeRequestScope(ctx);
+      expect(readScope(ctx)).toBe(scope);
+    }
+    expect(closed).toBe(0);
   });
 });
 
