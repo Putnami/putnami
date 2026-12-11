@@ -299,7 +299,7 @@ class MemberSet {
       if (at !== undefined && at >= member.retiresAt) {
         this.retire(member);
       } else if (searchPath !== undefined && member.session.searchPath === searchPath) {
-        removeAt(this.free, i);
+        this.free.splice(i, 1);
         return member;
       }
     }
