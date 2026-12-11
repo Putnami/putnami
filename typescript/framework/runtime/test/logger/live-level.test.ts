@@ -207,6 +207,29 @@ describe('live log level', () => {
   );
 });
 
+describe('a record below the level', () => {
+  afterEach(() => {
+    resetLoggerConfig();
+  });
+
+  it('counts once as dropped at each level, with or without params, and reaches no sink', () => {
+    const counts = new Map<string, number>();
+    const remove = observeLogRecords((level: LogLevel, outcome: LogRecordOutcome) => {
+      counts.set(`${level}/${outcome}`, (counts.get(`${level}/${outcome}`) ?? 0) + 1);
+    });
+    setLogLevel('error');
+    const sink = new MemorySink();
+    const logger = new Logger([sink], 'dropped');
+    logger.debug('d');
+    logger.debug('d', { field: 1 });
+    logger.info('i', new Error('not read'));
+    logger.warn('w', 'a', 'b');
+    remove();
+    expect(sink.entries).toEqual([]);
+    expect(Object.fromEntries(counts)).toEqual({ 'debug/dropped': 2, 'info/dropped': 1, 'warn/dropped': 1 });
+  });
+});
+
 describe('Logger.isEnabled', () => {
   afterEach(() => {
     resetLoggerConfig();
