@@ -60,6 +60,12 @@ const Orders = Table(
   },
   { db: DATASOURCE },
 );
+/** The things' table, with a column it lacks. */
+const Lacking = Table(
+  table,
+  { id: Key(String), ownerId: Column(String), absent: Column(Optional(String)) },
+  { db: DATASOURCE },
+);
 /** The same table, with the columns it has: a reserved word, a custom column name; the table has one the schema lacks. */
 const OrdersKnown = Table(
   ordersTable,
@@ -179,8 +185,6 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
     const orders = new Repository(Orders);
     const T = `"${table}"`;
     const O = `"${ordersTable}"`;
-    // A compiled find selects the schema's columns: on Orders, whose table lacks `absent`, it fails with 42703.
-    const lacking = { code: '42703' };
     const cases: [() => Promise<unknown>, typeof Things | typeof Orders, string, unknown[], unknown?][] = [
       [() => things.get({ id: 't1' }), Things, `SELECT * FROM ${T} WHERE id = $1`, ['t1']],
       [() => things.get({ id: 'missing' }), Things, `SELECT * FROM ${T} WHERE id = $1`, ['missing']],
@@ -201,16 +205,14 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
         Orders,
         `SELECT * FROM ${O} WHERE tenant_id = $1 AND id = $2`,
         ['a', 1],
-        lacking,
       ],
       [
         () => orders.find({ tenantId: 'a' }, { orderBy: 'order desc' }),
         Orders,
         `SELECT * FROM ${O} WHERE tenant_id = $1 ORDER BY "order" DESC`,
         ['a'],
-        lacking,
       ],
-      [() => orders.find({ user: 'u2' }), Orders, `SELECT * FROM ${O} WHERE "user" = $1`, ['u2'], lacking],
+      [() => orders.find({ user: 'u2' }), Orders, `SELECT * FROM ${O} WHERE "user" = $1`, ['u2']],
       // A composed find: an operator.
       [
         () => orders.find({ order: { gte: 2 } } as never, { orderBy: 'tenantId, id' }),
@@ -243,7 +245,19 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
       bytes: new Uint8Array([7]),
       label: '<one>',
     } as never);
-    expect(await outcome(() => orders.get({ tenantId: 'a', id: 2 }), false)).toEqual({ code: '42703' });
+    // Orders stores `label` in a column the client does not read under it: its finds select every column, as before.
+    expect(await orders.get({ tenantId: 'a', id: 2 })).toMatchObject({
+      tenantId: 'a',
+      id: 2,
+      order: 1,
+      user: null,
+    } as never);
+    // A schema whose columns all read back under their properties is selected by name: a column its table lacks fails the find.
+    const lacking = new Repository(Lacking);
+    expect(await outcome(() => lacking.get({ id: 't1' }), false)).toEqual({ code: '42703' });
+    expect(await outcome(() => lacking.get({ id: 't1' }), true)).toEqual({ code: '42703' });
+    // A find with an operator selects every column, and leaves the missing field out, as before.
+    expect(await lacking.find({ id: { in: ['t1'] } } as never)).toEqual([{ id: 't1', ownerId: 'o1' }] as never);
     // The columns the table has, read as the client path reads them; the one the schema lacks is not read.
     const known = new Repository(OrdersKnown);
     const O2 = `SELECT * FROM ${O} WHERE tenant_id = $1 ORDER BY id`;
