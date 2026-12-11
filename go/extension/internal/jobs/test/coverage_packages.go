@@ -21,8 +21,16 @@ import (
 // on a directory Go ignores: what it prints for those carries .Error and the
 // template drops it. A package with a syntax error is listed without an
 // error, so `go test` still reports it as today.
+//
+// `-buildvcs=false` keeps the go command from stamping a main package with
+// the module's version control state: the listing prints import paths alone,
+// and the stamp starts two git processes per application module (git status
+// and git log). When git cannot answer (a repository git refuses, such as one
+// another user owns), the stamp also put an error on the main package, which
+// the template dropped from the list: the package is now listed, covered and
+// attributed like the others.
 func listModulePackages(goBinary, dir string, env []string) ([]string, error) {
-	args := []string{"list", "-e", "-f", "{{if not .Error}}{{.ImportPath}}{{end}}", "./..."}
+	args := []string{"list", "-e", "-buildvcs=false", "-f", "{{if not .Error}}{{.ImportPath}}{{end}}", "./..."}
 	output, err := runGoCommand(goBinary, args, dir, env)
 	if err != nil {
 		message := fmt.Sprintf("go list ./... in %s: %v", dir, err)

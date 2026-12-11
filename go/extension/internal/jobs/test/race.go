@@ -255,8 +255,11 @@ func racePackageDirs(files []string) []string {
 // that holds no package: one whose Go files were all deleted, a nested module,
 // or a directory the go tool ignores. `-race` makes the listing fail on a
 // platform the race detector does not support, before anything builds.
+// `-buildvcs=false` keeps a main package's version control stamp, two git
+// processes, out of a listing that prints import paths alone; a stamp git
+// could not answer also dropped the main package from the list.
 func listRacePackages(goBinary, dir string, env []string, dirs []string) ([]string, error) {
-	args := []string{"list", "-race", "-e", "-f", "{{if not .Error}}{{.ImportPath}}{{end}}"}
+	args := []string{"list", "-race", "-e", "-buildvcs=false", "-f", "{{if not .Error}}{{.ImportPath}}{{end}}"}
 	for _, d := range dirs {
 		if d == "." {
 			args = append(args, ".")

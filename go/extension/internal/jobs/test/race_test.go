@@ -613,3 +613,20 @@ func TestRunRace_AHungTestIsATimeoutNotAHostFailure(t *testing.T) {
 		t.Errorf("a hung test names the race detector opt-out; events = %+v", eventsOfType(events, "diagnostic"))
 	}
 }
+
+// TestListRacePackagesListsWithoutTheVCSStamp pins the race listing's
+// arguments: -buildvcs=false keeps a main package's version control stamp,
+// two git processes, out of a listing that prints import paths alone.
+func TestListRacePackagesListsWithoutTheVCSStamp(t *testing.T) {
+	var seen []string
+	mockGoCommandRaw(t, func(_ string, args []string, _ string, _ []string) ([]byte, error) {
+		seen = args
+		return []byte("example.com/a\n"), nil
+	})
+	if _, err := listRacePackages("go", "/work/a", nil, []string{".", "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"list", "-race", "-e", "-buildvcs=false", "-f", "{{if not .Error}}{{.ImportPath}}{{end}}", ".", "./x"}; !slices.Equal(seen, want) {
+		t.Fatalf("go list args = %q, want %q", seen, want)
+	}
+}

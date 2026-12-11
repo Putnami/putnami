@@ -264,6 +264,7 @@ tests.
 - `internal/jobs/planner.TestSharedExecutions_RealGoManifestLeavesNoConflictUnordered`
 - `internal/jobs/planner.TestSharedExecutions_RealGoManifestWithPackage`
 - `internal/jobs/planner.TestTheCLIProjectTunesItsRaceStepDeadline`
+- `internal/jobs/planner.TestTheColdRunProgramsRecordHoldsItsSteps`
 - `internal/jobs/planner.TestTheGeneratedSiteContentSelectionFingerprintFollowsTheGeneratorInputs`
 - `internal/jobs/planner.TestTheGeneratedSiteContentValidationKeyFoldsTheGenerateKey`
 - `internal/jobs/planner.TestThePlanHoldsOnlyLedgeredTasks`

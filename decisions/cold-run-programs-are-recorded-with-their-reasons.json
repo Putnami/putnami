@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "cold-run-programs-are-recorded-with-their-reasons",
+  "statement": "the programs a cold run starts are recorded in tooling/cli/cold-run-programs.json, each step with its reason and what holds it, or none; a test holds the record against the ledgers, and a change that moves them updates it with a new trace",
+  "settled": "2026-12-11",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "tooling/cli/cold-run-programs.json"
+    ],
+    "pointer": "/traced/processes",
+    "rule": "equals",
+    "value": 5579,
+    "whenMissing": "violated"
+  }
+}
