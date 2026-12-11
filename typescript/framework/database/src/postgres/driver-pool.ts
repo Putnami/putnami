@@ -229,12 +229,6 @@ function isTemplateStringsArray(value: unknown): value is TemplateStringsArray {
   return Array.isArray(value) && Array.isArray((value as { raw?: unknown }).raw);
 }
 
-/** Removes `list[at]`, keeping the order of the others, with no array of the removed (`splice` builds one). */
-function removeAt<T>(list: T[], at: number): void {
-  for (let i = at + 1; i < list.length; i++) list[i - 1] = list[i] as T;
-  list.length--;
-}
-
 /**
  * The members of one pool and who uses them: the lease state machine that
  * lets datasource operations share a connection.
