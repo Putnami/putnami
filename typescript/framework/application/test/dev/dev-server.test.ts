@@ -250,6 +250,11 @@ describe('DevServer', () => {
 
   it('restarts nothing when generation changes only the route inventory', async () => {
     const project = makeProject();
+    // Without generated routes: the route inventory is the only generated file the edit changes.
+    writeFileSync(
+      join(project, 'src', 'main.ts'),
+      "import { api, application, http } from '@putnami/application';\nexport const app = () => application().use(http({ routes: false })).use(api());\n",
+    );
     mkdirSync(join(project, 'src', 'api', 'items'));
     const items = join(project, 'src', 'api', 'items', 'route.ts');
     const get = 'export const GET = endpoint(() => ({ items: [] }));\n';
@@ -271,6 +276,42 @@ describe('DevServer', () => {
     // Only the route inventory changed, which no running server reads: Bun's
     // reload of route.ts serves the new method and the dev server restarts nothing.
     expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'none' });
+    await waitFor(async () => {
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/items`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(2000),
+        });
+        return res.status === 200 ? true : undefined;
+      } catch {
+        return undefined;
+      }
+    }, 'the added method');
+  });
+
+  it('lets Bun reload the generated routes module a method added to a route rewrote', async () => {
+    const project = makeProject();
+    mkdirSync(join(project, 'src', 'api', 'items'));
+    const items = join(project, 'src', 'api', 'items', 'route.ts');
+    const get = 'export const GET = endpoint(() => ({ items: [] }));\n';
+    writeFileSync(items, `import { endpoint } from '@putnami/application';\n${get}`);
+    const port = await freePort();
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    await server.start();
+    await waitFor(
+      async () => ((await answer(`http://127.0.0.1:${port}/items`))?.status === 200 ? true : undefined),
+      'the first answer',
+    );
+
+    // A second method changes the route inventory the generate step writes.
+    const edited = nextCycle(server);
+    writeFileSync(
+      items,
+      `import { endpoint } from '@putnami/application';\n${get}export const POST = endpoint(() => ({ created: true }));\n`,
+    );
+    // The generated routes module changed with the route, and the running server imported it:
+    // Bun's watch reloads the server, and the dev server waits for it without restarting it.
+    expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'watch' });
     await waitFor(async () => {
       try {
         const res = await fetch(`http://127.0.0.1:${port}/items`, {
@@ -425,9 +466,14 @@ describe('DevServer', () => {
       async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
       'the first answer',
     );
+    const routesModule = join(project, '.gen', 'src', 'http', 'routes.gen.ts');
+    const routesBefore = readFileSync(routesModule, 'utf8');
     const added = nextCycle(server);
     addRouteFolder(project, 'more', routeModule('{ more: true }'));
     expect(await added).toMatchObject({ ok: true, kind: 'structural', restart: 'watch' });
+    // The cycle rewrote the generated routes module too, and the reloaded server serves the new route.
+    expect(readFileSync(routesModule, 'utf8')).not.toBe(routesBefore);
+    expect((await answer(`http://127.0.0.1:${port}/more`))?.status).toBe(200);
   });
 
   it('reports a wait that a newer change ends as not ok', async () => {
@@ -613,6 +659,10 @@ describe('reloadsItself', () => {
     expect(
       reloadsItself(['/p/.gen/src/static/.static-1.gen.ts'], new Map([['/p/.gen/src/static/.static-1.gen.ts', 'c']])),
     ).toBe(true);
+    // The generated routes module a server imports at start: Bun's watch reloads it.
+    const routes = '/p/.gen/src/http/routes.gen.ts';
+    expect(reloadsItself([routes], new Map([[routes, 'd']]))).toBe(true);
+    expect(reloadsItself([routes], before)).toBe(false);
   });
 });
 

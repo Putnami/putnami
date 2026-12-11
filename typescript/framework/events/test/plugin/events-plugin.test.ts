@@ -1,8 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, relative, resolve } from 'node:path';
-import { Application, type HttpRequestContext, type HttpResponse, registerModuleLoader } from '@putnami/application';
+import {
+  Application,
+  type HttpRequestContext,
+  type HttpResponse,
+  http,
+  registerModuleLoader,
+} from '@putnami/application';
 import { resetConfigLoader, Uuid } from '@putnami/runtime';
 import { getDesignPublications, getTransport, getPublisher } from '../../src/publisher/publisher';
 import { EventsPlugin, events } from '../../src/events.plugin';
@@ -687,6 +693,37 @@ describe('EventsPlugin', () => {
       expect(analytics.started).toBe(true);
       expect(stream.stopped).toBe(true);
       expect(analytics.stopped).toBe(true);
+    });
+  });
+
+  describe('at build', () => {
+    it('subscribes no handler to a running events server while the build writes the routes', async () => {
+      const port = await nextPort();
+      const server = new MemoryServer({ port });
+      await server.start();
+      const subscribe = spyOn(server.getBroker(), 'subscribe');
+      process.env.PUTNAMI_PROJECT_ROOT = createTempDir('build-');
+      cleanupPaths.add(process.env.PUTNAMI_PROJECT_ROOT);
+      const app = new Application()
+        .use(http({ port: 0 }))
+        .use(events({ autoScan: false, port, handlers: [handler(TestTopic).handle(async () => {})] }));
+      try {
+        const result = await app.build({
+          publishCapabilityManifest: false,
+          publishDesignGraph: false,
+          publishMigrationArtifacts: false,
+        });
+        // The build warmed the plugins up to write the routes module.
+        expect(result.exports?.['routes-loader']).toBeDefined();
+        expect(subscribe).not.toHaveBeenCalled();
+
+        // A start in the same process, whose warmup the build held, connects then.
+        await app.start();
+        await waitUntil(() => subscribe.mock.calls.length === 1, 2000);
+      } finally {
+        await app.stop();
+        await server.stop();
+      }
     });
   });
 

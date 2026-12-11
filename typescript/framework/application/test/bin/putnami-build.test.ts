@@ -132,7 +132,7 @@ describe('putnami-build', () => {
       const project = makeServer(root);
       // A development shell still builds for production.
       const result = run([], project, { NODE_ENV: 'development' });
-      expect(result.stderr).toContain('1 module loader(s)');
+      expect(result.stderr).toContain('2 module loader(s)');
       expect(result.exitCode).toBe(0);
       expect(readFileSync(join(project, '.gen/src/serve.bundled.loaders.ts'), 'utf8')).toContain('"api-loader"');
 
@@ -160,6 +160,50 @@ describe('putnami-build', () => {
         server.kill();
         await server.exited;
       }
+    },
+  );
+
+  specTest(
+    'the executable serves the generated routes its build registered, without the project .gen',
+    {
+      feature: 'typescript/generated-routes-default',
+      requirement: 'packaged-routes',
+      check: 'a-compiled-executable-serves-the-generated-routes-it-registered',
+    },
+    async () => {
+      const project = makeServer(root);
+      const result = run([], project);
+      expect(result.exitCode).toBe(0);
+      // The build wrote the routes module and the entry registers it, beside the API loader.
+      expect(readFileSync(join(project, '.gen/src/serve.bundled.loaders.ts'), 'utf8')).toContain('"routes-loader"');
+      const binary = join(project, 'dist', `serve.bundled${targetSuffix(hostCompileTarget())}`);
+      // The executable reads no module from disk: the one it embeds serves.
+      rmSync(join(project, '.gen'), { recursive: true, force: true });
+      const port = await freePort();
+      const server = Bun.spawn([binary], {
+        cwd: root,
+        env: childEnv({ PORT: String(port), NODE_ENV: 'production', LOG_LEVEL: 'debug' }),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      let body: unknown;
+      try {
+        for (let attempt = 0; attempt < 100 && body === undefined; attempt++) {
+          try {
+            body = await (await fetch(`http://127.0.0.1:${port}/`)).json();
+          } catch {
+            await Bun.sleep(100);
+          }
+        }
+      } finally {
+        server.kill();
+        await server.exited;
+      }
+      expect(body).toEqual({ message: 'built without the CLI', env: 'production' });
+      const log = `${await new Response(server.stdout).text()}${await new Response(server.stderr).text()}`;
+      expect(log).not.toContain('generated routes not served');
+      const served = log.split('\n').find((text) => text.includes('"generated routes"'));
+      expect(served).toContain('GET /');
     },
   );
 

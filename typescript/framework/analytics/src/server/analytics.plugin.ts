@@ -192,7 +192,8 @@ export class AnalyticsPlugin implements Plugin {
     const primary = (findSqlPlugin(owner) as Partial<{ primaryDatasource: { name: string } }> | undefined)
       ?.primaryDatasource?.name;
     const datasource = resolveAnalyticsDatasource(config.datasource, primary);
-    logger.info(`analytics: datasource "${datasource}", mode ${config.mode}`);
+    // Reported when the application starts, not by the build's warmup.
+    if (!owner.building) logger.info(`analytics: datasource "${datasource}", mode ${config.mode}`);
 
     const declared = registerDeclared(this.options.events ?? {});
     const httpPlugin = await owner.ensurePlugin(HttpPlugin);

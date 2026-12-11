@@ -210,6 +210,7 @@ describe('static() route loaders in a packaged workload', () => {
       const { projectRoot, loaders } = await builtWorkload();
       // The skipLoading plugin takes no slot; the others follow registration order.
       expect(loaders).toEqual({
+        'routes-loader': join(projectRoot, '.gen', 'src', 'http', 'routes.gen.ts'),
         'static-1-loader': join(projectRoot, '.gen', 'src', 'static', '.static-1.gen.ts'),
         'static-loader': join(projectRoot, '.gen', 'src', 'static', '.static.gen.ts'),
       });
@@ -233,6 +234,7 @@ describe('static() route loaders in a packaged workload', () => {
     async () => {
       const { projectRoot, singleLoaders, singleLoaderBytes } = await builtWorkload();
       expect(singleLoaders).toEqual({
+        'routes-loader': join(projectRoot, '.gen', 'src', 'http', 'routes.gen.ts'),
         'static-loader': join(projectRoot, '.gen', 'src', 'static', '.static.gen.ts'),
       });
       // The slot-0 scan never matches the hidden `.static-1/` folder.

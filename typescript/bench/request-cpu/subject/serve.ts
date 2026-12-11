@@ -71,14 +71,16 @@ const migrations: Plugin & MigrationContributor = {
 
 /**
  * With `REQUEST_CPU_ROUTES`, the server serves the routes generated for its
- * shape at that path (`http({ routes })`); with `REQUEST_CPU_EMIT_ROUTES`, it
+ * shape at that path (`http({ routes })`), as a built application serves its
+ * build's by default, otherwise its compiled routes; with `REQUEST_CPU_EMIT_ROUTES`, it
  * starts, writes the routes of its shape there, as a build would, and exits.
  */
 const routesPath = process.env['REQUEST_CPU_ROUTES'];
 const routes = routesPath ? ((await import(routesPath)) as GeneratedRoutes) : undefined;
 const emitPath = process.env['REQUEST_CPU_EMIT_ROUTES'];
 
-const server = http({ ...config.http, ...(routes ? { routes } : {}) });
+// Without a module, the compiled routes, whatever a build left in the project's .gen.
+const server = http({ ...config.http, routes: routes ?? false });
 const build = () => {
   const app = application().use(server);
   if (config.logger) app.use(logger());

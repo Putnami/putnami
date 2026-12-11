@@ -201,7 +201,7 @@ for (const [served, { options, path, generated }] of Object.entries(SERVINGS)) {
 
     /** The served application, serving `routes` when given. */
     const serve = (routes?: GeneratedRoutes) => {
-      const plugin = http({ port: 0, ...options, maxBodySizeBytes: LIMIT, ...(routes ? { routes } : {}) });
+      const plugin = http({ port: 0, ...options, maxBodySizeBytes: LIMIT, routes: routes ?? false });
       for (const reader of Object.keys(READERS) as Reader[]) {
         plugin.post(`/${reader}`, async (ctx) => {
           ran.push(reader);

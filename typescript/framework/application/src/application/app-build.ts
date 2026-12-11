@@ -17,6 +17,21 @@ export function propagateBuildOptions(modules: Module[], options?: BuildOptions)
 }
 
 /**
+ * Mark a module and all of its sub-modules as building, or no longer building.
+ */
+export function propagateBuilding(modules: Module[], building: boolean): void {
+  const propagate = (mod: Module) => {
+    mod.building = building;
+    for (const child of mod.getModules()) {
+      propagate(child);
+    }
+  };
+  for (const mod of modules) {
+    propagate(mod);
+  }
+}
+
+/**
  * Run `generate()` on every plugin (in parallel) and merge their emitted
  * assets and exports into a single {@link GenerateResult}.
  */

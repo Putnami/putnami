@@ -421,31 +421,40 @@ neither the sweep entry nor the deadline state only when no deadline bounds it
 and nothing follows it. A listener added on such a request listens to the
 client's signal itself.
 
-### Generated routes (experimental)
+### Generated routes
 
-An endpoint Bun matches can be served by one plain TypeScript function,
+An endpoint Bun matches is served by one plain TypeScript function,
 generated for the shape of the server: its options, the forms of the
-middlewares acting on each route, and the routes. Off by default: until a
-differential test covers every route shape, each route is served by the
-compiled path.
+middlewares acting on each route, and the routes.
 
-With `http({ routes: true })`, `putnami build` and `putnami generate` write
-the module from the project's source: the plugins warm up and the server
-compiles its routes, without serving a request, and the build writes
-`.gen/src/http/routes.gen.ts`. The started server serves the module the build
-wrote; a packaged build carries it with the other generated modules. A
-plugin whose warmup cannot run at build, because it needs a deploy-time value,
-leaves the build without a module: the build goes on and logs why. The
-build writes the module from the source alone: the telemetry
-`OTEL_EXPORTER_OTLP_ENDPOINT` adds at start acts on every route, so a server
-started with that variable, as Putnami Cloud starts a workload, serves its
-compiled routes and logs why. Declare `telemetry()` in the source to keep the
-generated routes.
+`putnami build` and `putnami generate` write the module from the project's
+source: the plugins warm up, reaching no external system (see the plugins
+guide), and the server compiles its routes, without serving a request, and
+the build writes `.gen/src/http/routes.gen.ts`, only when its bytes change. A
+built application serves the module its build wrote, without any option; a
+compiled executable or image carries it with the other generated modules and
+reads nothing from `.gen`. A plugin whose warmup cannot run at build, because
+it needs a deploy-time value, leaves the build without a module: the build
+goes on and logs why. Of several servers, the one with `http({ routes: true })`
+serves the build's routes; with none set, each serves its compiled routes. A
+server a plugin creates in its own warmup, with no `http()` in the source,
+serves its compiled routes.
+
+The build writes the module from the shape its warmup gives, and, when that
+shape runs no telemetry, the module carries a second shape: the same server
+once telemetry is switched on at start, by the environment
+(`OTEL_EXPORTER_OTLP_ENDPOINT`, as Putnami Cloud starts a workload) or by the
+deployed configuration of `telemetry()` in the source, whose routes run
+`telemetry()`'s form in their own lines. Either server serves its generated
+routes.
+
+`http({ routes: false })` serves the compiled routes, and the build writes no
+module for that server:
 
 ```typescript
 import { application, http } from '@putnami/application';
 
-application().use(http({ requestTimeoutMs: 0, routes: true }));
+application().use(http({ routes: false }));
 ```
 
 A module `emitRoutes` wrote from a server's `routeShape()` can also be passed
@@ -478,8 +487,9 @@ server of another shape (another structural option such as `asyncContext`
 or `requestTimeoutMs`, another middleware form, or another route) serves its
 compiled routes and logs `generated routes not served` with the reason, as
 does a server whose build wrote no module: correctness never depends on
-generation. Build again after a change to the server's options, middlewares
-or routes.
+generation. The log is a warning when `routes` is set, and an information
+otherwise, as a project before its first build has no module. Build again
+after a change to the server's options, middlewares or routes.
 
 A route with middleware forms, a request deadline or a body bound runs them
 in its own lines, in the order its compiled route runs them: each form's

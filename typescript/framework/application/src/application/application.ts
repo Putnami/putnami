@@ -18,6 +18,7 @@ import {
   useLogger,
   watchLogLevel,
 } from '@putnami/runtime';
+import { robustRenameSync } from '@putnami/runtime/robustio';
 import {
   compareReadyEndpoints,
   isValidReadyEndpoint,
@@ -27,7 +28,7 @@ import {
   readyMarker,
   readyEndpointUrl,
 } from '@putnami/runtime/jobs';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { getProjectRoot } from '@putnami/utils';
 import { markStartupFailureLogged } from './app-bootstrap';
@@ -35,11 +36,13 @@ import { assertGeneratedRoutes } from '../bundled/missing-routes';
 import { runBundledStartGuard } from '../bundled/start-guard';
 import { emitDesignGraph } from '../features/design-graph';
 import { createCapabilitiesProducer, invalidateCapabilityManifest } from '../capabilities/capabilities.producer';
-import { propagateBuildOptions, runGenerate, runPostGenerate } from './app-build';
+import { propagateBuilding, propagateBuildOptions, runGenerate, runPostGenerate } from './app-build';
 import { buildAppContainerContext } from './app-container';
 import { closeContainerContext, runShutdownHooks, stopPlugins } from './app-shutdown';
 import { installSignalHandlers } from './app-signals';
 import { attachLogSinkFromEnvironment, type LogSinkHold } from '../telemetry/telemetry.logs';
+import { TelemetryCollector } from '../telemetry/telemetry.collector';
+import { TELEMETRY_OPTION, TelemetryMiddleware } from '../telemetry/telemetry.middleware';
 import { TelemetryPlugin, telemetryFromEnvironment } from '../telemetry/telemetry.plugin';
 import { type ScheduledJob, type ScheduleOptions, Scheduler } from '../schedule/scheduler';
 import { type BuildOptions, type GenerateResult, Module, type Plugin } from './module';
@@ -493,34 +496,48 @@ export class Application extends Module {
 
   /**
    * Writes the generated routes module of the server that serves the build's
-   * routes (`http({ routes: true })`), from the shape it compiles once the
-   * plugins warmed up, without serving;
+   * routes (by default, or `http({ routes: true })`), from the shape it
+   * compiles once the plugins warmed up, without serving;
    * returns its loader export, or nothing when no server serves the build's
-   * routes. A warmup that cannot run at build (it needs a deploy-time value)
-   * writes no module: the build goes on, and the started server serves its
-   * compiled routes and logs why. The telemetry the environment adds at start
-   * is not read here: the module depends on the source alone, as the build's
-   * cache key does. The warmup holds for the next
-   * {@link prepare}, so a start after the build does not warm up twice.
+   * routes. Of several servers, the one that sets `routes: true` serves it;
+   * with none, none does, and the log says why. The plugins warm up with
+   * {@link Module.building} set, so none reaches an external system. A warmup
+   * that cannot run at build (it needs a deploy-time value) writes no module:
+   * the build goes on, and the started server serves its compiled routes and
+   * logs why. A warmup reads configuration and the environment, so the shape
+   * is the one this build's environment gives; the module also carries the
+   * routes of the shape a start gives when the environment switches
+   * telemetry on and the shape has no telemetry yet. The module is rewritten
+   * only when its bytes change, and removed when the build writes none, so
+   * Bun's watch reloads a served application only for a new module. The
+   * warmup holds for the next {@link prepare}, so a start after the build
+   * does not warm up twice.
    */
   private async writeBuildRoutes(): Promise<Record<string, string>> {
     // Loaded here: the HTTP plugin imports this module.
     const { HttpPlugin } = await import('../http/http.plugin');
-    const servers = this.collectPlugins().filter(
-      (entry): entry is { plugin: InstanceType<typeof HttpPlugin>; owner: Module } =>
-        entry.plugin instanceof HttpPlugin && entry.plugin.servesBuildRoutes(),
-    );
-    if (servers.length === 0) return {};
-    if (servers.length > 1) {
+    const { BUILD_ROUTES_MODULE, emitRoutes, ROUTES_LOADER_KEY } = await import('../http/route-generation');
+    type Server = { plugin: InstanceType<typeof HttpPlugin>; owner: Module };
+    const servers = (): Server[] =>
+      this.collectPlugins().filter(
+        (entry): entry is Server => entry.plugin instanceof HttpPlugin && entry.plugin.servesBuildRoutes(),
+      );
+    // Every server opts out with routes: false, or none is composed: the build reads and writes nothing.
+    if (servers().length === 0) return {};
+    const path = join(getProjectRoot(), BUILD_ROUTES_MODULE);
+    // A module of an earlier build would serve a shape this build no longer vouches for.
+    const writeNone = (): Record<string, string> => {
+      rmSync(path, { force: true });
+      return {};
+    };
+    const optedIn = servers().filter((entry) => !entry.plugin.servesBuildRoutesByDefault());
+    if (optedIn.length > 1) {
       throw new Error(
         'the build writes one generated routes module: only one http({ routes: true }) server may serve it',
       );
     }
-    const [{ plugin, owner }] = servers as [(typeof servers)[number]];
-    const { BUILD_ROUTES_MODULE, emitRoutes, ROUTES_LOADER_KEY } = await import('../http/route-generation');
-    const path = join(getProjectRoot(), BUILD_ROUTES_MODULE);
-    // A module of an earlier build would serve a shape this build no longer vouches for.
-    rmSync(path, { force: true });
+    const logger = useLogger('putnami');
+    propagateBuilding([this], true);
     try {
       for (const entry of this.collectPlugins()) {
         if (this._warmedUpAtBuild.has(entry.plugin)) continue;
@@ -530,13 +547,38 @@ export class Application extends Module {
       }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      useLogger('putnami').warn('generated routes not written: a plugin cannot warm up at build', { reason });
-      return {};
+      const message = 'generated routes not written: a plugin cannot warm up at build';
+      // A server that serves the build's routes by default did not ask for them.
+      if (optedIn.length === 0) logger.info(message, { reason });
+      else logger.warn(message, { reason });
+      return writeNone();
+    } finally {
+      propagateBuilding([this], false);
     }
+    // Chosen once the plugins warmed up: a plugin may create the server in its own warmup.
+    const serving = servers();
+    if (optedIn.length === 0 && serving.length > 1) {
+      logger.info('generated routes not written: the compiled routes answer', {
+        reason: `${serving.length} servers may serve the build's routes: set http({ routes: true }) on the one that serves them`,
+      });
+      return writeNone();
+    }
+    const [{ plugin, owner }] = (optedIn.length === 1 ? optedIn : serving) as [Server];
     const shape = await plugin.compileRouteShape(owner);
-    if (shape === undefined) return {};
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, emitRoutes(shape));
+    if (shape === undefined) return writeNone();
+    // The shape a start gives when the environment switches telemetry on: its middleware goes outermost.
+    const hasTelemetry = shape.routes.some((route) => route.forms.some((form) => form.option === TELEMETRY_OPTION));
+    const environmentTelemetry = hasTelemetry
+      ? undefined
+      : await plugin.compileRouteShape(owner, [TelemetryMiddleware(new TelemetryCollector())]);
+    const code = emitRoutes(shape, environmentTelemetry);
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== code) {
+      mkdirSync(dirname(path), { recursive: true });
+      // Written whole, then moved in place: a reload never reads a partial module.
+      const written = `${path}.${process.pid}.tmp`;
+      writeFileSync(written, code);
+      robustRenameSync(written, path);
+    }
     return { [ROUTES_LOADER_KEY]: path };
   }
 
@@ -562,7 +604,8 @@ export class Application extends Module {
     let startedPlugins: Array<{ plugin: Plugin; owner: Module }> = [];
 
     try {
-      await runBundledStartGuard(this);
+      // The guard runs on the first start only: a restart of the same application stays packaged.
+      this.packaged = (await runBundledStartGuard(this)) || this.packaged;
       await this.prepare();
       contextStarted = true;
       // A scanned route folder with no generated loader fails here, before

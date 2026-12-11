@@ -201,6 +201,8 @@ describe('api() route loaders in a packaged workload', () => {
       expect(loaders).toEqual({
         'api-1-loader': join(projectRoot, '.gen', 'src', 'api', '.api-application.gen.ts'),
         'api-loader': join(projectRoot, '.gen', 'src', 'internal-api', '.api-application.gen.ts'),
+        // The generated routes module, which a built application serves by default.
+        'routes-loader': join(projectRoot, '.gen', 'src', 'http', 'routes.gen.ts'),
       });
     },
     PACKAGED_TIMEOUT_MS,

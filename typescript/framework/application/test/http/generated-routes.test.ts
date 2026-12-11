@@ -3,7 +3,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
 import { join } from 'node:path';
-import { Logger, resetDefaultLogger, resetLoggerConfig, setLogLevel, setRootLogger } from '@putnami/runtime';
+import {
+  type LogEntry,
+  Logger,
+  resetDefaultLogger,
+  resetLoggerConfig,
+  setLogLevel,
+  setRootLogger,
+} from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { MemorySink } from '@putnami/runtime/testing';
 import { api } from '../../src/api';
@@ -14,6 +21,7 @@ import { HttpPlugin, http } from '../../src/http/http.plugin';
 import type { HttpRequestContext } from '../../src/http/http-context.type';
 import { HttpResponse } from '../../src/http/http-response';
 import { logger } from '../../src/http/logger.plugin';
+import type { LoggerOptions } from '../../src/http/logger.middleware';
 import { middlewareFromForm } from '../../src/http/middleware-form';
 import {
   emitRoutes,
@@ -88,7 +96,7 @@ const RUNS_A_FEATURE =
 function expectNamedLines(code: string): void {
   for (const text of code.split('\n')) {
     if (RUNS_A_FEATURE.test(text)) {
-      expect(text).toMatch(/\/\/ .*((http|platform|test)\(\{|the route's maxBodySizeBytes)/);
+      expect(text).toMatch(/\/\/ .*((http|platform|test)\(\{|telemetry\(\)|the route's maxBodySizeBytes)/);
     }
   }
 }
@@ -96,6 +104,14 @@ function expectNamedLines(code: string): void {
 /** The routes the build writes for `config`'s reference application, from its source, without serving. */
 async function generated(config: ReferenceConfig, plugins: Plugin[] = []): Promise<string> {
   return (await buildRoutes(config, { plugins })).code;
+}
+
+/** Where a module's routes of the shape the environment's telemetry gives start. */
+const WITH_ENVIRONMENT_TELEMETRY = '\n/**\n * The same server once the environment switches telemetry on at start';
+
+/** The routes of the source's own shape in `code`, without those it carries for the environment's telemetry. */
+function sourceRoutes(code: string): string {
+  return code.split(WITH_ENVIRONMENT_TELEMETRY)[0] as string;
 }
 
 /** The requests both servers answer, each with what may differ between two runs removed. */
@@ -185,21 +201,17 @@ async function answersOf(base: string) {
   return answers;
 }
 
-/**
- * The routes each configuration of the reference application generates, emitted now and loaded
- * as a build would load them: the test holds whatever the generator emits, not one way to emit a route.
- */
-async function emittedModules(
-  configs: readonly ReferenceConfig[],
-  plugins: () => Plugin[],
-): Promise<Partial<Record<ReferenceConfig, GeneratedRoutes>>> {
+/** The modules the build writes for the corpus runs, by {@link corpusModuleKey}, imported as a server imports them. */
+async function emittedModules(runs: readonly CorpusRun[]): Promise<Map<string, GeneratedRoutes>> {
   const dir = mkdtempSync(join(tmpdir(), 'generated-routes-'));
   try {
-    const modules: Partial<Record<ReferenceConfig, GeneratedRoutes>> = {};
-    for (const config of configs) {
-      const emitted = join(dir, `${config}.routes.gen.ts`);
-      writeFileSync(emitted, await generated(config, plugins()));
-      modules[config] = (await import(emitted)) as GeneratedRoutes;
+    const modules = new Map<string, GeneratedRoutes>();
+    for (const run of runs) {
+      const key = corpusModuleKey(run);
+      if (modules.has(key)) continue;
+      const emitted = join(dir, `${modules.size}.routes.gen.ts`);
+      writeFileSync(emitted, await generated(run.config, corpusPlugins(run, 0)));
+      modules.set(key, (await import(emitted)) as GeneratedRoutes);
     }
     return modules;
   } finally {
@@ -654,8 +666,20 @@ function watched(module: GeneratedRoutes) {
         return call;
       },
     });
+  const telemetryRoutes = module.withEnvironmentTelemetry;
   return {
-    module: { fingerprint: module.fingerprint, createRoutes: (rt) => module.createRoutes(watch(rt)) },
+    module: {
+      fingerprint: module.fingerprint,
+      createRoutes: (rt) => module.createRoutes(watch(rt)),
+      ...(telemetryRoutes !== undefined
+        ? {
+            withEnvironmentTelemetry: {
+              fingerprint: telemetryRoutes.fingerprint,
+              createRoutes: (rt: RouteRuntime) => telemetryRoutes.createRoutes(watch(rt)),
+            },
+          }
+        : {}),
+    },
     calls,
   } as {
     module: GeneratedRoutes;
@@ -690,8 +714,48 @@ function expectedAnswer(probe: Probe, config: ReferenceConfig): Answered {
   if (probe.method === 'HEAD') return 'serve';
   // The `[id]` of every route is a Uuid: its schema refuses a dot segment, which the route then
   // answers with its 400 instead of handing it to the pipeline (paramsAgree checks no Uuid).
-  if (route.route === 'GET /page' && config === 'negotiated') return 'negotiated';
+  if (route.route === 'GET /page' && negotiates(config)) return 'negotiated';
   return 'generated';
+}
+
+/** Whether the server negotiates content in `config`: the `GET /page` route then keeps its compiled negotiation. */
+const negotiates = (config: ReferenceConfig) => config === 'negotiated' || config === 'defaults';
+
+/**
+ * A run of the differential corpus: a reference configuration, started with the telemetry the
+ * environment switches on (`OTEL_EXPORTER_OTLP_ENDPOINT`, to a collector no request reaches) when `telemetry`.
+ */
+interface CorpusRun {
+  config: ReferenceConfig;
+  telemetry?: boolean;
+  /** `logger()` with these options acts on the server: each request then also writes the same log records. */
+  logger?: LoggerOptions;
+}
+
+/** The plugins a corpus run composes beside the reference application: the slow route, and `logger()` when set. */
+function corpusPlugins(run: CorpusRun, waitMs: number): Plugin[] {
+  return [slowRoute(waitMs), ...(run.logger ? [logger(run.logger)] : [])];
+}
+
+/** The module a corpus run serves: one per configuration and `logger()` options. */
+const corpusModuleKey = (run: CorpusRun) => `${run.config} ${JSON.stringify(run.logger ?? null)}`;
+
+/**
+ * The log records a request wrote, comparable between two servers: without their time, trace,
+ * duration and error stack, which differ from one request to the next.
+ */
+function requestRecords(entries: readonly LogEntry[]) {
+  return entries.map((entry) => {
+    const http = entry.context?.['http'] as Record<string, unknown> | undefined;
+    const { durationMs: _durationMs, ...httpFields } = http ?? {};
+    return {
+      level: entry.level,
+      message: entry.message,
+      logger: entry.logger,
+      http: http === undefined ? undefined : httpFields,
+      error: entry.error === undefined ? undefined : { name: entry.error.name, message: entry.error.message },
+    };
+  });
 }
 
 /** Puts the seeded users back in `users`, and only them. */
@@ -716,13 +780,28 @@ async function differences(
   statuses?: Map<Probe, number>,
   calls?: { answered: Answered; route?: string }[],
   answered?: Map<Probe, { answered: Answered; route?: string }>,
+  sink?: MemorySink,
+  logged?: Map<Probe, ReturnType<typeof requestRecords>>,
 ) {
   const found: { probe: Probe; compiled: unknown; generated: unknown }[] = [];
   for (const probe of probes) {
     before?.();
+    // Each server's log records of the request, when `sink` collects them.
+    sink?.clear();
     const expected = await send(compiled, probe);
+    const compiledRecords = sink ? requestRecords(sink.entries) : undefined;
+    sink?.clear();
     const from = calls?.length ?? 0;
     const actual = await send(served, probe);
+    const generatedRecords = sink ? requestRecords(sink.entries) : undefined;
+    if (generatedRecords) logged?.set(probe, generatedRecords);
+    if (!Bun.deepEquals(generatedRecords, compiledRecords)) {
+      found.push({
+        probe: { ...probe, body: probe.body && probe.body.slice(0, 64) },
+        compiled: compiledRecords,
+        generated: generatedRecords,
+      });
+    }
     statuses?.set(probe, expected.status);
     // A request the table takes enters it once: generated code that also hands it on answers in neither.
     const entered = calls?.slice(from) ?? [];
@@ -738,6 +817,149 @@ async function differences(
   return found;
 }
 
+/** The collector the environment names when the test process starts, put back after a run that names another. */
+const otelEndpoint = process.env['OTEL_EXPORTER_OTLP_ENDPOINT'];
+
+/**
+ * Sends the differential corpus to the compiled and the generated server of each run, and expects
+ * them to answer alike, each generated route to answer some of it in its own code.
+ */
+async function differentialCorpus(runs: readonly CorpusRun[]): Promise<void> {
+  const emitted = await emittedModules(runs);
+  const fixed = [...PARITY, ...PROBES];
+  const draws = drawn(SEED, DRAWN);
+  expect(PARITY).toHaveLength(22);
+  expect(draws.filter((probe) => !sentAsWritten('http://localhost:1', probe)).length).toBeGreaterThan(0);
+  for (const run of runs) {
+    const { config } = run;
+    if (run.telemetry) process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = 'http://127.0.0.1:9';
+    else delete process.env['OTEL_EXPORTER_OTLP_ENDPOINT'];
+    const sink = new MemorySink();
+    setRootLogger(new Logger([sink]));
+    setLogLevel('debug');
+    const wait = config === 'deadline' ? SLOW_MS : 0;
+    const module = emitted.get(corpusModuleKey(run));
+    if (!module) throw new Error(`no routes emitted for ${config}`);
+    const { module: routes, calls } = watched(module);
+    const compiled = await start(config, undefined, corpusPlugins(run, wait));
+    const served = await start(config, routes, corpusPlugins(run, wait));
+    // The generated routes serve: a server that refused them would answer as the compiled one, comparing nothing.
+    const listed = sink.entries.find((entry) => entry.message === 'generated routes');
+    const listedRoutes = (listed?.data?.[0] as Record<string, unknown> | undefined)?.['served'] as string[] | undefined;
+    // Every route the server compiled, as Bun's table names it.
+    const compiledRoutes = (served.server.routeShape()?.routes ?? []).map(
+      (route) => `${route.method} ${route.route.replace(/\[([^\]]+)\]/g, ':$1')}`,
+    );
+    expect(compiledRoutes).toContain('GET /answers/slow');
+    // The environment's telemetry acts on both servers, outermost, as at a deployed start.
+    const outermost = (shape: ServerRouteShape | undefined) => shape?.routes[0]?.forms[0]?.option;
+    expect({ config, outermost: outermost(served.server.routeShape()) === 'telemetry()' }).toEqual({
+      config,
+      outermost: run.telemetry === true,
+    });
+    expect(outermost(compiled.server.routeShape())).toBe(outermost(served.server.routeShape()));
+    expect({ config, routes: [...(listedRoutes ?? [])].sort() }).toEqual({ config, routes: compiledRoutes.sort() });
+    // The deadline acts where it is on: the slow route answers past it.
+    const late = await send(served.base, { name: 'late', method: 'GET', path: '/answers/slow' });
+    expect({ config, status: late.status }).toEqual({ config, status: config === 'deadline' ? 408 : 200 });
+    // A difference names its request: a drawn one replays from SEED and its index.
+    const statuses = new Map<Probe, number>();
+    const answered = new Map<Probe, { answered: Answered; route?: string }>();
+    // With logger(), each request's records are compared too: the access record, its error record.
+    const records = run.logger ? sink : undefined;
+    const logged = new Map<Probe, ReturnType<typeof requestRecords>>();
+    const found = [
+      ...(await differences(compiled.base, served.base, fixed, undefined, statuses, calls, answered, records, logged)),
+      ...(await differences(
+        compiled.base,
+        served.base,
+        draws,
+        () => {
+          reseed(compiled.users);
+          reseed(served.users);
+        },
+        statuses,
+        calls,
+        answered,
+        records,
+        logged,
+      )),
+    ];
+    if (run.logger) {
+      // The records compared are logger()'s: a route it logs writes some, an excluded one none, a throw its error.
+      const excluded = new Set(run.logger.exclude ?? []);
+      const logs = (path: string) => !excluded.has(path);
+      const ofProbe = (path: string) => fixed.find((probe) => probe.method === 'GET' && probe.path === path);
+      for (const path of ['/plain', '/answers/sync', '/answers/throws']) {
+        const probe = ofProbe(path);
+        if (!probe) throw new Error(`the corpus sends no GET ${path}`);
+        const http = (logged.get(probe) ?? []).filter((record) => record.logger === 'http');
+        expect({ config, path, logged: http.length > 0 }).toEqual({ config, path, logged: logs(path) });
+      }
+      const thrown = logged.get(ofProbe('/answers/throws') as Probe) ?? [];
+      expect({
+        config,
+        thrown: thrown.some((record) => record.level === 'error' && record.error?.message === 'boom'),
+      }).toEqual({
+        config,
+        thrown: true,
+      });
+    }
+    expect({ config, differences: found }).toEqual({ config, differences: [] });
+    // Each probe reached the code it should: generated code, the whole pipeline, the negotiation, or no route.
+    const astray = [...fixed, ...draws]
+      .map((probe) => ({
+        probe: probe.name,
+        expected: expectedAnswer(probe, config),
+        got: answered.get(probe)?.answered,
+      }))
+      .filter((entry) => entry.expected !== entry.got);
+    expect({ config, astray }).toEqual({ config, astray: [] });
+    // Each compiled route answered some probe in its own generated code (the negotiated one, in its negotiation),
+    // and so did the drawn probes alone, writes included.
+    const byRoute = (probes: Probe[], kind: Answered) =>
+      new Set(
+        probes.flatMap((probe) => {
+          const entry = answered.get(probe);
+          return entry?.answered === kind && entry.route ? [entry.route] : [];
+        }),
+      );
+    const negotiatedRoutes = negotiates(config) ? ['GET /page'] : [];
+    const generatedRoutes = (served.server.routeShape()?.routes ?? [])
+      .map((route) => `${route.method} ${route.route}`)
+      .filter((route) => !negotiatedRoutes.includes(route));
+    expect({ config, generated: [...byRoute([...fixed, ...draws], 'generated')].sort() }).toEqual({
+      config,
+      generated: generatedRoutes.sort(),
+    });
+    expect({ config, negotiated: [...byRoute(fixed, 'negotiated')] }).toEqual({
+      config,
+      negotiated: negotiatedRoutes,
+    });
+    const drawnGenerated = [...byRoute(draws, 'generated')].sort();
+    expect({ config, drawn: drawnGenerated }).toEqual({
+      config,
+      drawn: generatedRoutes.filter((route) => route !== 'GET /answers/slow').sort(),
+    });
+    for (const [method, status] of [
+      ['POST', 201],
+      ['PATCH', 200],
+      ['DELETE', 204],
+    ] as const) {
+      const written = draws.filter(
+        (probe) =>
+          probe.method === method && statuses.get(probe) === status && answered.get(probe)?.answered === 'generated',
+      );
+      expect({ config, method, written: written.length > 0 }).toEqual({ config, method, written: true });
+    }
+    // The drawn reads compare a found user, not only refusals.
+    const foundUser = draws.filter(
+      (probe) => probe.method === 'GET' && probe.path.includes(USER_ID) && statuses.get(probe) === 200,
+    );
+    expect({ config, found: foundUser.length > 0 }).toEqual({ config, found: true });
+  }
+}
+
 describe('generated routes', () => {
   specTest(
     'each route compiles to one function that names its options',
@@ -750,7 +972,7 @@ describe('generated routes', () => {
         // The golden file is the code the reference application generates: a change to it shows in its diff.
         expect(code).toBe(readFileSync(path, 'utf8'));
         for (const route of ['GET_users', 'POST_users', 'GET_users_id', 'GET_answers_thenable', 'GET_plain']) {
-          expect(code.match(new RegExp(`function ${route}\\(`, 'g'))).toHaveLength(1);
+          expect(sourceRoutes(code).match(new RegExp(`function ${route}\\(`, 'g'))).toHaveLength(1);
         }
         expectNamedLines(code);
       }
@@ -770,17 +992,17 @@ describe('generated routes', () => {
     'a switched-off feature emits no line',
     { ...requirement, check: 'a-switched-off-feature-emits-no-line' },
     async () => {
-      const bare = await generated('bare');
+      const bare = sourceRoutes(await generated('bare'));
       for (const option of ['securityHeaders', 'originGuard', 'requestTimeoutMs', 'maxBodySizeBytes', 'rt.form(']) {
         expect(bare).not.toContain(option);
       }
       expect(bare).toContain('http({ asyncContext }): on');
-      const off = await generated('off');
+      const off = sourceRoutes(await generated('off'));
       expect(off).not.toContain('inContext');
       expect(off).toContain('http({ asyncContext }): off');
       // The origin guard lets every safe method pass, and only a method that may carry a body has one
       // to bound: both emit on the POST, PATCH and DELETE routes alone.
-      const matched = await generated('matched');
+      const matched = sourceRoutes(await generated('matched'));
       for (const section of matched.split('\n\n')) {
         const unsafe = /\/\/ (POST|PATCH|DELETE) \/users/.test(section);
         expect({ section, guarded: section.includes('originGuard') }).toEqual({ section, guarded: unsafe });
@@ -861,111 +1083,55 @@ describe('generated routes', () => {
       check: 'the-generated-and-compiled-routes-answer-alike-on-the-differential-corpus',
     },
     async () => {
-      const configs = ['bare', 'matched', 'off', 'negotiated', 'deadline'] as const;
-      const emitted = await emittedModules(configs, () => [slowRoute(0)]);
-      const fixed = [...PARITY, ...PROBES];
-      const draws = drawn(SEED, DRAWN);
-      expect(PARITY).toHaveLength(22);
-      expect(draws.filter((probe) => !sentAsWritten('http://localhost:1', probe)).length).toBeGreaterThan(0);
-      for (const config of configs) {
-        const sink = new MemorySink();
-        setRootLogger(new Logger([sink]));
-        setLogLevel('debug');
-        const wait = config === 'deadline' ? SLOW_MS : 0;
-        const module = emitted[config];
-        if (!module) throw new Error(`no routes emitted for ${config}`);
-        const { module: routes, calls } = watched(module);
-        const compiled = await start(config, undefined, [slowRoute(wait)]);
-        const served = await start(config, routes, [slowRoute(wait)]);
-        // The generated routes serve: a server that refused them would answer as the compiled one, comparing nothing.
-        const listed = sink.entries.find((entry) => entry.message === 'generated routes');
-        const listedRoutes = (listed?.data?.[0] as Record<string, unknown> | undefined)?.['served'] as
-          | string[]
-          | undefined;
-        // Every route the server compiled, as Bun's table names it.
-        const compiledRoutes = (served.server.routeShape()?.routes ?? []).map(
-          (route) => `${route.method} ${route.route.replace(/\[([^\]]+)\]/g, ':$1')}`,
-        );
-        expect(compiledRoutes).toContain('GET /answers/slow');
-        expect({ config, routes: [...(listedRoutes ?? [])].sort() }).toEqual({ config, routes: compiledRoutes.sort() });
-        // The deadline acts where it is on: the slow route answers past it.
-        const late = await send(served.base, { name: 'late', method: 'GET', path: '/answers/slow' });
-        expect({ config, status: late.status }).toEqual({ config, status: config === 'deadline' ? 408 : 200 });
-        // A difference names its request: a drawn one replays from SEED and its index.
-        const statuses = new Map<Probe, number>();
-        const answered = new Map<Probe, { answered: Answered; route?: string }>();
-        const found = [
-          ...(await differences(compiled.base, served.base, fixed, undefined, statuses, calls, answered)),
-          ...(await differences(
-            compiled.base,
-            served.base,
-            draws,
-            () => {
-              reseed(compiled.users);
-              reseed(served.users);
-            },
-            statuses,
-            calls,
-            answered,
-          )),
-        ];
-        expect({ config, differences: found }).toEqual({ config, differences: [] });
-        // Each probe reached the code it should: generated code, the whole pipeline, the negotiation, or no route.
-        const astray = [...fixed, ...draws]
-          .map((probe) => ({
-            probe: probe.name,
-            expected: expectedAnswer(probe, config),
-            got: answered.get(probe)?.answered,
-          }))
-          .filter((entry) => entry.expected !== entry.got);
-        expect({ config, astray }).toEqual({ config, astray: [] });
-        // Each compiled route answered some probe in its own generated code (the negotiated one, in its negotiation),
-        // and so did the drawn probes alone, writes included.
-        const byRoute = (probes: Probe[], kind: Answered) =>
-          new Set(
-            probes.flatMap((probe) => {
-              const entry = answered.get(probe);
-              return entry?.answered === kind && entry.route ? [entry.route] : [];
-            }),
-          );
-        const negotiatedRoutes = config === 'negotiated' ? ['GET /page'] : [];
-        const generatedRoutes = (served.server.routeShape()?.routes ?? [])
-          .map((route) => `${route.method} ${route.route}`)
-          .filter((route) => !negotiatedRoutes.includes(route));
-        expect({ config, generated: [...byRoute([...fixed, ...draws], 'generated')].sort() }).toEqual({
-          config,
-          generated: generatedRoutes.sort(),
-        });
-        expect({ config, negotiated: [...byRoute(fixed, 'negotiated')] }).toEqual({
-          config,
-          negotiated: negotiatedRoutes,
-        });
-        const drawnGenerated = [...byRoute(draws, 'generated')].sort();
-        expect({ config, drawn: drawnGenerated }).toEqual({
-          config,
-          drawn: generatedRoutes.filter((route) => route !== 'GET /answers/slow').sort(),
-        });
-        for (const [method, status] of [
-          ['POST', 201],
-          ['PATCH', 200],
-          ['DELETE', 204],
-        ] as const) {
-          const written = draws.filter(
-            (probe) =>
-              probe.method === method &&
-              statuses.get(probe) === status &&
-              answered.get(probe)?.answered === 'generated',
-          );
-          expect({ config, method, written: written.length > 0 }).toEqual({ config, method, written: true });
-        }
-        // The drawn reads compare a found user, not only refusals.
-        const foundUser = draws.filter(
-          (probe) => probe.method === 'GET' && probe.path.includes(USER_ID) && statuses.get(probe) === 200,
-        );
-        expect({ config, found: foundUser.length > 0 }).toEqual({ config, found: true });
+      await differentialCorpus(
+        ['bare', 'matched', 'off', 'negotiated', 'deadline'].map((config) => ({ config }) as CorpusRun),
+      );
+    },
+    120_000,
+  );
+
+  specTest(
+    "the server's defaults, with and without the environment's telemetry, answer alike on the differential corpus",
+    {
+      feature: 'typescript/generated-routes-default',
+      requirement: 'default-differential',
+      check: 'the-default-shapes-answer-alike-on-the-differential-corpus',
+    },
+    async () => {
+      try {
+        await differentialCorpus([{ config: 'defaults' }, { config: 'defaults', telemetry: true }]);
+      } finally {
+        if (otelEndpoint === undefined) delete process.env['OTEL_EXPORTER_OTLP_ENDPOINT'];
+        else process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = otelEndpoint;
       }
     },
     120_000,
+  );
+
+  specTest(
+    "the server's defaults with logger(), with and without the environment's telemetry, answer and log alike on the differential corpus",
+    {
+      feature: 'typescript/generated-routes-default',
+      requirement: 'default-differential',
+      check: 'the-logged-default-shapes-answer-and-log-alike-on-the-differential-corpus',
+    },
+    async () => {
+      // A route logger() skips, and a throw it skips: the server then logs the error itself.
+      // (platform()'s probes are routes no middleware acts on: logger() logs none of them.)
+      const excluded: LoggerOptions = { exclude: ['/plain', '/answers/throws'] };
+      try {
+        await differentialCorpus([
+          { config: 'defaults', logger: {} },
+          { config: 'defaults', logger: {}, telemetry: true },
+          { config: 'defaults', logger: excluded },
+          { config: 'defaults', logger: excluded, telemetry: true },
+        ]);
+      } finally {
+        if (otelEndpoint === undefined) delete process.env['OTEL_EXPORTER_OTLP_ENDPOINT'];
+        else process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = otelEndpoint;
+      }
+    },
+    240_000,
   );
 });
 
@@ -1031,7 +1197,7 @@ describe('generated routes with forms and a deadline', () => {
 
   /** An application whose routes run two recording forms, on the server of `variant`. */
   function formsApp(variant: Variant, routes?: GeneratedRoutes) {
-    const server = http({ ...CONFIGS.bare, ...VARIANTS[variant], port: 0, ...(routes ? { routes } : {}) });
+    const server = http({ ...CONFIGS.bare, ...VARIANTS[variant], port: 0, routes: routes ?? false });
     server.use(recording('outer')).use(recording('inner'));
     server.get('/sync', () => ({ sync: true }));
     server.get('/async', async () => ({ async: true }));
@@ -1251,7 +1417,7 @@ describe('generated routes with forms and a deadline', () => {
 describe('generated routes of overlapping, wildcard and rewritten routes', () => {
   /** A server with overlapping, wildcard and rewritten routes, serving `routes` when given. */
   async function serveRoutes(routes?: GeneratedRoutes) {
-    const plugin = http({ port: 0, ...(routes ? { routes } : {}) })
+    const plugin = http({ port: 0, routes: routes ?? false })
       .get('/tasks/[id]', (ctx: HttpRequestContext) => ({ id: ctx.params['id'] }))
       .get('/tasks/mine/[view]', (ctx: HttpRequestContext) => ({ view: ctx.params['view'] }))
       .get('/tasks/[id]/notes', (ctx: HttpRequestContext) => ({ notes: ctx.params['id'] }))
@@ -1293,6 +1459,120 @@ describe('generated routes of overlapping, wildcard and rewritten routes', () =>
       expect(await answer(generatedServer.getServer()?.port)).toBe(await answer(compiled.getServer()?.port));
     }
   });
+
+  /**
+   * The routing server of the differential corpus, on the server's defaults: overlapping,
+   * wildcard and rewritten routes, a route with its own body limit, and an application's
+   * middleware form that passes, answers or leaves by the request's headers.
+   */
+  async function serveRouting(routes: GeneratedRoutes | false) {
+    const form = middlewareFromForm<number>({
+      option: 'test({ app })',
+      passes: (ctx) => ctx.headers.get('x-skip') === '1',
+      answer: (ctx) => (ctx.headers.get('x-deny') === '1' ? new HttpResponse('denied', { status: 403 }) : undefined),
+      enter: () => 1,
+      leave: (_ctx, response) => response,
+    });
+    const plugin = http({ port: 0, routes })
+      .use(form)
+      .get('/tasks/[id]', (ctx: HttpRequestContext) => ({ id: ctx.params['id'] }))
+      .get('/tasks/mine/[view]', (ctx: HttpRequestContext) => ({ view: ctx.params['view'] }))
+      .get('/tasks/[id]/notes', (ctx: HttpRequestContext) => ({ notes: ctx.params['id'] }))
+      .get('/files/*', (ctx: HttpRequestContext) => ({ rest: ctx.params['*'] }))
+      .get('/fr/tasks/[id]', (ctx: HttpRequestContext) => ({ fr: ctx.params['id'] }))
+      .post('/uploads', async (ctx: HttpRequestContext) => ({ size: (await ctx.req.text()).length }), {
+        maxBodySizeBytes: 16,
+      })
+      .rewrite((req, path) => (req.headers.get('x-locale') === 'fr' ? `/fr${path}` : undefined));
+    const app = application().use(plugin);
+    await app.start();
+    stops.push(() => app.stop());
+    return { plugin, base: `http://localhost:${plugin.getServer()?.port}` };
+  }
+
+  specTest(
+    'overlapping, wildcard and rewritten routes, a route body limit and an application form answer alike',
+    {
+      feature: 'typescript/generated-routes-default',
+      requirement: 'default-differential',
+      check: 'routing-shapes-answer-alike-on-the-differential-corpus',
+    },
+    async () => {
+      const shaping = await serveRouting(false);
+      const shape = shaping.plugin.routeShape();
+      if (!shape) throw new Error('the server compiled no route shape');
+      expect(shape.rewrites).toBe(true);
+      expect(shape.routes.some((route) => route.rest)).toBe(true);
+      expect(shape.routes.some((route) => route.shadowed)).toBe(true);
+      expect(shape.routes.some((route) => route.bodyBound === 'route')).toBe(true);
+      expect(shape.routes.every((route) => route.forms.some((form) => form.option === 'test({ app })'))).toBe(true);
+      const { module, calls } = watched(await importRoutes(emitRoutes(shape)));
+      const sink = new MemorySink();
+      setRootLogger(new Logger([sink]));
+      setLogLevel('debug');
+      const served = await serveRouting(module);
+      expect(sink.entries.some((entry) => entry.message === 'generated routes')).toBe(true);
+      const paths = [
+        '/tasks/1',
+        '/tasks/1/notes',
+        '/tasks/mine/board',
+        '/tasks/mine/notes',
+        '/tasks/mine',
+        '/tasks/%6Dine/board',
+        '/tasks/a%2Fb',
+        '/files/a/b',
+        '/files//a',
+        '/files/',
+        '/files/%2e%2e/x',
+        '/fr/tasks/2',
+        '/uploads',
+        '/nowhere',
+      ];
+      const headerSets: Record<string, string>[] = [
+        {},
+        {},
+        { 'x-locale': 'fr' },
+        { 'x-skip': '1' },
+        { 'x-deny': '1' },
+        { Accept: 'text/html' },
+        { Origin: 'https://elsewhere.example', 'Sec-Fetch-Site': 'cross-site' },
+      ];
+      const bodies = ['{"a":1}', 'x'.repeat(16), 'x'.repeat(17), 'x'.repeat(4096), ''];
+      const pick = generator(SEED);
+      const probes: Probe[] = [];
+      for (const path of paths) {
+        for (const headers of headerSets) {
+          const method = path === '/uploads' ? 'POST' : 'GET';
+          probes.push({
+            name: `${method} ${path} ${JSON.stringify(headers)}`,
+            method,
+            path,
+            headers,
+            ...(method === 'POST' ? { body: pick(bodies) } : {}),
+          });
+        }
+      }
+      for (let index = 0; index < 120; index++) {
+        const method = pick(['GET', 'GET', 'POST', 'HEAD', 'OPTIONS', 'PUT']);
+        probes.push({
+          name: `drawn ${index} of seed ${SEED}`,
+          method,
+          path: pick(paths),
+          headers: pick(headerSets),
+          ...(method === 'POST' || method === 'PUT' ? { body: pick(bodies) } : {}),
+        });
+      }
+      const answered = new Map<Probe, { answered: Answered; route?: string }>();
+      const found = await differences(shaping.base, served.base, probes, undefined, undefined, calls, answered);
+      expect(found).toEqual([]);
+      // Each compiled route answered some probe in its own generated code.
+      const generatedRoutes = new Set(
+        [...answered.values()].flatMap((entry) => (entry.answered === 'generated' && entry.route ? [entry.route] : [])),
+      );
+      expect([...generatedRoutes].sort()).toEqual(shape.routes.map((route) => `${route.method} ${route.route}`).sort());
+    },
+    60_000,
+  );
 });
 
 describe('generated route contexts', () => {
@@ -1311,7 +1591,7 @@ describe('generated route contexts', () => {
     const seen: HttpRequestContext[] = [];
     const copies: Record<string, unknown>[] = [];
     const { config, followed } = KINDS[kind];
-    const server = http({ ...CONFIGS[config], port: 0, ...(routes ? { routes } : {}) });
+    const server = http({ ...CONFIGS[config], port: 0, routes: routes ?? false });
     server.get('/items/[id]', (ctx) => {
       seen.push(ctx);
       // A copy of the context, as user code makes one: it keeps the route's fields.

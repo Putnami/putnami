@@ -44,12 +44,14 @@ export const DEV_LISTEN_TIMEOUT_MS = 60_000;
 export const DEV_MIN_BUN = '1.4.0';
 
 /**
- * The generated route loaders a running application imports: the API, page
- * and static loaders. Bun's watch reloads the server when one of them changes,
- * and a reload starts the whole application again, so it rereads every other
- * generated file it reads at start too.
+ * The generated modules a running application imports: the API, page and
+ * static route loaders, and the generated routes module a server serves. Bun's
+ * watch reloads the server when one of them changes, and a reload starts the
+ * whole application again, so it rereads every other generated file it reads
+ * at start too.
  */
-const RUNTIME_LOADER = /(^|\/)\.(api-application|react-application|static(-\d+)?)\.gen\.tsx?$/;
+const RUNTIME_LOADER =
+  /(^|\/)(\.(api-application|react-application|static(-\d+)?)\.gen\.tsx?|\.gen\/src\/http\/routes\.gen\.ts)$/;
 
 /**
  * The generated files no running application reads: the API route inventory,

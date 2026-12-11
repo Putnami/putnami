@@ -1788,6 +1788,62 @@
       ]
     },
     {
+      "id": "typescript/generated-routes-default",
+      "type": "feature",
+      "name": "TypeScript generated routes by default",
+      "outcome": "A built TypeScript workload serves its generated routes without opting in, also where the environment switches telemetry on and from a compiled executable",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "routes-by-default",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-built-application-serves-the-generated-routes-by-default",
+              "routes-false-serves-the-compiled-routes-and-writes-no-module"
+            ]
+          }
+        },
+        {
+          "id": "environment-telemetry",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-module-serves-the-shape-the-environment-telemetry-gives"]
+          }
+        },
+        {
+          "id": "default-differential",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-default-shapes-answer-alike-on-the-differential-corpus",
+              "the-logged-default-shapes-answer-and-log-alike-on-the-differential-corpus",
+              "routing-shapes-answer-alike-on-the-differential-corpus"
+            ]
+          }
+        },
+        {
+          "id": "packaged-routes",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-compiled-executable-serves-the-generated-routes-it-registered",
+              "a-packaged-start-reads-no-routes-module-from-disk"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "typescript/service-telemetry",
       "type": "feature",
       "name": "TypeScript service telemetry",

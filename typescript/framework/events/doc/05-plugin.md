@@ -97,7 +97,7 @@ events({
 
 ## Transport Selection
 
-The plugin selects exactly one transport during `warmup()`:
+The plugin selects exactly one transport during `warmup()` (during `start()` after a build's warmup):
 
 | Priority | Source | Use Case |
 |----------|--------|----------|
@@ -193,7 +193,7 @@ are idempotent.
 | Phase | Action |
 |-------|--------|
 | **generate** | Scans `*.on.ts` files and produces a static loader in `.gen/`; emits infra requirements (see below) |
-| **warmup** | Loads discovered handlers, selects transport (local or cloud), subscribes handlers |
+| **warmup** | Loads discovered handlers, selects transport (local or cloud), subscribes handlers; in push delivery, registers the receiver route. In the warmup `putnami build` runs to write the generated routes (`owner.building`), only the receiver route: the transport and the subscriptions wait for `start` |
 | **start** | Starts the local events server (if no endpoint) and wires per-handler DI scope creation when a container context is available |
 | **stop** | Drains in-flight messages, closes connections |
 

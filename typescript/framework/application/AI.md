@@ -199,9 +199,10 @@ package's `doc/configuration.md`.
 
 Once every `start()` resolved, each `startupCompleted()` runs, then `🤖 ready` logs
 its `putnami.ready` claim and `/readyz` turns ready. A rejected `start()` stops
-what it started and re-throws. Keep `app()` evaluable without deploy-time values: the
-build evaluates it to find the routes, so read a secret through a `Config`
-block and require it when the application starts, e.g. in a plugin `warmup`.
+what it started and re-throws. The build runs `app()` and each `warmup()`
+(`owner.building` set) to write the routes served by default
+(`http({ routes })`: `false`, or an `emitRoutes` module; `doc/http-server.md`):
+keep both free of secrets and I/O.
 
 Built-in plugins: `http()`, `api()`, `logger()`, `config()`, `openapi()`,
 `grpc()`, `proto()`, `platform()`, `oAuth2()`, `telemetry()`. With `OTEL_EXPORTER_OTLP_ENDPOINT`

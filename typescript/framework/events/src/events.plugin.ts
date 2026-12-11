@@ -133,6 +133,8 @@ export class EventsPlugin implements Plugin, DesignContributor, InfraContributor
   readonly designAttribution = 'source' as const;
   private transport: Transport | undefined;
   private memoryServer: MemoryServer | undefined;
+  /** Set by a warmup at build: the transport and the subscriptions wait for start(). */
+  private connectAtStart = false;
   private config: EventsConfig;
   private readonly handlers: HandlerDefinition[] = [];
   private readonly outboxes: OutboxDefinition[] = [];
@@ -408,6 +410,24 @@ export class EventsPlugin implements Plugin, DesignContributor, InfraContributor
     // Load auto-discovered handlers from generated file
     await this.loadDiscoveredHandlers(app, logger);
 
+    if (this.deliveryMode() === 'push') {
+      // Push delivery: the receiver route owns delivery. Do not subscribe
+      // handlers to the transport (it would double-deliver); keep the transport
+      // available for publishing. The pull/stream loop is skipped in start().
+      await this.registerPushReceiver(app, logger);
+    }
+
+    // At build, the warmup registers only what shapes the routes: it starts no
+    // broker and subscribes no handler. A start in the same process connects.
+    if (app.building) {
+      this.connectAtStart = true;
+      return;
+    }
+    await this.connect(logger);
+  }
+
+  /** Resolves the transport, publishes through it and, in pull delivery, subscribes the handlers. */
+  private async connect(logger: Logger): Promise<void> {
     const { transport, memoryServer } = await resolveTransport(this.config, logger);
     this.transport = transport;
     this.memoryServer = memoryServer;
@@ -415,18 +435,15 @@ export class EventsPlugin implements Plugin, DesignContributor, InfraContributor
     // Register transport globally for publishers
     setTransport(this.transport);
 
-    if (this.deliveryMode() === 'push') {
-      // Push delivery: the receiver route owns delivery. Do not subscribe
-      // handlers to the transport (it would double-deliver); keep the transport
-      // available for publishing. The pull/stream loop is skipped in start().
-      await this.registerPushReceiver(app, logger);
-      return;
-    }
-
+    if (this.deliveryMode() === 'push') return;
     await this.subscribeHandlers(logger);
   }
 
   async start(app: Module): Promise<void> {
+    if (this.connectAtStart) {
+      this.connectAtStart = false;
+      await this.connect(useLogger('events'));
+    }
     // Wire DI scope factory into the broker when a ContainerContext is available.
     // Each handler invocation will get its own scope, enabling .inject() on handlers.
     this.setScopeFactory(app);

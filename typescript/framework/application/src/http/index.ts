@@ -31,7 +31,7 @@ export * from './security-headers.plugin';
 export { requireClient } from './require-client.middleware';
 export * from './http-response';
 export * from './route.controller';
-// Route generation, experimental: opt-in with `http({ routes })` until the differential test covers every route shape.
+// Route generation: a built application serves its generated routes by default; `http({ routes: false })` opts out.
 export {
   emitRoutes,
   type GeneratedForm,
@@ -40,6 +40,7 @@ export {
   type GeneratedRouteShape,
   type GeneratedRouteTable,
   type GeneratedRoutes,
+  type GeneratedShapeRoutes,
   type RouteAnswer,
   type RouteContext,
   type RouteContextOf,

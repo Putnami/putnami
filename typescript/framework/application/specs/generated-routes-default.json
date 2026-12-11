@@ -1,0 +1,29 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/generated-routes-default",
+  "outcomes": [
+    "A built application serves its generated routes without opting in, also where the environment switches telemetry on and from a compiled executable, and each route shape it serves answers as its compiled route on the differential corpus"
+  ],
+  "nonGoals": [
+    "Generating a route shape the differential test does not cover: such a route keeps its compiled route, and the log says why"
+  ],
+  "requirements": [
+    {
+      "id": "routes-by-default",
+      "text": "Without http({ routes }), a built application serves the generated routes module its build wrote, and a server without one serves its compiled routes and logs why; http({ routes: false }) serves the compiled routes, and the build writes no module for it."
+    },
+    {
+      "id": "environment-telemetry",
+      "text": "The module the build writes also serves the server whose telemetry the environment switches on at start (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form in their own lines, each naming telemetry(), and answer as the compiled routes of that server do."
+    },
+    {
+      "id": "default-differential",
+      "text": "The differential corpus holds for the server's defaults, with and without the environment's telemetry, each also with logger(), with and without exclude, and for overlapping, wildcard and rewritten routes, a route with its own body limit or under an application's middleware form: each request gets the same answer, and with logger() records of the same level, message, http fields but duration and error, from the generated and compiled routes, and each generated route answers some requests in its own code."
+    },
+    {
+      "id": "packaged-routes",
+      "text": "A compiled executable of a built application serves the generated routes module its build registered, without reading the project's .gen from disk."
+    }
+  ]
+}

@@ -97,6 +97,21 @@ export class Module implements ContainerHolder {
   buildOptions?: BuildOptions;
 
   /**
+   * True while the build warms the plugins up to compile the routes shape. A
+   * warmup then registers what shapes the routes and reaches no external
+   * system (a broker, a database, an exporter): the warmup holds for a start
+   * in the same process, so its `start()` does the rest.
+   */
+  building = false;
+
+  /**
+   * True on the root of an application a packaged build's entrypoint starts:
+   * a plugin then reads the modules the build registered, and nothing from
+   * the project's `.gen`.
+   */
+  packaged = false;
+
+  /**
    * Register DI-injected health/readiness probes owned by this module.
    *
    * The probe receives resolved dependencies followed by the endpoint's

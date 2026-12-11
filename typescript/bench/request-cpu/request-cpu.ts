@@ -51,7 +51,8 @@
  *   --budgets PATH                    budgets to check or write (default request-cpu.budgets.baseline.json)
  *   --budget-runs N                   runs --write-budgets measures; each budget starts from the highest (default 5)
  *   --max-unlogged-share P            share of a budget window's collections that may log no bytes (default 0.05)
- *   --routes compiled|generated       serve the compiled routes (default) or the routes generated for each framework configuration
+ *   --routes generated|compiled       serve the routes generated for each framework configuration, as a built application
+ *                                     does by default, or its compiled routes (`http({ routes: false })`); the budgets: compiled
  *
  * The budgets (`request-cpu.budgets.baseline.json`) hold the bytes each request shape
  * may allocate in `bare` and `matched`: the highest of 5 measured runs plus an
@@ -232,6 +233,16 @@ export type RouteMode = 'compiled' | 'generated';
 /** The routes `baseline` was measured on. */
 export function baselineRoutes(baseline: Pick<Baseline, 'routes'>): RouteMode {
   return baseline.routes ?? 'compiled';
+}
+
+/**
+ * Why a run that serves `routes` compares nothing with `baseline` against a regression limit:
+ * the baseline was measured on the other routes. `undefined` when both serve the same routes.
+ */
+export function routesMismatch(baseline: Pick<Baseline, 'routes'>, routes: RouteMode): string | undefined {
+  const measured = baselineRoutes(baseline);
+  if (measured === routes) return undefined;
+  return `the baseline was measured on the ${measured} routes and this run serves the ${routes} routes: pass --routes ${measured}`;
 }
 
 /** `pinned-1-cpu` when the host can pin the server to one CPU, `unpinned-<n>-cpus` otherwise. */
@@ -624,8 +635,9 @@ export function parseOptions(argv: string[]): Options {
     writeBudgets: false,
     budgetRuns: DEFAULT_BUDGET_RUNS,
     maxUnloggedShare: DEFAULT_BUDGET_UNLOGGED_SHARE,
-    routes: 'compiled',
+    routes: 'generated',
   };
+  let routesGiven = false;
   const number = (flag: string, raw: string | undefined) => {
     const value = Number(raw);
     if (raw === undefined || !Number.isFinite(value) || value <= 0) throw new Error(`${flag} needs a positive number`);
@@ -689,6 +701,7 @@ export function parseOptions(argv: string[]): Options {
         const routes = argv[++i];
         if (routes !== 'compiled' && routes !== 'generated') throw new Error('--routes takes compiled or generated');
         options.routes = routes;
+        routesGiven = true;
         break;
       }
       case '--database-url':
@@ -720,7 +733,11 @@ export function parseOptions(argv: string[]): Options {
     throw new Error('--check-budgets and --write-budgets are two runs: pass one');
   }
   if ((options.checkBudgets || options.writeBudgets) && options.routes === 'generated') {
-    throw new Error('the budgets are measured on the compiled routes: --routes generated measures something else');
+    // The budgets were measured on the compiled routes: their runs measure them, unless asked otherwise.
+    if (routesGiven) {
+      throw new Error('the budgets are measured on the compiled routes: --routes generated measures something else');
+    }
+    options.routes = 'compiled';
   }
   const methodScenarios = options.scenarios.filter((name) => (METHOD_SCENARIOS as readonly string[]).includes(name));
   if (methodScenarios.length > 0 && options.configs.includes('plain')) {
@@ -1629,6 +1646,7 @@ async function main() {
     const baseline = typeof read === 'string' ? undefined : read;
     const baselineError = typeof read === 'string' ? `${options.baseline}: ${read}` : undefined;
     const bytesRefused = baseline ? bytesMismatch(baseline, allocMode, Bun.version) : undefined;
+    const routesRefused = baseline ? routesMismatch(baseline, options.routes) : undefined;
     const rows = compare(results, baseline?.configs, bytesRefused === undefined);
     if (options.json) {
       process.stdout.write(
@@ -1641,6 +1659,7 @@ async function main() {
           baseline: baseline?.recorded,
           baselineRoutes: baseline ? baselineRoutes(baseline) : undefined,
           baselineError,
+          routesRefused,
           bytesRefused,
         })}\n`,
       );
@@ -1674,6 +1693,7 @@ async function main() {
             `${baselineRoutes(baseline)} routes` +
             (same ? '' : '. Another host: compare CPU against main measured here instead.'),
         );
+        if (routesRefused) lines.push(`not compared against a limit: ${routesRefused}.`);
         if (bytesRefused) lines.push(`bytes not compared: ${bytesRefused}.`);
       } else {
         lines.push(`nothing compared: ${baselineError}.`);
@@ -1684,6 +1704,10 @@ async function main() {
     // A regression gate that cannot compare fails rather than pass empty.
     if (gated && baselineError) {
       log(`cannot check the regression limits: ${baselineError}`);
+      process.exitCode = 2;
+    } else if (gated && routesRefused) {
+      // Two route paths compared against a limit would pass or fail on the path, not on the change.
+      log(`cannot check the regression limits: ${routesRefused}`);
       process.exitCode = 2;
     } else if (options.maxBytesRegressionPercent !== undefined && bytesRefused) {
       log(`cannot check the bytes limit: ${bytesRefused}`);

@@ -283,6 +283,31 @@
           "path": "putnami.json"
         }
       }
+    },
+    {
+      "identity": {
+        "ownerProject": "putnami.dev",
+        "kind": "discoverer",
+        "subkind": "source",
+        "key": "routes-loader"
+      },
+      "name": "routes-loader",
+      "kind": "source",
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "putnami.dev",
+        "sourceKind": "generated",
+        "declaration": {
+          "root": "project",
+          "path": "putnami.json"
+        },
+        "artifacts": [
+          {
+            "root": "project",
+            "path": ".gen/src/http/routes.gen.ts"
+          }
+        ]
+      }
     }
   ],
   "packages": [

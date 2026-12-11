@@ -34,6 +34,9 @@ interface ObservedRequest {
   readonly span: ActiveTelemetrySpan;
 }
 
+/** The option telemetry()'s middleware form names: the form a generated route runs it in. */
+export const TELEMETRY_OPTION = 'telemetry()';
+
 /** Creates an HTTP middleware that counts and times every request, labeled by method, route pattern and status. */
 export const TelemetryMiddleware = (collector: TelemetryCollector): HttpMiddleware => {
   for (const [name, description] of Object.entries(HTTP_SERVER_METRIC_DESCRIPTIONS)) {
@@ -61,7 +64,7 @@ export const TelemetryMiddleware = (collector: TelemetryCollector): HttpMiddlewa
   };
 
   return middlewareFromForm<ObservedRequest>({
-    option: 'telemetry()',
+    option: TELEMETRY_OPTION,
     enter: (ctx) => {
       const start = performance.now();
       const method = httpMethodLabel(ctx.method);

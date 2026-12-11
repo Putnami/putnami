@@ -159,6 +159,8 @@ export function storageServer(options?: StorageServerOptions): Plugin {
         });
       });
 
+      // The build's warmup writes the routes only: nothing is served, so nothing to report.
+      if (app.building) return;
       const buckets = bucketRegistry.getAll();
       logger.info(`Storage server ready — serving ${buckets.length} bucket(s) on /_storage/`);
 

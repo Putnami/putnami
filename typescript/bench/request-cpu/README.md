@@ -101,8 +101,9 @@ windows, as a long-running service does. Its call sites have seen every
 route's shapes, so a single-route window measures the shared request path
 after the mix has warmed it, not a server that only ever saw that route.
 
-With `--routes generated`, each framework configuration serves the routes
-generated for its shape; `plain` serves its own handler in both modes, the same
+By default (`--routes generated`), each framework configuration serves the
+routes generated for its shape, as a built application serves its build's
+routes by default; `plain` serves its own handler in both modes, the same
 floor (`http({ routes })`, see the HTTP server guide of
 `@putnami/application`): before its servers start, the subject starts once,
 writes the routes of its shape, as a build would, and exits. A server that
@@ -110,8 +111,10 @@ does not serve them (it logs `generated routes not served`) stops the run. The
 printed host line names the routes the run served, and the baseline line the
 routes its baseline served; `--write-baseline` records them as `routes` (a
 baseline that names none served the compiled routes). The generated modules
-are written to a temporary directory the run removes when it ends. Compare it
-with a run of the compiled routes, the default, on the same host.
+are written to a temporary directory the run removes when it ends.
+`--routes compiled` serves the compiled routes (`http({ routes: false })`); the
+allocation budgets are measured on them, and `--check-budgets` and
+`--write-budgets` serve them unless `--routes` says otherwise.
 
 ### Two passes
 
@@ -220,8 +223,10 @@ another host, in the same mode and with the same Bun, is not measured yet.
 
 A run with `--max-regression-percent` or `--max-bytes-regression-percent`
 exits 2 when it cannot compare: no baseline file, another version or shape,
-a configuration the baseline lacks, or, for bytes, another allocation mode or
-Bun. `--json` carries the reason as `baselineError` or `bytesRefused`.
+a configuration the baseline lacks, a baseline measured on the other routes
+(`--routes`: the committed baseline names none, so it served the compiled
+routes), or, for bytes, another allocation mode or Bun. `--json` carries the
+reason as `baselineError`, `routesRefused` or `bytesRefused`.
 
 ## A/A band
 
@@ -342,8 +347,8 @@ to any of the 23 projects of its transitive dependency closure, most of them
 protocol modules, beside `@putnami/application`, `@putnami/database`,
 `@putnami/migration` and `@putnami/runtime`, the framework packages its
 subject serves from. It costs about 4.5 minutes, with the CPUs it pins busy.
-`--check-budgets` and `--write-budgets` measure the compiled routes, and
-refuse `--routes generated`.
+`--check-budgets` and `--write-budgets` measure the compiled routes, whatever
+the default run serves, and refuse `--routes generated`.
 
 `--write-budgets` measures 5 such runs (`--budget-runs`) and records each, the
 host class, and per shape the highest of the runs as `measured`; each budget

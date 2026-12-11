@@ -25,12 +25,14 @@ export function registerBundledStartGuard(guard: BundledStartGuard): void {
 
 /**
  * Runs and clears the registered start guard, if any.
+ * @returns Whether a guard ran: a packaged build's entrypoint starts `app`.
  * @internal Called by {@link Application.start}.
  */
-export async function runBundledStartGuard(app: Application): Promise<void> {
+export async function runBundledStartGuard(app: Application): Promise<boolean> {
   const guard = pendingGuard;
   pendingGuard = undefined;
   await guard?.(app);
+  return guard !== undefined;
 }
 
 /**

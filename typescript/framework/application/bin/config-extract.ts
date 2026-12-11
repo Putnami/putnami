@@ -227,6 +227,8 @@ async function runConfigExtract(_options: unknown, context: HookContext): Promis
     publishCapabilityManifest: false,
     publishDesignGraph: false,
     publishMigrationArtifacts: false,
+    // The generated routes module belongs to the generate step: this pass neither writes nor removes it.
+    writeRoutes: false,
   });
 
   emitProgress('Activating build-time config', 60, 'activate');

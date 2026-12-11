@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '0c4faf236a9c4244';
+export const fingerprint = 'fbe63079627522d7';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -1260,6 +1260,1841 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
       return rt.answerError(ctx, error);
     }
     return answer;
+  }
+
+  return {
+    '/plain': { GET: GET_plain },
+    '/answers/query': { GET: GET_answers_query },
+    '/page': { GET: GET_page },
+    '/livez': { GET: GET_livez },
+    '/healthz': { GET: GET_healthz },
+    '/readyz': { GET: GET_readyz },
+    '/version': { GET: GET_version },
+    '/users': { GET: GET_users, POST: POST_users },
+    '/users/:id': { GET: GET_users_id, PATCH: PATCH_users_id, DELETE: DELETE_users_id },
+    '/answers/sync': { GET: GET_answers_sync },
+    '/answers/fields/:word': { GET: GET_answers_fields_word },
+    '/answers/empty': { GET: GET_answers_empty },
+    '/answers/throws': { GET: GET_answers_throws },
+    '/answers/thenable': { GET: GET_answers_thenable },
+  };
+}
+
+/**
+ * The same server once the environment switches telemetry on at start
+ * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
+ */
+export const withEnvironmentTelemetry = {
+  fingerprint: '6a4ed5f514a4447b',
+  createRoutes: createRoutesWithEnvironmentTelemetry,
+};
+
+function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteTable {
+  // GET /plain
+  const R0 = rt.route('GET', '/plain'); // compiled at start
+  const H0 = R0.handler; // the handler
+  const F0_0 = rt.form(R0, 0); // telemetry()
+  const F0_1 = rt.form(R0, 1); // http({ securityHeaders })
+  const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
+  function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C0(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_plain); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_plain(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F0_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F0_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_plain(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H0(ctx);
+    } catch (error) {
+      return settle_GET_plain(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_plain(ctx, 2, rt.respond(ctx, R0, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_plain(ctx, 2, rt.respond(ctx, R0, settled), s0, p1),
+      (error: unknown) => settle_GET_plain(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_plain(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_plain(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_plain(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_plain(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_plain(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F0_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F0_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_plain(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_plain(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F0_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /answers/query
+  const R1 = rt.route('GET', '/answers/query'); // compiled at start
+  const H1 = R1.handler; // the handler
+  const F1_0 = rt.form(R1, 0); // telemetry()
+  const F1_1 = rt.form(R1, 1); // http({ securityHeaders })
+  const C1 = rt.contextOf(R1); // the route's context: its constants, written with the request's fields
+  function GET_answers_query(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C1(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_query); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_query(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F1_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F1_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_answers_query(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H1(ctx);
+    } catch (error) {
+      return settle_GET_answers_query(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_query(ctx, 2, rt.respond(ctx, R1, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_query(ctx, 2, rt.respond(ctx, R1, settled), s0, p1),
+      (error: unknown) => settle_GET_answers_query(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_answers_query(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_query(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_answers_query(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_answers_query(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_answers_query(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F1_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F1_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_answers_query(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_answers_query(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F1_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /page
+  const R2 = rt.route('GET', '/page'); // compiled at start
+  const H2 = R2.handler; // the handler
+  const F2_0 = rt.form(R2, 0); // telemetry()
+  const F2_1 = rt.form(R2, 1); // http({ securityHeaders })
+  const C2 = rt.contextOf(R2); // the route's context: its constants, written with the request's fields
+  function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C2(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_page); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_page(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F2_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F2_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_page(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H2(ctx);
+    } catch (error) {
+      return settle_GET_page(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_page(ctx, 2, rt.respond(ctx, R2, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_page(ctx, 2, rt.respond(ctx, R2, settled), s0, p1),
+      (error: unknown) => settle_GET_page(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_page(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_page(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_page(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_page(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_page(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F2_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F2_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_page(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_page(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F2_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /livez
+  const R3 = rt.route('GET', '/livez'); // compiled at start
+  const H3 = R3.handler; // the handler
+  const F3_0 = rt.form(R3, 0); // telemetry()
+  const F3_1 = rt.form(R3, 1); // http({ securityHeaders })
+  const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
+  function GET_livez(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C3(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_livez); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_livez(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F3_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F3_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_livez(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H3(ctx);
+    } catch (error) {
+      return settle_GET_livez(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_livez(ctx, 2, rt.respond(ctx, R3, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_livez(ctx, 2, rt.respond(ctx, R3, settled), s0, p1),
+      (error: unknown) => settle_GET_livez(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_livez(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_livez(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_livez(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_livez(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_livez(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F3_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F3_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_livez(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_livez(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F3_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /healthz
+  const R4 = rt.route('GET', '/healthz'); // compiled at start
+  const H4 = R4.handler; // the handler
+  const F4_0 = rt.form(R4, 0); // telemetry()
+  const F4_1 = rt.form(R4, 1); // http({ securityHeaders })
+  const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
+  function GET_healthz(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C4(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_healthz); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_healthz(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F4_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F4_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_healthz(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H4(ctx);
+    } catch (error) {
+      return settle_GET_healthz(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_healthz(ctx, 2, rt.respond(ctx, R4, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_healthz(ctx, 2, rt.respond(ctx, R4, settled), s0, p1),
+      (error: unknown) => settle_GET_healthz(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_healthz(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_healthz(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_healthz(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_healthz(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_healthz(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F4_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F4_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_healthz(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_healthz(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F4_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /readyz
+  const R5 = rt.route('GET', '/readyz'); // compiled at start
+  const H5 = R5.handler; // the handler
+  const F5_0 = rt.form(R5, 0); // telemetry()
+  const F5_1 = rt.form(R5, 1); // http({ securityHeaders })
+  const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
+  function GET_readyz(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C5(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_readyz); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_readyz(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F5_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F5_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_readyz(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H5(ctx);
+    } catch (error) {
+      return settle_GET_readyz(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_readyz(ctx, 2, rt.respond(ctx, R5, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_readyz(ctx, 2, rt.respond(ctx, R5, settled), s0, p1),
+      (error: unknown) => settle_GET_readyz(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_readyz(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_readyz(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_readyz(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_readyz(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_readyz(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F5_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F5_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_readyz(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_readyz(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F5_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /version
+  const R6 = rt.route('GET', '/version'); // compiled at start
+  const H6 = R6.handler; // the handler
+  const F6_0 = rt.form(R6, 0); // telemetry()
+  const F6_1 = rt.form(R6, 1); // http({ securityHeaders })
+  const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
+  function GET_version(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C6(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_version); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_version(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F6_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F6_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_version(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H6(ctx);
+    } catch (error) {
+      return settle_GET_version(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_version(ctx, 2, rt.respond(ctx, R6, value), s0, p1); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_version(ctx, 2, rt.respond(ctx, R6, settled), s0, p1),
+      (error: unknown) => settle_GET_version(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_version(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_version(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_version(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_version(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_version(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F6_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F6_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_version(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_version(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F6_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /users
+  const R7 = rt.route('GET', '/users'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R7, { // api(): the input checks, compiled at build
+    query: {
+      digest: '6d0e589c69a55eaa306',
+      create: (values: readonly any[]) => {
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["limit"];
+          if (f1 !== undefined && f1 !== null) {
+            let s2 = f1;
+            if (typeof s2 === "string") { const p3 = Number(s2); if (p3 === p3) s2 = p3; }
+            if (typeof s2 !== "number" || s2 !== s2) return undefined;
+            o0["limit"] = s2;
+          }
+          let f4 = input["offset"];
+          if (f4 !== undefined && f4 !== null) {
+            let s5 = f4;
+            if (typeof s5 === "string") { const p6 = Number(s5); if (p6 === p6) s5 = p6; }
+            if (typeof s5 !== "number" || s5 !== s5) return undefined;
+            o0["offset"] = s5;
+          }
+          let f7 = input["orderBy"];
+          if (f7 !== undefined && f7 !== null) {
+            let s8 = f7;
+            if (typeof s8 !== "string") return undefined;
+            o0["orderBy"] = s8;
+          }
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
+  const H7 = R7.handler; // endpoint: input validated
+  const F7_0 = rt.form(R7, 0); // telemetry()
+  const F7_1 = rt.form(R7, 1); // http({ securityHeaders })
+  const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
+  function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C7(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_users); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_users(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F7_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F7_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_users(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H7(ctx);
+    } catch (error) {
+      return settle_GET_users(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_users(ctx, 2, rt.respond(ctx, R7, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_users(ctx, 2, rt.respond(ctx, R7, settled), s0, p1),
+      (error: unknown) => settle_GET_users(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_users(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_users(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_users(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_users(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_users(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F7_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F7_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_users(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_users(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F7_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /users/[id]
+  const R8 = rt.route('GET', '/users/[id]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R8, { // api(): the input checks, compiled at build
+    params: {
+      digest: '997dae0226f9a890170',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["id"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["id"] = s2;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
+  const H8 = R8.handler; // endpoint: input validated
+  const F8_0 = rt.form(R8, 0); // telemetry()
+  const F8_1 = rt.form(R8, 1); // http({ securityHeaders })
+  const C8 = rt.contextOf(R8); // the route's context: its constants, written with the request's fields
+  function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const params = req.params; // path parameters: id
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C8(req, server, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_users_id(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F8_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F8_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_users_id(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H8(ctx);
+    } catch (error) {
+      return settle_GET_users_id(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_users_id(ctx, 2, rt.respond(ctx, R8, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_users_id(ctx, 2, rt.respond(ctx, R8, settled), s0, p1),
+      (error: unknown) => settle_GET_users_id(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_users_id(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_users_id(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_users_id(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_users_id(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_users_id(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F8_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F8_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_users_id(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_users_id(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F8_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /answers/sync
+  const R9 = rt.route('GET', '/answers/sync'); // compiled at start
+  const H9 = R9.handler; // endpoint: input validated
+  const F9_0 = rt.form(R9, 0); // telemetry()
+  const F9_1 = rt.form(R9, 1); // http({ securityHeaders })
+  const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
+  function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C9(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_sync); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_sync(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F9_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F9_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_answers_sync(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H9(ctx);
+    } catch (error) {
+      return settle_GET_answers_sync(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_sync(ctx, 2, rt.respond(ctx, R9, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_sync(ctx, 2, rt.respond(ctx, R9, settled), s0, p1),
+      (error: unknown) => settle_GET_answers_sync(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_answers_sync(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_sync(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_answers_sync(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_answers_sync(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_answers_sync(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F9_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F9_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_answers_sync(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_answers_sync(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F9_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /answers/fields/[word]
+  const R10 = rt.route('GET', '/answers/fields/[word]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R10, { // api(): the input checks, compiled at build
+    params: {
+      digest: 'a5c2775b535f2f29136',
+      create: (values: readonly any[]) => {
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["word"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          o0["word"] = s2;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
+  const H10 = R10.handler; // endpoint: input validated
+  const F10_0 = rt.form(R10, 0); // telemetry()
+  const F10_1 = rt.form(R10, 1); // http({ securityHeaders })
+  const C10 = rt.contextOf(R10); // the route's context: its constants, written with the request's fields
+  function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const params = req.params; // path parameters: word
+    if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads word
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C10(req, server, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_fields_word); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_fields_word(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F10_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F10_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_answers_fields_word(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H10(ctx);
+    } catch (error) {
+      return settle_GET_answers_fields_word(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_fields_word(ctx, 2, rt.respond(ctx, R10, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_fields_word(ctx, 2, rt.respond(ctx, R10, settled), s0, p1),
+      (error: unknown) => settle_GET_answers_fields_word(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_answers_fields_word(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_fields_word(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_answers_fields_word(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_answers_fields_word(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_answers_fields_word(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F10_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F10_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_answers_fields_word(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_answers_fields_word(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F10_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /answers/empty
+  const R11 = rt.route('GET', '/answers/empty'); // compiled at start
+  const H11 = R11.handler; // endpoint: input validated
+  const F11_0 = rt.form(R11, 0); // telemetry()
+  const F11_1 = rt.form(R11, 1); // http({ securityHeaders })
+  const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
+  function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C11(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_empty); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_empty(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F11_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F11_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_answers_empty(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H11(ctx);
+    } catch (error) {
+      return settle_GET_answers_empty(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_empty(ctx, 2, rt.respond(ctx, R11, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_empty(ctx, 2, rt.respond(ctx, R11, settled), s0, p1),
+      (error: unknown) => settle_GET_answers_empty(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_answers_empty(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_empty(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_answers_empty(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_answers_empty(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_answers_empty(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F11_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F11_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_answers_empty(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_answers_empty(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F11_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /answers/throws
+  const R12 = rt.route('GET', '/answers/throws'); // compiled at start
+  const H12 = R12.handler; // endpoint: input validated
+  const F12_0 = rt.form(R12, 0); // telemetry()
+  const F12_1 = rt.form(R12, 1); // http({ securityHeaders })
+  const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
+  function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C12(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_throws); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_throws(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F12_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F12_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_answers_throws(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H12(ctx);
+    } catch (error) {
+      return settle_GET_answers_throws(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_throws(ctx, 2, rt.respond(ctx, R12, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_throws(ctx, 2, rt.respond(ctx, R12, settled), s0, p1),
+      (error: unknown) => settle_GET_answers_throws(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_answers_throws(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_throws(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_answers_throws(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_answers_throws(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_answers_throws(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F12_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F12_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_answers_throws(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_answers_throws(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F12_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // GET /answers/thenable
+  const R13 = rt.route('GET', '/answers/thenable'); // compiled at start
+  const H13 = R13.handler; // endpoint: input validated
+  const F13_0 = rt.form(R13, 0); // telemetry()
+  const F13_1 = rt.form(R13, 1); // http({ securityHeaders })
+  const C13 = rt.contextOf(R13); // the route's context: its constants, written with the request's fields
+  function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C13(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_thenable); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_thenable(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    try {
+      s0 = F13_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F13_1.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return fail_GET_answers_thenable(ctx, at, error, s0, p1);
+    }
+    let value: unknown;
+    try {
+      value = H13(ctx);
+    } catch (error) {
+      return settle_GET_answers_thenable(ctx, 2, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_thenable(ctx, 2, rt.respond(ctx, R13, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_thenable(ctx, 2, rt.respond(ctx, R13, settled), s0, p1),
+      (error: unknown) => settle_GET_answers_thenable(ctx, 2, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_GET_answers_thenable(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_thenable(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_GET_answers_thenable(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_GET_answers_thenable(ctx, depth, answer, s0, p1);
+  }
+  function leave_GET_answers_thenable(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F13_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F13_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_GET_answers_thenable(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_GET_answers_thenable(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F13_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // POST /users
+  const R14 = rt.route('POST', '/users'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R14, { // api(): the input checks, compiled at build
+    body: {
+      digest: 'be7856ac876b52de2e8',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        const k1 = values[1];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["email"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["email"] = s2;
+          let f3 = input["name"];
+          if (f3 === undefined || f3 === null) return undefined;
+          if (typeof f3 !== "string") return undefined;
+          o0["name"] = f3;
+          let f4 = input["age"];
+          if (f4 === undefined || f4 === null) return undefined;
+          let s5 = f4;
+          if (typeof s5 !== "number" || s5 !== s5) return undefined;
+          if (!k1.validate(s5)) return undefined;
+          o0["age"] = s5;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
+  const H14 = R14.handler; // endpoint: input validated
+  const F14_0 = rt.form(R14, 0); // telemetry()
+  const F14_1 = rt.form(R14, 1); // http({ securityHeaders })
+  const F14_2 = rt.form(R14, 2); // http({ originGuard })
+  const C14 = rt.contextOf(R14); // the route's context: its constants, written with the request's fields
+  function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C14(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
+      answer = rt.inContext(ctx, run_POST_users); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_POST_users(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    let early: RouteResult; // an answer of a form, which ends the request
+    try {
+      s0 = F14_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F14_1.passes(ctx); // http({ securityHeaders }): passes
+      at = 2;
+      const p2 = F14_2.passes(ctx); // http({ originGuard }): passes
+      if (!p2) {
+        early = F14_2.answer(ctx); // http({ originGuard }): answer
+      }
+    } catch (error) {
+      return fail_POST_users(ctx, at, error, s0, p1);
+    }
+    if (early !== undefined) return settle_POST_users(ctx, 2, early, s0, p1); // the forms outside it leave
+    const refusal = rt.refusal(ctx); // http({ maxBodySizeBytes }): on, a body over the limit
+    if (refusal !== undefined) return settle_POST_users(ctx, 3, rt.failure(ctx, refusal), s0, p1); // answers 413
+    let value: unknown;
+    try {
+      value = H14(ctx);
+    } catch (error) {
+      return settle_POST_users(ctx, 3, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_POST_users(ctx, 3, rt.respond(ctx, R14, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_POST_users(ctx, 3, rt.respond(ctx, R14, settled), s0, p1),
+      (error: unknown) => settle_POST_users(ctx, 3, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_POST_users(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_POST_users(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_POST_users(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_POST_users(ctx, depth, answer, s0, p1);
+  }
+  function leave_POST_users(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F14_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F14_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_POST_users(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_POST_users(ctx: RouteContext, depth: number, error: unknown, s0: unknown, p1: boolean): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F14_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // PATCH /users/[id]
+  const R15 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R15, { // api(): the input checks, compiled at build
+    params: {
+      digest: '997dae0226f9a890170',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["id"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["id"] = s2;
+          return o0;
+        };
+      },
+    },
+    body: {
+      digest: 'a8caa3a2b6e37d541f1',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["name"];
+          if (f1 !== undefined && f1 !== null) {
+            if (typeof f1 !== "string") return undefined;
+            o0["name"] = f1;
+          }
+          let f2 = input["age"];
+          if (f2 !== undefined && f2 !== null) {
+            let s3 = f2;
+            if (typeof s3 !== "number" || s3 !== s3) return undefined;
+            if (!k0.validate(s3)) return undefined;
+            o0["age"] = s3;
+          }
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
+  const H15 = R15.handler; // endpoint: input validated
+  const F15_0 = rt.form(R15, 0); // telemetry()
+  const F15_1 = rt.form(R15, 1); // http({ securityHeaders })
+  const F15_2 = rt.form(R15, 2); // http({ originGuard })
+  const C15 = rt.contextOf(R15); // the route's context: its constants, written with the request's fields
+  function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C15(req, server, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
+      answer = rt.inContext(ctx, run_PATCH_users_id); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_PATCH_users_id(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    let early: RouteResult; // an answer of a form, which ends the request
+    try {
+      s0 = F15_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F15_1.passes(ctx); // http({ securityHeaders }): passes
+      at = 2;
+      const p2 = F15_2.passes(ctx); // http({ originGuard }): passes
+      if (!p2) {
+        early = F15_2.answer(ctx); // http({ originGuard }): answer
+      }
+    } catch (error) {
+      return fail_PATCH_users_id(ctx, at, error, s0, p1);
+    }
+    if (early !== undefined) return settle_PATCH_users_id(ctx, 2, early, s0, p1); // the forms outside it leave
+    const refusal = rt.refusal(ctx); // http({ maxBodySizeBytes }): on, a body over the limit
+    if (refusal !== undefined) return settle_PATCH_users_id(ctx, 3, rt.failure(ctx, refusal), s0, p1); // answers 413
+    let value: unknown;
+    try {
+      value = H15(ctx);
+    } catch (error) {
+      return settle_PATCH_users_id(ctx, 3, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_PATCH_users_id(ctx, 3, rt.respond(ctx, R15, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_PATCH_users_id(ctx, 3, rt.respond(ctx, R15, settled), s0, p1),
+      (error: unknown) => settle_PATCH_users_id(ctx, 3, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_PATCH_users_id(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_PATCH_users_id(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_PATCH_users_id(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_PATCH_users_id(ctx, depth, answer, s0, p1);
+  }
+  function leave_PATCH_users_id(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F15_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F15_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_PATCH_users_id(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_PATCH_users_id(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F15_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
+  }
+
+  // DELETE /users/[id]
+  const R16 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R16, { // api(): the input checks, compiled at build
+    params: {
+      digest: '997dae0226f9a890170',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["id"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["id"] = s2;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
+  const H16 = R16.handler; // endpoint: input validated
+  const F16_0 = rt.form(R16, 0); // telemetry()
+  const F16_1 = rt.form(R16, 1); // http({ securityHeaders })
+  const F16_2 = rt.form(R16, 2); // http({ originGuard })
+  const C16 = rt.contextOf(R16); // the route's context: its constants, written with the request's fields
+  function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
+    const params = req.params; // path parameters: id
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C16(req, server, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
+      answer = rt.inContext(ctx, run_DELETE_users_id); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_DELETE_users_id(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let s0: unknown;
+    let p1 = false;
+    let at = 0; // the form running, whose outer forms see its error
+    let early: RouteResult; // an answer of a form, which ends the request
+    try {
+      s0 = F16_0.enter(ctx); // telemetry(): enter
+      at = 1;
+      p1 = F16_1.passes(ctx); // http({ securityHeaders }): passes
+      at = 2;
+      const p2 = F16_2.passes(ctx); // http({ originGuard }): passes
+      if (!p2) {
+        early = F16_2.answer(ctx); // http({ originGuard }): answer
+      }
+    } catch (error) {
+      return fail_DELETE_users_id(ctx, at, error, s0, p1);
+    }
+    if (early !== undefined) return settle_DELETE_users_id(ctx, 2, early, s0, p1); // the forms outside it leave
+    const refusal = rt.refusal(ctx); // http({ maxBodySizeBytes }): on, a body over the limit
+    if (refusal !== undefined) return settle_DELETE_users_id(ctx, 3, rt.failure(ctx, refusal), s0, p1); // answers 413
+    let value: unknown;
+    try {
+      value = H16(ctx);
+    } catch (error) {
+      return settle_DELETE_users_id(ctx, 3, rt.failure(ctx, error), s0, p1);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_DELETE_users_id(ctx, 3, rt.respond(ctx, R16, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_DELETE_users_id(ctx, 3, rt.respond(ctx, R16, settled), s0, p1),
+      (error: unknown) => settle_DELETE_users_id(ctx, 3, rt.failure(ctx, error), s0, p1),
+    );
+  }
+  function settle_DELETE_users_id(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_DELETE_users_id(ctx, depth, response, s0, p1),
+        (error: unknown) => fail_DELETE_users_id(ctx, depth, error, s0, p1),
+      );
+    }
+    return leave_DELETE_users_id(ctx, depth, answer, s0, p1);
+  }
+  function leave_DELETE_users_id(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    let at = depth;
+    try {
+      at = 1;
+      if (depth > 1 && !p1) answer = F16_1.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      at = 0;
+      if (depth > 0) answer = F16_0.leave(ctx, answer, s0); // telemetry(): leave
+    } catch (error) {
+      return fail_DELETE_users_id(ctx, at, error, s0, p1);
+    }
+    return answer;
+  }
+  function fail_DELETE_users_id(
+    ctx: RouteContext,
+    depth: number,
+    error: unknown,
+    s0: unknown,
+    p1: boolean,
+  ): RouteResult {
+    let current = error;
+    if (depth > 0) {
+      try {
+        F16_0.fail(ctx, current, s0); // telemetry(): fail
+      } catch (thrown) {
+        current = thrown;
+      }
+    }
+    return rt.answerError(ctx, current);
   }
 
   return {

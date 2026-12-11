@@ -153,11 +153,22 @@ export type GeneratedRouteTable = Record<
   Record<string, (req: RouteRequest, server: RouteServer) => RouteAnswer>
 >;
 
-/** A generated `routes.gen.ts` module, as `http({ routes })` takes it. */
-export interface GeneratedRoutes {
-  /** The fingerprint of the server shape the module was generated for. */
+/** The routes of one server shape: its fingerprint, and the factory of its routes. */
+export interface GeneratedShapeRoutes {
+  /** The fingerprint of the server shape the routes were generated for. */
   readonly fingerprint: string;
   createRoutes(rt: RouteRuntime): GeneratedRouteTable;
+}
+
+/** A generated `routes.gen.ts` module, as `http({ routes })` takes it. */
+export interface GeneratedRoutes extends GeneratedShapeRoutes {
+  /**
+   * The routes of the same server once the environment switches telemetry on
+   * at start (`OTEL_EXPORTER_OTLP_ENDPOINT`, without `telemetry()` in the
+   * source): its routes run `telemetry()`'s form outermost. A server of that
+   * shape serves them.
+   */
+  readonly withEnvironmentTelemetry?: GeneratedShapeRoutes;
 }
 
 /** Where `putnami build` and `putnami generate` write a project's generated routes module, under its root. */
@@ -167,7 +178,7 @@ export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
 export const ROUTES_LOADER_KEY = 'routes-loader';
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 4;
+const GENERATOR_VERSION = 5;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -269,8 +280,31 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
  */
 export function routeShapeMismatch(expected: string, actual: ServerRouteShape): string | undefined {
   const fingerprint = routeShapeFingerprint(actual);
-  if (expected === fingerprint) return undefined;
-  return `the routes were generated for the server shape ${expected}, and this server's is ${fingerprint}: regenerate them with the server's current options and routes`;
+  return expected === fingerprint ? undefined : mismatchOf([expected], fingerprint);
+}
+
+/** Why routes generated for the shapes `expected` cannot serve a server of shape `fingerprint`. */
+function mismatchOf(expected: readonly string[], fingerprint: string): string {
+  return `the routes were generated for the server shape ${expected.join(' or ')}, and this server's is ${fingerprint}: regenerate them with the server's current options and routes`;
+}
+
+/**
+ * The routes of `module` that serve a server of shape `actual`: the module's
+ * own, or those it carries for the telemetry the environment switches on; a
+ * string says why none does.
+ */
+export function routesOfShape(module: GeneratedRoutes, actual: ServerRouteShape): GeneratedShapeRoutes | string {
+  const fingerprint = routeShapeFingerprint(actual);
+  const candidates: GeneratedShapeRoutes[] = [module];
+  if (module.withEnvironmentTelemetry !== undefined) candidates.push(module.withEnvironmentTelemetry);
+  const found = candidates.find((routes) => routes.fingerprint === fingerprint);
+  return (
+    found ??
+    mismatchOf(
+      candidates.map((routes) => routes.fingerprint),
+      fingerprint,
+    )
+  );
 }
 
 /** A name of the route's function, unique within the module. */
@@ -602,7 +636,9 @@ function emitForms(route: GeneratedRouteShape, name: string, forms: FormsOfRoute
     if (forms.keepsPassed[i]) out.push(line(4, `let p${i} = false;`));
     if (forms.keepsState[i]) out.push(line(4, `let s${i}: unknown;`));
   });
-  if (forms.fails) out.push(line(4, 'let at = 0;', 'the form running, whose outer forms see its error'));
+  // Only a second form moves it: with one, it stays 0.
+  const declared = route.forms.length > 1 ? 'let' : 'const';
+  if (forms.fails) out.push(line(4, `${declared} at = 0;`, 'the form running, whose outer forms see its error'));
   if (answering.length > 0) out.push(line(4, 'let early: RouteResult;', 'an answer of a form, which ends the request'));
   if (tracksAnswer) out.push(line(4, 'let answeredAt = 0;', 'the form that answered'));
   out.push(line(4, 'try {'));
@@ -772,23 +808,55 @@ function importLine(names: readonly string[]): string {
   return ['import type {', ...names.map((name) => `  ${name},`), "} from '@putnami/application';"].join('\n');
 }
 
-/** The module of a server's generated routes, for `routes.gen.ts`. */
-export function emitRoutes(shape: ServerRouteShape): string {
-  const fingerprint = routeShapeFingerprint(shape);
+/** The routes factory `name` of `shape`, and the code of its body. */
+function emitFactory(shape: ServerRouteShape, name: string): string[] {
   const taken = new Set<string>();
   const body: string[] = [];
   const table = new Map<string, string[]>();
   shape.routes.forEach((route, index) => {
-    const name = functionName(route, taken);
-    body.push(...emitRoute(shape, route, name, index), '');
+    const fn = functionName(route, taken);
+    body.push(...emitRoute(shape, route, fn, index), '');
     let methods = table.get(route.bunPath);
     if (methods === undefined) {
       methods = [];
       table.set(route.bunPath, methods);
     }
-    methods.push(`${route.method}: ${name}`);
+    methods.push(`${route.method}: ${fn}`);
   });
-  const code = body.join('\n');
+  return [
+    `${name === 'createRoutes' ? 'export ' : ''}function ${name}(rt: RouteRuntime): GeneratedRouteTable {`,
+    ...body,
+    line(2, 'return {'),
+    ...[...table].map(([path, methods]) => line(4, `${literal(path)}: { ${methods.join(', ')} },`)),
+    line(2, '};'),
+    '}',
+  ];
+}
+
+/**
+ * The module of a server's generated routes, for `routes.gen.ts`. With
+ * `withEnvironmentTelemetry`, the shape of the same server once the
+ * environment switches telemetry on at start, the module also carries the
+ * routes of that shape.
+ */
+export function emitRoutes(shape: ServerRouteShape, withEnvironmentTelemetry?: ServerRouteShape): string {
+  const factories = [...emitFactory(shape, 'createRoutes')];
+  if (withEnvironmentTelemetry !== undefined) {
+    factories.push(
+      '',
+      '/**',
+      ' * The same server once the environment switches telemetry on at start',
+      " * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.",
+      ' */',
+      'export const withEnvironmentTelemetry = {',
+      `  fingerprint: '${routeShapeFingerprint(withEnvironmentTelemetry)}',`,
+      '  createRoutes: createRoutesWithEnvironmentTelemetry,',
+      '};',
+      '',
+      ...emitFactory(withEnvironmentTelemetry, 'createRoutesWithEnvironmentTelemetry'),
+    );
+  }
+  const code = factories.join('\n');
   const imports = [
     'GeneratedRouteTable',
     'RouteAnswer',
@@ -807,14 +875,9 @@ export function emitRoutes(shape: ServerRouteShape): string {
     importLine(imports),
     '',
     '/** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */',
-    `export const fingerprint = '${fingerprint}';`,
+    `export const fingerprint = '${routeShapeFingerprint(shape)}';`,
     '',
-    `export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {`,
-    ...body,
-    line(2, 'return {'),
-    ...[...table].map(([path, methods]) => line(4, `${literal(path)}: { ${methods.join(', ')} },`)),
-    line(2, '};'),
-    '}',
+    ...factories,
     '',
   ];
   return out.join('\n');

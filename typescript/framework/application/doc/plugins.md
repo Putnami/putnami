@@ -25,6 +25,15 @@ generate() → postGenerate() → warmup() → migrate() → start() → stop()
 | `start()` | After warmup | Start servers, subscribe to queues |
 | `stop()` | Shutdown | Cleanup resources, close connections |
 
+`putnami build` and `putnami generate` also run `warmup()`, without starting,
+to write the generated routes module from the routes the plugins register
+(see the HTTP server guide). `owner.building` is `true` during that warmup: a
+warmup then registers what shapes the routes and reaches no external system
+(a broker, a database, an exporter), and leaves the connection to `start()`.
+The warmup holds for a start in the same process, so `start()` does what the
+warmup left. `events()` does so: at build it registers its push receiver
+route, and connects to its broker and subscribes its handlers at start.
+
 ### Capability manifest contributions
 
 By default, `Application.build()` emits `.gen/schema/capabilities.json`. The built-in

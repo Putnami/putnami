@@ -132,15 +132,16 @@ export interface ServerOptions {
   asyncContext?: boolean;
   /**
    * The generated routes this server serves: one plain function per
-   * compiled route. `true` serves the module `putnami build` (or
-   * `putnami generate`) wrote from the project's source, at
-   * `.gen/src/http/routes.gen.ts`; a `routes.gen.ts` module that `emitRoutes`
-   * wrote serves as given. Off by default: each route is served by the
-   * compiled path. A missing module, or one generated for another shape (other
+   * compiled route. By default, and with `true`, the server serves the module
+   * `putnami build` (or `putnami generate`) wrote from the project's source,
+   * at `.gen/src/http/routes.gen.ts`, or registered in a compiled executable;
+   * a `routes.gen.ts` module that `emitRoutes` wrote serves as given; `false`
+   * serves the compiled routes, and the build writes no module for the
+   * server. A missing module, or one generated for another shape (other
    * options, middlewares or routes), is not served: the compiled routes
-   * answer, and the log says why.
-   *
-   * @experimental Opt-in until the differential test covers every route shape.
+   * answer, and the log says why, as a warning when `routes` is set and an
+   * information otherwise. The module also serves the shape the environment
+   * gives when it switches telemetry on at start (`OTEL_EXPORTER_OTLP_ENDPOINT`).
    */
   routes?: GeneratedRoutes | boolean;
   /**

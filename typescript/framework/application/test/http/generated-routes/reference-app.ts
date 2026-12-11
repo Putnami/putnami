@@ -4,7 +4,7 @@
  * `users` endpoints beside `platform()`'s probes, over an in-memory store,
  * with an update and a delete the subject does not serve,
  * reading `?limit=0` as zero (the subject reads it as its default),
- * in the bench's `bare` and `matched` configurations, `off`, and `deadline`. Beside them,
+ * in the bench's `bare` and `matched` configurations, `off`, `deadline`, and the server's `defaults`. Beside them,
  * the answers the subject does not exercise: a synchronous one, one that reads few
  * fields of its context and sets its status, a route that reads its query, an empty one
  * (204), a throw, a thenable, a plain route, and a route whose Accept is
@@ -37,6 +37,8 @@ export const CONFIGS = {
   matched: { contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } } satisfies ServerOptions,
   off: { ...bare, asyncContext: false } satisfies ServerOptions,
   negotiated: { ...bare, contentNegotiation: true } satisfies ServerOptions,
+  /** The server's defaults: every protection on, content negotiated, a 30 s request deadline. */
+  defaults: {} satisfies ServerOptions,
   /** `matched` with a request deadline a test can pass, and wide enough that no fast request meets it. */
   deadline: {
     contentNegotiation: false,
@@ -149,16 +151,17 @@ function usersApi(users: Map<string, User>) {
 }
 
 /**
- * The reference application in `config`, on an ephemeral port, serving `routes` when given,
+ * The reference application in `config`, on an ephemeral port, serving `routes`: its compiled
+ * routes by default, the build's with `'default'` (no `routes` option) or `true`,
  * with `plugins` used before its routes.
  */
 export function referenceApp(
   config: ReferenceConfig,
-  routes?: GeneratedRoutes | boolean,
+  routes: GeneratedRoutes | boolean | 'default' = false,
   users = new Map<string, User>(),
   plugins: Plugin[] = [],
 ) {
-  const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes !== undefined ? { routes } : {}) });
+  const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes !== 'default' ? { routes } : {}) });
   // A plain route, and one that answers HTML only: its Accept is matched when the server negotiates.
   server.get('/plain', () => ({ plain: true }));
   // A synchronous route that reads its query, a field its context adds on first use.

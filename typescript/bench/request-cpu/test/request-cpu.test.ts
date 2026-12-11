@@ -19,6 +19,7 @@ import {
   budgetFailure,
   budgetOf,
   baselineRoutes,
+  routesMismatch,
   bytesMismatch,
   checkBudgets,
   correctedBytes,
@@ -265,11 +266,18 @@ describe('request CPU bench', () => {
     ]);
     expect(() => parseOptions(['--scenarios', 'head'])).toThrow(/without plain/);
     expect(() => parseOptions(['--scenarios', 'trace'])).toThrow(/--scenarios/);
-    expect(parseOptions([]).routes).toBe('compiled');
-    expect(parseOptions(['--routes', 'generated']).routes).toBe('generated');
+    // The default run measures what a built application serves by default: its generated routes.
+    expect(parseOptions([]).routes).toBe('generated');
+    expect(parseOptions(['--routes', 'compiled']).routes).toBe('compiled');
     // A baseline records the routes it served; one that names none served the compiled routes.
     expect(baselineRoutes({ routes: 'generated' })).toBe('generated');
     expect(baselineRoutes({})).toBe('compiled');
+    // A regression limit compares a run with a baseline of the same routes only.
+    expect(routesMismatch({}, 'compiled')).toBeUndefined();
+    expect(routesMismatch({ routes: 'generated' }, 'generated')).toBeUndefined();
+    expect(routesMismatch({}, 'generated')).toBe(
+      'the baseline was measured on the compiled routes and this run serves the generated routes: pass --routes compiled',
+    );
     expect(() => parseOptions(['--routes', 'cached'])).toThrow(/--routes/);
     // plain serves its own handler: only a framework configuration serves generated routes.
     expect(servesGeneratedRoutes('generated', 'bare')).toBe(true);
@@ -469,6 +477,9 @@ describe('request CPU bench', () => {
       expect(() => parseOptions(['--check-budgets', '--write-budgets'])).toThrow(/pass one/);
       expect(() => parseOptions(['--check-budgets', '--routes', 'generated'])).toThrow(/compiled routes/);
       expect(() => parseOptions(['--routes', 'generated', '--write-budgets'])).toThrow(/compiled routes/);
+      // The budgets were measured on the compiled routes: a budget run measures them unless told otherwise.
+      expect(parseOptions(['--check-budgets']).routes).toBe('compiled');
+      expect(parseOptions(['--write-budgets']).routes).toBe('compiled');
       expect(parseOptions(['--max-unlogged-share', '0.2']).maxUnloggedShare).toBe(0.2);
       expect(() => parseOptions(['--max-unlogged-share', '1'])).toThrow(/under 1/);
       expect(parseOptions(['--check-budgets']).checkBudgets).toBe(true);
