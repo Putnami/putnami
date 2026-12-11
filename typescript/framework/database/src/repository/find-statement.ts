@@ -14,8 +14,11 @@ import { parseConditionValue } from './query-builder';
  * (the table and column identifiers, each condition, `WHERE`, `ORDER BY`,
  * `OFFSET`) that the driver replays into one statement. A compiled shape is
  * one template whose strings already hold the quoted identifiers: the driver
- * gets the same statement, with the same values in the same order, bound the
- * same way, from one template instead of five. An identifier is written as the
+ * gets the same conditions, with the same values in the same order, bound the
+ * same way, from one template instead of five. It selects the schema's
+ * columns under their property names (see {@link selectList}) where the
+ * general path selects `*`: each row is then read in place as its entity, and
+ * a table that lacks a schema column fails the find. An identifier is written as the
  * client's `sql(name)` builder writes it, snake_case between double quotes; a
  * safe identifier holds no quote nor dot to escape. A filter with an operator,
  * `$or` or `$and` takes the general path.
@@ -48,6 +51,8 @@ interface ShapeRoot {
   readonly node: ShapeNode;
   /** The table identifier, quoted. */
   readonly table: string;
+  /** What a find selects: the schema's columns under their property names (see {@link selectList}). */
+  readonly select: string;
   /** Condition nodes held below the root: filter shapes, which the schema bounds. */
   nodes: number;
   /** ORDER BY entries held, under their own bound: request input can name clauses without end. */
@@ -109,18 +114,18 @@ export function compiledFind<T extends TableDefinition>(
   const clause = orderBy ? clauseOf(root, helper, orderBy) : '';
   if (clause === '') {
     if (withOffset) {
-      node.plainOffset ??= compile(root.table, node.conditions, '', true);
+      node.plainOffset ??= compile(root, node.conditions, '', true);
       return node.plainOffset;
     }
-    node.plain ??= compile(root.table, node.conditions, '', false);
+    node.plain ??= compile(root, node.conditions, '', false);
     return node.plain;
   }
   const ordered = orderedOf(root, node, clause);
   if (withOffset) {
-    ordered.offset ??= compile(root.table, node.conditions, clause, true);
+    ordered.offset ??= compile(root, node.conditions, clause, true);
     return ordered.offset;
   }
-  ordered.plain ??= compile(root.table, node.conditions, clause, false);
+  ordered.plain ??= compile(root, node.conditions, clause, false);
   return ordered.plain;
 }
 
@@ -150,7 +155,14 @@ function rootOf<T extends TableDefinition>(helper: EntityHelper<T>): ShapeRoot {
   let root = roots.get(helper);
   if (root === undefined) {
     assertSafeIdentifier(helper.tableName, 'table');
-    root = { node: newNode([]), table: quoted(helper.tableName), nodes: 0, orders: 0, clauses: new Map() };
+    root = {
+      node: newNode([]),
+      table: quoted(helper.tableName),
+      select: selectList(helper),
+      nodes: 0,
+      orders: 0,
+      clauses: new Map(),
+    };
     roots.set(helper, root);
   }
   return root;
@@ -260,12 +272,34 @@ function orderByClause<T extends TableDefinition>(helper: EntityHelper<T>, order
 }
 
 /**
- * `SELECT * FROM "table" [WHERE "c1" = $ AND "c2" = $ …] [ORDER BY …] LIMIT $ [OFFSET $]`
+ * The columns a compiled find selects: each field of the schema, in its order,
+ * written as the client's `sql(name)` builder writes it, under its property
+ * name when the two differ (`"created_at" AS "createdAt"`). The driver's rows
+ * then hold the entity's keys, in its order, and are read in place (see
+ * EntityHelper.driverEntities). When no such list gives each field the value
+ * a row of every column gives it (EntityHelper.inPlaceOutputs), the find
+ * selects `*` and its rows are copied, as before.
+ */
+function selectList<T extends TableDefinition>(helper: EntityHelper<T>): string {
+  const outputs = helper.inPlaceOutputs();
+  if (outputs === undefined || outputs.length === 0) return '*';
+  const props = Object.keys(helper.schemaDefinition);
+  const columns: string[] = [];
+  for (let i = 0; i < props.length; i++) {
+    const column = quoted(helper.columnName(props[i] as string));
+    const output = `"${(outputs[i] as string).replaceAll('"', '""')}"`;
+    columns.push(column === output ? column : `${column} AS ${output}`);
+  }
+  return columns.join(', ');
+}
+
+/**
+ * `SELECT <columns> FROM "table" [WHERE "c1" = $ AND "c2" = $ …] [ORDER BY …] LIMIT $ [OFFSET $]`
  * as template strings: one value per condition, then the limit, then the offset.
  */
-function compile(table: string, conditions: readonly string[], orderBy: string, withOffset: boolean): Strings {
+function compile(root: ShapeRoot, conditions: readonly string[], orderBy: string, withOffset: boolean): Strings {
   const strings: string[] = [];
-  let text = `SELECT * FROM ${table}`;
+  let text = `SELECT ${root.select} FROM ${root.table}`;
   for (let i = 0; i < conditions.length; i++) {
     strings.push(`${text}${i === 0 ? ' WHERE ' : ' AND '}${conditions[i]}`);
     text = '';

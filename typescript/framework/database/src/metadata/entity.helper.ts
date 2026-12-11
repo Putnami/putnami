@@ -9,7 +9,7 @@ import {
 } from '@putnami/runtime';
 import { type AcceptedInput, compileAcceptedInput } from '@putnami/utils';
 import { RepositoryError, RepositoryErrorCode } from '../errors';
-import { clientColumnKey, clientRow, clientRows, clientValue } from '../postgres/sql-query';
+import { clientColumnKey, clientRow, clientRows, clientValue, fromCamel } from '../postgres/sql-query';
 import { type ColumnOptions, isKeyDefinition, type KeyOptions, type TableDefinition, type TableField } from '../table';
 import type { DatabaseValue } from '../type.type';
 import { assertSafeIdentifier } from './identifier';
@@ -312,6 +312,10 @@ export class EntityHelper<T extends TableDefinition> {
    */
   private readDriverRow(row: unknown, shape: DriverShape): unknown {
     if (row === null || typeof row !== 'object' || Array.isArray(row)) return undefined;
+    if (shape.inPlace && Object.getPrototypeOf(row) === Object.prototype) {
+      const read = readInPlace(row as Record<string, unknown>, shape.sources);
+      if (read !== undefined) return read;
+    }
     const entity: Record<string, unknown> = {};
     const sources = shape.sources;
     let transforms = false;
@@ -329,6 +333,33 @@ export class EntityHelper<T extends TableDefinition> {
     }
     if (transforms) transformFields(entity, sources);
     return entity;
+  }
+
+  /**
+   * @internal The name each field's column can be selected under, in schema
+   * order, so that a row of them is read in place as its entity, with the
+   * value each field reads from a row of every column of the table; or
+   * undefined when no such names exist (a field read from another field's
+   * column, a name the client does not keep as it is, a name past 63 bytes).
+   * A compiled find then selects `*`.
+   */
+  inPlaceOutputs(): readonly string[] | undefined {
+    const readers = this.readers ?? this.buildReaders();
+    const columns = readers.map((reader) => fromCamel(reader.column));
+    const outputs = readers.map((reader) => reader.prop);
+    const whole = driverShape(columns, readers);
+    const aliased = driverShape(outputs, readers);
+    if (!aliased.inPlace) return undefined;
+    for (let i = 0; i < readers.length; i++) {
+      const name = outputs[i] as string;
+      if (name === '' || Buffer.byteLength(name) > MAX_IDENTIFIER_BYTES) return undefined;
+      if (Buffer.byteLength(columns[i] as string) > MAX_IDENTIFIER_BYTES) return undefined;
+      // A row of every column gives the field its own column's value.
+      const source = whole.sources[i] as DriverSource;
+      const read = source.column ?? source.property;
+      if (read !== columns[i]) return undefined;
+    }
+    return outputs;
   }
 
   private buildReaders(): readonly FieldReader[] {
@@ -391,7 +422,50 @@ interface DriverShape {
   /** The column list, as the driver names the columns of a row. */
   readonly columns: readonly string[];
   readonly sources: readonly DriverSource[];
+  /**
+   * Whether a row of these columns holds the entity's keys, in its order:
+   * each column is the property of the field read at its place, and nothing
+   * else. Such a row becomes its entity in place, with no copy.
+   */
+  readonly inPlace: boolean;
 }
+
+/** The one driver column a source reads, or undefined when it reads two. */
+function soleColumn(source: DriverSource): string | undefined {
+  if (source.column !== undefined) return source.property === undefined ? source.column : undefined;
+  return source.property;
+}
+
+/**
+ * `row`, a plain driver row whose columns are its entity's properties in
+ * order (a shape {@link DriverShape.inPlace}), made its entity in place: each
+ * value as {@link EntityHelper.readDriverRow} reads it into a copy. Undefined,
+ * the row untouched, when a column has no value: the copy then leaves its
+ * field out.
+ */
+function readInPlace(row: Record<string, unknown>, sources: readonly DriverSource[]): unknown {
+  for (let i = 0; i < sources.length; i++) {
+    if (row[(sources[i] as DriverSource).reader.prop] === undefined) return undefined;
+  }
+  let transforms = false;
+  for (let i = 0; i < sources.length; i++) {
+    const reader = (sources[i] as DriverSource).reader;
+    const value = row[reader.prop];
+    const plain = clientValue(value);
+    if (reader.options.fromDatabase) {
+      transforms = true;
+      if (plain !== value) row[reader.prop] = plain;
+    } else {
+      const read = entityValue(reader, plain as DatabaseValue);
+      if (read !== value) row[reader.prop] = read;
+    }
+  }
+  if (transforms) transformFields(row, sources);
+  return row;
+}
+
+/** The longest identifier PostgreSQL keeps whole, in bytes: a longer name comes back truncated. */
+const MAX_IDENTIFIER_BYTES = 63;
 
 /** What {@link driverValue} answers for a row that lacks a column it reads. */
 const MISSING: unique symbol = Symbol('missing column');
@@ -446,7 +520,12 @@ function driverShape(columns: string[], readers: readonly FieldReader[]): Driver
       property: reader.column === reader.prop ? undefined : lastColumn(reader.prop),
     }),
   );
-  return { columns, sources };
+  let inPlace = sources.length === columns.length;
+  for (let i = 0; inPlace && i < sources.length; i++) {
+    const source = sources[i] as DriverSource;
+    inPlace = source.reader.prop === columns[i] && soleColumn(source) === columns[i];
+  }
+  return { columns, sources, inPlace };
 }
 
 /**

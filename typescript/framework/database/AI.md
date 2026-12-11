@@ -56,6 +56,10 @@ A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`
 
 Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `$and`: see
 `doc/repository.md`.
+A find whose filter compares each property to a value (`get`, `findOne`, `find` without
+operators) selects the schema's columns by name when each field reads back under its
+property (else `*`, as before): a table that lacks one fails it with SQLSTATE `42703`, so
+migrate before the code that reads a new column.
 
 | Function | Purpose |
 |--------|---------|

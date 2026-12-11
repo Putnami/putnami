@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import { resetConfigLoader, runInContext } from '@putnami/runtime';
 import { QueryAbortError } from '../src/abort';
 import { closeDatabase, database } from '../src/factory';
-import { Column, DateIso, entityHelper, Int, Key, Optional, Repository, Table } from '../src/index';
+import { Column, DateIso, EntityHelper, entityHelper, Int, Key, Optional, Repository, Table } from '../src/index';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
 import { createDatasourceClient } from '../src/postgres/datasource-client';
 import { createDriverPool } from '../src/postgres/driver-pool';
@@ -60,6 +60,24 @@ const Orders = Table(
   },
   { db: DATASOURCE },
 );
+/** The things' table, with a column it lacks. */
+const Lacking = Table(
+  table,
+  { id: Key(String), ownerId: Column(String), absent: Column(Optional(String)) },
+  { db: DATASOURCE },
+);
+/** The same table, with the columns it has: a reserved word, a custom column name; the table has one the schema lacks. */
+const OrdersKnown = Table(
+  ordersTable,
+  {
+    tenantId: Key(String),
+    id: Key(Int),
+    order: Column(Int),
+    user: Column(Optional(String)),
+    label: Column(Optional(String), { columnName: 'display_name' }),
+  },
+  { db: DATASOURCE },
+);
 
 let admin: SqlClient;
 let previousOverride: string | undefined;
@@ -91,7 +109,7 @@ async function waitFor(check: () => Promise<boolean>): Promise<void> {
 async function waitingFinds(): Promise<number> {
   const [row] = await admin`
     SELECT count(*)::int AS n FROM pg_stat_activity
-    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ${`SELECT * FROM "${table}"%`}
+    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ${`SELECT % FROM "${table}" %`}
   `;
   return row?.['n'] as number;
 }
@@ -167,7 +185,7 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
     const orders = new Repository(Orders);
     const T = `"${table}"`;
     const O = `"${ordersTable}"`;
-    const cases: [() => Promise<unknown>, typeof Things | typeof Orders, string, unknown[]][] = [
+    const cases: [() => Promise<unknown>, typeof Things | typeof Orders, string, unknown[], unknown?][] = [
       [() => things.get({ id: 't1' }), Things, `SELECT * FROM ${T} WHERE id = $1`, ['t1']],
       [() => things.get({ id: 'missing' }), Things, `SELECT * FROM ${T} WHERE id = $1`, ['missing']],
       [
@@ -205,8 +223,8 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
     ];
     const connection = spyOn(Repository.prototype as never, 'findOnConnection' as never);
     try {
-      for (const [find, definition, query, params] of cases) {
-        const expected = await viaClient(definition, query, params);
+      for (const [find, definition, query, params, failure] of cases) {
+        const expected = failure ?? (await viaClient(definition, query, params));
         expect(await listed(find, false)).toEqual(expected);
         expect(await listed(find, true)).toEqual(expected);
       }
@@ -227,12 +245,35 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
       bytes: new Uint8Array([7]),
       label: '<one>',
     } as never);
+    // Orders stores `label` in a column the client does not read under it: its finds select every column, as before.
     expect(await orders.get({ tenantId: 'a', id: 2 })).toMatchObject({
       tenantId: 'a',
       id: 2,
       order: 1,
       user: null,
     } as never);
+    // A schema whose columns all read back under their properties is selected by name: a column its table lacks fails the find.
+    const lacking = new Repository(Lacking);
+    expect(await outcome(() => lacking.get({ id: 't1' }), false)).toEqual({ code: '42703' });
+    expect(await outcome(() => lacking.get({ id: 't1' }), true)).toEqual({ code: '42703' });
+    // A find with an operator selects every column, and leaves the missing field out, as before.
+    expect(await lacking.find({ id: { in: ['t1'] } } as never)).toEqual([{ id: 't1', ownerId: 'o1' }] as never);
+    // The columns the table has, read as the client path reads them; the one the schema lacks is not read.
+    const known = new Repository(OrdersKnown);
+    const O2 = `SELECT * FROM ${O} WHERE tenant_id = $1 ORDER BY id`;
+    expect<unknown>({ value: await known.find({ tenantId: 'a' }, { orderBy: 'id' }) }).toEqual(
+      await viaClient(OrdersKnown as never, O2, ['a']),
+    );
+    // A Bun row whose columns are the properties is the entity itself.
+    const read = spyOn(EntityHelper.prototype as never, 'readDriverRow' as never);
+    try {
+      const thing = await things.get({ id: 't1' });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read.mock.results[0]?.value).toBe(read.mock.calls[0]?.[0]);
+      expect(Object.getPrototypeOf(thing)).toBe(Object.prototype);
+    } finally {
+      read.mockRestore();
+    }
     const ghosts = new Repository(Ghost);
     expect(await outcome(() => ghosts.get({ id: 'g1' }), false)).toEqual({ code: '42P01' });
     expect(await outcome(() => ghosts.get({ id: 'g1' }), true)).toEqual({ code: '42P01' });

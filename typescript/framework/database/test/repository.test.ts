@@ -949,7 +949,7 @@ function findSql(limits: number[]): SqlClient {
     if (typeof strings === 'string') {
       return { kind: 'identifier' };
     }
-    if (strings.join('').includes('SELECT *')) {
+    if (strings.join('').includes(' LIMIT ')) {
       const limit = values.find((value): value is number => typeof value === 'number');
       if (limit === undefined) {
         throw new Error('find() query did not include a LIMIT value');

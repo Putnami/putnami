@@ -111,6 +111,8 @@ const users = await userRepo.find(
 
 A find whose filters compare each property to a value, as `get` and `findOne` do with a key, builds its statement once per shape: the compared properties in their order, the ORDER BY clause of the `orderBy` option however it is spelled, and whether an offset is set. Later calls of that shape reuse it with their own values. A filter with an operator, `$or` or `$and` builds its statement on each call. Both send one statement with the values as parameters.
 
+Such a find selects the schema's columns by name, each under its property name (`"created_at" AS "createdAt"`), not `*`: each row the driver returns is then the entity itself, with no copy, and a column the table has but the schema lacks is not read. A schema where one field does not read back under its property from such a list (`name` stored in `full_name`, two fields that swap their column names, a name past 63 bytes) keeps selecting `*`, and its finds behave as before. A table that lacks a column of the schema fails the find with SQLSTATE `42703`: run the migration that adds a column before the code whose schema reads it. A find with an operator, `$or` or `$and` selects `*` and returns the entity without the missing field, as before.
+
 **Example with pagination:**
 ```typescript
 // First page (10 results)
