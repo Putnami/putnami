@@ -17,7 +17,13 @@ import { QueryAbortError } from '../src/abort';
 import { closeAllDatabases, database } from '../src/factory';
 import { Column, entityHelper, Key, Repository, Table } from '../src/index';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
-import { createDriverPool, type LeasedMember, leaseMember, leaseMemberNow } from '../src/postgres/driver-pool';
+import {
+  createDriverPool,
+  type LeasedMember,
+  leaseMember,
+  leaseMemberNow,
+  memberSharerNow,
+} from '../src/postgres/driver-pool';
 import { __setPhysicalPoolFactoryForTests, driverOptions } from '../src/postgres/physical-pool';
 import { createDatasourceClient } from '../src/postgres/datasource-client';
 import { asDriverRows, clientRows, isDriverResult, runNowOf } from '../src/postgres/sql-query';
@@ -952,6 +958,78 @@ describe('leaseMemberNow', () => {
     await own.end();
     expect(leaseMemberNow(own, 'app')).toBeUndefined();
     expect(leaseMemberNow((() => undefined) as unknown as SQL, 'app')).toBeUndefined();
+  });
+});
+
+describe('memberSharerNow', () => {
+  it('shares at once what leaseMemberNow shares, with no lease object, and nothing where it would wait', async () => {
+    const own = createDriverPool({ max: 1 }, fakeMember);
+    const sharer = memberSharerNow(own);
+    expect(sharer).toBeDefined();
+    // A new member's path is unknown: it would be granted alone, so it is given back at once.
+    expect(sharer?.share('app')).toBeUndefined();
+    expect(memberIsFreeOf(own)).toBe(true);
+
+    const alone = leaseMemberNow(own) as LeasedMember;
+    alone.session.searchPath = 'app';
+    // Held alone: nothing is shared with it, and nothing is queued.
+    expect(sharer?.share('app')).toBeUndefined();
+    alone.release();
+
+    const shared = sharer?.share('app');
+    const joined = sharer?.share('app');
+    expect(shared?.sql).toBe(alone.sql);
+    expect(joined?.sql).toBe(alone.sql);
+    // Shared: a lease alone waits until both are given back.
+    expect(leaseMemberNow(own)).toBeUndefined();
+    sharer?.release(shared as NonNullable<typeof shared>);
+    expect(leaseMemberNow(own)).toBeUndefined();
+    sharer?.release(joined as NonNullable<typeof joined>);
+    expect(memberIsFreeOf(own)).toBe(true);
+
+    // An operation waiting: a new one waits behind it rather than share.
+    const held = leaseMemberNow(own) as LeasedMember;
+    const waiting = leaseMember(own, 'app');
+    expect(sharer?.share('app')).toBeUndefined();
+    held.release();
+    ((await waiting) as LeasedMember).release();
+
+    await own.end();
+    expect(sharer?.share('app')).toBeUndefined();
+    expect(memberSharerNow((() => undefined) as unknown as SQL)).toBeUndefined();
+  });
+
+  it('takes the most recently released idle member that holds the path, and keeps the order of the others', async () => {
+    const own = createDriverPool({ max: 3 }, fakeMember);
+    const sharer = memberSharerNow(own);
+    const members = [leaseMemberNow(own), leaseMemberNow(own), leaseMemberNow(own)] as LeasedMember[];
+    (members[0] as LeasedMember).session.searchPath = 'app';
+    (members[1] as LeasedMember).session.searchPath = 'other';
+    (members[2] as LeasedMember).session.searchPath = 'app';
+    // Released in order: the idle list is 0, 1, 2, the most recent last.
+    for (const member of members) member.release();
+
+    const first = sharer?.share('app');
+    expect(first?.sql).toBe((members[2] as LeasedMember).sql);
+    // An idle member that holds the path comes before joining a shared one.
+    const second = sharer?.share('app');
+    expect(second?.sql).toBe((members[0] as LeasedMember).sql);
+    // The idle member left holds another path: it would be leased alone, so it is given back.
+    expect(sharer?.share('app')).toBeUndefined();
+    sharer?.release(first as NonNullable<typeof first>);
+    sharer?.release(second as NonNullable<typeof second>);
+
+    // The idle list is now 1, 2, 0; one taken from its start leaves the others in order.
+    const taken = leaseMemberNow(own, 'other') as LeasedMember;
+    expect(taken.sql).toBe((members[1] as LeasedMember).sql);
+    const last = leaseMemberNow(own) as LeasedMember;
+    const before = leaseMemberNow(own) as LeasedMember;
+    expect(last.sql).toBe((members[0] as LeasedMember).sql);
+    expect(before.sql).toBe((members[2] as LeasedMember).sql);
+    taken.release();
+    last.release();
+    before.release();
+    await own.end();
   });
 });
 
