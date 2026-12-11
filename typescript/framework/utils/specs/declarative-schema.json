@@ -39,6 +39,14 @@
       "text": "A compiled validator agrees with the interpreted validator on accepted values, rejected values, applied defaults, and coercion, and delegates any case it cannot reproduce exactly."
     },
     {
+      "id": "compiled-schema",
+      "text": "compileSchema(schema) returns a compiled check whose check(value) answers whether validateSchema accepts the value and whose errors(value) lists the errors validateSchema reports for it, so a service validates its own data with the schema it declared and no check written by hand."
+    },
+    {
+      "id": "build-time-checks",
+      "text": "A check emitted at build from a schema accepts what the compiled validator accepts, with the same data; it is bound to its schema's defaults and constraints at start without building a function from source, and a check emitted for another schema is refused, so the schema is compiled again."
+    },
+    {
       "id": "browser-safe-barrel",
       "text": "The browser entry point exports the shared vocabulary and no server-only utility, and the shared modules import no Node built-in."
     },

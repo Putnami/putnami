@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "typescript/api-contracts#binary-payloads",
+    "typescript/api-contracts#build-compiled-validators",
     "typescript/api-contracts#client-contract-conformance",
     "typescript/api-contracts#connect-descriptors",
     "typescript/api-contracts#connect-protocol-conformance",
@@ -78,6 +79,7 @@
     "typescript/generated-routes#generated-route",
     "typescript/generated-routes#golden-routes",
     "typescript/generated-routes#inlined-protections",
+    "typescript/generated-routes#inlined-validators",
     "typescript/generated-routes#probe-routes",
     "typescript/generated-routes#route-context",
     "typescript/grpc-services#binary-codec",

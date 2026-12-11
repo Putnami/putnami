@@ -1,4 +1,5 @@
 import { isSchemaDescriptor, type SchemaConstraint, type SchemaDefinition, type SchemaPrimitive } from './schema';
+import type { BuiltCheck } from './validate';
 
 /**
  * Build-time AOT validator compiler (shared across plugins: API, web, streams).
@@ -44,7 +45,21 @@ export type AotFieldValidator = (
 export interface AotValidators {
   readonly params?: AotFieldValidator;
   readonly query?: AotFieldValidator;
+  readonly headers?: AotFieldValidator;
   readonly body?: AotFieldValidator;
+  /**
+   * The checks the build wrote for the endpoint's inputs, which the server
+   * binds to its schemas at start without building a function from source.
+   */
+  readonly checks?: BuiltInputChecks;
+}
+
+/** The checks a build wrote for an endpoint's inputs ({@link BuiltCheck}), by input. */
+export interface BuiltInputChecks {
+  readonly params?: BuiltCheck;
+  readonly query?: BuiltCheck;
+  readonly headers?: BuiltCheck;
+  readonly body?: BuiltCheck;
 }
 
 type ScalarKind = 'string' | 'number' | 'boolean' | 'integer';

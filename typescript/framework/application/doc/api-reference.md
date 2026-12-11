@@ -380,6 +380,7 @@ Create an API plugin instance for file-based routing.
 | `scanFolder` | `string` | `'api'` | Folder to scan for routes (relative to caller) |
 | `autoScan` | `boolean` | `true` | Auto-discover routes from file structure |
 | `prefix` | `string` | none | URL prefix for all routes. Resolution: explicit `prefix` > module `.path()` > no prefix (default). |
+| `aot` | `boolean` | `true` | Compile the input validators at build: the generated route loader holds the check of each scanned endpoint's params, query, headers and body, bound at start without `new Function` |
 
 **Returns:** `ApiPlugin` instance
 

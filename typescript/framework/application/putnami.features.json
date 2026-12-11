@@ -719,6 +719,19 @@
           }
         },
         {
+          "id": "build-compiled-validators",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-scanned-endpoint-validates-with-the-checks-compiled-at-build",
+              "a-built-server-builds-no-validator-from-source",
+              "an-endpoint-changed-since-the-build-compiles-its-validator-again"
+            ]
+          }
+        },
+        {
           "id": "typed-cookies",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -1697,6 +1710,18 @@
             "checks": [
               "a-generated-route-runs-its-forms-and-deadline-in-its-own-lines",
               "a-generated-route-bounds-its-request-body"
+            ]
+          }
+        },
+        {
+          "id": "inlined-validators",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-generated-route-validates-with-the-checks-compiled-at-build",
+              "checks-written-for-other-schemas-are-another-shape"
             ]
           }
         },

@@ -3,7 +3,7 @@
 import type { GeneratedRouteTable, RouteAnswer, RouteRequest, RouteRuntime, RouteServer } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '1f62eb0859bc8b61';
+export const fingerprint = 'e904973f141cf607';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -218,6 +218,41 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   // GET /users
   const R7 = rt.route('GET', '/users'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R7, { // api(): the input checks, compiled at build
+    query: {
+      digest: '6d0e589c69a55eaa306',
+      create: (values: readonly any[]) => {
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["limit"];
+          if (f1 !== undefined && f1 !== null) {
+            let s2 = f1;
+            if (typeof s2 === "string") { const p3 = Number(s2); if (p3 === p3) s2 = p3; }
+            if (typeof s2 !== "number" || s2 !== s2) return undefined;
+            o0["limit"] = s2;
+          }
+          let f4 = input["offset"];
+          if (f4 !== undefined && f4 !== null) {
+            let s5 = f4;
+            if (typeof s5 === "string") { const p6 = Number(s5); if (p6 === p6) s5 = p6; }
+            if (typeof s5 !== "number" || s5 !== s5) return undefined;
+            o0["offset"] = s5;
+          }
+          let f7 = input["orderBy"];
+          if (f7 !== undefined && f7 !== null) {
+            let s8 = f7;
+            if (typeof s8 !== "string") return undefined;
+            o0["orderBy"] = s8;
+          }
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
   const H7 = R7.handler; // endpoint: input validated
   const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
   function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
@@ -248,6 +283,28 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   // GET /users/[id]
   const R8 = rt.route('GET', '/users/[id]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R8, { // api(): the input checks, compiled at build
+    params: {
+      digest: '997dae0226f9a890170',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["id"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["id"] = s2;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
   const H8 = R8.handler; // endpoint: input validated
   const C8 = rt.contextOf(R8); // the route's context: its constants, written with the request's fields
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
@@ -309,6 +366,26 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   // GET /answers/fields/[word]
   const R10 = rt.route('GET', '/answers/fields/[word]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R10, { // api(): the input checks, compiled at build
+    params: {
+      digest: 'a5c2775b535f2f29136',
+      create: (values: readonly any[]) => {
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["word"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          o0["word"] = s2;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
   const H10 = R10.handler; // endpoint: input validated
   const C10 = rt.contextOf(R10); // the route's context: its constants, written with the request's fields
   function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
@@ -431,6 +508,39 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   // POST /users
   const R14 = rt.route('POST', '/users'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R14, { // api(): the input checks, compiled at build
+    body: {
+      digest: 'be7856ac876b52de2e8',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        const k1 = values[1];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["email"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["email"] = s2;
+          let f3 = input["name"];
+          if (f3 === undefined || f3 === null) return undefined;
+          if (typeof f3 !== "string") return undefined;
+          o0["name"] = f3;
+          let f4 = input["age"];
+          if (f4 === undefined || f4 === null) return undefined;
+          let s5 = f4;
+          if (typeof s5 !== "number" || s5 !== s5) return undefined;
+          if (!k1.validate(s5)) return undefined;
+          o0["age"] = s5;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
   const H14 = R14.handler; // endpoint: input validated
   const C14 = rt.contextOf(R14); // the route's context: its constants, written with the request's fields
   function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
@@ -460,6 +570,51 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   // PATCH /users/[id]
   const R15 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R15, { // api(): the input checks, compiled at build
+    params: {
+      digest: '997dae0226f9a890170',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["id"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["id"] = s2;
+          return o0;
+        };
+      },
+    },
+    body: {
+      digest: 'a8caa3a2b6e37d541f1',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["name"];
+          if (f1 !== undefined && f1 !== null) {
+            if (typeof f1 !== "string") return undefined;
+            o0["name"] = f1;
+          }
+          let f2 = input["age"];
+          if (f2 !== undefined && f2 !== null) {
+            let s3 = f2;
+            if (typeof s3 !== "number" || s3 !== s3) return undefined;
+            if (!k0.validate(s3)) return undefined;
+            o0["age"] = s3;
+          }
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
   const H15 = R15.handler; // endpoint: input validated
   const C15 = rt.contextOf(R15); // the route's context: its constants, written with the request's fields
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
@@ -490,6 +645,28 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   // DELETE /users/[id]
   const R16 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  // biome-ignore-start lint: the input checks, written by the schema compiler
+  // biome-ignore format: the input checks, written by the schema compiler
+  rt.checks(R16, { // api(): the input checks, compiled at build
+    params: {
+      digest: '997dae0226f9a890170',
+      create: (values: readonly any[]) => {
+        const k0 = values[0];
+        return function acceptedInput(value: any): Record<string, unknown> | undefined {
+          const input = typeof value === "object" && value !== null ? value : {};
+          const o0: Record<string, unknown> = {};
+          let f1 = input["id"];
+          if (f1 === undefined || f1 === null) return undefined;
+          let s2 = f1;
+          if (typeof s2 !== "string") return undefined;
+          if (!k0.validate(s2)) return undefined;
+          o0["id"] = s2;
+          return o0;
+        };
+      },
+    },
+  });
+  // biome-ignore-end lint: the input checks, written by the schema compiler
   const H16 = R16.handler; // endpoint: input validated
   const C16 = rt.contextOf(R16); // the route's context: its constants, written with the request's fields
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {

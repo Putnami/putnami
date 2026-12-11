@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { specTest } from '@putnami/spectest';
 import {
+  type AcceptedInput,
   ArrayOf,
-  compileAcceptedInput,
+  type BuiltCheck,
+  bindAcceptedInput,
   Constrained,
+  compileAcceptedInput,
+  compileSchema,
   Default,
   Desc,
   Email,
+  emitAcceptedInput,
   Int,
   MapOf,
   MaxLength,
   Min,
   MinLength,
   Optional,
-  type AcceptedInput,
   type SchemaConstraint,
   type SchemaDefinition,
   type SchemaDescriptor,
@@ -417,5 +424,185 @@ describe('validateSchema with a compiled check', () => {
       expect(second.errors).not.toBe(first.errors);
       expect(Object.isFrozen(first.errors)).toBe(false);
     }
+  });
+});
+
+/** Imports the checks a build would write, as a generated module: no function is built from source. */
+async function importBuiltChecks(
+  sources: readonly string[],
+): Promise<((values: readonly unknown[]) => AcceptedInput)[]> {
+  const dir = mkdtempSync(join(tmpdir(), 'built-checks-'));
+  try {
+    const file = join(dir, 'checks.ts');
+    writeFileSync(file, `export const checks = [\n${sources.join(',\n')}\n];\n`);
+    return ((await import(file)) as { checks: ((values: readonly unknown[]) => AcceptedInput)[] }).checks;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Runs `action` with the global Function constructor refusing to build anything. */
+function withoutFunctionFromSource<T>(action: () => T): T {
+  const original = globalThis.Function;
+  globalThis.Function = new Proxy(original, {
+    construct() {
+      throw new Error('a function was built from source');
+    },
+    apply() {
+      throw new Error('a function was built from source');
+    },
+  });
+  try {
+    return action();
+  } finally {
+    globalThis.Function = original;
+  }
+}
+
+describe('checks written at build', () => {
+  specTest(
+    'a typed check written at build accepts what the compiled validator accepts, with the same data',
+    {
+      feature: 'typescript/declarative-schema',
+      requirement: 'build-time-checks',
+      check: 'a-build-time-check-agrees-with-the-compiled-validator',
+    },
+    async () => {
+      const emitted = cases.map(({ schema, coerce }) => emitAcceptedInput(schema, { coerce, typed: true }));
+      const factories = await importBuiltChecks(emitted.map((e) => e?.source ?? 'undefined'));
+      cases.forEach(({ schema, coerce, inputs }, index) => {
+        const source = emitted[index] as NonNullable<(typeof emitted)[number]>;
+        // The typed source has the digest of the plain one.
+        expect(source.digest).toBe(emitAcceptedInput(schema, { coerce })?.digest as string);
+        const built: BuiltCheck = { digest: source.digest, create: factories[index] };
+        const accepted = bindAcceptedInput(schema, built, { coerce }) as AcceptedInput;
+        const compiled = compileAcceptedInput(schema, { coerce }) as AcceptedInput;
+        for (const input of inputs) expect(accepted(input)).toEqual(compiled(input));
+      });
+    },
+  );
+
+  specTest(
+    'a check written at build is bound at start without building a function from source',
+    {
+      feature: 'typescript/declarative-schema',
+      requirement: 'build-time-checks',
+      check: 'a-build-time-check-builds-no-function-from-source',
+    },
+    async () => {
+      const schema = { email: Email, name: Constrained(MinLength(1)), age: Default(Int, 7) };
+      const emitted = emitAcceptedInput(schema) as NonNullable<ReturnType<typeof emitAcceptedInput>>;
+      const [create] = await importBuiltChecks([emitted.source]);
+      const accepted = withoutFunctionFromSource(() =>
+        bindAcceptedInput(schema, { digest: emitted.digest, create }),
+      ) as AcceptedInput;
+      expect(accepted({ email: 'a@b.co', name: 'n' })).toEqual({ email: 'a@b.co', name: 'n', age: 7 });
+      expect(accepted({ email: 'nope', name: 'n' })).toBeUndefined();
+    },
+  );
+
+  specTest(
+    'a check written for another schema is refused, and the schema is compiled again',
+    {
+      feature: 'typescript/declarative-schema',
+      requirement: 'build-time-checks',
+      check: 'a-check-emitted-for-another-schema-is-refused',
+    },
+    async () => {
+      const before = { name: String };
+      const after = { name: Constrained(MinLength(3)) };
+      const emitted = emitAcceptedInput(before) as NonNullable<ReturnType<typeof emitAcceptedInput>>;
+      const [create] = await importBuiltChecks([emitted.source]);
+      expect(emitAcceptedInput(after)?.digest).not.toBe(emitted.digest);
+      const accepted = bindAcceptedInput(after, { digest: emitted.digest, create }) as AcceptedInput;
+      // The stale check would accept a short name; the schema of today refuses it.
+      expect(accepted({ name: 'ab' })).toBeUndefined();
+      expect(accepted({ name: 'abc' })).toEqual({ name: 'abc' });
+    },
+  );
+});
+
+describe('checks written at build, bound to the values of today', () => {
+  it('reads the bound of a length constraint from the schema it is bound to, not the one it was written for', async () => {
+    const built = emitAcceptedInput({ name: Constrained(MinLength(1)) }) as NonNullable<
+      ReturnType<typeof emitAcceptedInput>
+    >;
+    const today = { name: Constrained(MinLength(3)) };
+    // The same code: only the bound, a value, differs.
+    expect(emitAcceptedInput(today)?.digest).toBe(built.digest);
+    const [create] = await importBuiltChecks([built.source]);
+    const accepted = bindAcceptedInput(today, { digest: built.digest, create }) as AcceptedInput;
+    expect(accepted({ name: 'ab' })).toBeUndefined();
+    expect(accepted({ name: 'abc' })).toEqual({ name: 'abc' });
+  });
+});
+
+describe('compileSchema', () => {
+  specTest(
+    'check says whether validateSchema accepts the value',
+    {
+      feature: 'typescript/declarative-schema',
+      requirement: 'compiled-schema',
+      check: 'check-agrees-with-validate-schema',
+    },
+    () => {
+      for (const { schema, coerce, inputs } of cases) {
+        const compiled = compileSchema(schema, { coerce });
+        for (const input of inputs) expect(compiled.check(input)).toBe(walk(schema, input, coerce).errors.length === 0);
+      }
+      // A schema the compiled check does not cover is checked by the walk.
+      const dated = compileSchema({ at: Date as unknown as SchemaPrimitive });
+      expect(dated.check({ at: new Date() })).toBe(
+        validateSchema({ at: Date as unknown as SchemaPrimitive }, { at: new Date() }).errors.length === 0,
+      );
+    },
+  );
+
+  specTest(
+    'errors lists the errors validateSchema reports',
+    {
+      feature: 'typescript/declarative-schema',
+      requirement: 'compiled-schema',
+      check: 'errors-are-the-errors-validate-schema-reports',
+    },
+    () => {
+      for (const { schema, coerce, inputs } of cases) {
+        const compiled = compileSchema(schema, { coerce, label: 'item' });
+        for (const input of inputs) {
+          expect(compiled.errors(input)).toEqual(
+            validateSchema({ ...schema }, input, { coerce, label: 'item' }).errors,
+          );
+        }
+      }
+      const valid = compileSchema({ title: String }).errors({ title: 't' });
+      expect(valid).toHaveLength(0);
+      expect(Object.isFrozen(valid)).toBe(true);
+    },
+  );
+});
+
+describe('validateSchema with compile: false', () => {
+  it('validates with the walk alone, and compiles no check for the schema', () => {
+    const schema = { title: String, count: Default(Int, 1) };
+    const original = globalThis.Function;
+    let built = 0;
+    globalThis.Function = new Proxy(original, {
+      construct(target, args) {
+        if (args.some((arg) => typeof arg === 'string' && arg.includes('acceptedInput'))) built++;
+        return Reflect.construct(target, args);
+      },
+    });
+    try {
+      for (let i = 0; i < 3; i++) {
+        expect(validateSchema(schema, { title: 't' }, { compile: false })).toEqual({
+          data: { title: 't', count: 1 },
+          errors: [],
+        });
+      }
+      expect(validateSchema(schema, {}, { compile: false }).errors).toHaveLength(1);
+    } finally {
+      globalThis.Function = original;
+    }
+    expect(built).toBe(0);
   });
 });

@@ -67,6 +67,15 @@ const API_ACCEPT = [
 const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
 
 /**
+ * The validators `register` takes from the generated route loader: those of a
+ * single-method route, or, for a multi-method module (`route.ts`), those of
+ * each method's endpoint under `methods`.
+ */
+export type RegisteredValidators = AotValidators & {
+  readonly methods?: Partial<Record<HttpMethod, AotValidators>>;
+};
+
+/**
  * API Plugin for JSON API routes.
  * Supports both manual registration and file-based auto-discovery.
  *
@@ -198,7 +207,7 @@ export class ApiPlugin implements Plugin {
     path: string,
     handler: object,
     method?: HttpMethod,
-    aot?: AotValidators,
+    aot?: RegisteredValidators,
     provenance?: DiscoveredRoute['provenance'],
   ): this {
     // A definition or a module namespace: both are read by export name.
@@ -252,7 +261,7 @@ export class ApiPlugin implements Plugin {
         const ep = exports[m];
         if (isEndpointDefinition(ep)) {
           this.assertExternalContract(m, prefixedPath, ep.meta?.client);
-          this.httpPlugin.route(m, prefixedPath, buildHttpEndpointHandler(ep), {
+          this.httpPlugin.route(m, prefixedPath, buildHttpEndpointHandler(ep, aot?.methods?.[m]), {
             accept: API_ACCEPT,
             // Per-endpoint `.csrfExempt()` opts this single route out of CSRF;
             // otherwise fall back to the api-level default. Never widens siblings.

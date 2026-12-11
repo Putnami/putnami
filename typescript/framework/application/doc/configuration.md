@@ -122,6 +122,27 @@ api({
 })
 ```
 
+#### `aot`
+
+**Type:** `boolean`
+**Default:** `true`
+
+Compile the input validators at build. The build writes the check of each
+scanned endpoint's params, query, headers and body into the generated route
+loader; the server binds each to its schema at start without building a
+function from source (`new Function`), so a built server also runs under
+`bun build --bytecode`. A check written for a schema that changed since the
+build is refused, and that schema is compiled when the server starts, as every
+schema is with `aot: false`. A multi-method module (`route.ts`) gets the
+checks of each method's endpoint. With `http({ routes })`, the generated routes
+module holds the checks of each endpoint route the same way.
+
+```typescript
+api({
+  aot: false, // Compile the input validators when the server starts instead
+})
+```
+
 #### OpenAPI
 
 `api()` takes no OpenAPI option: add the `openapi()` plugin next to it. During the build it writes the spec to `schema/openapi.json` (`output: false` keeps it in `.gen/schema/openapi.json`):

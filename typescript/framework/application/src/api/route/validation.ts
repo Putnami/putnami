@@ -48,6 +48,7 @@ export function runValidator(
 /** The options of the params and query validators: one object each, which no one changes. */
 const PARAMS_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'params' });
 const QUERY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'query' });
+const HEADERS_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'headers' });
 const BODY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: false, label: 'body' });
 const FORM_BODY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'body' });
 
@@ -148,7 +149,7 @@ export function applyInputValidation(
         raw[key] = value;
       }
     }
-    const validatedHeaders = runValidator(schemas.headers, raw, { coerce: true, label: 'headers' });
+    const validatedHeaders = runValidator(schemas.headers, raw, HEADERS_OPTIONS, aot?.headers);
     (ctx as unknown as { headerParams: () => Record<string, unknown> }).headerParams = () => validatedHeaders;
   }
 }

@@ -24,6 +24,7 @@ import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
 import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
+import { inputChecksOf } from './route-checks';
 import {
   DEFAULT_MAX_BODY_SIZE_BYTES,
   endRequestScope,
@@ -169,6 +170,12 @@ interface GeneratableRoute {
   /** The endpoint's answer to its handler's result, when the route is an endpoint's. */
   readonly parts: EndpointAnswer | undefined;
   readonly shape: GeneratedRouteShape;
+}
+
+/** The input checks a generated route writes for `handler`, as the shape's `checks` member; none when it validates no input. */
+function checksOf(handler: RouteHandler): Pick<GeneratedRouteShape, 'checks'> {
+  const sources = inputChecksOf(handler)?.sources();
+  return sources !== undefined && Object.keys(sources).length > 0 ? { checks: sources } : {};
 }
 
 /** The hooks a form may run, in the order a generated route lists them. */
@@ -1104,6 +1111,7 @@ export class HttpPlugin implements Plugin {
             endpoint: parts !== undefined,
             bodyBound:
               method === 'GET' || method === 'HEAD' ? undefined : requestBodyBound(compiled.matched, maxBodySizeBytes),
+            ...checksOf(endpoint.match.handler as RouteHandler),
           },
         };
       });
@@ -1136,6 +1144,11 @@ export class HttpPlugin implements Plugin {
           const found = byKey.get(`${method} ${route}`);
           if (found === undefined) throw new Error(`the server compiled no route ${method} ${route}`);
           return found;
+        },
+        checks: (route, checks) => {
+          const input = inputChecksOf((route as GeneratableRoute).endpoint.match.handler as RouteHandler);
+          if (input === undefined) throw new Error(`the route ${describeRoute(route)} validates no input`);
+          input.install(checks);
         },
         serve: (req, server) => serveRequest(req, server as Server<WsDataType>),
         form: (route, index) => {
@@ -1202,6 +1215,9 @@ export class HttpPlugin implements Plugin {
         reason: 'Bun matches no route of this server (no endpoint, or a rewrite routes every request)',
       });
     }
+    // The input checks no build wrote and no generated module installed are
+    // compiled now, at start, rather than on a route's first request.
+    for (const { handler } of this._routeEntries) inputChecksOf(handler)?.prepare();
 
     const websocket: WebSocketHandler<WsDataType> = {
       // Bound client-controlled memory: reject oversized inbound frames and

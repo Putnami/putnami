@@ -1,5 +1,13 @@
-import type { AotFieldValidator, AotValidators, SchemaDefinition, TagSelector, Token } from '@putnami/runtime';
-import { compileAcceptedInput } from '@putnami/utils';
+import type {
+  AotFieldValidator,
+  AotValidators,
+  BuiltCheck,
+  BuiltInputChecks,
+  SchemaDefinition,
+  TagSelector,
+  Token,
+} from '@putnami/runtime';
+import { bindAcceptedInput, emitAcceptedInput } from '@putnami/utils';
 import { isSchemaDescriptor } from '@putnami/runtime';
 import { useLogger } from '@putnami/runtime';
 import { resolveInjection, SCOPE_CONTAINER_KEY, type ScopeContext, useContainer } from '@putnami/runtime/inject';
@@ -7,6 +15,7 @@ import type { HttpRequestContext, HttpRequestContextInternal } from '../../http/
 import type { HttpMiddleware } from '../../http/http-middleware.type';
 import { withEndpointAnswer } from '../../http/endpoint-answer';
 import { withSegmentSafeParams } from '../../http/native-endpoints';
+import { type RouteCheckSource, type RouteInputChecks, withInputChecks } from '../../http/route-checks';
 import { HttpResponse } from '../../http/http-response';
 import type { RouteHandler, RouteHandlerResult } from '../../http/route.type';
 import { ENDPOINT_MARKER, type EndpointDefinition } from './endpoint.types';
@@ -72,8 +81,12 @@ export function buildDefinition(
  * gRPC bridge, which serves this same handler, reads it back as no result
  * through {@link isEmptyEndpointAnswer}.
  *
- * With `aot`, the compiled validators replace the generic ones, for an endpoint
- * with no route-level middleware, as {@link buildAotValidatedHandler} does.
+ * With `aot.checks`, the checks the build wrote for the endpoint's inputs are
+ * bound to its schemas here, with no function built from source; without
+ * them, each input's check is compiled when the server starts, unless
+ * generated routes install the checks they hold first ({@link inputChecksOf}). Older
+ * `aot` validators replace the generic ones, for an endpoint with no
+ * route-level middleware, as {@link buildAotValidatedHandler} does.
  */
 export function buildHttpEndpointHandler(def: EndpointDefinition, aot?: AotValidators): RouteHandler {
   // A definition built without its raw handler already composes validation
@@ -82,17 +95,120 @@ export function buildHttpEndpointHandler(def: EndpointDefinition, aot?: AotValid
   const raw = def.__rawHandler;
   const middleware = def.middleware ?? [];
   let validated: RouteHandler = raw;
-  if (aot && middleware.length === 0) {
+  let checks: InputValidators | undefined;
+  if (aot && aot.checks === undefined && middleware.length === 0) {
     validated = validatingInput(raw, def.schemas, aot) ?? buildAotValidatedHandler(def, aot);
   } else if (needsValidation(def.schemas)) {
-    const compiled = compileInputValidators(def.schemas);
-    validated = validatingInput(raw, def.schemas, compiled) ?? wrapWithValidation(raw, def.schemas, compiled);
+    checks = new InputValidators(def.schemas, aot?.checks);
+    validated = validatingInput(raw, def.schemas, checks) ?? wrapWithValidation(raw, def.schemas, checks);
   }
   if (def.schemas?.standard) validated = validatingStandardSchemas(validated, def.schemas.standard);
   validated = withDeclaredCookies(validated, def.schemas);
   const answered = answeringNoContent(validated);
   const routed = middleware.length > 0 ? wrapWithMiddleware(answered, middleware) : answered;
-  return withSegmentSafeParams(routed, segmentSafeParamNames(def.schemas?.params));
+  const handler = withSegmentSafeParams(routed, segmentSafeParamNames(def.schemas?.params));
+  return checks?.validates() ? withInputChecks(handler, checks) : handler;
+}
+
+/** The inputs an endpoint validates, in the order a generated module lists their checks. */
+const INPUTS = ['params', 'query', 'headers', 'body'] as const;
+type InputName = (typeof INPUTS)[number];
+
+/** The schema of an endpoint's input, and whether its strings are coerced; `undefined` when it declares none. */
+function inputSchema(
+  schemas: EndpointDefinition['schemas'],
+  input: InputName,
+): { readonly schema: SchemaDefinition; readonly coerce: boolean } | undefined {
+  if (input === 'body') {
+    if (schemas?.bodyBinary || !schemas?.body) return undefined;
+    return { schema: schemas.body, coerce: isFormContentType(schemas.bodyContentType) };
+  }
+  const schema = schemas?.[input];
+  return schema ? { schema, coerce: true } : undefined;
+}
+
+/**
+ * The input validators of an endpoint: each accepts a valid input in one pass
+ * over its fields and hands any other input to the generic `validateSchema`,
+ * so a rejected input answers the same 400. Each is bound to the check the
+ * build wrote for it when one is given, with no function built from source;
+ * otherwise it is compiled when the server starts ({@link prepare}), once
+ * generated routes installed the checks they hold, or at its first request
+ * when it serves before a server starts. A schema it cannot compile
+ * keeps the generic validator alone.
+ */
+class InputValidators implements AotValidators, RouteInputChecks {
+  params?: AotFieldValidator;
+  query?: AotFieldValidator;
+  headers?: AotFieldValidator;
+  body?: AotFieldValidator;
+  /** The inputs whose check is not bound yet: compiled by {@link prepare}, or at their first request. */
+  private readonly pending = new Set<InputName>();
+  private readonly inputs: Partial<Record<InputName, { readonly schema: SchemaDefinition; readonly coerce: boolean }>> =
+    {};
+
+  constructor(schemas: EndpointDefinition['schemas'], built: BuiltInputChecks | undefined) {
+    for (const input of INPUTS) {
+      const declared = inputSchema(schemas, input);
+      if (declared === undefined) continue;
+      this.inputs[input] = declared;
+      const check = built?.[input];
+      if (check === undefined) {
+        this[input] = this.compiledOnFirstUse(input);
+        this.pending.add(input);
+      } else {
+        this[input] = this.bound(input, check);
+      }
+    }
+  }
+
+  /** Whether the endpoint validates any input with a check. */
+  validates(): boolean {
+    return Object.keys(this.inputs).length > 0;
+  }
+
+  sources(): Readonly<Record<string, RouteCheckSource>> {
+    const sources: Record<string, RouteCheckSource> = {};
+    for (const input of INPUTS) {
+      const declared = this.inputs[input];
+      const emitted = declared && emitAcceptedInput(declared.schema, { coerce: declared.coerce, typed: true });
+      if (emitted) sources[input] = { digest: emitted.digest, source: emitted.source };
+    }
+    return sources;
+  }
+
+  prepare(): void {
+    for (const input of this.pending) this[input] = this.bound(input, undefined);
+    this.pending.clear();
+  }
+
+  install(checks: Readonly<Record<string, BuiltCheck>>): void {
+    for (const input of INPUTS) {
+      const check = checks[input];
+      if (check !== undefined && this.inputs[input] !== undefined) {
+        this[input] = this.bound(input, check);
+        this.pending.delete(input);
+      }
+    }
+  }
+
+  /** The validator of `input` from its check, bound to its schema; `undefined` keeps the generic validator. */
+  private bound(input: InputName, check: BuiltCheck | undefined): AotFieldValidator | undefined {
+    const { schema, coerce } = this.inputs[input] as { schema: SchemaDefinition; coerce: boolean };
+    const accepted = bindAcceptedInput(schema, check, { coerce });
+    if (accepted === undefined) return undefined;
+    return (raw, fallback) => accepted(raw) ?? fallback(raw);
+  }
+
+  /** A validator of `input` that compiles its check at its first call, then gives way to it. */
+  private compiledOnFirstUse(input: InputName): AotFieldValidator {
+    return (raw, fallback) => {
+      const compiled = this.bound(input, undefined);
+      this[input] = compiled;
+      this.pending.delete(input);
+      return compiled === undefined ? fallback(raw) : compiled(raw, fallback);
+    };
+  }
 }
 
 /**
@@ -130,29 +246,6 @@ function withDeclaredCookies(handler: RouteHandler, schemas: EndpointDefinition[
     standard,
     signed: new Set(schemas?.signedCookies ?? []),
   });
-}
-
-/**
- * The input validators of an endpoint, compiled once when it is built: each
- * accepts a valid input in one loop over its fields and hands any other input
- * to the generic `validateSchema`, so a rejected input answers the same 400.
- * A schema it cannot compile (an array, a map, a nested object) keeps the
- * generic validator alone.
- */
-function compileInputValidators(schemas: EndpointDefinition['schemas']): AotValidators | undefined {
-  const params = compileInputValidator(schemas?.params, true);
-  const query = compileInputValidator(schemas?.query, true);
-  const body = schemas?.bodyBinary
-    ? undefined
-    : compileInputValidator(schemas?.body, isFormContentType(schemas?.bodyContentType));
-  if (!params && !query && !body) return undefined;
-  return { params, query, body };
-}
-
-function compileInputValidator(schema: SchemaDefinition | undefined, coerce: boolean): AotFieldValidator | undefined {
-  const accepted = schema ? compileAcceptedInput(schema, { coerce }) : undefined;
-  if (!accepted) return undefined;
-  return (raw, fallback) => accepted(raw) ?? fallback(raw);
 }
 
 /** The empty answers {@link answeringNoContent} built, so a bridge can read them back as no result. */

@@ -16,6 +16,10 @@
       "text": "With http({ routes }), a generated route runs the forms of the middlewares acting on it, the request deadline and the bound of its request body in its own lines, each naming the option that switched it on, without handing the request to the compiled path (a route whose Accept is matched keeps its compiled negotiation, and a HEAD request the full pipeline): it answers as its compiled route does, and refuses a request body over its limit as every compiled path does."
     },
     {
+      "id": "inlined-validators",
+      "text": "With http({ routes }), endpoint routes validate input with build-compiled checks, never from source."
+    },
+    {
       "id": "differential-corpus",
       "text": "In each reference configuration, the server serves the generated routes for every route it compiled; each request of the differential corpus (fixed parity requests and feature probes, and requests drawn from a recorded seed) gets the same status, headers and body as from the compiled routes, once the date, generated ids and development stacks are set aside; and each generated route, but one whose Accept is matched (it keeps its compiled negotiation), answers some of them in its own code."
     },

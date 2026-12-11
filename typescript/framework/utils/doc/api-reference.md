@@ -623,6 +623,41 @@ const results = await Promise.all([
 
 ---
 
+## Compiled Schemas
+
+### `compileSchema(schema, options?)`
+
+Compiles a schema once, for a service that validates its own data with the
+schema it declared, as TypeBox's `TypeCompiler` does. `check(value)` says
+whether `validateSchema` accepts the value (defaults and coercion applied);
+`errors(value)` lists the errors `validateSchema` reports, and one shared
+frozen empty array for a valid value. A valid value costs one pass over the
+compiled fields; a rejected value goes through the walk of `validateSchema`,
+so the verdict and the errors are its own. `options` takes `coerce` and
+`label`, as `validateSchema` does. Change no schema object after you compile it.
+
+```typescript
+import { compileSchema, Constrained, MaxLength, MinLength, Optional } from '@putnami/runtime';
+
+const Task = compileSchema({ title: Constrained(MinLength(1), MaxLength(200)), done: Optional(Boolean) });
+
+const valid = items.filter((item) => Task.check(item));
+const why = Task.errors({ title: '' }); // [{ field: 'field.title', message: ... }]
+```
+
+On a server runtime the check is one function built from source; a runtime
+that refuses it (a Cloudflare worker) and every browser get a tree of
+closures, which accepts the same values.
+
+### `validateSchema(schema, value, { compile: false })`
+
+`compile: false` validates with the generic walk alone and compiles no check
+for the schema: for a schema validated a few times only, such as a
+configuration's. By default, a schema's check is compiled at its second
+validation.
+
+---
+
 ## Standard Schema Utilities
 
 The helpers `@putnami/application` uses to accept a

@@ -90,6 +90,10 @@
       "text": "A Standard Schema validator types its input, a rejection answers 400 per issue, one without JSON Schema fails publication."
     },
     {
+      "id": "build-compiled-validators",
+      "text": "Scanned endpoints validate input with build-compiled checks, unless their schema changed."
+    },
+    {
       "id": "typed-cookies",
       "text": "Declared cookies are typed; an invalid one answers 400 and a signed one failing its HMAC reads as absent."
     },

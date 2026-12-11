@@ -3,7 +3,9 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "typescript/declarative-schema#browser-safe-barrel",
+    "typescript/declarative-schema#build-time-checks",
     "typescript/declarative-schema#compiled-parity",
+    "typescript/declarative-schema#compiled-schema",
     "typescript/declarative-schema#file-fields",
     "typescript/declarative-schema#hooks-are-opt-in",
     "typescript/declarative-schema#nested-and-collections",

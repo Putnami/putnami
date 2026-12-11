@@ -142,10 +142,13 @@ export class ConfigService {
     // Merge confInit underneath (YAML / env take precedence over programmatic defaults)
     const merged = confInit ? { ...(confInit as Record<string, unknown>), ...resolved } : resolved;
 
-    // Validate against schema (defaults are applied during validation)
+    // Validate against schema (defaults are applied during validation). A
+    // configuration is validated a few times at start: its check is never
+    // compiled, so the start builds no function from source for it.
     const { data, errors } = validateSchema(config.schema, merged, {
       coerce: true,
       label: path,
+      compile: false,
     });
 
     if (errors.length > 0) {

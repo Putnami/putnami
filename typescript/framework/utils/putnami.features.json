@@ -75,6 +75,28 @@
           }
         },
         {
+          "id": "compiled-schema",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["check-agrees-with-validate-schema", "errors-are-the-errors-validate-schema-reports"]
+          }
+        },
+        {
+          "id": "build-time-checks",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-build-time-check-agrees-with-the-compiled-validator",
+              "a-build-time-check-builds-no-function-from-source",
+              "a-check-emitted-for-another-schema-is-refused"
+            ]
+          }
+        },
+        {
           "id": "browser-safe-barrel",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

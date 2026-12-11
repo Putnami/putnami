@@ -428,10 +428,12 @@ function loadConfigStandalone<S extends SchemaDefinition>(
   // Merge confInit underneath (YAML / env take precedence over programmatic defaults)
   const merged = confInit ? { ...(confInit as Record<string, unknown>), ...resolved } : resolved;
 
-  // Validate against schema (defaults are applied during validation)
+  // Validate against schema (defaults are applied during validation), with
+  // the walk alone: a configuration is validated a few times only.
   const { data, errors } = validateSchema(config.schema, merged, {
     coerce: true,
     label: path,
+    compile: false,
   });
 
   if (errors.length > 0) {

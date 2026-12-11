@@ -21,6 +21,13 @@ export interface ValidateOptions {
   coerce?: boolean;
   /** Label used in error messages (e.g. "params", "query", "body") */
   label?: string;
+  /**
+   * `false` validates with the generic walk alone and compiles no check for
+   * the schema, as for a schema validated a few times only, such as a
+   * configuration's. By default, a schema's check is compiled at its second
+   * validation.
+   */
+  compile?: boolean;
 }
 
 export interface ValidateResult {
@@ -60,7 +67,7 @@ export function validateSchema<S extends SchemaDefinition>(
   value: unknown,
   options?: ValidateOptions,
 ): ValidateResult {
-  const accepted = cachedAcceptedInput(schema, options?.coerce === true);
+  const accepted = options?.compile === false ? undefined : cachedAcceptedInput(schema, options?.coerce === true);
   if (accepted !== undefined) {
     const data = accepted(value);
     if (data !== undefined) return { data, errors: NO_ERRORS };
@@ -137,6 +144,55 @@ export function compileAcceptedInputTree(schema: SchemaDefinition, coerceStrings
   return (value) => fields(asInputObject(value));
 }
 
+/** A schema compiled once by {@link compileSchema}: its checks, for a service's own data. */
+export interface CompiledSchema {
+  /** Whether {@link validateSchema} accepts `value`, defaults and coercion applied. */
+  check(value: unknown): boolean;
+  /**
+   * The errors {@link validateSchema} reports for `value`: one shared frozen
+   * empty array for a valid value, which you copy before you add to it.
+   */
+  errors(value: unknown): readonly ValidationError[];
+}
+
+/**
+ * Compiles a schema once, for a service that validates its own data with the
+ * schema it declared, as TypeBox's `TypeCompiler` does: `check(value)` says
+ * whether {@link validateSchema} accepts the value, and `errors(value)` lists
+ * the errors it reports. A valid value costs one pass over the compiled fields
+ * ({@link compileAcceptedInput}); a rejected value, and a schema the compiled
+ * check does not cover, go through the walk of `validateSchema`, so the
+ * verdict and the errors stay its own. Change no schema object after you
+ * compile it.
+ *
+ * @example
+ * ```ts
+ * const Task = compileSchema({ title: Constrained(MinLength(1), MaxLength(200)), done: Optional(Boolean) });
+ * const valid = items.filter((item) => Task.check(item));
+ * ```
+ */
+export function compileSchema(schema: SchemaDefinition, options?: ValidateOptions): CompiledSchema {
+  const accepted = compileAcceptedInput(schema, options);
+  const walk = (value: unknown): readonly ValidationError[] => {
+    const errors: ValidationError[] = [];
+    validateObjectFields(schema, asInputObject(value), options?.label ?? 'field', options ?? NO_OPTIONS, errors);
+    if (errors.length > 0) return errors;
+    Object.freeze(NO_ERRORS);
+    return NO_ERRORS;
+  };
+  if (accepted === undefined) {
+    return { check: (value) => walk(value).length === 0, errors: walk };
+  }
+  return {
+    check: (value) => accepted(value) !== undefined || walk(value).length === 0,
+    errors: (value) => {
+      if (accepted(value) === undefined) return walk(value);
+      Object.freeze(NO_ERRORS);
+      return NO_ERRORS;
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Generated checks
 // ---------------------------------------------------------------------------
@@ -170,6 +226,8 @@ function buildsFromSource(): boolean {
  * from outside (defaults and constraints), each bound once to a constant `kN`.
  */
 class CheckSource {
+  constructor(readonly typed: boolean) {}
+
   readonly lines: string[] = [];
   readonly values: unknown[] = [];
   private count = 0;
@@ -187,12 +245,8 @@ class CheckSource {
 }
 
 /**
- * Generates the {@link AcceptedInput} of a schema as one function, which
- * reproduces the closure tree of {@link compileAcceptedInputTree} step by step:
- * the same presence, default, coercion, base type and constraint checks, in
- * the same order, and the same data. Field names enter the code only as JSON
- * string literals, and every other value (a default, a constraint) is read
- * from a constant, never written in the code. `undefined` for a schema the
+ * Generates the {@link AcceptedInput} of a schema as one function, built from
+ * the source {@link emitAcceptedInput} writes. `undefined` for a schema the
  * closure tree does not cover either; `'refused'` when the runtime refuses to
  * build the function.
  */
@@ -200,23 +254,135 @@ function generateAcceptedInput(
   schema: SchemaDefinition,
   coerceStrings: boolean,
 ): AcceptedInput | undefined | 'refused' {
-  const source = new CheckSource();
+  const emitted = emitCheck(schema, coerceStrings, false);
+  if (emitted === undefined) return undefined;
+  try {
+    return (new Function(`return ${emitted.source}`)() as AcceptedInputFactory)(emitted.values);
+  } catch {
+    return 'refused';
+  }
+}
+
+/**
+ * The check of a schema, as the source of a function that takes the values
+ * its code reads from outside (its defaults and constraints, in the order
+ * {@link AcceptedInputSource.values} lists them) and returns the
+ * {@link AcceptedInput}.
+ */
+export type AcceptedInputFactory = (values: readonly unknown[]) => AcceptedInput;
+
+/** The source of a schema's check, as {@link emitAcceptedInput} writes it. */
+export interface AcceptedInputSource {
+  /** An arrow function `(values) => AcceptedInput`: plain JavaScript, or TypeScript with `typed`. */
+  readonly source: string;
+  /** The values the check reads from outside, which its factory takes. */
+  readonly values: readonly unknown[];
+  /** The digest of the check's code, the same with or without types: another schema's check has another. */
+  readonly digest: string;
+}
+
+/**
+ * A check written at build for a schema: the digest of its code and its
+ * factory. {@link bindAcceptedInput} binds it to the schema's values at start.
+ */
+export interface BuiltCheck {
+  readonly digest: string;
+  readonly create: AcceptedInputFactory;
+}
+
+/**
+ * Writes the {@link AcceptedInput} of a schema as source, which reproduces the
+ * closure tree of {@link compileAcceptedInputTree} step by step: the same
+ * presence, default, coercion, base type and constraint checks, in the same
+ * order, and the same data. Field names enter the code only as JSON string
+ * literals, and every other value (a default, a constraint) is read from the
+ * values the factory takes, never written in the code. A build writes it in
+ * a generated module, so the server builds no function from source. With
+ * `typed`, the source is TypeScript. `undefined` for a schema the closure
+ * tree does not cover either.
+ */
+export function emitAcceptedInput(
+  schema: SchemaDefinition,
+  options?: ValidateOptions & { readonly typed?: boolean },
+): AcceptedInputSource | undefined {
+  const coerceStrings = options?.coerce === true;
+  const plain = emitCheck(schema, coerceStrings, false);
+  if (plain === undefined || options?.typed !== true) return plain;
+  const typed = emitCheck(schema, coerceStrings, true) as AcceptedInputSource;
+  return { source: typed.source, values: typed.values, digest: plain.digest };
+}
+
+/**
+ * The check of a schema from the {@link BuiltCheck} a build wrote for it,
+ * bound to the schema's values, with no function built from source. A check
+ * written for another schema (its digest differs) is not used: the schema is
+ * compiled with {@link compileAcceptedInput}. {@link validateSchema} then
+ * validates with the same check for this schema and coercion, so it builds
+ * no function of its own for it. `undefined` for a schema
+ * `compileAcceptedInput` does not cover.
+ */
+export function bindAcceptedInput(
+  schema: SchemaDefinition,
+  built: BuiltCheck | undefined,
+  options?: ValidateOptions,
+): AcceptedInput | undefined {
+  const coerceStrings = options?.coerce === true;
+  const known = coerceStrings ? coercingSchemas : plainSchemas;
+  const emitted = emitCheck(schema, coerceStrings, false);
+  if (emitted === undefined) {
+    // validateSchema walks it too, with no compile to try.
+    known.set(schema, 'walk');
+    return undefined;
+  }
+  const accepted =
+    built !== undefined && built.digest === emitted.digest
+      ? built.create(emitted.values)
+      : compileAcceptedInput(schema, options);
+  if (accepted !== undefined) {
+    Object.freeze(NO_ERRORS);
+    known.set(schema, accepted);
+  }
+  return accepted;
+}
+
+/** The source of a schema's check, plain or typed. */
+function emitCheck(schema: SchemaDefinition, coerceStrings: boolean, typed: boolean): AcceptedInputSource | undefined {
+  const source = new CheckSource(typed);
   const data = emitFields(source, schema, 'input', coerceStrings, new Set());
   if (data === undefined) return undefined;
   const constants = source.values.map((_, index) => `const k${index} = values[${index}];`);
-  const body = [
+  const lines = [
+    typed ? '(values: readonly any[]) => {' : '(values) => {',
     ...constants,
-    'return function acceptedInput(value) {',
+    typed
+      ? 'return function acceptedInput(value: any): Record<string, unknown> | undefined {'
+      : 'return function acceptedInput(value) {',
     'const input = typeof value === "object" && value !== null ? value : {};',
     ...source.lines,
     `return ${data};`,
     '};',
-  ].join('\n');
-  try {
-    return new Function('values', body)(source.values) as AcceptedInput;
-  } catch {
-    return 'refused';
+    '}',
+  ];
+  const text = lines.join('\n');
+  // The digest reads the plain code: a typed source has the plain one's digest.
+  const digest = typed ? '' : digestOf(text);
+  return { source: text, values: source.values, digest };
+}
+
+/**
+ * A digest of `text`: two 32-bit FNV-1a hashes from two offset bases, and its
+ * length, in hexadecimal. A stale check passes only on a collision of all three.
+ */
+function digestOf(text: string): string {
+  let first = 0x81_1c_9d_c5;
+  let second = 0x05_0c_5d_1f;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    first = Math.imul(first ^ code, 0x01_00_01_93);
+    second = Math.imul(second ^ code, 0x01_00_01_93);
   }
+  const hex = (value: number) => (value >>> 0).toString(16).padStart(8, '0');
+  return `${hex(first)}${hex(second)}${text.length.toString(16)}`;
 }
 
 /**
@@ -234,7 +400,7 @@ function emitFields(
   if (open.has(schema)) return undefined;
   open.add(schema);
   const data = source.name('o');
-  source.lines.push(`const ${data} = {};`);
+  source.lines.push(source.typed ? `const ${data}: Record<string, unknown> = {};` : `const ${data} = {};`);
   for (const [key, prop] of Object.entries(schema)) {
     const descriptor = getDescriptor(prop);
     const name = JSON.stringify(key);
@@ -276,7 +442,7 @@ function emitValue(
     const item = source.name('e');
     source.lines.push(
       `if (!Array.isArray(${input})) return undefined;`,
-      `const ${items} = [];`,
+      source.typed ? `const ${items}: unknown[] = [];` : `const ${items} = [];`,
       `for (let ${index} = 0; ${index} < ${input}.length; ${index}++) {`,
       `const ${item} = ${input}[${index}];`,
     );
@@ -291,7 +457,9 @@ function emitValue(
     const entry = source.name('e');
     source.lines.push(
       `if (typeof ${input} !== "object" || ${input} === null || Array.isArray(${input})) return undefined;`,
-      `const ${map} = Object.create(null);`,
+      source.typed
+        ? `const ${map}: Record<string, unknown> = Object.create(null);`
+        : `const ${map} = Object.create(null);`,
       `for (const ${key} of Object.keys(${input})) {`,
       `const ${entry} = ${input}[${key}];`,
     );

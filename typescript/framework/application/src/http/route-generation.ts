@@ -1,5 +1,6 @@
 import type { Server as BunServer } from 'bun';
 import { createHash } from 'node:crypto';
+import type { BuiltCheck } from '@putnami/runtime';
 import type { HttpRequestContext } from './http-context.type';
 import type { HttpResponse } from './http-response';
 
@@ -76,6 +77,11 @@ export interface GeneratedForm {
 export interface RouteRuntime {
   /** The route the server compiled for `method` and `route`; throws when it has none. */
   route(method: string, route: string): GeneratedRoute;
+  /**
+   * Installs on `route` the input checks the module holds, compiled at build,
+   * so its handler validates its inputs with them and builds no function from source.
+   */
+  checks(route: GeneratedRoute, checks: Readonly<Record<string, BuiltCheck>>): void;
   /** The form `index` of the middlewares acting on `route`, outermost first; throws when it has none. */
   form(route: GeneratedRoute, index: number): GeneratedForm;
   /** Serves `req` through the whole pipeline, as an unmatched request. */
@@ -202,6 +208,12 @@ export interface GeneratedRouteShape {
    * for a method without a body, or when neither bounds it.
    */
   readonly bodyBound: 'server' | 'route' | undefined;
+  /**
+   * The input checks of an endpoint route, by input (`params`, `query`,
+   * `headers`, `body`): the digest and the TypeScript source of each, which
+   * the module writes; `undefined` when the route validates no input.
+   */
+  readonly checks?: Readonly<Record<string, { readonly digest: string; readonly source: string }>>;
 }
 
 /** What a server's generated routes depend on. */
@@ -245,6 +257,7 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
         route.anyAccept,
         route.endpoint,
         route.bodyBound ?? null,
+        route.checks === undefined ? null : Object.entries(route.checks).map(([input, check]) => [input, check.digest]),
       ]),
   });
   return createHash('sha256').update(canonical).digest('hex').slice(0, 16);
@@ -281,6 +294,21 @@ const literal = (value: string): string => JSON.stringify(value).replace(/'/g, "
 function line(indent: number, code: string, comment?: string): string {
   const text = `${' '.repeat(indent)}${code}`;
   return comment === undefined ? text : `${text} // ${comment.replace(/[\r\n\u2028\u2029]+/g, ' ')}`;
+}
+
+/**
+ * The lines of a check's source, indented from `indent`: each block it opens
+ * indents the lines inside it by two more columns.
+ */
+function indentSource(indent: number, source: string): string[] {
+  let depth = 0;
+  return source.split('\n').map((text) => {
+    const code = text.trim();
+    if (code.startsWith('}')) depth--;
+    const written = line(indent + 2 * Math.max(depth, 0), code);
+    depth += (code.match(/\{/g) ?? []).length - (code.match(/\}/g) ?? []).length + (code.startsWith('}') ? 1 : 0);
+    return written;
+  });
 }
 
 /** An HTTP method token, as Bun's table keys it. */
@@ -440,6 +468,20 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     return out;
   }
   const forms = formsOf(route, index);
+  if (route.checks !== undefined && Object.keys(route.checks).length > 0) {
+    // The checks are code the schema compiler writes, as it writes them at runtime: the route's lint rules do not hold them.
+    out.push(line(2, '// biome-ignore-start lint: the input checks, written by the schema compiler'));
+    out.push(line(2, '// biome-ignore format: the input checks, written by the schema compiler'));
+    out.push(line(2, `rt.checks(${record}, {`, 'api(): the input checks, compiled at build'));
+    for (const [input, check] of Object.entries(route.checks)) {
+      out.push(line(4, `${input}: {`));
+      out.push(line(6, `digest: ${literal(check.digest)},`));
+      out.push(...indentSource(6, `create: ${check.source},`));
+      out.push(line(4, '},'));
+    }
+    out.push(line(2, '});'));
+    out.push(line(2, '// biome-ignore-end lint: the input checks, written by the schema compiler'));
+  }
   out.push(
     line(2, `const ${handler} = ${record}.handler;`, route.endpoint ? 'endpoint: input validated' : 'the handler'),
   );

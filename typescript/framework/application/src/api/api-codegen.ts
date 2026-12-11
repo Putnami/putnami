@@ -2,8 +2,9 @@ import { Glob } from 'bun';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { SchemaDefinition } from '@putnami/runtime';
-import { compileSchemaValidator, formatMistake, mistakeOf } from '@putnami/runtime';
+import { formatMistake, mistakeOf } from '@putnami/runtime';
 import {
+  emitAcceptedInput,
   fileExists,
   GeneratorHelper,
   getBaseName,
@@ -58,7 +59,7 @@ export async function generateApiLoader(
   scanPath: string,
   prefix: string | undefined,
   csrf = false,
-  aot = false,
+  aot = true,
   implicitHead = true,
   clientContract?: ClientServiceContract,
   loaderKey: string = API_LOADER_KEY,
@@ -141,10 +142,16 @@ async function writeApiLoader(
       });
     }
 
-    if (method === 'ws' || method === 'multi') {
+    if (method === 'multi') {
+      // Build-time AOT: the checks of each method's endpoint, by method.
+      const aotArg = aot ? await compileMultiRouteAot(joinPath(scanPath, f)) : '';
+      generator.append(
+        `  .register('${route}', ${moduleName}, undefined, ${aotArg || 'undefined'}, ${designProvenance}) `,
+      );
+    } else if (method === 'ws') {
       generator.append(`  .register('${route}', ${moduleName}, undefined, undefined, ${designProvenance}) `);
     } else if (method) {
-      // Build-time AOT (opt-in): introspect the endpoint and inline its validators.
+      // Build-time AOT (api({ aot }), on by default): introspect the endpoint and inline its input checks.
       const aotArg = aot ? await compileRouteAot(joinPath(scanPath, f), method) : '';
       const designArgs = aotArg ? `, ${designProvenance}` : `, undefined, ${designProvenance}`;
       generator.append(`  .register('${route}', ${moduleName}, '${method}'${aotArg}${designArgs}) `);
@@ -263,50 +270,61 @@ function listsExactly(absolutePath: string): boolean {
 }
 
 /**
- * Import a route module at build time and, when its endpoint qualifies, emit the
- * fourth `register(...)` argument: an object of inlined AOT validators. Any
- * failure (unresolvable import, throwing module, unsupported schema) yields `''`,
- * leaving the route on the generic validation path.
+ * Import a route module at build time and, when its endpoint declares an input
+ * schema, emit the fourth `register(...)` argument: the checks of its inputs,
+ * written as code, which the server binds to the schemas at start without
+ * building a function from source. Any failure (unresolvable import, throwing
+ * module, a schema the checks do not cover) yields `''` for the route or the
+ * input, which the server then compiles when it starts.
  */
 async function compileRouteAot(absFilePath: string, method: HttpMethod): Promise<string> {
   try {
     const mod = (await import(absFilePath)) as Record<string, unknown>;
     // Resolve the SAME endpoint the runtime register() picks: method export first,
-    // then default. A mismatch would compile validators for the wrong schema.
+    // then default. A mismatch would compile checks for the wrong schema, which
+    // the digest of each check then refuses.
     const def = mod[method] ?? mod['default'];
-    const aotObject = compileAotValidators(def);
-    return aotObject ? `, ${aotObject}` : '';
+    const checks = emitInputChecks(def);
+    return checks ? `, ${checks}` : '';
   } catch {
     return '';
   }
 }
 
-/** Emit `{ params: …, query: …, body: … }` of inlined validators for an endpoint, or `undefined`. */
-function compileAotValidators(def: unknown): string | undefined {
-  if (!isEndpointDefinition(def) || def.middleware) {
-    return undefined;
+/**
+ * The checks of a multi-method route module (`route.ts`), by method:
+ * `{ methods: { GET: { checks: … }, … } }`, or `''` when no method declares an
+ * input schema or the module cannot be imported.
+ */
+async function compileMultiRouteAot(absFilePath: string): Promise<string> {
+  try {
+    const mod = (await import(absFilePath)) as Record<string, unknown>;
+    const methods = (['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] as const).flatMap((method) => {
+      const checks = emitInputChecks(mod[method]);
+      return checks ? [`${method}: ${checks}`] : [];
+    });
+    return methods.length > 0 ? `{ methods: { ${methods.join(', ')} } }` : '';
+  } catch {
+    return '';
   }
-  const schemas: EndpointDefinition['schemas'] = def.schemas;
-  if (!schemas) {
-    return undefined;
-  }
-
-  const parts: string[] = [];
-  appendValidator(parts, 'params', schemas.params, true);
-  appendValidator(parts, 'query', schemas.query, true);
-  appendValidator(parts, 'body', schemas.body, isFormContentType(schemas.bodyContentType));
-
-  return parts.length > 0 ? `{ ${parts.join(', ')} }` : undefined;
 }
 
-function appendValidator(parts: string[], key: string, schema: SchemaDefinition | undefined, coerce: boolean): void {
-  if (!schema) {
-    return;
-  }
-  const compiled = compileSchemaValidator(schema, { coerce });
-  if (compiled.inlineable) {
-    parts.push(`${key}: ${compiled.source}`);
-  }
+/** Emit `{ checks: { params: …, query: …, headers: …, body: … } }` for an endpoint, or `undefined`. */
+function emitInputChecks(def: unknown): string | undefined {
+  if (!isEndpointDefinition(def) || !def.schemas) return undefined;
+  const schemas: EndpointDefinition['schemas'] = def.schemas;
+  const parts: string[] = [];
+  appendCheck(parts, 'params', schemas.params, true);
+  appendCheck(parts, 'query', schemas.query, true);
+  appendCheck(parts, 'headers', schemas.headers, true);
+  if (!schemas.bodyBinary) appendCheck(parts, 'body', schemas.body, isFormContentType(schemas.bodyContentType));
+  return parts.length > 0 ? `{ checks: { ${parts.join(', ')} } }` : undefined;
+}
+
+function appendCheck(parts: string[], key: string, schema: SchemaDefinition | undefined, coerce: boolean): void {
+  if (!schema) return;
+  const emitted = emitAcceptedInput(schema, { coerce, typed: true });
+  if (emitted) parts.push(`${key}: { digest: '${emitted.digest}', create: ${emitted.source} }`);
 }
 
 /**

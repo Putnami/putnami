@@ -45,7 +45,11 @@ Two rules govern every change here: a module under `src/shared` may not import a
 Node built-in, because that import reaches every browser consumer; and the
 compiled validator delegates any case it cannot reproduce exactly rather than
 approximating it. On a server runtime, `compileAcceptedInput` generates its check
-with `new Function`; the closure tree in `validate.ts` stays the reference form,
-and a change to one needs the same change in the other. Before v1.0, follow the workspace
+with `new Function` from the source `emitAcceptedInput` writes; a build writes the
+same source into generated modules, and `bindAcceptedInput` binds it to the
+schema at start with no function built from source, refusing a check whose
+digest is another schema's. The closure tree in `validate.ts` stays the reference
+form, and a change to one needs the same change in the other. `compileSchema` is
+the public compiled check (`check`, `errors`) a service uses on its own data. Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md); do not infer strict
 compatibility between every `0.x` minor.

@@ -30,18 +30,21 @@ export const ApiConfig = Config('api', {
    */
   csrf: Default(Boolean, false),
   /**
-   * Opt into build-time AOT validation codegen.
+   * Build-time compilation of the input validators.
    *
-   * Defaults to `false`. When `true`, the route loader generator introspects each
-   * endpoint's declared schemas at build time and emits specialised, inlined
-   * validators for the scalar fields it can replicate exactly (`String`,
-   * `Number`, `Boolean`, `Int`), falling back to the generic validator for
-   * anything else. Endpoints with route-level middleware are left untouched.
+   * Defaults to `true`: the route loader generator introspects each scanned
+   * endpoint's declared params, query, headers and body schemas at build time
+   * and writes the check of each into the generated loader, which the server
+   * binds to the schema at start without building a function from source
+   * (`new Function`), so a built server also runs under `bun build --bytecode`.
+   * A check written for a schema that changed since the build is refused, and
+   * that schema is compiled when the server starts, as every schema is with
+   * `false`.
    *
-   * This trades a build-time `import` of each route module (guarded — any failure
-   * silently falls back to the generic path) for faster per-request validation.
+   * This costs a build-time `import` of each route module (guarded: any
+   * failure leaves the route to the runtime compile).
    */
-  aot: Default(Boolean, false),
+  aot: Default(Boolean, true),
 });
 
 /**
