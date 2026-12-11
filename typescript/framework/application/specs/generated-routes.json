@@ -22,6 +22,14 @@
     {
       "id": "route-context",
       "text": "With http({ routes }), a generated route builds its request's context in one pass, in one shape per context class whatever the route: it writes the route's constants (method, pattern, status, matched handlers, error answer) and the fields every request writes, and adds the others (query, body, user, deadline, log route) on first write; every field reads, and the route's fields write and copy, as on a compiled route's context, and a synchronous handler is answered with its Response at once, with no promise."
+    },
+    {
+      "id": "build-written-routes",
+      "text": "With http({ routes: true }), putnami build and putnami generate write the generated routes module from the project's source, for the shape the server compiles, without serving a request; a built application serves the module the build wrote, and a missing module, one that is not a routes module, or one written for another shape keeps the compiled routes and logs why."
+    },
+    {
+      "id": "golden-routes",
+      "text": "The code the build emits for the reference application, in bare and in matched, is versioned as golden files in the framework tests: a change to the emitted code shows in its diff."
     }
   ]
 }

@@ -27,11 +27,12 @@ import { telemetry } from '../../src/telemetry/telemetry.plugin';
 import * as bareRoutes from './generated-routes/bare.routes.gen';
 import * as matchedRoutes from './generated-routes/matched.routes.gen';
 import * as offRoutes from './generated-routes/off.routes.gen';
+import { buildRoutes } from './generated-routes/build-routes';
 import { CONFIGS, type ReferenceConfig, referenceApp } from './generated-routes/reference-app';
 
 const requirement = { feature: 'typescript/generated-routes', requirement: 'generated-route' } as const;
 
-/** The golden files: the routes generated for the reference application, written again with UPDATE_GOLDEN=1. */
+/** The golden files: the routes the build writes for the reference application, written again with UPDATE_GOLDEN=1. */
 const GOLDEN = join(import.meta.dir, 'generated-routes');
 const golden: Record<'bare' | 'matched' | 'off', GeneratedRoutes> = {
   bare: bareRoutes,
@@ -92,12 +93,9 @@ function expectNamedLines(code: string): void {
   }
 }
 
-/** The routes `config`'s reference application generates. */
+/** The routes the build writes for `config`'s reference application, from its source, without serving. */
 async function generated(config: ReferenceConfig, plugins: Plugin[] = []): Promise<string> {
-  const { server } = await start(config, undefined, plugins);
-  const shape = server.routeShape();
-  if (!shape) throw new Error('the server compiled no route shape');
-  return emitRoutes(shape);
+  return (await buildRoutes(config, { plugins })).code;
 }
 
 /** The requests both servers answer, each with what may differ between two runs removed. */

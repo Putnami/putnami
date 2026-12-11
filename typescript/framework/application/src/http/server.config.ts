@@ -131,15 +131,18 @@ export interface ServerOptions {
    */
   asyncContext?: boolean;
   /**
-   * The generated routes this server serves: the `routes.gen.ts` module that
-   * `emitRoutes` wrote for its shape, one plain function per compiled route.
-   * Off by default: each route is served by the compiled path. A module
-   * generated for another shape (other options, middlewares or routes) is not
-   * served: the compiled routes answer, and the log says why.
+   * The generated routes this server serves: one plain function per
+   * compiled route. `true` serves the module `putnami build` (or
+   * `putnami generate`) wrote from the project's source, at
+   * `.gen/src/http/routes.gen.ts`; a `routes.gen.ts` module that `emitRoutes`
+   * wrote serves as given. Off by default: each route is served by the
+   * compiled path. A missing module, or one generated for another shape (other
+   * options, middlewares or routes), is not served: the compiled routes
+   * answer, and the log says why.
    *
    * @experimental Opt-in until the differential test covers every route shape.
    */
-  routes?: GeneratedRoutes;
+  routes?: GeneratedRoutes | boolean;
   /**
    * Enable response compression (gzip/deflate) for compressible content types.
    *

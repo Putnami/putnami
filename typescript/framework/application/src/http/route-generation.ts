@@ -154,6 +154,12 @@ export interface GeneratedRoutes {
   createRoutes(rt: RouteRuntime): GeneratedRouteTable;
 }
 
+/** Where `putnami build` and `putnami generate` write a project's generated routes module, under its root. */
+export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
+
+/** The key a packaged build registers the generated routes module under, as it registers the other generated modules. */
+export const ROUTES_LOADER_KEY = 'routes-loader';
+
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
 const GENERATOR_VERSION = 4;
 

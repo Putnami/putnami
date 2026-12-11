@@ -2,11 +2,13 @@ import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
 import { type Server, serve } from 'bun';
 import { type ContainerContext, HttpException, runInContext, useConfig, useLogger } from '@putnami/runtime';
+import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
 import { READY_LOG_KEY, type ReadyEndpoint, readyMarker } from '@putnami/runtime/jobs';
 import type { WsDataType } from '../api/ws-context.type';
 import { WebSocketDispatcher } from '../api/ws-dispatcher';
 import { Application, type GenerateResult, type Module, type Plugin } from '../application';
 import { PutnamiConfig } from '../application/putnami.config';
+import { loadRegisteredModule } from '../bundled/module-registry';
 import { type GeneratedHttpRoute, normalizeGeneratedHttpRoutePath } from '../http-routes/generation';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
@@ -72,6 +74,7 @@ import { RequestDeadlines } from './request-deadlines';
 import { RouteController } from './route.controller';
 import type { NativeResponder, RequestRewrite, RouteHandler, RouteOptions } from './route.type';
 import {
+  BUILD_ROUTES_MODULE,
   type GeneratedForm,
   type GeneratedRoute,
   type GeneratedRouteShape,
@@ -79,6 +82,7 @@ import {
   type RouteContext,
   type RouteResponse,
   type RouteResult,
+  ROUTES_LOADER_KEY,
   type RouteContextOf,
   type RouteRuntime,
   routeShapeMismatch,
@@ -391,6 +395,8 @@ export class HttpPlugin implements Plugin {
   private _httpMethodsMiddleware: HttpMiddleware | undefined;
   /** The shape of the routes the last start compiled, built on its first read; see {@link routeShape}. */
   private _routeShape: (() => ServerRouteShape) | undefined;
+  /** Set while {@link compileRouteShape} runs: the start compiles the routes and serves nothing. */
+  private _shapeOnly = false;
   private _rewrites: RequestRewrite[] = [];
 
   constructor(options: ServerOptions = {}) {
@@ -586,6 +592,8 @@ export class HttpPlugin implements Plugin {
   async start(app: Module): Promise<void> {
     const logger = useLogger('putnami');
     const startedAt = Date.now();
+    // The generated routes this start serves; a start that only compiles the shape serves none.
+    const generatedRoutes = this._shapeOnly ? undefined : await this.generatedRoutes();
 
     const config = useConfig(PutnamiConfig, { confInit: this.options });
     // `port: 0` is passed straight to Bun's serve(), which binds an ephemeral
@@ -643,7 +651,7 @@ export class HttpPlugin implements Plugin {
     const routeChains = new RouteChains(this.buildMiddlewares());
 
     // Secure-by-default opt-out must be explicit and loud.
-    if (this.options.secure === false) {
+    if (this.options.secure === false && !this._shapeOnly) {
       logger.warn(
         '⚠️  security middleware disabled (secure: false) — origin guard, security headers, and auto HEAD/OPTIONS are off',
       );
@@ -1111,7 +1119,8 @@ export class HttpPlugin implements Plugin {
       return generation;
     };
     this._routeShape = () => generationOf().shape;
-    if (this.options.routes !== undefined && nativeRoutes !== undefined) {
+    if (this._shapeOnly) return;
+    if (generatedRoutes !== undefined && nativeRoutes !== undefined) {
       const { routes: generatable, shape } = generationOf();
       const byKey = new Map(generatable.map((g) => [`${g.shape.method} ${g.shape.route}`, g]));
       // Each route's native handler, read before the generated functions take its place.
@@ -1187,8 +1196,8 @@ export class HttpPlugin implements Plugin {
         finish: (context, answer) => answerCompiled(context as HttpRequestContextInternal, answer, 0),
         held: (context, answer, arrivedAt) => answerCompiled(context as HttpRequestContextInternal, answer, arrivedAt),
       };
-      this.serveGeneratedRoutes(this.options.routes, runtime, nativeRoutes, shape);
-    } else if (this.options.routes !== undefined) {
+      this.serveGeneratedRoutes(generatedRoutes, runtime, nativeRoutes, shape);
+    } else if (generatedRoutes !== undefined) {
       logger.warn('generated routes not served: the compiled routes answer', {
         reason: 'Bun matches no route of this server (no endpoint, or a rewrite routes every request)',
       });
@@ -1556,6 +1565,58 @@ export class HttpPlugin implements Plugin {
       useLogger('putnami').debug('compiled routes', { compiled: compiledRoutes, chained, methodAnswered });
     }
     return empty ? undefined : routes;
+  }
+
+  /**
+   * The generated routes module this server serves: the one `routes` gives,
+   * or with `routes: true` the one the build wrote, registered by a packaged
+   * build or read from the project's `.gen`. `undefined` when it serves none;
+   * when the build's module is missing or is not a routes module, the
+   * compiled routes answer and the log says why.
+   */
+  private async generatedRoutes(): Promise<GeneratedRoutes | undefined> {
+    const option = this.options.routes;
+    if (option === undefined || option === false) return undefined;
+    if (option !== true) return option;
+    const path = joinPath(getProjectRoot(), BUILD_ROUTES_MODULE);
+    let reason: string;
+    try {
+      const module =
+        (await loadRegisteredModule(ROUTES_LOADER_KEY)) ?? (fileExists(path) ? await import(path) : undefined);
+      if (module === undefined) {
+        reason = `the build wrote no routes module at ${path}: run putnami build or putnami generate`;
+      } else if (typeof module['fingerprint'] === 'string' && typeof module['createRoutes'] === 'function') {
+        return module as unknown as GeneratedRoutes;
+      } else {
+        reason = `${path} is not a generated routes module: it exports no fingerprint and createRoutes`;
+      }
+    } catch (error) {
+      reason = `the routes module at ${path} could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    useLogger('putnami').warn('generated routes not served: the compiled routes answer', { reason });
+    return undefined;
+  }
+
+  /** Whether this server serves the routes module the build writes (`http({ routes: true })`). */
+  servesBuildRoutes(): boolean {
+    return this.options.routes === true;
+  }
+
+  /**
+   * The shape of the routes this server compiles at start, compiled without
+   * serving: what the build writes the routes module from. The plugins acting
+   * on the server must have warmed up, as before a start.
+   *
+   * @experimental Route generation is opt-in until the differential test covers every route shape.
+   */
+  async compileRouteShape(app: Module): Promise<ServerRouteShape | undefined> {
+    this._shapeOnly = true;
+    try {
+      await this.start(app);
+    } finally {
+      this._shapeOnly = false;
+    }
+    return this.routeShape();
   }
 
   /**

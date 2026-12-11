@@ -424,22 +424,31 @@ client's signal itself.
 
 An endpoint Bun matches can be served by one plain TypeScript function,
 generated for the shape of the server: its options, the forms of the
-middlewares acting on each route, and the routes. `emitRoutes` writes the
-module of that shape, and `http({ routes })` serves it. Off by default: until
-a differential test covers every route shape, each route is served by the
+middlewares acting on each route, and the routes. Off by default: until a
+differential test covers every route shape, each route is served by the
 compiled path.
 
+With `http({ routes: true })`, `putnami build` and `putnami generate` write
+the module from the project's source: the plugins warm up and the server
+compiles its routes, without serving a request, and the build writes
+`.gen/src/http/routes.gen.ts`. The started server serves the module the build
+wrote; a packaged build carries it with the other generated modules. A
+plugin whose warmup cannot run at build, because it needs a deploy-time value,
+leaves the build without a module: the build goes on and logs why. The
+build writes the module from the source alone: the telemetry
+`OTEL_EXPORTER_OTLP_ENDPOINT` adds at start acts on every route, so a server
+started with that variable, as Putnami Cloud starts a workload, serves its
+compiled routes and logs why. Declare `telemetry()` in the source to keep the
+generated routes.
+
 ```typescript
-import { application, emitRoutes, http } from '@putnami/application';
-import * as routes from './routes.gen';
+import { application, http } from '@putnami/application';
 
-// Once the server has started, its shape gives the module to write:
-const shape = server.routeShape();
-if (shape) await Bun.write('src/routes.gen.ts', emitRoutes(shape));
-
-// Then the server serves it:
-application().use(http({ requestTimeoutMs: 0, routes }));
+application().use(http({ requestTimeoutMs: 0, routes: true }));
 ```
+
+A module `emitRoutes` wrote from a server's `routeShape()` can also be passed
+as it is: `http({ routes })`.
 
 The module holds one function per route, and only the lines of the features
 switched on, each naming the option that switched it on:
@@ -466,8 +475,10 @@ body bound included.
 The module carries the fingerprint of the shape it was generated for. A
 server of another shape (another structural option such as `asyncContext`
 or `requestTimeoutMs`, another middleware form, or another route) serves its
-compiled routes and logs `generated routes not served` with the reason:
-correctness never depends on generation.
+compiled routes and logs `generated routes not served` with the reason, as
+does a server whose build wrote no module: correctness never depends on
+generation. Build again after a change to the server's options, middlewares
+or routes.
 
 A route with middleware forms, a request deadline or a body bound runs them
 in its own lines, in the order its compiled route runs them: each form's
@@ -488,8 +499,7 @@ middlewares all have a compiled form, are generated; any other route, such as
 one behind compression, keeps its current path. A `HEAD` request
 is handed back to the full request pipeline, and a route whose endpoint
 accepts given content types (its `Accept` is matched) to its compiled
-negotiation. The
-module is written from a started server, not by `putnami build`.
+negotiation. One server of an application serves the build's routes.
 `emitRoutes` refuses a route whose method is not an HTTP token, whose pattern
 holds a control character or a line terminator, or whose parameter is not a
 name, and `routeShape()` builds the shape the first time it is read.

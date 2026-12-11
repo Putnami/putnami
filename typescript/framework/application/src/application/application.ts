@@ -27,6 +27,8 @@ import {
   readyMarker,
   readyEndpointUrl,
 } from '@putnami/runtime/jobs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { getProjectRoot } from '@putnami/utils';
 import { markStartupFailureLogged } from './app-bootstrap';
 import { assertGeneratedRoutes } from '../bundled/missing-routes';
@@ -160,6 +162,8 @@ export class Application extends Module {
   private _scheduler?: Scheduler;
   /** Set once start() binds the scheduled jobs, until stop(): schedule() refuses a job then. */
   private _schedulingClosed = false;
+  /** The plugins the build warmed up: the next {@link prepare} does not warm them up again. */
+  private _warmedUpAtBuild = new Set<Plugin>();
 
   constructor(options: ContainerContextOptions = {}) {
     super('app');
@@ -318,6 +322,11 @@ export class Application extends Module {
     // races the OpenAPI plugin writing its configured openapi.json output.
     const postResult = await runPostGenerate(plugins, result);
 
+    // The generated routes module, once every module the warmup loads is written.
+    if (options?.writeRoutes !== false) {
+      postResult.exports = { ...postResult.exports, ...(await this.writeBuildRoutes()) };
+    }
+
     await this.emitMigrationArtifacts(plugins);
 
     // Capability inventory consumes all concrete artifacts from both passes.
@@ -444,14 +453,9 @@ export class Application extends Module {
    */
   async prepare(): Promise<void> {
     this.useTelemetryFromEnvironment();
-    const warmupPlugins = this.collectPlugins();
-
-    // Warmup plugins sequentially in tree order so runners can register
-    // themselves into the MigrationRegistry before sources are collected.
-    for (const { plugin, owner } of warmupPlugins) {
-      // biome-ignore lint/performance/noAwaitInLoops: warmup ordering matters
-      await plugin.warmup?.(owner);
-    }
+    // A build that wrote the generated routes warmed its plugins up already.
+    await this.warmupPlugins();
+    this._warmedUpAtBuild.clear();
 
     // A server another plugin created in its own warmup exists only now:
     // instrument it, whatever the composition order.
@@ -474,6 +478,66 @@ export class Application extends Module {
     if (this.hasRegistrations()) {
       await this.context.start();
     }
+  }
+
+  /** Warms up every plugin the build has not warmed up, sequentially in tree order. */
+  private async warmupPlugins(): Promise<void> {
+    // Sequential, so runners can register themselves into the
+    // MigrationRegistry before sources are collected.
+    for (const { plugin, owner } of this.collectPlugins()) {
+      if (this._warmedUpAtBuild.has(plugin)) continue;
+      // biome-ignore lint/performance/noAwaitInLoops: warmup ordering matters
+      await plugin.warmup?.(owner);
+    }
+  }
+
+  /**
+   * Writes the generated routes module of the server that serves the build's
+   * routes (`http({ routes: true })`), from the shape it compiles once the
+   * plugins warmed up, without serving;
+   * returns its loader export, or nothing when no server serves the build's
+   * routes. A warmup that cannot run at build (it needs a deploy-time value)
+   * writes no module: the build goes on, and the started server serves its
+   * compiled routes and logs why. The telemetry the environment adds at start
+   * is not read here: the module depends on the source alone, as the build's
+   * cache key does. The warmup holds for the next
+   * {@link prepare}, so a start after the build does not warm up twice.
+   */
+  private async writeBuildRoutes(): Promise<Record<string, string>> {
+    // Loaded here: the HTTP plugin imports this module.
+    const { HttpPlugin } = await import('../http/http.plugin');
+    const servers = this.collectPlugins().filter(
+      (entry): entry is { plugin: InstanceType<typeof HttpPlugin>; owner: Module } =>
+        entry.plugin instanceof HttpPlugin && entry.plugin.servesBuildRoutes(),
+    );
+    if (servers.length === 0) return {};
+    if (servers.length > 1) {
+      throw new Error(
+        'the build writes one generated routes module: only one http({ routes: true }) server may serve it',
+      );
+    }
+    const [{ plugin, owner }] = servers as [(typeof servers)[number]];
+    const { BUILD_ROUTES_MODULE, emitRoutes, ROUTES_LOADER_KEY } = await import('../http/route-generation');
+    const path = join(getProjectRoot(), BUILD_ROUTES_MODULE);
+    // A module of an earlier build would serve a shape this build no longer vouches for.
+    rmSync(path, { force: true });
+    try {
+      for (const entry of this.collectPlugins()) {
+        if (this._warmedUpAtBuild.has(entry.plugin)) continue;
+        // biome-ignore lint/performance/noAwaitInLoops: warmup ordering matters
+        await entry.plugin.warmup?.(entry.owner);
+        this._warmedUpAtBuild.add(entry.plugin);
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      useLogger('putnami').warn('generated routes not written: a plugin cannot warm up at build', { reason });
+      return {};
+    }
+    const shape = await plugin.compileRouteShape(owner);
+    if (shape === undefined) return {};
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, emitRoutes(shape));
+    return { [ROUTES_LOADER_KEY]: path };
   }
 
   /**

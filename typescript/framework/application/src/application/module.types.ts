@@ -36,6 +36,13 @@ export interface BuildOptions {
    * both artifacts.
    */
   publishMigrationArtifacts?: boolean;
+  /**
+   * Write the generated routes module (`.gen/src/http/routes.gen.ts`) of a
+   * server that serves the build's routes (`http({ routes: true })`). Defaults
+   * to `true`; the test helpers disable it so the build-generate hook stays
+   * its single writer.
+   */
+  writeRoutes?: boolean;
 }
 
 export interface GenerateResult {

@@ -1720,6 +1720,32 @@
               "a-synchronous-handler-answers-without-a-promise"
             ]
           }
+        },
+        {
+          "id": "build-written-routes",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-build-writes-the-routes-module-a-built-application-serves",
+              "a-missing-module-keeps-the-compiled-routes-and-logs-why",
+              "a-module-written-for-another-shape-keeps-the-compiled-routes-and-logs-why",
+              "a-module-that-is-not-generated-routes-keeps-the-compiled-routes-and-logs-why",
+              "an-application-started-after-its-build-serves-the-routes-the-build-wrote",
+              "a-server-that-does-not-serve-the-build-routes-writes-none",
+              "a-plugin-that-cannot-warm-up-at-build-writes-no-module"
+            ]
+          }
+        },
+        {
+          "id": "golden-routes",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["golden-files-hold-the-emitted-code"]
+          }
         }
       ]
     },

@@ -154,11 +154,11 @@ function usersApi(users: Map<string, User>) {
  */
 export function referenceApp(
   config: ReferenceConfig,
-  routes?: GeneratedRoutes,
+  routes?: GeneratedRoutes | boolean,
   users = new Map<string, User>(),
   plugins: Plugin[] = [],
 ) {
-  const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes ? { routes } : {}) });
+  const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes !== undefined ? { routes } : {}) });
   // A plain route, and one that answers HTML only: its Accept is matched when the server negotiates.
   server.get('/plain', () => ({ plain: true }));
   // A synchronous route that reads its query, a field its context adds on first use.
