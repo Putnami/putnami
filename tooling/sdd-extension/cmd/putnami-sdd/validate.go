@@ -434,9 +434,11 @@ func publishDecisions(emit *jsonl.Emitter, report sdd.DecisionsReport, verdict e
 // A recipe that names a sample the worktree does not contain, or a
 // second recipe for one intention, fails naming the index entry.
 //
-// It reads the candidate cut and is cached on the input
-// `git:**`: a sample directory exists when it holds a candidate file, so
-// renaming, emptying or deleting one moves the key.
+// It reads the candidate cut its context carries and is cached on what the
+// recipes:workspace input selector lists, beside the listing of that cut: a
+// sample directory exists when it holds a candidate file, so renaming,
+// emptying or deleting one moves the key, and an edit to a file no index
+// names replays the verdict.
 func runRecipesValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	ws, err := workspaceValidationView(ctx)
 	if err != nil {

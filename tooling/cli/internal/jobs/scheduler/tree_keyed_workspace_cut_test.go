@@ -14,11 +14,13 @@ import (
 
 // keysOnTheWorkspaceCut reports whether a job's key reads Git candidates
 // anywhere in the workspace: it keys on the candidate cut
-// (cachekey.KeysOnCandidateCut) through a workspace `git:` input, or through a
-// project or closure `git:` input that no "!../**" keeps under the directory
-// it is read from, since a `git:` pattern's "*" and "**" also match ".."
-// segments (store.FileInputRegion). A job whose every `git:` input is so kept
-// reads the cut of its own project and closure members only.
+// (cachekey.KeysOnCandidateCut) through a workspace `git:` input that holds a
+// wildcard, or through a project or closure `git:` input that no "!../**"
+// keeps under the directory it is read from, since a `git:` pattern's "*" and
+// "**" also match ".." segments (store.FileInputRegion). A job whose every
+// `git:` input is so kept reads the cut of its own project and closure members
+// only, and a workspace `git:` input that names one file, such as the
+// membership port `git:putnami.workspace.json`, reads that file only.
 func keysOnTheWorkspaceCut(job *ScheduledJob) bool {
 	if !cachekey.KeysOnCandidateCut(job) {
 		return false
@@ -30,10 +32,16 @@ func keysOnTheWorkspaceCut(job *ScheduledJob) bool {
 			return git
 		})
 	}
+	globsGit := func(patterns []string) bool {
+		return slices.ContainsFunc(patterns, func(pattern string) bool {
+			glob, git := wsproto.GitFilePattern(pattern)
+			return git && strings.ContainsAny(glob, "*?[")
+		})
+	}
 	unbounded := func(patterns []string) bool {
 		return readsGit(patterns) && !slices.Contains(patterns, "!../**")
 	}
-	return readsGit(key.WorkspaceFiles) || unbounded(key.Files) || unbounded(key.ClosureFiles)
+	return globsGit(key.WorkspaceFiles) || unbounded(key.Files) || unbounded(key.ClosureFiles)
 }
 
 // The classification the generate-asset control of
@@ -48,6 +56,7 @@ func TestKeysOnTheWorkspaceCutClassifiesEachGitInput(t *testing.T) {
 		want bool
 	}{
 		{"a workspace git input", extproto.TaskCacheKey{WorkspaceFiles: []string{"git:**"}}, true},
+		{"a workspace git input that names one file", extproto.TaskCacheKey{WorkspaceFiles: []string{"git:putnami.workspace.json"}}, false},
 		{"a project git input that reaches above the project", extproto.TaskCacheKey{Files: []string{"git:**/*"}}, true},
 		{"a closure git input that reaches above each member", extproto.TaskCacheKey{
 			Files:        []string{"git:**/*", "!../**"},

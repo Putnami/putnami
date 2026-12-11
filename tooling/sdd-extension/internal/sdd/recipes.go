@@ -27,9 +27,10 @@ import (
 // An absent index is adoption, never a failure: a workspace without samples
 // has nothing to index. The verdict depends on whether each named sample
 // directory exists, so the task reads the workspace through its candidate cut
-// (worktree.go) and is cached on the input `git:**`: a sample directory exists
-// when it holds a candidate file, and renaming, emptying or deleting one moves
-// the key.
+// (worktree.go), where a sample directory exists when it holds a candidate
+// file. It is cached on what the recipes:workspace selector lists
+// (recipe_inputs.go) and on the listing of that cut, so renaming, emptying or
+// deleting a sample directory moves the key, and an edit elsewhere does not.
 
 // RecipeIndexFilename is the index file inside a language samples directory.
 const RecipeIndexFilename = "recipes.json"
@@ -199,13 +200,20 @@ func validateRecipe(field string, recipe Recipe) []diag.Diagnostic {
 
 // missingRecipeReferences reports every reference whose AI.md is neither a
 // file of the worktree nor, for node_modules/<package>/AI.md, the AI.md of the
-// workspace project whose package.json names that package.
+// workspace project whose package.json names that package. A project under
+// node_modules, vendor or a dot directory publishes nothing here.
 func missingRecipeReferences(tree *worktree, ws *workspace.Workspace, file string, index *RecipeIndex) []diag.Diagnostic {
 	var published map[string]bool
 	publishes := func(pkg string) bool {
 		if published == nil {
 			published = map[string]bool{}
 			for _, p := range ws.Projects {
+				// The recipes:workspace selector never walks into these
+				// directories, so a package.json there is not keyed: a
+				// project there publishes nothing to a recipe.
+				if withinExcluded(p.Path) {
+					continue
+				}
 				data, err := tree.readRegular(path.Join(p.Path, "package.json"))
 				if err != nil {
 					continue

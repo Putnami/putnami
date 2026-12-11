@@ -52,6 +52,8 @@ type decisionKey struct {
 	// members, when set, is the membership the CLI keys for a task whose
 	// key holds a `git:` input: the project step's.
 	members func() []*workspace.Project
+	// resolve answers the selector; ResolveDecisionInputs when nil.
+	resolve func(root string, query wsproto.InputResolveQuery) wsproto.InputResolveAnswer
 }
 
 func (k *decisionKey) compute() string {
@@ -65,7 +67,11 @@ func (k *decisionKey) compute() string {
 		}
 	}
 	if k.answer.Selector == "" || digest != k.basis {
-		k.answer = ResolveDecisionInputs(k.root, wsproto.InputResolveQuery{Project: k.project, Selector: k.selector})
+		resolve := k.resolve
+		if resolve == nil {
+			resolve = ResolveDecisionInputs
+		}
+		k.answer = resolve(k.root, wsproto.InputResolveQuery{Project: k.project, Selector: k.selector})
 		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
 			Inputs: []wsproto.InputResolveAnswer{k.answer}}
 		if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {

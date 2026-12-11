@@ -28,7 +28,7 @@
     {
       "id": "declared-inputs-cover-the-read-set",
       "text": [
-        "A validation task declares cache inputs only when they cover everything it reads: specs-validate keys its identity, external-spec, support-catalog and two project ports; architecture-validate reads no git history when cached; recipes-validate, codeowners-sync, docs-links-validate and features-validate read only the Git candidate cut `git:**` holds.",
+        "A validation task declares cache inputs only when they cover everything it reads: specs-validate keys its identity, external-spec, support-catalog and two project ports; architecture-validate reads no git history when cached; codeowners-sync, docs-links-validate and features-validate read only the Git candidate cut `git:**` holds.",
         "That key holds each file's executable bit, and features-validate reads every project at 0.0.0 and names no commit."
       ]
     },
@@ -78,7 +78,7 @@
     },
     {
       "id": "recipe-indexes-are-checked",
-      "text": "validate-workspace reads every committed <lang>/samples/recipes.json: a recipe whose sample is not a directory in the worktree fails naming the sample, an inline file that is not a file of the recipe's sample or exceeds 60 lines fails naming it, a reference that is not an AI.md path, or names an AI.md the worktree does not hold and no workspace project publishes, fails, two recipes for one intention fail, a malformed index fails closed, and an absent index is adoption."
+      "text": "validate-workspace checks every committed <lang>/samples/recipes.json: a sample that is no worktree directory, an inline file outside its sample or over 60 lines, a reference that is no AI.md path or names one the worktree lacks and no workspace project publishes, and two recipes for one intention fail; a malformed index fails closed, an absent one is adoption. Its key holds what the recipes:workspace selector lists and the cut's listing; editing a file it does not read replays the verdict."
     },
     {
       "id": "verdict-policies-are-checked",

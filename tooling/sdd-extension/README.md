@@ -250,7 +250,7 @@ activation:
 | Command | Scope | Steps | Cached? |
 |---|---|---|---|
 | `validate` | one project, activated by `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
-| `validate-workspace` | the workspace, once | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions on what the `decisions:workspace` selector lists; recipes, CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
+| `validate-workspace` | the workspace, once | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
 
 Both are in the canonical gate:
 
@@ -305,9 +305,17 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   the Git candidate cut, which decides the candidates among them. An edit
   to a file no glob names replays the verdict. See
   [the validation jobs](doc/02-validation-jobs.md#decisions-validate-and-project-decisions-validate--cached-on-what-their-globs-name).
-- `recipes-validate`, `codeowners-sync`,
+- `recipes-validate` reads the files the recipe indexes name. It is keyed on
+  what the `recipes:workspace` selector lists, the indexes, the files their
+  recipes show inline and, when a recipe names an `AI.md` under
+  `node_modules/`, the `package.json` files outside `node_modules`, `vendor`
+  and dot directories that may publish it, beside the
+  listing of the Git candidate cut and the workspace membership. An edit to a
+  file no index names replays the verdict. See
+  [the validation jobs](doc/02-validation-jobs.md#recipes-validate--cached-on-what-its-indexes-name).
+- `codeowners-sync`,
   `docs-links-validate` and `feature-coverage-validate` read files no narrow
-  pattern names: the sample directories an index names, every `putnami.json` above a project, any
+  pattern names: every `putnami.json` above a project, any
   file a link names, and the feature manifest and specs of every project. Each
   reads the repository's Git candidate cut and nothing else: the tracked files
   and the untracked files no ignore rule excludes. Each declares the input
@@ -408,9 +416,10 @@ inline from its sample, and `references`, the `AI.md` paths it rests on; a
 file outside the sample or longer than 60 lines fails with
 `sdd.recipe_file_invalid`, and a reference to an `AI.md` that no workspace
 project publishes fails with `sdd.recipe_reference_missing`. An absent index is adoption. A sample
-directory exists when it holds a tracked or unignored file, and the task is
-cached on the input `git:**`, so emptying, renaming or deleting a sample
-directory moves the key. `putnami context generate` renders the indexes
+directory exists when it holds a tracked or unignored file, and the task's key
+holds the listing of those files beside what the `recipes:workspace` selector
+lists, so emptying, renaming or deleting a sample directory moves the key, and
+an edit to a file no index names does not. `putnami context generate` renders the indexes
 into the `build` skill's `references/recipes.md`.
 
 ### The verdict policy gate

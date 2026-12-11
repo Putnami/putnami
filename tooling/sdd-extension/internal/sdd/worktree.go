@@ -14,14 +14,14 @@ import (
 	"go.putnami.dev/sdk/extension/gitcandidate"
 )
 
-// worktree reads the workspace for the validate-workspace steps whose cache
-// key is the input `git:**`: decisions, recipes and codeowners. Inside a Git
-// work tree it reads the repository's candidate cut and nothing else, which is
-// exactly what that key holds, so a cached verdict is never about a file the
-// key does not read: an ignored file, an empty directory, and a symbolic link
-// to anything outside the cut are absent, as they are from a clone. Outside a
-// Git work tree it reads the disk, and no `git:` key exists to serve a
-// verdict from.
+// worktree reads the workspace for the validate-workspace steps that read the
+// candidate cut: decisions, recipes and codeowners, whose keys hold that cut,
+// as the input `git:**` or as the listing beside what a selector lists. Inside
+// a Git work tree it reads the repository's candidate cut and nothing else, so
+// a cached verdict is never about a file the key does not read: an ignored
+// file, an empty directory, and a symbolic link to anything outside the cut
+// are absent, as they are from a clone. Outside a Git work tree it reads the
+// disk, and no `git:` key exists to serve a verdict from.
 type worktree struct {
 	root string
 	// tree is the candidate cut of root, or nil outside a Git work tree.

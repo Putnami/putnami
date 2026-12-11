@@ -11,8 +11,8 @@ import (
 
 // handleInputResolve answers the core's reserved input-resolve invocation for
 // the input selectors the manifest lists in runtime.inputSelectors,
-// decisions:project and decisions:workspace, and reports handled=false for
-// every other argv.
+// decisions:project, decisions:workspace and recipes:workspace, and reports
+// handled=false for every other argv.
 //
 // The core spawns it with the workspace root as its working directory; each
 // asked project is relative to that root.
@@ -24,6 +24,10 @@ func handleInputResolve(args []string, stdin io.Reader, stdout io.Writer) (bool,
 		}
 		result := wsproto.InputResolveResult{Extension: extensionName}
 		for _, query := range request.Inputs {
+			if query.Selector == sdd.RecipesWorkspaceSelector {
+				result.Inputs = append(result.Inputs, sdd.ResolveRecipeInputs(root, query))
+				continue
+			}
 			result.Inputs = append(result.Inputs, sdd.ResolveDecisionInputs(root, query))
 		}
 		return result, nil

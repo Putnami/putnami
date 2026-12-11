@@ -23,8 +23,14 @@ func TestRunEntrypointAnswersInputResolve(t *testing.T) {
 			`"check":{"kind":"json-value","files":["putnami.ci.json"],"pointer":"/a","rule":"equals","value":1}}]}`,
 		"putnami.ci.json": `{"a":1}`,
 		"README.md":       "# w\n",
+		"go/samples/recipes.json": `{"protocolVersion":1,"recipes":[{"intention":"i","sample":"go/samples/a","files":["main.go"],` +
+			`"primitives":["p"],"antiPatterns":["x"],"since":"1"}]}`,
+		"go/samples/a/main.go": "package main\n",
 	}
 	for rel, content := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(root, rel), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -36,6 +42,7 @@ func TestRunEntrypointAnswersInputResolve(t *testing.T) {
 		Inputs: []wsproto.InputResolveQuery{
 			{Project: ".", Selector: "decisions:workspace"},
 			{Project: ".", Selector: "decisions:project"},
+			{Project: ".", Selector: "recipes:workspace"},
 		},
 	}
 	var encoded bytes.Buffer
@@ -72,5 +79,8 @@ func TestRunEntrypointAnswersInputResolve(t *testing.T) {
 	}
 	if len(result.Inputs[1].Files) != 0 {
 		t.Fatalf("decisions:project at the root = %v, want nothing: the root registry is the workspace step's", result.Inputs[1].Files)
+	}
+	if want := []string{"go/samples/a/main.go", "go/samples/recipes.json"}; !reflect.DeepEqual(result.Inputs[2].Files, want) {
+		t.Fatalf("recipes:workspace files = %v, want %v", result.Inputs[2].Files, want)
 	}
 }

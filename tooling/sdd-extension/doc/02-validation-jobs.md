@@ -8,7 +8,7 @@ contract.
 | Command | Activation | Steps | Cached |
 |---|---|---|---|
 | `validate` | project-scoped, on `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
-| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions on what the `decisions:workspace` selector lists; recipes, CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
+| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. The breaking marker and the feature-coverage ratchet are never cached |
 
 Two commands rather than one, because one command carries one activation and
 these two have different subjects. A project's specs are a per-project
@@ -972,9 +972,9 @@ the version Git resolved, and the HEAD commit it reports.
 }
 ```
 
-`recipes-validate`, `codeowners-sync`,
+`codeowners-sync`,
 `docs-links-validate` and `feature-coverage-validate` read files no narrow
-pattern names: the sample directories an index names, every `putnami.json` above a project, any
+pattern names: every `putnami.json` above a project, any
 file a link names, and the feature manifest and specs of every project. Each
 reads the repository's **candidate cut** and nothing else: the tracked files
 and the untracked files no ignore rule excludes, as
@@ -1056,6 +1056,43 @@ order, never inside `node_modules`, `vendor`, or any dot directory (`.git`,
 `.gen`, `.putnami`), and never through a symlink — a generated or linked copy
 of a matched file would make the same registry answer differently before and
 after a build.
+
+### `recipes-validate` — cached on what its indexes name
+
+```json
+"inputs": {
+  "recipes": { "from": "project", "files": ["recipes:workspace"] },
+  "membership": { "from": "workspace", "files": ["git:putnami.workspace.json"] },
+  "candidateFiles": { "from": "runtime" }
+}
+```
+
+A recipe index names its samples, the files it shows inline and the `AI.md`
+files it rests on, and a repository authors those names, so the extension lists
+what the verdict reads through the `recipes:workspace` input selector:
+
+- the bytes it reads: every `<lang>/samples/recipes.json`, each inline file a
+  recipe shows, which it counts the lines of, and, when a recipe names an
+  `AI.md` under `node_modules/`, the `package.json` of every directory on the
+  disk that also holds an `AI.md`, whose `name` says which package a project
+  publishes. The walk never enters `node_modules`, `vendor` or a dot
+  directory, so a project there publishes nothing to a recipe;
+- what decides the existence of a sample directory, an inline file or a
+  referenced `AI.md`: the `candidateFiles` port, the listing of the candidate
+  cut with each path's mode, which the job reads from its context;
+- which directories are projects: the `git:` membership port, which makes the
+  CLI key the workspace membership, as for `project-decisions-validate`.
+
+An edit to a file no index names, a sample's other files and a referenced
+`AI.md` included, replays the verdict. Editing an index or an inline file,
+renaming the package a project publishes, emptying or deleting a sample
+directory, and adding or deleting any candidate move the key. The answer's
+basis names the indexes and the existence of each path it lists, written as a
+literal pattern, so a route directory such as `[id]` is not read as a glob; a
+pattern that needs such escaping gets `**/` before its last segment, which keeps
+the digest's walk under the named directories.
+Outside a Git work tree the step reads the disk, and its `git:` port has no
+key, so it runs every time.
 
 ### `breaking-marker-validate` — never cached
 

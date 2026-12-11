@@ -105,7 +105,7 @@
     "tooling/observe/specs/upload.json": 509,
     "tooling/repository-checks/specs/release-rehearsal.json": 624,
     "tooling/scaffold/specs/project-scaffolding.json": 851,
-    "tooling/sdd-extension/specs/specification-driven-development.json": 2459,
+    "tooling/sdd-extension/specs/specification-driven-development.json": 2458,
     "typescript/extension/specs/typescript-project-toolchain.json": 3670,
     "typescript/framework/application/specs/http-services.json": 573,
     "typescript/framework/web/specs/web-application-delivery.json": 2400,

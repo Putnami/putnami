@@ -43,7 +43,7 @@
       ],
       "toolchains": ["runtimeCompiler"]
     },
-    "inputSelectors": ["decisions:project", "decisions:workspace"]
+    "inputSelectors": ["decisions:project", "decisions:workspace", "recipes:workspace"]
   },
   "commands": {
     "sdd-architecture-init": {
@@ -1025,7 +1025,7 @@
       }
     },
     "recipes-validate": {
-      "description": "Check every committed <lang>/samples/recipes.json against this worktree. Each recipe maps one intention to the sample that demonstrates it, the framework primitives it uses and the hand-rolled shapes it replaces; a recipe whose sample is not a directory fails naming it, a second recipe for one intention fails, and an absent index is adoption. The task reads the workspace's Git candidate cut, where a sample directory exists when it holds a candidate file, and its key is the input `git:**`, which holds that cut: deleting, renaming or emptying a sample directory moves the key, and an ignored file does not.",
+      "description": "Check every committed <lang>/samples/recipes.json against this worktree. Each recipe maps one intention to the sample that demonstrates it, the framework primitives it uses and the hand-rolled shapes it replaces; a recipe whose sample is not a directory fails naming it, a second recipe for one intention fails, and an absent index is adoption. The task reads the workspace's Git candidate cut, where a sample directory exists when it holds a candidate file. Its key holds what the recipes:workspace input selector lists, the indexes, the inline files their recipes show and, when a recipe names an AI.md under node_modules/, the package.json of every directory outside node_modules, vendor and dot directories that holds an AI.md, with the listing of the cut and the workspace membership beside them: deleting, renaming or emptying a sample directory moves the key, and an edit to a file the check does not read replays the verdict from the cache.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1034,14 +1034,20 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
-        "candidateFiles": {
-          "from": "runtime"
-        },
-        "repository": {
+        "recipes": {
           "from": "project",
           "files": [
-            "git:**"
+            "recipes:workspace"
           ]
+        },
+        "membership": {
+          "from": "workspace",
+          "files": [
+            "git:putnami.workspace.json"
+          ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
         }
       },
       "outputs": {

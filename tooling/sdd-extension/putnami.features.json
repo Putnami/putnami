@@ -159,7 +159,8 @@
               "a-dangling-sample-fails-naming-it",
               "a-duplicate-intention-fails",
               "an-absent-index-is-adoption",
-              "an-inline-file-outside-its-sample-fails"
+              "an-inline-file-outside-its-sample-fails",
+              "an-edit-outside-its-reads-replays-the-verdict"
             ]
           }
         },

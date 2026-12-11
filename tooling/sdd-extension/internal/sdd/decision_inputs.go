@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -131,13 +132,62 @@ func (r *decisionReads) addFile(rel string) {
 // addRegular lists rel when the disk holds a regular file there, and states
 // that its existence was read.
 func (r *decisionReads) addRegular(rel string) bool {
-	r.addSet(false, []string{rel})
+	set := []string{literalBasisPattern(rel)}
+	if strings.HasPrefix(set[0], "**/") {
+		// A root path with a metacharacter: keep the walk out of the
+		// directories no answer reads, unless an exclusion would deselect
+		// rel itself, as "!**/.*/**" does a root dot file.
+		if pruned := append(slices.Clone(set), decisionBasisExclusions...); wsproto.SelectsPath(rel, pruned) {
+			set = pruned
+		}
+	}
+	r.addSet(false, set)
 	info, err := os.Lstat(r.diskPath(rel))
 	if err != nil || !info.Mode().IsRegular() {
 		return false
 	}
 	r.addFile(rel)
 	return true
+}
+
+// literalBasisPattern is a basis pattern that selects the path rel: each glob
+// metacharacter is written as a one-character class, so a path such as
+// app/tasks/[id]/page.tsx is not read as a pattern, and a leading "!" or
+// "git:" is guarded, since a basis reads the first as an exclusion and refuses
+// the second. A path the exchange carries holds no backslash.
+//
+// A pattern that holds a class and no "**" is matched against the whole path,
+// where a class may match "/", so the basis digest cannot prune its walk and
+// would read every directory of the workspace. Such a pattern gets "**/"
+// before its last segment instead: it is matched segment by segment, so the
+// walk stays under the literal directories, and it selects rel and the paths
+// of the same name below its directory, a superset that costs a re-asked
+// answer, never a missed read.
+func literalBasisPattern(rel string) string {
+	var b strings.Builder
+	escaped := false
+	for i := 0; i < len(rel); i++ {
+		switch c := rel[i]; c {
+		case '*', '?', '[':
+			b.Write([]byte{'[', c, ']'})
+			escaped = true
+		default:
+			b.WriteByte(c)
+		}
+	}
+	pattern := b.String()
+	if rest, ok := strings.CutPrefix(pattern, "!"); ok {
+		pattern, escaped = "[!]"+rest, true
+	} else if rest, ok := strings.CutPrefix(pattern, "g"); ok && strings.HasPrefix(rest, "it:") {
+		pattern, escaped = "[g]"+rest, true
+	}
+	if !escaped {
+		return pattern
+	}
+	if slash := strings.LastIndex(pattern, "/"); slash >= 0 {
+		return pattern[:slash] + "/**" + pattern[slash:]
+	}
+	return "**/" + pattern
 }
 
 func (r *decisionReads) answer() ([]string, wsproto.InputBasis) {

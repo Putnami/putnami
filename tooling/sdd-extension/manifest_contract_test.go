@@ -367,18 +367,16 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		Task("recipes-validate", proto.TaskDefinition{
 			Description: "Check every committed <lang>/samples/recipes.json against this worktree. Each recipe maps one intention to the sample that demonstrates it, " +
 				"the framework primitives it uses and the hand-rolled shapes it replaces; a recipe whose sample is not a directory fails naming it, a second recipe for one intention fails, " +
-				"and an absent index is adoption. The task reads the workspace's Git candidate cut, where a sample directory exists when it holds a candidate file, " +
-				"and its key is the input `git:**`, which holds that cut: deleting, renaming or emptying a sample directory moves the key, and an ignored file does not.",
+				"and an absent index is adoption. The task reads the workspace's Git candidate cut, where a sample directory exists when it holds a candidate file. " +
+				"Its key holds what the recipes:workspace input selector lists, the indexes, the inline files their recipes show and, when a recipe names an AI.md under node_modules/, " +
+				"the package.json of every directory outside node_modules, vendor and dot directories that holds an AI.md, with the listing of the cut and the workspace membership beside them: " +
+				"deleting, renaming or emptying a sample directory moves the key, and an edit to a file the check does not read replays the verdict from the cache.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"recipes-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
-			Inputs: map[string]proto.TaskInputPort{
-				// The cut the port keys, which the job reads from its context.
-				"candidateFiles": {From: "runtime"},
-				"repository":     {From: "project", Files: []string{"git:**"}},
-			},
+			Inputs:    recipeInputs(),
 			// Serialized after the tasks that rewrite the tree, like
 			// decisions-validate: a formatter reflowing an index while this task
 			// parses it would be a verdict about bytes that no longer exist.
@@ -644,7 +642,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		},
 		// The decision tasks' read set is named by the registries' globs, which
 		// no manifest pattern can name: these selectors list it.
-		InputSelectors: []string{"decisions:project", "decisions:workspace"},
+		InputSelectors: []string{"decisions:project", "decisions:workspace", "recipes:workspace"},
 	})
 
 	built, err := builder.Build()
@@ -671,6 +669,18 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		t.Fatalf("the manifest is not conformant once the contract is stamped: %v", err)
 	}
 	return built
+}
+
+// recipeInputs are the ports of recipes-validate: what the recipes:workspace
+// selector lists, the listing of the cut the job reads from its context, and
+// a `git:` workspace port that makes the CLI key the membership, whose
+// projects say which package each published AI.md belongs to.
+func recipeInputs() map[string]proto.TaskInputPort {
+	return map[string]proto.TaskInputPort{
+		"recipes":        {From: "project", Files: []string{"recipes:workspace"}},
+		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
+		"candidateFiles": {From: "runtime"},
+	}
 }
 
 // decisionInputs are the ports of a decision task. The selector lists every
@@ -951,11 +961,12 @@ func TestValidationCommandsCarryTheActivationsD1Settles(t *testing.T) {
 // REPORTS ON. specs-validate reports on one project and resolves against every
 // authored manifest and spec in the workspace, so it declares both.
 // architecture-validate reads the workspace's ARC declarations, capability
-// evidence, and adoption policy, which is exactly what it declares. The five
-// workspace steps whose read set no narrow pattern names (recipes, codeowners,
-// docs links, feature coverage and features) read the repository's Git
-// candidate cut and declare `git:**`, which holds it. The two decision steps
-// read what their registries' globs name, which their input selectors list. features-validate
+// evidence, and adoption policy, which is exactly what it declares. The four
+// workspace steps whose read set no narrow pattern names (codeowners, docs
+// links, feature coverage and features) read the repository's Git candidate
+// cut and declare `git:**`, which holds it. The two decision steps read what
+// their registries' globs name, and the recipe step what its indexes name,
+// which their input selectors list. features-validate
 // reads evidence source bindings through that cut: a binding records each
 // bound file's executable bit, which a `git:` key holds, and a submodule
 // commit, over which a `git:` key refuses to exist.
@@ -1029,11 +1040,23 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"decisions:project", "decisions:workspace"}; m.Runtime == nil || !reflect.DeepEqual(m.Runtime.InputSelectors, want) {
+	if want := []string{"decisions:project", "decisions:workspace", "recipes:workspace"}; m.Runtime == nil || !reflect.DeepEqual(m.Runtime.InputSelectors, want) {
 		t.Errorf("runtime input selectors = %+v, want %v", m.Runtime, want)
 	}
 
-	for _, name := range []string{"recipes-validate", "codeowners-sync", "docs-links-validate", "feature-coverage-validate"} {
+	// The recipe step reads the indexes, the files they show inline and the
+	// package.json files that may publish a referenced AI.md, which its
+	// selector lists; the listing of the cut keys which paths are candidates,
+	// and the membership port which directories are projects.
+	recipes := m.Tasks["recipes-validate"]
+	if !recipes.Cache.IsEnabled() || !recipes.Cache.NoOutput {
+		t.Errorf("task \"recipes-validate\" cache = %+v, want enabled with noOutput: its key holds what its selector lists", recipes.Cache)
+	}
+	if want := recipeInputs(); !reflect.DeepEqual(recipes.Inputs, want) {
+		t.Errorf("task \"recipes-validate\" inputs = %+v, want %+v", recipes.Inputs, want)
+	}
+
+	for _, name := range []string{"codeowners-sync", "docs-links-validate", "feature-coverage-validate"} {
 		task := m.Tasks[name]
 		if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
 			t.Errorf("task %q cache = %+v, want enabled with noOutput: its key holds the candidate cut it reads", name, task.Cache)
