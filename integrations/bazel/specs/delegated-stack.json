@@ -3,77 +3,61 @@
   "protocolVersion": 1,
   "feature": "monorepo/bazel-delegated-stack",
   "outcomes": [
-    "Each Bazel package that holds a rule is a Putnami project, delegated to Bazel, with an edge to each package the query export says it depends on",
-    "putnami test and build run bazel test and bazel build on each affected package, and Bazel's cache decides what reruns",
-    "The test task reads the JUnit reports of the run's test targets into the test summary, and their LCOV reports into the coverage summary when a project opts into coverage"
+    "Each Bazel package is a Putnami project with Bazel's edges, and Putnami's test and build delegate to Bazel, whose cache decides what reruns.",
+    "The test task reads Bazel's JUnit and coverage reports into its summary."
   ],
   "nonGoals": [
-    "Importing Bazel targets as Putnami tasks, or caching a Bazel result in Putnami's cache",
-    "Installing or switching a Bazel version: the toolchain check compares and never installs",
-    "Reading Bazel's own action graph below the package: the edges are the export's, between packages",
-    "A lint task: Bazel declares no lint convention",
+    "Caching a Bazel result in Putnami's cache",
+    "Installing a Bazel version",
     "A Bazel workspace whose root is not the Putnami workspace root"
   ],
   "requirements": [
     {
       "id": "packages-become-projects",
       "text": [
-        "The probe answers each package of bazel-graph.json, or without it each directory the sync marked for @putnami/bazel: its directory as source name, the export's and its putnami.json edges, attributed build-graph, extension @putnami/bazel, tag bazel, metadata: package, root as stack root, .bazelversion version.",
-        "Any other candidate with a BUILD or BUILD.bazel file, the root included, is bare: named by its directory, no extension.",
-        "A directory .bazelignore or REPO.bazel ignore_directories names is no project."
+        "Each Bazel package is a delegated project."
       ]
     },
     {
       "id": "sync-writes-the-package-graph",
       "text": [
-        "The workspace sync task reads bazel-graph.json at the root, or runs bazel query //..., and writes in each package's putnami.json the extension, the project IDs of the packages it depends on, the root's module, lock, rc and version files as filePatterns, and test in disable.jobs without a test rule that //<package>:all selects, one not tagged manual.",
-        "It retracts a former package, rewrites a file only when a member it owns changes, and warns and writes nothing without the export and bazel."
+        "The sync writes each package's edges and tasks into its putnami.json."
       ]
     },
     {
       "id": "validate-fails-on-a-stale-graph",
       "text": [
-        "putnami validate compares each package's putnami.json with the export, or bazel query //..., writes nothing, and fails with bazel.sync_stale when a sync would change one, so a BUILD change that alters the edges cannot pass the gate.",
-        "Without the export and bazel it warns and passes."
+        "Validate fails when a sync would change a package."
       ]
     },
     {
       "id": "tasks-delegate-to-bazel",
       "text": [
-        "Each task compares bazel --version with .bazelversion, then runs at the workspace root bazel test or bazel build on //<package>:all, the rules of one package; test writes a build-event file into its output.",
-        "Both pass --instrumentation_filter=^//, so Bazel keeps its analysis cache.",
-        "Each task depends only on its package's graph step, which runs no bazel.",
-        "Putnami's cache is off for every task, and the result records delegatedTo bazel.",
-        "A failing step fails with stacks.step_failed."
+        "Each task runs Bazel on its package with Putnami's cache off."
       ]
     },
     {
       "id": "a-delegated-verb-runs-one-bazel-command",
       "text": [
-        "Packages that run one delegated task together run one bazel test or bazel build over //<a>:all //<b>:all, which writes one build-event file.",
-        "When it fails, a failed test or target fails its package with Bazel's status; a package passes only when its targets completed and, for bazel test, each of its tests passed; any other fails as not run.",
-        "Each package collects the reports of its own test runs."
+        "Packages running one task together share one Bazel command."
       ]
     },
     {
       "id": "reports-become-the-summary",
       "text": [
-        "After its steps, whatever their outcome, the test task copies the test.xml and LCOV coverage.dat of each test run the build-event file lists, the coverage of the package's sources alone, and reads them into the test and coverage summary, merging a source across runs; a non-LCOV coverage.dat is skipped with a warning.",
-        "It never removes a Bazel output.",
-        "A failed case fails the task with stacks.test_failed, a run with no JUnit report with stacks.report_missing, and a missing coverage report fails nothing."
+        "The test task reads Bazel's test and coverage reports into its summary."
       ]
     },
     {
       "id": "manifest-follows-the-profile",
       "text": [
-        "The manifest passes the stack core's conformance kit: its markers are the profile's, it lists the bazel:test and bazel:build selectors, each command runs the graph step, which depends on the graph step upstream, then its task, which depends on its own graph step alone, and every task, the graph task included, sets cache.enabled to false.",
-        "Bazel declares no lint convention, so the manifest declares no lint command."
+        "The manifest passes the stack core's conformance kit."
       ]
     },
     {
       "id": "tools-take-the-cpu-budget",
       "text": [
-        "A Bazel command takes the job's CPU budget as --local_cpu_resources, unless .bazelrc sets --local_cpu_resources or --local_resources; --jobs, which also bounds remote execution, keeps the build's own value."
+        "A Bazel command takes the job's CPU budget unless configured."
       ]
     }
   ],

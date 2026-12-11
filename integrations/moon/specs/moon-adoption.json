@@ -3,145 +3,115 @@
   "protocolVersion": 1,
   "feature": "monorepo/moon-adoption",
   "outcomes": [
-    "Each project of a moon repository is a Putnami project with an edge to each project moon says it depends on",
-    "In delegate mode, putnami lint, test and build run moon run on each affected project, and moon's cache decides what reruns",
-    "In import mode, a project whose language has a Putnami extension runs it for each task that extension runs with the same tool, every other task keeps running through moon, and every other project stays delegated to moon"
+    "Each moon project is a Putnami project with moon's edges.",
+    "In delegate mode, Putnami's tasks run through moon; in import mode, a task a language extension runs the same way moves to it."
   ],
   "nonGoals": [
-    "Installing or switching a moon version",
-    "Running a moon task other than the one named or tagged build, test or lint: the others are listed and keep running through moon",
-    "Reading moon's task graph below the project: the edges are the project graph's"
+    "Installing a moon version"
   ],
   "requirements": [
     {
       "id": "projects-and-tasks-are-read",
       "text": [
-        "The extension reads the moon project graph from moon-graph.json, the moon project-graph --json export, at the root when present, else from .moon/workspace.yml and each moon.yml.",
-        "A project's tasks, each with its command line, are its moon.yml tasks over those it inherits from .moon/tasks.yml and the matching .moon/tasks/*.yml, after workspace.inheritedTasks.",
-        "An export's tasks win; a moon 2.x export's taskTargets name them, over the task files its inherited lists, and an inferred task has no command."
+        "The extension reads moon's projects and tasks from its export or configuration."
       ]
     },
     {
       "id": "inferred-tasks-are-read",
       "text": [
-        "When the workspace infers tasks from package.json scripts (inferTasksFromScripts under javascript or node in .moon/toolchains.yml or .moon/toolchain.yml) and the root holds no moon-graph.json, the sync reads what moon project-graph --json prints, run with node_modules/.bin/moon, else or when it fails the moon on PATH.",
-        "A moon that fails fails the sync and validate, naming each moon run.",
-        "Without moon, the sync and validate warn with moon.tasks_inferred, naming the setting and the export command."
+        "Inferred tasks are read through moon, with a warning without it."
       ]
     },
     {
       "id": "sync-writes-each-project",
       "text": [
-        "The sync task writes in each moon project's putnami.json the tag moon, the extension the mode maps it to, the project IDs of the projects moon says it depends on, build, test or lint in disable.jobs when the project has no moon task named or tagged that way, and for a project moon runs the root files its tasks read (.moon configuration, .prototools, lockfile) as filePatterns.",
-        "It keeps the members it does not own, retracts a former project, and lists each moon task it maps to no Putnami command."
+        "The sync writes each moon project's edges and tasks into its putnami.json."
       ]
     },
     {
       "id": "the-root-project-is-named",
       "text": [
-        "The sync writes no putnami.json for a moon project at the workspace root, and warns with its id and the tasks that keep running through moon."
+        "The sync warns about a root moon project instead of writing it."
       ]
     },
     {
       "id": "import-maps-to-language-extensions",
       "text": [
-        "With mode import in the workspace options of @putnami/moon, or no mode, a project whose moon language is typescript, go, python, php, ruby or rust runs that language's Putnami extension, which the sync declares; the probe answers it bare unless it keeps a task on moon.",
-        "Any other project runs the delegated @putnami/moon tasks.",
-        "With mode delegate every project runs @putnami/moon; another value fails the sync and the probe with stacks.adoption_mode_invalid.",
-        "A directory moon does not list is no project."
+        "Import mode maps a project to its language extension; delegate mode keeps moon."
       ]
     },
     {
       "id": "import-attributes-the-edges-it-writes",
-      "text": "In import mode, a bare project keeps moon's edges, which the sync writes into its putnami.json, attributed build-graph: the probe vouches for them without claiming the project, so workspace.declared_edge does not report them and putnami deps prune leaves them in place."
+      "text": "Import mode keeps moon's edges as attributed build-graph edges."
     },
     {
       "id": "import-keeps-the-tool-that-checks-the-code",
       "text": [
-        "In import mode, a moon task moves to its language extension only when that extension runs its program, with no argument it would drop: for TypeScript the shared rule, with the test runner and the ESLint linter recorded;",
-        "go build or go test;",
-        "cargo build or nextest;",
-        "pytest;",
-        "rspec or rubocop;",
-        "phpunit or phpstan.",
-        "A task with tags, a profile or a subset, a Go, Rust or Python lint and a cargo test keep running through moon run, the project naming @putnami/moon too, and the sync lists them."
+        "A task moves only when its extension runs the same tool."
       ]
     },
     {
       "id": "import-adopts-typescript-conventions",
       "text": [
-        "In import mode, a TypeScript project gets Putnami's TypeScript conventions: exports {\".\": \"./src/index.ts\"} when its build moves to the Bun build, its package.json is private and names a build output, and a tsconfig.json extending the root's when it holds no tsconfig*.json;",
-        "the sync lists each write and a dry sync shows its diff."
+        "An imported TypeScript project gets Putnami's TypeScript conventions."
       ]
     },
     {
       "id": "tasks-delegate-to-moon",
       "text": [
-        "Each lint, test and build task of @putnami/moon runs moon run <project>:<task> at the workspace root, where <task> is the moon task named that way, else the first, by name, tagged that way.",
-        "Each task depends only on its project's graph step, which runs nothing.",
-        "Putnami's cache is off for every task, the result records delegatedTo moon, and a failing step fails with stacks.step_failed."
+        "Each delegated task runs moon run with Putnami's cache off."
       ]
     },
     {
       "id": "a-delegated-verb-runs-one-moon-command",
       "text": [
-        "Projects that run the same delegated task together run one moon run <a>:<task> <b>:<task> at the workspace root.",
-        "Each result is read from the .moon/cache/runReport.json that command writes: passed or cached passes, failed fails with moon's error and the end of the output moon kept.",
-        "When the command fails, a target the report does not name fails as not run, and a report that names none fails every project with stacks.step_failed."
+        "Projects running one task together share one moon command."
       ]
     },
     {
       "id": "reports-from-options",
       "text": [
-        "The test task reads the JUnit and coverage reports the project's own options name under options[\"@putnami/moon\"].tasks.test.reports into the test and coverage summary, as the stack core reads any report.",
-        "A project whose options name none has its exit code alone for result, and the sync lists it."
+        "The test task reads the reports the project's options name."
       ]
     },
     {
       "id": "validate-fails-on-a-stale-graph",
       "text": [
-        "putnami validate compares each moon project's putnami.json with what the sync would write, writes nothing, and fails with moon.sync_stale when a sync would change one.",
-        "Without moon-graph.json and without .moon/workspace.yml it warns and passes."
+        "Validate fails when a sync would change a project."
       ]
     },
     {
       "id": "manifest-follows-the-profile",
-      "text": "The manifest passes the stack core's conformance kit: its markers are the profile's, it lists the moon:lint, moon:test and moon:build selectors, each command runs the graph step, which depends on the graph step upstream, then its task, which depends on its own graph step alone, and every task sets cache.enabled to false."
+      "text": "The manifest passes the stack core's conformance kit."
     },
     {
       "id": "a-moved-task-does-what-its-script-did",
       "text": [
-        "In import mode, a TypeScript task that moves to @putnami/typescript does what it did: a test script moves with options[\"@putnami/typescript:test\"].types false, since the task type-checked nothing.",
-        "A bun build task moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or rewritten entries; otherwise it stays on moon and the sync says why.",
-        "When a lint moves, the sync says that putnami lint --impacted lints the projects a change touches, not their dependents."
+        "A task that moves to @putnami/typescript does what it did, or stays with the reason."
       ]
     },
     {
       "id": "a-moved-lint-only-checks",
       "text": [
-        "In import mode, a lint task with no write flag moves with options[\"@putnami/typescript:lint\"].fix false: the lint checks and rewrites no file.",
-        "When a Biome lint moves and the repository root holds no biome.json or biome.jsonc, the sync writes a root biome.json that sets nothing, so the lint keeps Biome's defaults, and lists it."
+        "A moved lint without a write flag only checks."
       ]
     },
     {
       "id": "an-import-declares-only-what-moves",
       "text": [
-        "In import mode, a project names the extension of its language only when one of its tasks moves to it; a project none of whose tasks moves runs on moon alone.",
-        "The sync declares a language extension in putnami.workspace.json only when a project names it: an import that moves no task leaves the workspace config, every manifest and the lockfile as they were."
+        "An import declares an extension only for a project whose task moves to it."
       ]
     },
     {
       "id": "a-moved-task-keeps-its-deps",
       "text": [
-        "In import mode, a build, test or lint task that moves to its language extension keeps the deps moon resolves for it, in the project's putnami.json under commands.<task>.dependsOn: a build, test or lint task of a project it depends on as ^build, ^test or ^lint, and one of the project itself as build, test or lint.",
-        "A dependency on another task, or on a project outside its dependencies, is listed and not written.",
-        "The sync owns those entries: it removes one moon no longer gives and keeps every other command's."
+        "A moved task keeps the task dependencies moon gives it."
       ]
     },
     {
       "id": "tools-take-the-cpu-budget",
       "text": [
-        "A moon command takes the job's CPU budget as MOON_CONCURRENCY, unless the environment sets it."
+        "A moon command takes the job's CPU budget unless configured."
       ]
     }
   ]

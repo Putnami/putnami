@@ -3,167 +3,94 @@
   "protocolVersion": 1,
   "feature": "cloud/typescript-runtime-destination",
   "outcomes": [
-    "A TypeScript workload that sets CONFIG_SERVER_URL boots on config and secrets resolved by Putnami Cloud, and a required source stops startup instead of running on partial config",
-    "A TypeScript workload publishes events through the managed Event Server with a short-lived token bound to the server audience, and no error message carries a token or provider text",
-    "A TypeScript workload on Google Cloud authenticates every telemetry push to its workspace collector with a short-lived Google ID token for that collector, with no secret to configure",
-    "A running TypeScript workload sees a changed Cloud config or secret value without a restart once the operator sets a refresh period, at one request per source and period",
-    "A TypeScript workload on Putnami Cloud that carries a boot reference holds the short-lived workload token Config issues, refreshes it before it expires, and presents it to Config and the platform collector, falling back to its Google ID token while Config issues none"
+    "A TypeScript workload boots on Cloud config and secrets, and a required source stops startup on failure.",
+    "It publishes events and pushes telemetry with short-lived tokens, and sees refreshed values without a restart.",
+    "It holds and refreshes the Config workload token and presents it only to platform endpoints."
   ],
-  "nonGoals": [
-    "Serving config, secrets or events: the Cloud server owns the endpoints this package calls",
-    "Parity with the Go runtime destination, which cloud/runtime/go owns"
-  ],
+  "nonGoals": ["Serving config, secrets or events"],
   "requirements": [
     {
       "id": "config-source-resolves-remote-config",
-      "text": [
-        "The remote config source resolves config from the server at CONFIG_SERVER_URL.",
-        "A base URL receives a POST with a bearer token.",
-        "An exact resolve URL receives a GET that keeps its query string.",
-        "A 404 on that URL retries once against the CONFIG_SERVER_AUDIENCE origin.",
-        "CONFIG_VERSION pins the resolve to a frozen version.",
-        "The environment name goes out as configured."
-      ]
+      "text": ["The config source resolves config from the server at CONFIG_SERVER_URL."]
     },
     {
       "id": "event-server-destination-publishes-safely",
       "text": [
-        "eventServerDestination validates the whole managed binding before it asks for a credential, pins its route at construction, and refuses a stale topology generation before any token or network call.",
-        "A publish sends the canonical JSON request with a bearer for the exact audience.",
-        "A retry resends the same bytes with one credential.",
-        "A cancelled or unavailable credential fails closed, and nothing is sent.",
-        "Failures never carry token or provider text."
+        "The Event Server destination publishes with a scoped credential, fails closed, and its failures never carry token or provider text."
       ]
     },
     {
       "id": "event-server-tokens-are-cached-and-checked",
-      "text": [
-        "Event Server tokens are JWTs whose audience matches.",
-        "The cache keeps one token per audience until shortly before expiry and shares one refresh across callers.",
-        "A stuck provider times out with a redacted failure, and no second refresh starts while it is stuck.",
-        "A malformed, expired or wrong-audience token is rejected.",
-        "The Google source asks the metadata server for the exact audience and rejects an oversized response."
-      ]
+      "text": ["Event Server tokens are checked and cached per audience."]
     },
     {
       "id": "register-activates-the-sources",
-      "text": [
-        "register adds the config and secrets source discoverers and forwards the cache-reset hooks.",
-        "A base CONFIG_SERVER_URL enables both sources, at priority 50 and 55.",
-        "An exact resolve URL enables only the config source.",
-        "An unset, blank, undefined or null URL enables none."
-      ]
+      "text": ["Register enables the remote sources from CONFIG_SERVER_URL."]
     },
     {
       "id": "register-authenticates-telemetry",
-      "text": [
-        "register also registers the telemetry token source with @putnami/runtime.",
-        "On Google Cloud, where K_SERVICE or GOOGLE_CLOUD_PROJECT is set, the source returns a Google ID token whose audience is the collector endpoint, cached until shortly before it expires.",
-        "Off Google Cloud it supplies no token, so a push carries no Authorization header."
-      ]
+      "text": ["On Google Cloud, telemetry pushes carry a Google ID token for the collector."]
     },
     {
       "id": "remote-sources-refresh-on-a-period",
-      "text": [
-        "Without a positive CONFIG_SERVER_REFRESH, the config and secrets sources keep their first load for the process.",
-        "Once the period ends, a load returns the held tree at once and starts one asynchronous fetch shared by every source instance.",
-        "That fetch makes one attempt: on any failure, a revoked config included, the source keeps the held tree and warns.",
-        "A pinned config is never refreshed."
-      ]
+      "text": ["With a refresh period, sources serve held values and refetch once per period."]
     },
     {
       "id": "required-sources-retry-within-a-budget",
-      "text": [
-        "A required source retries a network failure until the server is ready, inside the retry budget.",
-        "A terminal HTTP status such as 401 or 404 fails at once with no retry.",
-        "A retry budget of 0 allows one attempt.",
-        "CONFIG_SERVER_TIMEOUT sets the per-request timeout."
-      ]
+      "text": ["A required source retries network failures within its budget."]
     },
     {
       "id": "required-sources-stop-startup",
-      "text": [
-        "A source is required when K_SERVICE is set or NODE_ENV is production.",
-        "When a required source fails, the load throws instead of falling back to local sources.",
-        "A failed load during startup logs one structured JSON error line and exits with code 1."
-      ]
+      "text": ["A failed required source stops startup instead of falling back."]
     },
     {
       "id": "secrets-source-resolves-remote-secrets",
-      "text": [
-        "The remote secrets source sends a POST to /api/secrets/resolve with a bearer token and the schema hash, at priority 55.",
-        "An unresolved response yields no secrets.",
-        "A source reuses its first resolve on later loads."
-      ]
+      "text": ["The secrets source resolves secrets from the server."]
     },
     {
       "id": "snapshot-fallback-boots-a-required-source",
       "text": [
-        "When a required config source exhausts its retries and a snapshot is configured, it boots on the snapshot and logs a warning.",
-        "It never falls back after a 403 or resolved:false, and it prefers a config the server resolves.",
-        "With no usable snapshot it throws.",
-        "The snapshot loads once.",
-        "The loader downloads the object from Cloud Storage and decrypts it with Cloud KMS."
+        "A required config source boots on its encrypted snapshot when the server is unreachable, never after a 403 or an unresolved config."
       ]
     },
     {
       "id": "synchronous-fetch-serves-boot",
-      "text": "The synchronous fetch the sources use at startup reuses one worker across small requests. A fetch that cannot complete throws."
+      "text": "A synchronous fetch serves the startup loads."
     },
     {
       "id": "token-sources-supply-the-bearer",
-      "text": [
-        "An operator token from the environment wins over Google workload identity.",
-        "Without one, K_SERVICE or GOOGLE_CLOUD_PROJECT selects a Google metadata ID token, cached within its lifetime, and CONFIG_SERVER_AUDIENCE sets its audience.",
-        "A failed metadata fetch yields no token.",
-        "A configured token source wins over a static token.",
-        "With no token, the request carries no Authorization header."
-      ]
+      "text": ["An operator token or workload identity supplies the bearer."]
     },
     {
       "id": "workload-token-request",
-      "text": [
-        "When PUTNAMI_CONFIG_BOOT_BINDING holds a boot reference and CONFIG_SERVER_URL names Config, the first config or secrets load, or the first telemetry push when no remote source loads, asks POST /internal/config/prepared-configuration/workload-token on the Config origin once, with the reference and the Google ID token the sources send, and keeps the token it answers in memory only. The package has no prepared boot source, so this route stands in for the boot answer."
-      ]
+      "text": ["A workload with a boot reference asks Config for the workload token once."]
     },
     {
       "id": "workload-token-refresh",
-      "text": [
-        "A Config that issues no token, an unreachable Config or any refusal leaves the workload on the Google ID token: the token never fails a boot or a load. The token is asked again later with backoff.",
-        "Before the held token expires it is refreshed through the same route; a failed refresh logs its cause, never the token, keeps the held token until it expires and tries again with backoff; an expired token is no longer presented."
-      ]
+      "text": ["The workload token never fails a boot and is refreshed before it expires."]
     },
     {
       "id": "workload-token-lifecycle",
-      "text": [
-        "An expiry later than one hour is held as one hour, only a compact JWS is held, and a stopped holder schedules no refresh. A throwing token source or logger never reaches the caller.",
-        "Only the first failure of a streak warns. While no token was ever held, a 503 (issuance off) logs at info and is asked again at the longest interval, and a 404 (no route) logs at info and is not asked again."
-      ]
+      "text": ["The token holder caps a lifetime at one hour, can stop and never throws to the caller."]
     },
     {
       "id": "workload-token-presentation",
-      "text": [
-        "While a token is held, the config and secrets resolve requests to Config and every telemetry push to the collector Putnami configures carry it in the X-Putnami-Workload-Token header beside the Google ID token in Authorization, which those services check today."
-      ]
+      "text": ["Config requests and telemetry pushes carry the held workload token."]
     },
     {
       "id": "workload-token-refusal",
-      "text": [
-        "A config or secrets resolve that carried the token and got 401, 403 or 5xx is sent again at once without it, keeping the Google ID token. That source presents no token while the refused token is the held one, and logs the first refusal of a token without its value: a 401 or 403 warns, a 5xx logs at info."
-      ]
+      "text": ["A request refused with the token is retried at once without it."]
     },
     {
       "id": "workload-token-confinement",
       "text": [
-        "The token goes only to Putnami platform endpoints: the Config origin of CONFIG_SERVER_URL, and the collector only when the push endpoint has the origin of PUTNAMI_TELEMETRY_COLLECTOR_URL, which Runtime stamps beside OTEL_EXPORTER_OTLP_ENDPOINT, over HTTPS, or HTTP to loopback. A collector endpoint a user set, without that variable or with another origin, never receives it.",
-        "The token is never logged and never put in an error.",
-        "No redirect and no retry through the audience fallback carries it."
+        "The workload token reaches only Config's origin and a collector on the origin of PUTNAMI_TELEMETRY_COLLECTOR_URL, never through a redirect, a log or an error."
       ]
     },
     {
       "id": "workload-token-origins",
       "text": [
-        "A platform origin is the scheme and host in lower case with the scheme's default port dropped; a URL with user information or a host outside ASCII has none. Plain HTTP qualifies only to localhost, 127.0.0.0/8 or ::1. The Go runtime applies the same table."
+        "A platform origin is the lower-case scheme and host without default port, over HTTPS or HTTP to loopback, with no user information or non-ASCII host."
       ]
     }
   ]

@@ -3,75 +3,58 @@
   "protocolVersion": 1,
   "feature": "cloud/agent-session",
   "outcomes": [
-    "The Cloud CLI works in a hosted agent session: the signed-in session wins over the workspace machine token, login hands its code to a host without a terminal, read commands build nothing, and a read-only cache credential stays quiet"
+    "The Cloud CLI works in a hosted agent session: the signed-in session wins, login hands its code to the host, and read commands build nothing."
   ],
   "nonGoals": [
-    "Approving a device code on behalf of a person: the host hands the code to an approver",
-    "Changing what a machine token may read or write on the server",
-    "Choosing PUTNAMI_CLOUD_TOKEN over a usable signed-in session"
+    "Approving a device code on behalf of a person"
   ],
   "requirements": [
     {
       "id": "the-signed-in-session-wins",
       "text": [
-        "When ~/.putnami/auth.json holds a usable session (a fresh access token, or a refresh token), every workspace command authenticates with it, even when PUTNAMI_CLOUD_TOKEN is set.",
-        "The workspace machine token is used only when no usable session is stored; no flag or variable chooses it over a usable session.",
-        "A run with no stored session behaves as before."
+        "A usable signed-in session wins over the workspace machine token."
       ]
     },
     {
       "id": "the-command-names-its-credential",
       "text": [
-        "whoami and status name the credential the workspace commands use: the signed-in user, or PUTNAMI_CLOUD_TOKEN, and why.",
-        "--verbose prints one line naming the credential a workspace command used.",
-        "An authentication error of a workspace command names the credential that was refused, on a machine that holds both."
+        "Whoami, status and authentication errors name the credential in use."
       ]
     },
     {
       "id": "login-hands-its-code-to-a-host",
       "text": [
-        "Under --output=jsonl, putnami cloud login writes one record with user_code, verification_uri, verification_uri_complete and expires_in before it waits for the approval, and the result record once the code is approved.",
-        "The record never carries the device code.",
-        "Under any structured output the human instructions are not written to stdout."
+        "Under JSONL output, login emits its user code as a record and never the device code."
       ]
     },
     {
       "id": "read-commands-start-no-job",
       "text": [
-        "The cloud whoami, status, login and logout subcommands declare workspaceState none, so they answer without the workspace install and without restoring generated clients."
+        "The cloud read commands answer without installing or building the workspace."
       ]
     },
     {
       "id": "a-delegated-session-says-what-it-reaches",
       "text": [
-        "A session delegated through a person's MCP connection (an actor and a workspace scope in its token) is read from its claims, not userinfo: whoami and status name the person, the actor and the workspace, delegated routes only. A failed refresh still ends it.",
-        "A 401 or 403 from a route it does not admit says so and names the MCP read tool for that data; such a status entry is unknown, not failing.",
-        "Own sessions and PUTNAMI_CLOUD_TOKEN runs are unchanged."
+        "A delegated session names the person, actor and workspace, and explains a refused route."
       ]
     },
     {
       "id": "a-delegated-session-reads-the-cache-with-its-own-token",
       "text": [
-        "For a session delegated through a person's MCP connection, putnami cloud token --for cache prints its access token, refreshed when expired, and creates no API key.",
-        "A delegated session of another workspace than the link fails, names both, and prints no bearer.",
-        "An own session still mints a cache.read key; PUTNAMI_CACHE_TOKEN still wins.",
-        "Off a hosted run the cache provider declares that recipe read-only."
+        "A delegated session reads the cache with its own token and mints no key."
       ]
     },
     {
       "id": "a-delegated-session-mints-no-registry-token",
       "text": [
-        "A session delegated through a person's MCP connection sends no POST /apikeys for a registry bearer: the credential provider answers absence, and the engine keeps its native credentials.",
-        "cloud registry-token and cloud token --for npm|go|oci|put exit with an auth error naming the delegated session, which the registry seam reads as absence.",
-        "An own session still mints through one API key."
+        "A delegated session mints no registry token, which registries read as absence."
       ]
     },
     {
       "id": "a-read-only-cache-credential-is-declared",
       "text": [
-        "When core lists read-only at initialize, the cache provider echoes it for a session that cannot write: a workspace machine token, or the signed-in user's putnami cloud token --for cache recipe off a hosted run.",
-        "After the echo the provider prints no read-only line of its own, since core says it once.",
-        "A hosted run, a run credential, a metadata identity and every other token source are not declared read-only, and a refused write still closes the write path for the rest of the run."
+        "The cache provider declares a credential that cannot write as read-only."
       ]
     }
   ]

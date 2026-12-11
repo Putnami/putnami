@@ -3,83 +3,67 @@
   "protocolVersion": 1,
   "feature": "cloud/collaboration-provider",
   "outcomes": [
-    "A workspace that binds @putnami/cloud to the tasks and proposals contracts publishes, reviews, readies and auto-merges its pull requests and reads and closes its issues through Putnami Source and the Putnami GitHub App, and stores a change's screenshots in Putnami Delivery, under the signed-in Putnami session, with no GitHub token on the machine"
+    "A workspace bound to @putnami/cloud runs its pull requests and issues through Putnami Source, under the signed-in session, with no GitHub token on the machine."
   ],
   "nonGoals": [
-    "Falling back from @putnami/github-collaboration to Putnami Source: the core binds one provider per contract, and a workspace chooses this one in options.collaboration",
-    "Finding, creating, updating or linking issues, and merging a pull request at once: Putnami Source does not serve them, so they answer unsupported",
-    "Installing the Putnami GitHub App or linking the workspace: putnami cloud source connect and putnami cloud setup do both"
+    "Operations Putnami Source does not serve: they answer unsupported"
   ],
   "requirements": [
     {
       "id": "declares-the-source-operations",
       "text": [
-        "The @putnami/cloud manifest declares version 1 of the tasks and proposals contracts, run by its own runtime with the provider argument, and every operation each version requires.",
-        "The proposals contract also declares comments, automerge and screenshots; the tasks contract also declares assign.",
-        "upsert, transition and assign declare checked preconditions: Source compares the expected revision with what it read before it writes."
+        "The manifest declares the tasks and proposals operations it serves."
       ]
     },
     {
       "id": "calls-source-for-each-served-operation",
       "text": [
-        "proposals.find, upsert, status, comments, review and automerge, and tasks.get, transition and assign, each send one request, besides the status reads of reads-a-merged-proposal-as-merged, to the matching route of Putnami Source under /v1/workspaces/{workspace}/source/, for the workspace putnami cloud setup linked.",
-        "Each answers the collaboration document Source answers."
+        "Each served operation calls Putnami Source for the linked workspace and answers Source's document."
       ]
     },
     {
       "id": "reads-a-merged-proposal-as-merged",
       "text": [
-        "proposals.find reads again through the status route each proposal Source's list answers closed, until the answer holds the caller's page size, and answers the state that read answers: a pull request the merge queue merged reads merged.",
-        "A find for merged but not closed proposals asks Source for both, on a page of 100, and answers only the states it was asked for.",
-        "A status read that fails fails the find as that read failed."
+        "A find reads a proposal the merge queue merged as merged."
       ]
     },
     {
       "id": "keeps-the-outcome-of-a-refusal",
       "text": [
-        "Source's refusals keep their outcome: a missing item is not_found, a stale revision or a moved head is a conflict with the current revision when Source names it, a refused credential or permission is denied, and an invalid request is invalid.",
-        "A binding whose settings carry any member is invalid, and a workspace with no Cloud link answers unavailable and names putnami cloud setup."
+        "A Source refusal keeps its outcome in the answer."
       ]
     },
     {
       "id": "answers-the-change-page",
       "text": [
-        "The manifest declares the pageUrl member on proposals.find, upsert, status and automerge, and on no other proposals operation.",
-        "The proposal each of those four answers carries the pageUrl Source answered: the change page of the pull request on putnami.app, which change finalize prints as CHANGE_URL."
+        "A proposal answer carries the change page URL Source gives."
       ]
     },
     {
       "id": "uploads-screenshots-to-delivery",
       "text": [
-        "proposals.screenshots posts the manifest file as written to changes/pr-<number>/screenshots of Putnami Delivery, then puts each file the answer lists in missing to captures/{sha256} as image/png.",
-        "A manifest of another commit, and a file that does not hash to its digest, are invalid and not sent.",
-        "A 404 on the manifest, and a process on PUTNAMI_CLOUD_TOKEN alone, which sends nothing, answer unsupported.",
-        "A 409 is a conflict, a 413 or 422 invalid; an unknown outcome is unresolved and names its repeat."
+        "Screenshots upload to Putnami Delivery, refusing files that do not match their digest."
       ]
     },
     {
       "id": "answers-unsupported-without-a-call",
-      "text": "tasks.find, create, update and link, and proposals.merge, answer unsupported with reason operation.unsupported and send no request: Source serves none of them."
+      "text": "An operation Source does not serve answers unsupported without a call."
     },
     {
       "id": "signed-in-session-wins",
       "text": [
-        "Every call presents the workspace-scoped bearer of the session putnami cloud login stored, refreshed when it expired.",
-        "PUTNAMI_CLOUD_TOKEN is used only when no stored session can give one, and a valid session wins over it.",
-        "Without either, the operation sends nothing and answers denied, naming putnami cloud login."
+        "Every call uses the signed-in session over the workspace token, and sends nothing without either."
       ]
     },
     {
       "id": "never-repeats-an-uncertain-write",
       "text": [
-        "A write is sent once, with the caller's idempotency key when the operation takes one.",
-        "When its outcome is unknown, because the connection broke after the request left, the deadline passed or Source answered a server error, the operation answers unresolved, names the read that settles it (proposals.find or proposals.status for a proposal write, tasks.get for a task write), and never sends it again.",
-        "A read that fails the same way answers unavailable and is retryable."
+        "A write is sent once; an unknown outcome answers unresolved and names its settling read."
       ]
     },
     {
       "id": "keeps-the-bearer-out-of-the-answer",
-      "text": "No answer, message or result the provider writes contains the bearer it presented or the value of PUTNAMI_CLOUD_TOKEN: each is replaced before the answer leaves the process."
+      "text": "No answer, message or result contains the bearer token."
     }
   ]
 }

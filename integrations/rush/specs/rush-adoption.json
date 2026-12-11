@@ -3,135 +3,113 @@
   "protocolVersion": 1,
   "feature": "monorepo/rush-adoption",
   "outcomes": [
-    "Each Rush project is a Putnami project with an edge to each Rush project its package.json depends on, in the mode the workspace adopted",
-    "In delegate mode, putnami build, test and lint run rush on each affected project, and Rush's build cache decides what reruns",
-    "In import mode, each Rush project is a TypeScript project that Putnami's runner, installer and cache serve, and a target whose tool @putnami/typescript does not run keeps running with rushx"
+    "Each Rush project is a Putnami project with Rush's edges.",
+    "In delegate mode, Putnami's tasks run through Rush; in import mode, Putnami serves each TypeScript project and other scripts run with rushx."
   ],
   "nonGoals": [
-    "Installing or switching a Rush version: the toolchain check compares and never installs",
-    "Rewriting rush.json or command-line.json, or a project's package.json beyond the exports an import adds; an import never rewrites a script",
-    "Rush subspaces, version policies and publishing: rush publish and rush version keep running through Rush",
+    "Installing a Rush version",
+    "Rewriting rush.json or command-line.json",
     "A Rush repository whose rush.json is not at the Putnami workspace root"
   ],
   "requirements": [
     {
       "id": "projects-become-projects",
       "text": [
-        "In delegate mode, the probe answers each rush.json project: its folder, its packageName as source name and the name rush receives, the projects the observe Rush detector says it depends on, attributed build-graph, extension @putnami/rush, tag rush, the workspace root as stack root.",
-        "In import mode, the default, it answers a project whose putnami.json names @putnami/rush as such, and every other rush.json project as bare, with no extension and no source name.",
-        "A directory rush.json does not list is no project."
+        "Each rush.json project is a project in the adopted mode."
       ]
     },
     {
       "id": "import-attributes-the-edges-it-writes",
-      "text": "In import mode, a bare rush.json project keeps the edges the observe Rush detector reads, which the sync writes into its putnami.json, attributed build-graph: the probe vouches for them without claiming the project, so workspace.declared_edge does not report them and putnami deps prune leaves them in place."
+      "text": "Import mode keeps Rush's edges as attributed build-graph edges."
     },
     {
       "id": "sync-writes-the-project-graph",
       "text": [
-        "The sync task writes in each project's putnami.json the extension of the mode, the mode param or else the recorded mode, import by default, an unknown one failing, and the project IDs it depends on, and removes the other mode's extension.",
-        "In delegate mode it adds rush.json, command-line.json and the Rush lockfile as filePatterns, disables test and lint without a Rush command of that name, and retracts a former project;",
-        "in import mode it disables a task with no script.",
-        "It rewrites a file only on a change."
+        "The sync writes each project's mode, edges and tasks into its putnami.json."
       ]
     },
     {
       "id": "validate-fails-on-a-stale-graph",
-      "text": "In import mode as in delegate mode, putnami validate compares each project's putnami.json with rush.json and the project manifests, writes nothing, and fails with rush.sync_stale when a sync would change one."
+      "text": "Validate fails when a sync would change a project."
     },
     {
       "id": "tasks-delegate-to-rush",
       "text": [
-        "Each task checks the banner of rush --help against the rushVersion of rush.json, then runs at the workspace root rush build --to <package>, which builds the upstream projects too, or rush test or rush lint --only <package>, on that project alone.",
-        "Each task depends on its project's graph step, which runs no rush, and on the commands its putnami.json names.",
-        "Putnami's cache is off for every task, and the result records delegatedTo rush.",
-        "A failing step fails with stacks.step_failed."
+        "Each delegated task runs rush with Putnami's cache off."
       ]
     },
     {
       "id": "a-delegated-verb-runs-one-rush-command",
       "text": [
-        "Projects that run one delegated task together run one rush lint or rush test --only <a> --only <b>, or rush build --to <a> --to <b>.",
-        "When it fails, each result is read from Rush's summary: succeeded, from cache, up to date or no op passes; failed or with warnings fails with Rush's details; blocked, aborted or not listed fails as not run."
+        "Projects running one task together share one Rush command."
       ]
     },
     {
       "id": "reports-come-from-the-project-options",
       "text": [
-        "The test task reads the JUnit and coverage files a project names in its putnami.json, under options.@putnami/rush.tasks.test.reports, into the test and coverage summary.",
-        "A project that names none passes or fails on the exit code alone, and the sync lists those projects."
+        "The test task reads the reports the project's options name."
       ]
     },
     {
       "id": "build-cache-warning",
-      "text": "In delegate mode, when common/config/rush/build-cache.json is missing or does not set buildCacheEnabled to true, the sync warns once that each delegated build reruns the projects upstream of its own."
+      "text": "Delegate mode warns when Rush's build cache is off."
     },
     {
       "id": "unmapped-commands-are-listed",
       "text": [
-        "The sync writes nothing it cannot map.",
-        "It lists, with the reason, each command-line.json bulk or phased command other than build, test and lint, and in import mode each project script other than build, test and lint;",
-        "those keep running through Rush."
+        "The sync lists each command it does not map, with the reason."
       ]
     },
     {
       "id": "manifest-follows-the-profile",
-      "text": "The manifest passes the stack core's conformance kit: its markers are the profile's, it lists the rush:build, rush:test and rush:lint selectors, each command runs the graph step, which depends on the graph step upstream, then its task, which depends on its own graph step alone, and every task, the graph task included, sets cache.enabled to false."
+      "text": "The manifest passes the stack core's conformance kit."
     },
     {
       "id": "import-keeps-the-tool-that-checks-the-code",
       "text": [
-        "In import mode, a build, test or lint script moves to @putnami/typescript only when that extension runs its tool: bun build or tsc alone, bun test, Vitest or Jest with no argument that picks a configuration or a subset, Biome or a bare ESLint, with no command chained.",
-        "Any other script keeps running with rushx <task> in the project's directory: its putnami.json names @putnami/rush beside @putnami/typescript, disables each task for the extension that does not run it, and the sync lists the script."
+        "A script moves only when @putnami/typescript runs its tool."
       ]
     },
     {
       "id": "import-adopts-typescript-conventions",
       "text": [
-        "In import mode, the sync adds exports {\".\": \"./src/index.ts\"} after the top-level main or types of a package.json whose build script runs bun build, that declares no exports, names a file outside src/ there, holds src/index.ts and that rush.json does not publish, and writes a tsconfig.json extending the root's where a project holds no tsconfig*.json.",
-        "It keeps every other byte, warns about each file it writes and each manifest it cannot edit, and a dry sync shows each diff."
+        "An imported TypeScript project gets Putnami's TypeScript conventions."
       ]
     },
     {
       "id": "a-moved-task-does-what-its-script-did",
       "text": [
-        "In import mode, a script that moves to @putnami/typescript does what it did: a test script moves with options[\"@putnami/typescript:test\"].types false, since the script type-checked nothing.",
-        "A bun build script moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or rewritten entries; otherwise it stays on Rush and the sync says why.",
-        "When a lint moves, the sync says that putnami lint --impacted lints the projects a change touches, not their dependents."
+        "A task that moves to @putnami/typescript does what it did, or stays with the reason."
       ]
     },
     {
       "id": "a-moved-lint-only-checks",
       "text": [
-        "In import mode, a lint script with no write flag moves with options[\"@putnami/typescript:lint\"].fix false: the lint checks and rewrites no file.",
-        "When a Biome lint moves and the repository root holds no biome.json or biome.jsonc, the sync writes a root biome.json that sets nothing, so the lint keeps Biome's defaults, and lists it."
+        "A moved lint without a write flag only checks."
       ]
     },
     {
       "id": "an-import-declares-only-what-moves",
       "text": [
-        "In import mode, a project names @putnami/typescript only when one of its scripts moves to it; a project none of whose scripts moves runs on Rush alone.",
-        "The sync declares a language extension in putnami.workspace.json only when a project names it: an import that moves no script leaves the workspace config, every manifest and the lockfile as they were."
+        "An import declares an extension only for a project whose task moves to it."
       ]
     },
     {
       "id": "an-import-keeps-rush-build-order",
       "text": [
-        "In import mode, the sync writes commands.build.dependsOn [\"^build\"] in the putnami.json of each project that builds: its build waits for the build of each project it depends on, as rush build orders them, whether it runs with rushx or moved to @putnami/typescript.",
-        "The sync removes an entry the rule no longer gives and keeps every other command's."
+        "An import keeps Rush's build order."
       ]
     },
     {
       "id": "a-phased-test-waits-for-its-build",
       "text": [
-        "When command-line.json declares test or lint as a phased command with a phase that depends, directly or through its own project's phases, on an upstream phase, the sync writes commands.<command>.dependsOn build, with ^build too in import mode.",
-        "The task then waits for the builds rush would run before it, which --only skips."
+        "A phased test or lint waits for the builds Rush runs before it."
       ]
     },
     {
       "id": "tools-take-the-cpu-budget",
       "text": [
-        "A Rush command takes the job's CPU budget as RUSH_PARALLELISM, unless the environment sets it."
+        "A Rush command takes the job's CPU budget unless configured."
       ]
     }
   ],
