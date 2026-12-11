@@ -52,6 +52,13 @@ func Job(markers ...string) cli.JobFunc {
 	}
 }
 
+// ExtensionPins is the extensionPins every lint-docs task declares: the check
+// reads the workspace's candidate cut for links and their targets, and the
+// workspace options, never an extension pin, so its key holds the workspace
+// root's putnami.workspace.json and putnami.lock.json without the pins and a
+// pin move keeps it.
+const ExtensionPins = proto.TaskExtensionPinsNone
+
 // Inputs returns the input ports every lint-docs task declares, so each
 // language extension's manifest test holds its declaration to the one Job
 // reads:

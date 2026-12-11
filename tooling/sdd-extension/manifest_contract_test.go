@@ -171,6 +171,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			),
 		}).
 		Task("specs-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Validate one project's specs against the features they detail, resolve their decision links in this worktree, and report the completeness gaps around them. " +
 				"It OWNS one project's rows and READS the workspace's authored identities: a spec is keyed by feature id, one spec per feature is a workspace-wide guarantee, " +
 				"and a subset cannot prove either. The key follows the read set rather than the ownership — the two project ports name what this task reports on, " +
@@ -232,6 +233,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			),
 		}).
 		Task("architecture-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Automatically validate the workspace's ARC/DARC declarations according to committed options.sdd.verification.architecture: enforce blocks on coherent findings, report publishes them as advisory warnings, and off skips this automatic evaluation. " +
 				"Policy/config/parse/provider-view errors remain blocking, and the effective mode and provenance are always reported. The evaluation compares declarations with the exact cross-domain edges of the resolved project graph. " +
 				"It also reads each mapped project's committed capability manifest and compares the framework implementations recorded there with the declared imports, " +
@@ -246,6 +248,12 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			TimeoutMs: 120000,
 			Inputs: map[string]proto.TaskInputPort{
 				"policy": {From: "workspace", Files: []string{"putnami.workspace.json"}},
+				// The verdict reads the project graph from the job context,
+				// whose edges other extensions' builds report. A `git:` input
+				// makes the CLI key that membership, which the workspace
+				// config's bytes, read without extension pins, no longer
+				// stand for.
+				"membership": {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 				"declarations": {From: "workspace", Files: []string{
 					"**/putnami.architecture.json",
 					"**/architecture.baseline.json",
@@ -277,6 +285,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("specs-ratchet-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Compare the executable-spec enforce floor against the specs.baseline.json each enforced project commits, with the protocol's shrink-only rule. " +
 				"The CURRENT floor — every project whose effective options.sdd.verification.specs is enforce, with the feature#requirement identities its criteria make executable — " +
 				"is derived from the same committed manifests, specs, and options every other gate surface reads. An enforced project that regressed to report/off, or lost a recorded " +
@@ -319,12 +328,13 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("decisions-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Prove the workspace's root decision registry against this worktree, and read every project's for what belongs to no single project: each registry is usable, ids are unique across them ignoring case, every ADR a registry links is a file, and the project of each project registry runs @putnami/sdd, whose validate proves it. " +
 				"A registry is a decisions/ directory with one <id>.json file per decision, or one decisions.json, never both. Each decision states a settled value with a stable id, the date it was settled and who settled it, " +
 				"and carries either a json-value check validate proves or the reviewOnly mark a reviewer holds, which passes with a warning that names the ways out. A violation fails naming the decision \u2014 id, statement and settled date \u2014 so the way out is to " +
 				"change the decision, not the code; an absent registry is adoption, never a failure. A check reads the candidate files its own `files` globs name, and a repository authors those globs, " +
 				"so the task is keyed on what the decisions:workspace input selector lists: every registry, the ADRs they link, the putnami.json files that say which extensions a registry's project runs, and every file a root glob matches on the disk, " +
-				"with the listing of the workspace's Git candidate cut beside them. An edit to a file no root glob names replays the verdict from the cache, and an ignored file is never read. " +
+				"with the listing of the workspace's Git candidate cut beside them, and on putnami.workspace.json, whose disable list it reads, without the extension pins: the task reads no pin, so moving one replays the verdict unless a root check names that file. An edit to a file no root glob names replays the verdict from the cache, and an ignored file is never read. " +
 				"There is no verification-mode knob: a decision a repository wrote down and dated is either held or re-decided, and a report mode would be the silent re-decision the registry exists to prevent.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
@@ -345,6 +355,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("project-decisions-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Prove one project's decision registry, a decisions/ directory with one <id>.json file per decision or one decisions.json, against the candidate files its checks' globs name inside the project directory. " +
 				"A violation fails naming the decision \u2014 id, statement and settled date \u2014 and an absent registry is adoption. The root registry belongs to validate-workspace. " +
 				"The task is keyed on what the decisions:project input selector lists, the registry and every file a glob matches on the disk, with the listing of the project's Git candidate cut and the workspace membership beside them, " +
@@ -365,6 +376,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("recipes-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Check every committed <lang>/samples/recipes.json against this worktree. Each recipe maps one intention to the sample that demonstrates it, " +
 				"the framework primitives it uses and the hand-rolled shapes it replaces; a recipe whose sample is not a directory fails naming it, a second recipe for one intention fails, " +
 				"and an absent index is adoption. The task reads the workspace's Git candidate cut, where a sample directory exists when it holds a candidate file. " +
@@ -388,6 +400,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("feature-coverage-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Check that every workspace project carries a feature authored in its own putnami.features.json or features/*.json, a spec under its own specs/, or a reviewed featureAuthority in its putnami.json: an owner that names an authored feature, or none with a reason. " +
 				"A project that carries none fails unless options.sdd.featureCoverage.debt in putnami.workspace.json names it. The list is exact: an entry whose project is covered, or that names no project, fails until it is removed. " +
 				"A workspace that declares no options.sdd.featureCoverage has not adopted the gate and passes with a note. " +
@@ -439,6 +452,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("verdict-policy-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Validate every putnami.verdict-policy.json of the workspace. The ci protocol's strict parser checks the content: an unknown kind, value, key or maturity, " +
 				"a map by maturity that does not hold modeled, and a map on a key that concerns no feature fail with the protocol's code, naming the file and the member. " +
 				"A file sits at the root, in a project directory, or in a directory above a project whose putnami.json is a scope manifest; a file in any other directory fails with sdd.verdict_policy_location, " +
@@ -455,6 +469,9 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// that place the root, the scopes and the projects.
 			Inputs: map[string]proto.TaskInputPort{
 				"candidateFiles": {From: "runtime"},
+				// It places the root, the scopes and the projects from the
+				// membership its job context carries: a `git:` input keys it.
+				"membership": {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 				"policies": {From: "workspace", Files: []string{
 					"putnami.verdict-policy.json",
 					"**/putnami.verdict-policy.json",
@@ -473,6 +490,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("docs-links-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Check every relative link and anchor in every README.md file and doc/ tree of the workspace, once per run whatever the selection: the documents no project owns, the projects without a language extension, and a link from one project into another that a change to the other breaks. It applies the SDK's docslinks rule, which each language extension's lint-docs task applies inside its project. " +
 				"A link may name any file of the workspace, so the task reads the workspace's Git candidate cut and its key is the input `git:**`, which holds that cut: " +
 				"deleting or renaming a link target, or editing a heading, moves the key, and a link to an ignored file is broken, as it is in a clone. " +
@@ -527,6 +545,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("agent-attribution-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "When options.sdd.agentAttribution is \"forbid\", read the proposed squash commit message in PUTNAMI_PROPOSAL_MESSAGE " +
 				"and fail naming each line that signs it for a coding agent: a \"Generated by\" or \"Generated with\" footer that names an agent, " +
 				"a Co-Authored-By trailer whose name or address is an agent's, or a link to an agent's session. " +
@@ -553,6 +572,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("codeowners-sync", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Write .github/CODEOWNERS from the owners declared in options.sdd.owners: putnami.workspace.json gives the catch-all rule, a scope or project putnami.json gives its directory a rule, " +
 				"and the spec-governance files stay with the workspace owners. The committed file is rewritten only when it differs, so it follows the declarations without a command of its own; " +
 				"a workspace that declares no owners is left alone. The task reads the workspace's Git candidate cut, which holds the putnami.json of every project and every directory above one " +
@@ -689,19 +709,19 @@ func recipeInputs() map[string]proto.TaskInputPort {
 // task's directory, with each path's index mode, which the job reads from its
 // context instead of asking Git.
 func decisionInputs(selector string) map[string]proto.TaskInputPort {
-	inputs := map[string]proto.TaskInputPort{
+	// The project step refuses a glob that reaches a nested project, which
+	// the membership says, and the workspace step reads the workspace
+	// config's disable list and the membership its job context carries. A
+	// `git:` input makes the CLI key the workspace membership and the config
+	// without the extension pins, which neither step reads (a file the
+	// selector listed would key every byte). It is a workspace port: a
+	// project one would join the selector's selection, and a selection that
+	// mixes a selector with `git:` fails the task outside a Git work tree.
+	return map[string]proto.TaskInputPort{
 		"decisions":      {From: "project", Files: []string{selector}},
 		"candidateFiles": {From: "runtime"},
+		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 	}
-	if selector == "decisions:project" {
-		// The project step refuses a glob that reaches a nested project, which
-		// the membership says. A `git:` input makes the CLI key the workspace
-		// membership. It is a workspace port: a project one would join the
-		// selector's selection, and a selection that mixes a selector with
-		// `git:` fails the task outside a Git work tree.
-		inputs["membership"] = proto.TaskInputPort{From: "workspace", Files: []string{"git:putnami.workspace.json"}}
-	}
-	return inputs
 }
 
 // committedManifest parses the shipped putnami.extension.json exactly as
@@ -1019,9 +1039,7 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 		want := map[string]proto.TaskInputPort{
 			"decisions":      {From: "project", Files: []string{selector}},
 			"candidateFiles": {From: "runtime"},
-		}
-		if name == "project-decisions-validate" {
-			want["membership"] = proto.TaskInputPort{From: "workspace", Files: []string{"git:putnami.workspace.json"}}
+			"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 		}
 		if !reflect.DeepEqual(task.Inputs, want) {
 			t.Errorf("task %q inputs = %+v, want %+v", name, task.Inputs, want)
@@ -1089,12 +1107,14 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 		// Project-rooted patterns here would key a workspace verdict on one
 		// project's files. The policy port covers the committed mode that changes
 		// whether the same coherent findings block.
-		"architecture-validate": {"declarations": "workspace", "evidence": "workspace", "policy": "workspace"},
+		// It reads the project graph its context carries: a `git:` input keys
+		// that membership.
+		"architecture-validate": {"declarations": "workspace", "evidence": "workspace", "policy": "workspace", "membership": "workspace"},
 		// A policy file may sit in any scope or project directory, and the
 		// files that place the scopes and the projects belong to no project.
 		// The step lists the policy files from the candidate cut its context
 		// carries, so its key folds the cut's listing.
-		"verdict-policy-validate": {"policies": "workspace", "layout": "workspace", "candidateFiles": "runtime"},
+		"verdict-policy-validate": {"policies": "workspace", "layout": "workspace", "candidateFiles": "runtime", "membership": "workspace"},
 	}
 	for _, name := range sortedKeys(wantScopes) {
 		task := m.Tasks[name]
@@ -1232,6 +1252,7 @@ func TestTheVerdictPolicyStepKeysOnTheFileItNames(t *testing.T) {
 		"candidateFiles": {From: "runtime"},
 		"policies":       {From: "workspace", Files: []string{"putnami.verdict-policy.json", "**/putnami.verdict-policy.json", "!**/.gen/**"}},
 		"layout":         {From: "workspace", Files: []string{"putnami.workspace.json", "**/putnami.json", "!**/.gen/**"}},
+		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 	}
 	if !reflect.DeepEqual(task.Inputs, want) {
 		t.Errorf("inputs = %+v, want %+v", task.Inputs, want)

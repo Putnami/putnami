@@ -448,8 +448,14 @@ func ProjectFilePatterns(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 // config it keys as text, so the key and the post-run mutation detector hash
 // the raw bytes. Both read this function, so they cannot disagree.
 func JobConfigScope(ws *workspace.Workspace, job *jobmodel.ScheduledJob) store.ProjectConfigScope {
+	unpinnedRoot := ""
+	if ws != nil && jobmodel.ReadsNoExtensionPin(job) {
+		// The task reads no extension pin: the build it runs reaches its key
+		// through the implementation digest, so a pin move keeps its key.
+		unpinnedRoot = ws.Root
+	}
 	if RewritesSourceTree(job) {
-		return store.ProjectConfigScope{Verbatim: true}
+		return store.ProjectConfigScope{Verbatim: true, UnpinnedRoot: unpinnedRoot}
 	}
 	if job == nil || job.Extension == nil {
 		return store.ProjectConfigScope{}
@@ -461,7 +467,7 @@ func JobConfigScope(ws *workspace.Workspace, job *jobmodel.ScheduledJob) store.P
 	if ref := strings.Trim(filepath.ToSlash(job.Extension.RelPath), "/"); ref != "" {
 		layers = append(layers, "/"+ref)
 	}
-	scope := store.ProjectConfigScope{ExtensionLayers: layers}
+	scope := store.ProjectConfigScope{ExtensionLayers: layers, UnpinnedRoot: unpinnedRoot}
 	if ws != nil {
 		ownership := extension.ResolveOptionOwnership(ws.Root, func() []string { return workspaceExtensionReferences(ws) })
 		for _, namespace := range ownership.ForeignNamespaces(job.Extension.Name) {
@@ -926,6 +932,11 @@ func ComputeJobCacheHashWith(
 	// config or an ignored scope manifest can change that membership without
 	// changing one candidate file, so the cut alone would replay a verdict
 	// about another set of projects.
+	//
+	// A task that reads no extension pin and reads the graph its context
+	// carries declares a git: input for it: the edges and types other
+	// extensions' builds report can move with a pin, which its key no longer
+	// holds as bytes.
 	//
 	// The membership is the run's workspace, which no task of the run writes,
 	// so the run derives its digest once.

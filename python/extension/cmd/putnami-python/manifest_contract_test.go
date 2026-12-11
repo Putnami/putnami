@@ -645,6 +645,9 @@ func TestLintDocsIsKeyedOnTheCandidateCut(t *testing.T) {
 	if !reflect.DeepEqual(task.Inputs, docslinks.Inputs()) {
 		t.Errorf("lint-docs inputs = %+v, want docslinks.Inputs() = %+v", task.Inputs, docslinks.Inputs())
 	}
+	if got := task.ExtensionPins; got != docslinks.ExtensionPins {
+		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
+	}
 	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
 		t.Errorf("lint-docs cache = %+v, want enabled with noOutput", task.Cache)
 	}

@@ -131,3 +131,41 @@ func TestInputsKeyTheCandidateCutTheCheckReads(t *testing.T) {
 		t.Errorf("Inputs() = %v, want the ports repository, readme, workspaceCandidateFiles and %s", inputs, Param)
 	}
 }
+
+// The lint-docs task declares extensionPins none (ExtensionPins): moving the
+// extension pins of the workspace root's putnami.workspace.json and
+// putnami.lock.json leaves its answer as it was, a link to either file and a
+// broken link beside them included.
+func TestJobAnswersTheSameAcrossAPinMove(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "lib/README.md", "# Lib\n\nSee [the workspace](../putnami.workspace.json), [the lock](../putnami.lock.json) and [gone](gone.md).\n")
+	answer := func(version string) string {
+		t.Helper()
+		writeFile(t, root, "putnami.workspace.json", `{"name":"w","extensions":{"@putnami/go":"`+version+`"}}`)
+		writeFile(t, root, "putnami.lock.json", `{"version":5,"extensions":{"@putnami/go":{"version":"`+version+`","integrity":"sha256-`+version+`"}}}`)
+		status, data, out, err := runJob(t, jobContext(root, "lib", nil))
+		var events []string
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			var event map[string]any
+			if json.Unmarshal([]byte(line), &event) == nil {
+				delete(event, "time")
+				encoded, _ := json.Marshal(event)
+				events = append(events, string(encoded))
+			}
+		}
+		encoded, _ := json.Marshal(data)
+		return status + " " + string(encoded) + " " + strings.Join(events, "\n") + " " + func() string {
+			if err != nil {
+				return err.Error()
+			}
+			return ""
+		}()
+	}
+	before := answer("0.6.3-20261208183955-f51578bc2")
+	if !strings.Contains(before, "FAILED") {
+		t.Fatalf("the fixture's broken link did not fail: %s", before)
+	}
+	if after := answer("0.7.0-20261211120000-0123456789a"); after != before {
+		t.Errorf("a pin move changed the answer, so the check reads a pin its key does not hold:\nbefore: %s\nafter:  %s", before, after)
+	}
+}

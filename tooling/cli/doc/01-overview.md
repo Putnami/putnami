@@ -157,3 +157,4 @@ does better edits the record in place, with its evidence.
 - [Telemetry counts CI and agent runs and sends no identifier](adr/telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
 - [The npm packages reach npmjs.org only at the promotion](adr/the-npm-packages-reach-npmjs-at-the-promotion.md)
 - [An impacted selection runs the tasks a toolchain pin move re-keys](adr/an-impacted-selection-runs-the-tasks-a-toolchain-pin-move-re-keys.md)
+- [A task that reads no extension pin keeps its key across a pin move](adr/a-task-that-reads-no-extension-pin-keeps-its-key-across-a-pin-move.md)

@@ -413,6 +413,30 @@ specific to the machine layout. A build stamp (`.gen/version.json`) inside a
 directory asset contributes every field but `buildTime`: the asset copies the
 stamp into the task's output, so the key follows the commit that copy names.
 
+### Extension pins are keyed only by the tasks that read them
+
+The workspace root's `putnami.workspace.json` pins an extension with the
+constraint of its `extensions` entry, and `putnami.lock.json` pins the build
+with its `extensions` entry. A task that declares `extensionPins: "none"`
+reads no pin: its key holds both files without those values, whatever
+pattern selects them (a name, a glob, a workspace pattern or a `git:` cut).
+Every other byte stays in the key, layout and extension names included, and
+the build the task runs reaches its key through its implementation digest. A
+file an input selector lists, a nested `putnami.workspace.json`, and a file
+whose `extensions` member has a shape the projection does not know keep every
+byte. A task that also reads the project graph of its job context, whose types
+and edges the other extensions' builds report, declares a `git:` input, which
+keys the workspace membership (see [Git candidate inputs](#git-candidate-inputs)).
+A task that does not declare it keys every byte, so moving a pin re-keys it.
+CLI contract 35 reads the member and raises no floor: an older CLI keys every
+byte. See
+[the ADR](adr/a-task-that-reads-no-extension-pin-keeps-its-key-across-a-pin-move.md).
+
+Measured on a probe workspace that pins `@putnami/sdd` and `@putnami/cloud`:
+moving one pin moves the file-input digest of 2 of the 106 cached tasks of the
+first-party manifests, the two that read a pin, against 25 when both files are
+keyed whole.
+
 ### A project config is hashed through the reading task's scope
 
 `putnami.json` is one file addressed to several readers. A task that reads it

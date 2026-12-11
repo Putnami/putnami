@@ -438,6 +438,24 @@
           }
         },
         {
+          "id": "a-task-may-read-no-extension-pin",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-pin-move-keeps-the-key-of-a-task-that-reads-no-pin",
+              "a-pin-move-re-keys-a-task-that-reads-the-pins",
+              "a-file-an-input-selector-lists-keeps-its-pins",
+              "extension-pins-none-raises-no-contract-floor",
+              "a-first-party-task-that-reads-the-graph-keys-the-membership",
+              "a-pin-move-re-keys-only-the-first-party-tasks-that-read-it"
+            ]
+          }
+        },
+        {
           "id": "a-subcommand-declares-the-workspace-state-it-reads",
           "stage": "coded",
           "evidenceKinds": [

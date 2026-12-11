@@ -764,8 +764,11 @@ input it reads changes:
 - the production values: `conf/env.yaml`, `conf/.env.yaml`,
   `conf/env.prod.yaml`, `conf/.env.prod.yaml`, and the same two production
   files under `.gen/conf/`
-- the workspace Cloud link: `putnami.workspace.json`, the root `putnami.json`
-  and `.putnami/cloud-link.json`
+- the workspace Cloud link: `putnami.workspace.json` without its extension
+  pins, the root `putnami.json` and `.putnami/cloud-link.json`. The step
+  declares `extensionPins: none`, so moving another extension's pin alone does
+  not run it again; moving the pin of `@putnami/cloud` runs it again when the
+  build it installs is another, through the extension's code below
 - the `--app` and `--schema-from` parameters
 - the base version of the workspace version line: a line tag, or the first
   `feat:` or breaking commit since the last tag, runs every project again

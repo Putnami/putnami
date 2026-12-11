@@ -23,6 +23,8 @@ func TestTheReadingsHoldTheirReadingScheme(t *testing.T) {
 			"git-file":                  "ab91a96dc29855ba3ef2f2dd8973760e156026f698494a9382b58c45ea7a3ae8",
 			"version-stamp-every-field": "747cff34ba85d9583b2fd33ce14c1ce3222435fc72a77c52778a0e103e1804a0",
 			"project-config-verbatim":   "531056ef1a608fb1e0152ec905781d6c56a6eb76eae78fc2fa7e906113b2e406",
+			"unpinned":                  "1a1568fb8aeb412b4b5d3bf727ea1ab7df2c2f84924df86df3e3e2e9c54e62af",
+			"git-file-unpinned":         "c7ed5eb5dbc416aa2dda0ac91f107a20a138664c8a113a7781f27bdb56c7a336",
 		},
 	}
 	want, ok := golden[fileindex.ReadingScheme]
@@ -50,6 +52,11 @@ func TestTheReadingsHoldTheirReadingScheme(t *testing.T) {
 	everyField := write("lib/.gen/version.json", `{"name":"lib","capabilityRoot":"r","capabilityPackages":["p"],"contentHash":"h",`+
 		`"merged":"m","buildTime":"now","sha":"abc","suffix":"s","version":"1.0.0","branch":"main","isDirty":true,`+
 		`"image":"i","image_digest":"d","publish":{"k":"v"}}`)
+	workspaceConfig := write("putnami.workspace.json", `{"name":"w","extensions":{"@a/ext":"1.0.0"}}`)
+	workspaceInfo, err := os.Lstat(workspaceConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
 	info, err := os.Lstat(raw)
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +70,8 @@ func TestTheReadingsHoldTheirReadingScheme(t *testing.T) {
 		"git-file":                  hex.EncodeToString(gitCandidateDigest(fileEntry{path: raw, info: info, gitCandidate: true, indexMode: "100644"}, buf, true)),
 		"version-stamp-every-field": hex.EncodeToString(fileContentDigest(everyField, buf, ProjectConfigScope{})),
 		"project-config-verbatim":   hex.EncodeToString(fileContentDigest(config, buf, ProjectConfigScope{Verbatim: true, ExtensionLayers: []string{"@a/ext"}})),
+		"unpinned":                  hex.EncodeToString(unpinnedDigest(fileEntry{path: workspaceConfig}, "", false)),
+		"git-file-unpinned":         hex.EncodeToString(unpinnedDigest(fileEntry{path: workspaceConfig, info: workspaceInfo, gitCandidate: true, indexMode: "100644"}, "100644", false)),
 	}
 	for reading, digest := range got {
 		if digest != want[reading] {
@@ -84,6 +93,8 @@ func TestTheReadingVariantsAreDistinct(t *testing.T) {
 		"version-stamp":           "version-stamp\x00tree",
 		"git-file":                "git-file\x00100644",
 		"git-file-executable":     "git-file\x00100755",
+		"unpinned":                "unpinned",
+		"git-file-unpinned":       "git-file\x00100644\x00unpinned",
 	}
 	got := map[string]string{
 		"raw":                     rawContentVariant,
@@ -93,6 +104,8 @@ func TestTheReadingVariantsAreDistinct(t *testing.T) {
 		"version-stamp":           versionStampTreeVariant,
 		"git-file":                gitFileVariantPrefix + "100644",
 		"git-file-executable":     gitFileVariantPrefix + "100755",
+		"unpinned":                unpinnedVariant,
+		"git-file-unpinned":       gitFileVariantPrefix + "100644\x00" + unpinnedVariant,
 	}
 	seen := map[string]string{}
 	for reading, variant := range got {

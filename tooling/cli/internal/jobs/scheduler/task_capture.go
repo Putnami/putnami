@@ -162,7 +162,7 @@ func sourceInputDigest(
 	}
 	// The same whole-document rule the key applies to workspace patterns.
 	workspaceDigest, err := cache.HashFiles(ws.Root, workspacePatterns, nil,
-		store.ProjectConfigScope{Verbatim: scope.Verbatim})
+		scope.WholeDocuments())
 	if err != nil {
 		return "", err
 	}

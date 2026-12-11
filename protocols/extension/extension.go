@@ -523,6 +523,19 @@ type TaskDefinition struct {
 	// a batch hands its members to the task as its selected projects. A task
 	// that declares it requires CLI contract protocolcli.SelectionFreeTaskContract.
 	Selection string `json:"selection,omitempty"`
+	// ExtensionPins is TaskExtensionPinsNone when the task reads and writes no
+	// extension pin: no version constraint of an `extensions` entry of the workspace
+	// root's putnami.workspace.json and no `extensions` entry of its
+	// putnami.lock.json. What the build it runs is already reaches its key
+	// through the extension's implementation digest. The CLI then keys those
+	// two files, in every input that selects them other than a file an input
+	// selector lists, without those members, so moving a pin keeps the key.
+	// A task that also reads the project graph of its job context, which the
+	// other extensions' builds report, keys it through a git: input.
+	// Absent, the task may read every pin, and the key holds every byte of
+	// both files. CLI contract protocolcli.ExtensionPinsContract reads it and
+	// raises no floor: an older reader drops the member and keys every byte.
+	ExtensionPins string `json:"extensionPins,omitempty"`
 }
 
 // TaskSelectionNone is the TaskDefinition.Selection of a task that reads no run
@@ -533,6 +546,16 @@ const TaskSelectionNone = "none"
 // selection.
 func (t TaskDefinition) ReadsNoSelection() bool {
 	return t.Selection == TaskSelectionNone
+}
+
+// TaskExtensionPinsNone is the TaskDefinition.ExtensionPins of a task that
+// reads no extension pin.
+const TaskExtensionPinsNone = "none"
+
+// ReadsNoExtensionPin reports whether the task declares that it reads no
+// extension pin.
+func (t TaskDefinition) ReadsNoExtensionPin() bool {
+	return t.ExtensionPins == TaskExtensionPinsNone
 }
 
 // TaskRegistryCredential names the endpoint of a native registry credential:

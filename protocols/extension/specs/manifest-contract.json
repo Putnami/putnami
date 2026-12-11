@@ -116,6 +116,10 @@
       "text": "An extension dependency name follows the package grammar."
     },
     {
+      "id": "a-task-may-read-no-extension-pin",
+      "text": "A task declaring extensionPins none keys the root workspace config and lock without the extension pins, with no contract floor."
+    },
+    {
       "id": "a-subcommand-declares-the-workspace-state-it-reads",
       "text": "A subcommand may declare that it reads no workspace state, which needs no contract increment."
     },

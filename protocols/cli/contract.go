@@ -45,6 +45,15 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
+//	35: ADDITIVE — a task that declares `extensionPins: none`. From 35 on,
+//	   the CLI keys such a task on the workspace root's
+//	   putnami.workspace.json and putnami.lock.json without the extension
+//	   pins they hold. A reader below 35 drops the member and keys every byte,
+//	   the wider key, so it raises no stamp.
+//	34: ADDITIVE — a runtime toolchain that declares `settings`, a command
+//	   whose answer keys every task that uses the toolchain. A reader below
+//	   34 would key those tasks without it, so a manifest whose toolchain
+//	   declares settings is stamped 34 from every origin.
 //	33: ADDITIVE — a verb that names its `supervisor`, a command of the same
 //	   manifest. From 33 on, the verb typed alone, outside a `--serve-env`
 //	   run, runs that command once as an interactive command whose job
@@ -467,7 +476,16 @@ const VerbSupervisorContract = 33
 // a result built under other settings, so it refuses the stamp instead.
 const RuntimeToolchainSettingsContract = 34
 
+// ExtensionPinsContract is the contract from which the CLI reads a task's
+// `extensionPins: none`: it keys such a task on the workspace root's
+// putnami.workspace.json and putnami.lock.json without the extension pins they
+// hold. It raises no floor: a reader below it decodes the manifest without the
+// member and keys every byte of both files, the wider key, so
+// RequiredCLIContract never returns it and a manifest that declares the member
+// keeps the stamp its other vocabulary requires.
+const ExtensionPinsContract = 35
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = RuntimeToolchainSettingsContract
+const LatestContract = ExtensionPinsContract

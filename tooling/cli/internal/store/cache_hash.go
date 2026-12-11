@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -1554,7 +1555,7 @@ func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir st
 		}
 		rel, err := filepath.Rel(projectDir, path)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return ProjectConfigScope{Verbatim: scope.Verbatim}
+			return scope.WholeDocuments()
 		}
 		return scope
 	}
@@ -1576,10 +1577,16 @@ func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir st
 			defer wg.Done()
 			buf := make([]byte, 128*1024)
 			for i := range indexes {
+				pinned, lock := pinnedFile(scope.UnpinnedRoot, files[i].path)
 				if files[i].exact {
 					digests[i] = indexedDigest(files[i].path, rawContentVariant, func() []byte {
 						return rawContentDigest(files[i].path, buf)
 					})
+				} else if pinned && files[i].gitCandidate && files[i].info != nil && files[i].info.Mode().IsRegular() {
+					mode := string(sourcebinding.FileMode(files[i].info.Mode(), files[i].indexMode, sourcebinding.HostStatsExecBit))
+					digests[i] = unpinnedDigest(files[i], mode, lock)
+				} else if pinned && !files[i].gitCandidate {
+					digests[i] = unpinnedDigest(files[i], "", lock)
 				} else if files[i].gitCandidate {
 					digests[i] = gitCandidateDigest(files[i], buf, sourcebinding.HostStatsExecBit)
 				} else {
@@ -1816,6 +1823,22 @@ type ProjectConfigScope struct {
 	// lists and keeps this field. A config a glob pattern selects is read
 	// verbatim whatever the scope says (fileEntry.sweptByGlob).
 	Verbatim bool
+	// UnpinnedRoot is the workspace root of a task that declares
+	// extensionPins none. Its putnami.workspace.json and putnami.lock.json are
+	// read without their extension pins (WithoutExtensionPins), whatever
+	// pattern selects them, except a file an input selector lists, which keeps
+	// its exact bytes. Empty keeps every byte. It holds in a Verbatim scope
+	// too: the projection drops the pin values and keeps every other byte,
+	// layout included, so a source-rewriting task that reads no pin still
+	// keys every edit it could make to the text it reads.
+	UnpinnedRoot string
+}
+
+// WholeDocuments is the scope of a config read as a whole document, through a
+// workspace-relative pattern or across a project root: it keeps no option
+// layer, and keeps how the task reads text and extension pins.
+func (s ProjectConfigScope) WholeDocuments() ProjectConfigScope {
+	return ProjectConfigScope{Verbatim: s.Verbatim, UnpinnedRoot: s.UnpinnedRoot}
 }
 
 // projectConfigDigest canonicalizes a project config after dropping its tasks
@@ -2013,4 +2036,206 @@ func hashFileBytes(h hash.Hash, p string) {
 	}
 	defer file.Close()
 	_, _ = io.Copy(h, file)
+}
+
+// Extension pins in a task key.
+//
+// The workspace root's putnami.workspace.json pins an extension with the
+// version constraint of its `extensions` entry, and putnami.lock.json pins the
+// build with its `extensions` entry. Moving one pin rewrites one member of each
+// file. A task whose input selects either file, by name, by a glob or through
+// a git: cut, would key every byte of it, so a pin move re-keyed tasks that
+// never read a pin.
+//
+// A task that declares extensionPins none reads no pin: what the build it runs
+// is reaches its key through the extension's implementation digest. Its key
+// reads the two files with those members projected away
+// (ProjectConfigScope.UnpinnedRoot):
+//
+//	putnami.workspace.json  every byte, but each `extensions` object entry's
+//	                        constraint: the names stay, an array form stays
+//	putnami.lock.json       every byte, but each `extensions` entry: the names
+//	                        stay
+//
+// Every other byte, layout included, stays in the key. A file whose top level
+// is not a JSON object, or whose `extensions` member has a shape the reader
+// does not know, keeps every byte: the hasher never drops bytes on a guess. A
+// file an input selector lists keeps every byte too, since the extension that
+// answers the selector said it reads that file (fileEntry.exact).
+
+// lockFilename is the workspace root's lock file.
+const lockFilename = "putnami.lock.json"
+
+// unpinnedVariant is the fileindex variant of a pinned file's digest without
+// its extension pins.
+const unpinnedVariant = "unpinned"
+
+// unpinnedTag opens the digest of a file read without its extension pins, so
+// it never equals the raw digest of the same bytes.
+const unpinnedTag = "unpinned-workspace-file\x00"
+
+// pinnedFile reports whether path is one of the two files of the workspace
+// root that hold extension pins, and whether it is the lock.
+//
+// A git: input names its files under the physical directory Git lists, while
+// the root is the workspace's own spelling, so a root reached through a
+// symbolic link is compared by the directory it resolves to.
+func pinnedFile(root, path string) (pinned, lock bool) {
+	if root == "" {
+		return false, false
+	}
+	switch filepath.Base(path) {
+	case wsproto.WorkspaceConfigFilename:
+	case lockFilename:
+		lock = true
+	default:
+		return false, false
+	}
+	dir, root := filepath.Dir(filepath.Clean(path)), filepath.Clean(root)
+	if dir != root {
+		physicalDir, dirErr := filepath.EvalSymlinks(dir)
+		physicalRoot, rootErr := filepath.EvalSymlinks(root)
+		if dirErr != nil || rootErr != nil || physicalDir != physicalRoot {
+			return false, false
+		}
+	}
+	return true, lock
+}
+
+// unpinnedDigest is the digest of the pinned file read without its extension
+// pins, or nil when it cannot be read. mode is the Git mode of a regular
+// candidate, which its digest holds as gitCandidateDigest does, and empty for
+// a file an ordinary pattern selects. Each reading has its own tag, so it never
+// equals the raw digest of the same bytes.
+func unpinnedDigest(file fileEntry, mode string, lock bool) []byte {
+	variant := unpinnedVariant
+	if mode != "" {
+		variant = gitFileVariantPrefix + mode + "\x00" + unpinnedVariant
+	}
+	return indexedDigest(file.path, variant, func() []byte {
+		data, err := os.ReadFile(file.path)
+		if err != nil {
+			return nil
+		}
+		h := sha256.New()
+		if mode == "" {
+			h.Write([]byte(unpinnedTag))
+		} else {
+			writeField(h, "git-file-mode-unpinned")
+			writeField(h, mode)
+		}
+		h.Write(WithoutExtensionPins(data, lock))
+		return h.Sum(nil)
+	})
+}
+
+// WithoutExtensionPins returns data with the value of each top-level
+// `extensions` member replaced by its projection without pins: an object keeps
+// its names, each with an empty value, and an array, workspace-config form,
+// keeps every byte. Every byte outside those values is kept as written. Data
+// that is not a JSON object, or whose member has a shape the projection does
+// not know, is returned unchanged.
+func WithoutExtensionPins(data []byte, lock bool) []byte {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return data
+	}
+	type span struct {
+		start, end int64
+		value      []byte
+	}
+	var spans []span
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return data
+		}
+		key, ok := tok.(string)
+		if !ok {
+			return data
+		}
+		start := dec.InputOffset()
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			return data
+		}
+		// encoding/json matches a member name to a field without case, so a
+		// reader decodes `Extensions` as the pins too.
+		if !strings.EqualFold(key, "extensions") {
+			continue
+		}
+		projected, ok := extensionsWithoutPins(raw, lock)
+		if !ok {
+			return data
+		}
+		spans = append(spans, span{start: start, end: dec.InputOffset(), value: projected})
+	}
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('}') {
+		return data
+	}
+	// A second document after the object is no workspace file a reader parses.
+	if _, err := dec.Token(); err != io.EOF {
+		return data
+	}
+	if len(spans) == 0 {
+		return data
+	}
+	out := make([]byte, 0, len(data))
+	at := int64(0)
+	for _, s := range spans {
+		out = append(out, data[at:s.start]...)
+		out = append(out, ':')
+		out = append(out, s.value...)
+		at = s.end
+	}
+	return append(out, data[at:]...)
+}
+
+// extensionsWithoutPins projects one `extensions` value. The workspace config
+// spells it as an array of names, which holds no pin, or an object of name to
+// constraint; the lock spells it as an object of name to entry. An object keeps
+// its names, sorted, each with an empty string. null keeps its bytes.
+func extensionsWithoutPins(raw json.RawMessage, lock bool) ([]byte, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	switch {
+	case bytes.Equal(trimmed, []byte("null")):
+		return trimmed, true
+	case len(trimmed) > 0 && trimmed[0] == '[':
+		if lock {
+			return nil, false
+		}
+		var names []string
+		if json.Unmarshal(trimmed, &names) != nil {
+			return nil, false
+		}
+		return trimmed, true
+	case len(trimmed) > 0 && trimmed[0] == '{':
+		var entries map[string]json.RawMessage
+		if json.Unmarshal(trimmed, &entries) != nil {
+			return nil, false
+		}
+		names := make([]string, 0, len(entries))
+		for name, value := range entries {
+			if !lock {
+				// A workspace pin is a constraint string; another shape is
+				// not a pin this projection knows.
+				var constraint string
+				if json.Unmarshal(value, &constraint) != nil {
+					return nil, false
+				}
+			}
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		unpinned := make(map[string]string, len(names))
+		for _, name := range names {
+			unpinned[name] = ""
+		}
+		projected, err := json.Marshal(unpinned)
+		if err != nil {
+			return nil, false
+		}
+		return projected, true
+	}
+	return nil, false
 }

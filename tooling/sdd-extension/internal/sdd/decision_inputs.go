@@ -272,12 +272,14 @@ func (r *decisionReads) resolveProject() {
 }
 
 // resolveWorkspace is decisions:workspace: every registry of the workspace,
-// what decides whether each runs validate, the ADRs they link, and the files
-// the root's checks name.
+// the project manifests that decide whether each runs validate, the ADRs they
+// link, and the files the root's checks name. The workspace config, whose
+// disable list also decides it, is the task's membership input instead: a
+// file this answer lists keys every byte, extension pins included, and the
+// step reads no pin. A root check that names the workspace config lists it.
 func (r *decisionReads) resolveWorkspace() {
 	r.addSet(true, append([]string{"**/" + featureproto.DecisionsFilename}, decisionBasisExclusions...))
 	r.addSet(true, append([]string{"**/" + featureproto.DecisionsDirname + "/*.json"}, decisionBasisExclusions...))
-	r.addRegular("putnami.workspace.json")
 	for _, dir := range registryDirectories(r.root) {
 		for _, decision := range r.registry(dir) {
 			if adr := decision.ADR; adr != "" {

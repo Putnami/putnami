@@ -354,7 +354,9 @@ func validateDisabled(ws *workspace.Workspace, project *workspace.Project) strin
 		return "its putnami.json"
 	}
 	// The job context carries no workspace configuration, so the step reads
-	// the file, which the decisions:workspace answer lists and keys.
+	// the file, which its membership input, `git:putnami.workspace.json`,
+	// keys without the extension pins: the step reads its disable list and
+	// no pin.
 	var config struct {
 		Disable *struct {
 			Jobs []string `json:"jobs"`

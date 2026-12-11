@@ -316,6 +316,10 @@ func ValidateManifest(m *Manifest) []diag.Diagnostic {
 			diags = append(diags, diag.Errorf("invalid-enum", field+".selection",
 				"invalid task selection %q; the one value is %q, for a task that reads no run selection", task.Selection, TaskSelectionNone))
 		}
+		if task.ExtensionPins != "" && task.ExtensionPins != TaskExtensionPinsNone {
+			diags = append(diags, diag.Errorf("invalid-enum", field+".extensionPins",
+				"invalid task extensionPins %q; the one value is %q, for a task that reads no extension pin", task.ExtensionPins, TaskExtensionPinsNone))
+		}
 		if task.ReadsNoSelection() && task.Batchable != nil {
 			diags = append(diags, diag.Errorf("invalid-value", field+".selection",
 				"a batchable task cannot declare selection %q: a batch hands its members to the task as its selected projects", TaskSelectionNone))

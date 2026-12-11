@@ -117,8 +117,13 @@ func TestValidateConfigProjectCacheContract(t *testing.T) {
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
-	if want := []string{"args", "cache", "command", "cwd", "declares", "description", "inputs", "kind", "reads", "timeoutMs"}; !slices.Equal(keys, want) {
+	if want := []string{"args", "cache", "command", "cwd", "declares", "description", "extensionPins", "inputs", "kind", "reads", "timeoutMs"}; !slices.Equal(keys, want) {
 		t.Fatalf("%s fields = %v, want %v", validateConfigTaskName, keys, want)
+	}
+	// The check reads the workspace name, its @putnami/cloud options, aliases
+	// and groups, and no extension pin: a pin move keeps its key.
+	if pins := string(fields["extensionPins"]); pins != `"none"` {
+		t.Fatalf("extensionPins = %s, want \"none\"", pins)
 	}
 
 	task := readValidateConfigTask(t)
@@ -216,6 +221,8 @@ func TestValidateConfigProjectReadsOnlyKeyedFiles(t *testing.T) {
 			if !strings.Contains(baseline, "Validated authored Config workspace-native/my-app-config@1.2.3 for prod.") {
 				t.Fatalf("fixture does not validate:\n%s", baseline)
 			}
+
+			assertExtensionPinsUnread(t, full)
 
 			keyed := keyedValidateConfigFiles(t, task, full, "apps/my-app")
 			pruned := t.TempDir()
@@ -569,4 +576,54 @@ func TestValidateConfigProjectAcceptsAProviderNamedProject(t *testing.T) {
 			t.Fatalf("err = %v, want the working-directory refusal a putnami.json lookup gives", err)
 		}
 	})
+}
+
+// assertExtensionPinsUnread moves the extension pins of the workspace root's
+// putnami.workspace.json, when the fixture has one, and of its
+// putnami.lock.json, and asserts that the check answers byte for byte as it
+// did: the task declares extensionPins none, so its key holds neither pin,
+// and a check that read one would replay a stale verdict. The files are put
+// back as they were.
+func assertExtensionPinsUnread(t *testing.T, workspaceRoot string) {
+	t.Helper()
+	configPath := filepath.Join(workspaceRoot, "putnami.workspace.json")
+	lockPath := filepath.Join(workspaceRoot, "putnami.lock.json")
+	originalConfig, configErr := os.ReadFile(configPath)
+	originalLock, lockErr := os.ReadFile(lockPath)
+	defer func() {
+		if configErr == nil {
+			_ = os.WriteFile(configPath, originalConfig, 0o600)
+		}
+		if lockErr == nil {
+			_ = os.WriteFile(lockPath, originalLock, 0o600)
+		} else {
+			_ = os.Remove(lockPath)
+		}
+	}()
+	pin := func(version string) string {
+		t.Helper()
+		if configErr == nil {
+			var config map[string]any
+			if err := json.Unmarshal(originalConfig, &config); err != nil {
+				t.Fatal(err)
+			}
+			config["extensions"] = map[string]string{"@putnami/cloud": version, "@putnami/sdd": version}
+			data, err := json.Marshal(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(configPath, data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		lock := `{"version":5,"extensions":{"@putnami/cloud":{"version":"` + version + `","integrity":"sha256-` + version + `"},"@putnami/sdd":{"version":"` + version + `","integrity":"sha256-` + version + `"}},"templates":{}}`
+		if err := os.WriteFile(lockPath, []byte(lock), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return validateConfigOutcomeOf(t, workspaceRoot)
+	}
+	before := pin("0.6.3-20261208183955-f51578bc2")
+	if after := pin("0.7.0-20261211120000-0123456789a"); after != before {
+		t.Errorf("moving the extension pins changed the outcome, so the check reads a pin its key does not hold:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
 }

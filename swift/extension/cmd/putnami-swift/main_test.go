@@ -67,6 +67,9 @@ func TestLintFailsOnABrokenDocumentationLinkUnlessDocsLinksIsOff(t *testing.T) {
 	if got, want := manifest.Tasks["lint-docs"].Inputs, docslinks.Inputs(); !reflect.DeepEqual(got, want) {
 		t.Errorf("lint-docs inputs = %+v, want %+v", got, want)
 	}
+	if got := manifest.Tasks["lint-docs"].ExtensionPins; got != docslinks.ExtensionPins {
+		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
+	}
 
 	root := t.TempDir()
 	write := func(rel, content string) {

@@ -311,6 +311,9 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 	if scope.Verbatim {
 		key += "|verbatim"
 	}
+	if scope.UnpinnedRoot != "" {
+		key += "|unpinned\x00" + scope.UnpinnedRoot
+	}
 	if namesInputSelector(patterns) && expander != nil {
 		key += "|expander\x00" + expander.Identity()
 	}
@@ -892,7 +895,7 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 		// Every project config under the workspace root belongs to some other
 		// project, so a workspace-scoped pattern reads it whole.
 		workspaceHash, err := cm.lookupFileHash(k.WorkspaceRoot, k.WorkspaceFilePatterns, k.InputExpander,
-			ProjectConfigScope{Verbatim: k.ConfigScope.Verbatim})
+			k.ConfigScope.WholeDocuments())
 		if err != nil {
 			return "", fmt.Errorf("hash workspace files: %w", err)
 		}

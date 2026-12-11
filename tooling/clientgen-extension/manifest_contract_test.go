@@ -498,6 +498,11 @@ func TestValidateContributesTheWorkspaceGuard(t *testing.T) {
 		t.Fatalf("the guard inputs are %+v, want %+v: the check reads the candidate cut, and `git:**` is the key that holds it",
 			task.Inputs, wantInputs)
 	}
+	// The guard reads committed sources and manifests, never an extension pin:
+	// a pin move keeps its key.
+	if task.ExtensionPins != proto.TaskExtensionPinsNone {
+		t.Fatalf("the guard extensionPins = %q, want %q", task.ExtensionPins, proto.TaskExtensionPinsNone)
+	}
 	if task.Cache.Key != nil {
 		t.Fatalf("the guard declares the cache key %+v; its key is its `git:**` input and nothing else", task.Cache.Key)
 	}

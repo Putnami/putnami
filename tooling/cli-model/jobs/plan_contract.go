@@ -223,6 +223,17 @@ func ReadsNoSelection(job *ScheduledJob) bool {
 	return ok && task.ReadsNoSelection()
 }
 
+// ReadsNoExtensionPin reports whether the manifest task job executes declares
+// that it reads no extension pin (extensionPins none). Such a job keys the
+// workspace root's config and lock without their extension pins.
+func ReadsNoExtensionPin(job *ScheduledJob) bool {
+	if job == nil || job.Step == nil || job.Step.Task == "" || job.Extension == nil {
+		return false
+	}
+	task, ok := job.Extension.Tasks[job.Step.Task]
+	return ok && task.ReadsNoExtensionPin()
+}
+
 // HasExternalEffects reports whether job writes outside the workspace: its
 // command's resolved traits declare registry or cloud side effects, or the
 // manifest task it runs declares a registry or cloud effect. The capability

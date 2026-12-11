@@ -418,6 +418,16 @@ toolchain's jobs receive and keys every task that uses the toolchain on the
 answer. A reader below 34 would key those tasks without it and serve a result
 built under other settings, so the floor binds a manifest wherever it loads
 from. Only a manifest whose toolchain declares settings is stamped 34.
+Contract `35` (`ExtensionPinsContract`) is additive for a task that declares
+`extensionPins: none`. From 35 on, the CLI keys such a task on the workspace
+root's `putnami.workspace.json` without the version constraint of each
+`extensions` entry and on its `putnami.lock.json` without each `extensions`
+entry, so moving an extension pin keeps the task's key. A reader below 35
+decodes the manifest without the member and keys every byte of both files,
+the wider key, so the member raises no floor: a manifest that declares it
+keeps the stamp its other vocabulary requires. An older reader's strict
+validation (`putnami extensions validate`, an extension's packaging) refuses
+the member it does not know.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

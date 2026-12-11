@@ -3135,6 +3135,7 @@
       "timeoutMs": 600000
     },
     "cloud-validate-config-project": {
+      "extensionPins": "none",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": ["validate-config-project"],

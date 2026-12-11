@@ -314,7 +314,6 @@ func TestDecisionSelectorsListWhatTheVerdictReads(t *testing.T) {
 	if want := []string{
 		"decisions.json",
 		"doc/adr/0001-scale.md",
-		"putnami.workspace.json",
 		"services/api/decisions/API-1.json",
 		"services/api/infra/requirements.json",
 		"services/api/putnami.json",
@@ -331,6 +330,15 @@ func TestDecisionSelectorsListWhatTheVerdictReads(t *testing.T) {
 		if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 			t.Errorf("%s breaks the input-resolve contract: %v", answer.Selector, diags)
 		}
+	}
+
+	// A root check that names the workspace config reads every byte of it,
+	// extension pins included, so the answer lists it.
+	committedDecisions(t, root, `{"protocolVersion":1,"decisions":[
+	{"id":"D-3","statement":"the workspace pins its extensions","settled":"2026-12-11","settledBy":"owner",
+	 "check":{"kind":"json-value","files":["putnami.workspace.json"],"pointer":"/name","rule":"equals","value":"w"}}]}`)
+	if answer := ResolveDecisionInputs(root, wsproto.InputResolveQuery{Project: ".", Selector: DecisionsWorkspaceSelector}); !slices.Contains(answer.Files, "putnami.workspace.json") {
+		t.Errorf("decisions:workspace files = %v, want the workspace config a root check names", answer.Files)
 	}
 
 	for _, query := range []wsproto.InputResolveQuery{
