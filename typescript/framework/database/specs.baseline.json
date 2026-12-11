@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "typescript/relational-persistence#cancellation",
+    "typescript/relational-persistence#compiled-find-reads-rows-in-place",
     "typescript/relational-persistence#connection-url",
     "typescript/relational-persistence#declared-infrastructure",
     "typescript/relational-persistence#lazy-transaction",

@@ -117,6 +117,21 @@ describe('the statement of a find', () => {
     });
   });
 
+  it('selects each column under its property where the client reads it so, and any other as it is', async () => {
+    const Named = Table('find_named', {
+      id: Key(String),
+      name: Column(String, { columnName: 'full_name' }),
+      tags: Column(String, { columnName: 'tagList' }),
+      order: Column(String),
+    });
+    await new Repository(Named).get({ id: 'n1' });
+    expect(sentTemplate(sent[0]).strings).toEqual([
+      'SELECT "id", "full_name", "tag_list" AS "tags", "order" FROM "find_named" WHERE "id" = ',
+      ' LIMIT ',
+      '',
+    ]);
+  });
+
   it('writes each compared column, the ORDER BY and the OFFSET as the fragments write them', async () => {
     await new Repository(Items).find(
       { ownerId: 'o1', isDone: false },

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import { resetConfigLoader, runInContext } from '@putnami/runtime';
 import { QueryAbortError } from '../src/abort';
 import { closeDatabase, database } from '../src/factory';
-import { Column, DateIso, entityHelper, Int, Key, Optional, Repository, Table } from '../src/index';
+import { Column, DateIso, EntityHelper, entityHelper, Int, Key, Optional, Repository, Table } from '../src/index';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
 import { createDatasourceClient } from '../src/postgres/datasource-client';
 import { createDriverPool } from '../src/postgres/driver-pool';
@@ -244,19 +244,22 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
       label: '<one>',
     } as never);
     expect(await outcome(() => orders.get({ tenantId: 'a', id: 2 }), false)).toEqual({ code: '42703' });
-    // The columns the table has, under their properties; the one the schema lacks is not read.
+    // The columns the table has, read as the client path reads them; the one the schema lacks is not read.
     const known = new Repository(OrdersKnown);
-    expect(await known.get({ tenantId: 'a', id: 2 })).toEqual({
-      tenantId: 'a',
-      id: 2,
-      order: 1,
-      user: null,
-      label: null,
-    } as never);
-    expect(await known.find({ tenantId: 'a' }, { orderBy: 'id' })).toEqual([
-      { tenantId: 'a', id: 1, order: 3, user: 'u1', label: 'first' },
-      { tenantId: 'a', id: 2, order: 1, user: null, label: null },
-    ] as never);
+    const O2 = `SELECT * FROM ${O} WHERE tenant_id = $1 ORDER BY id`;
+    expect<unknown>({ value: await known.find({ tenantId: 'a' }, { orderBy: 'id' }) }).toEqual(
+      await viaClient(OrdersKnown as never, O2, ['a']),
+    );
+    // A Bun row whose columns are the properties is the entity itself.
+    const read = spyOn(EntityHelper.prototype as never, 'readDriverRow' as never);
+    try {
+      const thing = await things.get({ id: 't1' });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read.mock.results[0]?.value).toBe(read.mock.calls[0]?.[0]);
+      expect(Object.getPrototypeOf(thing)).toBe(Object.prototype);
+    } finally {
+      read.mockRestore();
+    }
     const ghosts = new Repository(Ghost);
     expect(await outcome(() => ghosts.get({ id: 'g1' }), false)).toEqual({ code: '42P01' });
     expect(await outcome(() => ghosts.get({ id: 'g1' }), true)).toEqual({ code: '42P01' });

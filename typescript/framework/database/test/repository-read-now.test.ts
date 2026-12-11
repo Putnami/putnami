@@ -1250,9 +1250,11 @@ describe('the entities of a driver result', () => {
     expect(helper.driverEntities(result([row]))).toEqual([{ id: 1, label: '<a>' }] as never);
     expect(calls).toBe(1);
     const missing = { id: 2, label: undefined };
-    const [read] = helper.driverEntities(result([missing])) as unknown[];
-    expect(read).toEqual({ id: 2 });
-    expect(missing).toEqual({ id: 2, label: undefined });
+    const [read] = helper.driverEntities(result([missing])) as Record<string, unknown>[];
+    expect(read).not.toBe(missing);
+    expect(read).toStrictEqual({ id: 2 });
+    expect(Object.hasOwn(read as object, 'label')).toBe(false);
+    expect(Object.keys(missing)).toEqual(['id', 'label']);
     expect(calls).toBe(1);
   });
 

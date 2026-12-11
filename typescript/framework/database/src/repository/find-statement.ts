@@ -1,8 +1,8 @@
 import { RepositoryError, type RepositoryErrorCode } from '../errors';
 import type { EntityHelper } from '../metadata/entity.helper';
-import { assertSafeIdentifier, isSafeIdentifier } from '../metadata/identifier';
-import { fromCamel } from '../postgres/sql-query';
-import type { TableDefinition, TableField } from '../table';
+import { assertSafeIdentifier } from '../metadata/identifier';
+import { clientColumnKey, fromCamel } from '../postgres/sql-query';
+import type { TableDefinition } from '../table';
 import { parseConditionValue } from './query-builder';
 
 /**
@@ -273,20 +273,21 @@ function orderByClause<T extends TableDefinition>(helper: EntityHelper<T>, order
 
 /**
  * The columns a compiled find selects: each field of the schema, in its order,
- * as the identifier the client's `sql(name)` builder writes, under its
- * property name when the two differ (`"created_at" AS "createdAt"`). The
- * driver's rows then hold the entity's keys, in its order, and are read in
- * place (see EntityHelper.driverEntities). A property that is not a safe
- * identifier selects `*`, read as before.
+ * written as the client's `sql(name)` builder writes it, under its property
+ * name when the field is read from that column today (its camelCase name is
+ * the property or the field's `columnName`): `"created_at" AS "createdAt"`.
+ * The driver's rows then hold the entity's keys, in its order, and are read
+ * in place (see EntityHelper.driverEntities). A column no read finds under
+ * its camelCase name (`full_name` for `name`) is selected as it is, and its
+ * table's rows are copied, as before.
  */
 function selectList<T extends TableDefinition>(helper: EntityHelper<T>): string {
-  // biome-ignore lint/complexity/useLiteralKeys: the helper's table, which its public surface does not expose.
-  const schema = (helper['tableDef'] as TableDefinition).schema;
   const columns: string[] = [];
-  for (const prop of Object.keys(schema)) {
-    if (!isSafeIdentifier(prop)) return '*';
-    const name = fromCamel((schema[prop] as TableField).options.columnName ?? prop);
-    columns.push(name === prop ? `"${name}"` : `"${name}" AS "${prop}"`);
+  for (const prop of Object.keys(helper.schemaDefinition)) {
+    const column = quoted(helper.columnName(prop));
+    const read = clientColumnKey(column.slice(1, -1));
+    const aliased = read === prop || read === helper.columnName(prop);
+    columns.push(aliased && column !== `"${prop}"` ? `${column} AS "${prop.replaceAll('"', '""')}"` : column);
   }
   return columns.length > 0 ? columns.join(', ') : '*';
 }
