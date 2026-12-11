@@ -40,6 +40,13 @@ export type RouteServer = BunServer<unknown>;
 /** The context of a request a generated route serves: opaque to the generated code. */
 export type RouteContext = HttpRequestContext;
 
+/** Builds the one context of a request of a route, written in one pass with the route's constants. */
+export type RouteContextOf = (
+  req: Request,
+  server: RouteServer,
+  params: Record<string, string> | undefined,
+) => RouteContext;
+
 /** A route the server compiled at start, as its generated function reads it. */
 export interface GeneratedRoute {
   /** The route's handler: for an endpoint, its input validation then its handler. */
@@ -92,13 +99,12 @@ export interface RouteRuntime {
     route: GeneratedRoute,
     params: Record<string, string> | undefined,
   ): RouteAnswer;
-  /** The one context of the request, matched to `route`. */
-  context(
-    req: Request,
-    server: RouteServer,
-    route: GeneratedRoute,
-    params: Record<string, string> | undefined,
-  ): RouteContext;
+  /**
+   * The factory of the contexts of `route`'s requests, built at start: each
+   * gives the one context of a request, written in one pass with the route's
+   * constants, in the shape of the generated routes' contexts.
+   */
+  contextOf(route: GeneratedRoute): RouteContextOf;
   /** Bounds every read of the request's body at its route's limit, before any form or handler reads it. */
   bound(ctx: RouteContext): void;
   /** The 413 of a request whose body is over its limit, which answers in place of the handler; `undefined` otherwise. */
@@ -149,7 +155,7 @@ export interface GeneratedRoutes {
 }
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 3;
+const GENERATOR_VERSION = 4;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -383,6 +389,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   checkRoute(route);
   const record = `R${index}`;
   const handler = `H${index}`;
+  const context = `C${index}`;
   const out: string[] = [];
   out.push(line(2, `// ${route.method} ${route.route.startsWith('/') ? route.route : `/${route.route}`}`));
   out.push(
@@ -433,6 +440,13 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   route.forms.forEach((form, i) => {
     out.push(line(2, `const ${forms.constants[i]} = rt.form(${record}, ${i});`, form.option));
   });
+  out.push(
+    line(
+      2,
+      `const ${context} = rt.contextOf(${record});`,
+      "the route's context: its constants, written with the request's fields",
+    ),
+  );
   out.push(...head);
   // A route with no form and no deadline answers with the Response of its handler's value itself.
   const direct = route.forms.length === 0 && !shape.deadlines;
@@ -441,7 +455,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
       line(4, 'const arrivedAt = performance.now();', 'http({ requestTimeoutMs }): on, counted from the arrival'),
     );
   }
-  out.push(line(4, `const ctx = rt.context(req, server, ${record}, ${params});`, 'the one object of the request'));
+  out.push(line(4, `const ctx = ${context}(req, server, ${params});`, 'the one object of the request'));
   const bodyOption = route.bodyBound === 'route' ? "the route's maxBodySizeBytes" : 'http({ maxBodySizeBytes })';
   const bound = line(6, 'rt.bound(ctx);', `${bodyOption}: on, before any form or handler reads the body`);
   const run = shape.asyncContext ? `rt.inContext(ctx, run_${name})` : `run_${name}(ctx)`;

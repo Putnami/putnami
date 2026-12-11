@@ -12,17 +12,18 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '0f0b0e654f203171';
+export const fingerprint = '1f08c12bdb4be335';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
   const R0 = rt.route('GET', '/plain'); // compiled at start
   const H0 = R0.handler; // the handler
   const F0_0 = rt.form(R0, 0); // http({ securityHeaders })
+  const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R0, undefined); // the one object of the request
+    const ctx = C0(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_plain); // http({ asyncContext }): on
@@ -73,14 +74,79 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     return answer;
   }
 
-  // GET /page
-  const R1 = rt.route('GET', '/page'); // compiled at start
+  // GET /answers/query
+  const R1 = rt.route('GET', '/answers/query'); // compiled at start
   const H1 = R1.handler; // the handler
   const F1_0 = rt.form(R1, 0); // http({ securityHeaders })
+  const C1 = rt.contextOf(R1); // the route's context: its constants, written with the request's fields
+  function GET_answers_query(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C1(req, server, undefined); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_query); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_query(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let p0 = false;
+    try {
+      p0 = F1_0.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    let value: unknown;
+    try {
+      value = H1(ctx);
+    } catch (error) {
+      return settle_GET_answers_query(ctx, 1, rt.failure(ctx, error), p0);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, value), p0); // JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, settled), p0),
+      (error: unknown) => settle_GET_answers_query(ctx, 1, rt.failure(ctx, error), p0),
+    );
+  }
+  function settle_GET_answers_query(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_query(ctx, depth, response, p0),
+        (error: unknown) => rt.answerError(ctx, error),
+      );
+    }
+    return leave_GET_answers_query(ctx, depth, answer, p0);
+  }
+  function leave_GET_answers_query(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    p0: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    try {
+      if (depth > 0 && !p0) answer = F1_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    return answer;
+  }
+
+  // GET /page
+  const R2 = rt.route('GET', '/page'); // compiled at start
+  const H2 = R2.handler; // the handler
+  const F2_0 = rt.form(R2, 0); // http({ securityHeaders })
+  const C2 = rt.contextOf(R2); // the route's context: its constants, written with the request's fields
   function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R1, undefined); // the one object of the request
+    const ctx = C2(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_page); // http({ asyncContext }): on
@@ -93,21 +159,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F1_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F2_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H1(ctx);
+      value = H2(ctx);
     } catch (error) {
       return settle_GET_page(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_page(ctx, 1, rt.respond(ctx, R1, value), p0); // JSON: Response.json
+      return settle_GET_page(ctx, 1, rt.respond(ctx, R2, value), p0); // JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_page(ctx, 1, rt.respond(ctx, R1, settled), p0),
+      (settled) => settle_GET_page(ctx, 1, rt.respond(ctx, R2, settled), p0),
       (error: unknown) => settle_GET_page(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -124,7 +190,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F1_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F2_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -132,13 +198,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // GET /users
-  const R2 = rt.route('GET', '/users'); // compiled at start
-  const H2 = R2.handler; // endpoint: input validated
-  const F2_0 = rt.form(R2, 0); // http({ securityHeaders })
+  const R3 = rt.route('GET', '/users'); // compiled at start
+  const H3 = R3.handler; // endpoint: input validated
+  const F3_0 = rt.form(R3, 0); // http({ securityHeaders })
+  const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
   function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R2, undefined); // the one object of the request
+    const ctx = C3(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_users); // http({ asyncContext }): on
@@ -151,21 +218,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F2_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F3_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H2(ctx);
+      value = H3(ctx);
     } catch (error) {
       return settle_GET_users(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_users(ctx, 1, rt.respond(ctx, R2, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_GET_users(ctx, 1, rt.respond(ctx, R3, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_users(ctx, 1, rt.respond(ctx, R2, settled), p0),
+      (settled) => settle_GET_users(ctx, 1, rt.respond(ctx, R3, settled), p0),
       (error: unknown) => settle_GET_users(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -182,7 +249,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F2_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F3_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -190,14 +257,15 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // GET /users/[id]
-  const R3 = rt.route('GET', '/users/[id]'); // compiled at start
-  const H3 = R3.handler; // endpoint: input validated
-  const F3_0 = rt.form(R3, 0); // http({ securityHeaders })
+  const R4 = rt.route('GET', '/users/[id]'); // compiled at start
+  const H4 = R4.handler; // endpoint: input validated
+  const F4_0 = rt.form(R4, 0); // http({ securityHeaders })
+  const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R3, params); // the one object of the request
+    const ctx = C4(req, server, params); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
@@ -210,21 +278,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F3_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F4_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H3(ctx);
+      value = H4(ctx);
     } catch (error) {
       return settle_GET_users_id(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_users_id(ctx, 1, rt.respond(ctx, R3, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_GET_users_id(ctx, 1, rt.respond(ctx, R4, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_users_id(ctx, 1, rt.respond(ctx, R3, settled), p0),
+      (settled) => settle_GET_users_id(ctx, 1, rt.respond(ctx, R4, settled), p0),
       (error: unknown) => settle_GET_users_id(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -241,7 +309,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F3_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F4_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -249,13 +317,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // GET /answers/sync
-  const R4 = rt.route('GET', '/answers/sync'); // compiled at start
-  const H4 = R4.handler; // endpoint: input validated
-  const F4_0 = rt.form(R4, 0); // http({ securityHeaders })
+  const R5 = rt.route('GET', '/answers/sync'); // compiled at start
+  const H5 = R5.handler; // endpoint: input validated
+  const F5_0 = rt.form(R5, 0); // http({ securityHeaders })
+  const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R4, undefined); // the one object of the request
+    const ctx = C5(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_sync); // http({ asyncContext }): on
@@ -268,21 +337,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F4_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F5_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H4(ctx);
+      value = H5(ctx);
     } catch (error) {
       return settle_GET_answers_sync(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R4, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R5, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R4, settled), p0),
+      (settled) => settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R5, settled), p0),
       (error: unknown) => settle_GET_answers_sync(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -299,7 +368,78 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F4_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F5_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    return answer;
+  }
+
+  // GET /answers/fields/[word]
+  const R6 = rt.route('GET', '/answers/fields/[word]'); // compiled at start
+  const H6 = R6.handler; // endpoint: input validated
+  const F6_0 = rt.form(R6, 0); // http({ securityHeaders })
+  const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
+  function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
+    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const params = req.params; // path parameters: word
+    if (!rt.paramsAgree(params, R6)) return rt.serve(req, server); // as the JS router reads word
+    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
+    const ctx = C6(req, server, params); // the one object of the request
+    let answer: RouteResult;
+    try {
+      answer = rt.inContext(ctx, run_GET_answers_fields_word); // http({ asyncContext }): on
+    } catch (error) {
+      answer = Promise.reject(error);
+    }
+    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function run_GET_answers_fields_word(): RouteResult {
+    const ctx = rt.taken(); // the context inContext ran with
+    let p0 = false;
+    try {
+      p0 = F6_0.passes(ctx); // http({ securityHeaders }): passes
+    } catch (error) {
+      return rt.answerError(ctx, error);
+    }
+    let value: unknown;
+    try {
+      value = H6(ctx);
+    } catch (error) {
+      return settle_GET_answers_fields_word(ctx, 1, rt.failure(ctx, error), p0);
+    }
+    if (!rt.isThenable(value)) {
+      return settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R6, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+    }
+    return Promise.resolve(value).then(
+      (settled) => settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R6, settled), p0),
+      (error: unknown) => settle_GET_answers_fields_word(ctx, 1, rt.failure(ctx, error), p0),
+    );
+  }
+  function settle_GET_answers_fields_word(
+    ctx: RouteContext,
+    depth: number,
+    answer: RouteResult,
+    p0: boolean,
+  ): RouteResult {
+    if (answer instanceof Promise) {
+      return answer.then(
+        (response) => leave_GET_answers_fields_word(ctx, depth, response, p0),
+        (error: unknown) => rt.answerError(ctx, error),
+      );
+    }
+    return leave_GET_answers_fields_word(ctx, depth, answer, p0);
+  }
+  function leave_GET_answers_fields_word(
+    ctx: RouteContext,
+    depth: number,
+    response: RouteResponse,
+    p0: boolean,
+  ): RouteResult {
+    if (response instanceof Response) return response; // a native answer: no form reads it
+    let answer = response;
+    try {
+      if (depth > 0 && !p0) answer = F6_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -307,13 +447,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // GET /answers/empty
-  const R5 = rt.route('GET', '/answers/empty'); // compiled at start
-  const H5 = R5.handler; // endpoint: input validated
-  const F5_0 = rt.form(R5, 0); // http({ securityHeaders })
+  const R7 = rt.route('GET', '/answers/empty'); // compiled at start
+  const H7 = R7.handler; // endpoint: input validated
+  const F7_0 = rt.form(R7, 0); // http({ securityHeaders })
+  const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
   function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R5, undefined); // the one object of the request
+    const ctx = C7(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_empty); // http({ asyncContext }): on
@@ -326,21 +467,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F5_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F7_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H5(ctx);
+      value = H7(ctx);
     } catch (error) {
       return settle_GET_answers_empty(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R5, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R7, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R5, settled), p0),
+      (settled) => settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R7, settled), p0),
       (error: unknown) => settle_GET_answers_empty(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -362,7 +503,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F5_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F7_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -370,13 +511,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // GET /answers/throws
-  const R6 = rt.route('GET', '/answers/throws'); // compiled at start
-  const H6 = R6.handler; // endpoint: input validated
-  const F6_0 = rt.form(R6, 0); // http({ securityHeaders })
+  const R8 = rt.route('GET', '/answers/throws'); // compiled at start
+  const H8 = R8.handler; // endpoint: input validated
+  const F8_0 = rt.form(R8, 0); // http({ securityHeaders })
+  const C8 = rt.contextOf(R8); // the route's context: its constants, written with the request's fields
   function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R6, undefined); // the one object of the request
+    const ctx = C8(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_throws); // http({ asyncContext }): on
@@ -389,21 +531,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F6_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F8_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H6(ctx);
+      value = H8(ctx);
     } catch (error) {
       return settle_GET_answers_throws(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R6, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R8, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R6, settled), p0),
+      (settled) => settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R8, settled), p0),
       (error: unknown) => settle_GET_answers_throws(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -425,7 +567,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F6_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F8_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -433,13 +575,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // GET /answers/thenable
-  const R7 = rt.route('GET', '/answers/thenable'); // compiled at start
-  const H7 = R7.handler; // endpoint: input validated
-  const F7_0 = rt.form(R7, 0); // http({ securityHeaders })
+  const R9 = rt.route('GET', '/answers/thenable'); // compiled at start
+  const H9 = R9.handler; // endpoint: input validated
+  const F9_0 = rt.form(R9, 0); // http({ securityHeaders })
+  const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
   function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R7, undefined); // the one object of the request
+    const ctx = C9(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_thenable); // http({ asyncContext }): on
@@ -452,21 +595,21 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     const ctx = rt.taken(); // the context inContext ran with
     let p0 = false;
     try {
-      p0 = F7_0.passes(ctx); // http({ securityHeaders }): passes
+      p0 = F9_0.passes(ctx); // http({ securityHeaders }): passes
     } catch (error) {
       return rt.answerError(ctx, error);
     }
     let value: unknown;
     try {
-      value = H7(ctx);
+      value = H9(ctx);
     } catch (error) {
       return settle_GET_answers_thenable(ctx, 1, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R7, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R9, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R7, settled), p0),
+      (settled) => settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R9, settled), p0),
       (error: unknown) => settle_GET_answers_thenable(ctx, 1, rt.failure(ctx, error), p0),
     );
   }
@@ -493,7 +636,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F7_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F9_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -501,13 +644,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // POST /users
-  const R8 = rt.route('POST', '/users'); // compiled at start
-  const H8 = R8.handler; // endpoint: input validated
-  const F8_0 = rt.form(R8, 0); // http({ securityHeaders })
-  const F8_1 = rt.form(R8, 1); // http({ originGuard })
+  const R10 = rt.route('POST', '/users'); // compiled at start
+  const H10 = R10.handler; // endpoint: input validated
+  const F10_0 = rt.form(R10, 0); // http({ securityHeaders })
+  const F10_1 = rt.form(R10, 1); // http({ originGuard })
+  const C10 = rt.contextOf(R10); // the route's context: its constants, written with the request's fields
   function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R8, undefined); // the one object of the request
+    const ctx = C10(req, server, undefined); // the one object of the request
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -522,10 +666,10 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     let early: RouteResult; // an answer of a form, which ends the request
     try {
-      p0 = F8_0.passes(ctx); // http({ securityHeaders }): passes
-      const p1 = F8_1.passes(ctx); // http({ originGuard }): passes
+      p0 = F10_0.passes(ctx); // http({ securityHeaders }): passes
+      const p1 = F10_1.passes(ctx); // http({ originGuard }): passes
       if (!p1) {
-        early = F8_1.answer(ctx); // http({ originGuard }): answer
+        early = F10_1.answer(ctx); // http({ originGuard }): answer
       }
     } catch (error) {
       return rt.answerError(ctx, error);
@@ -535,15 +679,15 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (refusal !== undefined) return settle_POST_users(ctx, 2, rt.failure(ctx, refusal), p0); // answers 413
     let value: unknown;
     try {
-      value = H8(ctx);
+      value = H10(ctx);
     } catch (error) {
       return settle_POST_users(ctx, 2, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_POST_users(ctx, 2, rt.respond(ctx, R8, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_POST_users(ctx, 2, rt.respond(ctx, R10, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_POST_users(ctx, 2, rt.respond(ctx, R8, settled), p0),
+      (settled) => settle_POST_users(ctx, 2, rt.respond(ctx, R10, settled), p0),
       (error: unknown) => settle_POST_users(ctx, 2, rt.failure(ctx, error), p0),
     );
   }
@@ -560,7 +704,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F8_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F10_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -568,14 +712,15 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // PATCH /users/[id]
-  const R9 = rt.route('PATCH', '/users/[id]'); // compiled at start
-  const H9 = R9.handler; // endpoint: input validated
-  const F9_0 = rt.form(R9, 0); // http({ securityHeaders })
-  const F9_1 = rt.form(R9, 1); // http({ originGuard })
+  const R11 = rt.route('PATCH', '/users/[id]'); // compiled at start
+  const H11 = R11.handler; // endpoint: input validated
+  const F11_0 = rt.form(R11, 0); // http({ securityHeaders })
+  const F11_1 = rt.form(R11, 1); // http({ originGuard })
+  const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R9, params); // the one object of the request
+    const ctx = C11(req, server, params); // the one object of the request
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -590,10 +735,10 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     let early: RouteResult; // an answer of a form, which ends the request
     try {
-      p0 = F9_0.passes(ctx); // http({ securityHeaders }): passes
-      const p1 = F9_1.passes(ctx); // http({ originGuard }): passes
+      p0 = F11_0.passes(ctx); // http({ securityHeaders }): passes
+      const p1 = F11_1.passes(ctx); // http({ originGuard }): passes
       if (!p1) {
-        early = F9_1.answer(ctx); // http({ originGuard }): answer
+        early = F11_1.answer(ctx); // http({ originGuard }): answer
       }
     } catch (error) {
       return rt.answerError(ctx, error);
@@ -603,15 +748,15 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (refusal !== undefined) return settle_PATCH_users_id(ctx, 2, rt.failure(ctx, refusal), p0); // answers 413
     let value: unknown;
     try {
-      value = H9(ctx);
+      value = H11(ctx);
     } catch (error) {
       return settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R9, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R11, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R9, settled), p0),
+      (settled) => settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R11, settled), p0),
       (error: unknown) => settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), p0),
     );
   }
@@ -628,7 +773,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F9_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F11_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -636,14 +781,15 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   }
 
   // DELETE /users/[id]
-  const R10 = rt.route('DELETE', '/users/[id]'); // compiled at start
-  const H10 = R10.handler; // endpoint: input validated
-  const F10_0 = rt.form(R10, 0); // http({ securityHeaders })
-  const F10_1 = rt.form(R10, 1); // http({ originGuard })
+  const R12 = rt.route('DELETE', '/users/[id]'); // compiled at start
+  const H12 = R12.handler; // endpoint: input validated
+  const F12_0 = rt.form(R12, 0); // http({ securityHeaders })
+  const F12_1 = rt.form(R12, 1); // http({ originGuard })
+  const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
     const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = rt.context(req, server, R10, params); // the one object of the request
+    const ctx = C12(req, server, params); // the one object of the request
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -658,10 +804,10 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     let early: RouteResult; // an answer of a form, which ends the request
     try {
-      p0 = F10_0.passes(ctx); // http({ securityHeaders }): passes
-      const p1 = F10_1.passes(ctx); // http({ originGuard }): passes
+      p0 = F12_0.passes(ctx); // http({ securityHeaders }): passes
+      const p1 = F12_1.passes(ctx); // http({ originGuard }): passes
       if (!p1) {
-        early = F10_1.answer(ctx); // http({ originGuard }): answer
+        early = F12_1.answer(ctx); // http({ originGuard }): answer
       }
     } catch (error) {
       return rt.answerError(ctx, error);
@@ -671,15 +817,15 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (refusal !== undefined) return settle_DELETE_users_id(ctx, 2, rt.failure(ctx, refusal), p0); // answers 413
     let value: unknown;
     try {
-      value = H10(ctx);
+      value = H12(ctx);
     } catch (error) {
       return settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), p0);
     }
     if (!rt.isThenable(value)) {
-      return settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R10, value), p0); // endpoint: undefined answers 204; JSON: Response.json
+      return settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R12, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
     return Promise.resolve(value).then(
-      (settled) => settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R10, settled), p0),
+      (settled) => settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R12, settled), p0),
       (error: unknown) => settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), p0),
     );
   }
@@ -696,7 +842,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (response instanceof Response) return response; // a native answer: no form reads it
     let answer = response;
     try {
-      if (depth > 0 && !p0) answer = F10_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
+      if (depth > 0 && !p0) answer = F12_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -705,10 +851,12 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
 
   return {
     '/plain': { GET: GET_plain },
+    '/answers/query': { GET: GET_answers_query },
     '/page': { GET: GET_page },
     '/users': { GET: GET_users, POST: POST_users },
     '/users/:id': { GET: GET_users_id, PATCH: PATCH_users_id, DELETE: DELETE_users_id },
     '/answers/sync': { GET: GET_answers_sync },
+    '/answers/fields/:word': { GET: GET_answers_fields_word },
     '/answers/empty': { GET: GET_answers_empty },
     '/answers/throws': { GET: GET_answers_throws },
     '/answers/thenable': { GET: GET_answers_thenable },

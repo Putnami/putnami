@@ -18,6 +18,10 @@
     {
       "id": "differential-corpus",
       "text": "In each reference configuration, the server serves the generated routes for every route it compiled; each request of the differential corpus (fixed parity requests and feature probes, and requests drawn from a recorded seed) gets the same status, headers and body as from the compiled routes, once the date, generated ids and development stacks are set aside; and each generated route, but one whose Accept is matched (it keeps its compiled negotiation), answers some of them in its own code."
+    },
+    {
+      "id": "route-context",
+      "text": "With http({ routes }), a generated route builds its request's context in one pass, in one shape per context class whatever the route: it writes the route's constants (method, pattern, status, matched handlers, error answer) and the fields every request writes, and adds the others (query, body, user, deadline, log route) on first write; every field reads, and the route's fields write and copy, as on a compiled route's context, and a synchronous handler is answered with its Response at once, with no promise."
     }
   ]
 }

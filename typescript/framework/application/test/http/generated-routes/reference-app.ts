@@ -5,7 +5,8 @@
  * with an update and a delete the subject does not serve,
  * reading `?limit=0` as zero (the subject reads it as its default),
  * in the bench's `bare` and `matched` configurations, `off`, and `deadline`. Beside them,
- * the answers the subject does not exercise: a synchronous one, an empty one
+ * the answers the subject does not exercise: a synchronous one, one that reads few
+ * fields of its context and sets its status, a route that reads its query, an empty one
  * (204), a throw, a thenable, a plain route, and a route whose Accept is
  * matched (served negotiated in `negotiated`). Its generated routes are the
  * golden files beside this module.
@@ -112,6 +113,17 @@ function usersApi(users: Map<string, User>) {
       'GET',
     )
     .register(
+      'answers/fields/[word]',
+      // A synchronous handler that reads few fields of its context, and sets its status.
+      endpoint()
+        .params({ word: String })
+        .handle((ctx) => {
+          ctx.statusCode = 202;
+          return { word: ctx.params.word, route: ctx.route, method: ctx.method, user: ctx.user ?? null };
+        }),
+      'GET',
+    )
+    .register(
       'answers/empty',
       endpoint().handle(() => undefined),
       'GET',
@@ -149,6 +161,8 @@ export function referenceApp(
   const server: HttpPlugin = http({ ...CONFIGS[config], port: 0, ...(routes ? { routes } : {}) });
   // A plain route, and one that answers HTML only: its Accept is matched when the server negotiates.
   server.get('/plain', () => ({ plain: true }));
+  // A synchronous route that reads its query, a field its context adds on first use.
+  server.get('/answers/query', (ctx) => ({ q: ctx.queryParams()['q'] ?? null, path: ctx.path() }));
   server.get('/page', () => new HttpResponse('<p>page</p>', { headers: { 'Content-Type': 'text/html' } }), {
     accept: ['text/html'],
   });

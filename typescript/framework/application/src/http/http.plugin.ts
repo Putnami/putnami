@@ -31,6 +31,7 @@ import {
   NO_PARAMS,
   releaseServed,
   requestTimedOut,
+  routeContextFactory,
   ServedBy,
   serveContext,
   settleServed,
@@ -78,6 +79,7 @@ import {
   type RouteContext,
   type RouteResponse,
   type RouteResult,
+  type RouteContextOf,
   type RouteRuntime,
   routeShapeMismatch,
   type ServerRouteShape,
@@ -1142,23 +1144,17 @@ export class HttpPlugin implements Plugin {
         // A route whose Accept is matched keeps the native handler that matches it.
         negotiated: (req, server, route) =>
           (nativeOf.get(route as GeneratableRoute) as BunNativeHandler)(req, server as Server<WsDataType>),
-        context: (req, server, route, params) => {
+        contextOf: (route) => {
           const compiled = (route as GeneratableRoute).compiled;
-          const context = serveContext(
-            req,
-            compiled.method,
-            undefined,
-            server as unknown as HttpServer,
+          return routeContextFactory(served, {
+            method: compiled.method,
+            route: compiled.route,
+            statusCode: compiled.statusCode,
+            matched: compiled.matched,
+            firstPartyErrors: compiled.firstPartyErrors,
+            dispatcher: httpDispatcher,
             maxBodySizeBytes,
-            served,
-          );
-          context.__matchedHandlers = compiled.matched;
-          context.route = compiled.route;
-          context.params = params ?? NO_PARAMS;
-          context.statusCode = compiled.statusCode;
-          context.__firstPartyErrors = compiled.firstPartyErrors;
-          context.__dispatcher = httpDispatcher;
-          return context;
+          }) as unknown as RouteContextOf;
         },
         bound: (context) => boundRequestBody(context as HttpRequestContextInternal, maxBodySizeBytes),
         refusal: (context) => (context as HttpRequestContextInternal).__bodyRefusal,

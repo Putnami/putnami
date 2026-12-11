@@ -42,6 +42,7 @@ export {
   type GeneratedRoutes,
   type RouteAnswer,
   type RouteContext,
+  type RouteContextOf,
   type RouteRequest,
   type RouteResponse,
   type RouteResult,

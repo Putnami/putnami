@@ -76,6 +76,7 @@
     "typescript/generated-routes#differential-corpus",
     "typescript/generated-routes#generated-route",
     "typescript/generated-routes#inlined-protections",
+    "typescript/generated-routes#route-context",
     "typescript/grpc-services#binary-codec",
     "typescript/grpc-services#duplex-stream-budgets",
     "typescript/grpc-services#duplex-streams-over-http2",

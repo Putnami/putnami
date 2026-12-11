@@ -140,6 +140,8 @@ const CORPUS: { name: string; path: string; init?: RequestInit }[] = [
   { name: 'delete', path: `/users/${USER_ID}`, init: { method: 'DELETE' } },
   { name: 'liveness', path: '/livez' },
   { name: 'a synchronous answer', path: '/answers/sync' },
+  { name: 'a synchronous answer that reads few fields', path: '/answers/fields/ada' },
+  { name: 'a synchronous answer that reads its query', path: '/answers/query?q=1' },
   { name: 'an empty answer', path: '/answers/empty' },
   { name: 'a throw', path: '/answers/throws' },
   { name: 'a thenable', path: '/answers/thenable' },
@@ -350,6 +352,8 @@ const PROBES: Probe[] = [
   { name: 'security headers on a 204', method: 'GET', path: '/answers/empty' },
   { name: 'security headers on a failure', method: 'GET', path: '/answers/throws' },
   { name: 'a synchronous handler', method: 'GET', path: '/answers/sync' },
+  { name: 'a synchronous handler that reads few fields', method: 'GET', path: '/answers/fields/ada' },
+  { name: 'a synchronous route that reads its query', method: 'GET', path: '/answers/query?q=a%20b' },
   { name: 'a thenable handler', method: 'GET', path: '/answers/thenable' },
   { name: 'a plain route', method: 'GET', path: '/plain' },
   { name: 'head a plain route', method: 'HEAD', path: '/plain' },
@@ -408,6 +412,8 @@ function drawn(seed: number, count: number): Probe[] {
     ['GET', '/answers/empty'],
     ['GET', '/answers/throws'],
     ['GET', '/answers/thenable'],
+    ['GET', '/answers/fields/ada'],
+    ['GET', '/answers/query?q=1'],
   ];
   const paths = [
     '/users',
@@ -435,6 +441,8 @@ function drawn(seed: number, count: number): Probe[] {
     '/answers/empty',
     '/answers/throws',
     '/answers/thenable',
+    '/answers/fields/ada',
+    '/answers/query?q=%20',
     '/livez',
     '/nowhere',
     '/users/a%20b',
@@ -593,7 +601,7 @@ type Answered = 'generated' | 'serve' | 'negotiated' | 'outside' | 'more than on
 
 /**
  * `module`, its runtime watched: each request the generated table takes is recorded as its route's
- * generated code (it builds the request's context), `rt.serve` (the whole pipeline) or
+ * generated code (it builds the request's context with its route's factory), `rt.serve` (the whole pipeline) or
  * `rt.negotiated` (the compiled negotiation). A request it does not record never reached the table.
  */
 function watched(module: GeneratedRoutes) {
@@ -612,10 +620,13 @@ function watched(module: GeneratedRoutes) {
             return compiled;
           };
         }
-        if (key === 'context') {
-          return (...args: unknown[]) => {
-            calls.push({ answered: 'generated', route: names.get(args[2]) });
-            return call(...args);
+        if (key === 'contextOf') {
+          return (route: unknown) => {
+            const make = call(route) as (...a: unknown[]) => unknown;
+            return (...args: unknown[]) => {
+              calls.push({ answered: 'generated', route: names.get(route) });
+              return make(...args);
+            };
           };
         }
         if (key === 'serve') {
@@ -652,6 +663,8 @@ const TABLE: { method: string; path: RegExp; route: string }[] = [
   { method: 'PATCH', path: /^\/users\/[^/]+$/, route: 'PATCH /users/[id]' },
   { method: 'DELETE', path: /^\/users\/[^/]+$/, route: 'DELETE /users/[id]' },
   { method: 'GET', path: /^\/answers\/(sync|empty|throws|thenable|slow)$/, route: 'GET /answers/<name>' },
+  { method: 'GET', path: /^\/answers\/fields\/[^/]+$/, route: 'GET /answers/fields/[word]' },
+  { method: 'GET', path: /^\/answers\/query$/, route: 'GET /answers/query' },
 ];
 
 /**
@@ -1177,7 +1190,7 @@ describe('generated routes with forms and a deadline', () => {
     const rt = {
       route: () => ({ handler: () => ({}) }),
       form: (_route: unknown, index: number) => forms[index],
-      context: () => ({}),
+      contextOf: () => () => ({}),
       // The answer of the error fails at once, as an answer whose body cannot be written.
       answerError: (_ctx: unknown, error: unknown) => {
         calls.push(`answerError(${(error as Error).message})`);
@@ -1269,4 +1282,158 @@ describe('generated routes of overlapping, wildcard and rewritten routes', () =>
       expect(await answer(generatedServer.getServer()?.port)).toBe(await answer(compiled.getServer()?.port));
     }
   });
+});
+
+describe('generated route contexts', () => {
+  const routeContext = { ...requirement, requirement: 'route-context' } as const;
+
+  /** The configurations of the three context classes: plain, followed (a plugin follows the requests), deadlined. */
+  const KINDS = {
+    plain: { config: 'bare', followed: false },
+    followed: { config: 'bare', followed: true },
+    deadlined: { config: 'deadline', followed: false },
+  } as const;
+  type Kind = keyof typeof KINDS;
+
+  /** A server of `kind` that records the contexts its handlers saw, serving `routes` when given. */
+  async function served(kind: Kind, routes?: GeneratedRoutes) {
+    const seen: HttpRequestContext[] = [];
+    const copies: Record<string, unknown>[] = [];
+    const { config, followed } = KINDS[kind];
+    const server = http({ ...CONFIGS[config], port: 0, ...(routes ? { routes } : {}) });
+    server.get('/items/[id]', (ctx) => {
+      seen.push(ctx);
+      // A copy of the context, as user code makes one: it keeps the route's fields.
+      const copy = { ...ctx } as Record<string, unknown>;
+      copies.push(copy);
+      ctx.defer(() => {});
+      return { id: ctx.params['id'], method: copy['method'], route: copy['route'], status: copy['statusCode'] ?? null };
+    });
+    server.get('/status', (ctx) => {
+      seen.push(ctx);
+      ctx.statusCode = 201;
+      return { route: ctx.route, q: ctx.queryParams()['q'] ?? null, path: ctx.path() };
+    });
+    const app = application().use(server);
+    if (followed) app.use({ name: 'follower', followsRequests: () => true } as never);
+    await app.start();
+    stops.push(() => app.stop());
+    return { server, seen, copies, base: `http://localhost:${server.getServer()?.port}` };
+  }
+
+  /** The routes generated for `kind`'s server, imported as a build would serve them. */
+  async function generatedFor(kind: Kind): Promise<GeneratedRoutes> {
+    const { server } = await served(kind);
+    const shape = server.routeShape();
+    if (!shape) throw new Error('the server compiled no route shape');
+    return importRoutes(emitRoutes(shape));
+  }
+
+  /** The fields a generated route's context adds on their first write. */
+  const FIRST_WRITE = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logRoute', '_logMethod'];
+
+  /** The own keys of a context, symbols included, sorted by their description. */
+  const ownKeys = (ctx: object) => Reflect.ownKeys(ctx).map(String).sort();
+
+  specTest(
+    'a generated route builds its context in its own shape',
+    { ...routeContext, check: 'a-generated-route-builds-its-context-in-its-own-shape' },
+    async () => {
+      for (const kind of ['plain', 'followed', 'deadlined'] as const) {
+        const routes = await generatedFor(kind);
+        const compiled = await served(kind);
+        const generated = await served(kind, routes);
+        for (const path of ['/items/1', '/items/2', '/status', '/status?q=x']) {
+          const [left, right] = await Promise.all(
+            [compiled, generated].map(async ({ base }) => {
+              const response = await fetch(`${base}${path}`);
+              return { status: response.status, body: await response.text() };
+            }),
+          );
+          expect({ kind, path, ...right }).toEqual({ kind, path, ...left });
+        }
+        const [a1, a2, b1] = generated.seen as unknown as Record<string, unknown>[];
+        const [c1] = compiled.seen as unknown as Record<string, unknown>[];
+        // The same class of context as a compiled route's, for every route: one prototype per class, not one per route.
+        const shadow = Object.getPrototypeOf(a1) as Record<string, unknown>;
+        expect(Object.getPrototypeOf(b1)).toBe(shadow);
+        expect(Object.getPrototypeOf(shadow)).toBe(Object.getPrototypeOf(c1));
+        // A field not written yet reads undefined on that prototype, never from Object.prototype.
+        for (const field of FIRST_WRITE) {
+          expect({ kind, field, shadowed: Object.hasOwn(shadow, field) && shadow[field] === undefined }).toEqual({
+            kind,
+            field,
+            shadowed: true,
+          });
+        }
+        // The route's constants are its own fields, as on a compiled route: a copy keeps them.
+        for (const field of ['method', 'route', 'statusCode', 'params', '__matchedHandlers', '__dispatcher']) {
+          expect({ kind, field, own: Object.hasOwn(a1, field) }).toEqual({ kind, field, own: true });
+        }
+        expect(generated.copies[0]?.['method']).toBe('GET');
+        expect(generated.copies[0]?.['route']).toBe(compiled.copies[0]?.['route']);
+        expect(a1['params']).toEqual({ id: '1' });
+        expect(a2['params']).toEqual({ id: '2' });
+        // A field a request may never write is added on its first write, not set on every request.
+        for (const field of FIRST_WRITE.filter((name) => !(kind === 'deadlined' && name === 'deadlineAt'))) {
+          expect({ kind, field, own: Object.hasOwn(a1, field) }).toEqual({ kind, field, own: false });
+          expect({ kind, field, compiled: Object.hasOwn(c1, field) }).toEqual({ kind, field, compiled: true });
+        }
+        expect(Object.hasOwn(b1, '_queryParams')).toBe(true);
+        // Exactly the compiled route context's fields, less those added on their first write.
+        const own = ownKeys(a1);
+        const firstWrite = FIRST_WRITE.filter((field) => !(kind === 'deadlined' && field === 'deadlineAt'));
+        expect({ kind, extra: own.filter((key) => !ownKeys(c1).includes(key)) }).toEqual({ kind, extra: [] });
+        expect({ kind, missing: ownKeys(c1).filter((key) => !own.includes(key)) }).toEqual({
+          kind,
+          missing: firstWrite.sort(),
+        });
+      }
+    },
+  );
+
+  /** `module`, its route functions recording whether each answer was a promise, by `METHOD path`. */
+  function recording(module: GeneratedRoutes, promised: Map<string, boolean>): GeneratedRoutes {
+    return {
+      fingerprint: module.fingerprint,
+      createRoutes(rt) {
+        const table = module.createRoutes(rt);
+        for (const [path, methods] of Object.entries(table)) {
+          for (const [method, route] of Object.entries(methods)) {
+            methods[method] = (req, server) => {
+              const answer = route(req, server);
+              promised.set(`${req.method} ${path}`, answer instanceof Promise);
+              return answer;
+            };
+          }
+        }
+        return table;
+      },
+    };
+  }
+
+  specTest(
+    'a synchronous handler answers without a promise',
+    { ...routeContext, check: 'a-synchronous-handler-answers-without-a-promise' },
+    async () => {
+      for (const config of ['bare', 'matched', 'off'] as const) {
+        const promised = new Map<string, boolean>();
+        const { base } = await start(config, recording(golden[config], promised));
+        for (const path of ['/answers/sync', '/answers/fields/ada', '/plain', '/users']) {
+          await (await fetch(`${base}${path}`)).text();
+        }
+        expect({ config, promised: Object.fromEntries(promised) }).toEqual({
+          config,
+          promised: {
+            // A synchronous handler: its Response at once, in every configuration, forms included.
+            'GET /answers/sync': false,
+            'GET /answers/fields/:word': false,
+            'GET /plain': false,
+            // An asynchronous handler answers through its promise.
+            'GET /users': true,
+          },
+        });
+      }
+    },
+  );
 });

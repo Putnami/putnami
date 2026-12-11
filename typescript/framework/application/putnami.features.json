@@ -1708,6 +1708,18 @@
             "kind": "acceptance",
             "checks": ["the-generated-and-compiled-routes-answer-alike-on-the-differential-corpus"]
           }
+        },
+        {
+          "id": "route-context",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-generated-route-builds-its-context-in-its-own-shape",
+              "a-synchronous-handler-answers-without-a-promise"
+            ]
+          }
         }
       ]
     },

@@ -1232,7 +1232,8 @@ function isContextPrototype(proto: object): boolean {
   return (
     proto === HttpContext.prototype ||
     proto === FollowedHttpContext.prototype ||
-    proto === DeadlinedHttpContext.prototype
+    proto === DeadlinedHttpContext.prototype ||
+    SHADOW_PROTOTYPES.has(proto)
   );
 }
 
@@ -1273,6 +1274,236 @@ export function serveContext(
     return new FollowedHttpContext(req, method, url, server, maxBodySizeBytes, served) as unknown as ServedContext;
   }
   return new HttpContext(req, method, url, server, maxBodySizeBytes, served) as unknown as ServedContext;
+}
+
+/**
+ * What a compiled route fixes at start, for the contexts of its requests:
+ * each value is the same for every request of the route.
+ */
+export interface RouteContextConstants {
+  readonly method: HttpMethod;
+  readonly route: string;
+  readonly statusCode: number | undefined;
+  readonly matched: HandlerResult<RouteHandler<HttpRequestContext>>[];
+  readonly firstPartyErrors: boolean | undefined;
+  readonly dispatcher: HttpRequestContextInternal['__dispatcher'];
+  readonly maxBodySizeBytes: number | undefined;
+}
+
+/** Builds the context of one request of a route, in the shape of the generated routes' contexts. */
+export type RouteContextFactory = (
+  req: Request,
+  server: Server | undefined,
+  params: Record<string, string> | undefined,
+) => ServedContext;
+
+/*
+ * The constructors of the generated routes' contexts, one per context
+ * class, and so one shape per class, whatever the route: the code every
+ * route shares (the context's getters, the dispatcher, the forms) sees as
+ * few shapes as on a compiled route. JavaScriptCore sizes an object by the
+ * fields its constructor writes. Each constructor writes the route's
+ * constants and the fields every request writes, in one pass, with no field
+ * written twice; a field a request may never write (its query, its body,
+ * its user, the route of its log context) is not one of them, and is added
+ * on its first write. Its prototype is one per class, built once, under the
+ * class's own: a generated route's context is the same class of object as a
+ * compiled route's.
+ */
+
+/** The fields a generated route's context writes on each request; the others are added on their first write. */
+interface RouteContextFields {
+  req: Request;
+  server: Server | undefined;
+  method: HttpMethod;
+  _url: string | undefined;
+  _headers: Headers | undefined;
+  _scanner: UrlScanner | undefined;
+  route: string;
+  params: Record<string, string>;
+  statusCode: number | undefined;
+  __matchedHandlers: HandlerResult<RouteHandler<HttpRequestContext>>[];
+  __firstPartyErrors: boolean | undefined;
+  __dispatcher: HttpRequestContextInternal['__dispatcher'];
+  __maxBodySizeBytes: number | undefined;
+  _deferred: unknown;
+  _logContext: Record<string, unknown> | undefined;
+  [REQUEST_ABORT_HOOKS]: unknown;
+  [SERVED]: ServedBy;
+  [COLD]: ColdState | undefined;
+  [FLAGS]: number;
+}
+
+interface FollowedRouteContextFields extends RouteContextFields {
+  [SWEEP_PREV]: SweptClient | undefined;
+  [SWEEP_NEXT]: SweptClient | undefined;
+  [SWEEP_TICK]: number;
+  [SWEPT]: boolean;
+  [ABORT_LISTENER]: (() => void) | undefined;
+}
+
+interface DeadlinedRouteContextFields extends FollowedRouteContextFields {
+  deadlineAt: number;
+  [DEADLINE_AT]: number;
+  [DEADLINE_PREV]: RequestDeadline | undefined;
+  [DEADLINE_NEXT]: RequestDeadline | undefined;
+  [DEADLINE_QUEUED]: boolean;
+  [RESOLVE]: ((response: Response) => void) | undefined;
+  [REJECT]: ((reason: unknown) => void) | undefined;
+}
+
+type RouteContextConstructor = new (
+  req: Request,
+  server: Server | undefined,
+  params: Record<string, string>,
+  route: RouteContextConstants,
+  served: ServedBy,
+) => ServedContext;
+
+/** The fields a generated route's context adds on their first write, `undefined` until then. */
+const FIRST_WRITE_FIELDS = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logRoute', '_logMethod'];
+
+/** Generated route contexts' prototypes: each a context prototype, not a request's own context. */
+const SHADOW_PROTOTYPES = new Set<object>();
+
+/**
+ * The prototype of a class's generated route contexts: the class's own,
+ * under the fields a request adds on their first write, as `undefined`, so
+ * that a read before it stops there, as on a compiled route's context, and
+ * never reaches `Object.prototype`. One per class, built once.
+ */
+function shadowPrototype(base: object): object {
+  const shadow = Object.create(base) as Record<string, unknown>;
+  for (const field of FIRST_WRITE_FIELDS) shadow[field] = undefined;
+  SHADOW_PROTOTYPES.add(shadow);
+  return shadow;
+}
+
+/** A generated route's {@link HttpContext}. */
+function RouteHttpContext(
+  this: RouteContextFields,
+  req: Request,
+  server: Server | undefined,
+  params: Record<string, string>,
+  route: RouteContextConstants,
+  served: ServedBy,
+): void {
+  this.req = req;
+  this.server = server;
+  this.method = route.method;
+  this._url = undefined;
+  this._headers = undefined;
+  this._scanner = undefined;
+  this.route = route.route;
+  this.params = params;
+  this.statusCode = route.statusCode;
+  this.__matchedHandlers = route.matched;
+  this.__firstPartyErrors = route.firstPartyErrors;
+  this.__dispatcher = route.dispatcher;
+  this.__maxBodySizeBytes = route.maxBodySizeBytes;
+  this[REQUEST_ABORT_HOOKS] = this;
+  this[SERVED] = served;
+  this._deferred = undefined;
+  this._logContext = undefined;
+  this[COLD] = undefined;
+  this[FLAGS] = 0;
+}
+RouteHttpContext.prototype = shadowPrototype(HttpContext.prototype);
+
+/** A generated route's {@link FollowedHttpContext}. */
+function FollowedRouteHttpContext(
+  this: FollowedRouteContextFields,
+  req: Request,
+  server: Server | undefined,
+  params: Record<string, string>,
+  route: RouteContextConstants,
+  served: ServedBy,
+): void {
+  this.req = req;
+  this.server = server;
+  this.method = route.method;
+  this._url = undefined;
+  this._headers = undefined;
+  this._scanner = undefined;
+  this.route = route.route;
+  this.params = params;
+  this.statusCode = route.statusCode;
+  this.__matchedHandlers = route.matched;
+  this.__firstPartyErrors = route.firstPartyErrors;
+  this.__dispatcher = route.dispatcher;
+  this.__maxBodySizeBytes = route.maxBodySizeBytes;
+  this[REQUEST_ABORT_HOOKS] = this;
+  this[SERVED] = served;
+  this._deferred = undefined;
+  this._logContext = undefined;
+  this[COLD] = undefined;
+  this[FLAGS] = 0;
+  this[SWEEP_PREV] = undefined;
+  this[SWEEP_NEXT] = undefined;
+  this[SWEEP_TICK] = 0;
+  this[SWEPT] = false;
+  this[ABORT_LISTENER] = undefined;
+}
+FollowedRouteHttpContext.prototype = shadowPrototype(FollowedHttpContext.prototype);
+
+/** A generated route's {@link DeadlinedHttpContext}. */
+function DeadlinedRouteHttpContext(
+  this: DeadlinedRouteContextFields,
+  req: Request,
+  server: Server | undefined,
+  params: Record<string, string>,
+  route: RouteContextConstants,
+  served: ServedBy,
+): void {
+  this.req = req;
+  this.server = server;
+  this.method = route.method;
+  this._url = undefined;
+  this._headers = undefined;
+  this._scanner = undefined;
+  this.route = route.route;
+  this.params = params;
+  this.statusCode = route.statusCode;
+  this.__matchedHandlers = route.matched;
+  this.__firstPartyErrors = route.firstPartyErrors;
+  this.__dispatcher = route.dispatcher;
+  this.__maxBodySizeBytes = route.maxBodySizeBytes;
+  this[REQUEST_ABORT_HOOKS] = this;
+  this[SERVED] = served;
+  this._deferred = undefined;
+  this._logContext = undefined;
+  this[COLD] = undefined;
+  this[FLAGS] = 0;
+  this[SWEEP_PREV] = undefined;
+  this[SWEEP_NEXT] = undefined;
+  this[SWEEP_TICK] = 0;
+  this[SWEPT] = false;
+  this[ABORT_LISTENER] = undefined;
+  this.deadlineAt = Date.now() + (served.deadlines as RequestDeadlines).timeoutMs;
+  this[DEADLINE_AT] = 0;
+  this[DEADLINE_PREV] = undefined;
+  this[DEADLINE_NEXT] = undefined;
+  this[DEADLINE_QUEUED] = false;
+  this[RESOLVE] = undefined;
+  this[REJECT] = undefined;
+}
+DeadlinedRouteHttpContext.prototype = shadowPrototype(DeadlinedHttpContext.prototype);
+
+/**
+ * The factory of the contexts of one route a server serves, built at start:
+ * the same context, protections and answers as {@link serveContext} gives a
+ * compiled route, its route's constants written with its other fields, in
+ * one pass. Its query, its body, its user and the route of its log context
+ * are added the first time something writes them.
+ */
+export function routeContextFactory(served: ServedBy, constants: RouteContextConstants): RouteContextFactory {
+  const Context = (served.deadlines !== undefined
+    ? DeadlinedRouteHttpContext
+    : served.followed
+      ? FollowedRouteHttpContext
+      : RouteHttpContext) as unknown as RouteContextConstructor;
+  return (req, server, params) =>
+    new Context(req, server, params === undefined ? NO_PARAMS : params, constants, served);
 }
 
 /** Whether the deadline answered the request `ctx` serves with a 408. */

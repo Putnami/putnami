@@ -445,9 +445,23 @@ The module holds one function per route, and only the lines of the features
 switched on, each naming the option that switched it on:
 
 ```typescript
-const ctx = rt.context(req, server, R1, params); // the one object of the request
+const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
+const ctx = C3(req, server, params); // the one object of the request
 return rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
 ```
+
+A generated route builds its request's context in one pass: it writes the
+route's constants (its method, pattern, status, matched handlers and error
+answer) with the fields every request writes, and nothing twice. Its query,
+its body, its user, its deadline (when none is set) and the route of its log
+context are added the first time something writes them, and read
+`undefined` until then, so a request that uses none of them carries none.
+The contexts of every generated route share one prototype per context class,
+so the shapes the code all routes share sees do not grow with the number of
+routes. A copy of the context (`{ ...ctx }`) keeps the route's fields, as on a
+compiled route. A synchronous
+handler is answered with its `Response` at once, with no promise, forms and
+body bound included.
 
 The module carries the fingerprint of the shape it was generated for. A
 server of another shape (another structural option such as `asyncContext`
