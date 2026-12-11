@@ -3,150 +3,77 @@
   "protocolVersion": 1,
   "feature": "tooling/contributor-executable",
   "outcomes": [
-    "The @putnami/contributor executable serves putnami change verify, change finalize and change language, and prints what the core commands it replaced printed",
-    "A contributor publishes a squash-ready proposal through the providers the workspace binds, and a native verifier judges the workflow record against the repository"
+    "The @putnami/contributor executable serves putnami change verify, change finalize and change language.",
+    "A contributor publishes a squash-ready proposal through the bound providers, and a native verifier judges the workflow record."
   ],
   "nonGoals": [
-    "Choosing a tasks, proposals or memory provider for the workspace, or falling back to another one",
-    "Authorizing publication, merge or deployment: the mandate and the repository's controls still decide",
-    "Launching the executable and opening the host RPC channel, which the core CLI does"
+    "Choosing a provider for the workspace.",
+    "Authorizing merge or deployment."
   ],
   "requirements": [
     {
       "id": "provider-neutral-publication",
-      "text": [
-        "putnami change finalize consumes a current dossier or awaits named hosted checks, never a local gate.",
-        "It pushes and publishes through bound contracts with exact readback and checked preconditions.",
-        "Partial delivery keeps the opaque parent and never closes or delivers it.",
-        "Draft seeds carry no closing directive.",
-        "An id-only closing reference needs a proposals binding of the task's provider that locates its source.",
-        "Without an open proposal, a settled one of the branch stops the run before any write."
-      ]
+      "text": "putnami change finalize publishes through the bound providers and reads back every write."
     },
     {
       "id": "repository-policy",
-      "text": [
-        "options[\"@putnami/contributor\"] holds task sources, claimed/delivered states, the workflow profile label and the workflow profiles, language/publication controls and active integrations.",
-        "The finalizer takes the delivered state, the task reference and the language from it.",
-        "Backlog, filter, rank and plan-label settings have no canonical consumer."
-      ]
+      "text": "The finalizer reads its policy from the workspace's @putnami/contributor options."
     },
     {
       "id": "squash-ready-publication",
-      "text": [
-        "Build picks one final local or hosted gate after independent review.",
-        "Publication consumes a current dossier or awaits named hosted checks, runs no local gate and rechecks proof per boundary.",
-        "A hosted parent with a workflow needs it immutable and complete for a complete delivery;",
-        "without one, the hosted gate writes its delivery record, for a complete or a partial delivery.",
-        "Hosted checks advance only natively proven units to a replayable receipt, keeping later obligations; a partial with none has no receipt."
-      ]
+      "text": "Publication consumes a current dossier or named hosted checks, never a local gate."
     },
     {
       "id": "hosted-delivery-record",
-      "text": [
-        "--gate ci with a task and no workflow writes a delivery record under an ignored .putnami/<task>/ before any write.",
-        "It lists the stages the session recorded and owes the final gate and the merge; nothing says passed.",
-        "A failing check returns to draft; passing checks or a queue let a complete delivery keep its closing reference and deliver the task; both arm auto-merge."
-      ]
+      "text": "A hosted gate without a workflow writes a delivery record before any write."
     },
     {
       "id": "signature-free-publication",
-      "text": [
-        "No title, body, proof or branch commit of a publication names an agent, in the forms the agent-attribution step of validate refuses.",
-        "Before any write, the finalizer removes each line of the body that names one and reports it on stderr and in the result; the body file stays as written.",
-        "A title, a proof or a branch commit that names one, or a body left empty, stops the run; the body read back after the write stays exact."
-      ]
+      "text": "No published title, body or commit names an agent."
     },
     {
       "id": "session-bound-proposal",
-      "text": [
-        "A host binds a pull request to its session only when it sees the pull request open, which a proposal published through the provider's API escapes.",
-        "Build announces its proposal in the pull-request tag the host reads from the session's message, which needs no tool permission.",
-        "On a host other than Claude Code, its bind tool binds it too; a host with neither behaves as before; a push-only run publishes nothing and binds nothing."
-      ]
+      "text": "Build announces its proposal so the host binds it to the session."
     },
     {
       "id": "change-page-link",
-      "text": [
-        "When the proposals provider answers the proposal's pageUrl, change finalize prints CHANGE_URL=<pageUrl> right after PROPOSAL_URL, for a draft and for a ready publication, and its result carries it as changeUrl.",
-        "Build's end report leads with that change page and what waits there for the owner, then the proposal link.",
-        "Without a pageUrl, the command prints no CHANGE_URL and the end report is unchanged."
-      ]
+      "text": "When the provider gives a change page, finalize prints its link."
     },
     {
       "id": "authorized-auto-merge",
-      "text": [
-        "publication.autoMerge is \"squash\" or false, false by default; any other value stops the run before any write.",
-        "With \"squash\", a ready publication, complete or partial, whose gate passed asks the proposals provider, once, to turn auto-merge on at the published head.",
-        "A draft and a policy that keeps proposals drafts send no request.",
-        "A refusal, or a provider that offers no automerge, is reported in the result and leaves the delivery published."
-      ]
+      "text": "Auto-merge is requested only when the policy allows it and the gate passed."
     },
     {
       "id": "merge-queue-gate",
-      "text": [
-        "verification.ciGate.mergeQueue lists the bases that merge through a queue; another value, or an empty or repeated name, stops the run before any write.",
-        "Toward a listed base, --gate ci waits for no head check and names that queue as its gate.",
-        "The comment, transition and auto-merge request follow, each after reading the open proposal back at the pushed head.",
-        "The queue promotes no unit and writes no receipt; toward other bases, --gate ci waits for the named checks."
-      ]
+      "text": "Toward a merge-queue base, the hosted gate is the queue."
     },
     {
       "id": "native-workflow-validation",
-      "text": [
-        "The native verifier checks tracked, safe feature/spec sources, complete requirement/check coverage, units, stage entry/exit contracts, preserved challenges and native producer provenance.",
-        "Reached stages are monotonic; current-unit readiness ignores superseded or later artifacts.",
-        "Hosted ready needs native proof and exact policy-named provider checks on the same head and tree; native replay preserves the original workflow.",
-        "Pending, blocked, stale, missing and unsupported states remain visible."
-      ]
+      "text": "The native verifier checks the workflow record's coverage, stages and provenance."
     },
     {
       "id": "requirementless-delivery",
-      "text": [
-        "A workflow may name no feature source and a unit may carry no requirement, for a change such as a decision file.",
-        "Such a unit is current and passes every final check, stage, decisions, stage blockers and receipt, with no producer proof, so its hosted complete delivery closes its task.",
-        "The verifier refuses it when the change edits a native spec, an external spec a manifest names, or a feature manifest.",
-        "A unit that carries requirements keeps every check."
-      ]
+      "text": "A change that touches no requirement, such as a decision file, can be delivered."
     },
     {
       "id": "workspace-root-scope",
-      "text": [
-        "A workflow unit may scope the workspace root as {id: \"/\", manifest: putnami.workspace.json}, so a change whose files no project owns, such as a root-only change, publishes with its task under --gate ci.",
-        "The verifier refuses a unit with no project scope, and the refusal names the workspace-root scope and, when the verifier knows the change's base, the changed files no project owns."
-      ]
+      "text": "A workflow unit may scope the workspace root for files no project owns."
     },
     {
       "id": "change-language-parity",
-      "text": [
-        "putnami change language, served by the @putnami/contributor executable, reports the same findings and exit codes as goldens recorded from putnami contributor language, the core command it replaces.",
-        "The tasks mode reads the tasks provider through the host RPC channel putnami opens for the launch, and the other modes never open it.",
-        "A run with no channel exits 2 and names the interactive launch."
-      ]
+      "text": "putnami change language reports what the core command it replaced reported."
     },
     {
       "id": "change-verify-parity",
-      "text": [
-        "putnami change verify, served by the @putnami/contributor executable, prints the same verdict document and exit code as goldens recorded from putnami tree verify, the core command it replaces, in every mode, with or without a workspace.",
-        "It reads a restored verification report through the host RPC channel putnami opens for the launch;",
-        "without that channel only such a report is not verified, with a reason naming the channel.",
-        "No process the verifier starts receives the channel."
-      ]
+      "text": "putnami change verify prints what the core command it replaced printed."
     },
     {
       "id": "change-finalize-parity",
-      "text": [
-        "The @putnami/contributor executable behind putnami change finalize reaches the providers, the owners of changed paths and restored verification reports through the one host RPC channel putnami opens for the launch.",
-        "A usage error never opens it, and no git command it starts receives it."
-      ]
+      "text": "putnami change finalize reaches the providers only through the host channel."
     },
     {
       "id": "local-evidence-verification",
-      "text": [
-        "The evidence verifier that putnami change finalize applies checks an execute run's local evidence against the worktree it runs in, without a workspace, and writes one JSON verdict.",
-        "A failure, a call with no mode included, writes {\"verdict\":\"not-verified\",\"reason\":...} on one line.",
-        "Evidence is read as fatal UTF-8, an object that repeats a member is refused, and every path resolves against the Git top level."
-      ]
+      "text": "The evidence verifier checks a run's local evidence against its worktree and writes one verdict."
     }
   ]
 }

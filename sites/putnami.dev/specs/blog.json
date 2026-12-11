@@ -3,56 +3,47 @@
   "protocolVersion": 1,
   "feature": "putnami-dev/blog",
   "outcomes": [
-    "A visitor reads the Putnami Journal at /blog: notes on engineering, AI agents and building Putnami, newest first, each post at its own stable address with its title, author and date",
-    "A reader follows the journal through its RSS feed, and moves from one post to the next without the product site in the way",
-    "A post is one Markdown file in the site's blog folder, and the site publishes every such file and nothing else"
+    "A visitor reads the Putnami Journal at /blog, newest first, each post at its own stable address with its title, author and date.",
+    "A reader follows the journal through RSS and moves from post to post without the product site in the way.",
+    "A post is one Markdown file in the blog folder, and the site publishes every such file and nothing else."
   ],
-  "nonGoals": [
-    "Comments, tags, categories, filters or search over the posts",
-    "Cover images or large cards on the journal home",
-    "Drafts in the blog folder: a post that is not ready stays out of it",
-    "Translated posts: the journal stays English, like the documentation"
-  ],
+  "nonGoals": ["Comments, tags, categories or search over the posts.", "Translated posts: the journal stays English."],
   "requirements": [
     {
       "id": "every-post-file-is-published",
-      "text": [
-        "Every Markdown file in the blog folder is published at /blog/<file name>, and /blog, the Putnami Journal, lists it newest first by publication date with its title, its date, its description and its reading time;",
-        "the journal also keeps a permanent link, Why Putnami exists, to the genesis post;",
-        "a post whose front matter lacks a title, a description, an author or a date fails the build, and an address that names no post answers 404."
-      ]
+      "text": "Every Markdown file in the blog folder is published and listed on /blog newest first, and a post missing its front matter fails the build."
     },
     {
       "id": "a-post-states-its-author-and-date",
-      "text": "A post page opens with its title, its subtitle, its author and its publication date above its body, and declares the same facts to search engines and link previews as a blog posting."
+      "text": "A post page shows its title, author and date, and declares them to search engines."
     },
     {
       "id": "a-post-has-its-own-link-preview",
-      "text": "A post's link preview shows an image of its own: a 1200 by 630 PNG at /assets/blog/<slug>/card.png with the Putnami logo, the journal's name, and the post's title, author and date. The post page declares it as its Open Graph and Twitter image, with its text alternative and its size, and declares the post's publication date. The site's tests fail when a post has no such image, or an image that does not carry the post's current title, author and date, and name the command that draws it again."
+      "text": "Each post has its own 1200 by 630 link preview image carrying its current title, author and date."
     },
     {
       "id": "a-post-reads-without-the-product-header",
-      "text": "A post page carries neither the product site's header, with its search and its Get started button, nor anything that follows the scroll: a Putnami Journal masthead links back to /blog, with a discreet All articles link. The site footer stays, with its links."
+      "text": "A post page replaces the product header with a journal masthead that links back to /blog."
     },
     {
       "id": "a-post-leads-to-more-reading",
-      "text": "A post ends with up to two other published posts, newest first and never itself, then a short bio of its author with the author's LinkedIn, and links to putnami.dev, the docs and GitHub."
+      "text": "A post ends with up to two other posts and a short bio of its author."
     },
     {
       "id": "a-post-can-be-shared",
-      "text": "Between its body and the other posts, a post offers to share its address, https://putnami.dev/blog/<slug>: links to LinkedIn, X, Bluesky and Hacker News, each a plain address of that network's compose page that carries the post's address, and its title where that page takes one, opened in a new tab; and a Copy link button that puts the post's address on the clipboard and says whether it did. The page loads no script, image, frame or stylesheet from those networks."
+      "text": "A post offers share links and a copy-link button, and loads nothing from social networks."
     },
     {
       "id": "the-journal-has-a-feed",
-      "text": "/blog/rss.xml is an RSS 2.0 feed of every published post, newest first, linked from the journal home and announced by every journal page through HTML autodiscovery."
+      "text": "/blog/rss.xml is an RSS feed of every published post, newest first, announced by every journal page."
     },
     {
       "id": "the-blog-stays-english",
-      "text": "/fr/blog and the French address of every post redirect to the English page, and the edge admits them."
+      "text": "The French addresses of the journal redirect to the English pages."
     },
     {
       "id": "every-page-links-the-blog",
-      "text": "Every page links /blog: the header and the footer of every site page, outside the list of product surfaces, and the masthead and the footer of every post."
+      "text": "Every site page and every post links /blog."
     }
   ]
 }

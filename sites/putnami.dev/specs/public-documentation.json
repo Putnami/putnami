@@ -3,115 +3,104 @@
   "protocolVersion": 1,
   "feature": "putnami-dev/public-documentation",
   "outcomes": [
-    "A visitor picks a surface — tooling, TypeScript, Go, experimental Python, or the managed platform — and reaches its documentation from the docs hub",
-    "Every published documentation section is traceable to exactly one source of truth in the repository, and a source that disappears fails the build instead of the section",
-    "An agent reads the same structure a human reads, through stable URL prefixes, a machine-readable index, and raw markdown",
-    "A visitor who wants to know what Putnami is, what it costs, which contracts it publishes, and what an agent is allowed to do with it, reads that as documentation rather than as marketing copy",
-    "A first-time visitor recognizes Putnami's measured dynamic React rendering advantage, installs the CLI to build a first web app, and sees how the same framework grows into a typed polyglot system"
+    "A visitor picks a surface (tooling, TypeScript, Go, experimental Python or the platform) and reaches its documentation from the docs hub.",
+    "Every documentation section comes from one source in the repository, and a missing source fails the build.",
+    "An agent reads the structure a human reads, through a machine-readable index and raw Markdown.",
+    "A first-time visitor sees the measured React rendering advantage, installs the CLI and builds a first web app."
   ],
-  "nonGoals": [
-    "Hosting documentation that a package or protocol owns; the site publishes it, the owning project writes it",
-    "Serving a page whose source no longer exists in the repository",
-    "Requiring a reader to know the repository layout in order to use Putnami"
-  ],
+  "nonGoals": ["Writing documentation a package owns: the site publishes it, the owning project writes it."],
   "requirements": [
     {
       "id": "one-source-per-section",
-      "text": "Each published documentation section is produced by exactly one mechanism — a declared asset copy, a lock-pinned content bundle, or a named generator — and no section is committed as generated output."
+      "text": "Each documentation section comes from exactly one mechanism, and no section is committed as generated output."
     },
     {
       "id": "documentation-sources-are-version-addressed-snapshots",
-      "text": "Every documentation source another domain owns is enforced as a version-addressed snapshot: the build resolves the section's file inventory through the snapshot's latest state, a source that is absent fails closed instead of publishing an empty section, a version is the content digest of the source tree, and re-attaching a version with different content is refused. The site's access evidence lists every snapshot and reference it enforces, and only those."
+      "text": "Each documentation source another domain owns is a version-addressed snapshot, and an absent source fails the build."
     },
     {
       "id": "no-generated-mirror-in-source",
-      "text": "Generated documentation is written only under the build output root; mirroring a section into the served source folder fails the build rather than declaring the same route twice."
+      "text": "Generated documentation is written only under the build output, never mirrored into the served sources."
     },
     {
       "id": "python-is-marked-experimental",
-      "text": "Every published surface that presents Python states that it is experimental, requires explicit opt-in, is not default, and carries no Go or TypeScript parity promise."
+      "text": "Every surface that presents Python states that it is experimental and opt-in."
     },
     {
       "id": "route-inventory-is-complete",
-      "text": "The build emits a complete route inventory of everything the site serves, including the copies and warmup-registered endpoints no framework emitter can observe."
+      "text": "The build emits a complete inventory of the routes the site serves."
     },
     {
       "id": "unmatched-paths-are-not-routed",
-      "text": "The 404 experience is a rendering decision and is never expressed as a root prefix or catch-all in the route inventory."
+      "text": "The not-found page is never a catch-all route in the inventory."
     },
     {
       "id": "moved-pages-redirect-when-unresolved",
-      "text": "A /docs/platform URL whose page moved redirects permanently to the page's new URL when no published page answers it, and a URL a published page answers is never redirected."
+      "text": "A moved /docs/platform page redirects permanently to its new address unless a published page answers it."
     },
     {
       "id": "agent-surfaces-track-the-docs-tree",
-      "text": "The machine-readable index and the raw-markdown endpoint resolve against the same generated documentation tree the site renders, and the index links each page to its raw Markdown."
+      "text": "The machine-readable index and the raw Markdown follow the rendered documentation tree."
     },
     {
       "id": "typescript-docs-in-one-file",
-      "text": "/llms-full.txt serves every page of the TypeScript framework section as raw Markdown in one plain-text file, in navigation order, each page introduced by its title and its Markdown URL."
+      "text": "/llms-full.txt serves the whole TypeScript framework section as one Markdown file, in navigation order."
     },
     {
       "id": "sparse-release-delivery-is-explicit",
-      "text": "The public shipping guide distinguishes a mutable channel from an immutable release-set reference, states that an empty channel needs no bootstrap and that a workspace without a release-set provider still publishes every member to its declared registries, and requires publish-to-deploy handoff by the exact id and digest without a second channel resolution."
+      "text": "The shipping guide distinguishes a mutable channel from an immutable release set."
     },
     {
       "id": "docs-enumeration-is-build-order-independent",
-      "text": "Every generated documentation source is materialized before static paths are enumerated, so a cold build and a warm build publish the same pages and the same route digest."
+      "text": "A cold build and a warm build publish the same pages."
     },
     {
       "id": "system-model-is-published",
-      "text": "The cross-cutting system model — the bet and its tradeoffs, the layers and constraints, the wire contracts, and the agent-operability surface — is published as documentation pages under the docs tree, so no claim about what Putnami is exists only outside it."
+      "text": "The system model, its layers, contracts and agent surface, is published under the docs tree."
     },
     {
       "id": "model-pages-are-not-surfaces",
-      "text": "A cross-cutting model page is never presented as a product surface: it carries no glyph, no page count, and no support subject, because it describes the system rather than something a reader depends on."
+      "text": "A system model page is never presented as a product surface."
     },
     {
       "id": "python-is-browseable-not-anchored",
-      "text": "Python is reachable from every published documentation listing but is not a first-level navigation anchor, because an anchor beside TypeScript and Go would imply a parity the workspace does not offer."
+      "text": "Python is reachable from every documentation listing but is no first-level navigation anchor."
     },
     {
       "id": "every-language-and-tool-is-published",
-      "text": [
-        "Every language Putnami runs and every monorepo tool it runs a repository on is listed on one published page that links to its reference;",
-        "the reference of each stack extension and each tool integration is copied from the doc folder of the project that owns it, and a page copied on its own carries no relative link the site cannot serve."
-      ]
+      "text": "One page lists every language and monorepo tool Putnami runs and links to each reference."
     },
     {
       "id": "home-leads-with-first-run",
-      "text": "The home leads with dynamic React CPU per request measured against a named baseline: the measured range, its versions, runtimes and conditions, and a link to its method, all from one data source. Its call to action copies the CLI install command and opens the first web app page. A Bun page and API share a typed service; a Go rename breaks its generated TypeScript caller. Every home link answers; TypeScript, Go and the CLI show in navigation and body; each locale keeps the figures and start path."
+      "text": "The home leads with the measured React rendering figures and their method, and its call to action copies the CLI install command."
     },
     {
       "id": "door-pages-lead-to-their-docs",
-      "text": "Each door page, /typescript, /go and /cli, presents one surface, links to the documentation of that surface, and shows no placeholder value in place of a measurement or an output."
+      "text": "Each door page presents one surface, links to its documentation and shows no placeholder figure."
     },
     {
       "id": "getting-started-is-one-path",
-      "text": "Getting started gives one path: its first shell block installs the CLI, creates one project and serves it with `putnami serve`, and the page offers no second starting path."
+      "text": "Getting started gives one path: install the CLI, create a project and serve it."
     },
     {
       "id": "labs-pages-carry-their-status",
-      "text": "Every page under /docs/labs shows the support status the reviewed catalog gives its extension, and the Labs index lists every Labs surface with that status, so no experimental page reads as supported."
+      "text": "Every Labs page shows its support status, and the Labs index lists every Labs surface."
     },
     {
       "id": "main-navigation-lists-supported-surfaces",
-      "text": "The site header, the docs hub start path and the getting-started page link no page under /docs/labs other than the Labs index, so the main navigation lists only the supported surfaces."
+      "text": "The main navigation links only supported surfaces and the Labs index."
     },
     {
       "id": "moved-pages-redirect",
-      "text": "A page that moved into Labs answers its old URL with a permanent redirect to its Labs URL, so a link published before the move keeps working."
+      "text": "A page that moved into Labs redirects permanently from its old address."
     },
     {
       "id": "staging-stays-off-the-index",
-      "text": [
-        "An environment whose configuration sets `app.indexable` to false sends `X-Robots-Tag: noindex, nofollow` on every response the site answers, its pages, static files, redirects and not-found page included, and serves a `/robots.txt` that disallows every path;",
-        "`app.indexable` is true by default, so prod serves its pages and its `/robots.txt` as before, and `staging` and `dev` set it to false and keep audience measurement off."
-      ]
+      "text": "An environment that is not indexable marks every response noindex and disallows every path; prod stays indexable."
     },
     {
       "id": "an-overlay-version-is-keyed-by-its-sources",
-      "text": "A runtime content overlay version is keyed by the content of the baked docs tree and the baked mounts, and kept under one scope per baked docs root, so no server serves a version built from another baked tree and a rebuilt tree never reuses its earlier version. A server's activation leaves another live root's versions alone and collects the scope of a root that no longer exists."
+      "text": "A content overlay version is keyed by its baked sources, so no server serves a version built from another tree."
     }
   ]
 }

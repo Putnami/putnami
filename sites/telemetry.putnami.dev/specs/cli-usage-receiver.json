@@ -3,73 +3,62 @@
   "protocolVersion": 1,
   "feature": "telemetry-putnami-dev/cli-usage-receiver",
   "outcomes": [
-    "A CLI run is unaffected by whether this receiver is fast, slow, broken, or unreachable",
-    "Putnami maintainers read CLI usage, CI and coding-agent runs included, as platform metrics whose attributes are closed values and fixed ranges only",
-    "A reader of the public documentation can check what is collected against what this workload actually accepts"
+    "A CLI run is unaffected by whether this receiver is fast, slow, broken or unreachable.",
+    "Maintainers read CLI usage, CI and agent runs included, as metrics whose attributes are closed values or fixed ranges.",
+    "A reader of the public documentation can check what is collected against what the receiver accepts."
   ],
   "nonGoals": [
-    "Keeping a raw event, a caller IP address, or anything that identifies a user, a machine, or a workspace",
-    "Keeping a database, or serving a read API, an export, or any per-machine query",
-    "Promising availability or retention for the hosted service",
-    "Governing telemetry inside applications built with the Go or TypeScript frameworks"
+    "Keeping a raw event, a caller address, or anything that identifies a user, machine or workspace.",
+    "A database, a read API or an export."
   ],
   "requirements": [
     {
       "id": "ingest-is-anonymous",
-      "text": "Ingest accepts no credential and cannot be authenticated: the workload mounts no authentication, and a bearer token on the ingest route is ignored and never drives a key fetch."
+      "text": "Ingest accepts no credential and cannot be authenticated."
     },
     {
       "id": "caller-address-is-not-retained",
-      "text": "A caller's network address is used only to apply request limits and never reaches a counter attribute."
+      "text": "A caller's address only drives request limits and never reaches a counter."
     },
     {
       "id": "fields-are-allowlisted",
-      "text": [
-        "A record is reduced to the compiled field allowlist and closed vocabularies before anything is counted;",
-        "a command the vocabulary names, including one a @putnami extension declares, is kept, unknown command names and unknown fields are dropped rather than counted, and a session start whose command list is empty keeps its other fields."
-      ]
+      "text": "A record is reduced to an allowlist of fields and closed values before anything is counted."
     },
     {
       "id": "acceptance-is-not-an-oracle",
-      "text": "An accepted ingest answers identically whether the payload had content problems or the collector was unavailable, so a sender learns nothing about the receiver's internal state."
+      "text": "An accepted ingest answers the same whatever happened inside the receiver."
     },
     {
       "id": "sent-fields-are-aggregated",
-      "text": "Every business field the CLI sends adds to an OTel counter whose attributes are closed values only: project and job counts and session duration only as fixed ranges, flags only as presence counts, and the CLI version only as its release number, never as exact values or free text."
+      "text": "Every field the CLI sends adds to a counter whose attributes are closed values or fixed ranges."
     },
     {
       "id": "ci-and-agent-runs-are-counted",
-      "text": [
-        "A session from a CI provider or under a coding agent adds to the counters with its ci and agent values, and the active-machine counter adds one per UTC week and per UTC month for each session end whose firstOfWeek or firstOfMonth is true.",
-        "A record that carries neither ci nor agent, from a released CLI, is still counted without them."
-      ]
+      "text": "CI and agent sessions are counted with their ci and agent values, and active machines per week and month."
     },
     {
       "id": "counters-are-bounded",
-      "text": "Each counter keeps a bounded number of attribute sets, at least every combination of its closed values, so real use never reaches it: a set past the bound adds to one overflow set rather than to a new series."
+      "text": "Each counter keeps a bounded number of attribute sets, and overflow adds to one set."
     },
     {
       "id": "the-receiver-keeps-no-database",
-      "text": "The workload declares no database and composes no datasource: an accepted record only adds to counters, which the platform's collector stores."
+      "text": "The receiver declares no database: an accepted record only adds to counters."
     },
     {
       "id": "declared-surface-is-complete",
-      "text": "The committed route artifact is byte-identical to what the running server describes, is independent of deploy-time configuration, and declares every path and method the workload serves."
+      "text": "The committed route artifact declares every path and method the receiver serves."
     },
     {
       "id": "undeclared-requests-are-rejected",
-      "text": "A request outside the declared surface never reaches workload logic, and the receiver never answers a request with a redirect."
+      "text": "A request outside the declared surface never reaches the receiver's logic."
     },
     {
       "id": "the-receiver-imports-only-what-it-declares",
-      "text": [
-        "The receiver references two contracts of other domains, the shared wire contracts and the Go application runtime, each an active import its architecture manifest declares.",
-        "The contracts it enforces are those declarations verbatim, and its committed evidence lists exactly the contracts it enforces."
-      ]
+      "text": "The receiver imports only the contracts its architecture manifest declares."
     },
     {
       "id": "first-runs-are-read-by-outcome",
-      "text": "A first-run:outcome record adds to the first-run counter under its command, init or serve, its success, and its ci and agent when it carries them, so the first runs of people read apart from those of CI and agents."
+      "text": "A first-run record is counted under its command and success, apart from CI and agent runs."
     }
   ],
   "decisions": [

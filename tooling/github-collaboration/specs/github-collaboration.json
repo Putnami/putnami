@@ -3,75 +3,47 @@
   "protocolVersion": 1,
   "feature": "tooling/github-collaboration",
   "outcomes": [
-    "A workspace keeps its work items and pull requests on GitHub and its skills speak only the tasks and proposals contracts",
-    "A repository's own status labels are configuration of one binding, not knowledge written into skills",
-    "A retry after a lost answer finds what the first attempt created instead of creating it again, and an outcome the provider cannot establish is reported as unresolved",
-    "A GitHub credential is used where gh would use it and appears in no answer, message or log"
+    "A workspace keeps its work items and pull requests on GitHub, and its skills speak only the tasks and proposals contracts.",
+    "A retry after a lost answer finds what the first attempt created, and an outcome the provider cannot establish is unresolved.",
+    "A GitHub credential is found the way gh finds it and appears in no answer, message or log."
   ],
   "nonGoals": [
-    "Exclusive claims: GitHub cannot hold an issue for one agent, so an assignee is information only",
-    "Detecting a concurrent writer between the read and the write of a checked precondition, or two concurrent creates with one idempotency key",
-    "Authorizing merges: merge is refused unless the binding allows it, automerge leaves the merge to the branch's rules, and binding the provider authorizes nobody",
-    "Serving several repositories from one binding, or any tracker other than GitHub issues and pull requests",
-    "Running the live proof in the ordinary gate: it mutates a real repository and runs only on request"
+    "Exclusive claims: an assignee is information only.",
+    "Authorizing merges: merge is refused unless the binding allows it.",
+    "Detecting a concurrent writer between read and write, or two concurrent creates with one key."
   ],
   "requirements": [
     {
       "id": "configurable-state-mapping",
-      "text": [
-        "States map to configured issue labels.",
-        "Transitions remove all state labels and apply the target's first label, even when another label or no label supplies the current state. done and canceled close as completed and not planned;",
-        "empty resulting label lists are encoded as arrays, never null.",
-        "Unmapped states needing labels are unsupported.",
-        "Create applies state labels only for states that need one; create and update refuse state labels."
-      ]
+      "text": "Task states map to the issue labels the binding configures."
     },
     {
       "id": "exact-proposal-identity",
-      "text": "A proposal is found, created and updated for the exact repository, base and head the request names: a fork's branch of the same name is another proposal, a requested head commit that is not the head's is a conflict before anything is written, a find or upsert naming the commit its branch already points at answers an open pull request only once the head catches up and is a retryable failure when the head stays behind for about 10s, and a request naming a repository the binding does not serve is refused."
+      "text": "A proposal is the pull request for the exact repository, base and head; a head that lags the named commit is awaited about 10s."
     },
     {
       "id": "reported-publication",
-      "text": [
-        "Every proposal answer lists its labels and assignees, [] when absent, with revision covering both.",
-        "Upsert applies assignAuthor and inheritLabelPrefixes and reports unresolved dropped additions.",
-        "Label inheritance uses deduplicated exact issue references: Closes and non-closing Refs, including configured-host issue URLs for same or cross-repository tasks;",
-        "foreign-host URLs never trigger reads.",
-        "Partial delivery preserves related-task labels without closing the parent."
-      ]
+      "text": "Every proposal answer lists its labels and assignees, and upsert reports what it could not add."
     },
     {
       "id": "proposal-comments",
-      "text": [
-        "comments lists, once across pages, every comment of a pull request: each review's body without the provider's idempotency marker, each line comment with its path, line and commit, both naming their review, and each conversation comment.",
-        "A review with an empty body is no comment, and a line comment whose line no longer exists in the diff keeps its path without a line."
-      ]
+      "text": "comments lists every review, line and conversation comment of a pull request once."
     },
     {
       "id": "reconciled-writes",
-      "text": [
-        "Every write is sent once.",
-        "After a lost answer or a 5xx, the provider reads the repository back and answers from what it finds, never with a second issue, pull request or review;",
-        "a keyed repeat finds its issue before GitHub lists it, past deleted, moved and discussion numbers, as GitHub names them;",
-        "a lookup that cannot finish creates nothing and says whether a retry can succeed;",
-        "an unestablished outcome is unresolved, never retryable, and names what settles it;",
-        "a partly applied write names what exists."
-      ]
+      "text": "Every write is sent once, and a lost answer is resolved by reading GitHub back, never by writing again."
     },
     {
       "id": "honest-failures",
-      "text": "Failures keep their meaning: pages cover every item present throughout a traversal exactly once, a search traversal ends at the 1,000 results GitHub's search serves, a missing item or a pull request read as a task is not found, an outage is unavailable and writes nothing, a rate limit is retryable and never repeated, merge is denied unless the binding allows it, an automerge GitHub refuses is a conflict, and exclusive claims are not offered because GitHub cannot enforce them."
+      "text": "Not found, unavailable, rate limited, denied and conflict keep their meaning, and search stops at GitHub's 1,000 results."
     },
     {
       "id": "credential-safety",
-      "text": "The provider finds its credential the way the gh CLI does, sends it only to the configured host's API or a loopback stand-in, and removes it and every string shaped like a GitHub token from everything it writes, including GitHub error messages that echo it."
+      "text": "The credential reaches only the configured API and is removed from everything the provider writes."
     },
     {
       "id": "truthful-manifest",
-      "text": [
-        "The manifest passes the extension protocol's strict validation, declares preconditions checked where GitHub cannot compare and write in one step, and marks every operation as reaching outside the machine.",
-        "Its link operation states that a task's parent is outside the revision, which link does not move."
-      ]
+      "text": "The manifest passes strict validation and declares the preconditions the provider actually checks."
     }
   ],
   "decisions": [

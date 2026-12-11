@@ -3,186 +3,104 @@
   "protocolVersion": 1,
   "feature": "tooling/agent-session-hooks",
   "outcomes": [
-    "A Claude Code or Codex session publishes its state, loop stage, token usage, end, plan, delivered messages, decisions and replies to its mission through the missions contract, from the host hooks @putnami/contributor declares and its agent ask and agent reply commands",
-    "The agent receives its mission sheet at session start and the owner's messages and answers at the end of a turn or during a wait"
+    "A Claude Code or Codex session publishes its state, stage, token usage, plan, messages and decisions to its mission through the host hooks.",
+    "The agent receives its mission sheet at session start, and the owner's messages at the end of a turn or during a wait."
   ],
   "nonGoals": [
-    "Writing the host files: the core writes the hooks the manifest declares",
-    "Choosing or falling back to a missions provider",
-    "Changing host permissions, credentials or model access"
+    "Choosing a missions provider or changing host permissions."
   ],
   "requirements": [
     {
       "id": "session-start-sheet",
-      "text": [
-        "SessionStart syncs the session, reads the mission's checkpoint through memory.mission when memory is bound, and prints the mission sheet: the repository and key putnami agent ask takes, the title, the plan, the open decisions and the checkpoint, within 4 KiB, quoting every agent or owner text with \"> \".",
-        "Waiting messages follow whole while the context stays within 9,500 bytes.",
-        "A sheet the provider did not refresh gives its date; a workspace without missions gets none."
-      ]
+      "text": "Session start prints a mission sheet within 4 KiB, with waiting messages while the context stays within 9,500 bytes."
     },
     {
       "id": "tool-use-capture",
-      "text": [
-        "PostToolUse records a plan change of TodoWrite, TaskCreate, TaskUpdate, update_plan, and the Claude desktop app's mcp__ccd_turn__update_plan and mcp__ccd_turn__wrap_up.",
-        "Desktop items replace the plan with TodoWrite's step keys; advance, done and start change statuses; wrap_up completes the steps in progress. A call already applied, by tool_use_id, changes nothing.",
-        "It runs no git, ignores a subagent's plan, and spools the call when another hook holds the session lock."
-      ]
+      "text": "A plan change made through the host's plan tools is recorded once per call."
     },
     {
       "id": "plan-sync-in-turn",
-      "text": [
-        "PostToolUse sends one sync when it records a plan the last sync did not send and both the last sync and the last tool-started sync are 60 s old or more, or the provider's pace when longer.",
-        "It claims that sync under the session lock taken without waiting, so two plan changes within that interval send at most one sync.",
-        "The sync keeps to the event's budget, one that does not fit goes with the next, and its answered messages wait for the turn end."
-      ]
+      "text": "A recorded plan change is synced during the turn at most once per 60 s, or the provider's longer pace."
     },
     {
       "id": "decision-commands",
-      "text": [
-        "putnami agent ask and putnami agent reply call missions.ask and missions.reply through the host channel for the current session and record the outcome themselves: the id of an asked decision rides the session's next sync, and a reply recorded or found closed leaves a marker.",
-        "A recorded reply wins over an ack line for the same message."
-      ]
+      "text": "putnami agent ask and putnami agent reply record a decision and its answer on the mission."
     },
     {
       "id": "stop-publication",
-      "text": [
-        "Stop sends the state, the changed plan, the delivered message ids, the asked decisions and the last message's [ack <id>] lines in one sync.",
-        "A waiting message continues the turn once: additional context on Claude Code, a block on Codex.",
-        "A message is delivered once the hook wrote it; the next sync reports it, and a hook stopped earlier keeps it for the next.",
-        "A Codex Stop waits up to 180 s only for an open decision this session asked.",
-        "StopFailure publishes the error.",
-        "A refused reply is dropped for good."
-      ]
+      "text": "Stop publishes state, plan, messages and decisions in one sync; a Codex Stop waits up to 180 s for its own open decision."
     },
     {
       "id": "mission-title",
-      "text": [
-        "On Claude Code, Stop reads the session's name: the last custom-title line of its transcript tail.",
-        "While the mission is unknown, untitled or titled by its key (Issue #<n> or the branch), each sync and decision ask names the session's name as its title; once the mission holds another title, they name none."
-      ]
+      "text": "Until the mission has its own title, the session's name titles it."
     },
     {
       "id": "idle-wake",
-      "text": [
-        "The Claude Code idle wake pairs with the Stop of its own event, waits only when that Stop did not continue the turn, syncs at the provider's pace within 5 s to 10 min, and ends after 10 minutes or when a new turn starts.",
-        "It exits 75 with the message on stderr only when a message waits, and never waits on an SDK host."
-      ]
+      "text": "After a turn, the idle wake waits at most 10 minutes and wakes the session when a message arrives."
     },
     {
       "id": "fail-open",
-      "text": [
-        "Every hook path other than a waking idle wake exits 0.",
-        "A failure, a missing host channel, a bad payload or an outcome other than ok prints no error and logs one line in hook.log, rotated at 1 MiB.",
-        "A failed call closes the channel so the next one dials again; what the sync did not deliver stays queued.",
-        "A plan the provider refuses goes once without it.",
-        "A SessionStart sync refused for want of a signed-in session also tells the user: reporting is off, run putnami cloud login."
-      ]
+      "text": "A hook failure exits cleanly and is logged, and undelivered data stays queued."
     },
     {
       "id": "session-url",
-      "text": [
-        "A Claude Code sync builds https://claude.ai/code/<id> from CLAUDE_CODE_REMOTE_SESSION_ID, a cse_ prefix read as session_, else from CLAUDE_CODE_BRIDGE_SESSION_ID.",
-        "It sends it as sessionUrl when it changed, and an empty one once when it is gone; else none. Codex sends none.",
-        "A sync refused as invalid while it carries sessionUrl goes once without it."
-      ]
+      "text": "A Claude Code sync sends the session's address when it changes."
     },
     {
       "id": "last-prompt",
-      "text": [
-        "A Claude Code UserPromptSubmit hook, run in the background, records the person's request, cut at 4096 characters, in place of the last one; no git, no sync.",
-        "An empty request, or one that renders a message the session delivered, records nothing.",
-        "The next sync sends it as lastPrompt; after an ok answer none goes until a new request or another mission. Codex sends none.",
-        "A sync refused as invalid while it carries lastPrompt goes once without it."
-      ]
+      "text": "The next sync carries the person's last request, cut at 4096 characters."
     },
     {
       "id": "missed-syncs",
-      "text": [
-        "The session cache counts the syncs that failed since the last one that succeeded, with the reason and time of the last one.",
-        "The next sync carries them as missedSyncs, and an ok answer clears them; a sync with no failure before it carries none.",
-        "A sync refused as invalid while it carries missedSyncs or a plan goes once more without either, and when that one passes the count is dropped.",
-        "Each hook.log line names the workspace root."
-      ]
+      "text": "The next successful sync reports how many syncs failed before it."
     },
     {
       "id": "bounded-calls",
-      "text": "Each event stops 5 s before the timeout its manifest entry declares, each call takes at most 10 s of what is left, a git command takes what is left with no bound of its own, and the calls and waits of the common longest path of each event fit that budget."
+      "text": "Each event stops 5 s before its declared timeout, and each call takes at most 10 s."
     },
     {
       "id": "mission-target",
-      "text": [
-        "A session reports to issue-<n> once agent attach --issue <n> declared it for the checkout and branch, else to branch:<branch>.",
-        "The repository is the lowercase owner/name of the origin remote, without host or credential; a local path or ownerless remote names none.",
-        "The session store lives under the Putnami home, not the checkout.",
-        "A git failure, such as a timeout, is never a detached HEAD: attach fails and the session rereads its identity.",
-        "A session that moves resends a non-empty plan."
-      ]
+      "text": "A session reports to the issue declared for its checkout, else to its branch."
     },
     {
       "id": "identity-refresh",
-      "text": [
-        "Stop and agent stage reread the branch and origin of the checkout the session started in, so a session that started on a detached HEAD and then checked out a branch reports to the mission declared for that branch at its next sync.",
-        "A detached HEAD read after a branch, such as during a rebase, keeps that branch unless an issue is declared for the detached HEAD.",
-        "A git failure keeps the identity read last."
-      ]
+      "text": "A session that changes branch reports to that branch's mission at its next sync."
     },
     {
       "id": "no-mission-reason",
-      "text": "A hook whose session reports to no mission, such as one on a detached HEAD without a declared issue or one whose origin names no repository, leaves one hook.log line that says why, once until the reason changes; agent stage prints the same reason."
+      "text": "A session that reports to no mission logs why, once until the reason changes."
     },
     {
       "id": "host-channel",
-      "text": "The executable behind putnami agent hook reaches the missions and memory providers only through the host RPC channel putnami opens for the interactive launch."
+      "text": "The hook reaches the providers only through the host channel putnami opens."
     },
     {
       "id": "session-end",
-      "text": "Claude Code's SessionEnd publishes the ended state, with no error and no wait end, in one sync, and ends the wait of an idle wake that runs beside it."
+      "text": "Session end publishes the ended state and ends any idle wait."
     },
     {
       "id": "usage-report",
-      "text": [
-        "Every sync carries the session's token usage: for Claude Code, the sum of the usage of each assistant message of the session's transcript and of its subagents' transcripts, each message once, read incrementally within a per-hook byte bound;",
-        "for Codex, the last cumulative count of its rollout, without its subagent threads."
-      ]
+      "text": "Every sync carries the session's token usage, subagents included on Claude Code."
     },
     {
       "id": "agent-stage",
-      "text": [
-        "putnami agent stage <name> records the loop stage of the current session, the one the host's environment names or else the checkout and branch's last active session, and syncs it at once when the session reports to a mission;",
-        "every later sync carries it.",
-        "It prints the tokens spent, once its transcript was read.",
-        "An unknown stage exits 2.",
-        "No session exits 1 and says why: the workspace has no session hooks, or the host did not run them for the named session."
-      ]
+      "text": "putnami agent stage records the session's loop stage and syncs it."
     },
     {
       "id": "duplicate-event",
-      "text": [
-        "agent hook claims each event before handling it: the digest of the engine, the idle-wake flag and the payload bytes names a marker created exclusively in the session directory.",
-        "A hook finding a marker younger than 60 seconds prints nothing and exits 0, so an event two hook sources send is handled once.",
-        "A claim removes older markers; a marker it cannot write is logged and the event handled.",
-        "UserPromptSubmit takes no claim: a request recorded twice changes nothing."
-      ]
+      "text": "An event sent by two hook sources within 60 seconds is handled once."
     },
     {
       "id": "sync-failure-cause",
-      "text": [
-        "When the sync at session start fails, the sheet names the cause the hook received, quoted, and the action that fixes it: putnami cloud login for a sign-in refusal, a later sync for a timeout, else the missions binding and putnami doctor.",
-        "When the checkout binds a retired extension, SessionStart names it, with its successor, to the agent and to the user, and that notice replaces the sign-in advice."
-      ]
+      "text": "When the start sync fails, the sheet names the cause and the action that fixes it."
     },
     {
       "id": "failed-syncs-notice",
-      "text": [
-        "After 3 syncs in a row fail in a workspace that binds missions, the next SessionStart or Stop says so once in the session's context, with the last cause and its fix, so the agent can tell the person.",
-        "A Stop with nothing else to deliver continues the turn once for it, unless the host already continues a Stop. A sync that succeeds resets the count, and the next 3 failures in a row give a new notice."
-      ]
+      "text": "After three failed syncs in a row, the session is told once, with the cause and its fix."
     },
     {
       "id": "edit-checks",
-      "text": [
-        "PostToolUse of Edit, Write, MultiEdit and NotebookEdit adds the edited file's context pack --files checks, each once per session; an unbound file or a failing CLI adds nothing."
-      ]
+      "text": "Editing a file adds the checks its context pack names, once per session."
     }
   ]
 }

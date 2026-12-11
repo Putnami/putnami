@@ -3,77 +3,46 @@
   "protocolVersion": 1,
   "feature": "tooling/change-screenshots",
   "outcomes": [
-    "putnami change screenshots captures the pages that prove a requirement a change touches, and the pages whose own file it changes, in a web project, before and after, desktop and mobile, light and dark, into PNG files and one manifest bound to the committed head",
-    "putnami change finalize marks a change that touches a web page ready only with the screenshots of its head, or with a waiver that names its reason",
-    "putnami change finalize sends the screenshots it accepted to the bound proposals provider, so a reviewer sees them on the change",
-    "The build workflow has the agent read its own screenshots and fix what they show before it finalizes, and the independent reviewer receives them with the diff"
+    "putnami change screenshots captures the web pages a change touches, before and after, desktop and mobile, light and dark, with a manifest bound to the head.",
+    "putnami change finalize marks a change that touches a page ready only with its screenshots or a stated waiver, and sends them to the proposals provider.",
+    "The agent reads its own screenshots and fixes what they show, and the reviewer receives them with the diff."
   ],
   "nonGoals": [
-    "Serving the workload: the agent serves the base and the head and passes their URLs, because the executable never starts putnami",
-    "Storing the screenshots or showing them on a hosted change page: the proposals provider that receives them owns both",
-    "Judging a design automatically: the agent and the reviewer read the images",
-    "Comparing two captures pixel by pixel"
+    "Serving the workload: the agent serves the base and the head.",
+    "Judging a design automatically or comparing captures pixel by pixel."
   ],
   "requirements": [
     {
       "id": "touched-pages",
-      "text": [
-        "A page is a file-route GET route of the project's committed schema/http-routes.json; its page file is its evidencePath.",
-        "A touched requirement is one the change adds, or whose declaration it changes, in a putnami.features.json or a features/<feature>.json between the merge base and the head.",
-        "A page route whose proves at the head names a touched requirement is touched, a changed page file touches its first route, and --route adds a route. No other changed file touches a page."
-      ]
+      "text": "A page is touched when the change touches a requirement it proves or changes its page file."
     },
     {
       "id": "visited-path",
-      "text": [
-        "A touched page is visited at its --fixtures values, else at the at of a touched requirement it proves, else at the at of its first proof. A touched template with none of them is refused with exit 1."
-      ]
+      "text": "A touched page is visited at its fixture or proof values, and a template without them is refused."
     },
     {
       "id": "captures",
-      "text": [
-        "putnami change screenshots captures each touched page through headless Chromium over the DevTools pipe: desktop and mobile, light and dark, at --base-url and --head-url where the page exists, eight PNG files for a page both sides hold.",
-        "--storage-state signs the browser in from a Playwright storageState file.",
-        "A failed navigation, a status of 400 or more, or a dirty project directory fails the run with exit 1.",
-        "The manifest binds the head commit and the sha256 of each capture."
-      ]
+      "text": "Each touched page is captured in every viewport and theme on each side that holds it, and a failed page fails the run."
     },
     {
       "id": "frozen-motion",
-      "text": [
-        "Before each capture, the page's motion stops: a finite CSS or scripted animation at its end, an endless one at its start, and a transition at its end value, so an animated element shows the same frame on both sides."
-      ]
+      "text": "Animations are frozen before each capture, so both sides show the same frame."
     },
     {
       "id": "the-manifest-is-a-protocol-document",
-      "text": [
-        "The manifest is a version 2 go.putnami.dev/protocol/screenshots document whose pages name the requirements they prove at the head: the command writes it through the protocol types, and its output validates against the published schema.",
-        "change screenshots and change finalize read a manifest with the protocol decoder, which refuses one the contract does not allow."
-      ]
+      "text": "The manifest is a versioned protocol document that validates against its published schema."
     },
     {
       "id": "finalize-asks-for-screenshots",
-      "text": [
-        "A ready publication of a change that touches a page of a web project needs a version 2 --screenshots manifest of the head for that project, with the intact after captures of every touched page, each naming the touched requirements it proves; or --waive-screenshots <reason>.",
-        "Otherwise it stops before any write and names what is missing. The verification line names the manifests or the waiver.",
-        "A draft, and a change that touches no page, need none."
-      ]
+      "text": "A ready publication that touches a web page needs the head's screenshots or a waiver with a reason."
     },
     {
       "id": "finalize-uploads-screenshots",
-      "text": [
-        "A ready publication sends each --screenshots manifest it accepted once to the proposals provider with proposals.screenshots, after it publishes the proposal and before the verification comment.",
-        "A provider that does not offer the operation gets no call. For it, and for an unsupported answer, the run warns and posts the same comment.",
-        "Any other failure stops the run with the provider's message, before the comment.",
-        "A waiver, a draft and a change that touches no page send nothing."
-      ]
+      "text": "A ready publication sends its accepted screenshots once to the proposals provider."
     },
     {
       "id": "agent-reviews-its-screens",
-      "text": [
-        "The build workflow's prove stage serves the base and the head of a web change, runs putnami change screenshots, has the agent read every capture against the workspace's design rules and fix what it finds before the final gate, and passes the manifest to change finalize.",
-        "The check stage gives the independent reviewer the manifest and the capture paths with the diff, and the reviewer reads them."
-      ]
+      "text": "The build workflow has the agent read and fix its captures, and gives them to the reviewer."
     }
   ]
 }

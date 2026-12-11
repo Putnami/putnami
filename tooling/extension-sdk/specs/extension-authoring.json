@@ -3,227 +3,134 @@
   "protocolVersion": 1,
   "feature": "tooling/extension-authoring",
   "outcomes": [
-    "An extension author writes only what their ecosystem knows, and inherits the orchestrator handshake — events, context, flags, subprocesses, manifest — from the SDK",
-    "A manifest that the CLI would reject is rejected while the extension is being built, in the extension's own test run, rather than in a consumer's workspace at plan time",
-    "The lifecycle primitives an extension may own — runtime preparation, workspace adaptation, machine caches, invocation-scoped sensitive outputs, infra aggregation — have one neutral implementation, so every extension behaves the same way in the parts that are not language-specific",
-    "A credential an extension provisions never reaches the event stream, the process argv, or a cached artifact",
-    "Go embed task inputs bind potentially buildable source, source-link referent, and embedded asset bytes using the same rules as extension packaging"
+    "An extension author writes only what their ecosystem knows and inherits the orchestrator handshake from the SDK.",
+    "A manifest the CLI would reject is rejected in the extension's own test run.",
+    "Shared lifecycle primitives have one neutral implementation, and a provisioned credential never reaches events, arguments or caches."
   ],
   "nonGoals": [
-    "Defining the wire contracts themselves — those belong to protocols/extension, protocols/job and protocols/runtime; this module is the authoring library over them",
-    "Being a general-purpose Go utility library: a helper belongs here only when the orchestrator handshake or a shared lifecycle primitive requires it",
-    "Providing an authoring SDK for languages other than Go",
-    "Promising compatibility across every pre-1.0 minor release, which RELEASE.md governs"
+    "Defining the wire contracts, which the protocol modules own.",
+    "An authoring SDK for languages other than Go."
   ],
   "requirements": [
     {
       "id": "release-plan-compatibility",
-      "text": [
-        "The job-context release-set plan accepts additive unknown fields at the supported protocol version, rejects unsupported versions naming received and supported versions, and preserves single-document framing, size limits and validation of known fields.",
-        "A reused member carries the reuse head's artifact record, built at the plan's reuse source revision, rebound to the plan's revision and the run's one source tree, and a plan that reuses nothing emits no reuse field."
-      ]
+      "text": "The release-set plan accepts additive fields and refuses an unsupported version by name."
     },
     {
       "id": "log-forwarding-fidelity",
-      "text": "A child process's structured log line is forwarded with its severity and fields preserved, a plain line is forwarded as text, an unparseable line is not dropped, and reserved protocol keys in child output cannot overwrite the envelope."
+      "text": "A child process's log lines are forwarded with their severity and fields, and never dropped."
     },
     {
       "id": "manifest-validated-at-build-time",
-      "text": "Building a manifest refuses to produce one that violates the task contract or is structurally defective; writing one emits canonical JSON and refuses to write an invalid manifest."
+      "text": "The SDK refuses to build or write an invalid manifest."
     },
     {
       "id": "go-embed-source-inputs",
-      "text": "Go embed input selection parses actual directives and Go build headers across build and test sources, includes ordinary Go package directories and lexical source identity, binds direct relative source-link referents and payloads under the lexical package path, and rejects unsafe source links before caching or packaging."
+      "text": "Go embed inputs bind every embedded byte and refuse unsafe source links before caching."
     },
     {
       "id": "builder-does-not-alias",
-      "text": "A built manifest does not alias the builder's state, so a later builder mutation cannot change a manifest already produced."
+      "text": "A built manifest does not change when its builder changes later."
     },
     {
       "id": "architecture-authored-in-code",
-      "text": [
-        "An ARC/DARC manifest can be authored in Go.",
-        "Build applies the protocol verdict and refuses invalid domains;",
-        "ReferenceFact omits placeholder data metadata only on reference-only exports;",
-        "canonical bytes round-trip through the strict reader;",
-        "mode constructors emit only their own members;",
-        "permissions remain explicit;",
-        "and Pin fails on hand edits."
-      ]
+      "text": "An architecture manifest can be authored in Go and round-trips through the strict reader."
     },
     {
       "id": "subprocess-control",
-      "text": "Subprocess execution honours the working directory, an explicit environment, an unset list that preserves every other variable, a timeout, an external cancellation, and stdin, and reports a missing binary as an error rather than a failed run."
+      "text": "Subprocesses honour their directory, environment, timeout, cancellation and input."
     },
     {
       "id": "host-identity-scrub",
-      "text": [
-        "The platform-identity variable list covers the managed-runtime identity variables, excludes credential- and endpoint-bearing variables, is sorted and unique, is matched case-sensitively, and is returned as an independent copy that a caller cannot mutate in place.",
-        "A second scrub removes the variables that describe a job to its extension and nothing else."
-      ]
+      "text": "Platform identity variables are scrubbed from a job's environment, and credentials are kept."
     },
     {
       "id": "checkout-independent-generation-paths",
-      "text": "Every path a generation result serializes is project-relative, relativizing and resolving round-trip, an already-absolute value resolves to itself, and the transformation rewrites every value in a map or list rather than a subset."
+      "text": "Every path a generation result records is project-relative."
     },
     {
       "id": "cache-eviction-policy",
-      "text": "Machine-cache collection evicts oldest-first to the low watermark, protects entries inside the grace window, spares an entry whose last use moved inside that window after the scan, is deterministic for identical inputs, treats an absent budget as unbounded rather than zero, treats a missing cache root as success, and skips a root another collector holds instead of blocking."
+      "text": "Machine-cache collection evicts oldest first to its watermark and spares recently used entries."
     },
     {
       "id": "credential-confinement",
-      "text": "A provisioned database credential is confined to the invocation-scoped sensitive artifact: the event stream is credential-free, and the artifact is the only path a consumer reads the binding from."
+      "text": "A provisioned database credential stays in the invocation's sensitive artifact."
     },
     {
       "id": "test-environment-policy",
-      "text": [
-        "The test-environment mode resolves by a fixed precedence; no infrastructure is created outside auto mode off CI; a server the pipeline names is used, else Docker, else a native PostgreSQL found on the machine; the test environment never reads DATABASE_URL.",
-        "A closure declaring no database is a no-op; every emitted binding bounds its pool unless the provided server states otherwise and carries the require mode when the run requires a test database; an externally supplied binding wins."
-      ]
+      "text": "An externally supplied database binding wins; otherwise the pipeline's server, Docker or a native server, in that order."
     },
     {
       "id": "infra-aggregation-neutrality",
-      "text": [
-        "Infra aggregation merges the dependency closure, skips libraries, treats an unclassified project as a workload, ignores generator scratch, normalizes v1 generated manifests to v2, reports a conflict as a diagnostic, and applies a language's compatibility hook to defaults and authored runtimes; only a failed write or removal fails the task.",
-        "A workload's deployment declaration is that aggregate, leaves the defaults sidecar alone, and is removed, never stale, when a library or an error finding writes none."
-      ]
+      "text": "Infra aggregation merges the dependency closure into a workload's deployment declaration."
     },
     {
       "id": "shared-package-metadata-writer",
-      "text": [
-        "Every packager records the channels it produced inside the output directory it owns, so no writer shares a path with a sibling;",
-        "the channel index is derived over those records in sorted directory order, drops empty and duplicate names, skips a damaged record, still reports one an earlier run left, and reports not-exist when none exists.",
-        "The archive publication manifest has a single owner that states its whole document."
-      ]
+      "text": "Each packager records its channels in its own output, and one index is derived from them."
     },
     {
       "id": "local-image-publication-boundary",
-      "text": [
-        "Image packaging owns a cache-restorable local OCI candidate and never output-registry identity, credentials, or publication evidence;",
-        "project-base composition consumes that local candidate;",
-        "Docker publish alone resolves the target, publishes and remotely verifies the digest, then writes publish-owned immutable evidence without mutating package bytes.",
-        "Private publish may use a numeric loopback broker while preserving the logical repository, digest reference, and registry evidence."
-      ]
+      "text": "Image packaging builds a local candidate, and only publication pushes and verifies it."
     },
     {
       "id": "ecosystem-profiles",
-      "text": "The SDK ships the oci ecosystem profile and the member event helpers an extension uses to declare an ecosystem and report each published artifact."
+      "text": "The SDK ships the OCI ecosystem profile and the published-member events."
     },
     {
       "id": "oci-publish-by-digest",
-      "text": [
-        "Verified uploads and reuse emit a member at the full repository path, excluding only the registry host.",
-        "Native images require an exact selected plan coordinate, project and version; standalone images retain their content version.",
-        "Private image publication writes only the digest; workload Docker publication may tag its version.",
-        "Channels belong to the release.",
-        "The target is --docker-registry, else the workspace registry.",
-        "Publication makes one manifest existence check, with no extra push or digest lookup."
-      ]
+      "text": "OCI publication emits each member by digest at its full repository path, with one manifest existence check."
     },
     {
       "id": "dry-run-member-probe",
-      "text": [
-        "A dry-run publication asks its registry, with GET or HEAD only, whether it holds the member at the version the real publish would write, and emits one member-probe event per member: absent, identical when the registry digest equals the local artifact, naming a staged one, tag-move when the managed OCI registry holds the version tag at other content, conflict when the publish cannot reuse the held version, unverified when the registry cannot answer.",
-        "An anonymous answer is marked.",
-        "The orchestrator decides."
-      ]
+      "text": "A dry-run publication reads, without writing, whether each member's registry already holds it."
     },
     {
       "id": "agent-content-packaging",
-      "text": [
-        "An extension's agent content is built by the same agent-artifact builder as a standalone artifact, under the extension's own name and version and its declared content policy.",
-        "Packaging a content-only extension writes the built tree and the packaged contribution form, refuses what it cannot certify, and returns only a reproducible, platform-independent archive this CLI's own loader reads."
-      ]
+      "text": "A content-only extension packages its agent content into a reproducible archive."
     },
     {
       "id": "agent-content-staging",
-      "text": [
-        "A packager that ships an executable stages an extension's agent content with the same builder: the tree built from the authored source under agentContent.path and the packaged form bound by its digest, leaving a manifest without agent content untouched.",
-        "It refuses a contribution without a source, another name, an occupied path, and content the policy forbids, writing nothing;",
-        "verification refuses any staged byte, file or symlink the digests do not bind."
-      ]
+      "text": "A packager stages an extension's agent content bound by its digest."
     },
     {
       "id": "publication-outbox",
-      "text": [
-        "A publication job packs its managed artifacts into PUTNAMI_PUBLICATION_OUTBOX, writes outbox.json last, and uploads nothing.",
-        "The descriptor is strict and bounded; every path stays in the outbox.",
-        "The engine reads each artifact once, refuses a size or digest the descriptor does not state, and uploads the verified bytes, retrying a transient upload failure up to 3 times.",
-        "A version at the same digest is reused.",
-        "Each uploader takes the bearer as an argument and sends it only to its registry; no error carries it."
-      ]
+      "text": "A publication job writes its artifacts to an outbox, and the engine uploads what it verified, retrying a transient failure up to 3 times."
     },
     {
       "id": "upload-kit-uploads-what-the-engine-verified",
-      "text": [
-        "publicationupload.Upload uploads one npm, go, oci, put or archive member to the registry its caller resolved and answers the digest the registry stores, with an archive's platforms.",
-        "It reads only the files the request's member names, never outbox.json, and refuses a size or digest other than an entry's before any request.",
-        "It asks that registry's bearer before each request, sends it nowhere else and puts it in no error.",
-        "A version held at the same digest is reused."
-      ]
+      "text": "The upload kit uploads only verified members and sends each bearer only to its registry."
     },
     {
       "id": "upload-kit-tells-a-mismatch-from-a-conflict",
-      "text": [
-        "An error of publicationupload.Upload for an artifact whose size or digest is not its member entry's matches ErrArtifactMismatch under errors.Is, and one for a registry that already holds another artifact at the member's version matches ErrArtifactConflict.",
-        "Any other failure matches neither, and a marked error keeps its text."
-      ]
+      "text": "The upload kit's errors tell an artifact mismatch from a registry conflict."
     },
     {
       "id": "upload-kit-adopts-a-stored-version",
-      "text": [
-        "With AdoptPublished, a put or archive member whose version the registry already holds with another manifest is adopted, not refused.",
-        "The result names the stored digest, and an archive's stored platforms, and says Adopted."
-      ]
+      "text": "On request, the upload kit adopts a version the registry already stores."
     },
     {
       "id": "tree-fingerprint",
-      "text": [
-        "The treefingerprint package computes the tree fingerprint the CLI prints and records.",
-        "One SHA-256 covers HEAD, the bytes on disk at every tracked path that differs from it, recursing through checked-out submodules, and every untracked non-ignored file, in the versioned stream the CLI protocol documents.",
-        "Git display settings and variables that select another repository or inject configuration do not change it.",
-        "Outside a worktree or before the first commit it returns an error."
-      ]
+      "text": "The tree fingerprint covers HEAD and every changed or untracked non-ignored file, unaffected by Git display settings."
     },
     {
       "id": "host-rpc-client",
-      "text": [
-        "The Go client Dial reads PUTNAMI_HOST_RPC and PUTNAMI_HOST_RPC_TOKEN; without them it returns a NoHostError that names putnami and the missing variables.",
-        "Every request carries the token and a fresh id.",
-        "A host refusal is a typed error with its code, and the client stays usable.",
-        "An answer to another id, a frame over 32 MiB, a broken connection or a context that ends before the whole answer arrives breaks the client; an answer that arrived whole stands."
-      ]
+      "text": "The host RPC client authenticates each request, survives a refusal, and breaks on a frame over 32 MiB."
     },
     {
       "id": "host-rpc-workspace-owners-client",
-      "text": [
-        "The Go client's WorkspaceOwners sends the paths and returns one entry per path, in request order, each with its owners.",
-        "It refuses an empty list and a path outside io/fs form before it sends anything.",
-        "An answer with another count of entries, or an entry for another path, is an error that leaves the client usable."
-      ]
+      "text": "The client returns the owners of each path, in request order."
     },
     {
       "id": "host-rpc-version-lines-client",
-      "text": [
-        "The Go client's VersionLines sends the scope and returns the host's answer, with an empty commit list for a line without commits.",
-        "An answer without a source revision or a line, with another line than the scope names, or with a tagged line that lacks its tag or has a release, or an untagged line without one, is an error that leaves the client usable."
-      ]
+      "text": "The client returns a scope's version lines and refuses an inconsistent answer."
     },
     {
       "id": "host-rpc-workspace-probe-client",
-      "text": [
-        "The Go client's WorkspaceProbe sends workspace.probe and returns the host's root, projects and diagnostics, with empty lists where the host found none.",
-        "An answer without a root, or with projects out of path order or repeated, is an error that leaves the client usable."
-      ]
+      "text": "The client returns the workspace root, projects and diagnostics."
     },
     {
       "id": "resolve-a-path-against-the-typed-directory",
-      "text": [
-        "The context package's ResolvePath resolves a path argument as the user typed it.",
-        "An empty or absolute path is returned unchanged.",
-        "A relative path is joined to the context's InvocationDir, else to UserScope.CallerDir, and is returned unchanged when the context has neither or is nil, so it resolves against the process directory as before.",
-        "The function reads no file and no environment variable."
-      ]
+      "text": "A relative path argument resolves against the directory the user typed it in."
     }
   ],
   "decisions": [
