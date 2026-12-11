@@ -43,6 +43,7 @@ func TestAHeldRunIsRefusedOnceWhatItsDiscoveryReadMovedAfterTheRead(t *testing.T
 		delete(memory.watched, root)
 		delete(memory.held, root)
 		delete(memory.gitDirs, root)
+		delete(memory.gitLayout, root)
 		delete(memory.gitConfig, root)
 		memory.Unlock()
 	})
@@ -114,6 +115,7 @@ func TestAGitConfigurationThatMovesWhileGitListsItIsNotTrusted(t *testing.T) {
 	t.Cleanup(func() {
 		memory.Lock()
 		delete(memory.gitDirs, root)
+		delete(memory.gitLayout, root)
 		delete(memory.gitConfig, root)
 		memory.Unlock()
 	})

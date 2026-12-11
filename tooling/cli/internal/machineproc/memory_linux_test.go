@@ -1,10 +1,13 @@
 package machineproc
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"go.putnami.dev/sdk/extension/gitread"
 )
@@ -492,6 +495,7 @@ func TestAWorktreeGitDoesNotManageIsAskedAgain(t *testing.T) {
 	t.Cleanup(func() {
 		memory.Lock()
 		delete(memory.gitDirs, root)
+		delete(memory.gitLayout, root)
 		memory.Unlock()
 	})
 	if dirs := gitDirs(root); len(dirs) != 0 {
@@ -512,4 +516,247 @@ func TestAWorktreeGitDoesNotManageIsAskedAgain(t *testing.T) {
 		}
 	}
 	t.Errorf("after git init the Git directories are %v, want %s", dirs, want)
+}
+
+// TestTheIndexWitnessIsReadInProcess pins the witness of the index's
+// entries: on a worktree whose layout the worker read, it is read without a
+// git process and is the digest of Git's own listing, at the work tree's root
+// and in a workspace below it. It moves when an entry under the worktree
+// moves, holds when a status refreshes the index's cached stats, and asks
+// Git when the reader steps aside.
+func TestTheIndexWitnessIsReadInProcess(t *testing.T) {
+	repo := t.TempDir()
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		out, err := exec.Command(gitread.Executable(), append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput() //nolint:gosec // test arguments
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	git(repo, "init", "-q")
+	if err := os.Mkdir(filepath.Join(repo, "ws"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(repo, "top.txt"), "top\n")
+	write(t, filepath.Join(repo, "ws", "a.txt"), "a\n")
+	git(repo, "add", "-A")
+	git(repo, "commit", "-q", "-m", "files")
+	byGit := 0
+	previous := stagedListingByGit
+	stagedListingByGit = func(root string) ([]byte, error) {
+		byGit++
+		return previous(root)
+	}
+	t.Cleanup(func() { stagedListingByGit = previous })
+	for _, root := range []string{repo, filepath.Join(repo, "ws")} {
+		t.Cleanup(func() {
+			memory.Lock()
+			delete(memory.gitDirs, root)
+			delete(memory.gitLayout, root)
+			memory.Unlock()
+		})
+		gitDirs(root)
+		listing, err := previous(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(listing)
+		if got, want := indexEntries(root), hex.EncodeToString(sum[:]); got != want {
+			t.Errorf("%s: the witness is %s, want the digest of Git's listing %s", root, got, want)
+		}
+	}
+	if byGit != 0 {
+		t.Fatalf("the witness asked Git %d times, want none", byGit)
+	}
+	ws := filepath.Join(repo, "ws")
+	before := indexEntries(ws)
+	// A status refreshes the cached stats of a touched file: no entry moves.
+	later := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(filepath.Join(ws, "a.txt"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	git(repo, "status", "--porcelain")
+	if after := indexEntries(ws); after != before {
+		t.Errorf("a status refresh moved the witness")
+	}
+	// An entry outside the workspace is not in its listing.
+	write(t, filepath.Join(repo, "top.txt"), "top edited\n")
+	git(repo, "add", "top.txt")
+	if after := indexEntries(ws); after != before {
+		t.Errorf("an entry outside the workspace moved its witness")
+	}
+	write(t, filepath.Join(ws, "a.txt"), "a edited\n")
+	git(repo, "add", "ws/a.txt")
+	if after := indexEntries(ws); after == before {
+		t.Errorf("a staged edit under the workspace did not move its witness")
+	}
+	if byGit != 0 {
+		t.Fatalf("the witness asked Git %d times, want none", byGit)
+	}
+	// A variable that names another index: the reader steps aside and Git,
+	// which reads that index, answers.
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(repo, ".git", "other-index"))
+	indexEntries(ws)
+	if byGit != 1 {
+		t.Errorf("with GIT_INDEX_FILE set the witness asked Git %d times, want once", byGit)
+	}
+}
+
+// TestTheIndexWitnessFollowsWhereGitFindsTheRepository pins the layout the
+// in-process witness reads: when what Git discovers the repository from
+// moves, a repository created or turned bare above the workspace, a
+// core.worktree, a new owner, the main repository of a linked worktree moved
+// and repaired, the witness reads the layout again and is Git's digest of
+// the listing now; an unchanged layout asks Git nothing.
+func TestTheIndexWitnessFollowsWhereGitFindsTheRepository(t *testing.T) {
+	git := func(dir string, args ...string) {
+		t.Helper()
+		out, err := exec.Command(gitread.Executable(), append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput() //nolint:gosec // test arguments
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	forget := func(root string) {
+		t.Cleanup(func() {
+			memory.Lock()
+			delete(memory.gitDirs, root)
+			delete(memory.gitLayout, root)
+			memory.Unlock()
+		})
+	}
+	gitsDigest := func(root string) string {
+		t.Helper()
+		listing, err := stagedListingByGit(root)
+		if err != nil {
+			return "unreadable"
+		}
+		sum := sha256.Sum256(listing)
+		return hex.EncodeToString(sum[:])
+	}
+	t.Run("a repository created between the workspace and the work tree's root", func(t *testing.T) {
+		repo := t.TempDir()
+		git(repo, "init", "-q")
+		ws := filepath.Join(repo, "b", "c")
+		if err := os.MkdirAll(ws, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(ws, "f.txt"), "f\n")
+		git(repo, "add", "-A")
+		git(repo, "commit", "-q", "-m", "f")
+		forget(ws)
+		before := indexEntries(ws)
+		git(filepath.Join(repo, "b"), "init", "-q")
+		if after := indexEntries(ws); after == before || after != gitsDigest(ws) {
+			t.Errorf("after git init above the workspace the witness is %s, want Git's %s (before %s)", after, gitsDigest(ws), before)
+		}
+	})
+	// below is a workspace b/c of a repository, with one committed file.
+	below := func(t *testing.T) (string, string) {
+		t.Helper()
+		repo := t.TempDir()
+		git(repo, "init", "-q")
+		ws := filepath.Join(repo, "b", "c")
+		if err := os.MkdirAll(ws, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(ws, "f.txt"), "f\n")
+		git(repo, "add", "-A")
+		git(repo, "commit", "-q", "-m", "f")
+		forget(ws)
+		return repo, ws
+	}
+	for _, change := range []struct {
+		name string
+		move func(t *testing.T, repo string)
+	}{
+		{"an empty .git above the workspace becomes a repository", nil},
+		{"a directory above the workspace becomes a bare repository", func(t *testing.T, repo string) {
+			git(filepath.Join(repo, "b"), "init", "-q", "--bare")
+		}},
+		{"core.worktree moves the work tree's root", func(t *testing.T, repo string) {
+			git(repo, "config", "core.worktree", filepath.Join(repo, "b"))
+		}},
+		{"the work tree's root changes owner", func(t *testing.T, repo string) {
+			if os.Geteuid() != 0 {
+				t.Skip("changing an owner needs root")
+			}
+			if err := os.Chown(repo, 4242, 4242); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			repo, ws := below(t)
+			move := change.move
+			if move == nil {
+				if err := os.Mkdir(filepath.Join(repo, "b", ".git"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				move = func(t *testing.T, repo string) { git(filepath.Join(repo, "b"), "init", "-q") }
+			}
+			if before := indexEntries(ws); before != gitsDigest(ws) {
+				t.Fatalf("before: the witness is %s, want Git's %s", before, gitsDigest(ws))
+			}
+			move(t, repo)
+			if after := indexEntries(ws); after != gitsDigest(ws) {
+				t.Errorf("the witness is %s, want Git's %s", after, gitsDigest(ws))
+			}
+			// An entry staged alone under the layout Git finds now.
+			write(t, filepath.Join(ws, "g.txt"), "g\n")
+			if exec.Command(gitread.Executable(), "-C", ws, "add", "g.txt").Run() == nil { //nolint:gosec // test arguments
+				if after := indexEntries(ws); after != gitsDigest(ws) {
+					t.Errorf("after an entry was staged, the witness is %s, want Git's %s", after, gitsDigest(ws))
+				}
+			}
+		})
+	}
+	t.Run("an unchanged layout asks Git nothing", func(t *testing.T) {
+		_, ws := below(t)
+		indexEntries(ws)
+		memory.Lock()
+		layout := memory.gitLayout[ws]
+		memory.Unlock()
+		asked := 0
+		previous := stagedListingByGit
+		stagedListingByGit = func(root string) ([]byte, error) {
+			asked++
+			return previous(root)
+		}
+		t.Cleanup(func() { stagedListingByGit = previous })
+		for range 5 {
+			indexEntries(ws)
+		}
+		if !layout.holds() || asked != 0 {
+			t.Errorf("an unchanged layout: holds %v, Git asked %d times, want it held and Git asked nothing", layout.holds(), asked)
+		}
+	})
+	t.Run("the main repository of a linked worktree moved and repaired", func(t *testing.T) {
+		base := t.TempDir()
+		m1 := filepath.Join(base, "m1")
+		git(base, "init", "-q", "m1")
+		write(t, filepath.Join(m1, "f.txt"), "f\n")
+		git(m1, "add", "-A")
+		git(m1, "commit", "-q", "-m", "f")
+		ws := filepath.Join(base, "linked")
+		git(m1, "worktree", "add", "-q", ws)
+		forget(ws)
+		indexEntries(ws)
+		m2 := filepath.Join(base, "m2")
+		if err := os.Rename(m1, m2); err != nil {
+			t.Fatal(err)
+		}
+		if moved := indexEntries(ws); moved != gitsDigest(ws) {
+			t.Errorf("once the main repository moved the witness is %s, want Git's %s", moved, gitsDigest(ws))
+		}
+		git(m2, "worktree", "repair")
+		repaired := indexEntries(ws)
+		if repaired != gitsDigest(ws) {
+			t.Errorf("once repaired the witness is %s, want Git's %s", repaired, gitsDigest(ws))
+		}
+		git(ws, "update-index", "--chmod=+x", "f.txt")
+		if edited := indexEntries(ws); edited == repaired || edited != gitsDigest(ws) {
+			t.Errorf("an entry that moved in the repaired worktree's index: witness %s, want Git's %s", edited, gitsDigest(ws))
+		}
+	})
 }

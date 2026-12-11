@@ -14,9 +14,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"go.putnami.dev/sdk/extension/gitread"
+	"go.putnami.dev/tooling/cli/internal/git"
 )
 
 // The worker's memory of the last run it served per worktree, and whether a
@@ -70,6 +72,9 @@ var memory = struct {
 	watched map[string]bool
 	held    map[string]*heldRun
 	gitDirs map[string][]string
+	// gitLayout is, per worktree gitDirs read, the layout the in-process
+	// listing of its index reads.
+	gitLayout map[string]gitLayout
 	// gitConfig is, per worktree, the files of Git's configuration a run's
 	// Git reads, listed under the stats memo holds (gitConfigFiles).
 	gitConfig map[string]*gitConfigMemo
@@ -82,7 +87,7 @@ var memory = struct {
 	// kept, and not stopped by a request: the worker does not settle that
 	// request again until it holds a run of the worktree.
 	unsettled map[string]string
-}{watched: map[string]bool{}, held: map[string]*heldRun{}, gitDirs: map[string][]string{}, gitConfig: map[string]*gitConfigMemo{}, unsettled: map[string]string{}}
+}{watched: map[string]bool{}, held: map[string]*heldRun{}, gitDirs: map[string][]string{}, gitLayout: map[string]gitLayout{}, gitConfig: map[string]*gitConfigMemo{}, unsettled: map[string]string{}}
 
 // runMemory is what the scheduler reads and leaves during the run the worker
 // serves: the records the held run's plans left, offered to the run's plans
@@ -1091,6 +1096,12 @@ func (m *gitConfigMemo) holds() bool {
 // defaultGitConfigFiles are the places Git reads its configuration and its
 // global ignore and attributes files from when nothing names others.
 func defaultGitConfigFiles(root string) []string {
+	return defaultGitConfigFilesIn(gitDirs(root))
+}
+
+// defaultGitConfigFilesIn is defaultGitConfigFiles for the Git directories
+// dirs.
+func defaultGitConfigFilesIn(dirs []string) []string {
 	paths := []string{"/etc/gitconfig"}
 	for _, name := range []string{"GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"} {
 		if v := os.Getenv(name); v != "" {
@@ -1109,7 +1120,7 @@ func defaultGitConfigFiles(root string) []string {
 			paths = append(paths, filepath.Join(xdg, "git", name))
 		}
 	}
-	for _, dir := range gitDirs(root) {
+	for _, dir := range dirs {
 		paths = append(paths, filepath.Join(dir, "config"), filepath.Join(dir, "config.worktree"))
 	}
 	return paths
@@ -1161,15 +1172,47 @@ func sigString(sig FileSig) string {
 		strconv.FormatInt(sig.ModNano, 10) + ":" + strconv.FormatInt(sig.CtimeNano, 10)
 }
 
-// indexEntries is the digest of the index's entries: mode, object, stage
-// and path of each.
+// indexEntries is the digest of the index's entries under root: mode,
+// object, stage and path of each, as `git ls-files --stage -z` lists them
+// there. The worker reads them in-process, from the layout gitDirs read and
+// checks again on each witness: a warm request starts no git process for
+// them, where it started one per witness, five on an unchanged run answered
+// from memory. What the reader does not read, a layout Git did not name, a
+// variable that points Git elsewhere, an index it does not parse, asks Git,
+// whose listing has the same digest. On an index of 13,946 entries, one
+// witness took 11.9 ms through Git; read in-process, 3.9 ms, and 20 µs,
+// the layout checked again, while the index is the one read last.
 func indexEntries(root string) string {
-	out, err := exec.Command(gitread.Executable(), "-C", root, "ls-files", "--stage", "-z").Output() //nolint:gosec // fixed arguments
+	if digest, ok := stagedDigest(root); ok {
+		return digest
+	}
+	out, err := stagedListingByGit(root)
 	if err != nil {
 		return "unreadable"
 	}
 	sum := sha256.Sum256(out)
 	return hex.EncodeToString(sum[:])
+}
+
+// stagedDigest is the digest of the listing of the index's entries under
+// root read in-process, and false when the worker holds no layout for root
+// or the reader does not read the index.
+func stagedDigest(root string) (string, bool) {
+	gitDirs(root)
+	memory.Lock()
+	layout, ok := memory.gitLayout[root]
+	memory.Unlock()
+	if !ok {
+		return "", false
+	}
+	digest, err := git.StagedListingDigest(layout.gitDir, layout.prefix, layout.linked)
+	return digest, err == nil
+}
+
+// stagedListingByGit is Git's listing of the index's entries under root. It
+// is a variable only so a test can count the calls.
+var stagedListingByGit = func(root string) ([]byte, error) {
+	return exec.Command(gitread.Executable(), "-C", root, "ls-files", "--stage", "-z").Output() //nolint:gosec // fixed arguments
 }
 
 // movedWitness names the first path whose stat differs, or "".
@@ -1187,38 +1230,349 @@ func movedWitness(held, now map[string]string) string {
 	return ""
 }
 
-// gitDirs is the worktree's Git directory and its common directory, read once
-// per worktree that Git manages. A worktree Git does not manage is asked again
-// each time: a repository created in it later is witnessed from then on.
+// gitDirs is the worktree's Git directory and its common directory, with the
+// worktree's place under the work tree's root (gitLayout). They are read from
+// Git once, and again whenever what Git discovers them from moved
+// (gitLayout.holds). A worktree Git does not manage is asked again each time:
+// a repository created in it later is witnessed from then on.
 func gitDirs(root string) []string {
+	env := gitEnvironment()
 	memory.Lock()
 	dirs, ok := memory.gitDirs[root]
+	layout := memory.gitLayout[root]
+	configured := memory.gitConfig[root]
 	memory.Unlock()
-	if ok {
+	if ok && layout.env == env && layout.holds() && layout.configHolds(configured) {
 		return dirs
 	}
-	out, err := exec.Command(gitread.Executable(), "-C", root, "rev-parse", "--absolute-git-dir", "--git-common-dir").Output() //nolint:gosec // fixed arguments
-	if err == nil {
-		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-		seen := map[string]bool{}
-		for _, line := range lines {
-			dir := line
-			if !filepath.IsAbs(dir) {
-				dir = filepath.Join(root, dir)
-			}
-			dir = filepath.Clean(dir)
-			if !seen[dir] {
-				seen[dir] = true
-				dirs = append(dirs, dir)
+	// The configuration files are stated before Git reads the layout, as its
+	// discovery is: a file that moves meanwhile reads the layout again.
+	configSigs := configSnapshot(configured)
+	layout, ok = readGitLayout(root)
+	memory.Lock()
+	defer memory.Unlock()
+	layout.env, layout.configSigs = env, configSigs
+	for path, sig := range layout.discovery {
+		if _, listed := configSigs[path]; !listed && !strings.HasPrefix(path, followedMark) {
+			// The repository's configuration and HEAD, stated with discovery.
+			configSigs[path] = sig
+		}
+	}
+	if !ok {
+		delete(memory.gitDirs, root)
+		delete(memory.gitLayout, root)
+		return nil
+	}
+	dirs = []string{layout.gitDir}
+	if layout.linked {
+		dirs = append(dirs, layout.commonDir)
+	}
+	memory.gitDirs[root] = dirs
+	memory.gitLayout[root] = layout
+	return dirs
+}
+
+// readGitLayout reads the layout of root from Git, with what Git discovers it
+// from (discoverySigs). The signatures are taken between two readings of
+// Git: a layout that moved while it was read keeps none, and is read again
+// at the next witness.
+func readGitLayout(root string) (gitLayout, bool) {
+	first, ok := askGitLayout(root)
+	if !ok {
+		return gitLayout{}, false
+	}
+	discovery := discoverySigs(root, first)
+	second, ok := askGitLayout(root)
+	if !ok {
+		return gitLayout{}, false
+	}
+	if second.gitDir == first.gitDir && second.commonDir == first.commonDir && second.prefix == first.prefix {
+		second.discovery = discovery
+	}
+	return second, true
+}
+
+// askGitLayout asks Git where the Git directories of root are, and where
+// root lies under the work tree's root.
+func askGitLayout(root string) (gitLayout, bool) {
+	out, err := exec.Command(gitread.Executable(), "-C", root, "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-prefix").Output() //nolint:gosec // fixed arguments
+	if err != nil {
+		return gitLayout{}, false
+	}
+	// Three lines: the prefix, the last, is empty at the work tree's root.
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines) != 3 {
+		return gitLayout{}, false
+	}
+	resolved := make([]string, 2)
+	for i, line := range lines[:2] {
+		dir := line
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(root, dir)
+		}
+		resolved[i] = filepath.Clean(dir)
+	}
+	layout := gitLayout{gitDir: resolved[0], commonDir: resolved[1], prefix: lines[2]}
+	// A main worktree reached through a symbolic link is not linked.
+	if resolved[0] != resolved[1] {
+		a, errA := filepath.EvalSymlinks(resolved[0])
+		b, errB := filepath.EvalSymlinks(resolved[1])
+		layout.linked = errA != nil || errB != nil || a != b
+	}
+	return layout, true
+}
+
+// gitLayout is what gitDirs read of a worktree Git manages, which the
+// in-process listing of its index reads: its Git directories, its place
+// under the work tree's root as `git rev-parse --show-prefix` prints it, and
+// whether the Git directory is a linked worktree's; with what Git discovered
+// them from.
+type gitLayout struct {
+	gitDir, commonDir, prefix string
+	linked                    bool
+	// discovery is discoverySigs of the layout; nil when it moved while Git
+	// read it.
+	discovery map[string]string
+	// env is gitEnvironment as Git read the layout: the worker runs each
+	// request in that request's environment, which may point Git elsewhere.
+	env string
+	// configSigs is, for each of Git's configuration files at their default
+	// places and the ones the worker listed (gitConfigFiles), its stat when
+	// the layout was read: safe.directory and includes read from them.
+	configSigs map[string]string
+}
+
+// configHolds says no configuration file listed now moved since the layout
+// was read, and none is listed that was not stated then: the default places
+// and the files the list named when the layout was read.
+func (l gitLayout) configHolds(configured *gitConfigMemo) bool {
+	if configured == nil {
+		return true
+	}
+	for path := range configured.sigs {
+		sig, ok := l.configSigs[path]
+		if !ok || statWitness(path) != sig {
+			return false
+		}
+	}
+	return true
+}
+
+// configSnapshot is the stat now of each of Git's configuration files at
+// their default places outside the repository and of each file configured
+// lists, for configHolds.
+func configSnapshot(configured *gitConfigMemo) map[string]string {
+	paths := map[string]string{}
+	if configured != nil {
+		for path := range configured.sigs {
+			paths[path] = ""
+		}
+	}
+	for _, path := range defaultGitConfigFilesIn(nil) {
+		paths[path] = ""
+	}
+	return statsOf(paths)
+}
+
+// statsOf is the stat now of each path of sigs.
+func statsOf(sigs map[string]string) map[string]string {
+	now := make(map[string]string, len(sigs))
+	for path := range sigs {
+		now[path] = statWitness(path)
+	}
+	return now
+}
+
+// gitEnvironment is the variables of the process that move what Git
+// discovers and reads: every GIT_ variable (GIT_DIR, GIT_WORK_TREE,
+// GIT_COMMON_DIR, GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT among them),
+// HOME and XDG_CONFIG_HOME, sorted and joined.
+func gitEnvironment() string {
+	var vars []string
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "GIT_") || name == "HOME" || name == "XDG_CONFIG_HOME" {
+			vars = append(vars, kv)
+		}
+	}
+	sort.Strings(vars)
+	return strings.Join(vars, "\x00")
+}
+
+// holds says the layout is still the one Git discovers from root: nothing
+// discoverySigs states moved. A layout without its signatures does not hold.
+func (l gitLayout) holds() bool {
+	if l.discovery == nil {
+		return false
+	}
+	for path, sig := range l.discovery {
+		if entrySig(path) != sig {
+			return false
+		}
+	}
+	return true
+}
+
+// discoverySigs states what Git reads to find the repository of root and
+// to accept it, as the in-process reader models it (git.discover):
+//   - root and each directory above it, by identity and owner: a mount, a
+//     move or a new owner, which safe.directory may refuse;
+//   - in each of them, the .git entry, and the HEAD, objects, refs and
+//     commondir that make it, or the .git directory in it, a repository: a
+//     repository created, removed or turned bare above root;
+//   - the layout's Git directories, with their HEAD, commondir and gitdir
+//     files, and the repository's configuration files, which core.worktree,
+//     core.bare and extensions read from;
+//   - each step of the paths written in those files (writtenDiscoveryPaths),
+//     which may pass through a symbolic link outside root's ancestors.
+//
+// Git's other configuration files, which safe.directory and includes read
+// from, are the ones gitConfigFiles lists: gitDirs reads the layout again
+// when its list no longer holds.
+//
+// A directory is stated by identity and owner only: the files Git writes in
+// it move its times. A file is stated whole; an absent path, as absent.
+func discoverySigs(root string, layout gitLayout) map[string]string {
+	sigs := map[string]string{}
+	add := func(path string) { sigs[path] = entrySig(path) }
+	marks := []string{"HEAD", "objects", "refs", "commondir"}
+	dir := filepath.Clean(root)
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	for {
+		add(dir)
+		add(filepath.Join(dir, ".git"))
+		for _, mark := range marks {
+			add(filepath.Join(dir, mark))
+			add(filepath.Join(dir, ".git", mark))
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	for _, gitDir := range []string{layout.gitDir, layout.commonDir} {
+		add(gitDir)
+		for _, name := range []string{"HEAD", "commondir", "gitdir", "config", "config.worktree"} {
+			add(filepath.Join(gitDir, name))
+		}
+	}
+	// A path written in a file discovery reads may pass through a symbolic
+	// link that is no ancestor of root: each step of it, as written, is
+	// stated, so a link retargeted on the way reads the layout again.
+	// root as the request names it: a link on its way, retargeted, takes
+	// `git -C root` to another repository.
+	for _, path := range append(writtenDiscoveryPaths(dir0(root), layout), root) {
+		// The path as written, followed: a link it ends on, or a .. after a
+		// link, resolves where the kernel takes it, which lstat of its steps
+		// does not see.
+		sigs[followedMark+path] = entrySig(followedMark + path)
+		for step := path; ; step = filepath.Dir(step) {
+			add(step)
+			if filepath.Dir(step) == step {
+				break
 			}
 		}
 	}
-	if len(dirs) > 0 {
-		memory.Lock()
-		memory.gitDirs[root] = dirs
-		memory.Unlock()
+	return sigs
+}
+
+// followedSig is the device and inode path resolves to, following every
+// link, or "absent".
+func followedSig(path string) string {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "absent"
 	}
-	return dirs
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return "unknown " + strconv.FormatInt(time.Now().UnixNano(), 10)
+	}
+	return strconv.FormatUint(uint64(st.Dev), 16) + ":" + strconv.FormatUint(st.Ino, 16) //nolint:unconvert // Dev's type differs by platform
+}
+
+// dir0 is root with its symbolic links resolved, when they resolve.
+func dir0(root string) string {
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		return resolved
+	}
+	return filepath.Clean(root)
+}
+
+// writtenDiscoveryPaths are the paths, as written, that Git's discovery
+// follows from root: the gitdir line of each .git file at or above root,
+// the commondir each Git directory names, and core.worktree.
+func writtenDiscoveryPaths(root string, layout gitLayout) []string {
+	var paths []string
+	commondir := func(gitDir string) {
+		if data, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil { //nolint:gosec // a Git directory's own file
+			paths = append(paths, resolveFrom(gitDir, strings.TrimRight(string(data), "\r\n")))
+		}
+	}
+	for dir := root; ; dir = filepath.Dir(dir) {
+		entry := filepath.Join(dir, ".git")
+		if info, err := os.Lstat(entry); err == nil && info.Mode().IsRegular() {
+			if data, err := os.ReadFile(entry); err == nil { //nolint:gosec // a .git file
+				if target, ok := strings.CutPrefix(strings.TrimRight(string(data), "\r\n"), "gitdir: "); ok && target != "" {
+					target = resolveFrom(dir, target)
+					paths = append(paths, target)
+					commondir(target)
+				}
+			}
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	commondir(layout.gitDir)
+	if worktree, ok := gitCoreWorktree(root); ok {
+		paths = append(paths, resolveFrom(layout.gitDir, worktree))
+	}
+	return paths
+}
+
+// resolveFrom is path, relative to dir when it is not absolute, as written:
+// not cleaned, since a .. after a symbolic link is the link's parent's.
+func resolveFrom(dir, path string) string {
+	if !filepath.IsAbs(path) {
+		return dir + string(filepath.Separator) + path
+	}
+	return path
+}
+
+// followedMark prefixes, in discoverySigs, a path stated by the identity of
+// what it resolves to rather than by its lstat.
+const followedMark = "\x00followed:"
+
+// gitCoreWorktree is core.worktree as Git reads it in root, and false when
+// it is not set. It is a variable only so a test can count the calls.
+var gitCoreWorktree = func(root string) (string, bool) {
+	out, err := exec.Command(gitread.Executable(), "-C", root, "config", "--get", "core.worktree").Output() //nolint:gosec // fixed arguments
+	if err != nil {
+		return "", false
+	}
+	value := strings.TrimRight(string(out), "\n")
+	return value, value != ""
+}
+
+// entrySig states a path for discoverySigs: a directory by its identity and
+// owner, which the files Git writes in it do not move; anything else by its
+// whole lstat; an absent path as absent; a path under followedMark by
+// followedSig.
+func entrySig(path string) string {
+	if written, ok := strings.CutPrefix(path, followedMark); ok {
+		return followedSig(written)
+	}
+	sig, ok := SigOf(path)
+	if !ok {
+		return "absent"
+	}
+	if sig.Mode&0o170000 == 0o040000 {
+		return strconv.FormatUint(sig.Dev, 16) + ":" + strconv.FormatUint(sig.Ino, 16) + ":" + strconv.FormatUint(sig.Mode, 8) + ":" + strconv.FormatUint(sig.Uid, 10)
+	}
+	return sigString(sig)
 }
 
 // sessionDisqualifies reads the session the run recorded and names why it

@@ -1511,7 +1511,12 @@ change since, and the store still holds each cache entry a task of the held
 run was served from: the run records the held results in its session without
 looking a task up or restoring it, stamps each entry's last use as a cache hit
 does, and exits as the held run did. An entry evicted or published again since
-makes the run compute as usual. Once the
+makes the run compute as usual. Such a run starts no Git process: the
+worker reads its witness of the index's entries from the index itself. It
+asks Git instead for an index it does not read, such as a sparse index, or
+when a variable points Git at another index or repository; and it asks Git
+again where the repository is when what Git finds it from moved: a `.git`,
+the repository's configuration, `HEAD`, the request's Git variables. Once the
 worker holds such an answer, the next identical request does not load the
 workspace or plan either; a bare command, which selects its projects from the
 last successful run, and a `--debug` run still do.
