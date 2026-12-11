@@ -8,7 +8,7 @@
     "protocols/events/specs/event-server-contract.json": 904,
     "protocols/features/specs/feature-contracts.json": 555,
     "protocols/telemetry/specs/otlp-push-contract.json": 1842,
-    "tooling/cli/specs/job-planning-execution.json": 1579,
+    "tooling/cli/specs/job-planning-execution.json": 1608,
     "tooling/evidence-readers/specs/report-readers.json": 1405,
     "tooling/memory-store/specs/memory-store.json": 858,
     "tooling/observe/specs/action.json": 667,

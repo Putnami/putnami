@@ -430,7 +430,9 @@ the verdict.
   a check only another host can run is set apart outside CI
   ([When only another host can run a check](#when-only-another-host-can-run-a-check)),
   and `validate` alone runs no spec gate. The exception is a `threshold`
-  measured over a `rolling` window, which an environment measures, not a run.
+  measured over a `rolling` window, which an environment measures, not a run:
+  the spec gate leaves it to that environment
+  ([When an environment measures a requirement](#when-an-environment-measures-a-requirement)).
   A workspace adopts the rest of the gate with a debt list in
   `putnami.workspace.json`:
 
@@ -591,7 +593,9 @@ requirement's checks is either satisfied or missing with reason
 in a shape the criterion cannot read** rests on an observation that did arrive
 and keeps blocking under `enforce`. Equally, once every candidate *was*
 consulted — every warm run, and every run that is not narrowed — the unconsulted
-set is empty and a still-missing check blocks exactly as it did before.
+set is empty and a still-missing check blocks exactly as it did before, except a
+threshold that its environment measures, which resolves `unobserved` instead
+(see [When an environment measures a requirement](#when-an-environment-measures-a-requirement)).
 
 Under `--no-cache` with a narrowed selection no stored byte may be served, so
 every unresolved check falls to this path and warns. That is the accepted
@@ -604,7 +608,10 @@ what the gate exists to catch. The group still carries a
 `features.unobserved_requirement` warning, this one stating that the evidence
 scope was exhausted and that the fix is a `spectest.Proves` call rather than a
 wider selection, so a bare `check-not-observed` never reaches a reader on its
-own.
+own. The one exception is a threshold over a `rolling` window: its environment
+measures it, not a run, so no test could prove it, and it resolves `unobserved`
+without blocking (see
+[When an environment measures a requirement](#when-an-environment-measures-a-requirement)).
 
 ## When only another host can run a check
 
@@ -648,6 +655,38 @@ its requirement `contradicted`. The gate adds a `features.objective_missed`
 finding that names the requirement, the check, the measured value and the
 target: the failure of an enforced project repeats it, and a run that does not
 enforce prints it as a warning.
+
+## When an environment measures a requirement
+
+A `threshold` requirement over a `rolling` window names the environment that
+measures it, such as `prod`, and that environment's telemetry decides it after
+deploy. A run measures one invocation, not a window of production traffic, so
+no run proves it.
+
+When no observation of its check reached the gate, neither from the session
+nor from an attester's cache entry, the requirement resolves to
+**`unobserved`**: it is counted apart, the group carries a
+`features.unobserved_requirement` warning that names the requirement and its
+environment and says that the environment measures it, not a run, and
+`GroupBlocks` does not block on it. The gate still reads the attesters' cache
+entries for it, as for any unresolved requirement. The failure message of a
+blocked group and the checks summary count such a requirement apart from the
+missing ones, so a run whose only unresolved requirements are measured by an
+environment is not told to run tests.
+
+An observation the gate refused still arrived. A report its strict reader
+refuses, such as one that repeats an observation, or an observation dropped
+because its provenance is not a file of its project, keeps every requirement it
+could have carried `missing`, and the group blocks as it would for any
+requirement: the unread observation may have been the one that misses the
+target.
+
+An observation of its check that did reach the gate is judged like any other:
+one older than `maxAgeSeconds`, one measured in another environment, one that
+misses its target, a skipped or failed report, or a duplicated check keeps
+blocking under `enforce`. An `acceptance` requirement and a threshold over an
+`invocation` window are measured by a run, and block when no observation
+reports them.
 
 ## When a proof is outside the scope
 

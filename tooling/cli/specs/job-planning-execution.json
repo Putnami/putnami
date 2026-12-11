@@ -177,6 +177,10 @@
       "text": "Outside CI and hosted runs, a check only another host runs warns without blocking."
     },
     {
+      "id": "spec-gate-leaves-an-environment-threshold-to-its-environment",
+      "text": "A threshold over a rolling window whose check nothing observed resolves unobserved, warning that its environment measures it, not a run; an observation of it is judged as usual."
+    },
+    {
       "id": "a-run-fails-on-its-selected-projects-findings",
       "text": "A run fails on each error finding of a selected project's evidence artifact."
     },

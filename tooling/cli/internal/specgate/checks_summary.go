@@ -145,7 +145,7 @@ func SummaryLines(in SummaryInput) []string {
 		}
 	}
 
-	var missing, person, other, specMissing, specContradicted tally
+	var missing, person, other, specMissing, specContradicted, specEnvironment tally
 	proved, specTotal := 0, 0
 	if in.Spec != nil {
 		for _, group := range in.Spec.Groups {
@@ -153,10 +153,12 @@ func SummaryLines(in SummaryInput) []string {
 				continue
 			}
 			counts := group.Counts
+			environment := len(leftToEnvironment(group))
 			specTotal += counts.SpecRequirements
 			proved += counts.Verified
 			specContradicted.add(group.Project, counts.Contradicted)
-			specMissing.add(group.Project, counts.SpecRequirements-counts.Verified-counts.Contradicted)
+			specEnvironment.add(group.Project, environment)
+			specMissing.add(group.Project, counts.SpecRequirements-counts.Verified-counts.Contradicted-environment)
 		}
 	}
 	for _, finding := range in.Warnings {
@@ -217,6 +219,16 @@ func SummaryLines(in SummaryInput) []string {
 	if specMissing.count > 0 {
 		lines = append(lines, fmt.Sprintf("Missing: %d spec requirement%s without a passing test in this run, %s. Next: run the tests that prove them, or add them.",
 			specMissing.count, plural(specMissing.count), specMissing.where()))
+	}
+	// A requirement left to the environment that measures it is no missing
+	// proof: no run proves it, so the run asks nothing of the reader for it.
+	if specEnvironment.count > 0 {
+		names := "each names"
+		if specEnvironment.count == 1 {
+			names = "it names"
+		}
+		lines = append(lines, fmt.Sprintf("Left to an environment: %d spec requirement%s measured by the environment %s, not by a run, %s.",
+			specEnvironment.count, plural(specEnvironment.count), names, specEnvironment.where()))
 	}
 	if contradicted := specContradicted.count + person.count; contradicted > 0 {
 		var all tally

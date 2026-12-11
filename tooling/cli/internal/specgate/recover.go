@@ -137,7 +137,10 @@ type recoveredEvidence struct {
 	reportsByFeature map[string][]features.VerificationReportRef
 	// reporters names the candidate project each recovered observation came
 	// from, so a check a restored report duplicates is traced like any other.
-	reporters   checkReporters
+	reporters checkReporters
+	// unread is what the restored reports carried that the gate could not
+	// read.
+	unread      unreadEvidence
 	unconsulted []UnconsultedProject
 	diagnostics []diag.Diagnostic
 	// candidates is how many projects could have been asked at all. With
@@ -214,12 +217,14 @@ func (source *evidenceSource) resolve(projectID string, owned map[string]bool) *
 		data, digest, findings := readContained(source.ws.Root, report.Path)
 		evidence.diagnostics = append(evidence.diagnostics, findings...)
 		if data == nil {
+			evidence.unread.refuse(candidate.ID)
 			continue
 		}
 		parsed, parseFindings := features.ParseAndValidateVerificationReport(data)
 		if parsed == nil || diag.HasErrors(parseFindings) {
 			evidence.diagnostics = append(evidence.diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation,
 				report.Field, "restored verification report of task %s failed its strict reader", report.Task))
+			evidence.unread.refuse(candidate.ID)
 			continue
 		}
 		reference := features.VerificationReportRef{
@@ -237,6 +242,7 @@ func (source *evidenceSource) resolve(projectID string, owned map[string]bool) *
 					"restored observation (%s, %s, %s) names provenance %q that is not a regular file of project %s; dropped",
 					observation.Feature, observation.Requirement, observation.Check,
 					observation.Provenance.Path, candidate.ID))
+				evidence.unread.drop(observation)
 				continue
 			}
 			evidence.observations = append(evidence.observations, observation)
