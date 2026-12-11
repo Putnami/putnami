@@ -18,6 +18,7 @@ import { endpoint } from '../../src/api/route/endpoint';
 import type { Plugin } from '../../src/application';
 import { application } from '../../src/application';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
+import { copyRequestContext, REQUEST_ABORT_HOOKS } from '../../src/http/http-context.builder';
 import type { HttpRequestContext } from '../../src/http/http-context.type';
 import { HttpResponse } from '../../src/http/http-response';
 import { logger } from '../../src/http/logger.plugin';
@@ -1623,6 +1624,9 @@ describe('generated route contexts', () => {
   /** The fields a generated route's context adds on their first write. */
   const FIRST_WRITE = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logRoute', '_logMethod'];
 
+  /** The field a generated route's context reads from its server's prototype: the run that serves the request. */
+  const SERVER_FIELDS = ['Symbol(served)'];
+
   /** The own keys of a context, symbols included, sorted by their description. */
   const ownKeys = (ctx: object) => Reflect.ownKeys(ctx).map(String).sort();
 
@@ -1671,14 +1675,26 @@ describe('generated route contexts', () => {
           expect({ kind, field, compiled: Object.hasOwn(c1, field) }).toEqual({ kind, field, compiled: true });
         }
         expect(Object.hasOwn(b1, '_queryParams')).toBe(true);
-        // Exactly the compiled route context's fields, less those added on their first write.
+        // The request's abort hooks are the request itself, for a context derived from it too, as on a compiled route's.
+        expect(a1[REQUEST_ABORT_HOOKS as never]).toBe(a1);
+        expect((Object.create(a1) as Record<PropertyKey, unknown>)[REQUEST_ABORT_HOOKS]).toBe(a1);
+        expect((Object.create(c1) as Record<PropertyKey, unknown>)[REQUEST_ABORT_HOOKS]).toBe(c1);
+        // A spread copy keeps the body limit and the abort hooks, as on a compiled route's.
+        const spread = { ...a1 } as Record<PropertyKey, unknown>;
+        expect(spread['__maxBodySizeBytes']).toBe(c1['__maxBodySizeBytes']);
+        expect(spread[REQUEST_ABORT_HOOKS]).toBe(a1);
+        // Exactly the compiled route context's fields, less those added on their first write and the server's run.
         const own = ownKeys(a1);
         const firstWrite = FIRST_WRITE.filter((field) => !(kind === 'deadlined' && field === 'deadlineAt'));
         expect({ kind, extra: own.filter((key) => !ownKeys(c1).includes(key)) }).toEqual({ kind, extra: [] });
         expect({ kind, missing: ownKeys(c1).filter((key) => !own.includes(key)) }).toEqual({
           kind,
-          missing: firstWrite.sort(),
+          missing: [...firstWrite, ...SERVER_FIELDS].sort(),
         });
+        // A copy of the context keeps its body limit and its abort hooks.
+        const copy = copyRequestContext(a1 as unknown as HttpRequestContext) as unknown as Record<PropertyKey, unknown>;
+        expect(copy['__maxBodySizeBytes']).toBe(c1['__maxBodySizeBytes']);
+        expect(copy[REQUEST_ABORT_HOOKS]).toBe(a1);
       }
     },
   );

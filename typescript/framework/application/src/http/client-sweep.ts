@@ -14,7 +14,9 @@ export const CLIENT_FOLLOW: unique symbol = Symbol('clientFollow');
 export const SWEEP_PREV: unique symbol = Symbol('sweepPrev');
 export const SWEEP_NEXT: unique symbol = Symbol('sweepNext');
 export const SWEEP_TICK: unique symbol = Symbol('sweepTick');
-export const SWEPT: unique symbol = Symbol('swept');
+
+/** The {@link SWEEP_TICK} of an entry no sweep watches. */
+export const NOT_SWEPT = -1;
 
 export interface SweptClient {
   /** Whether the client left: `req.signal.aborted`, read without a listener. */
@@ -25,9 +27,13 @@ export interface SweptClient {
   [CLIENT_FOLLOW](): void;
   [SWEEP_PREV]: SweptClient | undefined;
   [SWEEP_NEXT]: SweptClient | undefined;
-  /** The sweep tick the entry was added in; meaningful only while {@link SWEPT}. */
+  /** The sweep tick the entry was added in, or {@link NOT_SWEPT} while no sweep watches it. */
   [SWEEP_TICK]: number;
-  [SWEPT]: boolean;
+}
+
+/** Whether a sweep watches `entry`. */
+export function isSwept(entry: SweptClient): boolean {
+  return entry[SWEEP_TICK] !== NOT_SWEPT;
 }
 
 /**
@@ -75,8 +81,7 @@ export class ClientSweep {
 
   /** Watches `entry` from the next tick on. Adding an entry already watched does nothing. */
   add(entry: SweptClient): void {
-    if (entry[SWEPT]) return;
-    entry[SWEPT] = true;
+    if (entry[SWEEP_TICK] !== NOT_SWEPT) return;
     entry[SWEEP_TICK] = this.ticks;
     entry[SWEEP_PREV] = this.tail;
     entry[SWEEP_NEXT] = undefined;
@@ -91,8 +96,8 @@ export class ClientSweep {
 
   /** Stops watching `entry`. Removing it twice does nothing; the timer stops at its next tick once none is left. */
   remove(entry: SweptClient): void {
-    if (!entry[SWEPT]) return;
-    entry[SWEPT] = false;
+    if (entry[SWEEP_TICK] === NOT_SWEPT) return;
+    entry[SWEEP_TICK] = NOT_SWEPT;
     if (entry === this.cursor) this.cursor = entry[SWEEP_NEXT];
     if (entry[SWEEP_PREV] !== undefined) {
       entry[SWEEP_PREV][SWEEP_NEXT] = entry[SWEEP_NEXT];

@@ -475,9 +475,9 @@ answer) with the fields every request writes, and nothing twice. Its query,
 its body, its user, its deadline (when none is set) and the route of its log
 context are added the first time something writes them, and read
 `undefined` until then, so a request that uses none of them carries none.
-The contexts of every generated route share one prototype per context class,
-so the shapes the code all routes share sees do not grow with the number of
-routes. A copy of the context (`{ ...ctx }`) keeps the route's fields, as on a
+The contexts of every generated route of a server share one prototype per
+context class, which also holds the server's run, so the shapes the code all
+routes share sees do not grow with the number of routes. A copy of the context (`{ ...ctx }`) keeps the route's fields, as on a
 compiled route. A synchronous
 handler is answered with its `Response` at once, with no promise, forms and
 body bound included. With `asyncContext` on, the answer of an asynchronous

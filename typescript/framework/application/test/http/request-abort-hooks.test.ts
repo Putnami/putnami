@@ -3,7 +3,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import { connect } from 'node:net';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
-import { CLIENT_SWEEP_INTERVAL_MS, clientSweep, SWEEP_PREV, SWEPT } from '../../src/http/client-sweep';
+import { CLIENT_SWEEP_INTERVAL_MS, clientSweep, SWEEP_PREV, SWEEP_TICK } from '../../src/http/client-sweep';
 import { type RequestAbortHooks, type RequestLifetime, requestAbortHooks } from '../../src/http/http-context.builder';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 import { DEADLINE_AT, DEADLINE_PREV, DEADLINE_QUEUED } from '../../src/http/request-deadlines';
@@ -491,7 +491,7 @@ describe('the abort hooks of a request', () => {
       sendAndLeave('/hooks');
       await Promise.race([leaving, sleep(1000)]);
       // No field of the client sweep on the context, and no deadline state.
-      expect(own).not.toContain(SWEPT);
+      expect(own).not.toContain(SWEEP_TICK);
       expect(own).not.toContain(SWEEP_PREV);
       expect(own).not.toContain(DEADLINE_AT);
       expect(own).not.toContain(DEADLINE_QUEUED);
@@ -519,7 +519,7 @@ describe('the abort hooks of a request', () => {
       hold = async () => {};
       expect((await fetch(`${baseUrl}/hooks`)).status).toBe(200);
       // The client sweep's entry, which a plugin that follows the requests needs.
-      expect(own).toContain(SWEPT);
+      expect(own).toContain(SWEEP_TICK);
       // No deadline: no entry in the deadline queue and no answer it settles.
       expect(own).not.toContain(DEADLINE_AT);
       expect(own).not.toContain(DEADLINE_PREV);
@@ -535,7 +535,7 @@ describe('the abort hooks of a request', () => {
     };
     hold = async () => {};
     expect((await fetch(`${baseUrl}/hooks`)).status).toBe(200);
-    expect(own).toContain(SWEPT);
+    expect(own).toContain(SWEEP_TICK);
     expect(own).toContain(DEADLINE_AT);
     expect(own).toContain(DEADLINE_QUEUED);
   });

@@ -118,7 +118,7 @@ describe('the request context of a server with sql()', () => {
     return keys;
   }
 
-  const swept = (keys: PropertyKey[]) => keys.some((key) => typeof key === 'symbol' && key.description === 'swept');
+  const swept = (keys: PropertyKey[]) => keys.some((key) => typeof key === 'symbol' && key.description === 'sweepTick');
 
   it('builds no client sweep entry when sql({ requestAbort: false }) follows no request', async () => {
     expect(swept(await contextKeys({ requestAbort: false }))).toBe(false);
