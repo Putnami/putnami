@@ -51,7 +51,7 @@ import type { HttpMethod } from './http-method.type';
 import { computeAllowHeader, HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
-import { fixedJsonEffects, type MiddlewareForm } from './middleware-form';
+import { fixedJsonEffects, keepsNoStateOf, type MiddlewareForm } from './middleware-form';
 import { alonePatterns, type NativeEndpoint, nativeEndpoints, paramsAgree, routerRoute } from './native-endpoints';
 import {
   HEAD_FORM,
@@ -1113,6 +1113,7 @@ export class HttpPlugin implements Plugin {
             forms: compiled.forms.map((form) => ({
               option: form.option ?? 'a middleware of the application',
               hooks: FORM_HOOKS.filter((hook) => form[hook] !== undefined),
+              ...(keepsNoStateOf(form, compiled.forms) ? { keepsNoState: true as const } : {}),
             })),
             anyAccept: !contentNegotiation || accept.size === 0 || accept.has('*/*'),
             endpoint: parts !== undefined,

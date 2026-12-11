@@ -33,7 +33,7 @@
  * bench compares them only then.
  *
  * Flags:
- *   --configs LIST                    configurations, comma-separated: default, bare, matched, off, plain (bare,matched,plain)
+ *   --configs LIST                    configurations, comma-separated: default, nolog, bare, matched, off, plain (bare,matched,plain)
  *   --rounds N                        rounds, each over every configuration and route (default 3)
  *   --seconds S                       measured seconds of the CPU pass per route and round (default 10)
  *   --alloc-seconds S                 measured seconds of the allocation pass per route and round (default 5)
@@ -144,7 +144,7 @@ export const METHOD_SCENARIOS = ['head', 'options', 'wrong'] as const;
 export const ON_DEMAND_SCENARIOS = ['inject'] as const;
 export const ALL_SCENARIOS = [...SCENARIOS, ...METHOD_SCENARIOS, ...ON_DEMAND_SCENARIOS] as const;
 /** The framework's configurations, then `plain`: the same routes on `Bun.serve` alone, the floor. */
-export const CONFIGS = ['default', 'bare', 'matched', 'off', 'plain'] as const;
+export const CONFIGS = ['default', 'nolog', 'bare', 'matched', 'off', 'plain'] as const;
 /** The request shapes that carry an allocation budget: each route of the service, not the probe or the mix. */
 export const BUDGET_SHAPES = ['health', 'get', 'list', 'insert', 'check'] as const;
 /** The configurations whose bytes are budgeted. */
@@ -1338,12 +1338,12 @@ function gitCommit(): string {
 /**
  * The request of a method scenario at `path`, and the status the
  * configuration answers it with: HEAD and OPTIONS are answered where the
- * server handles them (`default` and `matched`), 404 where it does not
+ * server handles them (`default`, `nolog` and `matched`), 404 where it does not
  * (`httpMethods: false`); a method the path does not serve is 405 in every
  * configuration.
  */
 export function methodRequest(scenario: MethodScenario, config: Config, path: string): RouteRequest {
-  const handled = config === 'default' || config === 'matched';
+  const handled = config === 'default' || config === 'nolog' || config === 'matched';
   if (scenario === 'head') return { method: 'HEAD', path, expectStatus: handled ? 200 : 404 };
   if (scenario === 'options') return { method: 'OPTIONS', path, expectStatus: handled ? 204 : 404 };
   return { method: 'PUT', path, expectStatus: 405 };

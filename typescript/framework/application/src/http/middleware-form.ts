@@ -170,6 +170,43 @@ export function fixedJsonAnswerOf(form: MiddlewareForm<unknown>): FixedJsonAnswe
   return (form as MarkedForm)[FIXED_JSON_ANSWER];
 }
 
+/**
+ * A symbol of this copy of the framework alone: a form marked by another copy
+ * holds its request on that copy's contexts, which this copy's routes do not
+ * build, so it keeps its state here.
+ */
+const KEEPS_NO_STATE = Symbol('putnami.http.middleware.form.keepsNoState');
+
+/**
+ * Records on `form` that its `enter` keeps what its `leave` and `fail` need
+ * on the request's own context, and returns `undefined`: a generated route
+ * then keeps no state of its own for it between the hooks, and an
+ * asynchronous handler's continuations stay the route's own, built once.
+ * Internal: only a form whose `leave` and `fail` read the request back when
+ * their state is `undefined` carries it, and only one such form of a route
+ * keeps no state (see {@link keepsNoStateOf}).
+ */
+export function markKeepsNoState<S>(form: MiddlewareForm<S>): MiddlewareForm<S> {
+  (form as MarkedForm & { [KEEPS_NO_STATE]?: true })[KEEPS_NO_STATE] = true;
+  return form;
+}
+
+/**
+ * Whether `form` keeps no state between its hooks at a route of `forms`: it
+ * carries this copy's mark, and no other form of the route does (nor the
+ * same form registered again), since two would hold the request under the
+ * same fields.
+ */
+export function keepsNoStateOf(form: MiddlewareForm<unknown>, forms: readonly MiddlewareForm<unknown>[]): boolean {
+  if ((form as { [KEEPS_NO_STATE]?: true })[KEEPS_NO_STATE] !== true) return false;
+  // Counted by position: one form registered twice is two forms of the route.
+  let marked = 0;
+  for (let i = 0; i < forms.length; i++) {
+    if ((forms[i] as { [KEEPS_NO_STATE]?: true })[KEEPS_NO_STATE] === true) marked++;
+  }
+  return marked === 1;
+}
+
 /** What `forms` do together to a JSON answer known at start: its headers, and what one of them does per request. */
 export interface FixedJsonEffects {
   readonly headers: FixedJsonHeaders;

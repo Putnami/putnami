@@ -73,6 +73,7 @@ compression and telemetry stay off in every configuration:
 | `matched` | `http({ contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } })`: the framework's secure defaults, six reference protections: the security headers (`X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'none'`, no HSTS on plain HTTP), the origin check (403 on a cross-site write), the 1 MiB body bound (413), the 30 s request deadline (408), HEAD, OPTIONS and 405 with `Allow`, and input validation (400); no request log |
 | `off` | `bare` with `asyncContext: false`, and `sql({ requestAbort: false })`: everything the framework lets a user switch off |
 | `default` | `http()` and `logger()` as shipped: secure defaults, content negotiation and the request log |
+| `nolog` | `default` without `logger()`: the request log's cost is `default` against it |
 | `plain` | `subject/plain.ts`: the same routes on `Bun.serve`, no framework module loaded, no protection: the floor of `bare` |
 
 ## Run
@@ -198,7 +199,7 @@ are summarized below, not committed.
 
 | Flag | Meaning |
 | --- | --- |
-| `--configs LIST` | configurations, comma-separated: `default`, `bare`, `matched`, `off` (`bare,matched`) |
+| `--configs LIST` | configurations, comma-separated: `default`, `nolog`, `bare`, `matched`, `off` (`bare,matched`) |
 | `--scenarios LIST` | scenarios, comma-separated: the seven above and the method scenarios `head`, `options`, `wrong`, and `inject` (the seven above) |
 | `--rounds N` | rounds over every configuration and scenario (3) |
 | `--seconds S` | measured seconds of the CPU pass per scenario and round (10) |

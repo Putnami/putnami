@@ -1778,7 +1778,7 @@ describe('generated route contexts', () => {
   }
 
   /** The fields a generated route's context adds on their first write. */
-  const FIRST_WRITE = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logRoute', '_logMethod'];
+  const FIRST_WRITE = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logEntry', '_logStart'];
 
   /** The field a generated route's context reads from its server's prototype: the run that serves the request. */
   const SERVER_FIELDS = ['Symbol(served)'];

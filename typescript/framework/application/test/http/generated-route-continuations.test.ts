@@ -2,9 +2,18 @@ import { afterEach, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tryContext } from '@putnami/runtime';
+import {
+  Logger,
+  resetDefaultLogger,
+  resetLoggerConfig,
+  setLogLevel,
+  setRootLogger,
+  tryContext,
+} from '@putnami/runtime';
+import { MemorySink } from '@putnami/runtime/testing';
 import { application } from '../../src/application';
 import { http } from '../../src/http/http.plugin';
+import { LoggerMiddleware } from '../../src/http/logger.middleware';
 import { middlewareFromForm } from '../../src/http/middleware-form';
 import { emitRoutes, type GeneratedRoutes } from '../../src/http/route-generation';
 import { CONFIGS } from './generated-routes/reference-app';
@@ -126,3 +135,80 @@ it("a generated route's 408 runs in no other request's context", async () => {
   await sleep(20);
   expect(seen.sort()).toEqual(['/slow-a in no context', '/slow-b in no context']);
 });
+
+/** A server under `forms` request logs and one stateful form, around an asynchronous handler. */
+function loggedApp(logs: number, stateful: boolean, routes: GeneratedRoutes | false, sink: MemorySink, once = false) {
+  const server = http({ ...CONFIGS.bare, requestTimeoutMs: 1000, port: 0, routes });
+  // `once`: one request log registered `logs` times.
+  const log = LoggerMiddleware();
+  for (let i = 0; i < logs; i++) server.use(once ? log : LoggerMiddleware());
+  if (stateful) {
+    server.use(
+      middlewareFromForm<{ at: string }>({
+        option: 'test({ state })',
+        enter: (ctx) => ({ at: ctx.path() }),
+        leave: (_ctx, response, state) => {
+          response?.setHeader('x-entered', state.at);
+          return response;
+        },
+      }),
+    );
+  }
+  server.get('/items/[id]', async (ctx) => {
+    if (ctx.params['id'] === 'fail') throw new Error('rejected');
+    return { id: ctx.params['id'] };
+  });
+  return { app: application().use(server), server, sink };
+}
+
+async function loggedAnswers(base: string, sink: MemorySink): Promise<unknown[]> {
+  const answers: unknown[] = [];
+  for (const id of ['1', 'fail']) {
+    const response = await fetch(`${base}/items/${id}`);
+    answers.push({ id, status: response.status, entered: response.headers.get('x-entered') });
+  }
+  await sleep(10);
+  for (const entry of sink.entries) {
+    if (entry.logger !== 'http') continue;
+    const { durationMs, ...http } = (entry.context?.['http'] ?? {}) as Record<string, unknown>;
+    answers.push({ level: entry.level, message: entry.message, http, timed: typeof durationMs === 'number' });
+  }
+  return answers;
+}
+
+for (const [logs, stateful, once] of [
+  [1, false, false],
+  [1, true, false],
+  [2, false, false],
+  [2, false, true],
+] as const) {
+  it(`a form that keeps no state leaves an asynchronous handler's continuations the route's own (${logs} request logs${once ? ', one registered twice' : ''}${stateful ? ', a stateful form' : ''})`, async () => {
+    setLogLevel('debug');
+    const root = new Logger([]);
+    setRootLogger(root);
+    try {
+      const run = async (routes: GeneratedRoutes | false) => {
+        const sink = new MemorySink();
+        const restore = root.replaceSinks([...root.sinks], [sink]);
+        try {
+          const { app, server } = loggedApp(logs, stateful, routes, sink, once);
+          return await loggedAnswers(await started(server, app), sink);
+        } finally {
+          restore();
+        }
+      };
+      const expected = await run(false);
+      // The answers, then each request log's access or error record for each request.
+      expect(expected).toHaveLength(2 + 2 * logs);
+      const { code, routes } = await generatedFor(() => loggedApp(logs, stateful, false, new MemorySink(), once));
+      // Only a lone request log keeps no state: two hold the request under the same fields.
+      const shared = logs === 1 && !stateful;
+      expect(code.includes('function answered0(')).toBe(shared);
+      expect(code.includes('(settled) =>')).toBe(!shared);
+      expect(await run(routes)).toEqual(expected);
+    } finally {
+      resetDefaultLogger();
+      resetLoggerConfig();
+    }
+  });
+}

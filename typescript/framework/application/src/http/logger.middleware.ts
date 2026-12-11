@@ -1,8 +1,15 @@
 import { HttpException, type Logger, useLogger } from '@putnami/runtime';
-import { deferHttpLogContext } from './http-context.builder';
+import {
+  HTTP_LOG_HELD,
+  HTTP_LOG_WRITTEN,
+  type HttpLogEntry,
+  type HttpLogHold,
+  heldHttpLog,
+  holdHttpLog,
+} from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
-import { type MiddlewareForm, markFixedJsonAnswer, middlewareFromForm } from './middleware-form';
+import { type MiddlewareForm, markFixedJsonAnswer, markKeepsNoState, middlewareFromForm } from './middleware-form';
 
 /** Configuration for the logger middleware. */
 export interface LoggerOptions {
@@ -49,26 +56,48 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
     return routePath.startsWith('/') ? routePath : `/${routePath}`;
   };
 
-  const form: MiddlewareForm<LoggedRequest> = {
+  // The entry of each matched route and method, built once: its route path, slashed, is the same on every request.
+  const entries = new Map<string, HttpLogEntry[]>();
+  /** The method and route path a request logs under, as it is now. */
+  const entryOf = (context: HttpRequestContext): HttpLogEntry => {
+    const method = context.method;
+    const route = context.route;
+    // No route matched: the path, which varies with each request.
+    if (!route) return { method, routePath: loggedRoute(context) };
+    let byMethod = entries.get(route);
+    if (byMethod === undefined) {
+      byMethod = [];
+      entries.set(route, byMethod);
+    }
+    for (let i = 0; i < byMethod.length; i++) if (byMethod[i].method === method) return byMethod[i];
+    const entry: HttpLogEntry = Object.freeze({ method, routePath: loggedRoute(context) });
+    byMethod.push(entry);
+    return entry;
+  };
+
+  // Its state is the request's own while it holds it (see holdHttpLog): the form keeps none of its own then.
+  const form: MiddlewareForm<HttpLogHold | undefined> = {
     option: 'logger()',
     passes:
       exclude.size > 0 ? (context) => exclude.has(loggedRoute(context)) || exclude.has(context.path()) : undefined,
     enter: (context) => {
-      const method = context.method;
       // Read before the inner chain: a HEAD request is matched to its GET route inside it.
-      const routePath = loggedRoute(context);
-      if (!deferHttpLogContext(context, method, routePath)) {
-        httpLogger().with('http', { method, routePath });
+      const entry = entryOf(context);
+      const start = Date.now();
+      const held = holdHttpLog(context, entry, start);
+      if ((held & HTTP_LOG_WRITTEN) === 0) {
+        httpLogger().with('http', { method: entry.method, routePath: entry.routePath });
       }
-      return { method, routePath, start: Date.now() };
+      return (held & HTTP_LOG_HELD) !== 0 ? undefined : { method: entry.method, routePath: entry.routePath, start };
     },
     // What a request that answered leaves: an error record for a 5xx it failed with, else the access record.
-    leave: (ctx, response, { method, routePath, start }) => {
+    leave: (ctx, response, state) => {
       const context = ctx as HttpRequestContextInternal;
       // HttpResponse instances may omit `status` to mean implicit 200.
       const status = response ? (response.status ?? 200) : 404;
       const requestError = context.__requestError;
       if (status >= 500 && requestError) {
+        const { routePath, start } = state ?? (heldHttpLog(context) as HttpLogHold);
         logError(context, routePath, status, start, requestError);
         return response;
       }
@@ -77,6 +106,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
       // line stays out of info.
       const logger = httpLogger();
       if (logger.isEnabled('debug')) {
+        const { method, routePath, start } = state ?? (heldHttpLog(context) as HttpLogHold);
         logger.with('http', { status, durationMs: Date.now() - start, outcome: status < 500 ? 'success' : 'failure' });
         logger.debug(`[${method}] ${routePath}`);
       } else {
@@ -86,7 +116,8 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
       return response;
     },
     // Errors that escape the dispatcher (framework-level failures).
-    fail: (context, error, { routePath, start }) => {
+    fail: (context, error, state) => {
+      const { routePath, start } = state ?? (heldHttpLog(context) as HttpLogHold);
       logError(
         context as HttpRequestContextInternal,
         routePath,
@@ -96,6 +127,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
       );
     },
   };
+  markKeepsNoState(form);
   // A request answered with a JSON value known at start never fails: below
   // debug, the form only counts its access record as dropped, which needs no
   // context. With an exclusion, whether it passes depends on the request's path.
@@ -111,10 +143,3 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
   }
   return middlewareFromForm(form);
 };
-
-/** What the logger keeps of a request between its start and its answer. */
-interface LoggedRequest {
-  readonly method: string;
-  readonly routePath: string;
-  readonly start: number;
-}

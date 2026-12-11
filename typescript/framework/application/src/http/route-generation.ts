@@ -214,6 +214,11 @@ export interface GeneratedFormShape {
   readonly option: string;
   /** The hooks the form runs: `passes`, `answer`, `enter`, `leave`, `fail`. */
   readonly hooks: readonly string[];
+  /**
+   * Its `enter` keeps what its `leave` and `fail` read on the request: the
+   * route keeps no state of its own for it, and they get `undefined`.
+   */
+  readonly keepsNoState?: true;
 }
 
 /** One route of Bun's table a server compiled, as generation reads it. */
@@ -301,7 +306,7 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
         route.checkedParams,
         route.shadowed,
         route.rest,
-        route.forms.map((form) => [form.option, form.hooks]),
+        route.forms.map((form) => (form.keepsNoState ? [form.option, form.hooks, true] : [form.option, form.hooks])),
         route.anyAccept,
         route.endpoint,
         route.bodyBound ?? null,
@@ -444,7 +449,7 @@ function formsOf(route: GeneratedRouteShape, index: number): FormsOfRoute {
   const has = (i: number, hook: string) => route.forms[i].hooks.includes(hook);
   const keeps = route.forms.map((_, i) => has(i, 'leave') || has(i, 'fail'));
   const keepsPassed = keeps.map((kept, i) => kept && has(i, 'passes'));
-  const keepsState = keeps.map((kept, i) => kept && has(i, 'enter'));
+  const keepsState = keeps.map((kept, i) => kept && has(i, 'enter') && route.forms[i].keepsNoState !== true);
   const states: string[] = [];
   const stateParams: string[] = [];
   route.forms.forEach((_, i) => {

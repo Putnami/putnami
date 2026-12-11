@@ -256,6 +256,14 @@ const STOPPED = 4;
 /** {@link FLAGS}: the deadline answered the request with a 408. */
 const TIMED_OUT = 8;
 
+/** {@link holdHttpLog}: the request log holds the request; its `leave` and `fail` read it back with {@link heldHttpLog}. */
+export const HTTP_LOG_HELD = 1;
+/** {@link holdHttpLog}: the `http` log field is written, or deferred until the log context is first read. */
+export const HTTP_LOG_WRITTEN = 2;
+
+/** The log context of a request that set it to `undefined`: read as `undefined`, and the deferred field is not built. */
+const LOG_CONTEXT_CLEARED: Record<string, unknown> = Object.freeze({});
+
 /** Defines `key` on a context derived from the request's, as an assignment to a data field would. */
 function defineOwn(ctx: object, key: string, value: unknown): void {
   Object.defineProperty(ctx, key, { value, writable: true, enumerable: true, configurable: true });
@@ -330,12 +338,15 @@ class HttpContext implements AbortHookProtocol {
   /** The query accessor, read by every route that validates its query. */
   private _queryParams: (() => Record<string, string>) | undefined;
   private _cachedQuery: Record<string, string> | undefined;
-  /** The request's log context once built; see {@link logContext}. */
+  /**
+   * The request's log context once built, or {@link LOG_CONTEXT_CLEARED}
+   * once set to `undefined`; see {@link logContext}.
+   */
   private _logContext: Record<string, unknown> | undefined;
-  /** The route path of the deferred `http` log context, set by {@link deferHttpLogContext}. */
-  private _logRoute: string | undefined;
-  /** The method of the deferred `http` log context, as the request arrived. */
-  private _logMethod: string | undefined;
+  /** The method and route path the request log holds the request under; see {@link holdHttpLog}. */
+  private _logEntry: HttpLogEntry | undefined;
+  /** When the request log started timing the request, in epoch milliseconds; see {@link holdHttpLog}. */
+  private _logStart: number | undefined;
   /** The fields few requests use, built on the first write of one. */
   protected [COLD]: ColdState | undefined;
   /** {@link SIGNAL_READ}, {@link FOLLOWING}, {@link STOPPED} and {@link TIMED_OUT}. */
@@ -375,8 +386,8 @@ class HttpContext implements AbortHookProtocol {
     this._queryParams = undefined;
     this._cachedQuery = undefined;
     this._logContext = undefined;
-    this._logRoute = undefined;
-    this._logMethod = undefined;
+    this._logEntry = undefined;
+    this._logStart = undefined;
     this[COLD] = undefined;
     this[FLAGS] = 0;
   }
@@ -718,30 +729,46 @@ class HttpContext implements AbortHookProtocol {
    */
   get logContext(): Record<string, unknown> | undefined {
     const owner = ownerOf(this);
-    if (owner._logContext === undefined && owner._logRoute !== undefined) {
-      owner._logContext = { http: { method: owner._logMethod, routePath: owner._logRoute } };
-      owner._logRoute = undefined;
-      owner._logMethod = undefined;
+    const logContext = owner._logContext;
+    if (logContext === undefined) {
+      const entry = owner._logEntry;
+      if (entry === undefined) return undefined;
+      const built = { http: { method: entry.method, routePath: entry.routePath } };
+      owner._logContext = built;
+      return built;
     }
-    return owner._logContext;
+    return logContext === LOG_CONTEXT_CLEARED ? undefined : logContext;
   }
 
   set logContext(logContext: Record<string, unknown> | undefined) {
-    this._logContext = logContext;
-    this._logRoute = undefined;
-    this._logMethod = undefined;
+    // Set to `undefined`, it stays so: the deferred field is not built any more.
+    this._logContext = logContext ?? LOG_CONTEXT_CLEARED;
   }
 
-  /**
-   * Defers the `http` log field, with the method and route path the request
-   * has now; false when the log context already exists.
-   */
-  deferHttpLogContext(method: string, routePath: string): boolean {
+  /** See {@link holdHttpLog}. */
+  holdHttpLog(entry: HttpLogEntry, start: number): number {
     const owner = ownerOf(this);
-    if (owner._logContext !== undefined) return false;
-    owner._logRoute = routePath;
-    owner._logMethod = method;
-    return true;
+    // Cleared before the request log entered: it defers its field again, as on a request that set none.
+    if (owner._logContext === LOG_CONTEXT_CLEARED) owner._logContext = undefined;
+    const deferred = owner._logContext === undefined;
+    if (owner._logStart !== undefined) {
+      // A request log outside this one holds the request: this one writes its field now, as a deferral would build it.
+      if (!deferred) return 0;
+      owner._logContext = { http: { method: entry.method, routePath: entry.routePath } };
+      return HTTP_LOG_WRITTEN;
+    }
+    owner._logEntry = entry;
+    owner._logStart = start;
+    return deferred ? HTTP_LOG_HELD | HTTP_LOG_WRITTEN : HTTP_LOG_HELD;
+  }
+
+  /** See {@link heldHttpLog}. */
+  heldHttpLog(): HttpLogHold | undefined {
+    const owner = ownerOf(this);
+    const entry = owner._logEntry;
+    const start = owner._logStart;
+    if (entry === undefined || start === undefined) return undefined;
+    return { method: entry.method, routePath: entry.routePath, start };
   }
 
   /**
@@ -1365,7 +1392,7 @@ type RouteContextConstructor = new (
 ) => ServedContext;
 
 /** The fields a generated route's context adds on their first write, `undefined` until then. */
-const FIRST_WRITE_FIELDS = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logRoute', '_logMethod'];
+const FIRST_WRITE_FIELDS = ['user', 'deadlineAt', '_body', '_queryParams', '_cachedQuery', '_logEntry', '_logStart'];
 
 /** Generated route contexts' prototypes: each a context prototype, not a request's own context. */
 const SHADOW_PROTOTYPES = new WeakSet<object>();
@@ -1636,14 +1663,38 @@ export function requestSecured(ctx: HttpRequestContext): boolean {
   return HttpContext.securedOf(ctx);
 }
 
+/** The method and route path a request log writes a request under: one per route and method, shared by its requests. */
+export interface HttpLogEntry {
+  readonly method: string;
+  readonly routePath: string;
+}
+
+/** What a request log holds a request under: its {@link HttpLogEntry} and when it started timing it. */
+export interface HttpLogHold extends HttpLogEntry {
+  readonly start: number;
+}
+
 /**
- * Defers the `{ method, routePath }` http log field of a request until its log
- * context is first read: when a record is written or a field is set. Returns
- * false when the context cannot defer it (not a pipeline request context, or
- * its log context already exists): the caller then sets the field itself.
+ * Holds `ctx` under the request log's `entry` and `start`, on the request's
+ * own fields, so that its `leave` and `fail` need no state of their own, and
+ * defers the `{ method, routePath }` http log field of the request until its
+ * log context is first read: when a record is written or a field is set.
+ * Returns {@link HTTP_LOG_HELD} when it holds it (not when the context is not
+ * a pipeline request context, or another request log outside this one holds
+ * it), and {@link HTTP_LOG_WRITTEN} when the field is deferred or written;
+ * without it, the caller sets the field itself.
  */
-export function deferHttpLogContext(ctx: HttpRequestContext, method: string, routePath: string): boolean {
-  return ctx instanceof HttpContext && ctx.deferHttpLogContext(method, routePath);
+export function holdHttpLog(ctx: HttpRequestContext, entry: HttpLogEntry, start: number): number {
+  return ctx instanceof HttpContext ? ctx.holdHttpLog(entry, start) : 0;
+}
+
+/**
+ * What the request log holds `ctx` under, read back by its `leave` and
+ * `fail`: the method, the route path and the start it held; `undefined` when
+ * it holds nothing there.
+ */
+export function heldHttpLog(ctx: HttpRequestContext): HttpLogHold | undefined {
+  return ctx instanceof HttpContext ? ctx.heldHttpLog() : undefined;
 }
 
 /**

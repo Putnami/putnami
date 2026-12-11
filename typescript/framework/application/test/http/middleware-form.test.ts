@@ -8,6 +8,7 @@ import { http } from '../../src/http/http.plugin';
 import { LoggerMiddleware } from '../../src/http/logger.middleware';
 import {
   fixedJsonEffects,
+  keepsNoStateOf,
   type MiddlewareForm,
   markFixedJsonAnswer,
   middlewareFormOf,
@@ -345,5 +346,30 @@ describe('fixedJsonEffects', () => {
     expect(fixedJsonEffects([headersForm(), headersForm()], [], base)).toBeUndefined();
     // A refusal of the second would leave the first's effect done twice once the forms run.
     expect(fixedJsonEffects([counting(), counting()], [], base)).toBeUndefined();
+  });
+});
+
+describe('keepsNoStateOf', () => {
+  const formOf = (middleware: HttpMiddleware) => middlewareFormOf(middleware) as MiddlewareForm<unknown>;
+
+  it('keeps no state for the one request log of a route', () => {
+    const log = formOf(LoggerMiddleware());
+    const headers = formOf(SecurityHeadersMiddleware());
+    expect(keepsNoStateOf(log, [headers, log])).toBe(true);
+    expect(keepsNoStateOf(headers, [headers, log])).toBe(false);
+  });
+
+  it('keeps the state of two request logs, even one registered twice', () => {
+    const outer = formOf(LoggerMiddleware());
+    const inner = formOf(LoggerMiddleware());
+    expect([keepsNoStateOf(outer, [outer, inner]), keepsNoStateOf(inner, [outer, inner])]).toEqual([false, false]);
+    expect(keepsNoStateOf(outer, [outer, outer])).toBe(false);
+  });
+
+  it('keeps the state of a form marked by another copy of the framework', () => {
+    // Another copy's request log holds the request on that copy's contexts, which this copy's routes do not build.
+    const foreign: MiddlewareForm<unknown> & Record<symbol, unknown> = { enter: () => undefined, leave: (_c, r) => r };
+    foreign[Symbol.for('putnami.http.middleware.form.keepsNoState')] = true;
+    expect(keepsNoStateOf(foreign, [foreign])).toBe(false);
   });
 });

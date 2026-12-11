@@ -6,6 +6,8 @@
  * configuration differs only by documented options:
  *
  * - `default`: `http()` and `logger()` as shipped.
+ * - `nolog`: `default` without `logger()`: what the request log costs is
+ *   `default` against it.
  * - `bare`: no protection, no request log, no content negotiation.
  *   `secure: false` and `httpMethods: false` drop the origin guard, the
  *   security headers and the HEAD, OPTIONS and 405 handling; no body bound, no
@@ -46,6 +48,7 @@ const bare: ServerOptions = {
 
 export const CONFIGS = {
   default: { http: {} satisfies ServerOptions, logger: true, requestAbort: true },
+  nolog: { http: {} satisfies ServerOptions, logger: false, requestAbort: true },
   bare: { http: bare, logger: false, requestAbort: true },
   matched: {
     http: { contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } } satisfies ServerOptions,

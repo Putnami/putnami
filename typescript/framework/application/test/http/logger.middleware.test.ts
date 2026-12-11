@@ -8,6 +8,17 @@ import type { HttpRequestContextInternal } from '../../src/http/http-context.typ
 import { HttpResponse } from '../../src/http/http-response';
 import { http } from '../../src/http/http.plugin';
 import { LoggerMiddleware } from '../../src/http/logger.middleware';
+import { type MiddlewareForm, middlewareFormOf } from '../../src/http/middleware-form';
+
+/** The records `sink` holds, with their http field less its duration and outcome. */
+function entries(sink: MemorySink): unknown[] {
+  return sink.entries.map((entry) => {
+    const { durationMs, outcome, ...http } = (entry.context?.['http'] ?? {}) as Record<string, unknown>;
+    expect(typeof durationMs).toBe('number');
+    expect(outcome).toBe('success');
+    return { level: entry.level, message: entry.message, http };
+  });
+}
 
 async function runWithLogger(
   context: Record<string, unknown>,
@@ -240,6 +251,73 @@ describe('LoggerMiddleware', () => {
       });
       expect(built).toEqual({ http: { method: 'GET', routePath: '/items/[id]' }, upstream: 'items' });
       expect(entries[0]?.context).toEqual({ http: { method: 'GET', routePath: '/items/[id]' }, upstream: 'items' });
+    });
+
+    it('holds the request on its context, and keeps no state of its own', async () => {
+      setLogLevel('debug');
+      const form = middlewareFormOf(LoggerMiddleware()) as MiddlewareForm<unknown>;
+      const sink = new MemorySink();
+      const request = buildHttpContext<HttpRequestContextInternal>({
+        req: new Request('http://localhost/items/42', { method: 'GET' }),
+      });
+      Object.assign(request, { route: 'items/[id]', logger: new Logger([sink]) });
+      await runInContext(request, async () => {
+        // A generated route keeps no state for the form: its leave reads the request back.
+        expect(form.enter?.(request)).toBeUndefined();
+        form.leave?.(request, HttpResponse.json({ ok: true }), undefined);
+      });
+      expect(entries(sink)).toEqual([
+        {
+          level: 'debug',
+          message: '[GET] /items/[id]',
+          http: { method: 'GET', routePath: '/items/[id]', status: 200 },
+        },
+      ]);
+    });
+
+    it('a request log inside another writes what each did, as each with its own state', async () => {
+      setLogLevel('debug');
+      const sink = new MemorySink();
+      const request = buildHttpContext<HttpRequestContextInternal>({
+        req: new Request('http://localhost/items/42', { method: 'HEAD' }),
+      });
+      Object.assign(request, { route: 'items/[id]', logger: new Logger([sink]) });
+      await runInContext(request, () =>
+        LoggerMiddleware()(request, () => {
+          // A HEAD served by a GET handler, between the two request logs.
+          (request as { method: string }).method = 'GET';
+          return LoggerMiddleware()(request, async () => HttpResponse.json({ ok: true }));
+        }),
+      );
+      expect(entries(sink)).toEqual([
+        {
+          level: 'debug',
+          message: '[GET] /items/[id]',
+          http: { method: 'GET', routePath: '/items/[id]', status: 200 },
+        },
+        {
+          level: 'debug',
+          message: '[HEAD] /items/[id]',
+          http: { method: 'GET', routePath: '/items/[id]', status: 200 },
+        },
+      ]);
+    });
+
+    it('a log context set to undefined reads undefined, and the request log defers its field again', async () => {
+      setLogLevel('info');
+      const { entries, built } = await serve(
+        async () => {
+          useLogger().warn('late');
+          return HttpResponse.json({ ok: true });
+        },
+        { logContext: undefined },
+      );
+      expect(built).toEqual({ http: { method: 'GET', routePath: '/items/[id]' } });
+      expect(entries[0]?.context).toEqual({ http: { method: 'GET', routePath: '/items/[id]' } });
+      const cleared = buildHttpContext<HttpRequestContextInternal>({ req: new Request('http://localhost/') });
+      cleared.logContext = { tenant: 'acme' };
+      cleared.logContext = undefined;
+      expect(cleared.logContext).toBeUndefined();
     });
 
     it('a field set before the middleware keeps the http field eager', async () => {
