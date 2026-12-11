@@ -1,4 +1,4 @@
-import type { HttpRequestContext } from './http-context.type';
+import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import type { HttpResponse } from './http-response';
 
@@ -107,4 +107,104 @@ function untouched(next: () => Promise<HttpResponse | undefined>): Promise<HttpR
   } catch (error) {
     return Promise.reject(error);
   }
+}
+
+/**
+ * The headers of a JSON answer once a form ran on it, when they depend on
+ * nothing of the request but its scheme: `plain` for a plain HTTP request,
+ * `secured` for an HTTPS one (the same headers when the scheme changes
+ * nothing). Each holds the answer's `Content-Type` first.
+ */
+export interface FixedJsonHeaders {
+  readonly plain: Headers;
+  readonly secured: Headers;
+}
+
+/**
+ * What a form does to a request whose answer is a JSON value known at start,
+ * in place of its hooks.
+ */
+export interface FixedJsonEffect {
+  /** The headers its `leave` answers with; none when it adds none. */
+  readonly headers?: FixedJsonHeaders;
+  /**
+   * What it does on each such request, outside the request's async context,
+   * when its hooks would have an effect no answer carries (a log record
+   * counted): `false` when the request must run its hooks instead, before
+   * this did anything.
+   */
+  readonly each?: () => boolean;
+}
+
+/**
+ * What a form does, at a route whose matched handlers are `matched`, to a
+ * JSON answer whose only header is its `Content-Type: application/json`:
+ * `null` when it lets every request of that route pass, its effect when it is
+ * known at start, or `undefined` when it depends on the request (the request
+ * then runs the form).
+ */
+export type FixedJsonAnswer = (
+  matched: HttpRequestContextInternal['__matchedHandlers'],
+) => FixedJsonEffect | null | undefined;
+
+/** `Symbol.for` keeps the mark readable across two copies of the framework. */
+const FIXED_JSON_ANSWER = Symbol.for('putnami.http.middleware.form.fixedJsonAnswer');
+
+type MarkedForm = MiddlewareForm<unknown> & { [FIXED_JSON_ANSWER]?: FixedJsonAnswer };
+
+/**
+ * Records on `form` what it does to a JSON answer known at start: a route
+ * whose handler answers a literal then builds its whole answer at start, and
+ * runs no hook of the form per request. Internal: only a form whose hooks
+ * read nothing of the request but its matched handlers and its scheme, and
+ * change nothing but the answer's headers and what its effect's `each` does,
+ * carries it.
+ */
+export function markFixedJsonAnswer<S>(form: MiddlewareForm<S>, fixed: FixedJsonAnswer): MiddlewareForm<S> {
+  (form as MarkedForm)[FIXED_JSON_ANSWER] = fixed;
+  return form;
+}
+
+/** What `form` does to a JSON answer known at start, when it carries the mark. */
+export function fixedJsonAnswerOf(form: MiddlewareForm<unknown>): FixedJsonAnswer | undefined {
+  return (form as MarkedForm)[FIXED_JSON_ANSWER];
+}
+
+/** What `forms` do together to a JSON answer known at start: its headers, and what one of them does per request. */
+export interface FixedJsonEffects {
+  readonly headers: FixedJsonHeaders;
+  readonly each: (() => boolean) | undefined;
+}
+
+/**
+ * What `forms` do to a JSON answer whose only header is `base`, its
+ * `Content-Type`, at a route whose matched handlers are `matched`, when every
+ * form's effect is known at start; `undefined` when one depends on the
+ * request.
+ */
+export function fixedJsonEffects(
+  forms: readonly MiddlewareForm<unknown>[],
+  matched: HttpRequestContextInternal['__matchedHandlers'],
+  base: Headers,
+): FixedJsonEffects | undefined {
+  let headers: FixedJsonHeaders | undefined;
+  let each: (() => boolean) | undefined;
+  for (let i = 0; i < forms.length; i++) {
+    const fixed = fixedJsonAnswerOf(forms[i]);
+    if (fixed === undefined) return undefined;
+    const effect = fixed(matched);
+    if (effect === undefined) return undefined;
+    if (effect === null) continue;
+    if (effect.headers !== undefined) {
+      // A second form that adds headers would read those the first wrote, not a JSON answer's alone.
+      if (headers !== undefined) return undefined;
+      headers = effect.headers;
+    }
+    if (effect.each !== undefined) {
+      // One alone: a second that refused would leave the first's effect done twice once the forms run.
+      if (each !== undefined) return undefined;
+      each = effect.each;
+    }
+  }
+  return { headers: headers ?? { plain: base, secured: base }, each };
 }

@@ -84,6 +84,7 @@
     "typescript/generated-routes#route-context",
     "typescript/generated-routes-default#default-differential",
     "typescript/generated-routes-default#environment-telemetry",
+    "typescript/generated-routes-default#literal-answer",
     "typescript/generated-routes-default#packaged-routes",
     "typescript/generated-routes-default#routes-by-default",
     "typescript/grpc-services#binary-codec",

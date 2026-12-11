@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = 'd6eb651389032282';
+export const fingerprint = '64630889ad2d44aa';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -20,8 +20,11 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H0 = R0.handler; // the handler
   const F0_0 = rt.form(R0, 0); // http({ securityHeaders })
   const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
+  const L0 = rt.literal(R0); // the handler answers a literal: its Response, built at start, with what http({ securityHeaders }) add to it
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const literal = L0 === undefined ? undefined : L0(req); // the Response built at start, for a request the runtime answers from it
+    if (literal !== undefined) return literal; // http({ requestTimeoutMs }): answered at once
     const ctx = C0(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -956,8 +959,11 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H9 = R9.handler; // endpoint: input validated
   const F9_0 = rt.form(R9, 0); // http({ securityHeaders })
   const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
+  const L9 = rt.literal(R9); // the handler answers a literal: its Response, built at start, with what http({ securityHeaders }) add to it
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    const literal = L9 === undefined ? undefined : L9(req); // the Response built at start, for a request the runtime answers from it
+    if (literal !== undefined) return literal; // http({ requestTimeoutMs }): answered at once
     const ctx = C9(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -1931,7 +1937,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: '8b5ba959fa19ef4d',
+  fingerprint: 'fcb1ac872e0adf07',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 

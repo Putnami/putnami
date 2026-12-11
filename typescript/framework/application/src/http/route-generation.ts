@@ -114,12 +114,16 @@ export interface RouteRuntime {
   /**
    * The answer of a route whose handler answers a literal, built at start:
    * the native Response its handler's value gives, its JSON written once,
-   * when nothing reads the request to answer it (the handler it serves
-   * answers a literal, no content negotiation, and a JSON object, array,
-   * number or boolean); `undefined` otherwise, and the route answers as any
-   * other.
+   * with the headers the forms acting on the route add to it, when nothing
+   * reads the request to answer it but its scheme and its Accept (the
+   * handler it serves answers a literal, a JSON object, array, number or
+   * boolean, and forms whose effect on it is known at start); `undefined`
+   * otherwise, and the route answers as any other. The answer it gives is
+   * `undefined` for a request it does not answer (an Accept that may take
+   * another type than JSON, a log record written at debug): the route then
+   * answers it as any other.
    */
-  literal(route: GeneratedRoute): (() => Response) | undefined;
+  literal(route: GeneratedRoute): ((req: RouteRequest) => Response | undefined) | undefined;
   /** Bounds every read of the request's body at its route's limit, before any form or handler reads it. */
   bound(ctx: RouteContext): void;
   /** The 413 of a request whose body is over its limit, which answers in place of the handler; `undefined` otherwise. */
@@ -202,7 +206,7 @@ export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
 export const ROUTES_LOADER_KEY = 'routes-loader';
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 7;
+const GENERATOR_VERSION = 8;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -250,9 +254,10 @@ export interface GeneratedRouteShape {
    */
   readonly checks?: Readonly<Record<string, { readonly digest: string; readonly source: string }>>;
   /**
-   * Whether the handler of a route with no form answers a literal value and
-   * reads nothing else (`answersLiteral`): the module asks the runtime for
-   * the Response it answers. Out of the fingerprint: the runtime checks the
+   * Whether the handler of a route answers a literal value and reads nothing
+   * else (`answersLiteral`), and the forms acting on it add to its answer
+   * what is known at start: the module asks the runtime for the Response it
+   * answers. Out of the fingerprint: the runtime checks the
    * handler it serves again, and a route it does not take answers as any
    * other, so a module stays valid whichever printer read the source.
    */
@@ -563,19 +568,36 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   );
   // A route with no form and no deadline answers with the Response of its handler's value itself.
   const direct = route.forms.length === 0 && !shape.deadlines;
-  const literalAnswer = direct && route.literal === true && route.bodyBound === undefined;
+  // A literal answer runs no code of the application per request: no deadline can pass on it.
+  const literalAnswer = route.literal === true && route.bodyBound === undefined;
   if (literalAnswer) {
+    const options = route.forms.map((form) => form.option);
     out.push(
       line(
         2,
         `const L${index} = rt.literal(${record});`,
-        'the handler answers a literal: its Response, built at start',
+        options.length === 0
+          ? 'the handler answers a literal: its Response, built at start'
+          : `the handler answers a literal: its Response, built at start, with what ${options.join(', ')} add to it`,
       ),
     );
   }
   out.push(...head);
   if (literalAnswer) {
-    out.push(line(4, `if (L${index} !== undefined) return L${index}();`, 'nothing reads the request to answer it'));
+    out.push(
+      line(
+        4,
+        `const literal = L${index} === undefined ? undefined : L${index}(req);`,
+        'the Response built at start, for a request the runtime answers from it',
+      ),
+    );
+    out.push(
+      line(
+        4,
+        'if (literal !== undefined) return literal;',
+        shape.deadlines ? 'http({ requestTimeoutMs }): answered at once' : undefined,
+      ),
+    );
   }
   out.push(
     line(

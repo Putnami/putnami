@@ -25,7 +25,11 @@ export function isMinimalRoute(ctx: HttpRequestContext): boolean {
  * opted out; otherwise fallthrough could leak the opt-out onto a later handler.
  */
 export function skipsSecurityHeaders(ctx: HttpRequestContext): boolean {
-  const matched = (ctx as HttpRequestContextInternal).__matchedHandlers;
+  return skipsSecurityHeadersAt((ctx as HttpRequestContextInternal).__matchedHandlers);
+}
+
+/** {@link skipsSecurityHeaders} of a request whose matched handlers are `matched`. */
+export function skipsSecurityHeadersAt(matched: HttpRequestContextInternal['__matchedHandlers']): boolean {
   if (matched === undefined || matched.length === 0) return false;
   if (matched.length === 1) return matched[0].minimal === true || matched[0].securityHeaders === false;
   return matched.every((h) => h.minimal === true || h.securityHeaders === false);

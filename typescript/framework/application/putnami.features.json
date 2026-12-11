@@ -1831,6 +1831,17 @@
           }
         },
         {
+          "id": "literal-answer",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-literal-route-answers-under-the-defaults-and-logger-as-its-compiled-route-and-counts-its-records-alike"
+            ]
+          }
+        },
+        {
           "id": "packaged-routes",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

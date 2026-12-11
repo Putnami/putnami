@@ -1,5 +1,6 @@
 import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
+import { acceptsJsonAlone } from './content-negotiation';
 import { answersLiteral } from './literal-handler';
 import { type Server, serve } from 'bun';
 import { type ContainerContext, HttpException, runInContext, tryContext, useConfig, useLogger } from '@putnami/runtime';
@@ -50,7 +51,7 @@ import type { HttpMethod } from './http-method.type';
 import { computeAllowHeader, HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
-import type { MiddlewareForm } from './middleware-form';
+import { fixedJsonEffects, type MiddlewareForm } from './middleware-form';
 import { alonePatterns, type NativeEndpoint, nativeEndpoints, paramsAgree, routerRoute } from './native-endpoints';
 import {
   HEAD_FORM,
@@ -73,7 +74,7 @@ import {
 } from './problem-details';
 import { retainRawHttpStreamScope } from './raw-http-stream';
 import { requestAcceptOf } from './request-accept';
-import { pathnameOf } from './url.scanner';
+import { pathnameOf, securedRequest } from './url.scanner';
 import { boundRequestBody, requestBodyBound } from './request-body-bound';
 import { RequestDeadlines } from './request-deadlines';
 import { JSON_HEADERS, sharedInit } from './response-init';
@@ -1118,7 +1119,10 @@ export class HttpPlugin implements Plugin {
             bodyBound:
               method === 'GET' || method === 'HEAD' ? undefined : requestBodyBound(compiled.matched, maxBodySizeBytes),
             ...checksOf(endpoint.match.handler as RouteHandler),
-            ...(compiled.forms.length === 0 && answersLiteral(handler) ? { literal: true as const } : {}),
+            ...(fixedJsonEffects(compiled.forms, compiled.matched, JSON_HEADERS) !== undefined &&
+            answersLiteral(handler)
+              ? { literal: true as const }
+              : {}),
           },
         };
       });
@@ -1186,9 +1190,12 @@ export class HttpPlugin implements Plugin {
           }) as unknown as RouteContextOf;
         },
         literal: (route) => {
-          const { handler, parts } = route as GeneratableRoute;
+          const { handler, parts, compiled } = route as GeneratableRoute;
           // Checked again here: the module may have been written where another printer read the source.
-          if (contentNegotiation || !answersLiteral(handler)) return undefined;
+          if (!answersLiteral(handler)) return undefined;
+          // The forms acting on the route: their effect on a JSON answer, known at start, or the route runs them.
+          const effects = fixedJsonEffects(compiled.forms, compiled.matched, JSON_HEADERS);
+          if (effects === undefined) return undefined;
           // The handler reads nothing: its value is the same on every call, and the same as at start.
           const value = (handler as () => unknown)();
           const kind = typeof value;
@@ -1202,8 +1209,18 @@ export class HttpPlugin implements Plugin {
             return undefined;
           }
           const text = JSON.stringify(value);
-          const init = sharedInit(JSON_HEADERS, 200);
-          return () => new Response(text, init);
+          const plain = sharedInit(effects.headers.plain, 200);
+          const secured = sharedInit(effects.headers.secured, 200);
+          // HSTS: an HTTPS request carries it, as the security headers' leave adds it.
+          const schemed = plain !== secured;
+          const each = effects.each;
+          if (!contentNegotiation && each === undefined && !schemed) return () => new Response(text, plain);
+          return (req) => {
+            // http({ contentNegotiation }): an Accept that may take another type than JSON runs the route.
+            if (contentNegotiation && !acceptsJsonAlone(req.headers.get('Accept'))) return undefined;
+            if (each !== undefined && !each()) return undefined;
+            return new Response(text, schemed && securedRequest(req.url, req.headers) ? secured : plain);
+          };
         },
         bound: (context) => boundRequestBody(context as HttpRequestContextInternal, maxBodySizeBytes),
         refusal: (context) => (context as HttpRequestContextInternal).__bodyRefusal,

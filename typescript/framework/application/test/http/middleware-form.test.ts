@@ -6,7 +6,13 @@ import type { HttpMiddleware } from '../../src/http/http-middleware.type';
 import { HttpResponse } from '../../src/http/http-response';
 import { http } from '../../src/http/http.plugin';
 import { LoggerMiddleware } from '../../src/http/logger.middleware';
-import { type MiddlewareForm, middlewareFormOf, middlewareFromForm } from '../../src/http/middleware-form';
+import {
+  fixedJsonEffects,
+  type MiddlewareForm,
+  markFixedJsonAnswer,
+  middlewareFormOf,
+  middlewareFromForm,
+} from '../../src/http/middleware-form';
 import { OriginGuardMiddleware } from '../../src/http/origin-guard.middleware';
 import { SecurityHeadersMiddleware } from '../../src/http/security-headers.middleware';
 import { platform } from '../../src/platform';
@@ -311,5 +317,33 @@ describe('built-in middleware forms', () => {
     } finally {
       await app.stop();
     }
+  });
+});
+
+describe('fixedJsonEffects', () => {
+  const base = new Headers([['Content-Type', 'application/json']]);
+  const headersForm = () =>
+    middlewareFormOf(SecurityHeadersMiddleware({ strictTransportSecurity: false })) as MiddlewareForm<unknown>;
+  const counting = (): MiddlewareForm<unknown> =>
+    markFixedJsonAnswer<unknown>({ option: 'counting' }, () => ({ each: () => true }));
+
+  it('gives the security headers of a JSON answer, known at start', () => {
+    const effects = fixedJsonEffects([headersForm()], [], base);
+    expect(effects?.headers.plain.get('x-content-type-options')).toBe('nosniff');
+    expect(effects?.each).toBeUndefined();
+  });
+
+  it('gives the Content-Type alone and one per-request effect for a form that only counts', () => {
+    const effects = fixedJsonEffects([counting()], [], base);
+    expect(effects?.headers.plain).toBe(base);
+    expect(effects?.each).toBeFunction();
+  });
+
+  it('refuses a form with no mark, two forms that add headers, and two forms that act per request', () => {
+    expect(fixedJsonEffects([{ option: 'unmarked', leave: (_ctx, res) => res }], [], base)).toBeUndefined();
+    // The second would read the headers the first wrote, not a JSON answer's alone.
+    expect(fixedJsonEffects([headersForm(), headersForm()], [], base)).toBeUndefined();
+    // A refusal of the second would leave the first's effect done twice once the forms run.
+    expect(fixedJsonEffects([counting(), counting()], [], base)).toBeUndefined();
   });
 });

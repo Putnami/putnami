@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   type LogEntry,
   Logger,
+  observeLogRecords,
   resetDefaultLogger,
   resetLoggerConfig,
   setLogLevel,
@@ -630,6 +631,8 @@ type Answered = 'generated' | 'serve' | 'negotiated' | 'outside' | 'more than on
 function watched(module: GeneratedRoutes) {
   const names = new Map<unknown, string>();
   const calls: { answered: Answered; route?: string }[] = [];
+  /** The routes of the requests a Response built at start answered. */
+  const literals: string[] = [];
   const watch = (rt: RouteRuntime): RouteRuntime =>
     new Proxy(rt, {
       get(target, key) {
@@ -655,11 +658,16 @@ function watched(module: GeneratedRoutes) {
         if (key === 'literal') {
           // A literal route answers from the Response it built at start, with no context.
           return (route: unknown) => {
-            const answer = call(route) as (() => Response) | undefined;
+            const answer = call(route) as ((req: Request) => Response | undefined) | undefined;
             if (answer === undefined) return undefined;
-            return () => {
-              calls.push({ answered: 'generated', route: names.get(route) });
-              return answer();
+            return (req: Request) => {
+              const response = answer(req);
+              // A request it does not answer goes on to its route's code, which records it.
+              if (response !== undefined) {
+                calls.push({ answered: 'generated', route: names.get(route) });
+                literals.push(names.get(route) as string);
+              }
+              return response;
             };
           };
         }
@@ -693,9 +701,11 @@ function watched(module: GeneratedRoutes) {
         : {}),
     },
     calls,
+    literals,
   } as {
     module: GeneratedRoutes;
     calls: { answered: Answered; route?: string }[];
+    literals: string[];
   };
 }
 
@@ -1038,25 +1048,125 @@ describe('generated routes', () => {
       for (const name of ['GET_plain', 'GET_answers_sync']) {
         const route = section(bare, name);
         expect(route).toMatch(/const L\d+ = rt\.literal\(R\d+\);/);
-        expect(route).toMatch(/if \(L\d+ !== undefined\) return L\d+\(\);/);
+        expect(route).toMatch(/const literal = L\d+ === undefined \? undefined : L\d+\(req\);/);
+        expect(route).toContain('if (literal !== undefined) return literal;');
         // A request the runtime does not answer from it runs in its async context, as any other.
         expect(route).toContain(`rt.inContext(ctx, run_${name})`);
       }
       // A handler that reads its request builds its context.
       expect(section(bare, 'GET_answers_query')).not.toContain('rt.literal(');
-      // A form may act on the answer: a literal route that runs one answers as any other.
-      expect(sourceRoutes(await generated('matched'))).not.toContain('rt.literal(');
+      // Under the security headers and a request deadline, its Response carries the headers, built at start:
+      // no code of the application runs per request, so no deadline can pass on it.
+      const matched = sourceRoutes(await generated('matched'));
+      for (const name of ['GET_plain', 'GET_answers_sync']) {
+        const route = section(matched, name);
+        expect(route).toContain('with what http({ securityHeaders }) add to it');
+        expect(route).toContain('http({ requestTimeoutMs }): answered at once');
+      }
+      // logger() counts its access record per request: the runtime does it, or the route runs its forms.
+      const logged = sourceRoutes(await generated('matched', [logger()]));
+      expect(section(logged, 'GET_plain')).toContain('with what http({ securityHeaders }), logger() add to it');
+      // Two forms that count per request, or two that add headers, would read or count what the other did:
+      // the route runs its forms.
+      const twice = sourceRoutes(await generated('matched', [logger(), logger()]));
+      expect(section(twice, 'GET_plain')).not.toContain('rt.literal(');
+      // With an exclusion, whether logger() passes depends on the request's path: the route runs its forms.
+      const excluding = sourceRoutes(await generated('matched', [logger({ exclude: ['/other'] })]));
+      expect(section(excluding, 'GET_plain')).not.toContain('rt.literal(');
 
-      // Served, the literal route answers as its compiled route, from the Response built at start.
-      const compiled = await start('bare');
-      const served = await start('bare', golden.bare);
-      for (const path of ['/plain', '/answers/sync']) {
-        const [want, got] = [await fetch(`${compiled.base}${path}`), await fetch(`${served.base}${path}`)];
-        expect([got.status, got.headers.get('content-type'), await got.text()]).toEqual([
-          want.status,
-          want.headers.get('content-type'),
-          await want.text(),
-        ]);
+      // Served, the literal route answers as its compiled route, from the Response built at start:
+      // the same status, headers and body, over plain HTTP and, with HSTS on, over HTTPS behind a proxy.
+      const requests: RequestInit[] = [{}, { headers: { 'X-Forwarded-Proto': 'https' } }];
+      const exact = async (response: Response) =>
+        normalized(response.status, response.headers, new Uint8Array(await response.arrayBuffer()), true);
+      for (const config of ['bare', 'matched', 'hsts', 'deadline'] as const) {
+        const compiled = await start(config);
+        const { module, literals } = watched(await importRoutes(await generated(config)));
+        const served = await start(config, module);
+        for (const path of ['/plain', '/answers/sync']) {
+          for (const init of requests) {
+            const [want, got] = [
+              await fetch(`${compiled.base}${path}`, init),
+              await fetch(`${served.base}${path}`, init),
+            ];
+            expect({ config, path, init, ...(await exact(got)) }).toEqual({
+              config,
+              path,
+              init,
+              ...(await exact(want)),
+            });
+          }
+        }
+        // Each answered from its Response built at start, with no context.
+        expect(literals).toHaveLength(4);
+      }
+      // HSTS goes to the HTTPS request alone, as the security headers add it.
+      const hsts = await start('hsts', watched(await importRoutes(await generated('hsts'))).module);
+      expect((await fetch(`${hsts.base}/plain`)).headers.has('strict-transport-security')).toBe(false);
+      const secured = await fetch(`${hsts.base}/plain`, { headers: { 'X-Forwarded-Proto': 'https' } });
+      expect(secured.headers.has('strict-transport-security')).toBe(true);
+    },
+  );
+
+  specTest(
+    "a literal route answers under the server's defaults and logger() as its compiled route, and counts its records alike",
+    {
+      feature: 'typescript/generated-routes-default',
+      requirement: 'literal-answer',
+      check: 'a-literal-route-answers-under-the-defaults-and-logger-as-its-compiled-route-and-counts-its-records-alike',
+    },
+    async () => {
+      const exact = async (response: Response) =>
+        normalized(response.status, response.headers, new Uint8Array(await response.arrayBuffer()), true);
+      // Accepts the negotiation answers with JSON, and others it answers otherwise or refuses; over HTTP and HTTPS.
+      const accepts = [
+        undefined,
+        '*/*',
+        'application/json',
+        'text/html',
+        'application/xml;q=0.9, */*;q=0.1',
+        'image/png',
+      ];
+      const requests: RequestInit[] = accepts.flatMap((accept) =>
+        [false, true].map((https) => ({
+          headers: { ...(accept ? { Accept: accept } : {}), ...(https ? { 'X-Forwarded-Proto': 'https' } : {}) },
+        })),
+      );
+      const plugins = [logger()];
+      for (const level of ['info', 'debug'] as const) {
+        const sink = new MemorySink();
+        setRootLogger(new Logger([sink]));
+        setLogLevel(level);
+        const records: string[] = [];
+        const stop = observeLogRecords((logLevel, outcome) => records.push(`${logLevel} ${outcome}`));
+        try {
+          const compiled = await start('defaults', undefined, plugins);
+          const { module, literals } = watched(await importRoutes(await generated('defaults', plugins)));
+          const served = await start('defaults', module, plugins);
+          for (const path of ['/plain', '/answers/sync']) {
+            for (const init of requests) {
+              records.length = 0;
+              sink.entries.length = 0;
+              const want = { ...(await exact(await fetch(`${compiled.base}${path}`, init))), records: [...records] };
+              const wantLogged = requestRecords(sink.entries);
+              records.length = 0;
+              sink.entries.length = 0;
+              const got = { ...(await exact(await fetch(`${served.base}${path}`, init))), records: [...records] };
+              expect({ level, path, init, ...got, logged: requestRecords(sink.entries) }).toEqual({
+                level,
+                path,
+                init,
+                ...want,
+                logged: wantLogged,
+              });
+            }
+          }
+          // At info, the Response built at start answers each request the negotiation answers with JSON:
+          // 3 Accepts, over HTTP and HTTPS, on 2 routes; at debug, logger() writes each record, through the route.
+          expect({ level, literal: literals.length }).toEqual({ level, literal: level === 'info' ? 2 * 3 * 2 : 0 });
+        } finally {
+          stop();
+        }
       }
     },
   );

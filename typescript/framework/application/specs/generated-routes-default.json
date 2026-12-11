@@ -22,6 +22,10 @@
       "text": "The differential corpus holds for the server's defaults, with and without the environment's telemetry, each also with logger(), with and without exclude, and for overlapping, wildcard and rewritten routes, a route with its own body limit or under an application's middleware form: each request gets the same answer, and with logger() records of the same level, message, http fields but duration and error, from the generated and compiled routes, and each generated route answers some requests in its own code."
     },
     {
+      "id": "literal-answer",
+      "text": "With http({ routes }), a route whose handler answers a literal, under forms whose effect on its answer is known at start (the security headers; logger() without an exclusion, below debug), answers a request whose Accept takes JSON alone from a Response built at start: no context, no form and no deadline run for it; any other request runs the route."
+    },
+    {
       "id": "packaged-routes",
       "text": "A compiled executable of a built application serves the generated routes module its build registered, without reading the project's .gen from disk."
     }

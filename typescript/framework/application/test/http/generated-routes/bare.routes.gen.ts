@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = 'fdae93379b7b1c26';
+export const fingerprint = '02f8cd31af38a00e';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -22,7 +22,8 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const L0 = rt.literal(R0); // the handler answers a literal: its Response, built at start
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    if (L0 !== undefined) return L0(); // nothing reads the request to answer it
+    const literal = L0 === undefined ? undefined : L0(req); // the Response built at start, for a request the runtime answers from it
+    if (literal !== undefined) return literal;
     const ctx = C0(req, server, undefined); // the one object of the request
     try {
       return rt.inContext(ctx, run_GET_plain); // http({ asyncContext }): on
@@ -379,7 +380,8 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const L9 = rt.literal(R9); // the handler answers a literal: its Response, built at start
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    if (L9 !== undefined) return L9(); // nothing reads the request to answer it
+    const literal = L9 === undefined ? undefined : L9(req); // the Response built at start, for a request the runtime answers from it
+    if (literal !== undefined) return literal;
     const ctx = C9(req, server, undefined); // the one object of the request
     try {
       return rt.inContext(ctx, run_GET_answers_sync); // http({ asyncContext }): on
@@ -782,7 +784,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: '2ee0f26e73425721',
+  fingerprint: 'fdcdd9ada1716d80',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 

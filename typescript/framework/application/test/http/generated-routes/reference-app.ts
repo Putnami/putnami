@@ -39,6 +39,8 @@ export const CONFIGS = {
   negotiated: { ...bare, contentNegotiation: true } satisfies ServerOptions,
   /** The server's defaults: every protection on, content negotiated, a 30 s request deadline. */
   defaults: {} satisfies ServerOptions,
+  /** `matched` with HSTS on, as the server's defaults: an HTTPS request's answers carry it. */
+  hsts: { contentNegotiation: false } satisfies ServerOptions,
   /** `matched` with a request deadline a test can pass, and wide enough that no fast request meets it. */
   deadline: {
     contentNegotiation: false,

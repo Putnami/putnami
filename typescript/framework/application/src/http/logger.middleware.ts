@@ -2,7 +2,7 @@ import { HttpException, type Logger, useLogger } from '@putnami/runtime';
 import { deferHttpLogContext } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
-import { middlewareFromForm } from './middleware-form';
+import { type MiddlewareForm, markFixedJsonAnswer, middlewareFromForm } from './middleware-form';
 
 /** Configuration for the logger middleware. */
 export interface LoggerOptions {
@@ -49,7 +49,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
     return routePath.startsWith('/') ? routePath : `/${routePath}`;
   };
 
-  return middlewareFromForm<LoggedRequest>({
+  const form: MiddlewareForm<LoggedRequest> = {
     option: 'logger()',
     passes:
       exclude.size > 0 ? (context) => exclude.has(loggedRoute(context)) || exclude.has(context.path()) : undefined,
@@ -95,7 +95,21 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
         error,
       );
     },
-  });
+  };
+  // A request answered with a JSON value known at start never fails: below
+  // debug, the form only counts its access record as dropped, which needs no
+  // context. With an exclusion, whether it passes depends on the request's path.
+  if (exclude.size === 0) {
+    markFixedJsonAnswer(form, () => ({
+      each: () => {
+        const logger = httpLogger();
+        if (logger.isEnabled('debug')) return false;
+        logger.debug();
+        return true;
+      },
+    }));
+  }
+  return middlewareFromForm(form);
 };
 
 /** What the logger keeps of a request between its start and its answer. */
