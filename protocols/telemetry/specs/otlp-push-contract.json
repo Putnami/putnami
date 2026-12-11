@@ -3,250 +3,143 @@
   "protocolVersion": 1,
   "feature": "telemetry/otlp-push-contract",
   "outcomes": [
-    "A workload that spans the Go and TypeScript runtimes points both at one OTLP/HTTP collector",
-    "A dashboard finds the HTTP server metrics of a Go and a TypeScript service under the same names, units, labels and buckets",
-    "Telemetry never fails or stalls the workload that produces it",
-    "The CLI and the usage receiver enforce one closed vocabulary, so a usage record carries no free text",
-    "A server span parents to the client span that called it, even when a proxy between them rewrites the parent ID of traceparent",
-    "An OTLP endpoint sets the trace settings and tightens the log level of every service it receives from, and slows an overloaded signal down, through its export responses",
-    "A service behind a load balancer samples its own spans by its trace settings instead of the edge's sampled flag, when its parent policy is decide",
-    "A trace shows the database queries, outbound HTTP requests, storage operations and event publishes a request makes, with the same spans from the Go and TypeScript runtimes, and no argument value, query string or credential"
+    "Go and TypeScript workloads push OTLP/HTTP to one collector with shared conventions.",
+    "Telemetry never fails or stalls the workload.",
+    "A server span parents to its client span even behind a proxy.",
+    "A collector steers sampling and log level through its export responses.",
+    "CLI usage records carry a closed vocabulary and no identifier."
   ],
   "nonGoals": [
-    "A /metrics scrape endpoint, gRPC OTLP, statsd or a Prometheus push gateway: OTLP/JSON over HTTP is the one transport",
-    "An OpenTelemetry exporter SDK dependency: the envelope is written against the wire format",
-    "Whether the CLI sends usage telemetry, and its notice and opt-out, which the CLI owns"
+    "Any transport other than OTLP/JSON over HTTP."
   ],
   "requirements": [
     {
       "id": "the-version-is-pinned",
-      "text": "ProtocolVersion is 1, and a test pins it, so a changed field name or encoding, a new required field or a changed canonical serialization is a reviewed version bump."
+      "text": "The protocol version is pinned, so wire changes are reviewed bumps."
     },
     {
       "id": "three-signals-on-fixed-paths",
-      "text": [
-        "The signals are metrics, traces and logs, posted as application/json to /v1/metrics, /v1/traces and /v1/logs on the collector base URL.",
-        "An unknown signal has no path.",
-        "The Go log sink posts its records to /v1/logs as a logs request that validates."
-      ]
+      "text": "Metrics, traces and logs post as JSON to their fixed collector paths."
     },
     {
       "id": "the-resource-names-the-service",
-      "text": "The canonical resource attribute keys are service.name, service.version, putnami.framework and service.instance.id, in that order. service.name is required; a runtime populates the others when it knows them, and service.instance.id names the process that pushes."
+      "text": "The resource names the service with canonical keys."
     },
     {
       "id": "the-exporter-never-hurts-the-workload",
-      "text": [
-        "The contract pins an exporter's defaults: logs flush every 10 s, metrics every 60 s, and spans leave in batches of at most 512 at most 30 s apart; a request times out after 5 s, shutdown flushes once more, a failed batch is dropped, and the queue holds at most 10000 records.",
-        "Both runtimes test their export defaults against fixtures/conventions/export-contract.json.",
-        "The Go metric reader flushes once more on shutdown, and the Go exporter swallows a collector error rather than return it."
-      ]
+      "text": "Logs flush every 10 s, metrics every 60 s, spans in batches of at most 512 every 30 s; requests time out after 5 s, the queue holds 10000, and a failed batch is dropped."
     },
     {
       "id": "the-parser-is-strict",
-      "text": [
-        "Each signal request parses strictly, and an unknown member is refused.",
-        "Every valid fixture of the three signals parses clean and every invalid one is refused, and every reject branch of a metrics data point has an invalid fixture of its own."
-      ]
+      "text": "Each signal parses strictly: valid fixtures pass and invalid ones are refused."
     },
     {
       "id": "the-error-codes-are-a-closed-set",
-      "text": "The protocol registers exactly 13 telemetry.* codes: an invalid metrics, traces or logs request, and an invalid metric, data point, attribute, resource, span, trace ID, span ID, temporality, log record or severity."
+      "text": "The protocol registers a closed set of telemetry error codes."
     },
     {
       "id": "equivalent-input-serializes-to-the-same-bytes",
-      "text": [
-        "MarshalCanonical turns the fixed input of each signal into exactly the bytes of its committed golden, and those bytes hash to a pinned SHA-256 digest.",
-        "The TypeScript renderer of @putnami/application builds the same input and reproduces the three digests."
-      ]
+      "text": "Equivalent input serializes to the same pinned bytes in both runtimes."
     },
     {
       "id": "values-map-to-otlp-numbers",
-      "text": [
-        "A log level maps to its OTLP severity number: trace, debug, info, warn or warning, error and fatal.",
-        "An unknown or uppercase level maps to 0, unspecified.",
-        "BoolVal and DoubleVal set exactly one value kind.",
-        "The Go runtime maps its metric temporality, span status and log levels to the OTLP numbers."
-      ]
+      "text": "Levels, temporality and span status map to OTLP numbers."
     },
     {
       "id": "http-server-metrics-are-shared",
-      "text": [
-        "Every runtime records each HTTP request it serves as http.server.request_count, a counter, and http.server.duration, a histogram in ms, both labeled http.method, http.route and http.status_code.",
-        "http.route is the route pattern, never the request path.",
-        "The histogram buckets are bounded by 0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500 and 10000 ms.",
-        "Both runtimes test against fixtures/conventions/http-server-metrics.json."
-      ]
+      "text": "Both runtimes record http.server.request_count and http.server.duration, a ms histogram, labeled by method, route pattern and status, with shared buckets."
     },
     {
       "id": "trace-sampling-is-shared",
-      "text": [
-        "Every runtime keeps a root span while the instance has kept fewer than telemetry.traces.budget roots, or while the current UTC minute holds fewer than telemetry.traces.floorPerMinute kept roots, or when telemetry.traces.ratio picks its trace ID, and drops it otherwise.",
-        "The ratio picks a trace ID whose last 8 bytes, read big-endian and shifted right one bit, are below the ratio times 2^63.",
-        "Both runtimes test against fixtures/conventions/trace-sampling.json."
-      ]
+      "text": "Both runtimes keep or drop a root span by the same budget, floor and ratio rule."
     },
     {
       "id": "trace-sampling-defaults",
-      "text": [
-        "The defaults are a budget of 100 roots, a ratio of 0.01, a floor of 1 root per minute and the parent policy follow; a budget and a floor are whole numbers of 0 or more, a ratio lies between 0 and 1, telemetry.traces.parent is follow or decide.",
-        "A span with a parent follows the parent's sampled flag and makes no decision, unless the parent policy decides for it.",
-        "Each root decision counts once in the counter trace.decisions, labeled outcome kept or dropped."
-      ]
+      "text": "Sampling defaults to a budget of 100 roots, a ratio of 0.01, a floor of 1 per minute and the follow policy, and each root decision is counted."
     },
     {
       "id": "trace-parent-policy",
-      "text": [
-        "Under the parent policy decide, a server span whose remote parent comes from outside takes a root decision by the sampling rule, counted in trace.decisions, and keeps the parent's trace ID, parent span ID and tracestate.",
-        "Under follow, and for a parent a Putnami client sent, a local parent or an event's parent, the span follows the parent's sampled flag.",
-        "Both runtimes test against fixtures/conventions/trace-sampling.json."
-      ]
+      "text": "Under the decide policy, an outside parent's span takes its own decision."
     },
     {
       "id": "an-outside-parent",
-      "text": [
-        "A remote parent comes from outside when the request carries a valid traceparent and no valid x-putnami-traceparent with the same trace ID: a Putnami client sends both headers, a load balancer's edge or a browser traceparent only.",
-        "Both runtimes test against the outside flag of fixtures/conventions/proxy-safe-traceparent.json."
-      ]
+      "text": "A parent is outside when no matching Putnami trace header accompanies traceparent."
     },
     {
       "id": "the-client-span-survives-a-proxy",
-      "text": [
-        "Without a valid traceparent a server has no remote parent.",
-        "When x-putnami-traceparent is a valid version 00 value with the trace ID of traceparent and another parent ID, the server span parents to it, flags included.",
-        "Otherwise the server uses traceparent.",
-        "Both runtimes test against fixtures/conventions/proxy-safe-traceparent.json."
-      ]
+      "text": "A server parents to the Putnami trace header when a proxy rewrote traceparent."
     },
     {
       "id": "a-client-sends-both-headers",
-      "text": [
-        "A client that injects its span context into an outgoing call writes the same version 00 value to traceparent and to x-putnami-traceparent, so a proxy that rewrites traceparent leaves the client's span in the second header."
-      ]
+      "text": "A client writes its span context to both trace headers."
     },
     {
       "id": "event-trace-context-is-shared",
-      "text": [
-        "A publish inside a span sets the event attributes traceparent, 00-<trace id>-<span id>-<flags>, and tracestate when the span has one, replacing caller values.",
-        "Delivery starts a consumer span, process <topic>, that is the child of a valid traceparent, or a new root; a failed handler ends it with error events.handler_failed.",
-        "Both runtimes test against fixtures/conventions/event-trace-context.json."
-      ]
+      "text": "Events carry the publishing span's trace context, and delivery continues it."
     },
     {
       "id": "cli-usage-vocabulary-is-closed",
-      "text": [
-        "cliusage pins the closed vocabulary of CLI usage records: the event names, the attributes each event allows and requires with their value kinds, the error categories, the command names, the CI providers and the coding agents.",
-        "A conforming record validates, a record outside the vocabulary is refused, a request from another service is refused, and every required attribute is also allowed."
-      ]
+      "text": "A CLI usage record outside the closed vocabulary is refused."
     },
     {
       "id": "cli-usage-carries-no-identifier",
-      "text": [
-        "No CLI usage attribute identifies a machine, a user or a workspace: a record says whether its run is the machine's first eligible run of the UTC week and of the UTC month, and carries no identifier.",
-        "A record that carries device.id is refused."
-      ]
+      "text": "A CLI usage record identifies no machine, user or workspace."
     },
     {
       "id": "released-command-names-stay",
-      "text": "A command name that a released CLI sends never leaves the vocabulary, and every name is a unique lowercase token of at most 64 characters that starts with a letter, so the receiver keeps the records of every released CLI and its aggregate keys stay bounded."
+      "text": "A command name a released CLI sends never leaves the vocabulary."
     },
     {
       "id": "the-cli-and-the-receiver-share-one-record-shape",
-      "text": [
-        "cliusage/otlp-logs.golden.json is a valid logs request that conforms to the vocabulary.",
-        "The CLI encodes a session into exactly those bytes and refuses to record an event outside the vocabulary.",
-        "The receiver keeps a conforming record and rewrites its integers in canonical decimal form."
-      ]
+      "text": "The CLI and the receiver share one golden record."
     },
     {
       "id": "log-records-are-shared",
-      "text": [
-        "Every runtime counts each log record as log.records, a counter labeled level, one of debug, info, warn and error, and outcome, emitted or dropped.",
-        "Both runtimes test against fixtures/conventions/log-records.json."
-      ]
+      "text": "Both runtimes count log records by level and outcome."
     },
     {
       "id": "the-export-directive-header",
-      "text": [
-        "An export response may carry the Putnami-Export-Directive header: comma-separated key=value members trace-budget, a whole number of 0 or more, trace-ratio, between 0 and 1, trace-floor, a whole number of 0 or more, trace-parent, follow or decide, log-level, debug, info, warn or error, and ttl.",
-        "ttl is required, in whole seconds of 1 or more, capped at 3600.",
-        "An unknown key is ignored; a member without =, a malformed known value, a repeated key or a missing ttl voids the whole header."
-      ]
+      "text": "An export directive header ignores unknown keys, caps its required ttl at 3600 seconds, and is void when malformed."
     },
     {
       "id": "export-directives-are-shared",
-      "text": [
-        "A valid directive replaces the one in force and holds for ttl seconds from its arrival, then the service returns to its own settings.",
-        "While it holds, each trace setting it carries, budget, ratio, floor and parent policy, replaces the service's own, higher or lower; one it leaves out keeps the service's own.",
-        "The log level only tightens: the higher of the two applies, and a record at error passes.",
-        "Both runtimes test against fixtures/conventions/export-directives.json."
-      ]
+      "text": "A valid directive overrides trace settings and only tightens the log level, until it expires."
     },
     {
       "id": "too-many-requests-delays-a-signal",
-      "text": [
-        "A 429 response whose Retry-After holds delta-seconds or an IMF-fixdate delays the next export of that signal to that endpoint, process-wide, until that time, at most 3600 seconds away.",
-        "A batch due during the delay is dropped like a failed batch, except log records, which wait in the bounded queue; a shutdown during the delay sends nothing and warns.",
-        "Another status, or a Retry-After of neither form, delays nothing.",
-        "Both runtimes test against fixtures/conventions/export-directives.json."
-      ]
+      "text": "A 429 with Retry-After delays that signal's next export, by at most 3600 seconds."
     },
     {
       "id": "first-run-outcomes-are-closed",
-      "text": "cliusage pins first-run:outcome, the one event outside a session. It carries command, which is init or serve, and success, a boolean, and nothing else beyond the envelope. Once a released CLI sends it, the event name and its two command names never leave the vocabulary."
+      "text": "The first-run event carries only its closed command and success members."
     },
     {
       "id": "database-spans-are-shared",
-      "text": [
-        "Every runtime records a database query, batch and copy as a client span named after its operation and collection, with the db.* and server.* attributes of fixtures/conventions/database-spans.json.",
-        "A failed operation ends with status error, the message db.operation_failed and error.type, never the driver's message.",
-        "Both runtimes test their database spans against that fixture."
-      ]
+      "text": "Both runtimes record database operations as the client spans of the shared fixture."
     },
     {
       "id": "database-transactions-parent-their-queries",
-      "text": [
-        "A transaction is an internal span named transaction, the parent of the spans of its queries, with db.system.name, db.namespace and putnami.db.transaction.outcome, commit or rollback.",
-        "A transaction whose work or commit fails ends with status error."
-      ]
+      "text": "A transaction span parents its queries and records its outcome."
     },
     {
       "id": "outbound-http-spans-are-shared",
-      "text": [
-        "Every runtime records an outbound HTTP request as a client span named after its method and, when its URL is recorded, server.address, with the attributes of fixtures/conventions/http-client-spans.json.",
-        "url.full is computed from the URL string the caller handed to the client.",
-        "A response of 400 or more, or a transport failure, ends the span with status error and the message http.request_failed.",
-        "The request carries the span's context as the proxy-safe trace context rule says."
-      ]
+      "text": "Both runtimes record outbound HTTP requests as the client spans of the shared fixture."
     },
     {
       "id": "storage-spans-are-shared",
-      "text": [
-        "Every runtime records an object storage operation as a client span named after its operation and bucket, with the putnami.storage.* attributes of fixtures/conventions/storage-spans.json.",
-        "Both runtimes test their storage spans against that fixture."
-      ]
+      "text": "Both runtimes record storage operations as the client spans of the shared fixture."
     },
     {
       "id": "publish-spans-are-shared",
-      "text": [
-        "Every runtime records an event publish as a producer span named publish and the topic, with the messaging.* attributes of fixtures/conventions/publish-spans.json.",
-        "The traceparent the event carries names that span.",
-        "Both runtimes test their publish spans against that fixture."
-      ]
+      "text": "Both runtimes record a publish as the producer span its event's traceparent names."
     },
     {
       "id": "sub-resource-span-attributes-are-redacted",
-      "text": [
-        "db.query.text replaces every literal with ?, drops comments and is at most 2048 code points.",
-        "url.full holds no credentials, query string or fragment and is at most 2048 code points.",
-        "An object key is recorded only without a query, a fragment, a control character or a credential-like segment, at most 512 code points."
-      ]
+      "text": "Query text and URLs in spans are at most 2048 code points and object keys 512, with no literal, credential or query string."
     },
     {
       "id": "an-invalid-sub-resource-span-is-refused",
-      "text": [
-        "CheckSubResourceSpan accepts every valid span of the four span fixtures and refuses every invalid one with the rule it breaks, so a runtime test can check the spans it exports."
-      ]
+      "text": "The span checker accepts each valid span fixture and refuses each invalid one."
     }
   ]
 }

@@ -3,143 +3,74 @@
   "protocolVersion": 1,
   "feature": "evidence-readers/report-readers",
   "outcomes": [
-    "Jest, Vitest, PHPUnit and gotestsum JUnit reports read into the same test cases, with the test file when the report names it.",
-    "Istanbul, c8, V8, PHPUnit, go test and JaCoCo or Kover coverage reads into the same line-level file coverage, so a consumer can measure the coverage of the lines a change touches.",
-    "A missing, malformed or oversized report is one diagnostic with a stable code, and the reader never panics.",
-    "CycloneDX and SPDX documents that osv-scanner, Trivy or Syft wrote read into the same packages, each with its package URL, licences and known vulnerabilities.",
-    "The TRX report dotnet test writes for xUnit, NUnit and MSTest reads into the same test cases as a JUnit report, with the test assembly as suite.",
-    "The tests and coverage of an Xcode .xcresult bundle, as xcrun xcresulttool and xcrun xccov print them, read into the same test cases and file coverage as a JUnit and an LCOV report.",
-    "The architecture rules ArchUnit, deptrac and import-linter checked read into the same rules, each kept or broken, with its violations and the class or module, file and line each one names.",
-    "A consumer outside this repository requires go.putnami.dev/evidence/readers at a released version, and a change to its exported surface or to what a fixture reads fails a test until its record is updated in the same change."
+    "Test, coverage, bill-of-materials and architecture reports from common tools read into one shape each.",
+    "A missing, malformed or oversized report is one diagnostic with a stable code, and no input panics a reader.",
+    "A change to the exported surface or to what a fixture reads fails a test until its record changes."
   ],
   "nonGoals": [
-    "Finding the report files in a CI workspace, which the observe extension owns.",
-    "Mapping cases and files to components, or resolving absolute paths and Go import paths to repository paths, which the observe extension owns.",
-    "Writing the change evidence document, which protocol/evidence specifies.",
-    "SARIF, which a later slice adds.",
-    "Querying a vulnerability database, or matching a software bill of materials to the lockfile changes, which the observe extension owns.",
-    "Running ArchUnit, deptrac or import-linter, or mapping a class or a module to its source file, which the observe extension owns.",
-    "Running xcresulttool or xccov, or finding an .xcresult bundle, which the observe extension owns."
+    "Finding reports or mapping them to components, which the observe extension owns.",
+    "Running the tools that write the reports."
   ],
   "requirements": [
     {
       "id": "junit-reads-every-case",
-      "text": [
-        "ReadJUnit reads a testsuites or testsuite root, up to MaxSuiteDepth nested suites, into one case per testcase element in document order, with its name, classname, enclosing suites, file, line, duration in milliseconds and failure or skip.",
-        "A case's file is its file attribute, else the one of its nearest enclosing suite that states one.",
-        "A failure or error element fails the case, a skipped element skips it, and a case with neither passed."
-      ]
+      "text": "A JUnit report reads into one case per testcase, with its suites, file, duration and outcome."
     },
     {
       "id": "coverage-reads-every-instrumented-line",
-      "text": [
-        "The LCOV, Cobertura, Clover, JaCoCo and Go cover readers return one entry per source file, in the order the report first names it, with its instrumented lines in increasing order and their hit counts.",
-        "A line stated twice keeps its largest count.",
-        "A file's totals are counted from its lines and functions;",
-        "a file whose report lists none keeps the totals the report states (LCOV's LF, LH, FNF and FNH, a Clover file's methods metrics, a JaCoCo source file's LINE and METHOD counters)."
-      ]
+      "text": "Each coverage reader returns one entry per file with its instrumented lines, hit counts and totals."
     },
     {
       "id": "go-cover-blocks-become-lines",
-      "text": [
-        "ReadGoCover reads set, count and atomic profiles, a profile concatenated from several runs included.",
-        "A block the profile states more than once sums its counts in count and atomic mode and keeps the largest in set mode.",
-        "A block with statements marks each line from its start line to its end line, a line takes the largest count of the blocks that span it, and a block without statements marks none."
-      ]
+      "text": "A Go cover profile's blocks become line hit counts in every profile mode."
     },
     {
       "id": "jacoco-reads-source-files",
-      "text": [
-        "ReadJaCoCo reads a JaCoCo XML report, root report, its packages nested in any depth of groups, into one file per sourcefile element: its path is the package name and the source file name, the default package giving the name alone.",
-        "A line element with covered instructions (ci) is a covered line, with hits 1, since JaCoCo records no execution count;",
-        "one with missed instructions only is uncovered, and one with neither is no line.",
-        "Kover writes the same format."
-      ]
+      "text": "A JaCoCo or Kover report reads into line coverage per source file."
     },
     {
       "id": "xccov-reads-file-totals-and-lines",
-      "text": [
-        "ReadXccovReport reads the JSON of xcrun xccov view --report --json, root targets, into one file per path with no line: its line totals are its executableLines and coveredLines, its functions those it lists.",
-        "ReadXccovArchive reads the JSON of xcrun xccov view --archive --json, a map of path to lines, into one file per path in path order whose lines are those with isExecutable true, with their executionCount."
-      ]
+      "text": "xccov reports read into file totals, and xccov archives into executable lines with their hit counts."
     },
     {
       "id": "paths-as-the-report-states",
-      "text": "A reader reports each path as the report states it, in slash form, without resolving it: a Clover file's path attribute wins over its name, a Cobertura report's source roots are returned beside its files, a JaCoCo file is its package path and source file name, and a Go profile keeps its import paths."
+      "text": "A reader reports each path as the report states it, without resolving it."
     },
     {
       "id": "malformed-reports-are-diagnostics",
-      "text": [
-        "A report that does not decode, whose root is not its format's, or that states an impossible value (a line below 1, a negative count, a malformed record, an unknown TRX outcome, elements nested deeper than MaxSuiteDepth) returns no case and no file, and one error diagnostic of code readers.malformed.",
-        "A report larger than MaxReportBytes, or whose files mark more than MaxLineMarks lines, returns readers.too_large, and ReadFile returns readers.missing for a missing file.",
-        "No input makes a reader panic."
-      ]
+      "text": "A malformed, oversized or missing report returns no data and one stable diagnostic."
     },
     {
       "id": "cyclonedx-reads-components",
-      "text": [
-        "ReadSBOM reads a CycloneDX 1.4, 1.5 or 1.6 JSON document into one package per component, nested ones included, with its name, version, package URL and licence ids, names and expressions.",
-        "A vulnerability goes to each component an affects ref names, by bom-ref or by package URL with or without its version, with the highest severity of its ratings, unknown without one.",
-        "Another spec version is readers.malformed."
-      ]
+      "text": "A CycloneDX document reads into packages with their licences and vulnerabilities."
     },
     {
       "id": "spdx-reads-packages",
-      "text": [
-        "ReadSBOM reads an SPDX 2.3 JSON document into one package per package the document does not describe as itself, with its name, version and package URL, its concluded licence, else its declared one, unless NOASSERTION or NONE, and its SECURITY advisory references as vulnerabilities, named by the last segment of their locator, with an unknown severity.",
-        "Another SPDX version is readers.malformed."
-      ]
+      "text": "An SPDX document reads into packages with their licences and security advisories."
     },
     {
       "id": "trx-reads-every-result",
-      "text": [
-        "ReadTRX reads a TestRun root into one case per top-level UnitTestResult in document order: its testName, its TestMethod's className up to a comma, a suite named by its codeBase's file name, and its duration.",
-        "Passed, PassedButRunAborted, Completed and Warning pass;",
-        "Failed fails;",
-        "Error, Timeout and Aborted fail as an error;",
-        "NotExecuted, Inconclusive, NotRunnable, Pending, Disconnected and InProgress skip.",
-        "Totals are the ResultSummary counters, skipped being total less executed; other outcomes are malformed."
-      ]
+      "text": "A TRX report reads into one case per test result, with its outcome and totals."
     },
     {
       "id": "xcresult-tests-read-every-case",
-      "text": [
-        "ReadXCResultTests reads the JSON of xcrun xcresulttool get test-results tests (Xcode 16 and later), root testNodes, into one case per Test Case node in document order: its suites are the enclosing plan, bundle and suite nodes, its classname Bundle.Suite of the outermost suite, else the bundle.",
-        "Passed and Expected Failure pass, Failed fails, any other result skips, with the first Failure Message below as message; the duration is durationInSeconds, else the duration string with a dot or comma decimal."
-      ]
+      "text": "An xcresult test listing reads into one case per test, with its suites and outcome."
     },
     {
       "id": "archunit-cases-are-rules",
-      "text": [
-        "ArchUnitRule reads a JUnit case as an ArchUnit rule: a passing case is a kept rule named by the case; a skipped or errored one is none.",
-        "A failing case is a broken rule named by its Rule '...' clause, counting the N of was violated (N times).",
-        "Each later line of the message is a violation, an indented line continuing it: its class is the first <...> name cut before its member, its file and line those of in (File.java:N).",
-        "UsesArchUnit reports whether a source imports com.tngtech.archunit."
-      ]
+      "text": "An ArchUnit JUnit case reads as a kept or broken rule with its violations."
     },
     {
       "id": "deptrac-junit-reads-layers",
-      "text": [
-        "ReadDeptrac reads the report of deptrac --formatter=junit into one rule per layer testsuite, in document order, named by the layer: kept when none of its cases fails, broken otherwise.",
-        "Each failure element is one violation, its message Depender:N must not depend on Dependent (A on B) read into the depending class and the line N. The Unmatched skipped violations suite is no rule.",
-        "A report that does not decode, or whose root is not testsuites, is readers.malformed."
-      ]
+      "text": "A deptrac JUnit report reads into one rule per layer with its violations."
     },
     {
       "id": "import-linter-text-reads-contracts",
-      "text": [
-        "ReadImportLinter reads the text lint-imports prints, colour codes stripped, into one rule per contract line Name KEPT or Name BROKEN, in order.",
-        "Under Broken contracts, each import chain of a contract, a line - importer -> imported (l.N) and its indented continuation, is one violation of the first importer at the first N;",
-        "a broken contract without a chain counts one.",
-        "Output without its Analyzed N files, M dependencies line or a contract line is readers.malformed."
-      ]
+      "text": "import-linter output reads into one rule per contract with its import chains."
     },
     {
       "id": "exported-surface-is-pinned",
-      "text": [
-        "Every exported declaration of the package, with its signature, its fields and its tags, matches the recorded surface in testdata/api/surface.txt, so a change to the public API is a reviewed edit of that record.",
-        "Every report under a reader's fixture directory has its golden output beside it, and no golden output lacks its report."
-      ]
+      "text": "The exported surface and every fixture's golden output are recorded and compared."
     }
   ]
 }

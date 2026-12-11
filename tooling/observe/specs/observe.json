@@ -3,147 +3,80 @@
   "protocolVersion": 1,
   "feature": "tooling/observe",
   "outcomes": [
-    "A team adds putnami observe at the end of its existing GitHub Actions or GitLab CI job, or of any other CI with two flags, and changes nothing else in its pipeline",
-    "The job names the repository by a key that survives a rename or a transfer: the code host, its hostname and its numeric project id",
-    "The change is measured against the commit its pull or merge request targets, found even when the CI cloned one commit deep",
-    "The job lists the test and coverage reports it can read, found by their content or named by the team, and says which ones it could not read without failing",
-    "The job can keep what it observed as a change evidence document, a CI artifact that a reporter uploads and that a third party can read",
-    "A person who runs putnami observe on a laptop or in a CI job reads a short summary in the log and one line that names the command that keeps the full report",
-    "A person trying Putnami on a repository whose CI kept nothing sees its recent history: putnami observe --history analyzes the last days of commits on a laptop and can upload them"
+    "A team adds putnami observe at the end of an existing CI job and changes nothing else.",
+    "The job measures the change against the commit its pull or merge request targets, even from a shallow clone.",
+    "It reads the reports it finds or is given, and names those it cannot read without failing.",
+    "A person reads a short summary and the one command that keeps the full report.",
+    "putnami observe --history analyzes the recent commits of a repository whose CI kept nothing."
   ],
   "nonGoals": [
-    "Running a build or tests, or asking the team to change how it builds or tests",
-    "Inferring components, mapping reports to components, changed-line coverage and dependency changes: the detectors and the change analyses own them",
-    "Uploading the change evidence document: the cloud reporter owns it",
-    "Reading another extension's workspace probe outside a workspace, which needs a host call the CLI does not offer yet",
-    "Running inside a Putnami workspace: there the workspace's own extensions answer"
+    "Running a build or tests.",
+    "Running inside a Putnami workspace, whose own extensions answer."
   ],
   "requirements": [
     {
       "id": "runs-without-a-workspace",
-      "text": [
-        "@putnami/observe declares the observe command group whose default subcommand is interactive and workspace-optional, so a person who installed the extension in the user scope runs putnami observe in a directory that has no putnami.workspace.json.",
-        "The manifest passes the extension protocol's strict validation."
-      ]
+      "text": "putnami observe runs in a directory without a Putnami workspace."
     },
     {
       "id": "ci-detection",
-      "text": [
-        "The evidence protocol's markers name the CI system; only GitHub Actions and GitLab CI fill the subject and the run.",
-        "The subject names the code host, its numeric project id (GITHUB_REPOSITORY_ID, CI_PROJECT_ID), the repository path for display, the commit the job built and measured (the resolved head), the branch and the pull or merge request number;",
-        "the run names its id, job, attempt and page.",
-        "A GitHub or GitLab job without a numeric project id gets a diagnostic. --head and --base override what the CI says."
-      ]
+      "text": "On GitHub Actions and GitLab CI, the subject and run come from the CI, keyed by the numeric project id."
     },
     {
       "id": "diff-base",
-      "text": [
-        "The base is --base, else the merge request diff base (CI_MERGE_REQUEST_DIFF_BASE_SHA), else the pull request base commit from the event payload or its target branch (GITHUB_BASE_REF) on origin, else the push's previous commit unless all zeros.",
-        "A missing base is fetched; a shallow clone is deepened in bounded steps until the merge base of base and head is reachable.",
-        "Changed files are the diff from that merge base to the head, renames detected.",
-        "A base that cannot be resolved or reached is a diagnostic."
-      ]
+      "text": "The base is the change's target, fetched and deepened until the merge base is reachable."
     },
     {
       "id": "report-discovery",
-      "text": [
-        "Without flags, observe walks the repository, skipping .git, node_modules and vendor, within bounds, and keeps each test or coverage report it recognizes by content, in a format observe reads. --junit and --coverage take comma-separated paths or glob patterns, resolved against the invocation directory, and replace discovery for their kind.",
-        "A missing, unreadable or unrecognized report is a diagnostic. observe exits 0 whatever it observes, 2 on a usage error, 1 when its job context or output fails."
-      ]
+      "text": "observe finds reports by content or takes named ones, and exits 0 whatever it observes, 2 on a usage error and 1 when its context or output fails."
     },
     {
       "id": "evidence-document",
-      "text": [
-        "--evidence <path>, resolved against the invocation directory, writes a protocol/evidence v1 document: the subject, the CI run, the producer, the changed files and the components the change analyses found.",
-        "The document is validated before it is written; one that does not validate is written nowhere and is a diagnostic, as is a path that cannot be written."
-      ]
+      "text": "--evidence writes a validated change evidence document, or none and a diagnostic."
     },
     {
       "id": "caller-directory-writes",
-      "text": [
-        "In the caller's directory, observe writes only the Git history it fetches to reach the merge base of a shallow clone, which --no-fetch turns off, and the file --evidence names;",
-        "the working tree, the index and HEAD stay as they were, and its fetches start no automatic Git maintenance that would repack the history after it exits.",
-        "Everything else it prints: a text summary, or one JSON document with --output=json."
-      ]
+      "text": "observe writes only fetched history and the evidence file, leaving the working tree, index and HEAD unchanged."
     },
     {
       "id": "external-specs",
-      "text": [
-        "observe reads the specs a repository keeps in the formats the features protocol reads: Spec Kit (`specs/<feature>/spec.md`), OpenSpec (`openspec/specs/<capability>/spec.md`), Kiro (`.kiro/specs/<feature>/requirements.md`) and Gherkin (`.feature` files).",
-        "It reports each spec with its format, its path, the component that owns it, its requirements by id and name, and whether the change touches it.",
-        "A spec it cannot read is a diagnostic, and the rest are still reported."
-      ]
+      "text": "observe reports the Spec Kit, OpenSpec, Kiro and Gherkin specs it reads, marking those the change touches."
     },
     {
       "id": "short-log-summary",
-      "text": [
-        "The text summary names the CI and repository, the commit, the base and the count of changed files, then the changed components and their dependents, the changed-line coverage, the count of dependency changes with the license changes, the vulnerabilities introduced and fixed and the changes an SBOM side leaves unknown, then the warnings, errors and publish diagnostics. --details prints the detailed summary;",
-        "--output=json and the evidence document keep the whole analysis."
-      ]
+      "text": "The text summary is short, and --details, JSON and the evidence keep the full analysis."
     },
     {
       "id": "next-command",
-      "text": [
-        "The text summary ends with one line that names the next command: the report URL when an upload answered one;",
-        "else, outside a CI, putnami observe --open;",
-        "else, in a CI job whose reporter is @putnami/cloud and that holds no PUTNAMI_CLOUD_TOKEN, that setting and putnami cloud token create --organization, which needs no workspace: in Putnami/observe-action, as its token input; in another GitHub Actions job without PUTNAMI_ORGANIZATION, after the ID token exchange;",
-        "else --upload."
-      ]
+      "text": "The summary ends with the one next command that suits the run."
     },
     {
       "id": "next-command-gitlab",
-      "text": [
-        "In a GitLab CI job whose reporter is @putnami/cloud and that holds no PUTNAMI_CLOUD_TOKEN, the last line of the summary names, on gitlab.com: in the GitLab component, its organization input or PUTNAMI_CLOUD_TOKEN; in another job without PUTNAMI_ORGANIZATION, PUTNAMI_ORGANIZATION with an id_tokens entry PUTNAMI_ID_TOKEN, or PUTNAMI_CLOUD_TOKEN, then --upload; with it, --upload.",
-        "On another GitLab instance, PUTNAMI_CLOUD_TOKEN, with --upload outside the component."
-      ]
+      "text": "In GitLab CI without a cloud token, the last line names the setting that enables the upload."
     },
     {
       "id": "laptop-repository-key",
-      "text": [
-        "Outside a CI, the subject is read from the origin remote: a github.com or GitLab remote names the provider, the host and the repository path.",
-        "With --upload or --open, the numeric project id comes from the code host API (GitHub GET /repos/{owner}/{repo}, GitLab GET /projects/{path}), with GITHUB_TOKEN or PUTNAMI_GITLAB_TOKEN when set;",
-        "an id the API does not answer is a diagnostic that names the token.",
-        "The head is HEAD and the branch the current one."
-      ]
+      "text": "Outside a CI, the subject comes from the origin remote and the code host's project id."
     },
     {
       "id": "ci-repository-key",
-      "text": [
-        "In a CI other than GitHub Actions and GitLab CI (Jenkins, CircleCI, Buildkite, Azure Pipelines, Bitbucket Pipelines, TeamCity or generic), a run with --upload or --open reads the subject from the origin remote as a laptop run does,",
-        "with the numeric project id from the code host API and GITHUB_TOKEN or PUTNAMI_GITLAB_TOKEN when set; an id the API does not answer is a diagnostic that names the token.",
-        "The CI run stays as detected. Without --upload or --open, nothing is asked."
-      ]
+      "text": "In another CI, an upload reads the subject from the origin remote as a laptop run does."
     },
     {
       "id": "laptop-base",
-      "text": [
-        "Outside a CI and without --base, the base is the remote default branch, origin/HEAD, so putnami observe on a laptop needs no flag.",
-        "A clone without origin/HEAD keeps the diagnostic of a missing base."
-      ]
+      "text": "Outside a CI, the base defaults to the remote default branch."
     },
     {
       "id": "declared-repository-evidence",
-      "text": [
-        "In a repository that holds putnami.workspace.json, the evidence document carries the declaration files the change touches, each with its document at the base and at the head, an empty list when it touches none and the whole diff was read, and the newest spec verification record a `putnami test` run wrote under .putnami/sessions.",
-        "A workspace without a record gets the observe.spec_verification_missing warning, which names the step to add.",
-        "Another repository's document carries neither member."
-      ]
+      "text": "In a Putnami workspace, the evidence carries the touched declarations and the latest spec verification record."
     },
     {
       "id": "recent-history",
-      "text": [
-        "putnami observe --history [<duration>] observes the first-parent commits of the default branch dated in the window, 14 days by default (<n>h, <n>d or <n>w, at most 365 days), ending now or at the last commit when none is newer than the window.",
-        "It observes at most 100 commits sampled evenly, newest first, each against its first parent, without reports.",
-        "Once the time budget is spent, the oldest commits left are skipped with the observe.history_budget_spent warning."
-      ]
+      "text": "--history observes at most 100 recent default-branch commits from a 14-day window by default, at most 365 days, within a time budget."
     },
     {
       "id": "history-evidence",
-      "text": [
-        "Each commit --history observes gives one change evidence document whose run id is history-<commit SHA>, from which the reporter derives the same submission id on every run, so Putnami Cloud keeps one run per commit.",
-        "--evidence <directory> writes <directory>/<commit SHA>.json; --upload or --open hands each to the reporter once observed, and the first failure stops the uploads.",
-        "The caller's working tree, index and HEAD stay as they were, and no repository hook runs."
-      ]
+      "text": "Each observed history commit gives one evidence document with a stable run id, and leaves the working tree, index and HEAD as they were."
     }
   ],
   "decisions": [

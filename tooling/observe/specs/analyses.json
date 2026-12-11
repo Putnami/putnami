@@ -3,106 +3,53 @@
   "protocolVersion": 1,
   "feature": "tooling/observe-analyses",
   "outcomes": [
-    "The CI log of a change names the components it changed and the components that depend on them, inferred from the repository's own manifests",
-    "The detailed log, with --details, gives the tests and the line coverage of each component, and the coverage of the lines the change added or modified",
-    "The detailed log, with --details, lists the packages whose locked version the change added, removed, upgraded or downgraded and, when the CI wrote a software bill of materials, the known vulnerabilities each one fixes and introduces and its licences before and after",
-    "The evidence document carries the same facts and validates against protocol/evidence v1"
+    "A change's CI log names the components it changed and those that depend on them, from the repository's own manifests.",
+    "With --details, it gives tests and coverage per component, the coverage of changed lines and the dependency changes, with their vulnerabilities and licences when the CI wrote SBOMs.",
+    "The evidence document carries the same facts."
   ],
   "nonGoals": [
-    "Reading a putnami.workspace.json through go.putnami.dev/cli/model: a Putnami workspace runs its own extensions",
-    "Running a package manager, an orchestrator or the tests",
-    "Querying a vulnerability database or running an SBOM tool: the CI writes the CycloneDX or SPDX document, observe reads it",
-    "Attributing a JUnit case by a class name that names no repository file, when neither its file nor its report lies in a component"
+    "Running a package manager, an orchestrator, the tests or an SBOM tool."
   ],
   "requirements": [
     {
       "id": "components",
-      "text": [
-        "Every detector answers for the repository; the feature of each stack states what its detector reads.",
-        "When two name one directory, the higher source wins: orchestrator, then workspace, then manifest.",
-        "A changed file belongs to the innermost component that holds it.",
-        "A component is changed when one of its files changed, dependent when it reaches a changed one through its edges.",
-        "Edges to an unknown component are dropped.",
-        "When no detector finds a component, the fallback split gives them."
-      ]
+      "text": "Detectors find the components and their edges, and a change marks components changed or dependent."
     },
     {
       "id": "fallback-split",
-      "text": [
-        "When no detector finds a component, each directory a pattern of the first of .github/CODEOWNERS, CODEOWNERS and docs/CODEOWNERS names is one, of source fallback-codeowners;",
-        "else each top-level directory holding a source file, except .github, docs, vendor, node_modules and dot directories, of source fallback-directories;",
-        "else the repository is one fallback component.",
-        "They have ecosystem unknown and no edges, and an info diagnostic names the split."
-      ]
+      "text": "Without detected components, CODEOWNERS or top-level directories split the repository."
     },
     {
       "id": "tests-and-coverage",
-      "text": [
-        "A test case goes to the component that holds its test file, named by its file, else by its class name as a path or as a test name its stack writes;",
-        "else to the component a detector locates from its class or suite name;",
-        "else to the one that holds its report.",
-        "A covered file goes to the one that holds it.",
-        "A report path is read as repository-relative, relative to the report's component or directory, absolute, or as a Go import path.",
-        "Each component sums its cases, their duration and its lines."
-      ]
+      "text": "Each test case and covered file goes to the component that holds it."
     },
     {
       "id": "test-cases",
-      "text": [
-        "Each JUnit or TRX case a tests entry counts is listed in its cases: its suite, its class name else its innermost suite, its name, and its outcome.",
-        "An id read twice is listed once: failed when any run failed, else passed when any passed, else skipped; twice in one report, its extra cases count in omittedCases and observe.test_cases_ambiguous.",
-        "An entry lists at most 10000 cases and the document 50000, failed ones first; the rest are its omittedCases, which observe.test_cases_bounded counts."
-      ]
+      "text": "Each test case is listed once with its outcome, at most 10000 per entry and 50000 per document."
     },
     {
       "id": "changed-line-coverage",
-      "text": [
-        "The lines a change added or modified are the added lines of the diff from the merge base to the head, with no context.",
-        "Each changed file that still exists and that a coverage report instruments gets its covered and instrumented changed lines and its uncovered line numbers.",
-        "A line two reports instrument is covered when either covers it.",
-        "Without a base or a coverage report, there is no changed-line coverage."
-      ]
+      "text": "Each changed file gets the coverage of the lines the change added or modified."
     },
     {
       "id": "dependency-changes",
-      "text": [
-        "Each changed lockfile a reader or a detector knows, such as package-lock.json, go.mod or uv.lock, is read at the merge base and at the head.",
-        "A package present on one side only is added or removed; one whose versions differ is upgraded, downgraded or, when they do not compare, changed.",
-        "Workspace links, path, editable, directory and SDK packages and modules of the repository are no dependency.",
-        "A Python package name is normalized.",
-        "A lockfile that cannot be read is a diagnostic."
-      ]
+      "text": "Each changed lockfile yields the packages added, removed, upgraded or downgraded."
     },
     {
       "id": "bun-lockfiles",
-      "text": [
-        "A changed bun.lock, the text lockfile of Bun 1.2 and later, is a lockfile of ecosystem npm: each entry of packages gives the name and version its first member names, and workspace, link, file and root entries are left out.",
-        "A bun.lockb, Bun's binary lockfile, that the change adds or edits is not read and is the observe.lockfile_unsupported warning."
-      ]
+      "text": "A bun.lock is read as an npm lockfile, and a changed binary bun.lockb is a warning."
     },
     {
       "id": "summary",
-      "text": [
-        "The detailed text summary (--details) lists the changed and dependent components: a dependent one names the components it depends on, a changed one the other changed components it reaches, directly or not.",
-        "It then lists each component's tests and coverage, the changed-line coverage with its least covered files, and the dependency changes. --output=json prints the same observation. --evidence writes the components with their impacts and edges and the same analyses, valid against protocol/evidence v1."
-      ]
+      "text": "The detailed summary, the JSON output and the evidence document report the same analyses."
     },
     {
       "id": "sbom-documents",
-      "text": [
-        "A software bill of materials (SBOM) is a CycloneDX 1.4 to 1.6 or SPDX 2.3 JSON document the CI wrote.",
-        "The head one is the file --sbom names, else the one discovery finds by content among .json files whose name holds bom, cdx, cyclonedx or spdx;",
-        "the base one is the file --base-sbom names, never discovered.",
-        "Several head documents, a named file that is not one, or one that cannot be read is a diagnostic, and that side is unknown."
-      ]
+      "text": "The head and base software bills of materials are found or named, and an unreadable one is a diagnostic."
     },
     {
       "id": "dependency-sbom-facts",
-      "text": [
-        "Each dependency change gets, per side whose SBOM lists the package at a version the lockfile locks there, its licences and known vulnerabilities, matched by ecosystem, name and version through the package URL, whose type maps to the lockfile's ecosystem.",
-        "The summary gives per change the vulnerabilities it fixes and introduces, or the known ones at the head and an unknown base without a base SBOM, and the licences before and after.",
-        "Without an SBOM, the summary and evidence are unchanged."
-      ]
+      "text": "When the CI wrote SBOMs, each dependency change gets the vulnerabilities and licences they show; a side without one is unknown."
     }
   ],
   "decisions": [

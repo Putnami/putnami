@@ -3,122 +3,74 @@
   "protocolVersion": 1,
   "feature": "tooling/observe-swift",
   "outcomes": [
-    "In an iOS or Swift repository, each Swift package, each of its targets and each Xcode project is a component, named by its manifest, without a Putnami file",
-    "When the CI ran swift package describe --type json > swiftpm.json beside a Package.swift, the target and product dependencies are the edges; without it, the local package paths of Package.swift are, and observe says what the static read cannot see",
-    "A local package an Xcode project references is an edge, so a change to a package marks the packages and the app that use it as dependent",
-    "The JUnit and coverage reports converted from an .xcresult or written by swift test, and the tests and coverage of an .xcresult bundle itself when xcrun is on the runner, land on the components that hold the tests and the covered files, and a version bump in Package.resolved or Podfile.lock is a dependency change"
+    "In a Swift or iOS repository, each Swift package, target and Xcode project is a component, with the edges a package export or a static read gives.",
+    "Converted reports, and .xcresult bundles when xcrun is present, land on the components that hold the tests and covered files.",
+    "A Package.resolved or Podfile.lock bump is a dependency change."
   ],
   "nonGoals": [
-    "Running swift, xcodebuild, pod or any Apple tool other than xcrun xcresulttool and xcrun xccov, which read an .xcresult bundle",
-    "Reading an .xcresult bundle without xcrun, or with an Xcode older than 16, whose xcresulttool has no test-results command: the CI converts it to JUnit and Cobertura or LCOV",
-    "Evaluating Package.swift: the static read matches its literal .package(path:) calls and lists the target directories",
-    "Reading the targets, build phases or file references of an Xcode project beyond its local package references and its test target names",
-    "Components for CocoaPods pods, Carthage frameworks or remote Swift packages",
-    "Reading an .xcworkspace: the projects and packages it groups are read on their own"
+    "Running swift, xcodebuild or pod.",
+    "Evaluating Package.swift."
   ],
   "requirements": [
     {
       "id": "swiftpm-export-targets",
-      "text": [
-        "A directory that holds Package.swift is a Swift package.",
-        "When it also holds swiftpm.json, as swift package describe --type json writes it, each of its targets is a component at the package directory joined with the target's path, named by the target, of source workspace and ecosystem swift.",
-        "The package directory is a component named by the package that depends on each of its targets other than test targets."
-      ]
+      "text": "With swiftpm.json, each package target is a component."
     },
     {
       "id": "swiftpm-export-unreadable",
-      "text": "A swiftpm.json that does not parse as a JSON object, or that lists no target, is the observe.swiftpm_export_unreadable warning, and the static read answers for that package."
+      "text": "An unreadable swiftpm.json is a warning, and the static read answers."
     },
     {
       "id": "swiftpm-export-edges",
-      "text": [
-        "Each name in a target's target_dependencies is an edge to that target of the same package.",
-        "Each name in its product_dependencies is an edge to the local package that declares that product: a .package(path:) of its Package.swift, or a fileSystem dependency of the export matched by its identity, the lowercased last segment of its path.",
-        "A product of a remote package is no edge."
-      ]
+      "text": "Target and local product dependencies of the export are edges."
     },
     {
       "id": "swiftpm-static-read",
-      "text": [
-        "Without swiftpm.json, each directory under Sources and Tests of the package is a target component, a test target under Tests.",
-        "Each .package(path:) of Package.swift, relative to the package directory, is a local package: each target under Sources depends on it, and each target under Tests depends on every target under Sources.",
-        "The name: argument of Package( names the package."
-      ]
+      "text": "Without an export, Sources and Tests directories are targets, with local package edges."
     },
     {
       "id": "swiftpm-static-read-diagnostic",
-      "text": "One info diagnostic observe.swiftpm_static_read names the packages read without an export, the command swift package describe --type json > swiftpm.json, and what the static read cannot see: target dependencies, custom target paths and conditions."
+      "text": "A static read gives one diagnostic naming the export command."
     },
     {
       "id": "swift-walk",
-      "text": [
-        "The detectors walk the repository for Package.swift files and .xcodeproj directories.",
-        "The walk skips hidden directories, .build, Pods, Carthage, DerivedData, SourcePackages and node_modules, and does not enter an .xcodeproj or .xcworkspace directory."
-      ]
+      "text": "The walk finds packages and Xcode projects and skips build directories."
     },
     {
       "id": "xcode-projects",
-      "text": [
-        "Each .xcodeproj directory is a component at the directory that holds it, named by the project, of source manifest and ecosystem xcode.",
-        "Each XCLocalSwiftPackageReference of its project.pbxproj is an edge to the package at its relativePath, relative to that directory.",
-        "A project.pbxproj that cannot be read is the observe.xcode_project_unreadable warning, and the project stays a component with no edge."
-      ]
+      "text": "Each Xcode project is a component, with edges to its local packages."
     },
     {
       "id": "swift-test-placement",
-      "text": [
-        "A JUnit case whose class or suite name is Module.Class, as xcbeautify, fastlane scan and swift test --xunit-output write it, goes to the component of the test target named Module: a test target of a Swift package, or a unit or UI test target of an Xcode project.",
-        "A name without a module is looked for in every test target."
-      ]
+      "text": "A case named Module.Class goes to the test target named Module."
     },
     {
       "id": "swift-test-file",
-      "text": [
-        "The file of a case placed by its class name is Class.swift under the test target's directory, else the Swift file there that declares Class.",
-        "The directory of an Xcode test target is the one named by the target beside the project, else the project's directory."
-      ]
+      "text": "A placed case's file is the Swift file declaring its class."
     },
     {
       "id": "xcresult-discovery",
-      "text": [
-        "Discovery takes each .xcresult directory that holds an Info.plist as both a test report and a coverage report of format xcresult, and does not walk into it.",
-        "When discovery also finds a JUnit report, a discovered bundle gives no tests, so a converted copy is not counted twice, and the observe.xcresult_tests_skipped warning names --junit.",
-        "--junit and --coverage take a bundle's path, or a glob pattern that matches it."
-      ]
+      "text": "Discovery takes .xcresult bundles, without counting converted copies twice."
     },
     {
       "id": "xcresult-read",
-      "text": [
-        "With xcrun on the PATH, a bundle's tests are the output of xcrun xcresulttool get test-results tests, and its coverage that of xcrun xccov view --report --json and --archive --json, each bounded in time and size, read as the readers module reads them.",
-        "Cases and files land as a JUnit and a coverage report's do; a file only the report lists keeps its totals.",
-        "A failed or refused output is one observe.xcresult_unread warning naming the command and the conversion; the other outputs are still read."
-      ]
+      "text": "With xcrun, a bundle's tests and coverage are read within time and size bounds, and a failed read is a warning."
     },
     {
       "id": "xcresult-tools-missing",
-      "text": "Without xcrun on the PATH, as on a Linux runner, each bundle is one observe.xcresult_tools_missing warning that names the conversion to JUnit and Cobertura, the other reports are still read, and observe exits 0."
+      "text": "Without xcrun, each bundle is a warning, and observe exits 0."
     },
     {
       "id": "swift-package-resolved",
-      "text": [
-        "A Package.resolved, wherever it lies, is a lockfile of ecosystem swift: each pin of format versions 2 and 3 gives its identity, and of version 1 its package, with state.version, else state.revision.",
-        "A file that does not parse is the observe.lockfile_unreadable warning of the change analyses."
-      ]
+      "text": "Package.resolved is a swift lockfile."
     },
     {
       "id": "swift-podfile-lock",
-      "text": [
-        "A Podfile.lock is a lockfile of ecosystem cocoapods: each entry of PODS gives its pod, a subspec read as its root pod, and the version in parentheses.",
-        "A pod that EXTERNAL SOURCES installs from a :path: is the repository's own code and is left out."
-      ]
+      "text": "Podfile.lock is a cocoapods lockfile without local pods."
     },
     {
       "id": "swift-change-analysis",
-      "text": [
-        "On a repository with an Xcode app project that uses a local package Pricing, and a local package Networking that Pricing uses, where a change edits Networking and bumps a pin in Package.resolved and a pod in Podfile.lock, the analyses list the app, Pricing and Networking with their edges, mark Networking changed and Pricing and the app dependent;",
-        "the JUnit and Cobertura reports land on the components, with no unattributed case and no unmapped file;",
-        "and both bumps are dependency changes."
-      ]
+      "text": "On an app with local packages, the analyses mark the dependents, attribute every report and find both bumps."
     }
   ],
   "decisions": [

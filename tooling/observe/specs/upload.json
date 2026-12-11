@@ -3,58 +3,38 @@
   "protocolVersion": 1,
   "feature": "tooling/observe-upload",
   "outcomes": [
-    "A CI job adds --upload to putnami observe and its change evidence document reaches the reporter it selected, Putnami Cloud by default",
-    "A CI job that uploads gets the URL of the full report its reporter answered, in the log and on the pull or merge request note",
-    "A third party writes its own reporter as an extension that answers one subcommand, with no change to observe or to the CLI",
-    "An upload that fails leaves a diagnostic in the log and never fails the CI job",
-    "A person runs putnami observe --open and, after one sign-in that later runs reuse, reads the full report in the browser",
-    "A CI job that uploads and publishes gets, beside the report URL, the level 3 preview its reporter answered, each signal known or unknown with its reason"
+    "With --upload, the evidence reaches the selected reporter, Putnami Cloud by default, and the job gets the report URL.",
+    "A third party writes its own reporter as an extension.",
+    "A failed upload never fails the job.",
+    "putnami observe --open signs in once and opens the report."
   ],
   "nonGoals": [
-    "Talking to Putnami Cloud: the reporter owns the routes, the token and the retries",
-    "Uploading a document that does not validate against protocol/evidence v1",
-    "Choosing the reporter from the workspace configuration: a CI job outside a workspace has none"
+    "Talking to Putnami Cloud, which the reporter owns."
   ],
   "requirements": [
     {
       "id": "upload-hands-the-document-to-the-reporter",
-      "text": [
-        "With --upload, putnami observe writes the evidence document to the --evidence path, else to a temporary file it removes, then runs the CLI that started it, or putnami on PATH, as <name> evidence-report --file <path> --output=json, where <name> is the name without scope of the extension PUTNAMI_EVIDENCE_REPORTER selects, @putnami/cloud when the variable is unset.",
-        "The reporter's standard error goes to observe's standard error."
-      ]
+      "text": "--upload hands the evidence file to the selected reporter extension."
     },
     {
       "id": "upload-answers-the-report-url",
-      "text": [
-        "Observe reads the last protocol CLI version 2 result the reporter writes on its standard output, and copies output that holds none to its standard error, so --output=json still prints one document.",
-        "When the upload succeeded and data.reportUrl is an absolute https URL without credentials, observe prints it on standard error and the summary note links it.",
-        "A reporter that answers no result or no such URL still uploaded, with no diagnostic.",
-        "A failure result adds its error message to observe.upload_failed."
-      ]
+      "text": "observe prints the safe report URL the reporter answers, and keeps one JSON document."
     },
     {
       "id": "upload-answers-the-level-3-preview",
-      "text": [
-        "When the upload succeeded and data.level3Preview is an object, observe keeps it for --publish: its level, base branch and, for brokenRules, coverageLost, deletedDecisions, untestedSpecs and vanishedTests, each signal's state, count, reason and notCompared.",
-        "A signal not known, missing or with a negative count is unknown with its reason, never a zero; a known one with notCompared is partly compared.",
-        "A data.level3Preview that is not an object is dropped with no diagnostic."
-      ]
+      "text": "observe keeps the reporter's level 3 preview, and an unknown signal stays unknown, never zero."
     },
     {
       "id": "upload-fails-open",
-      "text": "A selector that is not an extension name, a document that was not written, a reporter that cannot start, exits non-zero or runs past two minutes each give one warning diagnostic, observe.upload_failed, and putnami observe still exits 0."
+      "text": "A failed upload, or a reporter past two minutes, is one warning, and observe exits 0."
     },
     {
       "id": "open-signs-in-and-uploads",
-      "text": [
-        "--open uploads as --upload does.",
-        "Outside a CI it passes --sign-in to the reporter, which uses a token or a stored session when one exists and signs the person in otherwise, then observe prints the report URL the reporter answers on standard error and opens it in the browser.",
-        "In a CI it passes no --sign-in and opens nothing."
-      ]
+      "text": "--open uploads, signs in outside a CI and opens the report."
     },
     {
       "id": "nothing-leaves-without-upload-or-open",
-      "text": "Without --upload or --open, observe runs no reporter and calls no code host API, so nothing leaves the machine; --publish still needs --upload."
+      "text": "Without --upload or --open, nothing leaves the machine."
     }
   ]
 }
