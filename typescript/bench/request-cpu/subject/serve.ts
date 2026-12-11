@@ -6,8 +6,11 @@
  * configuration differs only by documented options:
  *
  * - `default`: `http()` and `logger()` as shipped.
- * - `nolog`: `default` without `logger()`: what the request log costs is
- *   `default` against it.
+ * - `default-aa`: `default` again: `default` against it is the ablation's
+ *   A/A band.
+ * - the ablated configurations (`../ablation.ts`): `default` with one option
+ *   of `http()` or `logger()` switched off, such as `nolog`, `default`
+ *   without `logger()`: what the option costs is `default` against it.
  * - `bare`: no protection, no request log, no content negotiation.
  *   `secure: false` and `httpMethods: false` drop the origin guard, the
  *   security headers and the HEAD, OPTIONS and 405 handling; no body bound, no
@@ -36,6 +39,7 @@ import {
 } from '@putnami/application';
 import { sql, sqlSourceInline } from '@putnami/database';
 import type { MigrationContributor } from '@putnami/migration';
+import { ABLATIONS } from '../ablation';
 import { check, createUser, Greeting, getUser, health, inject, listUsers, usersMigration } from './users';
 
 const bare: ServerOptions = {
@@ -48,7 +52,13 @@ const bare: ServerOptions = {
 
 export const CONFIGS = {
   default: { http: {} satisfies ServerOptions, logger: true, requestAbort: true },
-  nolog: { http: {} satisfies ServerOptions, logger: false, requestAbort: true },
+  'default-aa': { http: {} satisfies ServerOptions, logger: true, requestAbort: true },
+  ...(Object.fromEntries(
+    Object.entries(ABLATIONS).map(([name, ablation]) => [
+      name,
+      { http: ablation.http as ServerOptions, logger: ablation.logger, requestAbort: true },
+    ]),
+  ) as Record<keyof typeof ABLATIONS, { http: ServerOptions; logger: boolean; requestAbort: boolean }>),
   bare: { http: bare, logger: false, requestAbort: true },
   matched: {
     http: { contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } } satisfies ServerOptions,

@@ -423,6 +423,71 @@ neither the sweep entry nor the deadline state only when no deadline bounds it
 and nothing follows it. A listener added on such a request listens to the
 client's signal itself.
 
+### What each default costs
+
+The request-cpu bench measures each default of `http()` and `logger()` with
+`--ablation`: the server with every default against the same server with one
+option off, round by round, with a second copy of the default server as the
+A/A reference (see the bench's README). Each cell gives what the option adds
+per request: server CPU time, from 8 rounds of 8 s, and bytes allocated, from
+the allocation pass of 5 rounds. Bold values are read: an option's cost lies
+outside the A/A band and its own interval; a total, outside its own interval.
+Measured on the framework of main at `8acc7e224`, with the bench as this
+table was added: 4 CPUs (Intel Xeon @ 2.30GHz), Bun 1.4.5, generated routes,
+plain HTTP, the default `info` log level. wrk drives health, get and list;
+the bench's own load process drives insert.
+
+| Option off | What it brings | health | get | list | insert |
+|---|---|---|---|---|---|
+| A/A band | | ±1.0 µs, ±12 B | ±1.3 µs, ±72 B | ±3.6 µs, ±95 B | ±8.6 µs, ±69 B |
+| `securityHeaders: false` | the security headers of each answer | **+1.3 µs**, **+24 B** | +0.2 µs, +42 B | +2.5 µs, −83 B | +3.4 µs, +63 B |
+| `strictTransportSecurity: false` | HSTS on secured requests | +0.7 µs, **+22 B** | **−2.6 µs**, +34 B | −1.2 µs, +2 B | +0.8 µs, +65 B |
+| `originGuard: false` | the cross-site request guard | +0.8 µs, +7 B | **−3.8 µs**, −34 B | −0.7 µs, **−116 B** | +0.6 µs, +21 B |
+| `httpMethods: false` | HEAD from the GET handler, OPTIONS with `Allow` | +0.5 µs, +3 B | −0.3 µs, +28 B | −2.1 µs, −69 B | +1.6 µs, +5 B |
+| `requestTimeoutMs: 0` | the request deadline | **+1.1 µs**, −4 B | **−2.2 µs**, **+99 B** | +1.4 µs, +31 B | +0.2 µs, **+133 B** |
+| `maxBodySizeBytes: 0` | the body bound | +0.8 µs, −1 B | −1.4 µs, +25 B | −3.4 µs, −9 B | +0.8 µs, **+173 B** |
+| `contentNegotiation: false` | the answer in the format `Accept` asks | −0.3 µs, +10 B | **−2.0 µs**, +19 B | −1.2 µs, −33 B | −0.3 µs, +40 B |
+| `asyncContext: false` | `useContext()` and the request fields of logs, spans and queries | **+1.1 µs**, +6 B | −1.4 µs, **−251 B** | −0.9 µs, **−159 B** | −0.8 µs, **+126 B** |
+| `http2: false` | cleartext HTTP/2 on the same port, for Connect clients | +0.4 µs, +4 B | −0.6 µs, −4 B | **−4.3 µs**, −29 B | −2.3 µs, −9 B |
+| no `logger()` | the request log | +0.7 µs, **+63 B** | +0.4 µs, **+110 B** | +1.2 µs, **+3816 B** | −1.3 µs, **+131 B** |
+| every option above but `asyncContext` and `http2` (`bare`) | | **+1.9 µs**, **+138 B** | +0.7 µs, **+596 B** | **+5.4 µs**, **+3936 B** | +1.5 µs, **+526 B** |
+
+`bare` over a plain `Bun.serve()` handler doing the same work adds +0.2 µs
+and **−47 B** on health, **+2.9 µs** and **+1239 B** on get, **+7.4 µs** and
+**+3751 B** on list, **+5.1 µs** and **+3366 B** on insert.
+
+- **Request log.** With `logger()`, a JSON value is answered through
+  `HttpResponse.json()`, which runs `JSON.stringify` on each request, a
+  string the size of the body; without it, the generated route answers with
+  the native `Response.json()`. The cost grows with the body: +3816 B on the
+  20 rows of list. At the `info` level the request log writes no record for a
+  request that succeeds, so this is most of what it costs.
+- **Security headers.** On plain HTTP, HSTS is not sent, but each answer
+  checks the scheme of the request, which reads its URL and its
+  `X-Forwarded-Proto` header: 22 of the 24 B the headers add on health.
+- **Request deadline.** Each request on a route that awaits holds its answer
+  in the deadline, takes a deadline queue entry and records its arrival.
+- **Body bound.** Each write request reads its `Content-Length` header, and
+  its body read awaits the bound's check, a call it skips with the bound off.
+- **Async context.** Off, a generated route for an asynchronous handler
+  builds its continuations for each request, and holds its deadline through a
+  promise chain of its own; on, it shares them per route and reads the request
+  from the async context: get and list allocate less with it. On insert, it
+  adds 126 B, a cause not identified. `logger()` does not work without it, so
+  that row measures the server, not a working request log.
+- **CPU reads.** The bench sends no `Accept` header, so health is answered
+  from a response built at start, before any context: neither the deadline
+  nor the async context runs there, yet both read +1.1 µs. On health, the
+  default server reads 0.4 to 1.3 µs over nearly every server, its A/A twin
+  included: an offset of this run, of no identified cause, so read the health
+  CPU column as an upper bound. On get and list, some options read as a
+  saving of 2 to 4 µs; a first run read others (`asyncContext` on get,
+  `logger()` on insert), and none has a mechanism that saves CPU. These are
+  drift the band of 8 rounds does not hold: on this host, each option's CPU
+  cost lies below what 8 rounds resolve, and only the bytes tell the options
+  apart. The `originGuard` bytes on list, −116 B, have no identified cause
+  either.
+
 ### Generated routes
 
 An endpoint Bun matches is served by one plain TypeScript function,

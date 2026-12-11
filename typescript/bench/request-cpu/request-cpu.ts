@@ -33,7 +33,10 @@
  * bench compares them only then.
  *
  * Flags:
- *   --configs LIST                    configurations, comma-separated: default, nolog, bare, matched, off, plain (bare,matched,plain)
+ *   --configs LIST                    configurations, comma-separated: default, default-aa, the ablated configurations of
+ *                                     ablation.ts (nolog, no-headers, ...), bare, matched, off, plain (bare,matched,plain)
+ *   --ablation                        default, default-aa, default with each option of http() and logger() switched off,
+ *                                     bare and plain, on health, get, list and insert, with the paired cost of each option
  *   --rounds N                        rounds, each over every configuration and route (default 3)
  *   --seconds S                       measured seconds of the CPU pass per route and round (default 10)
  *   --alloc-seconds S                 measured seconds of the allocation pass per route and round (default 5)
@@ -94,6 +97,16 @@ import {
   wrkScript,
   wrkThreads,
 } from './cpu-mode';
+import {
+  ABLATION_AA,
+  ABLATION_CONFIGS,
+  ABLATION_REFERENCE,
+  ABLATION_SCENARIOS,
+  ablationLines,
+  ablationPairs,
+  pairedCosts,
+  type RoundValue,
+} from './ablation';
 
 const WORKSPACE_ROOT = join(import.meta.dir, '..', '..', '..');
 const SUBJECT = join(import.meta.dir, 'subject', 'serve.ts');
@@ -144,7 +157,7 @@ export const METHOD_SCENARIOS = ['head', 'options', 'wrong'] as const;
 export const ON_DEMAND_SCENARIOS = ['inject'] as const;
 export const ALL_SCENARIOS = [...SCENARIOS, ...METHOD_SCENARIOS, ...ON_DEMAND_SCENARIOS] as const;
 /** The framework's configurations, then `plain`: the same routes on `Bun.serve` alone, the floor. */
-export const CONFIGS = ['default', 'nolog', 'bare', 'matched', 'off', 'plain'] as const;
+export const CONFIGS = ['default', 'default-aa', ...ABLATION_CONFIGS, 'bare', 'matched', 'off', 'plain'] as const;
 /** The request shapes that carry an allocation budget: each route of the service, not the probe or the mix. */
 export const BUDGET_SHAPES = ['health', 'get', 'list', 'insert', 'check'] as const;
 /** The configurations whose bytes are budgeted. */
@@ -205,7 +218,22 @@ interface Options {
   cpu: boolean;
   /** The allocation pass at an equal collection cadence for every configuration (EQUAL_CADENCE_ENV). */
   equalCadence: boolean;
+  /** The ablation of the defaults (ablation.ts): its configurations, and the paired cost of each option. */
+  ablation: boolean;
 }
+
+/**
+ * The configurations of an ablation run: the reference, each ablated one, bare
+ * and plain, with the A/A twin halfway round from the reference. A round runs
+ * them in turn, rotated each round: the twin then sits as far from the
+ * reference as an ablated configuration does on average, so the A/A band holds
+ * the drift within a round that the other pairs see.
+ */
+export const ABLATION_RUN_CONFIGS: readonly Config[] = (() => {
+  const others: Config[] = [...ABLATION_CONFIGS, 'bare', 'plain'];
+  const half = Math.floor(others.length / 2);
+  return [ABLATION_REFERENCE, ...others.slice(0, half), ABLATION_AA, ...others.slice(half)];
+})();
 
 /** The rounds and scenarios of the CPU mode when the command names none. */
 export const CPU_MODE_ROUNDS = 9;
@@ -680,7 +708,9 @@ export function parseOptions(argv: string[]): Options {
     routes: 'generated',
     cpu: false,
     equalCadence: false,
+    ablation: false,
   };
+  let configsGiven = false;
   let routesGiven = false;
   let roundsGiven = false;
   let scenariosGiven = false;
@@ -700,6 +730,7 @@ export function parseOptions(argv: string[]): Options {
           throw new Error(`--configs takes a comma-separated list of ${CONFIGS.join(', ')}`);
         }
         options.configs = [...new Set(list)] as Config[];
+        configsGiven = true;
         break;
       }
       case '--scenarios': {
@@ -749,6 +780,9 @@ export function parseOptions(argv: string[]): Options {
         break;
       case '--equal-cadence':
         options.equalCadence = true;
+        break;
+      case '--ablation':
+        options.ablation = true;
         break;
       case '--no-pin':
         options.pin = false;
@@ -824,6 +858,29 @@ export function parseOptions(argv: string[]): Options {
     if (!roundsGiven) options.rounds = CPU_MODE_ROUNDS;
     if (!scenariosGiven) options.scenarios = [...CPU_MODE_SCENARIOS];
   }
+  if (options.ablation) {
+    const other = [
+      configsGiven && '--configs',
+      options.writeBaseline && '--write-baseline',
+      options.checkBudgets && '--check-budgets',
+      options.writeBudgets && '--write-budgets',
+      options.maxRegressionPercent !== undefined && '--max-regression-percent',
+      options.maxBytesRegressionPercent !== undefined && '--max-bytes-regression-percent',
+      options.equalCadence && '--equal-cadence',
+      argv.includes('--baseline') && '--baseline',
+    ].filter(Boolean);
+    if (other.length > 0) {
+      throw new Error(
+        `--ablation measures its own configurations against default, not a baseline: drop ${other.join(', ')}`,
+      );
+    }
+    options.configs = [...ABLATION_RUN_CONFIGS];
+    if (!scenariosGiven) options.scenarios = [...ABLATION_SCENARIOS];
+    const methods = options.scenarios.filter((name) => (METHOD_SCENARIOS as readonly string[]).includes(name));
+    if (methods.length > 0) {
+      throw new Error(`--ablation measures plain, which has no answer of its own for ${methods.join(', ')}: drop them`);
+    }
+  }
   if (options.checkBudgets && options.writeBudgets) {
     throw new Error('--check-budgets and --write-budgets are two runs: pass one');
   }
@@ -895,6 +952,9 @@ function postgresBinDir(): string {
   throw new Error('no PostgreSQL found: set DATABASE_URL, or PG_BIN to the directory holding initdb and pg_ctl');
 }
 
+/** The connections the throwaway cluster accepts: the pools of every server of an ablation run, with room. */
+const MAX_CONNECTIONS = 500;
+
 /** A throwaway PostgreSQL cluster; PostgreSQL refuses root, so under root it runs as `postgres`. */
 async function startPostgres(cpuList?: string): Promise<{ url: string; stop: () => void }> {
   const bin = postgresBinDir();
@@ -939,7 +999,8 @@ async function startPostgres(cpuList?: string): Promise<{ url: string; stop: () 
         join(dir, 'server.log'),
         '-w',
         '-o',
-        `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off`,
+        // An ablation run keeps two servers for each of its 14 configurations, each with its own pool.
+        `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c max_connections=${MAX_CONNECTIONS}`,
         'start',
       ]),
     );
@@ -1338,12 +1399,12 @@ function gitCommit(): string {
 /**
  * The request of a method scenario at `path`, and the status the
  * configuration answers it with: HEAD and OPTIONS are answered where the
- * server handles them (`default`, `nolog` and `matched`), 404 where it does not
- * (`httpMethods: false`); a method the path does not serve is 405 in every
+ * server handles them (`default`, its ablations but `no-methods`, and
+ * `matched`), 404 where it does not (`httpMethods: false`); a method the path does not serve is 405 in every
  * configuration.
  */
 export function methodRequest(scenario: MethodScenario, config: Config, path: string): RouteRequest {
-  const handled = config === 'default' || config === 'nolog' || config === 'matched';
+  const handled = config !== 'bare' && config !== 'off' && config !== 'no-methods' && config !== 'plain';
   if (scenario === 'head') return { method: 'HEAD', path, expectStatus: handled ? 200 : 404 };
   if (scenario === 'options') return { method: 'OPTIONS', path, expectStatus: handled ? 204 : 404 };
   return { method: 'PUT', path, expectStatus: 405 };
@@ -1385,6 +1446,24 @@ export function compare(
     }
   }
   return rows;
+}
+
+/**
+ * The paired costs of an ablation run of the full bench, in bytes and in CPU:
+ * the samples of a configuration and scenario are in round order, one per round.
+ */
+export function ablationOfRounds(samples: ReadonlyMap<Config, Partial<Record<Scenario, ScenarioCost[]>>>): {
+  bytes: ReturnType<typeof pairedCosts>;
+  cpu: ReturnType<typeof pairedCosts>;
+} {
+  const values = (measure: 'bytes' | 'cpuUs'): RoundValue[] =>
+    [...samples].flatMap(([server, scenarios]) =>
+      Object.entries(scenarios).flatMap(([scenario, rounds]) =>
+        (rounds ?? []).map((cost, round) => ({ round, server, scenario, value: cost[measure] })),
+      ),
+    );
+  const pairs = ablationPairs([...samples.keys()]);
+  return { bytes: pairedCosts(values('bytes'), pairs), cpu: pairedCosts(values('cpuUs'), pairs) };
 }
 
 /** The medians of a configuration's rounds, rounded for print and storage. */
@@ -1786,7 +1865,7 @@ async function runCpu(options: Options) {
         };
         windows.push(window);
         log(
-          `round ${round + 1}/${options.rounds}  ${name.padEnd(8)}  ${scenario.padEnd(6)}  ${window.cpuUs.toFixed(2)} us ` +
+          `round ${round + 1}/${options.rounds}  ${name.padEnd(14)}  ${scenario.padEnd(6)}  ${window.cpuUs.toFixed(2)} us ` +
             `(user ${window.userUs.toFixed(2)}, sys ${window.systemUs.toFixed(2)})  busy ${(window.busy * 100).toFixed(0)} %  ` +
             `steal ${window.stealPercent.toFixed(1)} %  ${window.driver}`,
         );
@@ -1801,6 +1880,12 @@ async function runCpu(options: Options) {
       );
     }
     const rows = cpuRows(windows);
+    const ablation = options.ablation
+      ? pairedCosts(
+          windows.map(({ round, server, scenario, cpuUs }) => ({ round, server, scenario, value: cpuUs })),
+          ablationPairs(names),
+        )
+      : undefined;
     const recorded = {
       commit: gitCommit(),
       date: new Date().toISOString().slice(0, 10),
@@ -1817,17 +1902,19 @@ async function runCpu(options: Options) {
       },
     };
     if (options.json) {
-      process.stdout.write(`${JSON.stringify({ mode: 'cpu', recorded, notes: [...warned], rounds, rows, windows })}\n`);
+      process.stdout.write(
+        `${JSON.stringify({ mode: 'cpu', recorded, notes: [...warned], rounds, rows, ablation, windows })}\n`,
+      );
       return;
     }
     const pct = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)} %`;
     const lines = [
-      'server    route   cpu us/req  q1-q3            user    sys   busy   gap to plain, median ±interval (q1..q3)',
+      'server          route   cpu us/req  q1-q3            user    sys   busy   gap to plain, median ±interval (q1..q3)',
     ];
     for (const row of rows) {
       const gap = row.gapPercent;
       lines.push(
-        `${row.server.padEnd(10)}${row.scenario.padEnd(8)}${row.cpuUs.median.toFixed(2).padStart(10)}  ` +
+        `${row.server.padEnd(16)}${row.scenario.padEnd(8)}${row.cpuUs.median.toFixed(2).padStart(10)}  ` +
           `${`${row.cpuUs.q1.toFixed(2)}-${row.cpuUs.q3.toFixed(2)}`.padEnd(15)}` +
           `${row.userUs.toFixed(2).padStart(6)}${row.systemUs.toFixed(2).padStart(7)}${`${(row.busy * 100).toFixed(0)} %`.padStart(7)}   ` +
           (gap
@@ -1849,6 +1936,10 @@ async function runCpu(options: Options) {
           return `${row.server} ${pct(gap)} ${read ? 'is read' : 'cannot be told from noise'}`;
         });
       lines.push(`${scenario}: A/A band ±${band.toFixed(1)} %${read.length > 0 ? `; ${read.join('; ')}` : ''}`);
+    }
+    if (ablation) {
+      lines.push('ablation, CPU per request: what each server costs over the other, paired round by round');
+      lines.push(...ablationLines(ablation, 'us', 2));
     }
     const loads = rounds.flatMap((round) => [...round.loadBefore.slice(0, 1), ...round.loadAfter.slice(0, 1)]);
     lines.push(
@@ -1979,7 +2070,7 @@ async function main() {
           };
           samples.get(config)?.[scenario]?.push(cost);
           log(
-            `round ${round + 1}/${options.rounds}  ${config.padEnd(7)}  ${scenario.padEnd(6)}  ` +
+            `round ${round + 1}/${options.rounds}  ${config.padEnd(14)}  ${scenario.padEnd(6)}  ` +
               `${cost.cpuUs.toFixed(1)} us  ${Math.round(cost.bytes)} B  ` +
               `${cost.edenPer100k.toFixed(0)} eden ${cost.fullPer100k.toFixed(1)} full /100k, ` +
               `${cost.allocCollectionsPer100k.toFixed(1)} collections /100k in the allocation pass`,
@@ -1988,7 +2079,7 @@ async function main() {
         const heap = await cpu.liveHeap();
         heaps.get(config)?.push(heap);
         log(
-          `round ${round + 1}/${options.rounds}  ${config.padEnd(7)}  live heap ${heap.bytes} B, ${heap.objects} objects`,
+          `round ${round + 1}/${options.rounds}  ${config.padEnd(14)}  live heap ${heap.bytes} B, ${heap.objects} objects`,
         );
       }
     }
@@ -2038,12 +2129,16 @@ async function main() {
       log(`baseline written to ${options.baseline}`);
     }
 
-    const read = readBaseline(
-      existsSync(options.baseline) ? readFileSync(options.baseline, 'utf8') : undefined,
-      options.configs,
-    );
+    // An ablation reads its configurations against default, round by round, not against a baseline.
+    const read = options.ablation
+      ? undefined
+      : readBaseline(
+          existsSync(options.baseline) ? readFileSync(options.baseline, 'utf8') : undefined,
+          options.configs,
+        );
     const baseline = typeof read === 'string' ? undefined : read;
     const baselineError = typeof read === 'string' ? `${options.baseline}: ${read}` : undefined;
+    const ablation = options.ablation ? ablationOfRounds(samples) : undefined;
     const bytesRefused = baseline ? bytesMismatch(baseline, allocMode, Bun.version) : undefined;
     const routesRefused = baseline ? routesMismatch(baseline, options.routes) : undefined;
     const rows = compare(results, baseline?.configs, bytesRefused === undefined);
@@ -2060,15 +2155,16 @@ async function main() {
           baselineError,
           routesRefused,
           bytesRefused,
+          ablation,
         })}\n`,
       );
     } else {
       const lines = [
-        'config   route   cpu us/req   bytes/req  alloc gc/100k  eden/100k  full/100k   cpu delta  bytes delta',
+        'config         route   cpu us/req   bytes/req  alloc gc/100k  eden/100k  full/100k   cpu delta  bytes delta',
       ];
       for (const row of rows) {
         lines.push(
-          `${row.config.padEnd(9)}${row.scenario.padEnd(8)}${row.cpuUs.toFixed(1).padStart(10)}` +
+          `${row.config.padEnd(15)}${row.scenario.padEnd(8)}${row.cpuUs.toFixed(1).padStart(10)}` +
             `${String(row.bytes).padStart(12)}${(row.allocCollectionsPer100k?.toFixed(1) ?? '').padStart(15)}` +
             `${row.edenPer100k.toFixed(1).padStart(11)}${row.fullPer100k.toFixed(1).padStart(11)}` +
             `${signed(row.cpuDeltaPercent).padStart(12)}${signed(row.bytesDeltaPercent).padStart(13)}`,
@@ -2097,8 +2193,16 @@ async function main() {
         );
         if (routesRefused) lines.push(`not compared against a limit: ${routesRefused}.`);
         if (bytesRefused) lines.push(`bytes not compared: ${bytesRefused}.`);
-      } else {
+      } else if (baselineError) {
         lines.push(`nothing compared: ${baselineError}.`);
+      }
+      if (ablation) {
+        lines.push(
+          'ablation, bytes allocated per request: what each server costs over the other, paired round by round',
+        );
+        lines.push(...ablationLines(ablation.bytes, 'B', 0));
+        lines.push('ablation, CPU per request (the full bench; --cpu measures it at A/B precision)');
+        lines.push(...ablationLines(ablation.cpu, 'us', 1));
       }
       process.stdout.write(`${lines.join('\n')}\n`);
     }

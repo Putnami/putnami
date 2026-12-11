@@ -73,7 +73,8 @@ compression and telemetry stay off in every configuration:
 | `matched` | `http({ contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } })`: the framework's secure defaults, six reference protections: the security headers (`X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'none'`, no HSTS on plain HTTP), the origin check (403 on a cross-site write), the 1 MiB body bound (413), the 30 s request deadline (408), HEAD, OPTIONS and 405 with `Allow`, and input validation (400); no request log |
 | `off` | `bare` with `asyncContext: false`, and `sql({ requestAbort: false })`: everything the framework lets a user switch off |
 | `default` | `http()` and `logger()` as shipped: secure defaults, content negotiation and the request log |
-| `nolog` | `default` without `logger()`: the request log's cost is `default` against it |
+| `default-aa` | `default` again: `default` against it is the A/A band of an ablation |
+| `nolog`, `no-headers`, `no-hsts`, `no-origin`, `no-methods`, `no-deadline`, `no-bound`, `no-negotiation`, `no-async`, `no-http2` | `default` with one option switched off (`ablation.ts`, below): what the option costs is `default` against it |
 | `plain` | `subject/plain.ts`: the same routes on `Bun.serve`, no framework module loaded, no protection: the floor of `bare` |
 
 ## Run
@@ -199,7 +200,8 @@ are summarized below, not committed.
 
 | Flag | Meaning |
 | --- | --- |
-| `--configs LIST` | configurations, comma-separated: `default`, `nolog`, `bare`, `matched`, `off` (`bare,matched`) |
+| `--configs LIST` | configurations, comma-separated: `default`, `default-aa`, the ablated ones, `bare`, `matched`, `off`, `plain` (`bare,matched,plain`) |
+| `--ablation` | the ablation of the defaults (below): its configurations, on `health`, `get`, `list` and `insert` unless `--scenarios` says otherwise |
 | `--scenarios LIST` | scenarios, comma-separated: the seven above and the method scenarios `head`, `options`, `wrong`, and `inject` (the seven above) |
 | `--rounds N` | rounds over every configuration and scenario (3) |
 | `--seconds S` | measured seconds of the CPU pass per scenario and round (10) |
@@ -305,6 +307,53 @@ same method, from a script outside the bench, on main at `1d4069fb`, gave A/A
 bands of 3.5 % on `health` and 7.8 % on `get` over 9 rounds: on this host, a
 gap of 5 % reads on `health` at 9 rounds; on `get` it needs about four times
 the rounds, or a quieter host.
+
+## Ablation of the defaults
+
+A service that changes nothing runs `http()` and `logger()` with their
+defaults. `--ablation` measures what each default costs per request, and the
+two totals around them:
+
+```bash
+# bytes allocated per request (and CPU, at the full bench's precision)
+~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --ablation --rounds 5 --seconds 2 --warmup 2
+# CPU per request, at A/B precision
+~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --ablation --cpu --rounds 8 --seconds 8 --warmup 2
+```
+
+It runs `default`, each configuration of `ablation.ts` (`default` with one
+option switched off through its documented value), `bare`, `plain`, and
+`default-aa`, a second `default`, every one in each round, in the rotated
+order of its mode. `default-aa` sits halfway round from `default`, as far as
+an ablated configuration on average, so the A/A band holds the drift within
+a round that the other pairs see. After the usual table it prints, per
+scenario and measure, what one server costs over another, paired round by
+round, so a load that moves between rounds moves both sides:
+
+- `default` over each ablated configuration: the cost of the option it
+  switches off;
+- `default` over `default-aa`: the A/A band. An option's cost is read when
+  its median lies outside the band and its interval does not contain 0;
+- `default` over `bare`: what the defaults cost together, but
+  `asyncContext` and `http2`, which `bare` keeps on. A total is read when
+  its interval does not contain 0;
+- `bare` over `plain`: the framework without its protections over plain Bun.
+
+Each line gives the median difference, its interval (the notch of the CPU
+mode) and quartiles, and the difference as a share of the second server.
+`--json` carries them as `ablation`. It reads no baseline and writes none:
+`--configs`, `--baseline`, `--write-baseline`, `--equal-cadence`, the budget
+flags, the regression limits and the method scenarios (`plain` has no answer
+of its own for them) are refused. An ablation run starts two servers for each
+of its 14 configurations in the full bench, and one for each, with
+`plain-aa`, in the CPU mode, each with its own connection pool: the bench's
+throwaway cluster accepts 500 connections.
+
+Bytes compare configurations of the framework at the default cadence: the
+live heaps of the ablated configurations differ from `default`'s by at most
+0.2 MiB, so they collect at one cadence. `bare` over `plain` in bytes is read
+at the default cadence too: at an equal cadence (below), the gap is smaller.
+The application package's HTTP server guide gives the table of a run.
 
 ## Equal cadence
 
