@@ -7,7 +7,9 @@ import {
   DEFAULT_LIFETIME_MIN_SECONDS,
   type DriverPoolOptions,
   leaseMember,
+  leaseMemberNow,
   memberLifetime,
+  memberSharerNow,
   SHARED_STALL_MS,
   UNKNOWN_SEARCH_PATH,
 } from '../src/postgres/driver-pool';
@@ -829,4 +831,73 @@ describe('driver pool — shared operations under load', () => {
       next?.release();
     },
   );
+});
+
+describe('driver pool — a member shared at once, with no lease object', () => {
+  /** A pool of `max` members whose clock the test sets, and its first member primed under `app`. */
+  async function primedPool(max: number, maxLifetime?: number) {
+    const state = { clock: 0, reads: 0 };
+    const { created, factory } = fakeMembers();
+    const pool = createDriverPool({ max, maxLifetime }, factory, () => {
+      state.reads++;
+      return state.clock;
+    });
+    const primed = await leaseMember(pool, 'app');
+    if (!primed) throw new Error('no lease');
+    primed.session.searchPath = 'app';
+    primed.release();
+    const sharer = memberSharerNow(pool);
+    if (!sharer) throw new Error('no sharer');
+    return { state, created, pool, sharer };
+  }
+
+  it('retires an idle member past its lifetime instead of sharing it', async () => {
+    const { state, created, sharer } = await primedPool(1, 60);
+    state.clock = 59_999;
+    const within = sharer.share('app');
+    expect(within).toBeDefined();
+    sharer.release(within as NonNullable<typeof within>);
+    expect(created).toHaveLength(1);
+
+    state.clock = 60_000;
+    // The member retires; the new one's path is unknown, so it would be leased alone: given back, nothing shared.
+    expect(sharer.share('app')).toBeUndefined();
+    expect(created[0]?.ended).toBe(true);
+    expect(created).toHaveLength(2);
+  });
+
+  it('reads the pool clock where a lease reads it, and lets no operation join a stalled member', async () => {
+    const { state, sharer } = await primedPool(1);
+    // Long after the member was made: sharing must begin its stall window now.
+    state.clock = 10 * SHARED_STALL_MS;
+    state.reads = 0;
+    const first = sharer.share('app');
+    // Sharing an idle member begins at one reading, for the lifetime and the stall guard.
+    expect(state.reads).toBe(1);
+    const joined = sharer.share('app');
+    expect(joined?.sql).toBe(first?.sql as SQL);
+
+    // No statement finished for the stall window: a new operation does not join.
+    state.clock = 11 * SHARED_STALL_MS;
+    expect(sharer.share('app')).toBeUndefined();
+    // A share given back while another runs is progress: joining is open again.
+    sharer.release(joined as NonNullable<typeof joined>);
+    const again = sharer.share('app');
+    expect(again?.sql).toBe(first?.sql as SQL);
+    sharer.release(again as NonNullable<typeof again>);
+    sharer.release(first as NonNullable<typeof first>);
+  });
+
+  it('gives a member back once, however many times one share is released', async () => {
+    const { sharer, pool } = await primedPool(1);
+    const shared = sharer.share('app');
+    sharer.release(shared as NonNullable<typeof shared>);
+    sharer.release(shared as NonNullable<typeof shared>);
+    // The one member goes to one operation alone; the next finds none.
+    const alone = leaseMemberNow(pool);
+    expect(alone).toBeDefined();
+    expect(leaseMemberNow(pool)).toBeUndefined();
+    expect(sharer.share('app')).toBeUndefined();
+    alone?.release();
+  });
 });

@@ -165,17 +165,32 @@ export class Logger {
 
   /** Log at `debug` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   debug(message?: unknown, ...params: unknown[]): void {
-    this.emit('debug', message, params);
+    // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
+    if (!this.skipLevelCheck && !shouldLog('debug')) {
+      countLogRecord('debug', false);
+      return;
+    }
+    this.#write('debug', message, params);
   }
 
   /** Log at `info` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   info(message?: unknown, ...params: unknown[]): void {
-    this.emit('info', message, params);
+    // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
+    if (!this.skipLevelCheck && !shouldLog('info')) {
+      countLogRecord('info', false);
+      return;
+    }
+    this.#write('info', message, params);
   }
 
   /** Log at `warn` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   warn(message?: unknown, ...params: unknown[]): void {
-    this.emit('warn', message, params);
+    // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
+    if (!this.skipLevelCheck && !shouldLog('warn')) {
+      countLogRecord('warn', false);
+      return;
+    }
+    this.#write('warn', message, params);
   }
 
   /** Log at `error` level. The message or an `Error` param is recorded with its cause chain; other params become structured data. */
@@ -198,12 +213,19 @@ export class Logger {
   }
 
   private emit(level: LogLevel, message: unknown, params: unknown[]): void {
-    const emitted = this.skipLevelCheck || shouldLog(level);
-    countLogRecord(level, emitted);
-    if (!emitted) {
+    if (!this.skipLevelCheck && !shouldLog(level)) {
+      countLogRecord(level, false);
       return;
     }
+    this.#write(level, message, params);
+  }
 
+  /**
+   * Counts a record the level lets through, and writes it to every sink. An
+   * ES private name: a subclass's own `write` does not replace it.
+   */
+  #write(level: LogLevel, message: unknown, params: unknown[]): void {
+    countLogRecord(level, true);
     const context = tryContext<Context>();
     const entry = buildEntry(level, message, params, context, this.loggerName);
     if (Object.keys(this.detachedContext).length > 0) {
