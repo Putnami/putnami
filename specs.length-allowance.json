@@ -9,15 +9,7 @@
     "cloud/extension/specs/cloud-evidence-upload.json": 1109,
     "cloud/runtime/go/specs/go-runtime-destination.json": 1540,
     "cloud/runtime/typescript/specs/typescript-runtime-destination.json": 1237,
-    "go/extension/specs/go-project-toolchain.json": 2555,
-    "go/framework/api/specs/api-contracts.json": 2351,
-    "go/framework/app/specs/application-lifecycle.json": 527,
-    "go/framework/client/specs/typed-service-clients.json": 2581,
-    "go/framework/events/specs/event-delivery.json": 579,
-    "go/framework/grpc/specs/grpc-services.json": 599,
-    "go/framework/http/specs/http-services.json": 1715,
-    "go/framework/telemetry/specs/service-telemetry.json": 1438,
-    "go/samples/service-to-service/specs/go-first-party-client-matrix.json": 611,
+    "go/extension/specs/go-project-toolchain.json": 744,
     "integrations/bazel/specs/delegated-stack.json": 655,
     "integrations/moon/specs/moon-adoption.json": 1213,
     "integrations/nx/specs/nx-adoption.json": 1709,
@@ -79,10 +71,6 @@
     "tooling/repository-checks/specs/release-rehearsal.json": 624,
     "tooling/scaffold/specs/project-scaffolding.json": 851,
     "tooling/sdd-extension/specs/specification-driven-development.json": 2458,
-    "typescript/extension/specs/typescript-project-toolchain.json": 3670,
-    "typescript/framework/application/specs/http-services.json": 573,
-    "typescript/framework/web/specs/web-application-delivery.json": 2400,
-    "typescript/framework/web/specs/web-localization.json": 1276,
-    "typescript/samples/10-service-to-service/specs/ts-first-party-client-matrix.json": 630
+    "typescript/extension/specs/typescript-project-toolchain.json": 883
   }
 }

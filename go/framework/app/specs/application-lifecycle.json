@@ -3,77 +3,49 @@
   "protocolVersion": 1,
   "feature": "go/application-lifecycle",
   "outcomes": [
-    "An application composes plugins, child modules, dependency providers, and module hooks under one lifecycle owner",
-    "Startup makes dependency and configuration failures visible before the application reports ready",
-    "Shutdown runs cleanup in dependency-safe reverse order and reports every cleanup failure",
-    "Describe mode can collect deterministic build metadata without starting runtime workloads",
-    "A declared Domain Access & Replication Contract is enforced by the code that implements it, so a projection cannot serve a copy older than the bound its manifest promises"
+    "An application composes plugins, modules and dependencies under one lifecycle owner.",
+    "Startup surfaces failures before ready, and shutdown cleans up in reverse order.",
+    "Describe mode collects build metadata without starting runtime workloads."
   ],
   "nonGoals": [
-    "Defining HTTP, gRPC, storage, database, or event transport behavior",
-    "Restarting failed plugins or supervising a crashed process",
-    "Promising strict compatibility between every pre-1.0 minor release",
-    "Moving the data a DARC contract governs: the consumer supplies bootstrap and updates over whichever carrier the contract declares, and darc governs only what happens to them",
-    "Reading cgroup v1 CPU limits"
+    "Restarting failed plugins or supervising a crashed process."
   ],
   "requirements": [
     {
       "id": "describe",
-      "text": [
-        "Describe mode validates and configures a lazy dependency container, runs only describers, writes only below its output directory, and never starts runtime plugins.",
-        "Build-triggered migration bundles use the authored project identity; programmatic describe calls retain the runtime application name."
-      ]
+      "text": "Describe mode runs only describers and never starts runtime plugins."
     },
     {
       "id": "phase-order",
-      "text": "The lifecycle runs module pre-configuration top-down, builds dependency injection, configures plugins, runs module post-configuration bottom-up, applies migrations, invokes functions, starts plugins, and then runs module start hooks top-down."
+      "text": "Lifecycle phases run in one fixed order."
     },
     {
       "id": "shutdown",
-      "text": "Shutdown runs module stop hooks bottom-up, stops plugins in reverse registration order, closes the dependency container, and aggregates cleanup errors."
+      "text": "Shutdown stops hooks and plugins in reverse order and aggregates cleanup errors."
     },
     {
       "id": "startup-failure",
-      "text": [
-        "Concurrent plugin start failures are aggregated before cleanup;",
-        "a start timeout cancels sibling startup, waits a bounded interval for starters to drain, and avoids racing cleanup with a cooperative starter."
-      ]
+      "text": "Plugin start failures and timeouts are aggregated before cleanup."
     },
     {
       "id": "completed-startup-readiness",
-      "text": [
-        "Start notifies every StartupObserver plugin, then writes its ready record: a runtime-protocol workload readiness claim under the reserved putnami.ready key, with the endpoints every EndpointReporter plugin bound.",
-        "Both happen only after every plugin Starter and every module OnStart hook returned without an error.",
-        "A starter or hook that is still running delays both, and a failed or timed-out start does neither."
-      ]
+      "text": "The ready record is written only after every starter and hook succeeded."
     },
     {
       "id": "darc-runtime-evidence",
-      "text": [
-        "A reference refuses a fact its import does not name, and a registered darc component contributes exactly one describe-owned capability row per import and mode, carrying the declared contract verbatim in deterministic bytes.",
-        "The row is evidence and never authority: emitting it cannot create a cross-domain permission."
-      ]
+      "text": "A darc component contributes capability evidence that grants no permission."
     },
     {
       "id": "no-source-claim",
-      "text": [
-        "A scheduler stamp whose capability packages all carry sourceBindingUnavailable with an empty sourceBinding and a sourceRoot makes no source claim: describe emits the capability manifest bytes it emits for a bound stamp, writes no feature evidence, and removes stale scratch evidence.",
-        "A marked package that carries a binding, a mix of marked and bound packages, an unmarked package without a valid binding, and a package without sourceRoot are refused."
-      ]
+      "text": "A stamp without a source binding makes no source claim."
     },
     {
       "id": "default-plugins",
-      "text": [
-        "A plugin factory registered with RegisterDefaultPlugin adds its plugin to every application New creates afterwards, before any plugin the workload adds, and runs once per application.",
-        "A factory that returns nil adds nothing, and a nil factory is ignored."
-      ]
+      "text": "Registered default plugins join every new application first."
     },
     {
       "id": "cpu-quota-parallelism",
-      "text": [
-        "When the smallest cgroup v2 cpu.max limit of the process's cgroup and its ancestors, rounded up, is below the runtime's GOMAXPROCS, Start lowers GOMAXPROCS to it once, before any plugin runs, and a limit changed later is not followed.",
-        "Without a cgroup v2 limit, with a valid GOMAXPROCS in the environment, or with GODEBUG=containermaxprocs=0, Start leaves GOMAXPROCS unchanged."
-      ]
+      "text": "Start lowers GOMAXPROCS to a smaller cgroup v2 CPU limit."
     }
   ]
 }

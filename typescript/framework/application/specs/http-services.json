@@ -3,88 +3,86 @@
   "protocolVersion": 1,
   "feature": "typescript/http-services",
   "outcomes": [
-    "Routes, middleware and static files register once and one router serves the most specific match",
-    "Responses carry hardened headers unless a route opts out, and no failure leaks a stack outside development",
-    "A spoofed forwarded address cannot widen a rate limit, and the server cuts off oversized or stalled requests",
-    "A build reports every route the server answers, so a deployment edge never guesses one"
+    "Routes, middleware and static files register once, and one router serves the most specific match.",
+    "Responses are hardened by default, and requests are bounded in size and time."
   ],
-  "nonGoals": ["Terminating TLS"],
+  "nonGoals": ["Terminating TLS."],
   "requirements": [
     {
       "id": "routing",
-      "text": "Static beats parameter beats wildcard routes, the rest stay for fallthrough, and middleware nests first-registered outermost."
+      "text": "The most specific route wins, and middleware nests in registration order."
     },
     {
       "id": "wildcard-accept",
-      "text": "A route accepting */* matches any Accept, after every other matching route."
+      "text": "A */* route matches any Accept, last."
     },
     {
       "id": "malformed-json-body",
-      "text": "An unparsable JSON body answers 400 when read, never 500."
+      "text": "An unparsable JSON body answers 400."
     },
     {
       "id": "method-fallbacks",
-      "text": "HEAD answers GET bodiless, OPTIONS 204 with Allow, unrouted methods 405, unknown paths 404, TRACE 404 unless enabled."
+      "text": "HEAD, OPTIONS, unrouted methods and unknown paths get standard answers."
     },
     {
       "id": "native-method-answers",
-      "text": "Bun's route table answers HEAD, OPTIONS and 405 as the pipeline does, when no middleware but security headers acts on them."
+      "text": "Bun's route table answers methods as the pipeline does."
     },
     {
       "id": "request-bounds",
-      "text": "A body past its limit answers 413, from Content-Length when known; a handler past requestTimeoutMs answers 408."
+      "text": "Oversized bodies answer 413 and slow handlers 408."
     },
     {
       "id": "request-timeout-cancels-work",
-      "text": "At the deadline the context signal aborts, stopping the request's queries, calls and render, logging no error."
+      "text": "A request deadline aborts the request's work."
     },
     {
       "id": "switched-off-feature-costs-nothing",
-      "text": "Switched off, protections run no form, deadlines queue nothing, async context enters none; an unfollowed request without deadline is never swept."
+      "text": "A switched-off protection costs nothing."
     },
     {
       "id": "deferred-work",
-      "text": "ctx.defer(fn) runs after the response, in the request's context, without changing the response; a graceful stop awaits it."
+      "text": "Deferred work runs after the response."
     },
     {
       "id": "error-answers",
-      "text": "An HttpException answers its status; production answers no stack, development an HTML page."
+      "text": "Errors answer their status without a stack in production."
     },
     {
       "id": "problem-details",
-      "text": "With problemDetails, errors answer RFC 9457 application/problem+json, and the contract declares exactly those responses."
+      "text": "Errors can answer as RFC 9457 problem details."
     },
     {
       "id": "secure-by-default",
-      "text": "Responses carry nosniff, HSTS over https and strict CSP and framing; handler headers win, secure false, minimal and native routes skip them."
+      "text": "Responses carry hardened headers unless a route opts out."
     },
     {
       "id": "endpoint-middleware",
-      "text": "An endpoint's .use() runs for its route only, after the application's, and may answer without calling the handler."
+      "text": "Endpoint middleware runs for its route only."
     },
     {
       "id": "stream-upgrade-admission",
-      "text": "A raw WebSocket upgrade runs .use(), .secure() and .rateLimit(), so a refusal answers its status before any socket opens."
+      "text": "A WebSocket upgrade runs .use(), .secure() and .rateLimit(), so a refusal answers before any socket opens."
     },
     {
       "id": "cross-origin",
-      "text": "CORS answers preflights with 204 and echoes only allowed origins with Vary: Origin; credentials with a wildcard fail at build."
+      "text": "CORS answers preflights and echoes only allowed origins."
     },
     {
       "id": "rate-limit",
-      "text": "Past max per window the limiter answers 429 with Retry-After, even concurrently; X-Forwarded-For counts only from a trusted proxy."
+      "text": "The rate limiter answers 429 and trusts forwarded addresses only from proxies."
     },
     {
       "id": "response-encoding",
-      "text": "Responses serialize as JSON by default or the format Accept asks; compression applies above its threshold, adding Vary."
+      "text": "Responses serialize to the accepted format and compress above a threshold."
     },
     {
       "id": "content-coding-negotiation",
-      "text": "Accept-Encoding follows RFC 9110: no header accepts no coding, q=0 refuses, highest quality wins."
+      "text": "Content coding follows RFC 9110."
     },
     {
       "id": "request-log-and-trace",
-      "text": "One record per request, ERROR for a 5xx, else DEBUG; the trace ID, read or new, returns in X-Correlation-ID."
+      "text": "Each request logs once and returns its trace ID."
     },
     {
       "id": "readiness-marker",
@@ -92,35 +90,35 @@
     },
     {
       "id": "static-assets",
-      "text": "Static files answer GET and HEAD under their prefix with their MIME type, Cache-Control and ETag; a matching If-None-Match answers 304."
+      "text": "Static files answer with type, caching and conditional headers."
     },
     {
       "id": "precompressed-files",
-      "text": "A precompressed file answers gzip only when accepted, each variant with its own ETag and Vary: Accept-Encoding."
+      "text": "Precompressed files are served only when accepted."
     },
     {
       "id": "static-scan-root",
-      "text": "Generate stages static folders only from public or package paths; another scan root fails, naming where to move it."
+      "text": "Static folders are staged only from allowed roots."
     },
     {
       "id": "route-fragments",
-      "text": "build() reports every pipeline, native and static route, static directories as bounded prefixes, never a root prefix."
+      "text": "The build reports every route the server answers."
     },
     {
       "id": "cleartext-http2",
-      "text": "The port also accepts cleartext HTTP/2, streaming request bodies."
+      "text": "The port also accepts cleartext HTTP/2."
     },
     {
       "id": "request-rewrite",
-      "text": "A rewrite runs before matching, the first served path winning; the handler sees the rewritten URL."
+      "text": "Rewrites run before matching."
     },
     {
       "id": "native-route-parity",
-      "text": "A request Bun's router matches answers as the JS router would: overlapping, wildcard and rewritten routes stay on Bun's table, and a request the routers could answer apart goes to the JS router, unless the endpoint's schema types the parameter they read apart as a Uuid, number or boolean, which answers 400."
+      "text": "Bun's router answers as the JS router would."
     },
     {
       "id": "request-scoped-providers-carry-per-request-data",
-      "text": "A 'scoped' provider is built once per request, only when its endpoint injects it, and read on ctx.deps."
+      "text": "A scoped provider is built once per request that injects it."
     }
   ]
 }

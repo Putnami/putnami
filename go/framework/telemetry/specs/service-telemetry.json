@@ -3,187 +3,122 @@
   "protocolVersion": 1,
   "feature": "go/service-telemetry",
   "outcomes": [
-    "A serverless or short-lived workload exports its telemetry by pushing it, without needing to be scraped",
-    "An unreachable or failing collector degrades observability and nothing else",
-    "A container that exits promptly still delivers its last batch of measurements",
-    "A request's span is attributed to the right service and joined to the caller's trace",
-    "Every instance of a scaled-out workload writes its own metric series, so the collector accepts what each instance pushes",
-    "An operator tightens or caps the traces and logs of every service from its OTLP endpoint, without a redeploy, and an overloaded endpoint slows its senders down"
+    "A workload pushes its telemetry over OTLP, and a failing collector degrades only observability.",
+    "Spans join the caller's trace, and operators tune sampling from the endpoint without a redeploy."
   ],
   "nonGoals": [
-    "Running a collector, or defining collector-side retention, sampling, or routing",
-    "Exporting via gRPC OTLP or via an OpenTelemetry exporter SDK; the wire is rendered directly as OTLP/JSON over HTTP",
-    "Sampling a child span by its own budget: a child follows its parent's decision",
-    "Promising strict compatibility between every pre-1.0 minor release",
-    "Naming the process in service.instance.id for a telemetry Plugin the application builds itself: only the providers FromEnvironment builds name it",
-    "Falling back to stdout or retrying a log batch the collector refused or never answered: the batch is dropped"
+    "Running a collector.",
+    "Retrying a log batch the collector refused.",
+    "Sampling a child span by its own budget."
   ],
   "requirements": [
     {
       "id": "push-transport",
-      "text": "Configuring an OTLP endpoint wires a periodic metric reader and a span exporter that POST OTLP/JSON to the collector's metrics and traces paths, and an explicitly supplied reader or exporter is never replaced by that auto-wiring."
+      "text": "An OTLP endpoint wires metric and span push without replacing explicit ones."
     },
     {
       "id": "endpoint-required",
-      "text": "An OTLP configuration with an empty endpoint fails at configure rather than starting a workload whose telemetry silently goes nowhere."
+      "text": "An empty OTLP endpoint fails at configure."
     },
     {
       "id": "never-fails-the-workload",
-      "text": "The log sink batches records onto a background flush, so collector latency never reaches the request path."
+      "text": "Collector latency never reaches the request path."
     },
     {
       "id": "bounded-shutdown",
-      "text": "Shutdown bounds the flush by the configured shutdown timeout and reports tracer and meter shutdown failures together rather than stopping at the first one."
+      "text": "Shutdown flushes within its timeout and reports every failure."
     },
     {
       "id": "service-identity",
-      "text": "A configured service name or version is merged onto the SDK's default resource so telemetry SDK attributes are preserved, and leaving both unset leaves the providers' own default resource untouched."
+      "text": "A configured service name or version merges onto the default resource."
     },
     {
       "id": "process-instance-identity",
-      "text": [
-        "The resource of the providers FromEnvironment builds carries a service.instance.id unique to the process, so two processes started from one environment push distinct series.",
-        "A service.instance.id that OTEL_RESOURCE_ATTRIBUTES sets is kept."
-      ]
+      "text": "Each process pushes under its own instance id."
     },
     {
       "id": "export-cadence",
-      "text": [
-        "The OTLP metric reader exports every 60 seconds, and the span batcher exports at most 30 seconds apart, earlier once 512 spans wait; shutdown flushes both.",
-        "OTLPConfig.MetricInterval and Config.SpanBatchDelay override those defaults, then OTEL_METRIC_EXPORT_INTERVAL and OTEL_BSP_SCHEDULE_DELAY in milliseconds; OTEL_BSP_MAX_EXPORT_BATCH_SIZE overrides the batch size; OTLPConfig.FlushInterval sets the log sink's cadence only.",
-        "An environment value that is not a positive integer of digits is ignored."
-      ]
+      "text": "Exports follow default cadences that configuration can override."
     },
     {
       "id": "trace-budget",
-      "text": [
-        "The tracer provider samples by the telemetry/otlp-push-contract rule, from the plugin's TraceSampling or the protocol defaults, and each telemetry.traces config key overrides its field.",
-        "A span with a parent follows the parent's sampled flag unless the parent policy decides for it.",
-        "Each root decision counts in trace.decisions on the plugin's meter provider.",
-        "A TraceSampling of zero budget, zero ratio and zero floor samples no root, so \"not configured\" and \"deliberately disabled\" stay distinguishable."
-      ]
+      "text": "Roots are sampled by the contract's budget rule and counted."
     },
     {
       "id": "parent-policy",
-      "text": [
-        "The parent policy is TraceSampling.Parent, overridden by the telemetry.traces.parent config key, then by an export directive while it holds; follow is the default.",
-        "Under decide, the server span of a request whose traceparent comes from outside, by the telemetry/otlp-push-contract rule, takes a root decision counted in trace.decisions and keeps the parent's trace and parent span IDs.",
-        "A parent a Putnami client sent is followed under either policy."
-      ]
+      "text": "A child follows its parent unless the parent policy decides."
     },
     {
       "id": "live-sampling-settings",
-      "text": [
-        "While it runs, the plugin reloads the config sources every 30 seconds and applies a changed telemetry.traces value to the next root decision, without a restart; a source that keeps its first load for the process, such as CONFIG_DATA or a Cloud remote source, shows no change.",
-        "A value out of range, or a section that fails to load, keeps the settings in force and warns.",
-        "Sampler.Update applies settings the same way at runtime, and they hold until the config section itself changes."
-      ]
+      "text": "Changed sampling settings apply without a restart."
     },
     {
       "id": "span-always-ends",
-      "text": "The HTTP middleware ends its span for every outcome: a nil response, a server-error response marked errored, and a downstream panic that is recorded on the span and then re-raised so an outer recovery middleware still behaves normally."
+      "text": "The HTTP middleware ends its span on every outcome."
     },
     {
       "id": "trace-propagation",
-      "text": "An inbound W3C traceparent header is extracted so the request's span continues the caller's trace instead of starting an unrelated one."
+      "text": "An inbound traceparent continues the caller's trace."
     },
     {
       "id": "outbound-http-spans",
-      "text": [
-        "Every request sent through Transport, or through an http.Client the framework builds (generated clients, storage, event transports, token introspection and metadata credential fetches), is a client span by the telemetry/otlp-push-contract outbound HTTP convention, its url.full without query string or credentials, its error.type a status from 400 or a transport failure, even while the body is read.",
-        "The request carries the span's context in traceparent and x-putnami-traceparent."
-      ]
+      "text": "Outbound HTTP requests are client spans that propagate context."
     },
     {
       "id": "outbound-span-scope",
-      "text": [
-        "An outbound HTTP, storage or publish span is recorded only inside a sampled span, by that span's tracer provider; outside one, none is.",
-        "A generated client's attempt span stands for the request it sends, and a transport wrapped twice records one span.",
-        "The OTLP exporters' own requests, and the credential fetches that authenticate them, are never traced."
-      ]
+      "text": "Outbound spans are recorded only inside a sampled span."
     },
     {
       "id": "storage-spans",
-      "text": [
-        "Every object operation of a go.putnami.dev/storage backend is a client span by the storage convention, with the backend's system, the bucket, the key when the convention records it, and the size a put sends or a get or stat reads.",
-        "A failure records error.type not_found, permission_denied, already_exists, canceled, timeout, connection or _OTHER."
-      ]
+      "text": "Storage operations are client spans."
     },
     {
       "id": "publish-spans",
-      "text": [
-        "Every publish of a go.putnami.dev/events Publisher is a producer span by the event publish convention, with the topic, the message ID and the transport's messaging system when known.",
-        "The traceparent the event carries names that span; a failure records error.type canceled, timeout, connection or _OTHER, never the transport's text."
-      ]
+      "text": "Event publishes are producer spans."
     },
     {
       "id": "duration-precision",
-      "text": "Request durations shorter than a millisecond are recorded with their real value rather than truncated to zero."
+      "text": "Sub-millisecond durations keep their real value."
     },
     {
       "id": "generated-client-telemetry",
-      "text": "The generated-client bridge counts every stored answer a generated client returns after its provider call failed as rpc.client.cache.stale_served, on the same rpc.system, rpc.service, rpc.method and network.protocol.name attributes as the call metrics, and never as an attribute carrying the answer's age."
+      "text": "Stale cached answers are counted on the call attributes."
     },
     {
       "id": "lifecycle-purity",
-      "text": "Reading the plugin's provider registrations has no side effect, configure installs the global providers exactly once per application lifetime, the plugin rebuilds cleanly after a stop, and the error-count bridge hook is removed on stop."
+      "text": "The plugin installs providers once and cleans up on stop."
     },
     {
       "id": "default-from-environment",
-      "text": [
-        "FromEnvironment returns no plugin unless OTEL_EXPORTER_OTLP_ENDPOINT is set and OTEL_SDK_DISABLED is not true.",
-        "With only that environment, the HTTP server counts, times and traces every request and pushes them to the collector with the identity from OTEL_RESOURCE_ATTRIBUTES and the credential the options name.",
-        "An explicit telemetry plugin owns the providers instead, and a request counts once even when the server also installs HTTPMiddleware."
-      ]
+      "text": "An OTLP endpoint in the environment enables default telemetry."
     },
     {
       "id": "logs-from-environment",
-      "text": [
-        "When the application the plugin FromEnvironment returns serves starts, the default logger, and every logger derived from it before or after, writes its records to an OTLP log sink that pushes them to <endpoint>/v1/logs, instead of writing them to stdout.",
-        "An explicit telemetry plugin does not stop it, and OTEL_SDK_DISABLED=true turns it off with the other signals."
-      ]
+      "text": "With environment telemetry, logs push to the OTLP endpoint."
     },
     {
       "id": "readiness-on-stdout",
-      "text": [
-        "While the default logger exports its records, a record that carries the putnami.ready readiness marker also reaches stdout, so a process that reads the workload's stdout still learns it is ready."
-      ]
+      "text": "The readiness record still reaches stdout."
     },
     {
       "id": "logs-flushed-on-stop",
-      "text": [
-        "Applications in one process share the log sink: the last to stop, even after a failed start, flushes and closes it, and the default logger writes to stdout again.",
-        "A record written before the exporter starts or after it stops, such as a final fatal error, reaches stdout."
-      ]
+      "text": "The last application to stop flushes the shared log sink."
     },
     {
       "id": "log-resource",
-      "text": [
-        "The resource of every logs request names the service as the providers FromEnvironment build theirs: service.name and the other pairs from OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES, the configured service name or version, and the service.instance.id of the process, unless OTEL_RESOURCE_ATTRIBUTES sets one."
-      ]
+      "text": "Log requests carry the same resource as the other signals."
     },
     {
       "id": "exporter-diagnostics",
-      "text": [
-        "Every OTLP exporter, the log sink included, writes its own diagnostics, such as a dropped batch, as JSON lines to stderr, never through a logger that an OTLP sink exports, so a failing export cannot feed itself.",
-        "A batch the collector refuses or never answers is dropped: it is not written to stdout and not retried."
-      ]
+      "text": "Exporter diagnostics go to stderr and never feed an export."
     },
     {
       "id": "export-directives",
-      "text": [
-        "Every OTLP exporter, the log sink included, reads the Putnami-Export-Directive header of each collector response and applies it by the telemetry/otlp-push-contract rule until its ttl ends: its trace settings replace those of the sampler of each running plugin, higher or lower, and its log level tightens the level of every logger.",
-        "trace.decisions and log.records keep counting the roots and records a directive drops.",
-        "A 429 response with a Retry-After delays the next export of its own signal only."
-      ]
+      "text": "Exporters apply the collector's export directives."
     },
     {
       "id": "per-push-headers",
-      "text": [
-        "OTLPConfig.HeaderSource, when set, is asked before each push of logs, metrics and traces for headers to add to that push; a header it answers never replaces Content-Type or Authorization, and an empty answer adds nothing.",
-        "EnvironmentOptions.HeaderSource builds that source for the collector endpoint FromEnvironment reads.",
-        "A push that carries a header from the source follows no redirect."
-      ]
+      "text": "A header source can add headers to each push."
     }
   ]
 }

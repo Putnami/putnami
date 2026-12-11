@@ -3,313 +3,310 @@
   "protocolVersion": 1,
   "feature": "go/go-project-toolchain",
   "outcomes": [
-    "A directory with a go.mod builds, tests and lints as a Putnami project without the orchestrator knowing Go",
-    "Interdependent Go modules of one workspace resolve offline",
-    "One command gives the same binaries, generated contracts and test verdict on a laptop, on CI and from a cache hit",
-    "A project's OpenAPI, proto, config and infrastructure contracts are generated from its own code"
+    "A directory with a go.mod builds, tests and lints as a Putnami project.",
+    "Workspace Go modules resolve offline, and one command gives the same outputs locally, on CI and from cache.",
+    "A project's contracts are generated from its own code."
   ],
   "nonGoals": [
-    "Choosing a project's architecture, module layout or framework packages",
-    "Uploading to a registry at package time",
-    "Type-checking or generating for languages other than Go",
-    "Compatibility across every pre-1.0 minor release"
+    "Choosing a project's architecture or framework packages.",
+    "Generating for languages other than Go."
   ],
   "requirements": [
     {
       "id": "managed-toolchain",
-      "text": "The Go release comes from go.work before the project's go.mod. A child go runs on the managed toolchain and caches, keeps the caller's credential and proxy settings, and its proxy chain never leads with the module origin, an inherited one being repaired."
+      "text": "A child go runs on the managed toolchain, keeping the caller's credentials, with a proxy chain that never leads with the origin."
     },
     {
       "id": "shared-build-cache",
-      "text": "With a provider-backed run, Go's build cache asks the provider on a local miss and keeps what it receives. Bytes that do not match their output id are a miss, the trust policy filters channels, an unreachable or stalled provider falls back to the local cache, and the option keys no task."
+      "text": "A provider-backed run shares Go's build cache; mismatched bytes are a miss, and failures fall back locally."
     },
     {
       "id": "embedded-source-cache-inputs",
-      "text": "Build tasks key on go-embed:build and test tasks on go-embed:test; a file only a test embeds is a test input alone. The module packager resolves embeds exactly as the task inputs do."
+      "text": "Embedded files key the build or test task that embeds them."
     },
     {
       "id": "go-generated-tree-sources",
-      "text": "Go source inputs exclude the .go files under .gen, but a .gen file a //go:embed names is an input."
+      "text": "Go files under .gen are not source inputs unless a //go:embed names them."
     },
     {
       "id": "pinned-lint-tools",
-      "text": "Lint tools resolve to the versions tools/versions.json pins: a stale PATH binary is replaced by the pinned one, and the resolver reports the version it resolved."
+      "text": "Lint tools run at their pinned versions."
     },
     {
       "id": "probe-purity",
-      "text": "The workspace probe's answer depends on the tree alone: the same across runs, request orders, reasons and probing hosts, with duplicate module paths resolved deterministically."
+      "text": "The workspace probe's answer depends on the tree alone."
     },
     {
       "id": "probe-graph-fidelity",
-      "text": "A project is a directory with a go.mod naming a module; a module-less go.mod warns and is skipped. Edges are repo-relative paths from require and replace, plus an import of a workspace module go.mod does not require, which also warns; an import in a directory go.mod ignores is no edge. An indirect or replace-only edge is attributed to the module graph. A project is classified by a main package the build links."
+      "text": "The probe finds Go projects and their workspace edges from go.mod and imports."
     },
     {
       "id": "generated-client-runtime-edges",
-      "text": "A generated Go client module credits each require of a runtime module the generator imports as an import, generated yet or not; its other requires follow its imports."
+      "text": "A generated client module depends on the runtime modules it imports."
     },
     {
       "id": "replace-closure",
-      "text": "Workspace sync adds only the missing transitive workspace replaces, after the existing ones, keeping every other byte and existing replace; a block replace satisfies it. A second run changes nothing, a dry run writes nothing, a run without a project selection fails, and the repository's closure is complete."
+      "text": "Workspace sync completes the transitive replace closure idempotently."
     },
     {
       "id": "prepare-completes-the-replace-closure",
-      "text": "Prepare builds from a copy of go.mod that adds a replace for each module the replace closure provides and go.mod does not replace; it never writes go.mod or go.sum, keeps the module's own replace, adds no requirement, and builds the same bytes twice. Two providers of one module stop the build."
+      "text": "Prepare builds with the full replace closure without writing go.mod."
     },
     {
       "id": "repository-reads-are-declared-inputs",
-      "text": "Every repository file the Go extension's tests read outside the project, every go.mod and first-party manifest and content source among them, is a declared test input, so editing one re-runs the suite."
+      "text": "Every repository file the extension's tests read is a test input."
     },
     {
       "id": "testdata-is-a-test-input",
-      "text": "Every file under a testdata directory, at any depth, keys test execution; a file outside any testdata directory does not."
+      "text": "Files under testdata key test execution."
     },
     {
       "id": "race-on-touched-packages",
-      "text": "When a run has a diff, go test -race runs after test on the packages whose Go or testdata files changed outside .gen, measuring no coverage; a run with no touched package skips it. The changed files key it, --race replaces it and --no-race-changed turns it off. A host that cannot run the detector, or a run where no test ran, fails naming the opt-out, and that failure is never replayed; a hung test is a timeout, and a Darwin host keeps its cgo setting."
+      "text": "The race detector runs on packages the diff touched."
     },
     {
       "id": "modfile-restoration",
-      "text": "A build that changes go.mod or go.sum restores what it found: changed content back, a file it created deleted, a file it removed recreated, an empty file kept apart from an absent one, an untouched tree left alone."
+      "text": "A build restores the go.mod and go.sum it found."
     },
     {
       "id": "tidy-drift-visibility",
-      "text": "A tidy that adds a workspace module to go.mod, even one only tests import, reports it with the commit-and-sync remedy; an external requirement or an unchanged go.mod is silent. A test-only workspace require is a release-set dependency."
+      "text": "A tidy that adds a workspace module reports it."
     },
     {
       "id": "offline-tidy-is-a-cacheable-no-op",
-      "text": "When GOPROXY starts with off, inherited or set, build runs no tidy and reports a cacheable no-op. GOPROXY keys the task, and a tidy that ran and failed stays an uncached skip."
+      "text": "An offline build skips tidy as a cacheable no-op."
     },
     {
       "id": "proxy-dependent-tidy-is-reported-and-uncached",
-      "text": "A tidy that looks a package up on the proxy or raises a requirement warns, naming the modules and versions, says to commit go.mod, and stays an uncached skip. A package a replace resolves is no lookup, and a go.mod that provides every package tidies without one."
+      "text": "A tidy that needs the proxy warns and stays uncached."
     },
     {
       "id": "a-check-run-writes-no-source",
-      "text": "With CI set, lint and build schedule no step that writes sources, and --fix=false builds without writing go.mod even with --tidy; without CI both commands fix by default. An untidy module fails naming the command that tidies it and a tidy one passes; a read-only lint failure names the command that applies the fixes."
+      "text": "A CI check run writes no source and names the fixing command."
     },
     {
       "id": "declared-compile-matrix",
-      "text": "An ordinary build compiles for the host only and schedules no cross-compile. A declared platform matrix opts in and never widens, a requested target keeps its own output tree, and the package channel scopes the targets. A malformed or undecodable platform request is an error."
+      "text": "A build compiles for the host unless a platform matrix is declared."
     },
     {
       "id": "explicit-entrypoint",
-      "text": "Serve, run and describe use a root main package or a single cmd/<name>; a configured entrypoint overrides it, an ambiguous cmd layout is an error, and an absent or unreadable configuration falls back to the default. Describe uses its own option, then the build entrypoint."
+      "text": "Serve, run and describe find the main package or a configured entrypoint."
     },
     {
       "id": "single-schema-committer",
-      "text": "Each committed contract has one committer per run: generate defers to describe, which a late generate cannot clobber, and an unknown producer overwriting it is an error. Only changed files are committed, an unmerged provider OpenAPI keeps its bytes and hash, and committed feature evidence and gRPC inventory hold only what a successful run wrote."
+      "text": "Each committed contract has one committer per run."
     },
     {
       "id": "committed-route-inventory-drift",
-      "text": "Describe commits an app's route inventory without its digest, fails a build on drift, and removes an inventory it no longer commits."
+      "text": "A build fails when the committed route inventory drifts."
     },
     {
       "id": "grpc-inventory-checked-before-promotion",
-      "text": "Before describe promotes any schema, even without committed schemas, the current gRPC inventory must parse, validate, match its digest and be canonical. An invalid, non-canonical or unreadable one fails the run, unrewritten."
+      "text": "An invalid gRPC inventory fails describe before any schema is promoted."
     },
     {
       "id": "generation-opt-out",
-      "text": "A project that opts out of committed schemas gets no committed copy but keeps the build-only .gen copy its export points at; the opt-out is refused without a describe phase."
+      "text": "A project can opt out of committed schemas and keep build-only copies."
     },
     {
       "id": "relocatable-generation-manifest",
-      "text": "Every generation-manifest path is project-relative, legacy absolute paths included, so a cache entry restores into any checkout."
+      "text": "Generation manifests hold project-relative paths."
     },
     {
       "id": "generation-path-safety",
-      "text": "A generator that writes outside the project root is rejected."
+      "text": "A generator that writes outside the project is rejected."
     },
     {
       "id": "merged-config-survives-a-cache-hit",
-      "text": "The merged config under .gen/conf is a declared output of both config-merge tasks, ceded by build-generate. A dependency's config change keys config-merge, which reports the file project-relative on success and not on a skip."
+      "text": "The merged config is restored on a cache hit."
     },
     {
       "id": "test-host-identity-scrub",
-      "text": "A test process gets neither the launching machine's platform identity nor the job variables; every other variable is kept, downloads stay off on a hosted run, and without an identity nothing changes."
+      "text": "A test process does not see the host's platform identity."
     },
     {
       "id": "test-failure-attribution",
-      "text": "A batched test run charges each failure and coverage verdict to its own project. A failure it cannot attribute is reported once for every member, even in a one-project batch, and a package-level failure or one without parseable output is still a failure."
+      "text": "A batched test run charges each failure to its own project."
     },
     {
       "id": "test-batch-size",
-      "text": "The batch-max-projects option caps how many projects share one go test; unset leaves batches unbounded, and the option keys no task."
+      "text": "An option caps how many projects share one go test."
     },
     {
       "id": "project-scoped-coverage",
-      "text": "Under coverage-scope project, each batch member's arguments and profile are the same alone or batched; the default keeps one union invocation split per project. The scope keys the test task, and an unknown scope fails."
+      "text": "Project-scoped coverage is the same alone or batched."
     },
     {
       "id": "module-bounded-coverage",
-      "text": "A module nested under a project stays out of the project's profile, solo and in any batch or scope, and keeps its own measurement."
+      "text": "A nested module stays out of its parent's coverage."
     },
     {
       "id": "coverage-profile-lists-each-block-once",
-      "text": "A coverage profile, solo or batched, lists each block once, repeats merged as go tool cover merges them."
+      "text": "A coverage profile lists each block once."
     },
     {
       "id": "bounded-test-output",
-      "text": "A test run emits a deterministic summary, keeps the full transcript as session detail, bounds failure diagnostics with explicit omission counts while keeping the selected early failure, and test-verbose changes visibility, not results."
+      "text": "Test output is a deterministic, bounded summary."
     },
     {
       "id": "lint-batch-equivalence",
-      "text": "Batched linting gives the findings a solo run gives, charges each to the longest matching project root, groups no projects of distinct go.work roots, and fails when it cannot attribute a failure."
+      "text": "Batched linting reports what solo linting reports."
     },
     {
       "id": "api-compatibility-marker",
-      "text": "For a project the support catalog selects for a stable-only consumer, validate fails an incompatible exported-API change since the line's last tag, naming package and symbol, unless a commit since then marks it breaking. Additions, renamed parameters and renamed imports pass, and a line without a tag passes."
+      "text": "Validate fails an unmarked breaking API change of a stable project."
     },
     {
       "id": "api-verdict-names-no-commit",
-      "text": "A branch and its squash merge give the same API check output, naming no commit, so one cache entry serves both."
+      "text": "The API check output names no commit."
     },
     {
       "id": "cli-compatibility-marker",
-      "text": "For a project the support catalog selects for a stable-only consumer, validate fails a removed flag, or a flag that starts taking a value, since the line's last tag, naming command and flag, unless a commit since then marks it breaking. An added flag passes, and a tag without the command-surface document gives a note while the API is still compared."
+      "text": "Validate fails an unmarked breaking CLI flag change of a stable project."
     },
     {
       "id": "go-jobs-read-the-tree-from-their-context",
-      "text": "The skip guard reads only what the lint key holds and starts no Git, solo or batched. The API check reads its release baseline from the job context, giving the report Git gives and needing no repository without a tag. The package task reads its version from the context."
+      "text": "Go jobs read the tree from their job context, not Git."
     },
     {
       "id": "image-input-producers",
-      "text": "Image packaging runs the project's build producers and no Go compile step."
+      "text": "Image packaging runs the build producers without compiling."
     },
     {
       "id": "image-tag-and-port",
-      "text": "A --docker-tag with ':' or '/' is the whole reference. The image sets and exposes PORT from --port or the package option, else the serve port, else 8080; an invalid port is skipped with a warning."
+      "text": "The image takes its tag and exposed port from the options."
     },
     {
       "id": "image-packager-route",
-      "text": "When the publish route names another extension as the image producer, the plan has no Go image step; without a route, or with one naming this extension, it does not change. Only archives and docker consume cross-compile, and no other package step reads the route."
+      "text": "A publish route naming another image producer removes the Go image step."
     },
     {
       "id": "package-channel-index",
-      "text": "Packaging records each channel inside the output that produced it, writes nothing outside declared outputs, and falls back to the declared publish channels."
+      "text": "Packaging records each channel within its declared outputs."
     },
     {
       "id": "archive-matrix-honesty",
-      "text": "An extension archive stages exactly the declared platform matrix, each platform with its runtime and every declared executable, and refuses a missing runtime or executable. Release targets default to that matrix."
+      "text": "An extension archive stages exactly its declared platforms."
     },
     {
       "id": "archive-agent-content",
-      "text": "Every platform archive carries the same agent content bound to the manifest and published under its name; only a manifest with content takes the additive contract. Forbidden, misnamed or unverifiable content fails packaging."
+      "text": "Every platform archive carries the same validated agent content."
     },
     {
       "id": "archive-guidance-is-self-contained",
-      "text": "An extension archive ships its doc and specs trees, and packaging warns on a root README.md or AI.md link that leaves the archive. Only the Go archive bundles the Go framework guidance."
+      "text": "An extension archive ships its docs and specs."
     },
     {
       "id": "go-ecosystem-profile",
-      "text": "The probe declares go and oci members, with package and publish steps for declared publication. An opted-in image project needs no go.mod: its OCI coordinate uses the project name and registry namespace, through package/image then publish/docker."
+      "text": "The probe declares Go and OCI members with their publication steps."
     },
     {
       "id": "registries-drive-go-origin",
-      "text": "The Go origin and proxy list come from the registries entry, and GOPROXY never leads with the origin."
+      "text": "The Go origin and proxy list come from the registries."
     },
     {
       "id": "per-module-channel-resolution",
-      "text": "upgrade --channel resolves and pins each module independently."
+      "text": "Channel upgrades pin each module independently."
     },
     {
       "id": "channel-query-credentials",
-      "text": "A channel query sends the netrc credential go would send, and an anonymous refusal names the missing credential."
+      "text": "A channel query sends the credential go would send."
     },
     {
       "id": "member-event-per-publication",
-      "text": "Every Go module publication, new or reused, reports one published member with the digest the registry served back and writes no dist tag; republishing equal bytes is a reuse, and a private broker carries every registry call."
+      "text": "Each Go publication reports one member with the served digest."
     },
     {
       "id": "managed-publication-packs-only",
-      "text": "Given a publication outbox, a managed Go module or image publication packs into it, uploads nothing and writes nothing outside it; an explicit token ignores the outbox, and without one publication is unchanged."
+      "text": "A managed publication packs into its outbox and uploads nothing."
     },
     {
       "id": "dry-run-registry-probe",
-      "text": "A dry-run Go publication probes the registry read-only, with or without a staged module; without a plan a served version is a conflict. It names the staged zip when the served one is identical and is a conflict when they differ, and an unreadable staged zip is unverified."
+      "text": "A dry-run publication probes the registry read-only for conflicts."
     },
     {
       "id": "reproducible-archives",
-      "text": "Archives staged independently from the same inputs have identical bytes."
+      "text": "Archives from the same inputs are byte-identical."
     },
     {
       "id": "contract-canonicalization-preserves-declared-order",
-      "text": "Canonicalizing or merging an OpenAPI document keeps provider values, putnami extension payloads and server order, takes a described value whole, drops routes the first-party provider removed, and is idempotent."
+      "text": "OpenAPI canonicalization keeps declared order and is idempotent."
     },
     {
       "id": "locked-go-is-exact",
-      "text": "With a lock pin, only that Go release runs; a go on PATH that is another release is passed over for a qualifying one later on PATH."
+      "text": "A locked Go pin runs exactly that release."
     },
     {
       "id": "install-without-go",
-      "text": "workspace-install skips Go when nothing declares it and no go runs. A workspace that declares Go with no qualifying go fails, naming putnami install when Go is pinned, else a go.work declaration."
+      "text": "Install skips Go when nothing declares it."
     },
     {
       "id": "included-members-join-go-work",
-      "text": "workspace-install adds included Go members to an existing go.work and creates none."
+      "text": "Install adds included Go members to an existing go.work."
     },
     {
       "id": "included-members-are-go-projects",
-      "text": "workspace-install and deps-upgrade act on the legacy projects member when it names one, else on the Go members of the membership, includes among them. A standalone member declared through includes is warmed and upgraded."
+      "text": "Install and upgrade act on included Go members."
     },
     {
       "id": "hosted-run-dependencies",
-      "text": "Only workspace-fetch reads the registry credential, failing closed on an unreadable one; it runs no workspace program and hands the credential only to downloads, as a per-host netrc removed after each, on failure or signal. Offline, go downloads nothing, keeps an explicit -mod, runs no tidy, keys build tidy, refreshes no credential and keeps go.work; deps-upgrade refuses. Without the signal nothing changes."
+      "text": "Only workspace-fetch reads the registry credential, and offline runs download nothing."
     },
     {
       "id": "managed-go-is-shared",
-      "text": "A job runs the pinned Go provisioned under the Putnami home, shared by every workspace, downloading and writing nothing. A Go inside the workspace runs without a download, but not for workspace-fetch, and the provisioned Go is a compiler candidate."
+      "text": "Jobs share the pinned Go provisioned under the Putnami home."
     },
     {
       "id": "go-answers-its-toolchain-pin",
-      "text": "The extension answers toolchain-resolve before dispatch: the higher go.work directive with go.dev archives and digests, a committed version 5 pin kept, else the release of GOROOT go then PATH go. Offline without a record, without a go.mod, or with nothing to read, it pins no Go."
+      "text": "The extension answers the Go toolchain pin."
     },
     {
       "id": "go-pin-reuses-the-machine-record",
-      "text": "A release resolved from go.dev is recorded under the Putnami home and later answered without a request; an invalid record is replaced, an unwritable home still pins, and a failed lookup writes nothing."
+      "text": "A resolved Go release is recorded and reused."
     },
     {
       "id": "the-packager-stamps-a-dependent",
-      "text": "A Go archive of a hook-only extension with a registry dependency takes the dependency stamp."
+      "text": "A hook-only extension archive with a registry dependency is stamped."
     },
     {
       "id": "publish-tasks-declare-their-channels",
-      "text": "publish-docker declares the docker channel, publish-go the go channel, and no other task one."
+      "text": "Each publish task declares its own channel."
     },
     {
       "id": "vocabulary-default-traits",
-      "text": "The Go packager fully validates a verb vocabulary next to a registry dependency."
+      "text": "The packager validates a verb vocabulary."
     },
     {
       "id": "the-packager-refuses-a-nameless-manifest",
-      "text": "The Go archive packager refuses a nameless manifest, a hook-only one included, and leaves it as staged."
+      "text": "The packager refuses a nameless manifest."
     },
     {
       "id": "go-answers-its-input-selectors",
-      "text": "The extension answers input-resolve before dispatch for both selectors the manifest lists, with the core's embed selection and its basis; an unchanged basis keeps the answer exact. An invisible read or invalid selection is an error."
+      "text": "The extension answers its embed input selectors exactly."
     },
     {
       "id": "test-database-binding",
-      "text": "A test gets its configuration's binding with the resolved mode; --require-test-db without a binding hands an empty require binding. Suites skipped without a test database are summarized."
+      "text": "A test gets its configured database binding."
     },
     {
       "id": "worktree-vcs-stamp",
-      "text": "In a git worktree, go builds get -buildvcs=false, below a stray .git too, keeping Go env file flags; an explicit -buildvcs wins, a clone keeps Go's stamping, and test processes keep their flags."
+      "text": "Builds in a git worktree disable VCS stamping."
     },
     {
       "id": "test-infra-flags",
-      "text": "putnami test declares --infra-down, a boolean false everywhere, and --infra, one of auto, require or skip with no default. test-env-up reads both from the params, and the test environment's teardown is pruned only while --infra-down is off."
+      "text": "Test declares the infrastructure flags its environment reads."
     },
     {
       "id": "a-test-run-keys-on-the-identity-of-its-test-binaries",
-      "text": "A test run keys on what its test binaries compile to, under the run's compile flags, and on its producers' artifacts, not their keys. A broken closure leaves the identity unresolved."
+      "text": "A test run keys on what its test binaries compile to."
     },
     {
       "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
-      "text": "Under the CLI watch loop, a serve hands restarts to the loop once the server is ready, so an edit starts no second server; a server that announces no readiness still restarts."
+      "text": "Under the watch loop, serve starts no second server."
     },
     {
       "id": "the-go-environment-keys-every-task",
-      "text": "The toolchain declares the Go environment, and a task keys on the GOFLAGS go uses, from the environment or Go's env file: a change rebuilds, none restores."
+      "text": "The Go environment keys every task."
     }
   ],
   "decisions": [

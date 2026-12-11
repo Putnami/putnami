@@ -3,202 +3,114 @@
   "protocolVersion": 1,
   "feature": "go/http-services",
   "outcomes": [
-    "A service registers routes and middleware once and serves them through a single trie router",
-    "Every request runs inside its own dependency scope whose transactional work is reconciled with the response the client actually receives",
-    "A long-lived connection, a stalled reader, and a shutdown are each bounded by a timeout the framework owns",
-    "A supervising tool learns the address the server actually bound from the record the server already logs",
-    "A health plugin added to an application answers on the application's server without a second wiring step",
-    "A proxy that pools connections to the server closes an idle connection before the server does"
+    "A service registers routes and middleware once and serves them through one router.",
+    "Each request runs in its own dependency scope, reconciled with the response the client receives.",
+    "Connections, stalled readers and shutdown are bounded by framework-owned timeouts."
   ],
   "nonGoals": [
-    "Terminating TLS: the server listens in cleartext and expects a TLS-terminating proxy in front of it",
-    "Deciding authorization policy, which belongs to the security package and the route boundary",
-    "Publishing API contracts, which belongs to the api, openapi, and proto packages",
-    "Promising strict compatibility between every pre-1.0 minor release"
+    "Terminating TLS.",
+    "Deciding authorization policy."
   ],
   "requirements": [
     {
       "id": "streamed-responses",
-      "text": [
-        "Stream transfers one reader to the response writer without buffering or JSON conversion, preserving the supplied media type.",
-        "The writer closes closable sources on completion, write failure, or request cancellation.",
-        "BodyBytes refuses a streamed response without reading it and compression leaves it untouched.",
-        "Request transactions still finalize before headers, while scoped resources stay open through the body copy."
-      ]
+      "text": "A streamed response copies its reader unbuffered and closes it."
     },
     {
       "id": "routing",
-      "text": "A single-segment parameter captures exactly one segment and never matches a slash, a catch-all parameter captures one or more joined segments and may sit before a literal suffix, and registering the same method and pattern twice is a registration-time failure rather than a silent override. A handler reads a captured parameter by name, and every captured parameter in the order the pattern names them."
+      "text": "Route parameters capture segments, and duplicate routes fail at registration."
     },
     {
       "id": "method-fallbacks",
-      "text": [
-        "A HEAD request falls back to the GET handler, and a HEAD request answers the status and headers of the response its handler returns with no body: the server writes none of that body, reads no streamed body, and logs no failed write for it.",
-        "An OPTIONS request to a known path with no OPTIONS route is answered through the composed middleware chain so a configured CORS middleware sees the preflight."
-      ]
+      "text": "HEAD falls back to GET without a body, and OPTIONS reaches middleware."
     },
     {
       "id": "middleware-order",
-      "text": [
-        "Server middleware wraps every registered route in registration order, is composed once before the first request, and a middleware that does not call next short-circuits the chain.",
-        "A middleware added with UseOutermost runs before every middleware added earlier, so it sees the requests an inner middleware refuses."
-      ]
+      "text": "Middleware wraps routes in registration order."
     },
     {
       "id": "request-scope",
-      "text": "Each request gets its own dependency scope: a success or client-error response commits its unit of work, a server-error response, a canceled request, or a panic rolls it back, and a commit that fails replaces the success response with a sanitized 500. A rollback that fails on a request its caller canceled is logged below error, since the cancellation may already have closed its connections; any other finalize failure is logged as an error."
+      "text": "A request's unit of work commits on a success or client error and rolls back on a server error, cancellation or panic."
     },
     {
       "id": "graceful-shutdown",
-      "text": [
-        "Stop drains in-flight requests under the configured shutdown timeout;",
-        "an unset timeout resolves to the documented ten-second default rather than an already-expired deadline, and a negative value defers to the caller's context."
-      ]
+      "text": "Stop drains in-flight requests under the shutdown timeout, ten seconds by default."
     },
     {
       "id": "bounded-streams",
-      "text": "A hijacked WebSocket connection is dropped after its idle timeout and unblocks on context cancellation, and each server-sent-event write is bounded by its own write deadline so a client that stops reading cannot pin a goroutine."
+      "text": "WebSocket and SSE connections are bounded by idle and write deadlines."
     },
     {
       "id": "readiness-marker",
-      "text": [
-        "The listening log record carries the canonical server readiness marker with the port the listener actually bound, its message names that port, and the server reports that endpoint to the application from Start until Stop, so the application's ready record carries it too.",
-        "A listener that is not addressable writes no marker and reports no endpoint rather than announcing an address nobody can reach."
-      ]
+      "text": "The listening record carries the readiness marker with the bound port."
     },
     {
       "id": "websocket-framing",
-      "text": [
-        "A negotiated WebSocket connection reassembles continuation frames under the framework body bound, answers a ping, reports a peer close with its code, and refuses the framing RFC 6455 forbids with the close code that names the violation: reserved bits and opcodes, an unmasked client frame, a fragmented or oversized control frame, an orphan continuation, and invalid UTF-8 text.",
-        "A route echoes only a subprotocol the client offered and refuses an upgrade whose vocabulary it cannot speak."
-      ]
+      "text": "WebSocket connections follow RFC 6455 framing and close on violations."
     },
     {
       "id": "upgrade-admitted-wires",
-      "text": [
-        "A stream route may admit on the upgrade.",
-        "Its security and validation chain runs on the upgrade request and refuses with an HTTP response before any socket exists.",
-        "The route speaks exactly its declared subprotocol, or none: another offer, or no offer when one is declared, is refused with 400, and every admitted socket reaches the wire's own driver, never the raw stream or SSE.",
-        "A binary message is written under the same bound as text."
-      ]
+      "text": "A stream route can admit or refuse on the upgrade request."
     },
     {
       "id": "health-mounting",
-      "text": [
-        "A health plugin added to an application registers GET /_/health on the application's single server when the application configures, in any plugin order, and registers it once however often the application configures.",
-        "The route answers 503 until the application starts.",
-        "An application that holds no server, or several, fails configure with an error that names RegisterOn.",
-        "A plugin the caller mounted, through RegisterOn or by taking its handler, registers nothing more."
-      ]
+      "text": "A health plugin registers its route on the application's server once."
     },
     {
       "id": "idle-connections",
-      "text": [
-        "An idle keep-alive connection, HTTP/1.1 or HTTP/2 including h2c, stays open for the server's IdleTimeout and never for its ReadTimeout.",
-        "An unset IdleTimeout resolves to 620 seconds, above the 600-second idle timeout that Google Cloud application load balancers hold on their backend connections, so a proxy in front of the server closes an idle connection first.",
-        "An explicit IdleTimeout still closes an idle connection when it expires."
-      ]
+      "text": "An unset idle timeout is 620 seconds, above the 600-second load-balancer idle timeout."
     },
     {
       "id": "caller-withdrawal",
-      "text": [
-        "Each request context ends with context.DeadlineExceeded at nine tenths of the write timeout: a stalled handler answers 5xx at ERROR, and a success returned after the deadline rolled its work back answers 500.",
-        "A handler that answers its canceled context answers 499 with the code canceled, logged at DEBUG with the outcome canceled.",
-        "WebSocket upgrades, Server-Sent Events, and gRPC or Connect streams run without the deadline."
-      ]
+      "text": "A request's context ends at nine tenths of the write timeout, except long-lived streams, and a handler that answers its canceled context answers 499."
     },
     {
       "id": "stalled-request-body",
-      "text": [
-        "A body not received by the request deadline answers 408, code timeout, over HTTP/1.1 and HTTP/2, scoped or not, and logs 408.",
-        "A body read waiting at the deadline ends there, or at an earlier ReadTimeout; one started after it ends halfway to the write timeout, a later one at ReadTimeout.",
-        "A handler stalled on its own work reads a body sent in time and answers 5xx; an oversized body answers 413; a written answer stands."
-      ]
+      "text": "A request body not received in time answers 408."
     },
     {
       "id": "bound-opt-outs",
-      "text": [
-        "ReadTimeout, WriteTimeout and MaxBodySize stay on by default: zero resolves each to its documented default, and a negative value turns it off.",
-        "A negative WriteTimeout also removes the request deadline, and a negative MaxBodySize removes the server-wide body limit while a route registered WithMaxBodySize keeps its own."
-      ]
+      "text": "Read, write and body bounds are on by default and can be turned off."
     },
     {
       "id": "route-write-timeout",
-      "text": [
-        "A route registered WithWriteTimeout(d) is written within d instead of the server write timeout, and its request context ends with context.DeadlineExceeded at nine tenths of d, so its success returned past the server bound answers 2xx.",
-        "Every other route keeps the server bound, a mounted subtree takes its mount's bound, and long-lived requests still run without a deadline.",
-        "A bound of zero or less panics at registration."
-      ]
+      "text": "A route can declare its own write timeout."
     },
     {
       "id": "failed-writes",
-      "text": [
-        "A response write that fails after the request context ended with context.Canceled, such as a client that resets a download mid-body or closes its connection, logs the failure at INFO.",
-        "A write that fails while the request context is live logs at ERROR.",
-        "Over HTTP/2, a failed write waits up to 100 ms for the stream context to end before it is classified."
-      ]
+      "text": "A write failed by a gone client logs at INFO, after waiting up to 100 ms on HTTP/2."
     },
     {
       "id": "request-log-status",
-      "text": [
-        "A handler that writes to the response writer, such as a gateway-mounted Connect handler, is logged with the status it wrote, not the response it returns.",
-        "A 5xx logs at ERROR with the outcome failure, a 499 at DEBUG with the outcome canceled, any other status at DEBUG with the outcome success.",
-        "A body written without a status logs 200.",
-        "A 5xx returned after a lower written status logs that status at ERROR with the outcome failure."
-      ]
+      "text": "A request is logged with the status actually written."
     },
     {
       "id": "error-envelope",
-      "text": [
-        "A route that does not exist answers 404 in the canonical error envelope {code, error, message} with the code not_found.",
-        "A panic that Recovery catches answers 500 with the code internal and the message Internal Server Error, and so does a request scope that cannot be created, resolved or committed.",
-        "NotFound, Unauthorized, Forbidden and InternalError write that envelope with the codes not_found, unauthorized, forbidden and internal."
-      ]
+      "text": "Unknown routes and internal failures answer in the canonical error envelope."
     },
     {
       "id": "refusal-envelope",
-      "text": [
-        "A path that a non-OPTIONS route matches, called with a method it does not route, answers 405 with the code http.method_not_allowed and an Allow header naming its methods, HEAD when it routes GET, and OPTIONS;",
-        "a preflight names the same.",
-        "The rate limiter's 429 carries the code http.too_many_requests, and a stream route or WebSocket upgrade it refuses answers 400 with the code http.bad_request, each in the canonical error envelope."
-      ]
+      "text": "Method, rate and upgrade refusals answer in the canonical error envelope."
     },
     {
       "id": "origin-guard",
-      "text": [
-        "A request with any method but GET, HEAD and OPTIONS answers 403 with the code forbidden when cross-origin: Sec-Fetch-Site cross-site, or an Origin host other than Host without it.",
-        "Same-origin and same-site requests and requests with neither header pass; so do origins in TrustedOrigins, named by a CORS entry ahead of the guard for the request's method, or trusted by the route.",
-        "ReportOnly logs instead of refusing; Disabled turns the guard off."
-      ]
+      "text": "Cross-origin unsafe requests are refused unless trusted."
     },
     {
       "id": "secure-headers",
-      "text": [
-        "Every routed answer carries nosniff, and HSTS only over TLS; a returned JSON response adds Content-Security-Policy: frame-ancestors 'none', any other the document policy, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy and X-XSS-Protection 0.",
-        "A header the answer or an application middleware set is kept unless an option sets it; \"-\" omits one; Disabled sets none.",
-        "Guard, 404 and 405 refusals carry them."
-      ]
+      "text": "Every routed answer carries secure default headers."
     },
     {
       "id": "response-encoding",
-      "text": [
-        "The compression middleware gzips a body above its threshold only for a request whose Accept-Encoding accepts gzip, as RFC 9110 reads it: no header or an empty one accepts no coding, a coding the request weights q=0 is refused, x-gzip names gzip, and identity wins when the request weights it higher.",
-        "Any other request gets the plain body. Both answers add Accept-Encoding to Vary and keep the fields already named."
-      ]
+      "text": "Responses are gzipped only when the request accepts gzip."
     },
     {
       "id": "typed-injected-handlers",
-      "text": [
-        "http.Inject1 to Inject4 declare the dependency tokens http.Inject declares for the same handler, pass each singleton to the handler in parameter order, and resolve a scoped dependency per request.",
-        "They call the handler without reflection: a call whose dependencies are all singletons allocates nothing."
-      ]
+      "text": "Typed injected handlers resolve dependencies without reflection, allocating nothing for singletons."
     },
     {
       "id": "describe-builds-no-injected-dependency",
-      "text": [
-        "Describe, on the lazy container it starts, builds no injected dependency: an http.Inject handler resolves no singleton, and plugin field wiring leaves nil a field whose provider runs a constructor.",
-        "Start-up, as Application.Validate runs it, keeps the container eager: it builds an injected dependency and fails on one it cannot build."
-      ]
+      "text": "Describe builds no injected dependency, while start-up stays eager."
     }
   ],
   "decisions": [

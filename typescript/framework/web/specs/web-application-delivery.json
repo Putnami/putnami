@@ -3,238 +3,183 @@
   "protocolVersion": 1,
   "feature": "typescript/web-application-delivery",
   "outcomes": [
-    "A route tree declared by files renders the same nested page, layout, error, loader, and action graph on the server and in the browser",
-    "An application chooses SSR, static generation, revalidation, or bounded islands explicitly and can review the resulting client-JavaScript budget",
-    "Loaders read and actions mutate server-side state through validated input and request-scoped dependency injection",
-    "Server authorization, CSRF, CSP, cache isolation, and hostile hydration-data handling stay effective when client JavaScript is absent, delayed, or broken"
+    "A file-declared route tree renders the same nested graph on the server and in the browser.",
+    "An application chooses its rendering mode explicitly and reviews its client-JavaScript budget.",
+    "Server security stays effective when client JavaScript is absent or broken."
   ],
   "nonGoals": [
-    "React Server Components, a general browser bundler, or inferring a rendering mode from component source",
-    "Treating client-side route visibility as authorization or serializing tokens and personally identifiable claims into the browser",
-    "Owning OAuth identity establishment, API streaming, UI styling, or persistence implementations supplied by other framework packages",
-    "Promising compatibility across every pre-1.0 minor release"
+    "React Server Components or a general browser bundler.",
+    "Treating client-side route visibility as authorization.",
+    "Owning identity, styling or persistence."
   ],
   "requirements": [
     {
       "id": "entrypoint-boundary",
-      "text": [
-        "Publication builds the default SSR entry and browser entry as separate graphs;",
-        "the browser graph exports client helpers but contains no SSR implementation or server-only runtime import."
-      ]
+      "text": "The browser entry contains no server implementation."
     },
     {
       "id": "route-graph",
-      "text": [
-        "Generation maps page, layout, loader, action, error, not-found, dynamic segment, route group, and prefixed scan-root files into one deterministic nested route graph with matching server and client route identifiers;",
-        "a layout declares no action: a submission to its address, with or without the `index` query parameter, reaches its index page's action, whichever file registers first, or answers 405 when that page has none."
-      ]
+      "text": "Route files map to one deterministic nested route graph."
     },
     {
       "id": "navigation-scroll",
-      "text": "After a client navigation, the hydrated app scrolls a new location to the top or to its hash target, keeps the browser's scroll to the target of a link to an in-page `#id`, restores the saved position on back and forward, keeps the position when the navigation asks to, and leaves the server markup unchanged."
+      "text": "Client navigation restores or resets scroll as a browser would."
     },
     {
       "id": "fragment-history-steps",
-      "text": [
-        "A back or forward step that changes or drops only the fragment keeps the loaded data and runs no loader, unless a route's `shouldRevalidate` returns true;",
-        "a submission or a `revalidate()` call still runs the loaders."
-      ]
+      "text": "A fragment-only history step runs no loader."
     },
     {
       "id": "redirect-outside-the-router",
-      "text": "A loader or action redirect, whether the server signals it or fetch already followed it, stays in the router when the router renders its target, and loads the target as a new document when it is a same-origin path the router does not render, such as a server-only page, a path outside the basename, or a path only a not-found catch-all matches."
+      "text": "A redirect the router cannot render loads as a new document."
     },
     {
       "id": "router-api",
-      "text": "Its router API names no React Router type in any entry or the generated client routes, exports no dropped hook, a fetcher submission skips revalidation with `defaultShouldRevalidate: false`, and a submission sends a form encoding: its types accept no JSON or text body, and the router refuses one."
+      "text": "The router API exposes no React Router type and accepts only form submissions."
     },
     {
       "id": "link-navigation",
-      "text": "A Link that changes only the query or the hash navigates, a Link to the current URL replaces the entry and re-runs the route loaders, a `#` or empty target is a placeholder that runs its own click handler without navigating, intent prefetch loads the target route, and outside a router a Link renders a plain anchor with the same props."
+      "text": "Links navigate, replace, prefetch and degrade to anchors as expected."
     },
     {
       "id": "layout-loader-endpoint",
-      "text": [
-        "A client navigation or revalidation loads every matched route it runs in one request to the page's data route, which names those routes; a fetcher names its route alone, and layouts have no endpoint;",
-        "the server runs each route's loader under that route's own middleware, so a route it refuses, under a layout's `.secure()` too, gets that refusal and no data, and every other route its former answer."
-      ]
+      "text": "One data request loads every matched route under its own middleware."
     },
     {
       "id": "loader-fetch-follows-its-navigation",
-      "text": "On client navigation and revalidation, the one data request stops when the router aborts the navigation that started it, so an interrupted navigation downloads no data it drops; the client fetch timeout still fails a request that takes too long."
+      "text": "An aborted navigation stops its data request."
     },
     {
       "id": "generation-configuration",
-      "text": [
-        "Generation resolves its React settings other than the pages folder from putnami.json and package.json#putnami, gives nested project react settings precedence over package metadata, and retains flat package.json#putnami compatibility.",
-        "A known React-only key other than the pages folder placed directly at options[\"@putnami/web:generate\"].<key> fails before route scanning or artifact writes and names options[\"@putnami/web:generate\"].react.<key> as the corrected path."
-      ]
+      "text": "Generation reads React settings from the project configuration."
     },
     {
       "id": "react-options-have-an-effect-or-warn",
-      "text": [
-        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable, scriptsFolder, scanFolder and autoScan, which nothing applies, port, skipLoading, vendorChunk, scanPath and scanRoots, and a publicFolder other than the served folder.",
-        "The generation configuration logs the same warning for each of those retired keys it is given."
-      ]
+      "text": "A React option either takes effect or warns."
     },
     {
       "id": "served-folder-from-configuration-files",
-      "text": [
-        "The generate step, the client build and the server read publicFolder and the other putnami: settings from the configuration files alike, so the prerendered pages, client scripts and route manifest land in the served folder.",
-        "publicFolder, assetsDir, port or skipLoading given in putnami.json#options[\"@putnami/web:generate\"] or package.json#putnami has no effect and logs one warning that names putnami: in a configuration file."
-      ]
+      "text": "Build and server read the served folder alike."
     },
     {
       "id": "pages-folder-from-configuration-files",
-      "text": [
-        "The generate step and the server read the pages folder from putnami.react.scanPath or putnami.react.scanRoots in the configuration files alone, resolved against the project root and src/app by default, so the server loads the generated routes from that folder.",
-        "scanPath or scanRoots given in putnami.json#options[\"@putnami/web:generate\"], package.json#putnami or react() has no effect and logs one warning that names putnami.react: in a configuration file."
-      ]
+      "text": "Build and server read the pages folder alike."
     },
     {
       "id": "ssr-response",
-      "text": "SSR runs the static handler and loaders before rendering, keeps redirects and router status, gives a failed loader its client navigation's status and server-built error data, no more, logs an unexpected loader error, records it as the request error, then emits one HTML document whose React body streams and whose timer is released either way. Loaders and render stop when their request ends, logging and recording no error. Loaders run under an `ssr loaders` span and the shell under an `ssr render` span."
+      "text": "SSR runs loaders, then streams one HTML document with the right status."
     },
     {
       "id": "loader-throw-agreement",
-      "text": [
-        "A loader's thrown response, `data()` of a value, or `HttpException` of 400 or more answers the same status and route error data on a full page load and on a client navigation; any other throw the same status, and the same data in production. A thrown redirect keeps every header it carries, Set-Cookie included, on both.",
-        "Both follow one development rule, decided when the server and its renderer are built: NODE_ENV neither production nor prod, no K_SERVICE, and PUTNAMI_DEV_ERRORS not false."
-      ]
+      "text": "A loader throw answers alike on page load and client navigation."
     },
     {
       "id": "loaders-span-status",
-      "text": "The `ssr loaders` span ends with code `error` for a 5xx `HttpException` or an unknown loader error, and without an error code for a 4xx `HttpException`, which stays the request error."
+      "text": "The loaders span is errored only for server errors."
     },
     {
       "id": "ssr-streaming",
-      "text": "A browser request gets the head and the React shell once the shell is ready; each Suspense boundary streams as it resolves. The head holds what is known at the shell; an extracted Emotion style a later chunk needs is written before it; other late styles, scripts, and title, meta and link tags follow the root, the tags in one nonced script. A request whose user agent matches the crawler pattern, and a cached page, wait for every boundary. A client leaving mid-stream logs nothing; other errors are logged."
+      "text": "SSR streams the shell first, then each Suspense boundary."
     },
     {
       "id": "document-isolation",
-      "text": "Title, language, meta, link, style, and script contributions are held in per-request context during SSR and de-duplicated in the browser, so interleaved requests cannot read or clear one another's document state."
+      "text": "Head contributions are isolated per request."
     },
     {
       "id": "navigation-head",
-      "text": "In the browser, a mounted Title or Meta holds its tag in the head: the first render keeps the head the server rendered, and after a client navigation a meta tag that no mounted route renders leaves the head, the title or meta of a layout comes back when the page that replaced it unmounts, and the title stays when no mounted route sets one."
+      "text": "Head tags follow the mounted routes after navigation."
     },
     {
       "id": "hydration-containment",
-      "text": [
-        "Hydration serializes loader, action, error, basename, timeout, and bounded role/scope state with script-safe escaping;",
-        "a chunk or hydration failure preserves or restores server HTML instead of blanking the page;",
-        "the server and the generated client routes build the same element for a page, so a server-rendered page hydrates in place without a recoverable error."
-      ]
+      "text": "Hydration data is script-safe, and failures keep the server HTML."
     },
     {
       "id": "explicit-render-mode",
-      "text": [
-        "Only page().static() selects SSG or ISR;",
-        "static loaders execute in a request-free context, request access raises StaticRenderViolation, dynamic paths cannot escape the output root, and routes without finite paths remain live."
-      ]
+      "text": "Only an explicit static declaration selects SSG or ISR."
     },
     {
       "id": "static-loader-status",
-      "text": "A static render answers a loader `HttpException` with its own status and the not-found or error boundary, as SSR does. Static prerender writes no page for a pathname that resolves to a 4xx, which then renders live with its status, and fails the build, naming the route, the params and each status, when a static path resolves to a 4xx in every locale it expands to."
+      "text": "Static renders answer loader errors as SSR does."
     },
     {
       "id": "static-build-version",
-      "text": "When a pre-rendered page shows a build version that ends with its commit suffix, static prerender records that version beside the static HTML, and serving the SSG or ISR page replaces it with the running build's version, whether the page came from the build cache or another release."
+      "text": "A static page shows the running build's version."
     },
     {
       "id": "static-route-middleware",
-      "text": "An SSG or ISR page is served through the middleware its layouts and the page declare, as an SSR page is: a `.secure()` layout above it refuses an unauthorized request, and its `.cache()` sets the Cache-Control and ETag of the static response and answers a matching If-None-Match with 304. The ETag of a static document is computed once per served document, not per request. A static page that declares no `.cache()` sends no Cache-Control of its own."
+      "text": "Static pages go through their declared middleware."
     },
     {
       "id": "island-hydration",
-      "text": "A static page ships no full-page hydration bundle, serializes script-safe island props into named boundaries, and hydrates each island only by its declared load, idle, visible, or media strategy with a safe immediate fallback when the requested browser observer is unavailable."
+      "text": "A static page hydrates only its islands, by their declared strategy."
     },
     {
       "id": "server-data-boundary",
-      "text": [
-        "Loader and action builders validate and coerce declared input, resolve declared dependencies from the active request scope, and execute their handlers only on the server;",
-        "an action that returns nothing answers 204 No Content, on the HTTP route as in the router;",
-        "browser builder middleware methods cannot import or execute server middleware."
-      ]
+      "text": "Loaders and actions validate input and run only on the server."
     },
     {
       "id": "document-submission",
-      "text": [
-        "A form submission without JavaScript (no client action header, a request that asks for HTML before JSON) whose action returns data, a plain object or a JSON response, answers the page's HTML document: the action runs once, its data is the page's action data in the server render and after hydration, in the shape the client action gives it, and the document takes the action's status, else 200;",
-        "a redirect, an enhanced submission and a request that does not ask for HTML answer as before."
-      ]
+      "text": "A form submission without JavaScript answers the page document."
     },
     {
       "id": "typed-action-failure",
-      "text": [
-        "An action fails with typed data and a status through `invalid(data, { status })`, 422 by default, which refuses a status that is no 4xx or 5xx;",
-        "`ActionResult<TSuccess, TFailure>` and `useActionData<TSuccess, TFailure>()` type the failure branch with `TFailure`, and default it to today's `{ error?, errors? }` shape, so code that names one parameter compiles unchanged."
-      ]
+      "text": "An action fails with typed data and a status."
     },
     {
       "id": "security-propagation",
-      "text": [
-        "Security middleware declared on a layout or page wraps its SSR page, loader data answer, action endpoint, and not-found boundary, including lazy descendants;",
-        "routes outside that layout remain unaffected."
-      ]
+      "text": "Layout security wraps every descendant route and data answer."
     },
     {
       "id": "browser-security-hint",
-      "text": "Hydration serializes only authentication, role, and scope facts for UI gating, treats function guards as indeterminate and denied on the client, and never treats that hint as a replacement for server middleware."
+      "text": "The browser security hint only gates UI."
     },
     {
       "id": "csrf-and-csp",
-      "text": [
-        "React routes apply CSP with a per-request nonce, nosniff, Referrer-Policy, and action CSRF validation by default; a page served from the page cache gets a fresh nonce in its header and in every nonce of its HTML;",
-        "state-changing submissions require the cookie token, echoed by header or no-JavaScript form field, unless react() options or putnami.react configuration, read alike by the serving application, opt out; pages, cached or not, render it masked anew per response."
-      ]
+      "text": "Routes apply CSP and CSRF validation by default."
     },
     {
       "id": "prerendered-page-csp",
-      "text": "A page served from its prerender, SSG or ISR, gets a CSP whose script-src allows each inline script of its document head by its sha256 hash, recorded when the page rendered, and allows no other inline script: a strict policy runs the head scripts SSR gives the nonce, without 'unsafe-inline'."
+      "text": "A prerendered page's CSP allows only its own head scripts by hash."
     },
     {
       "id": "cache-isolation",
-      "text": "Default keys add the query string, a page's also a stable user fingerprint; redirects go uncached; successful actions evict declared patterns. A page rendered for a user stays in layered storage's memory, whatever its key, a shared one also on disk, frozen: hits copy nothing. A cached page rendering a CSRF token gets its visitor's, never stored, and goes private whatever its maxAge or sMaxAge, else keeps its shared Cache-Control; a static page carries none."
+      "text": "Cached pages never leak across users or tokens."
     },
     {
       "id": "render-manifest",
-      "text": "Every build serializes a sorted, newline-terminated route manifest containing mode, hydration, DI proof, and per-route client-JavaScript bytes, and the budget gate rejects absolute or baseline-relative regressions deterministically."
+      "text": "Every build writes a deterministic route manifest checked against budgets."
     },
     {
       "id": "dev-aids-stay-out-of-production",
-      "text": "A production client bundle includes no development-only module: no `.dev.*` module, no package development build and no development JSX runtime."
+      "text": "Production bundles include no development modules."
     },
     {
       "id": "dev-hot-update",
-      "text": [
-        "Under putnami-dev, pages load a development entry: an edit to a page, layout or component updates the open page without a navigation, keeping React state, and a change it cannot apply, such as a new route, reloads it.",
-        "A server-side edit revalidates the loaders once the server answers; a build or server error shows in the page with its file and line until fixed. A stylesheet edit swaps that sheet alone; the production client is unchanged."
-      ]
+      "text": "In development, edits update the open page."
     },
     {
       "id": "page-proves",
-      "text": "A page module may export proves, a list of {feature, requirement, at}; the build writes each entry into the page routes of the route inventory whose path admits at, and a malformed list, or an at that no route of the page admits, fails the build."
+      "text": "A page can declare the requirements it proves."
     },
     {
       "id": "page-mistakes-name-their-fix",
-      "text": "React route generation warns once, without failing, with every misnamed file, its fix and the page, on a route file the router skips that exports `default`, `page`, `layout`, `notFound`, `loader` or `action`: another extension where that file is missing (a loader or action only beside a `page.tsx`), or a parameter as a file; exports are parsed, never run. A page without default or `page` export fails generation, and its first render on the server, with the same fix."
+      "text": "A misnamed route file warns with its fix."
     },
     {
       "id": "client-file-encoding",
-      "text": "The client build writes scripts and stylesheets gzipped; the server sends them gzipped when Accept-Encoding accepts gzip, decompressed otherwise, with Vary: Accept-Encoding; a file it does not compress, such as a font, as it is."
+      "text": "Client files are served gzipped when accepted."
     },
     {
       "id": "react-file-cached-across-deploys",
-      "text": "React builds into one `react.<hash>.js`, named by its bytes, that the hydration and islands bundles import, pages with client JavaScript preload and route budgets count; generation's `react.vendorChunk: false` keeps React in each bundle."
+      "text": "React builds into one content-hashed file."
     },
     {
       "id": "html-encoding",
-      "text": "Page HTML is sent Brotli-, else gzip-encoded as Accept-Encoding allows, with Vary: Accept-Encoding; rendered pages compress as they stream, pre-rendered ones once per document, unless react({ compression: false })."
+      "text": "Page HTML is compressed as the request allows, unless compression is turned off."
     },
     {
       "id": "stylesheets-compile-at-build-time",
-      "text": "A .css file, CSS Module or Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on both sides, and an app without CSS ships no stylesheet code. Installed from npm, the package compiles them alike outside a workspace and types .css and CSS Module imports."
+      "text": "Imported stylesheets compile at build time."
     }
   ],
   "decisions": ["typescript/framework/web/doc/adr/data-and-request-security-remain-server-authoritative.md"]
