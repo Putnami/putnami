@@ -53,6 +53,7 @@
  *   --max-unlogged-share P            share of a budget window's collections that may log no bytes (default 0.05)
  *   --routes generated|compiled       serve the routes generated for each framework configuration, as a built application
  *                                     does by default, or its compiled routes (`http({ routes: false })`); the budgets: compiled
+ *   --cpu                             the CPU mode: CPU per request alone, at A/B precision (README.md, "CPU mode")
  *
  * The budgets (`request-cpu.budgets.baseline.json`) hold the bytes each request shape
  * may allocate in `bare` and `matched`: the highest of 5 measured runs plus an
@@ -74,6 +75,23 @@ import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { HEAP_LINE_PREFIX } from './subject/heap-line';
+import {
+  AA_SERVER,
+  aaBand,
+  type CpuPlacement,
+  cpuPlacement,
+  cpuRoundOrder,
+  cpuRows,
+  cpuStealTicks,
+  type CpuWindow,
+  gapRead,
+  type Spread,
+  parseWrk,
+  processTicks,
+  scenarioDriver,
+  wrkScript,
+  wrkThreads,
+} from './cpu-mode';
 
 const WORKSPACE_ROOT = join(import.meta.dir, '..', '..', '..');
 const SUBJECT = join(import.meta.dir, 'subject', 'serve.ts');
@@ -174,7 +192,13 @@ interface Options {
   maxUnloggedShare: number;
   /** `generated`: each configuration serves the routes generated for its shape (`http({ routes })`). */
   routes: RouteMode;
+  /** The CPU mode: CPU per request alone, servers, database and load on their own CPUs, wrk when present. */
+  cpu: boolean;
 }
+
+/** The rounds and scenarios of the CPU mode when the command names none. */
+export const CPU_MODE_ROUNDS = 9;
+export const CPU_MODE_SCENARIOS: readonly Scenario[] = ['health', 'get'];
 
 /** What one scenario costs per request, median of the rounds. */
 export interface ScenarioCost {
@@ -636,8 +660,11 @@ export function parseOptions(argv: string[]): Options {
     budgetRuns: DEFAULT_BUDGET_RUNS,
     maxUnloggedShare: DEFAULT_BUDGET_UNLOGGED_SHARE,
     routes: 'generated',
+    cpu: false,
   };
   let routesGiven = false;
+  let roundsGiven = false;
+  let scenariosGiven = false;
   const number = (flag: string, raw: string | undefined) => {
     const value = Number(raw);
     if (raw === undefined || !Number.isFinite(value) || value <= 0) throw new Error(`${flag} needs a positive number`);
@@ -662,10 +689,12 @@ export function parseOptions(argv: string[]): Options {
           throw new Error(`--scenarios takes a comma-separated list of ${ALL_SCENARIOS.join(', ')}`);
         }
         options.scenarios = ALL_SCENARIOS.filter((name) => list.includes(name));
+        scenariosGiven = true;
         break;
       }
       case '--rounds':
         options.rounds = number(flag, argv[++i]);
+        roundsGiven = true;
         break;
       case '--seconds':
         options.seconds = number(flag, argv[++i]);
@@ -693,6 +722,9 @@ export function parseOptions(argv: string[]): Options {
         break;
       case '--json':
         options.json = true;
+        break;
+      case '--cpu':
+        options.cpu = true;
         break;
       case '--no-pin':
         options.pin = false;
@@ -728,6 +760,27 @@ export function parseOptions(argv: string[]): Options {
       default:
         throw new Error(`unknown flag ${flag}`);
     }
+  }
+  if (options.cpu) {
+    const other = [
+      options.writeBaseline && '--write-baseline',
+      options.checkBudgets && '--check-budgets',
+      options.writeBudgets && '--write-budgets',
+      options.maxRegressionPercent !== undefined && '--max-regression-percent',
+      options.maxBytesRegressionPercent !== undefined && '--max-bytes-regression-percent',
+    ].filter(Boolean);
+    for (const flag of ['--baseline', '--budgets', '--budget-runs', '--max-unlogged-share', '--alloc-seconds']) {
+      if (argv.includes(flag)) other.push(flag);
+    }
+    if (other.length > 0) throw new Error(`--cpu measures CPU alone, against no baseline: drop ${other.join(', ')}`);
+    // The median's interval needs quartiles: with fewer rounds it reads 0.
+    if (options.rounds < 3) throw new Error('--cpu takes 3 rounds or more');
+    // wrk takes whole seconds.
+    if (!Number.isInteger(options.seconds) || !Number.isInteger(options.warmup)) {
+      throw new Error('--cpu takes whole seconds for --seconds and --warmup');
+    }
+    if (!roundsGiven) options.rounds = CPU_MODE_ROUNDS;
+    if (!scenariosGiven) options.scenarios = [...CPU_MODE_SCENARIOS];
   }
   if (options.checkBudgets && options.writeBudgets) {
     throw new Error('--check-budgets and --write-budgets are two runs: pass one');
@@ -801,7 +854,7 @@ function postgresBinDir(): string {
 }
 
 /** A throwaway PostgreSQL cluster; PostgreSQL refuses root, so under root it runs as `postgres`. */
-async function startPostgres(): Promise<{ url: string; stop: () => void }> {
+async function startPostgres(cpuList?: string): Promise<{ url: string; stop: () => void }> {
   const bin = postgresBinDir();
   const asRoot = process.getuid?.() === 0;
   const run = (cmd: string[]) => {
@@ -834,17 +887,20 @@ async function startPostgres(): Promise<{ url: string; stop: () => void }> {
     }
   };
   try {
-    run([
-      join(bin, 'pg_ctl'),
-      '-D',
-      dataDir,
-      '-l',
-      join(dir, 'server.log'),
-      '-w',
-      '-o',
-      `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off`,
-      'start',
-    ]);
+    // pg_ctl's children, the server and its backends, inherit its CPUs.
+    run(
+      pinned(cpuList, [
+        join(bin, 'pg_ctl'),
+        '-D',
+        dataDir,
+        '-l',
+        join(dir, 'server.log'),
+        '-w',
+        '-o',
+        `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off`,
+        'start',
+      ]),
+    );
     run([join(bin, 'createdb'), '-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', 'bench']);
   } catch (error) {
     remove();
@@ -944,6 +1000,7 @@ async function startServer(
   databaseUrl: string,
   cpuList: string | undefined,
   routes?: string,
+  logGc = true,
 ): Promise<Served> {
   const port = await freePort();
   const server = spawn(
@@ -961,7 +1018,8 @@ async function startServer(
       cwd: import.meta.dir,
       env: {
         ...subjectEnv(config, databaseUrl, port),
-        BUN_JSC_logGC: '1',
+        // The CPU mode reads no collection: its servers log none, as in production.
+        BUN_JSC_logGC: logGc ? '1' : undefined,
         // The CPU pass serves as shipped, whatever the caller's environment turns off.
         ...(pass === 'alloc' ? ALLOC_PASS_ENV : { BUN_GC_TIMER_DISABLE: undefined }),
         REQUEST_CPU_ROUTES: routes,
@@ -1491,9 +1549,256 @@ async function runBudgets(options: Options, databaseUrl: string, sharedDatabase:
   }
 }
 
+/** One CPU-mode window's load: wrk when it can drive the routes and is installed, else the bench's load process. */
+async function cpuLoad(
+  url: string,
+  routes: RouteRequest[],
+  seconds: number,
+  connections: number,
+  placement: CpuPlacement,
+  wrk: { path: string; scripts: string } | undefined,
+): Promise<LoadResult & { driver: 'wrk' | 'bun' }> {
+  if (!wrk) return { ...(await load(url, routes, seconds, connections, placement.load)), driver: 'bun' };
+  const route = routes[0] as RouteRequest;
+  const body =
+    route.body === 'fixed'
+      ? JSON.stringify({ email: `${LOAD_PREFIX}wrk-0${BENCH_DOMAIN}`, name: 'Bench 0', age: 30 })
+      : undefined;
+  const script = join(wrk.scripts, `${route.method}.lua`);
+  writeFileSync(script, wrkScript(route, body));
+  const threads = wrkThreads(placement.load, cpus().length);
+  const proc = spawn(
+    pinned(placement.load, [
+      wrk.path,
+      `-t${threads}`,
+      `-c${Math.max(connections, threads)}`,
+      `-d${seconds}s`,
+      '-s',
+      script,
+      url + route.path,
+    ]),
+    { stdout: 'pipe', stderr: 'pipe' },
+  );
+  running.add(proc);
+  const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+  await proc.exited;
+  running.delete(proc);
+  if (proc.exitCode !== 0) throw new Error(`wrk failed (exit ${proc.exitCode}): ${err.slice(-2000)}`);
+  return { ...parseWrk(out), driver: 'wrk' };
+}
+
+/**
+ * The CPU mode: CPU time per request alone, at A/B precision. Every server
+ * runs on one CPU, the database on another and the load on the rest when the
+ * host allows; wrk drives the routes it can; plain runs twice, `plain` and
+ * `plain-aa`, so the run measures its own A/A band; the windows of a round
+ * rotate and every other round reverses; each round records the load and the
+ * steal around it. It prints per server and scenario the median CPU per
+ * request, its quartiles, the user and system split, and the paired gap to
+ * plain.
+ */
+async function runCpu(options: Options) {
+  const pinning = hostPinning();
+  const hasTaskset = spawnSync(['sh', '-c', 'command -v taskset']).exitCode === 0;
+  const placement: CpuPlacement = options.pin
+    ? cpuPlacement(pinning.allowed, hasTaskset, !options.databaseUrl)
+    : { notes: ['--no-pin: the server, the database and the load run unpinned'] };
+  const warned = new Set<string>();
+  const warn = (message: string) => {
+    if (warned.has(message)) return;
+    warned.add(message);
+    log(`warning: ${message}`);
+  };
+  for (const note of placement.notes) warn(note);
+  const wrkPath = spawnSync(['sh', '-c', 'command -v wrk']).stdout.toString().trim();
+  if (!wrkPath)
+    warn("wrk is not installed: the bench's own load process drives every window, and may not keep the server busy");
+  const owned = options.databaseUrl ? undefined : await startPostgres(placement.database);
+  const databaseUrl = options.databaseUrl ?? (owned?.url as string);
+  // After the cluster, which removes its own directory when it fails to start.
+  const scratch = mkdtempSync(join(tmpdir(), 'request-cpu-cpu-'));
+  const servers: { name: string; served: Served }[] = [];
+  const interrupted = () => {
+    for (const proc of running) proc.kill();
+    for (const { served } of servers) served.server.kill();
+    owned?.stop();
+    rmSync(scratch, { recursive: true, force: true });
+    process.exit(130);
+  };
+  process.once('SIGINT', interrupted);
+  process.once('SIGTERM', interrupted);
+  const sql = new Bun.SQL(databaseUrl, { max: 1 });
+  try {
+    const names = options.configs.flatMap((config) => (config === 'plain' ? ['plain', AA_SERVER] : [config]));
+    if (!options.configs.includes('plain')) warn('plain is not measured: no gap to plain and no A/A band');
+    for (const config of options.configs) {
+      let routes: string | undefined;
+      if (servesGeneratedRoutes(options.routes, config)) {
+        routes = join(scratch, `${config}.routes.gen.ts`);
+        await emitSubjectRoutes(config, databaseUrl, routes);
+      }
+      for (const name of names.filter((name) => name === config || (config === 'plain' && name === AA_SERVER))) {
+        servers.push({ name, served: await startServer(config, 'cpu', databaseUrl, placement.server, routes, false) });
+      }
+    }
+    const routesOf = routesFor(await seed((servers[0] as { served: Served }).served.url));
+    // Inserted rows, dead or alive, would make the next list scan and count more pages.
+    const removeInserted = async () => {
+      await sql`DELETE FROM users WHERE email LIKE ${`${LOAD_PREFIX}%${BENCH_DOMAIN}`}`;
+      await sql`VACUUM ANALYZE users`;
+    };
+    // Each server first serves every route, as the full bench's earlier windows have.
+    for (const { served } of servers) {
+      await load(served.url, routesOf('mixed', served.config), options.warmup, options.connections, placement.load);
+    }
+    await removeInserted();
+    // One driver per scenario, the same for every server, so its servers are kept equally busy.
+    const wrkOf = new Map(
+      options.scenarios.map((scenario) => {
+        const choice = scenarioDriver(
+          servers.map(({ served }) => routesOf(scenario, served.config)),
+          wrkPath !== '',
+        );
+        if (choice.driver === 'bun') warn(`the bench's own load process drives ${scenario}: ${choice.why}`);
+        return [scenario, choice.driver === 'wrk' ? { path: wrkPath, scripts: scratch } : undefined] as const;
+      }),
+    );
+    const pairs = servers.flatMap((server) => options.scenarios.map((scenario) => ({ ...server, scenario })));
+    const windows: CpuWindow[] = [];
+    const rounds: { round: number; loadBefore: number[]; loadAfter: number[]; stealPercent: number }[] = [];
+    const stealNow = () => cpuStealTicks(readFileSync('/proc/stat', 'utf8'), placement.server);
+    const ticksNow = (pid: number) => processTicks(readFileSync(`/proc/${pid}/stat`, 'utf8'));
+    for (let round = 0; round < options.rounds; round++) {
+      const loadBefore = loadavg().map((value) => Number(value.toFixed(2)));
+      const roundSteal = stealNow();
+      for (const { name, served, scenario } of cpuRoundOrder(pairs, round)) {
+        const routes = routesOf(scenario, served.config);
+        const wrk = wrkOf.get(scenario);
+        await cpuLoad(served.url, routes, options.warmup, options.connections, placement, wrk);
+        await Bun.sleep(SETTLE_MS);
+        const before = ticksNow(served.server.pid);
+        const stealBefore = stealNow();
+        const started = performance.now();
+        const result = await cpuLoad(served.url, routes, options.seconds, options.connections, placement, wrk);
+        // The load's own time: the settle pause below finishes the window's requests, not more load.
+        const wall = performance.now() - started;
+        await Bun.sleep(SETTLE_MS);
+        const after = ticksNow(served.server.pid);
+        const stealAfter = stealNow();
+        if (result.requests === 0 || result.errors > 0) {
+          throw new Error(`${name} ${scenario}: ${result.requests} answered as expected, ${result.errors} did not`);
+        }
+        if (scenario === 'insert' || scenario === 'mixed') await removeInserted();
+        const user = (after.user - before.user) * CLOCK_TICK_US;
+        const system = (after.system - before.system) * CLOCK_TICK_US;
+        const window: CpuWindow = {
+          round,
+          server: name,
+          scenario,
+          requests: result.requests,
+          cpuUs: (user + system) / result.requests,
+          userUs: user / result.requests,
+          systemUs: system / result.requests,
+          busy: (user + system) / 1000 / wall,
+          stealPercent:
+            ((stealAfter.steal - stealBefore.steal) / Math.max(1, stealAfter.total - stealBefore.total)) * 100,
+          driver: result.driver,
+        };
+        windows.push(window);
+        log(
+          `round ${round + 1}/${options.rounds}  ${name.padEnd(8)}  ${scenario.padEnd(6)}  ${window.cpuUs.toFixed(2)} us ` +
+            `(user ${window.userUs.toFixed(2)}, sys ${window.systemUs.toFixed(2)})  busy ${(window.busy * 100).toFixed(0)} %  ` +
+            `steal ${window.stealPercent.toFixed(1)} %  ${window.driver}`,
+        );
+      }
+      const roundStealAfter = stealNow();
+      const loadAfter = loadavg().map((value) => Number(value.toFixed(2)));
+      const stealPercent =
+        ((roundStealAfter.steal - roundSteal.steal) / Math.max(1, roundStealAfter.total - roundSteal.total)) * 100;
+      rounds.push({ round, loadBefore, loadAfter, stealPercent: Number(stealPercent.toFixed(2)) });
+      log(
+        `round ${round + 1}/${options.rounds}  load ${loadBefore.join(' ')} -> ${loadAfter.join(' ')}  steal ${stealPercent.toFixed(1)} %`,
+      );
+    }
+    const rows = cpuRows(windows);
+    const recorded = {
+      commit: gitCommit(),
+      date: new Date().toISOString().slice(0, 10),
+      bun: Bun.version,
+      cpus: pinning.allowed.length,
+      cpuModel: cpus()[0]?.model ?? 'unknown',
+      routes: options.routes,
+      placement: { server: placement.server, database: placement.database, load: placement.load },
+      settings: {
+        rounds: options.rounds,
+        seconds: options.seconds,
+        warmup: options.warmup,
+        connections: options.connections,
+      },
+    };
+    if (options.json) {
+      process.stdout.write(`${JSON.stringify({ mode: 'cpu', recorded, notes: [...warned], rounds, rows, windows })}\n`);
+      return;
+    }
+    const pct = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)} %`;
+    const lines = [
+      'server    route   cpu us/req  q1-q3            user    sys   busy   gap to plain, median ±interval (q1..q3)',
+    ];
+    for (const row of rows) {
+      const gap = row.gapPercent;
+      lines.push(
+        `${row.server.padEnd(10)}${row.scenario.padEnd(8)}${row.cpuUs.median.toFixed(2).padStart(10)}  ` +
+          `${`${row.cpuUs.q1.toFixed(2)}-${row.cpuUs.q3.toFixed(2)}`.padEnd(15)}` +
+          `${row.userUs.toFixed(2).padStart(6)}${row.systemUs.toFixed(2).padStart(7)}${`${(row.busy * 100).toFixed(0)} %`.padStart(7)}   ` +
+          (gap
+            ? `${pct(gap.median)} ±${gap.medianInterval.toFixed(1)} (${pct(gap.q1)}..${pct(gap.q3)})` +
+              (row.server === AA_SERVER ? '  A/A' : '')
+            : ''),
+      );
+    }
+    for (const scenario of options.scenarios) {
+      const band = aaBand(rows, scenario);
+      if (band === undefined) continue;
+      const read = rows
+        .filter(
+          (row) => row.scenario === scenario && row.server !== 'plain' && row.server !== AA_SERVER && row.gapPercent,
+        )
+        .map((row) => {
+          const gap = row.gapPercent?.median as number;
+          const read = gapRead(row.gapPercent as Spread, band);
+          return `${row.server} ${pct(gap)} ${read ? 'is read' : 'cannot be told from noise'}`;
+        });
+      lines.push(`${scenario}: A/A band ±${band.toFixed(1)} %${read.length > 0 ? `; ${read.join('; ')}` : ''}`);
+    }
+    const loads = rounds.flatMap((round) => [...round.loadBefore.slice(0, 1), ...round.loadAfter.slice(0, 1)]);
+    lines.push(
+      `host: ${recorded.cpus} CPUs (${recorded.cpuModel}), Bun ${recorded.bun}, commit ${recorded.commit}, ${options.routes} routes, ` +
+        `load1 ${Math.min(...loads)} to ${Math.max(...loads)}, steal up to ${Math.max(...rounds.map((round) => round.stealPercent)).toFixed(1)} %, ` +
+        (placement.server
+          ? `server on CPU ${placement.server}, database on ${placement.database ?? 'any CPU'}, load on ${placement.load}`
+          : 'not pinned'),
+    );
+    for (const note of warned) lines.push(`note: ${note}`);
+    process.stdout.write(`${lines.join('\n')}\n`);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+    if (!owned) await sql`DELETE FROM users WHERE email LIKE ${`%${BENCH_DOMAIN}`}`.catch(() => {});
+    await sql.close();
+    for (const { served } of servers) {
+      served.server.kill();
+      await served.server.exited;
+    }
+    owned?.stop();
+  }
+}
+
 async function main() {
   const options = parseOptions(process.argv.slice(2));
   assertPinnedBun();
+  if (options.cpu) {
+    await runCpu(options);
+    return;
+  }
   const pinning = hostPinning();
   const cpuCount = pinning.allowed.length;
   const canPin = pinning.canPin;

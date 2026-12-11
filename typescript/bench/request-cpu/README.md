@@ -205,15 +205,107 @@ are summarized below, not committed.
 | `--check-budgets` | run the budget check (below) instead of the full bench |
 | `--write-budgets` | run the budget measure and write the budgets from it |
 | `--budgets PATH` | budgets to check or write (`request-cpu.budgets.baseline.json`) |
+| `--cpu` | run the CPU mode (below) instead of the full bench |
+
+## CPU mode
+
+The full bench reads CPU per request beside the bytes, and on a loaded host
+its CPU moves by up to 18 % between runs (A/A band, below): too much to read a
+gap of 5 %. `--cpu` measures CPU per request alone, at the precision of an
+A/B:
+
+```bash
+~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --cpu
+```
+
+- **Its own CPUs.** Every server runs on the first CPU this process may run
+  on, the bench's PostgreSQL cluster on the second, and the load on the
+  others. With two CPUs the database shares the load's; with `--database-url`
+  the database runs where its host puts it; with one CPU, without `taskset`
+  or with `--no-pin`, nothing is pinned. The run says which, once, on stderr
+  and under its table.
+- **wrk.** When `wrk` is installed, it drives a scenario of one `GET` or
+  `POST` route whose body does not change and whose answer is a 2xx on every
+  measured server, with one thread per load CPU (at most 4): the bench's own
+  load process, a Bun `fetch` loop, kept one pinned server about 70 % busy on
+  `health` on the host below, wrk keeps it busy. wrk tells a 2xx or 3xx
+  answer from any other, not one status from another. Otherwise (`insert`,
+  `mixed`, the method scenarios, or no `wrk`), the bench's own load process
+  drives every server of the scenario, with a warning: one scenario never
+  mixes the two. wrk takes whole seconds, so `--cpu` refuses fractional
+  `--seconds` and `--warmup`.
+- **The A/A band of the run.** `plain` runs twice, `plain` and `plain-aa`:
+  `plain-aa` against `plain`, round by round, is the noise of this host in
+  this run.
+- **Paired gaps.** Each round measures every server and scenario once, in an
+  order rotated each round and reversed every other round. The gap of a
+  server is its CPU per request over the mean of the two plain servers of the
+  same round, so a load that moves between rounds moves both sides of it.
+- **What it records.** Per window, user and system time from
+  `/proc/<pid>/stat`, the requests answered, the share of the wall time the
+  server was busy, and the steal of the server's CPU from `/proc/stat`; per
+  round, the load averages before and after and the steal. The servers run
+  as in production, without the collection log the full bench reads.
+
+Defaults: `health` and `get`, 9 rounds, 10 s measured after 3 s of warm-up,
+64 connections, the generated routes; `--scenarios`, `--rounds`,
+`--seconds`, `--warmup`, `--connections`, `--configs`, `--routes` and
+`--database-url` change them, and `--json` prints every window, every round
+and the rows. It reads no baseline and writes none: `--write-baseline`, the
+budget flags and the regression limits are refused. Inserted rows are deleted
+and the table vacuumed after each window that inserts, as in the full bench.
+
+It prints, per server and scenario, the median CPU per request, its
+quartiles, the median user and system time, how busy the server was, and the
+gap to plain as its median, the median's interval (the notch, ± 1.58 × IQR
+/ √n, which covered the median about 80 % of the time at 9 rounds and 89 % at
+36 in a simulation; two notches that do not overlap differ at about 95 %) and
+its quartiles; `--cpu` takes 3 rounds or more. Then, per scenario, the A/A band: the median gap of
+`plain-aa` against `plain` plus its interval, what two servers that differ by
+nothing but noise show in this run. A gap is read when its median lies
+outside the band and its interval does not contain 0; otherwise it cannot
+be told from noise on this host. The quartiles of single rounds stay as wide
+whatever the rounds; the intervals, and so the band, narrow as 1/√n: four
+times the rounds halve them.
+
+A run of the request path of main at `e7596047`, on a 4-vCPU Intel Xeon @
+2.10 GHz host, Bun 1.4.5, PostgreSQL 16, the defaults (9 rounds, generated
+routes), server on CPU 0, database on CPU 1, wrk on CPUs 2 and 3, load1 2.7
+to 4.1, steal at most 1.3 % a round:
+
+| Server | Scenario | CPU µs per request, median (q1 to q3) | User µs | System µs | Gap to plain, median ± interval (q1 to q3) |
+| --- | --- | --- | --- | --- | --- |
+| bare | health | 10.99 (10.88 to 11.87) | 4.45 | 6.72 | +12.8 ± 4.0 % (+8.3 to +15.9 %) |
+| matched | health | 11.62 (11.46 to 11.81) | 5.07 | 6.51 | +19.4 ± 4.1 % (+12.7 to +20.5 %) |
+| plain | health | 9.90 (9.65 to 10.12) | 3.39 | 6.57 | |
+| plain-aa | health | 9.69 (9.65 to 9.86) | 3.17 | 6.57 | −0.4 ± 1.9 % (−2.8 to +0.8 %), A/A |
+| bare | get | 34.39 (33.80 to 35.51) | 18.88 | 15.10 | +15.1 ± 3.1 % (+11.8 to +17.7 %) |
+| matched | get | 36.64 (36.21 to 38.38) | 21.58 | 15.70 | +23.1 ± 4.9 % (+17.6 to +26.9 %) |
+| plain | get | 30.30 (29.63 to 32.00) | 14.56 | 15.84 | |
+| plain-aa | get | 29.86 (29.58 to 30.09) | 14.65 | 15.26 | −2.3 ± 5.4 % (−8.6 to +1.7 %), A/A |
+
+Every server was busy 98 to 99 % of each window. The A/A band was 2.3 % on
+`health` and 7.7 % on `get`: every gap of `bare` and `matched` is read. The
+gap is user time: system time differs from plain's by at most 0.75 µs, user
+time by 1.1 and 1.7 µs on `health` (`bare`, `matched`) and 4.3 and 7.0 µs on
+`get`. An earlier run of the
+same method, from a script outside the bench, on main at `1d4069fb`, gave A/A
+bands of 3.5 % on `health` and 7.8 % on `get` over 9 rounds: on this host, a
+gap of 5 % reads on `health` at 9 rounds; on `get` it needs about four times
+the rounds, or a quieter host.
 
 ## Reading a result
 
 CPU time depends on the machine and its load, so the bench's CPU is not part
 of the gate (only the allocation budgets are, below), and its CPU baseline is a reference for its own host only: the
 output says when the host differs. A change on the request path quotes its
-CPU against `main` measured on one machine in the same session: run the bench
-on `main`, then on the change, alternate the two for at least three runs
-each, and state the host load.
+CPU against `main` measured on one machine in the same session, with the CPU
+mode: plain is in both runs, so the gap to plain, not the raw µs, carries
+from one run to the other. Run it on `main`, then on the change, then on
+`main` again, and quote each run's gap to plain with its interval, its A/A
+band and the host load: the change moves CPU when its notch overlaps neither
+`main` run's, that is when its gap differs from each by more than the sum of
+the two intervals.
 
 Bytes allocated per request depend on the code, Bun, the requests and the
 allocation pass's mode: between runs of the same mode and Bun, they repeat
