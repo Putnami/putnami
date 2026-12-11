@@ -11,6 +11,7 @@ import { effectiveConfig } from '../datasource-config';
 import { classifyOutcome, RepositoryError, type RepositoryErrorCode } from '../errors';
 import { assertSafeIdentifier, type EntityHelper, entityHelper, quoteIdentifier } from '../metadata';
 import { type QueryMetrics, recordQuery, recordQueryError, recordSlowQuery, type SqlOperation } from '../observability';
+import { recordStatement } from '../observability/statement-record';
 import type { PostgresConfig } from '../postgres/config';
 import { asDriverRows, CapturedQuery, isDriverResult, runNowOf } from '../postgres/sql-query';
 import { resolveDatasourceName } from '../primary-datasource';
@@ -111,12 +112,8 @@ abstract class RecordedStatement<R> extends AbortableStatement<R> implements Que
 
   /** Records the operation that read `rowCount` rows. */
   protected recorded(rowCount: number): void {
-    this.duration = performance.now() - this.start;
     this.rowCount = rowCount;
-    recordQuery(this, this.context);
-    if (this.slowQueryThresholdMs > 0) {
-      recordSlowQuery(this, this.slowQueryThresholdMs, this.context);
-    }
+    recordStatement(this, this.start, this.slowQueryThresholdMs, this.context);
   }
 
   failed(error: unknown): void {

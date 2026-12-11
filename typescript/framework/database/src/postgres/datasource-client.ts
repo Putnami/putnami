@@ -1,4 +1,9 @@
-import { type DatabaseSpanTarget, startQuerySpan } from '../observability/database-tracing';
+import {
+  type DatabaseSpanTarget,
+  type QuerySpan,
+  queryTraced,
+  startQuerySpan,
+} from '../observability/database-tracing';
 import type { ReservedSqlClient, SqlClient, TransactionSqlClient } from '../sql-client';
 import { type LeasedMember, leaseMember, memberSharerNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
 import {
@@ -247,9 +252,10 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
 /**
  * runNowOn sends a template statement in this turn on a member of `physical`
  * leased at once whose session holds `wanted`, as the client's dispatch
- * sends a query in its common case, and hands the driver's result out
- * unconverted: the Repository reads its own statement's rows into entities
- * itself. Any other case takes the client's own path (see {@link RunNow}).
+ * sends a query in its common case, and hands the member and the driver's
+ * result, unconverted, to `settle`, which gives the member back: the
+ * Repository reads its own statement's rows into entities itself. Any other
+ * case takes the client's own path (see {@link RunNow}).
  */
 function runNowOn(
   physical: DriverSql,
@@ -271,9 +277,13 @@ function runNowOn(
     if (leased === undefined) {
       return undefined;
     }
-    const span = startQuerySpan(target, () => statementText({ kind: 'template', strings, values }));
+    let span: QuerySpan | undefined;
     let query: { execute(): unknown; cancel(): unknown };
     try {
+      // A statement no span records builds no text for one.
+      span = queryTraced()
+        ? startQuerySpan(target, () => statementText({ kind: 'template', strings, values }))
+        : undefined;
       query = driverQuery(leased.sql, strings, values);
       query.execute();
     } catch (error) {
@@ -283,32 +293,11 @@ function runNowOn(
       throw reason;
     }
     // Sent in this turn, after the check above: no close can come between.
-    // As in dispatch, a release that throws settles the caller with what it
-    // threw, in place of the outcome: the caller always settles, and no
-    // rejection goes unhandled.
-    (query as unknown as Promise<unknown>).then(
-      (result) => {
-        span?.end(result);
-        try {
-          sharer.release(leased);
-        } catch (releaseError) {
-          settle.error(normalizeError(releaseError));
-          return;
-        }
-        settle.result(result);
-      },
-      (error: unknown) => {
-        const reason = normalizeError(error);
-        span?.fail(reason);
-        try {
-          sharer.release(leased);
-        } catch (releaseError) {
-          settle.error(normalizeError(releaseError));
-          return;
-        }
-        settle.error(reason);
-      },
-    );
+    // The statement gives the member back once the driver settled, and
+    // settles after it: as in dispatch, a release that throws settles it with
+    // what it threw, in place of the outcome, and no rejection goes unhandled.
+    settle.hold(sharer, leased, span);
+    (query as unknown as Promise<unknown>).then(settle.onResult, settle.onError);
     return query;
   };
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { setCollector, TelemetryCollector } from '@putnami/application';
+import { setCollector, startTelemetrySpan, TelemetryCollector } from '@putnami/application';
 import { drainMetrics } from '@putnami/application/testing';
 import {
   DateIso,
@@ -473,6 +473,75 @@ describe('a compiled find on the pool client', () => {
     const error = await new Repository(Items).find({ bogus: 1 } as never).catch((reason: unknown) => reason);
     expect((error as Error).message).toContain('Unknown property "bogus"');
     expect(statements()).toEqual([]);
+  });
+});
+
+describe('the span of a compiled find on the pool client', () => {
+  /** Runs `action` under a sampled, or unsampled, request span; returns that span's id. */
+  async function inRequest(action: () => Promise<unknown>, sampled = true): Promise<string> {
+    const request = startTelemetrySpan({
+      name: 'GET /items',
+      kind: 'server',
+      remoteContext: {
+        traceId: '0af7651916cd43dd8448eb211c80319c',
+        spanId: 'b7ad6b7169203331',
+        traceFlags: sampled ? '01' : '00',
+      },
+    });
+    await request.run(action);
+    request.finish();
+    return request.context.spanId;
+  }
+
+  /** The spans the finds recorded, past the request's. */
+  function findSpans(collector: TelemetryCollector) {
+    return collector.drainSpans().filter((span) => span.name !== 'GET /items');
+  }
+
+  it('ends a span, the child of the request span, once the driver answered, and gives the member back', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+    const parent = await inRequest(async () => {
+      const found = new Repository(Items).get({ id: 'i1' });
+      statements()[0]?.settle(result([itemRow('i1')]));
+      await found;
+    });
+
+    const [span, ...others] = findSpans(collector);
+    expect(others).toEqual([]);
+    expect(span).toMatchObject({ parentSpanId: parent, name: 'SELECT now_items', kind: 3, statusCode: 0 });
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it("fails its span with the server's SQLSTATE when the driver fails, and gives the member back", async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+    await inRequest(async () => {
+      const found = new Repository(Items).get({ id: 'i1' });
+      statements()[0]?.fail(Object.assign(new Error('duplicate key'), { errno: '23505' }));
+      await found.catch(() => undefined);
+    });
+
+    const [span] = findSpans(collector);
+    expect(span?.statusCode).toBe(2);
+    expect(span?.attributes['error.type']).toBe('23505');
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('records no span under an unsampled request', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+    await inRequest(async () => {
+      const found = new Repository(Items).get({ id: 'i1' });
+      statements()[0]?.settle(result([itemRow('i1')]));
+      await found;
+    }, false);
+
+    expect(findSpans(collector)).toEqual([]);
+    expect(memberIsFree()).toBe(true);
   });
 });
 
@@ -1079,14 +1148,10 @@ describe('memberSharerNow', () => {
 });
 
 describe('a statement sent at once that the client does not send itself', () => {
-  const settle = {
-    result: () => {
-      throw new Error('settled a statement that was not sent');
-    },
-    error: () => {
-      throw new Error('settled a statement that was not sent');
-    },
+  const unsent = () => {
+    throw new Error('settled a statement that was not sent');
   };
+  const settle = { hold: unsent, onResult: unsent, onError: unsent };
   const strings = Object.assign(['SELECT 1'], { raw: ['SELECT 1'] }) as unknown as TemplateStringsArray;
 
   it('returns undefined and sends nothing on a closed client, so the caller takes the client path', async () => {

@@ -126,7 +126,7 @@ let queryLoggerBase: Logger | undefined;
 let queryLogger: Logger | undefined;
 
 /** The `database` logger of `context`, derived again only when the base logger changes. */
-function databaseLogger(context: Context | undefined): Logger {
+export function databaseLogger(context: Context | undefined): Logger {
   const base = loggerOf(context);
   if (base !== queryLoggerBase || queryLogger === undefined) {
     queryLoggerBase = base;
@@ -143,7 +143,16 @@ function databaseLogger(context: Context | undefined): Logger {
  */
 export function logQueryExecuted(record: QueryRecord, context: object | undefined = tryContext()): void {
   const logger = databaseLogger(context as Context | undefined);
-  if (logger.isEnabled('debug')) {
+  logQueryExecutedBy(logger, logger.isEnabled('debug'), record);
+}
+
+/**
+ * {@link logQueryExecuted} with `logger`, the {@link databaseLogger} of the
+ * query's context, and `written`, whether it writes DEBUG records: the
+ * caller that already asked does not ask again.
+ */
+export function logQueryExecutedBy(logger: Logger, written: boolean, record: QueryRecord): void {
+  if (written) {
     logger.debug(MSG_QUERY_EXECUTED, databaseFields(queryGroup(record, OUTCOME_SUCCESS)));
   } else {
     logger.debug(MSG_QUERY_EXECUTED);

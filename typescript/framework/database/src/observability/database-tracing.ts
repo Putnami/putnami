@@ -62,7 +62,7 @@ const ERRNO = /^E[A-Z]+$/;
 const TRANSACTION_STATEMENTS = new Set(['BEGIN', 'COMMIT', 'ROLLBACK']);
 
 /** Whether a span started now would be recorded: a collector runs and the active span is sampled. */
-function tracing(): boolean {
+export function queryTraced(): boolean {
   if (getCollector() === undefined) return false;
   const context = activeTelemetryContext();
   return context !== undefined && (Number.parseInt(context.traceFlags, 16) & 1) === 1;
@@ -74,7 +74,7 @@ function tracing(): boolean {
  * only for a traced query, and its literals never reach the span.
  */
 export function startQuerySpan(target: DatabaseSpanTarget | undefined, statement: () => string): QuerySpan | undefined {
-  if (!tracing()) return undefined;
+  if (!queryTraced()) return undefined;
   const shape = databaseSpan({ ...target, statements: [statement()] });
   const text = shape.attributes[ATTR_DB_QUERY_TEXT];
   if (typeof text === 'string' && TRANSACTION_STATEMENTS.has(text.toUpperCase())) return undefined;
@@ -100,7 +100,7 @@ export function startQuerySpan(target: DatabaseSpanTarget | undefined, statement
 
 /** Start the span of a transaction about to begin, or return undefined when it is not traced. */
 export function startTransactionSpan(target: DatabaseSpanTarget | undefined): TransactionSpan | undefined {
-  if (!tracing()) return undefined;
+  if (!queryTraced()) return undefined;
   // The outcome is known once the transaction ends.
   const shape = databaseTransactionSpan({ ...target, outcome: DB_TRANSACTION_COMMIT });
   const { [ATTR_DB_TRANSACTION_OUTCOME]: _outcome, ...attributes } = shape.attributes;

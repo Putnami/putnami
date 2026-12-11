@@ -1,5 +1,7 @@
 import { tryContext } from '@putnami/runtime';
-import type { RunNow, RunSettle } from './postgres/sql-query';
+import type { QuerySpan } from './observability/database-tracing';
+import type { MemberSharer, SharedMember } from './postgres/driver-pool';
+import { normalizeError, type RunNow, type RunSettle } from './postgres/sql-query';
 import type { SqlQuery, SqlResult } from './sql-client';
 
 /**
@@ -292,15 +294,20 @@ function failure(statement: { failed(error: unknown): void }, error: unknown): u
 
 /**
  * One statement sent through {@link RunNow} under the cancellation of
- * {@link abortableQuery}, in one object: its settlement, its answer, its
- * abort listener (the one function it makes), and what its caller makes of
- * its result in {@link read} and sees of its failure in {@link failed}. A
- * caller extends it with those two, so a statement and its reading are one
- * object: no closure per statement.
+ * {@link abortableQuery}, in one object: the member it was sent on, which it
+ * gives back once the driver settled, its settlement, its answer, its abort
+ * listener and the driver's two continuations (the three functions it
+ * makes), and what its caller makes of its result in {@link read} and sees of
+ * its failure in {@link failed}. A caller extends it with those two, so a
+ * statement and its reading are one object: no closure per statement.
  */
 export abstract class AbortableStatement<R> implements RunSettle {
   query: { cancel(): unknown } | undefined = undefined;
   private done = false;
+  /** The member the statement was sent on, its sharer and its span: see {@link hold}. */
+  private sharer: MemberSharer | undefined = undefined;
+  private member: SharedMember | undefined = undefined;
+  private span: QuerySpan | undefined = undefined;
   private resolve: ((value: R) => void) | undefined = undefined;
   private reject: ((reason: unknown) => void) | undefined = undefined;
   /** The request's abort hooks, or the context's own signal, that {@link abortableRun} found. */
@@ -325,6 +332,42 @@ export abstract class AbortableStatement<R> implements RunSettle {
    * rejects instead.
    */
   abstract failed(error: unknown): void;
+
+  /** The driver's result: the member goes back, then the answer settles. */
+  readonly onResult = (result: unknown): void => {
+    this.span?.end(result);
+    if (this.gaveBack()) this.result(result);
+  };
+
+  /** The driver's error, normalized: the member goes back, then the answer rejects. */
+  readonly onError = (error: unknown): void => {
+    const reason = normalizeError(error);
+    this.span?.fail(reason);
+    if (this.gaveBack()) this.error(reason);
+  };
+
+  hold(sharer: MemberSharer, member: SharedMember, span: QuerySpan | undefined): void {
+    this.sharer = sharer;
+    this.member = member;
+    this.span = span;
+  }
+
+  /**
+   * Gives back the member the statement was sent on. A release that throws
+   * settles the answer with what it threw, in place of the outcome: false.
+   */
+  private gaveBack(): boolean {
+    const sharer = this.sharer;
+    // Given back once, whatever calls the continuations.
+    this.sharer = undefined;
+    try {
+      sharer?.release(this.member as SharedMember);
+    } catch (releaseError) {
+      this.error(normalizeError(releaseError));
+      return false;
+    }
+    return true;
+  }
 
   /** Governs the statement by `hooks`, else by `signal`. */
   governBy(hooks: RequestAbortHooks | undefined, signal: AbortSignal | undefined): void {
@@ -356,7 +399,8 @@ export abstract class AbortableStatement<R> implements RunSettle {
     }
   }
 
-  result(result: unknown): void {
+  /** Settles the answer with what {@link read} makes of the driver's result. */
+  private result(result: unknown): void {
     if (this.settled()) return;
     let value: R;
     try {
@@ -368,7 +412,8 @@ export abstract class AbortableStatement<R> implements RunSettle {
     this.resolve?.(value);
   }
 
-  error(error: unknown): void {
+  /** Rejects the answer with `error`. */
+  private error(error: unknown): void {
     if (this.settled()) return;
     this.reject?.(failure(this, error));
   }

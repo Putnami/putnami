@@ -3,9 +3,11 @@ import { REDACTED, useLogger } from '@putnami/runtime';
 import {
   type DatabaseSpanTarget,
   databaseErrorType,
+  type QuerySpan,
   startQuerySpan,
   startTransactionSpan,
 } from '../observability/database-tracing';
+import type { MemberSharer, SharedMember } from './driver-pool';
 import type {
   ReservedSqlClient,
   SqlClient,
@@ -73,19 +75,28 @@ export function dispatchOf(client: SqlClient): Dispatch | undefined {
   return (client as unknown as { [DISPATCH]?: Dispatch })[DISPATCH];
 }
 
-/** What a statement sent through {@link RunNow} settles into; neither member may throw. */
+/**
+ * What a statement sent through {@link RunNow} settles into. The client hands
+ * it the member it was sent on with {@link RunSettle.hold}, then continues the
+ * driver query with {@link RunSettle.onResult} and {@link RunSettle.onError}:
+ * the statement gives the member back once the driver settled and settles
+ * after it, so the client builds no callback of its own per statement.
+ * None of its members may throw.
+ */
 export interface RunSettle {
-  /** The driver's result, as the driver made it: rows unconverted. */
-  result(result: unknown): void;
-  /** The driver's error, normalized (see {@link normalizeError}). */
-  error(error: unknown): void;
+  /** Takes the member `sharer` shared for the statement, and the span of the statement, if traced. */
+  hold(sharer: MemberSharer, member: SharedMember, span: QuerySpan | undefined): void;
+  /** Called with the driver's result, as the driver made it: rows unconverted. */
+  readonly onResult: (result: unknown) => void;
+  /** Called with the driver's error. */
+  readonly onError: (error: unknown) => void;
 }
 
 /**
  * Sends a template statement in this turn, on a connection a datasource
  * client leases at once and whose session holds the datasource's
- * `search_path`, and settles through `settle` once the connection was given
- * back.
+ * `search_path`, and hands `settle` the connection and the driver's outcome
+ * (see {@link RunSettle}).
  *
  * It returns the driver query, which `cancel()` cancels, or undefined when
  * the statement takes the client's own path instead and nothing was sent: no
