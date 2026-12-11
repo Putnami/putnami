@@ -170,7 +170,7 @@ export class Logger {
       countLogRecord('debug', false);
       return;
     }
-    this.write('debug', message, params);
+    this.#write('debug', message, params);
   }
 
   /** Log at `info` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
@@ -180,7 +180,7 @@ export class Logger {
       countLogRecord('info', false);
       return;
     }
-    this.write('info', message, params);
+    this.#write('info', message, params);
   }
 
   /** Log at `warn` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
@@ -190,7 +190,7 @@ export class Logger {
       countLogRecord('warn', false);
       return;
     }
-    this.write('warn', message, params);
+    this.#write('warn', message, params);
   }
 
   /** Log at `error` level. The message or an `Error` param is recorded with its cause chain; other params become structured data. */
@@ -217,11 +217,14 @@ export class Logger {
       countLogRecord(level, false);
       return;
     }
-    this.write(level, message, params);
+    this.#write(level, message, params);
   }
 
-  /** Counts a record the level lets through, and writes it to every sink. */
-  private write(level: LogLevel, message: unknown, params: unknown[]): void {
+  /**
+   * Counts a record the level lets through, and writes it to every sink. An
+   * ES private name: a subclass's own `write` does not replace it.
+   */
+  #write(level: LogLevel, message: unknown, params: unknown[]): void {
     countLogRecord(level, true);
     const context = tryContext<Context>();
     const entry = buildEntry(level, message, params, context, this.loggerName);

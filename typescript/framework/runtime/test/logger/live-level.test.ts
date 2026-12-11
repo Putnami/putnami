@@ -228,6 +228,38 @@ describe('a record below the level', () => {
     expect(sink.entries).toEqual([]);
     expect(Object.fromEntries(counts)).toEqual({ 'debug/dropped': 2, 'info/dropped': 1, 'warn/dropped': 1 });
   });
+
+  it('is written and counted as emitted by a logger that skips the level check', () => {
+    const counts = new Map<string, number>();
+    const remove = observeLogRecords((level: LogLevel, outcome: LogRecordOutcome) => {
+      counts.set(`${level}/${outcome}`, (counts.get(`${level}/${outcome}`) ?? 0) + 1);
+    });
+    setLogLevel('error');
+    const logger = new MemoryLogger('skips');
+    logger.debug('d');
+    logger.info('i');
+    logger.warn('w');
+    remove();
+    expect(logger.entries.map((e) => e.message)).toEqual(['d', 'i', 'w']);
+    expect(Object.fromEntries(counts)).toEqual({ 'debug/emitted': 1, 'info/emitted': 1, 'warn/emitted': 1 });
+  });
+
+  it('reaches the sinks of a subclass that declares its own write', () => {
+    class Writing extends Logger {
+      written: unknown[] = [];
+      write(line: unknown): void {
+        this.written.push(line);
+      }
+    }
+    setLogLevel('info');
+    const sink = new MemorySink();
+    const logger = new Writing([sink], 'sub');
+    logger.info('i');
+    logger.warn('w');
+    logger.error('e');
+    expect(sink.entries.map((e) => e.message)).toEqual(['i', 'w', 'e']);
+    expect(logger.written).toEqual([]);
+  });
 });
 
 describe('Logger.isEnabled', () => {

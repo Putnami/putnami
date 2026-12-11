@@ -442,8 +442,9 @@ class MemberSet {
   /** {@link release} of `member`, held shared or alone, once. */
   releaseMember(member: Member, shared: boolean): void {
     if (shared) {
-      // A member no operation shares has nothing to give back: a second
-      // release of one share must not give it to two operations.
+      // A member no operation shares has nothing to give back: a release
+      // past its last share does not hand it out twice. Each share is still
+      // the caller's to release once.
       if (member.shared <= 0) return;
       member.shared--;
       if (member.shared > 0 || member.exclusive) {
