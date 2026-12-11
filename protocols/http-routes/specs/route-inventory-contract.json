@@ -3,73 +3,42 @@
   "protocolVersion": 1,
   "feature": "http-routes/route-inventory-contract",
   "outcomes": [
-    "A deployment edge admits exactly the declared routes and methods of a workload",
-    "An inventory in which a public route could reach a private one is refused before it is deployed",
-    "Go and TypeScript producers emit byte-identical inventories with the same digest for the same routes",
-    "Two pull requests that change different routes do not conflict on the committed inventory",
-    "A tool finds the pages that prove a feature requirement, and the path that renders each, with one read of the inventory"
+    "A deployment edge admits exactly a workload's declared routes and methods.",
+    "An inventory in which a public route could reach a private one is refused.",
+    "Go and TypeScript producers emit byte-identical inventories for the same routes."
   ],
   "nonGoals": [
-    "OpenAPI as an input: it cannot describe file-system routes, static outputs or public files, as ADR route-inventory-is-not-openapi records",
-    "Framework-specific route discovery, which each framework owns",
-    "Cloud release ingestion, load-balancer reconciliation and provider resources"
+    "OpenAPI as an input.",
+    "Framework-specific route discovery, which each framework owns."
   ],
   "requirements": [
     {
       "id": "the-identifiers-are-pinned",
-      "text": [
-        "The protocol identifier is putnami.http-routes.v1 and the schema URL is https://putnami.dev/schemas/putnami-http-routes-v1.json.",
-        "The published schema carries that $id and pins that protocol, and its members match the Go types of the manifest, a route and its provenance."
-      ]
+      "text": "The protocol identifier and schema are pinned and match the Go types."
     },
     {
       "id": "an-inventory-fails-closed",
-      "text": [
-        "An inventory parses strictly and fails as a whole: an unknown member or protocol, an unsupported pattern, an unsafe escape, a duplicate method or route, a missing provenance or publicEdge, and a malformed or mismatched digest are errors with stable codes.",
-        "Every valid fixture validates, every invalid one fails with its expected code, and every expected code is registered.",
-        "The TypeScript validator of @putnami/application gives every fixture the same verdict and code."
-      ]
+      "text": "An invalid inventory fails as a whole with a stable code, the same in Go and TypeScript."
     },
     {
       "id": "visibility-never-widens",
-      "text": [
-        "Two routes of one match language with a shared method are duplicates, whatever their parameter names.",
-        "Routes of different languages may overlap only when their visibility agrees: a public prefix, template or catch-all that could match a private route with a shared method is http_routes.visibility_overlap.",
-        "Overlap is computed on segment boundaries."
-      ]
+      "text": "A public route that could match a private one is refused."
     },
     {
       "id": "the-serialization-is-canonical",
-      "text": [
-        "Canonicalization sorts methods and routes, serializes the protocol and the routes with two-space indentation and one trailing newline, and sets the digest to sha256: and the SHA-256 hex of those bytes.",
-        "The full fixture yields the committed cross-language golden and its pinned digest, whatever the route order and method case of the input, on every run.",
-        "The TypeScript serializer reproduces the golden bytes and digest without mutating its input."
-      ]
+      "text": "Serialization is canonical and reproduces the cross-language golden and digest."
     },
     {
       "id": "the-committed-form-derives-its-digest",
-      "text": [
-        "The artifact form carries the digest; the committed form is the canonical artifact bytes without the digest member.",
-        "A strict parser accepts an inventory without a digest and returns it with the digest it computes, the one the artifact form carries; a present digest is checked as before.",
-        "The TypeScript validator of @putnami/application accepts the committed form of every valid fixture and derives the same digest."
-      ]
+      "text": "The committed form omits the digest, which a reader derives."
     },
     {
       "id": "producers-emit-valid-inventories",
-      "text": [
-        "The Go HTTP server describes its typed, manual, stream and static-mount routes, catch-all templates included, as an inventory that validates and is the same on every describe, and it fails on an anonymous wildcard.",
-        "The TypeScript extension merges the framework fragments into an inventory that validates and is the same on every run, and it fails on an unsupported pattern.",
-        "The page, action and static-asset routes of @putnami/web canonicalize and pass the strict parser."
-      ]
+      "text": "The Go and TypeScript producers emit valid, deterministic inventories."
     },
     {
       "id": "a-page-route-carries-what-it-proves",
-      "text": [
-        "A page route may carry proves, a list of {feature, requirement, at}: a feature ID, a requirement ID, and a concrete path the route admits.",
-        "Proves on another route, an empty or repeated list, a bad ID or an unadmitted at is http_routes.invalid_proof; a bad shape fails to parse.",
-        "The list sorts by feature, requirement and at; the digest covers it, and an inventory without it keeps its bytes.",
-        "The TypeScript validator of @putnami/application gives every proves fixture the same verdict and code."
-      ]
+      "text": "A page route may list the feature requirements it proves, validated and digested."
     }
   ],
   "decisions": [

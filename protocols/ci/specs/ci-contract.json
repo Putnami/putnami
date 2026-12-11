@@ -4,278 +4,146 @@
   "feature": "ci/ci-contract",
   "outcomes": [
     "A reviewer reads in Git what a run executes, publishes and deploys, and a command explains it locally.",
-    "An extension reads the impacted plan of a change and admits it as one ChangePlan with one digest.",
-    "A run's verdict names the tree it tested and what its producer does not know.",
-    "A repository states, next to the code each rule governs, what each verdict gap and each declaration change costs a change, by directory and by feature maturity."
+    "A change's impacted plan is admitted as one digested ChangePlan.",
+    "A verdict names the tree it tested and what its producer does not know, and nearby policy files price its gaps."
   ],
   "nonGoals": [
-    "Granting trust, resources, publication or deploy authority, which the execution plane owns.",
-    "Signing a verdict or verifying a signature.",
-    "Impact planning in the CLI and the behavior of the Cloud ci commands beyond the contract.",
-    "Reading putnami.ci.json versions 1 and 2.",
-    "Applying a verdict policy, which the CI plane owns. A policy never changes the verdict."
+    "Granting trust, publication or deploy authority.",
+    "Signing or verifying verdicts.",
+    "Enforcing environment access, which the provider does."
   ],
   "requirements": [
     {
       "id": "the-document-is-version-3-and-strict",
-      "text": [
-        "putnami.ci.json is version 3 and names its schema.",
-        "Each of the six valid fixtures parses without a finding and is already canonical, and each invalid fixture is refused with its stable code.",
-        "A duplicate key and a trailing value are refused.",
-        "The embedded schema is closed, pins version 3 and declares commands, flags, runner, distribution, rules and envs, and none of env, runners, jobs, gate or branches."
-      ]
+      "text": "The CI document is a strict version 3 document under a closed schema."
     },
     {
       "id": "commands-run-in-order-with-their-flags",
-      "text": [
-        "commands lists in order the commands a run executes.",
-        "An entry blocks unless failOnError is false, and a duplicate, a malformed name, too many entries and an empty list are refused. flags are kept as authored, and a flag that is not a long option is refused.",
-        "A bare command name, glob or selector decodes like its array or object form and is written back bare, an explicit failOnError true is the default, and publish false is the only boolean publish."
-      ]
+      "text": "Commands keep their run order and flags, and shorthands round-trip."
     },
     {
       "id": "the-runner-object-is-opaque",
-      "text": "runner is an object the document keeps as authored for the runner, and its key order does not change the digest. A runner that is not an object is refused."
+      "text": "The runner object is kept as authored, and its key order does not change the digest."
     },
     {
       "id": "rules-are-first-match",
-      "text": [
-        "A rule has exactly one trigger: branches, tags or pullRequests.",
-        "The first matching rule decides, and explain reports the commands and flags.",
-        "A push that no rule matches publishes nothing, a pull request matches a pullRequests rule with {number} rendered, and a tag publishes by convention unless a tags rule matches it, where publish false opts it out.",
-        "An unknown event and a tag event without a tag are refused.",
-        "A command that explains an event names the rule it matched and the channels it publishes."
-      ]
+      "text": "A rule has one trigger, and the first matching rule decides."
     },
     {
       "id": "explain-states-one-tag-request",
-      "text": [
-        "For a tag that no tags rule matches, a command that explains the event states one publish request: when the commit carries no other line's tag, the immutable channel the tag encodes to and a publish of every member with --all, its authorization unresolved.",
-        "It states that a publish without --scope is refused under several lines' tags, and so is a tag that encodes to no portable channel.",
-        "The commands keep --impacted, and publish stays empty in the structured explanation."
-      ]
+      "text": "Explaining an unmatched tag states its implicit publish request."
     },
     {
       "id": "branch-globs-are-slash-aware",
-      "text": [
-        "A branch glob matches a branch name without a refs/ prefix: * stays inside one segment, ** spans segments, and a literal matches only itself.",
-        "An empty glob, a refs/ prefix, a leading, trailing or doubled slash, a bracket, a question mark and ** inside a segment are refused, and so is matching a refs/ name."
-      ]
+      "text": "Branch globs follow one pinned, slash-aware dialect."
     },
     {
       "id": "distribution-is-a-closed-vocabulary",
-      "text": [
-        "Every distribution member is validated against a closed vocabulary: the namespace, the visibility levels, channel names, member selectors and registry ecosystems.",
-        "A mirror target is an HTTPS URL or a registry destination within the distribution protocol's size bound, with no credential, query, fragment or control character, and a diagnostic never echoes a target that carries a secret."
-      ]
+      "text": "Distribution members use a closed vocabulary, and mirror targets carry no credentials."
     },
     {
       "id": "environments-follow-channels",
-      "text": [
-        "An environment's approval constraint other than manual, a malformed rollout, a non-portable channel in a workload rule, a workload rule without a selector and too many workload rules are refused, and a manual, progressive environment is admitted.",
-        "For each channel a rule advances, explain lists the environments that follow it, directly or through a workload rule."
-      ]
+      "text": "Environments are validated, and explain lists the environments each channel reaches."
     },
     {
       "id": "workload-rules-own-their-domains",
-      "text": [
-        "A workload rule's domains replace the artifact's domains in its environment; [] means none, absent keeps them.",
-        "A domain that is not a lowercase DNS host whose last label starts with a letter, a repeated domain and more than 32 domains in one rule are refused.",
-        "A host that rules of two environments, or two rules of one environment, set is refused with ci.domain_owner, naming the host and both owners.",
-        "Explain lists, per environment a published channel reaches, the rules that set domains."
-      ]
+      "text": "Workload domains are validated, and one environment owns each host."
     },
     {
       "id": "variants-route-pull-request-channels",
-      "text": [
-        "A variant channel is a portable name or a prefix with one trailing *, as pr-*; each matching channel is one instance named by it.",
-        "Another *, a bare *, a non-portable prefix, and a variant that can match another variant's, the main or a workload rule's channel of its environment are refused.",
-        "An instance claims no custom domain, set by a rule or the artifact; a provider may route it by host.",
-        "Explain lists the instances each advanced channel creates."
-      ]
+      "text": "Variant channel patterns are validated, and their instances claim no domains."
     },
     {
       "id": "environments-declare-who-reaches-them",
-      "text": [
-        "An environment's access is public, the default, or members; any other value is refused.",
-        "With members, only the members of the workspace reach the environment's hosts, its variant instances included, and the provider enforces it."
-      ]
+      "text": "An environment's access is public or members; any other value is refused."
     },
     {
       "id": "retain-declares-a-channel-lifetime",
-      "text": [
-        "retain is authored intent: it survives canonicalization and changes the digest.",
-        "It is while-open on a pull-request rule whose channels all carry {number}, or 1d to 365d on a rule that publishes.",
-        "A Go duration, a bare number, 0d, 366d, while-open on another trigger or a shared channel, and retain on a rule that publishes nothing are refused with ci.invalid_retain at rules[i].retain, naming a wrong trigger alone and the shared channels in order.",
-        "Explain reports the lifetime, or none."
-      ]
+      "text": "A rule's retain is digested intent, validated in spelling and placement, and explained."
     },
     {
       "id": "baseline-names-a-channel-the-rule-reads",
-      "text": [
-        "baseline is authored intent: it survives canonicalization and changes the digest.",
-        "It names a portable channel the rule reads and never advances, a protected one included.",
-        "A channel the same rule publishes, a {number} placeholder, a non-portable name and a baseline on a rule that publishes nothing are refused with ci.invalid_baseline at rules[i].baseline.",
-        "Explain reports the baseline of the matched rule, or none."
-      ]
+      "text": "A rule's baseline is digested intent naming a channel it reads, and explained."
     },
     {
       "id": "one-canonical-form-and-digest",
-      "text": [
-        "The same document always has the same digest, and the order of commands and of rules is semantic and changes it.",
-        "The canonical form pins the $schema URL and ends with a newline.",
-        "A formatter writes that form, its check mode fails on a document that is not in it, and it refuses an invalid document."
-      ]
+      "text": "A document has one canonical form and digest, which the formatter writes or checks."
     },
     {
       "id": "review-is-guidance-without-authority",
-      "text": [
-        "review is an optional closed profile that requires enabled, a known fallbackEngine, one or more distinct known focus areas and instructions.",
-        "A credential, image, command, mcp, provider or approval member, a null, a case variant and a duplicate key are refused.",
-        "Too many instructions, or one too long, padded or holding a control character, are refused at their field.",
-        "The guidance enters the digest, enabled false is kept, and an absent review leaves a document's canonical bytes unchanged."
-      ]
+      "text": "The review profile is bounded guidance that enters the digest and carries no authority."
     },
     {
       "id": "validating-commands-resolve-the-graph",
-      "text": [
-        "A document that declares distribution or envs has provider sections, and a document with commands only has none.",
-        "A validating command resolves every command against the workspace's graph jobs and refuses one it does not find, with ci.unknown_task at its field.",
-        "It refuses a document with provider sections in a workspace without a release-set provider."
-      ]
+      "text": "Validation resolves every command against the workspace graph."
     },
     {
       "id": "a-deploy-binds-the-published-release-set",
-      "text": [
-        "A deploy binds the exact release-set ref of the successful publish outcome, and validation refuses any other ref, such as the head a channel moved to after the publish.",
-        "Binding fails closed: without an outcome, without a deploy ref, or with an invalid outcome ref, nothing is bound.",
-        "An authored document cannot carry a release-set ref."
-      ]
+      "text": "A deploy binds exactly the published release-set ref, and fails closed otherwise."
     },
     {
       "id": "the-change-plan-v1-is-frozen",
-      "text": [
-        "ChangePlan version 1 has the digest domain putnami/change-plan/v1, and the golden fixture keeps its pinned digest.",
-        "Every valid change-plan fixture is the exact indented encoding of its plan, validates and has the digest expectations.json lists, and the golden plan has its exact canonical bytes.",
-        "The cache summary is outside the digest.",
-        "The fixtures on disk are exactly those expectations.json lists."
-      ]
+      "text": "ChangePlan version 1 and its fixtures keep their pinned digests."
     },
     {
       "id": "a-change-plan-is-admitted-only-when-canonical",
-      "text": [
-        "Every invalid change-plan fixture is refused with its expected reason.",
-        "With the digest re-stamped, validation and the digest each refuse a single defect: an incomplete generator, a repository without a remote or with credentials, a revision that is not full lowercase hex, an unsorted list, partial transitive dependents, a non-canonical task or an inconsistent cache summary.",
-        "A malformed digest is refused.",
-        "Derived transitive dependents keep closure order and are never null."
-      ]
+      "text": "A change plan is admitted only when canonical, and each defect is refused alone."
     },
     {
       "id": "an-impact-plan-is-validated",
-      "text": [
-        "Every invalid impact-plan fixture is refused with its expected reason, and the fixtures on disk are exactly those expectations.json lists.",
-        "Validation refuses an incomplete generator, a command list that is empty or holds an empty name or whitespace, an uppercase revision, an unsorted or duplicated list, a non-canonical task and an inconsistent cache summary, and keeps the requested command order."
-      ]
+      "text": "Every impact-plan fixture gets its verdict, and each defect is refused."
     },
     {
       "id": "the-projection-is-one-change-plan",
-      "text": [
-        "ChangePlanFromImpactPlan projects every valid impact-plan fixture, with the repository of the change plan it names, onto that change plan byte for byte, digest included.",
-        "It refuses an unknown version or a repeated command as the impact plan's defect and every other defect as the change plan's, derives the transitive dependents from the closure, projects a nil list like an empty one, and shares no list with its input."
-      ]
+      "text": "An impact plan projects onto exactly one change plan, refusing what it refuses."
     },
     {
       "id": "producers-reproduce-the-corpus",
-      "text": [
-        "A producer of impact plans rebuilds every valid impact-plan fixture byte for byte from its scrambled planner data, and the projection of what it builds from the planner data of each valid change-plan fixture is that fixture, digest included.",
-        "It never emits a plan the protocol refuses: for the planner data of an invalid fixture, it refuses with the protocol's reason or emits a different, valid plan."
-      ]
+      "text": "The CLI reproduces the plan corpus and never emits a plan the protocol refuses."
     },
     {
       "id": "the-verdict-corpus-is-the-conformance-case",
-      "text": [
-        "Every valid verdict fixture is the exact indented encoding of its verdict, round-trips through its compact encoding and has the answer and mark expectations.json lists.",
-        "ParseVerdict refuses every invalid fixture with its expected reason, and the fixtures on disk are exactly those listed.",
-        "The valid fixtures cover every answer, the verified, checked and absent marks, every gap kind and both tested checkouts."
-      ]
+      "text": "Every verdict fixture gets its verdict, and the corpus covers the vocabulary."
     },
     {
       "id": "the-answer-and-the-mark-are-folds",
-      "text": [
-        "An answer fold keeps the most severe of failed, infrastructure, canceled, unanswered and passed, in either order. unsupported is the fold of no answer and the mildest of all, and an unknown answer folds as unsupported.",
-        "The verdict answer folds the required checks only, so an advisory check never changes it.",
-        "A passed verdict is verified without a gap and checked with one, and any other answer has no mark."
-      ]
+      "text": "The answer folds the required checks to the most severe of failed, infrastructure, canceled, unanswered and passed, no or only unsupported answers folding to the non-blocking unsupported, and the mark follows it."
     },
     {
       "id": "gaps-name-what-is-missing-or-unknown",
-      "text": [
-        "A declaration change without an approval is a gap whether it weakens the declaration or not.",
-        "A producer that does not know the impact or the declarations records an unknown-impact or unknown-declarations gap, and a passed verdict is then checked, never verified.",
-        "A project without counts adds only to projectsUnknown and carries an unknown-requirements gap, not a no-requirement gap.",
-        "The root project is /, listed first, named by its gaps and reaching the others."
-      ]
+      "text": "Gaps name unapproved declarations and unknown evidence, which keep a pass checked."
     },
     {
       "id": "a-verdict-is-validated",
-      "text": [
-        "ValidateVerdict refuses each defect with its own reason: a statement or predicate type other than in-toto v1 and verdict v1, a null list, a subject that is not the repository at its head, a revision that is not a full lowercase object id, an unknown tested checkout, a merge without a base, a malformed run, a list that is unsorted, duplicated, malformed or over its bound, sums or gaps that do not match, a mark that does not follow, a bad computedAt and a revision below 1.",
-        "It admits a verdict at its bounds."
-      ]
+      "text": "Validation refuses each verdict defect and admits a verdict at its bounds."
     },
     {
       "id": "verdict-identities-are-canonical",
-      "text": [
-        "A project id of at most 512 bytes is /, or a slash and a workspace path with no empty, . or .. segment, backslash, padding or control character.",
-        "The repository is a credential-free https, http or ssh URL with a path and no user, query, fragment, trailing slash or space.",
-        "The reference is a full Git reference under refs/ that Git's ref spelling admits."
-      ]
+      "text": "Project ids, repositories and references in a verdict are canonical."
     },
     {
       "id": "verdicts-parse-strictly-against-one-schema",
-      "text": [
-        "ParseVerdict reads one strict JSON verdict of at most MaxVerdictBytes and refuses a larger one, a trailing value, truncated data, a wrong type and a non-object.",
-        "The embedded verdict schema has its $id, closes all sixteen object schemas and is returned as a copy.",
-        "It lists the members of each Go type, required exactly when Go always writes them, and states the vocabularies, bounds and patterns of the Go code."
-      ]
+      "text": "Verdicts parse strictly and bounded, against a closed schema that tracks the Go types."
     },
     {
       "id": "verdict-policies-parse-strictly-against-one-schema",
-      "text": [
-        "ParseVerdictPolicy reads one strict JSON verdict policy of at most MaxVerdictPolicyBytes and refuses a larger one, a duplicate key, an unknown member, a second value, a wrong type and a non-object.",
-        "The embedded policy schema has its $id, closes all five object schemas and is returned as a copy.",
-        "It lists the declaration kinds, gap keys, values and maturities of the Go validator, with a map by maturity exactly on the keys that concern a feature."
-      ]
+      "text": "Verdict policies parse strictly and bounded, against a closed schema."
     },
     {
       "id": "a-verdict-policy-is-validated",
-      "text": [
-        "ValidateVerdictPolicy refuses a path that is not a clean workspace-relative path to putnami.verdict-policy.json, another $schema, an unknown declaration kind or gap key, the policy kind, the unapproved-declaration gap, unknown-impact and unknown-declarations outside the root file, a value outside its key's vocabulary, a map by maturity on a key that concerns no feature, an unknown maturity and a map without modeled.",
-        "It admits a valid file at the root or in a directory, and an empty file."
-      ]
+      "text": "Validation refuses each verdict policy defect and admits a valid file."
     },
     {
       "id": "the-nearest-verdict-policy-decides",
-      "text": [
-        "The policy files that govern a project or a declaration are one per directory, from its directory up to the root, nearest first.",
-        "For each key, the nearest file that names it decides, and a key no file names is left to the caller. unknown-impact and unknown-declarations are read from the root file only.",
-        "A change to a policy file is a declaration of kind policy and always waits for an approval: no file decides it."
-      ]
+      "text": "For each key, the nearest policy file that names it decides, and a policy change always waits for approval."
     },
     {
       "id": "the-feature-maturity-picks-the-value",
-      "text": [
-        "A key that concerns a feature, unproven-requirement, lost-proof, spec and binding, takes one value or one value per maturity.",
-        "The value of the highest maturity the feature reaches applies, and an unknown or empty maturity takes the strictest value of the map.",
-        "The maturities are the order of the features protocol."
-      ]
+      "text": "A feature key takes the value of the highest maturity reached, and an unknown maturity takes the strictest value."
     },
     {
       "id": "a-loosened-verdict-policy-is-detected",
-      "text": [
-        "VerdictPolicyLoosens reports a new version of a policy file that can make a change cost less: a key it removes, a value that costs less at some maturity, and a key it adds below the strictest value at some maturity.",
-        "A stricter or unchanged file does not loosen."
-      ]
+      "text": "A policy change that makes a change cost less is detected."
     }
   ],
   "decisions": [
