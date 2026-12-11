@@ -54,6 +54,8 @@
  *   --routes generated|compiled       serve the routes generated for each framework configuration, as a built application
  *                                     does by default, or its compiled routes (`http({ routes: false })`); the budgets: compiled
  *   --cpu                             the CPU mode: CPU per request alone, at A/B precision (README.md, "CPU mode")
+ *   --equal-cadence                   the allocation pass at one collection cadence for every configuration, to compare
+ *                                     bytes with plain; 60 s allocation windows or more (README.md, "Equal cadence")
  *
  * The budgets (`request-cpu.budgets.baseline.json`) hold the bytes each request shape
  * may allocate in `bare` and `matched`: the highest of 5 measured runs plus an
@@ -194,6 +196,8 @@ interface Options {
   routes: RouteMode;
   /** The CPU mode: CPU per request alone, servers, database and load on their own CPUs, wrk when present. */
   cpu: boolean;
+  /** The allocation pass at an equal collection cadence for every configuration (EQUAL_CADENCE_ENV). */
+  equalCadence: boolean;
 }
 
 /** The rounds and scenarios of the CPU mode when the command names none. */
@@ -211,6 +215,8 @@ export interface ScenarioCost {
   fullPer100k: number;
   /** Collections of the window that logged no allocated bytes: `bytes` misses their cycles. */
   unlogged: number;
+  /** Collections of the allocation pass per 100 000 requests: its cadence, which the bytes depend on. */
+  allocCollectionsPer100k?: number;
 }
 
 /** The heap a configuration keeps alive, after a full collection at the end of each round. */
@@ -270,7 +276,11 @@ export function routesMismatch(baseline: Pick<Baseline, 'routes'>, routes: Route
 }
 
 /** `pinned-1-cpu` when the host can pin the server to one CPU, `unpinned-<n>-cpus` otherwise. */
-export type AllocMode = `pinned-1-cpu` | `unpinned-${number}-cpus`;
+export type AllocMode =
+  | `pinned-1-cpu`
+  | `unpinned-${number}-cpus`
+  | `pinned-1-cpu-equal-cadence`
+  | `unpinned-${number}-cpus-equal-cadence`;
 
 /** The CPUs a Linux CPU list names: `0-2,5` is 0, 1, 2 and 5. */
 export function parseCpuList(list: string): number[] {
@@ -326,8 +336,9 @@ function readStatus(): string | undefined {
   }
 }
 
-export function allocModeOf(canPin: boolean, cpuCount: number): AllocMode {
-  return canPin ? 'pinned-1-cpu' : `unpinned-${cpuCount}-cpus`;
+export function allocModeOf(canPin: boolean, cpuCount: number, equalCadence = false): AllocMode {
+  const mode = canPin ? 'pinned-1-cpu' : (`unpinned-${cpuCount}-cpus` as const);
+  return equalCadence ? `${mode}-equal-cadence` : mode;
 }
 
 const SCENARIO_KEYS = ['cpuUs', 'bytes', 'edenPer100k', 'fullPer100k', 'unlogged'] as const;
@@ -661,10 +672,12 @@ export function parseOptions(argv: string[]): Options {
     maxUnloggedShare: DEFAULT_BUDGET_UNLOGGED_SHARE,
     routes: 'generated',
     cpu: false,
+    equalCadence: false,
   };
   let routesGiven = false;
   let roundsGiven = false;
   let scenariosGiven = false;
+  let allocSecondsGiven = false;
   const number = (flag: string, raw: string | undefined) => {
     const value = Number(raw);
     if (raw === undefined || !Number.isFinite(value) || value <= 0) throw new Error(`${flag} needs a positive number`);
@@ -701,6 +714,7 @@ export function parseOptions(argv: string[]): Options {
         break;
       case '--alloc-seconds':
         options.allocSeconds = number(flag, argv[++i]);
+        allocSecondsGiven = true;
         break;
       case '--warmup':
         options.warmup = number(flag, argv[++i]);
@@ -725,6 +739,9 @@ export function parseOptions(argv: string[]): Options {
         break;
       case '--cpu':
         options.cpu = true;
+        break;
+      case '--equal-cadence':
+        options.equalCadence = true;
         break;
       case '--no-pin':
         options.pin = false;
@@ -759,6 +776,24 @@ export function parseOptions(argv: string[]): Options {
         break;
       default:
         throw new Error(`unknown flag ${flag}`);
+    }
+  }
+  if (options.equalCadence) {
+    const other = [
+      options.cpu && '--cpu',
+      options.writeBaseline && '--write-baseline',
+      options.checkBudgets && '--check-budgets',
+      options.writeBudgets && '--write-budgets',
+      options.maxBytesRegressionPercent !== undefined && '--max-bytes-regression-percent',
+    ].filter(Boolean);
+    if (other.length > 0) {
+      throw new Error(
+        `--equal-cadence compares bytes with plain at one cadence; the baseline and the budgets are measured at the default cadence: drop ${other.join(', ')}`,
+      );
+    }
+    if (!allocSecondsGiven) options.allocSeconds = EQUAL_CADENCE_MIN_ALLOC_SECONDS;
+    if (options.allocSeconds < EQUAL_CADENCE_MIN_ALLOC_SECONDS) {
+      throw new Error(`--equal-cadence takes --alloc-seconds ${EQUAL_CADENCE_MIN_ALLOC_SECONDS} or more`);
     }
   }
   if (options.cpu) {
@@ -942,6 +977,37 @@ function pinned(cpuList: string | undefined, cmd: string[]): string[] {
 export type Pass = 'cpu' | 'alloc';
 
 /**
+ * The collection threshold of `--equal-cadence`, in bytes. JavaScriptCore
+ * collects when the heap reaches the larger of a minimum heap size and its
+ * live heap times a growth factor (2, 1.5 or 1.24 by heap size in Bun 1.4.5),
+ * so a subject with a larger live heap, more code loaded, collects less
+ * often; on `get`, Bun's SQL and HTTP path allocates more bytes per request
+ * at a slower cadence. With the growth factors at 1 and every minimum
+ * heap size at 64 MiB, every configuration collects after about 60 MB
+ * allocated, whatever its live heap: an equal cadence. A growth factor alone
+ * does not equalize it: at 8, plain Bun, with a 1 MB live heap, still
+ * collected 5 to 7 times as often as bare, with 4.5 MB (README.md, "Equal cadence").
+ */
+export const EQUAL_CADENCE_HEAP_BYTES = 64 * 1_048_576;
+
+/** What `--equal-cadence` adds to the allocation pass. */
+export const EQUAL_CADENCE_ENV: Readonly<Record<string, string>> = {
+  BUN_JSC_smallHeapGrowthFactor: '1',
+  BUN_JSC_mediumHeapGrowthFactor: '1',
+  BUN_JSC_largeHeapGrowthFactor: '1',
+  BUN_JSC_smallHeapSize: String(EQUAL_CADENCE_HEAP_BYTES),
+  BUN_JSC_mediumHeapSize: String(EQUAL_CADENCE_HEAP_BYTES),
+  BUN_JSC_largeHeapSize: String(EQUAL_CADENCE_HEAP_BYTES),
+};
+
+/**
+ * The shortest allocation window of `--equal-cadence`, in seconds: a window
+ * carries about one collection cycle of error, and at 60 MB a cycle a 5 s
+ * window held 6 to 10 collections, its bytes spreading 17 to 22 % over rounds.
+ */
+export const EQUAL_CADENCE_MIN_ALLOC_SECONDS = 60;
+
+/**
  * The collection timers the `alloc` pass turns off: Bun's, and the eden and
  * full timers of JavaScriptCore, whose delay grows as their share of CPU per
  * MiB shrinks. A collection either timer starts logs no allocated bytes; on a
@@ -1001,6 +1067,7 @@ async function startServer(
   cpuList: string | undefined,
   routes?: string,
   logGc = true,
+  equalCadence = false,
 ): Promise<Served> {
   const port = await freePort();
   const server = spawn(
@@ -1021,7 +1088,9 @@ async function startServer(
         // The CPU mode reads no collection: its servers log none, as in production.
         BUN_JSC_logGC: logGc ? '1' : undefined,
         // The CPU pass serves as shipped, whatever the caller's environment turns off.
-        ...(pass === 'alloc' ? ALLOC_PASS_ENV : { BUN_GC_TIMER_DISABLE: undefined }),
+        ...(pass === 'alloc'
+          ? { ...ALLOC_PASS_ENV, ...(equalCadence ? EQUAL_CADENCE_ENV : {}) }
+          : { BUN_GC_TIMER_DISABLE: undefined }),
         REQUEST_CPU_ROUTES: routes,
       },
       stdout: 'pipe',
@@ -1316,7 +1385,7 @@ export function summarize(samples: Partial<Record<Scenario, ScenarioCost[]>>, he
   const scenarios = Object.fromEntries(
     measured.map((scenario) => {
       const rounds = samples[scenario] as ScenarioCost[];
-      const of = (key: keyof ScenarioCost) => median(rounds.map((round) => round[key]));
+      const of = (key: keyof ScenarioCost) => median(rounds.map((round) => round[key] as number));
       return [
         scenario,
         {
@@ -1325,6 +1394,9 @@ export function summarize(samples: Partial<Record<Scenario, ScenarioCost[]>>, he
           edenPer100k: Number(of('edenPer100k').toFixed(1)),
           fullPer100k: Number(of('fullPer100k').toFixed(1)),
           unlogged: of('unlogged'),
+          ...(rounds.every((round) => round.allocCollectionsPer100k !== undefined)
+            ? { allocCollectionsPer100k: Number(of('allocCollectionsPer100k').toFixed(1)) }
+            : {}),
         },
       ];
     }),
@@ -1808,7 +1880,7 @@ async function main() {
   const loadCpus = pin ? pinning.loadCpus : undefined;
   // The allocation pass runs pinned to one CPU whenever the host can, --no-pin
   // or not: its bytes depend on the CPUs the server sees.
-  const allocMode = allocModeOf(canPin, cpuCount);
+  const allocMode = allocModeOf(canPin, cpuCount, options.equalCadence);
   const allocCpus = canPin ? pinning.serverCpu : undefined;
   const gated = options.maxRegressionPercent !== undefined || options.maxBytesRegressionPercent !== undefined;
 
@@ -1856,7 +1928,15 @@ async function main() {
         await emitSubjectRoutes(config, databaseUrl, routes);
       }
       const cpu = await startServer(config, 'cpu', databaseUrl, serverCpus, routes);
-      const alloc = await startServer(config, 'alloc', databaseUrl, allocCpus, routes).catch((error) => {
+      const alloc = await startServer(
+        config,
+        'alloc',
+        databaseUrl,
+        allocCpus,
+        routes,
+        true,
+        options.equalCadence,
+      ).catch((error) => {
         cpu.server.kill();
         throw error;
       });
@@ -1883,12 +1963,18 @@ async function main() {
           // CPU and collections as shipped; bytes allocated from the allocation pass.
           const shipped = await measure(cpu, scenario, options.seconds);
           const allocated = await measure(alloc, scenario, options.allocSeconds);
-          const cost = { ...shipped, bytes: allocated.bytes, unlogged: allocated.unlogged };
+          const cost = {
+            ...shipped,
+            bytes: allocated.bytes,
+            unlogged: allocated.unlogged,
+            allocCollectionsPer100k: allocated.edenPer100k + allocated.fullPer100k,
+          };
           samples.get(config)?.[scenario]?.push(cost);
           log(
             `round ${round + 1}/${options.rounds}  ${config.padEnd(7)}  ${scenario.padEnd(6)}  ` +
               `${cost.cpuUs.toFixed(1)} us  ${Math.round(cost.bytes)} B  ` +
-              `${cost.edenPer100k.toFixed(0)} eden ${cost.fullPer100k.toFixed(1)} full /100k`,
+              `${cost.edenPer100k.toFixed(0)} eden ${cost.fullPer100k.toFixed(1)} full /100k, ` +
+              `${cost.allocCollectionsPer100k.toFixed(1)} collections /100k in the allocation pass`,
           );
         }
         const heap = await cpu.liveHeap();
@@ -1969,11 +2055,14 @@ async function main() {
         })}\n`,
       );
     } else {
-      const lines = ['config   route   cpu us/req   bytes/req  eden/100k  full/100k   cpu delta  bytes delta'];
+      const lines = [
+        'config   route   cpu us/req   bytes/req  alloc gc/100k  eden/100k  full/100k   cpu delta  bytes delta',
+      ];
       for (const row of rows) {
         lines.push(
           `${row.config.padEnd(9)}${row.scenario.padEnd(8)}${row.cpuUs.toFixed(1).padStart(10)}` +
-            `${String(row.bytes).padStart(12)}${row.edenPer100k.toFixed(1).padStart(11)}${row.fullPer100k.toFixed(1).padStart(11)}` +
+            `${String(row.bytes).padStart(12)}${(row.allocCollectionsPer100k?.toFixed(1) ?? '').padStart(15)}` +
+            `${row.edenPer100k.toFixed(1).padStart(11)}${row.fullPer100k.toFixed(1).padStart(11)}` +
             `${signed(row.cpuDeltaPercent).padStart(12)}${signed(row.bytesDeltaPercent).padStart(13)}`,
         );
       }

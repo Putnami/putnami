@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ALLOC_PASS_ENV,
+  EQUAL_CADENCE_ENV,
+  EQUAL_CADENCE_MIN_ALLOC_SECONDS,
   allocModeOf,
   benchEnv,
   BUDGET_BAND_PERCENT,
@@ -82,6 +84,26 @@ describe('request CPU bench', () => {
         BUN_JSC_percentCPUPerMBForFullTimer: '0.000000001',
         BUN_JSC_collectionTimerMaxPercentCPU: '0.000000001',
       });
+    });
+
+    it('collects at one threshold for every configuration with --equal-cadence, with options this Bun honours', () => {
+      expect(EQUAL_CADENCE_ENV).toEqual({
+        BUN_JSC_smallHeapGrowthFactor: '1',
+        BUN_JSC_mediumHeapGrowthFactor: '1',
+        BUN_JSC_largeHeapGrowthFactor: '1',
+        BUN_JSC_smallHeapSize: '67108864',
+        BUN_JSC_mediumHeapSize: '67108864',
+        BUN_JSC_largeHeapSize: '67108864',
+      });
+      const dump = spawnSync([process.execPath, '-e', '0'], {
+        env: { ...EQUAL_CADENCE_ENV, BUN_JSC_dumpOptions: '1' },
+        stderr: 'pipe',
+        stdout: 'pipe',
+      });
+      const out = `${dump.stdout.toString()}${dump.stderr.toString()}`;
+      for (const [name, value] of Object.entries(EQUAL_CADENCE_ENV)) {
+        expect(out).toContain(`${name.replace('BUN_JSC_', '')}=${value} (default: `);
+      }
     });
 
     it('reads the bytes of a collection an allocation started, from the line before it', () => {
@@ -213,6 +235,12 @@ describe('request CPU bench', () => {
     it('compares bytes only with a run of the same allocation mode and Bun', () => {
       expect(allocModeOf(true, 4)).toBe('pinned-1-cpu');
       expect(allocModeOf(false, 4)).toBe('unpinned-4-cpus');
+      expect(allocModeOf(true, 4, true)).toBe('pinned-1-cpu-equal-cadence');
+      expect(allocModeOf(false, 4, true)).toBe('unpinned-4-cpus-equal-cadence');
+      // Bytes at another cadence are other bytes: never compared with the baseline.
+      expect(bytesMismatch(valid(), 'pinned-1-cpu-equal-cadence', '1.4.5')).toMatch(
+        /ran pinned-1-cpu, this one pinned-1-cpu-equal-cadence/,
+      );
       expect(bytesMismatch(valid(), 'pinned-1-cpu', '1.4.5')).toBeUndefined();
       expect(bytesMismatch(valid(), 'unpinned-4-cpus', '1.4.5')).toMatch(/ran pinned-1-cpu, this one unpinned-4-cpus/);
       expect(bytesMismatch(valid(), 'pinned-1-cpu', '1.4.6')).toMatch(/Bun 1.4.5, this run Bun 1.4.6/);
@@ -489,5 +517,22 @@ describe('request CPU bench', () => {
       });
       expect(() => parseOptions(['--budgets'])).toThrow(/--budgets needs a path/);
     });
+  });
+});
+
+describe('--equal-cadence', () => {
+  it('measures the allocation pass over 60 s windows unless told longer', () => {
+    expect(parseOptions(['--equal-cadence']).allocSeconds).toBe(EQUAL_CADENCE_MIN_ALLOC_SECONDS);
+    expect(parseOptions(['--equal-cadence', '--alloc-seconds', '90']).allocSeconds).toBe(90);
+    expect(() => parseOptions(['--equal-cadence', '--alloc-seconds', '5'])).toThrow('60 or more');
+  });
+
+  it('refuses the baseline, the budgets and the CPU mode, measured at the default cadence', () => {
+    for (const flag of ['--write-baseline', '--check-budgets', '--write-budgets', '--cpu']) {
+      expect(() => parseOptions(['--equal-cadence', flag])).toThrow(flag);
+    }
+    expect(() => parseOptions(['--equal-cadence', '--max-bytes-regression-percent', '3'])).toThrow(
+      '--max-bytes-regression-percent',
+    );
   });
 });

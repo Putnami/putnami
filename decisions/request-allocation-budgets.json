@@ -2,7 +2,7 @@
   "$schema": "https://putnami.dev/schemas/putnami-decision.json",
   "protocolVersion": 1,
   "id": "request-allocation-budgets",
-  "statement": "each request shape (health, point read, list, insert, validated body) has a bytes-per-request budget in bare and matched at its highest of 5 runs plus 8 %, a band that covers hosts; the check pins the budgets' digest, a spec-bound test gates them",
+  "statement": "each request shape (health, point read, list, insert, validated body) has a bytes-per-request budget in bare and matched at the default collection cadence, its highest of 5 runs plus 8 %, digest pinned; bytes against plain Bun use --equal-cadence",
   "settled": "2026-12-10",
   "settledBy": "a build session, for the owner to review on its proposal",
   "check": {

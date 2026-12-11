@@ -167,7 +167,9 @@ the window's requests and their collections:
 - **Collections** are the eden and full collections the log names in the
   CPU pass's window, with Bun's timer on as in production. Their number per
   request follows the throughput: the timer adds about one a second, so a
-  slower host or a busier one counts more per request.
+  slower host or a busier one counts more per request. Beside the bytes, the
+  run also prints the allocation pass's own collections per 100 000 requests
+  (`alloc gc/100k`): the cadence its bytes were measured at.
 - **The live heap** is read at the end of each round of a configuration:
   `subject/heap-probe.ts`, preloaded into the server, runs a full collection
   on `SIGUSR2` and prints `bun:jsc`'s `heapStats()` size and object count.
@@ -206,6 +208,7 @@ are summarized below, not committed.
 | `--write-budgets` | run the budget measure and write the budgets from it |
 | `--budgets PATH` | budgets to check or write (`request-cpu.budgets.baseline.json`) |
 | `--cpu` | run the CPU mode (below) instead of the full bench |
+| `--equal-cadence` | run the allocation pass at one collection cadence for every configuration, to compare bytes with plain (below); 60 s allocation windows by default and at least |
 
 ## CPU mode
 
@@ -293,6 +296,61 @@ same method, from a script outside the bench, on main at `1d4069fb`, gave A/A
 bands of 3.5 % on `health` and 7.8 % on `get` over 9 rounds: on this host, a
 gap of 5 % reads on `health` at 9 rounds; on `get` it needs about four times
 the rounds, or a quieter host.
+
+## Equal cadence
+
+The bytes a request allocates, as the collection log counts them, depend on
+how often the server collects. JavaScriptCore collects when the heap reaches
+the larger of a minimum heap size and its live heap times a growth factor (2,
+1.5 or 1.24 by heap size), so a server with more code loaded, a larger live
+heap, collects less often. On `get`, Bun's SQL and HTTP path then counts more
+bytes per request, about 340 to 480 bytes at the cadence of Putnami's live
+heap, measured by loading Putnami's modules into plain Bun: bytes plain Bun would count too with as much code loaded.
+Compared at the default cadence, plain looks lighter than it is.
+
+`--equal-cadence` sets the growth factors to 1 and every minimum heap size to
+64 MiB (`EQUAL_CADENCE_ENV`) in the allocation pass of every configuration,
+plain included: each collects after about 60 MB allocated, whatever its live
+heap. A growth factor alone does not equalize the cadence. On the request
+path of main at `e7596047`, the allocation pass collected, per 100 000
+requests (3 rounds; the last row 2):
+
+| Allocation pass | plain `get` | plain `health` | bare `get` | bare `health` | MB allocated between collections, plain / bare `get` |
+| --- | ---: | ---: | ---: | ---: | --- |
+| default | 422 | 150 | 78 | 21 | 0.7 / 5.7 |
+| growth factors 8 | 70 | 23 | 13 | 3.5 | 5.0 / 35 |
+| 64 MiB, factors 1 | 5.8 | 1.6 | 7.7 | 2.1 | 66 / 61 |
+
+At about 60 MB a cycle, a 5 s window holds 6 to 10 collections and carries
+about one cycle of error: over 5 rounds of 5 s, `get` spread 17 % on bare and
+22 % on plain (highest over lowest). So `--equal-cadence` measures the allocation pass over 60 s
+windows or more (`--alloc-seconds`, 60 by default).
+
+On the request path of main at `295874b1` (committed tree `84b59245`), a
+4-vCPU Intel Xeon @ 2.10 GHz host, Bun 1.4.5, PostgreSQL 16, allocation pass
+`pinned-1-cpu-equal-cadence`, 5 rounds of 60 s windows, load1 2.5 to 3.2, no
+collection without its bytes:
+
+| Configuration | `health` bytes | over plain | `get` bytes | over plain | collections per 100k, `health` / `get` | spread over the rounds, `health` / `get` |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| plain | 1 049 | | 3 636 | | 1.6 / 5.5 | 1.5 % / 1.3 % |
+| off | 1 205 | +156 (+15 %) | 4 538 | +902 (+25 %) | 1.9 / 7.3 | 1.3 % / 1.4 % |
+| bare | 1 283 | +234 (+22 %) | 4 561 | +925 (+25 %) | 2.1 / 7.3 | 1.2 % / 0.9 % |
+| matched | 1 602 | +553 (+53 %) | 5 032 | +1 396 (+38 %) | 2.6 / 8.1 | 0.8 % / 0.9 % |
+
+The spread is the highest over the lowest of the 5 rounds: every shape
+repeats within 1.5 %, so a gap of about 2 % reads. Each configuration
+collects after about 60 MB allocated (bytes per request × 100 000 over
+collections per 100 000: 61 to 66 MB). Against the default cadence, plain
+`get` counts about 600 bytes more and bare about 100: at an equal cadence,
+the gap of bare to plain on `get` is about 925 bytes, not about 1 420.
+
+The bytes of an equal-cadence run are other bytes: its allocation mode ends
+in `-equal-cadence`, and the bench never compares them with the baseline. The
+allocation budgets and the baseline stay at the default cadence: they gate
+the framework against itself, where bytes repeat within 2 % over 5 s
+windows, and `--equal-cadence` refuses `--write-baseline`, the budget runs and
+the bytes regression limit.
 
 ## Reading a result
 
@@ -460,7 +518,8 @@ had a collection that logged no bytes, none was measured again, and the spread
 of each shape over the runs is at most 1.9 % (`matched health`).
 
 The floor column is not a budget measure: it is `plain` in the full bench's
-baseline above, uncorrected, measured at `42900a78`. `plain probe` there is
+baseline above, uncorrected, measured at `42900a78`, at the default cadence;
+bytes compared with plain Bun go through `--equal-cadence` (above). `plain probe` there is
 `/livez` on `Bun.serve`, the same handler as `plain health`.
 
 | Shape | `bare` measured | `bare` budget | `matched` measured | `matched` budget | `plain` floor |
