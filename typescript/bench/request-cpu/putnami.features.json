@@ -1,0 +1,26 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-features.json",
+  "protocolVersion": 2,
+  "namespace": "typescript",
+  "features": [
+    {
+      "id": "typescript/request-allocation-budgets",
+      "type": "feature",
+      "name": "TypeScript request allocation budgets",
+      "outcome": "A change to the TypeScript request path cannot raise the bytes a request shape allocates over its committed budget without failing the gate",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "shapes-stay-within-budget",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["every-shape-of-bare-and-matched-allocates-within-its-budget"]
+          }
+        }
+      ]
+    }
+  ]
+}

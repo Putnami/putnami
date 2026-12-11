@@ -1,0 +1,19 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/request-allocation-budgets",
+  "outcomes": [
+    "Each request shape of the request-cpu subject (health, a point read, a list, an insert, a validated body) has a committed budget of bytes allocated per request, in bare and in matched",
+    "A change that allocates over a budget fails the gate with the measured value and the budget"
+  ],
+  "nonGoals": [
+    "Gating CPU time per request, which moves with the host and its load and decides only by A/B",
+    "Measuring a host that cannot pin the server to one CPU, where the bytes are another measure"
+  ],
+  "requirements": [
+    {
+      "id": "shapes-stay-within-budget",
+      "text": "The budget check measures the bytes each shape allocates per request in bare and matched, and fails naming the measured value and the budget of every shape over its budget."
+    }
+  ]
+}

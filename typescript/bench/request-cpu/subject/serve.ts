@@ -34,7 +34,7 @@ import {
 } from '@putnami/application';
 import { sql, sqlSourceInline } from '@putnami/database';
 import type { MigrationContributor } from '@putnami/migration';
-import { createUser, getUser, listUsers, usersMigration } from './users';
+import { check, createUser, getUser, health, listUsers, usersMigration } from './users';
 
 const bare: ServerOptions = {
   secure: false,
@@ -88,6 +88,8 @@ const build = () => {
     .use(platform())
     .use(
       api({ autoScan: false })
+        .register('health', health, 'GET')
+        .register('check', check, 'POST')
         .register('users', listUsers, 'GET')
         .register('users', createUser, 'POST')
         .register('users/[id]', getUser, 'GET'),

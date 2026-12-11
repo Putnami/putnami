@@ -3,14 +3,16 @@
   "name": "@putnami/typescript-request-cpu-bench",
   "type": "library",
   "tags": ["ts"],
-  "featureAuthority": {
-    "none": "A measurement tool of this repository: it measures what one request of its own subject costs the server (CPU, bytes allocated, collections, live heap), on demand, and ships no user outcome."
-  },
-  "extensions": ["/typescript/extension"],
+  "extensions": ["/typescript/extension", "/tooling/sdd-extension"],
   "options": {
     "test": {
       "coverage": false,
       "coverage-threshold": 0
+    },
+    "sdd": {
+      "verification": {
+        "specs": "enforce"
+      }
     }
   }
 }

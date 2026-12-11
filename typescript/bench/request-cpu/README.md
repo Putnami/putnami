@@ -1,20 +1,24 @@
 # Cost per request
 
 `request-cpu.ts` measures what one request costs the server on the
-framework's request path (application, database and runtime), on four routes
-of its own subject and a mix of the four, and compares it with
-`request-cpu.baseline.json`:
+framework's request path (application, database and runtime), on six routes
+of its own subject and a mix of the six, compares it with
+`request-cpu.baseline.json`, and holds the allocation budgets of
+`request-cpu.budgets.baseline.json` (below):
 
 | Scenario | Request | What it exercises |
 | --- | --- | --- |
-| health | `GET /livez` | the HTTP pipeline alone, no database |
+| probe | `GET /livez` | `platform()`'s liveness probe through the middleware chain, no database |
+| health | `GET /health` | a compiled route answering a constant JSON value, no database |
 | get | `GET /users/:id` | a validated path parameter and a point read |
 | list | `GET /users?limit=20` | query validation, a 20-row read and a count |
 | insert | `POST /users` | body validation and an insert |
-| mixed | the four in turn | every route over one connection pool, so each call site of the shared request path sees every route |
+| check | `POST /check` | body validation alone, answered without a database |
+| mixed | the six in turn | every route over one connection pool, so each call site of the shared request path sees every route |
 
 On demand (`--scenarios`), three more measure the answers a server gives at
-a route's path without its handler's method; a baseline holds none of them:
+a route's path without its handler's method, on the framework's
+configurations only (not `plain`); a baseline holds none of them:
 
 | Scenario | Request | Expected |
 | --- | --- | --- |
@@ -34,17 +38,24 @@ and its objects.
 ## Subject
 
 The bench owns the service it measures, under `subject/`: a `users` table,
-its migration, and three endpoints (`subject/users.ts`) that mirror the
-`users` routes of the `typescript/samples/06-database` sample, registered on
+its migration, three endpoints (`subject/users.ts`) that mirror the
+`users` routes of the `typescript/samples/06-database` sample, and two
+without a database, `health` and `check`, all registered on
 `api()` the way the generated route loader registers them, beside
-`platform()`'s `/livez`. Nothing in it imports the sample: a change to the
+`platform()`'s `/livez`. `subject/plain.ts` serves the same routes, with the
+same successful answers (paths, statuses, JSON bodies), on `Bun.serve` and Bun's SQL client alone, its validation
+written by hand: the floor, measured in the same run. Its errors differ: a
+body or parameter it refuses answers 400 with `{"error": "Invalid input"}`,
+where the framework answers its own error document, and it takes `limit=0`
+as is where the framework takes the default; no measured request reaches
+either path. Nothing in it imports the sample: a change to the
 sample never moves the baseline, and a change to `subject/` is a change of
 the measured subject, quoted as such.
 
 ## Configurations
 
 `subject/serve.ts` serves the subject in the configurations `--configs`
-names, `bare` and `matched` by default, each set through documented options
+names, `bare`, `matched` and `plain` by default, each set through documented options
 only. CSRF tokens, CORS, rate limiting,
 compression and telemetry stay off in every configuration:
 
@@ -54,6 +65,7 @@ compression and telemetry stay off in every configuration:
 | `matched` | `http({ contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } })`: the framework's secure defaults, six reference protections: the security headers (`X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'none'`, no HSTS on plain HTTP), the origin check (403 on a cross-site write), the 1 MiB body bound (413), the 30 s request deadline (408), HEAD, OPTIONS and 405 with `Allow`, and input validation (400); no request log |
 | `off` | `bare` with `asyncContext: false`, and `sql({ requestAbort: false })`: everything the framework lets a user switch off |
 | `default` | `http()` and `logger()` as shipped: secure defaults, content negotiation and the request log |
+| `plain` | `subject/plain.ts`: the same routes on `Bun.serve`, no framework module loaded, no protection: the floor of `bare` |
 
 ## Run
 
@@ -89,8 +101,9 @@ windows, as a long-running service does. Its call sites have seen every
 route's shapes, so a single-route window measures the shared request path
 after the mix has warmed it, not a server that only ever saw that route.
 
-With `--routes generated`, each configuration serves the routes generated for
-its shape (`http({ routes })`, see the HTTP server guide of
+With `--routes generated`, each framework configuration serves the routes
+generated for its shape; `plain` serves its own handler in both modes, the same
+floor (`http({ routes })`, see the HTTP server guide of
 `@putnami/application`): before its servers start, the subject starts once,
 writes the routes of its shape, as a build would, and exits. A server that
 does not serve them (it logs `generated routes not served`) stops the run. The
@@ -104,14 +117,22 @@ with a run of the compiled routes, the default, on the same host.
 
 - **The CPU pass** serves as shipped. Its windows give the CPU time, the
   collections and the live heap.
-- **The allocation pass** serves with Bun's collection timer off
-  (`BUN_GC_TIMER_DISABLE=1`). Its windows give the bytes allocated. The
+- **The allocation pass** serves with the collection timers off, Bun's
+  (`BUN_GC_TIMER_DISABLE=1`) and JavaScriptCore's (below). Its windows give the bytes allocated. The
   timer starts a collection about once a second. When the server runs on one
   or two CPUs, as pinned, JavaScriptCore logs no `ca=` field, and such a
   collection logs no allocated bytes: with the timer on, the bytes counted
   miss 3 to 6 % on this host, a share that follows the host's throughput.
-  With it off, an allocation starts every collection under load. Production
-  runs with the timer on, so the CPU pass keeps it.
+  With it off, an allocation starts every collection under load. The pass
+  also turns off JavaScriptCore's own eden and full collection timers
+  (`BUN_JSC_percentCPUPerMBForEdenTimer`, `BUN_JSC_percentCPUPerMBForFullTimer`
+  and `BUN_JSC_collectionTimerMaxPercentCPU` set to 1e-9, which pushes their
+  delay out of any window): on a host so busy that the pinned server serves
+  few requests a second, those timers started up to 90 % of a window's
+  collections, none of which logged its bytes, and the window could not be
+  measured. With both off, no window of a run with two processes spinning on
+  the server's CPU logged a collection without its bytes. Production runs with
+  the timers on, so the CPU pass keeps them.
 
 The bytes also depend on the CPUs the server sees: on the same host and Bun,
 `/livez` allocates about 2 545 bytes pinned to one CPU, 2 592 unpinned with
@@ -134,9 +155,8 @@ the window's requests and their collections:
   it collects concurrently, or on the `Requesting GC because bytes allocated
   this cycle` line before it otherwise, as on one CPU. The sum over the
   window, divided by its requests, is the bytes allocated per request. A
-  collection that still logs no bytes, which JavaScriptCore's own timers
-  start, is counted under the window's line: the window's bytes miss its
-  cycle.
+  collection that still logs no bytes, one no allocation started, is counted
+  under the window's line: the window's bytes miss its cycle.
   The window fails when none of its collections logged bytes (the log is not
   one the bench reads), or when more than 5 % of them logged none, which
   would bias the bytes down. The count of collections that logged none is
@@ -166,7 +186,7 @@ are summarized below, not committed.
 | Flag | Meaning |
 | --- | --- |
 | `--configs LIST` | configurations, comma-separated: `default`, `bare`, `matched`, `off` (`bare,matched`) |
-| `--scenarios LIST` | scenarios, comma-separated: the five above and the method scenarios `head`, `options`, `wrong` (the five above) |
+| `--scenarios LIST` | scenarios, comma-separated: the seven above and the method scenarios `head`, `options`, `wrong` (the seven above) |
 | `--rounds N` | rounds over every configuration and scenario (3) |
 | `--seconds S` | measured seconds of the CPU pass per scenario and round (10) |
 | `--alloc-seconds S` | measured seconds of the allocation pass per scenario and round (5) |
@@ -179,11 +199,14 @@ are summarized below, not committed.
 | `--json` | print the result as one JSON object |
 | `--no-pin` | leave the CPU pass's server and the load unpinned; the allocation pass stays pinned |
 | `--database-url URL` | use this database instead of a throwaway cluster |
+| `--check-budgets` | run the budget check (below) instead of the full bench |
+| `--write-budgets` | run the budget measure and write the budgets from it |
+| `--budgets PATH` | budgets to check or write (`request-cpu.budgets.baseline.json`) |
 
 ## Reading a result
 
-CPU time depends on the machine and its load, so this bench is not part of
-the gate, and its CPU baseline is a reference for its own host only: the
+CPU time depends on the machine and its load, so the bench's CPU is not part
+of the gate (only the allocation budgets are, below), and its CPU baseline is a reference for its own host only: the
 output says when the host differs. A change on the request path quotes its
 CPU against `main` measured on one machine in the same session: run the bench
 on `main`, then on the change, alternate the two for at least three runs
@@ -232,29 +255,130 @@ pinned, allocation pass `pinned-1-cpu`, 3 rounds each, highest load1 6.3 and
 - **Eden collections** repeat within 2.4 %, **full collections** within
   6.9 %: a full collection follows the heap's growth, a few per window.
 - **The live heap** repeats within 0.9 %.
-- JavaScriptCore's own timers still started 10 and 12 collections that logged
-  no bytes over the 30 windows of each run's allocation pass: at most 2 in a
-  5 s window of about 100 collections, under the 5 % a window tolerates.
+- These two runs, and the baseline above, turned only Bun's timer off in the
+  allocation pass: JavaScriptCore's own timers started 10 and 12 collections
+  that logged no bytes over the 30 windows of each run, at most 2 in a 5 s
+  window of about 100 collections, under the 5 % a window tolerates. Each
+  such collection misses part of a cycle, so those bytes read slightly low
+  against the allocation pass that turns both timers off.
 
 Its unit tests (the `/proc` parser, the collection log, the round order, the
-medians, the comparison and the baseline's shape) run with
-`./putnamiw test --projects @putnami/typescript-request-cpu-bench`; no test
-runs the measure.
+medians, the comparison, the baseline's and the budgets' shapes) run with
+`./putnamiw test --projects @putnami/typescript-request-cpu-bench`; one test,
+`test/budgets.test.ts`, runs the budget check (below).
+
+The A/A band above was measured when `health` named the `/livez` probe, now
+`probe`. Three budget runs of one round each (below), one after the other on
+the same host under load near 4, repeat within 1.9 % on every shape of `bare`
+and `matched`; with the gate's own runs of the check, `matched check` spreads
+2.1 % (3 569 to 3 645 bytes), at the edge of the band.
 
 ## Baseline
 
-`request-cpu.baseline.json` is run A above: the subject on the request path
-of `main` at `9df28365`, recorded from the committed tree `40914e59`, on
-that host, `bare` and `matched`, allocation pass `pinned-1-cpu`.
+`request-cpu.baseline.json` is the subject on the request path of `main` at
+`42900a78`, recorded from the committed tree `54751276`, on the host above
+(4-vCPU Intel Xeon @ 2.10 GHz, Bun 1.4.5, PostgreSQL 16, highest load1 5.1),
+3 rounds, allocation pass `pinned-1-cpu`. `plain` is the floor, measured in the
+same run.
 
-| Scenario | `bare` bytes | `bare` CPU µs | `matched` bytes | `matched` CPU µs |
-| --- | --- | --- | --- | --- |
-| health | 2 504 | 13.5 | 3 284 | 16.2 |
-| get | 5 488 | 47.1 | 6 023 | 47.6 |
-| list | 24 603 | 137.5 | 24 928 | 151.9 |
-| insert | 7 719 | 54.7 | 8 378 | 63.4 |
-| mixed | 10 072 | 95.7 | 10 747 | 93.8 |
+| Scenario | `bare` bytes | `bare` CPU µs | `matched` bytes | `matched` CPU µs | `plain` bytes | `plain` CPU µs |
+| --- | --- | --- | --- | --- | --- | --- |
+| probe | 2 305 | 11.1 | 2 898 | 12.0 | 998 | 8.0 |
+| health | 1 383 | 8.7 | 1 506 | 9.9 | 995 | 8.1 |
+| get | 5 213 | 39.9 | 5 570 | 41.1 | 3 068 | 32.1 |
+| list | 20 642 | 114.9 | 24 664 | 119.7 | 11 417 | 90.2 |
+| insert | 7 375 | 41.7 | 8 073 | 45.3 | 3 814 | 34.9 |
+| check | 3 014 | 13.5 | 3 626 | 16.3 | 1 528 | 11.6 |
+| mixed | 6 572 | 54.2 | 7 607 | 59.7 | 3 538 | 43.8 |
 
 Refresh it when a measured change lands, with `--write-baseline`, from a
 committed tree (the recorded commit then carries no `-dirty`), on the host it
 names for CPU, and commit it with the change.
+
+## Allocation budgets
+
+`request-cpu.budgets.baseline.json` holds the bytes each request shape may
+allocate per request, in `bare` and `matched`: `health`, `get` (a point read),
+`list`, `insert` and `check` (a validated body). The requirement
+`typescript/request-allocation-budgets#shapes-stay-within-budget`
+(`putnami.features.json`, `specs/`) holds them: `test/budgets.test.ts` proves
+it, so a gate where the check fails or does not run misses its proof. The
+decision `decisions/request-allocation-budgets.json` records them, and its
+check holds the digest of their values.
+
+`--check-budgets` runs the allocation pass alone, on those two configurations
+and five shapes: each server first serves every route through one warm-up,
+then each shape is measured, 3 rounds with the order rotated, and each keeps
+its median. With the collection timers off, every collection of a window
+logs its bytes: no window of the committed runs had one that did not, and
+neither did any window of a run with two processes spinning on the server's
+CPU. Should a collection log none, it starts part-way through a cycle and
+counts at half the average cycle of its window's others, and a window where
+more than 5 % of the collections logged none is measured again, up to 3
+times. Each run records every window's bytes, collections and the share u of
+collections that logged none. It exits 1 when a shape allocates over its
+budget, with a line that names the measured bytes and the budget:
+
+```
+matched get: 6290 B allocated per request, over its budget of 6163 B (+2.1 %)
+```
+
+and 2 when it cannot compare: no budgets file, or budgets measured in another
+allocation mode or on another Bun. `test/budgets.test.ts` runs it in the gate,
+on a database of its own that `provision()` makes, and drops after, from the
+test binding `DATABASE_TEST_BINDINGS`, else the server `PUTNAMI_TEST_PG_URL`
+names (the CI's), else the server `DATABASE_URL` names; with none, on a
+throwaway cluster from local PostgreSQL binaries. The bench declares no
+`infra/requirements.json`: a TypeScript build writes that file from what an
+application's plugins declare, and removes one nothing declares. The budgets were measured with the server pinned to
+the first CPU this process may run on (`Cpus_allowed_list`) and the load on
+the others. A host that allows fewer than two CPUs, or has no `taskset`,
+would measure other bytes (the allocation modes above differ by up to 4 %):
+there the check does not run, says why on stderr, and the requirement goes
+unproved, so its gate fails.
+
+The test runs in every gate that impacts the bench: a change to the bench or
+to any of the 23 projects of its transitive dependency closure, most of them
+protocol modules, beside `@putnami/application`, `@putnami/database`,
+`@putnami/migration` and `@putnami/runtime`, the framework packages its
+subject serves from. It costs about 4.5 minutes, with the CPUs it pins busy.
+`--check-budgets` and `--write-budgets` measure the compiled routes, and
+refuse `--routes generated`.
+
+`--write-budgets` measures 5 such runs (`--budget-runs`) and records each, the
+host class, and per shape the highest of the runs as `measured`; each budget
+is that value plus an 8 % band, rounded up: 3 % for one host's own repeats,
+wider than the bytes' 2 % A/A band because under gate load the check's own
+repeats spread 2.1 % on `matched check`, and 5 % across hosts, because the CI
+runner (4 vCPUs) measured the shapes its check printed 1 to 4 % above the host
+the budgets come from: `bare list` 21 539 bytes against 20 810, `bare check`
+3 038 against 2 977, `matched health` 1 562 against 1 541. The gate still
+fails a change that adds more than 8 % to a shape on the host the budgets come
+from, and about 4 % on the CI runner.
+
+Today's, from the committed tree `66ccb877` (the request path of `main` at
+`01aae08f`), on a linux x64 host, 4 CPUs (Intel Xeon @ 2.30 GHz), Bun 1.4.5,
+allocation pass `pinned-1-cpu`, load1 4.3 at the end. No window of the 5 runs
+had a collection that logged no bytes, none was measured again, and the spread
+of each shape over the runs is at most 1.9 % (`matched health`).
+
+The floor column is not a budget measure: it is `plain` in the full bench's
+baseline above, uncorrected, measured at `42900a78`. `plain probe` there is
+`/livez` on `Bun.serve`, the same handler as `plain health`.
+
+| Shape | `bare` measured | `bare` budget | `matched` measured | `matched` budget | `plain` floor |
+| --- | --- | --- | --- | --- | --- |
+| health | 1 333 | 1 440 | 1 541 | 1 665 | 995 |
+| get | 5 211 | 5 628 | 5 706 | 6 163 | 3 068 |
+| list | 20 810 | 22 475 | 24 873 | 26 863 | 11 417 |
+| insert | 7 480 | 8 079 | 8 084 | 8 731 | 3 814 |
+| check | 2 977 | 3 216 | 3 590 | 3 878 | 1 528 |
+
+The budgets file records `budgetsDigest`, a digest of its budgets, and the
+decision's check equals it: raising a budget changes the decision file, in the
+same proposal, with its evidence.
+
+A change that lowers the bytes of a shape rewrites the budgets with
+`--write-budgets`, from a committed tree, and commits them with the change:
+the budgets follow the code down. A change that raises them over a budget
+fails the gate.

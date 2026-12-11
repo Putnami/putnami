@@ -1,8 +1,10 @@
 /**
- * The users table, its migration and the three endpoints the bench measures.
- * They mirror the `users` routes of `typescript/samples/06-database`, but the
- * bench owns them: a change to the sample never moves the baseline, and a
- * change here is a change of the measured subject, quoted as such.
+ * The users table, its migration and the endpoints the bench measures: the
+ * three `users` routes mirror those of `typescript/samples/06-database`, and
+ * `health` and `check` are the two shapes without a database. The bench owns
+ * them: a change to the sample never moves the baseline, and a change here is
+ * a change of the measured subject, quoted as such. `plain.ts` serves the same
+ * routes on `Bun.serve` alone.
  */
 
 import { endpoint, json, notFound } from '@putnami/application';
@@ -17,24 +19,22 @@ export const Users = Table('users', {
   createdAt: Column(String, { columnName: 'created_at', default: 'NOW()' }),
 });
 
-export const usersMigration = {
-  name: '20260211194151_create_users',
-  sql: `
-    CREATE TABLE IF NOT EXISTS users (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      email VARCHAR(255) UNIQUE NOT NULL,
-      name VARCHAR(255) NOT NULL,
-      age INTEGER,
-      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-    );
+export { usersMigration } from './users-migration';
 
-    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-  `,
-  down: `
-    DROP INDEX IF EXISTS idx_users_email;
-    DROP TABLE IF EXISTS users;
-  `,
-};
+/** GET /health: a compiled route that answers a constant JSON value, no database. */
+export const health = endpoint().handle(() => ({ status: 'ok' }));
+
+/** POST /check: a validated body, answered without a database. */
+export const check = endpoint()
+  .body({
+    email: Email,
+    name: String,
+    age: Int,
+  })
+  .handle(async (ctx) => {
+    const body = await ctx.body();
+    return { valid: true, name: body.name };
+  });
 
 /** GET /users: a page of users and their count. */
 export const listUsers = endpoint()

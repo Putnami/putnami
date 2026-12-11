@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "request-allocation-budgets",
+  "statement": "each request shape (health, point read, list, insert, validated body) has a bytes-per-request budget in bare and matched at its highest of 5 runs plus 8 %, a band that covers hosts; the check pins the budgets' digest, a spec-bound test gates them",
+  "settled": "2026-12-10",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "typescript/bench/request-cpu/request-cpu.budgets.baseline.json"
+    ],
+    "pointer": "/budgetsDigest",
+    "rule": "equals",
+    "value": "sha256:5e60059f57cb0c8cff2aa43b85d2e4648a1b5e568fe5c3193440f4b57967c91d",
+    "whenMissing": "violated"
+  }
+}

@@ -1,15 +1,15 @@
 {
-  "version": 2,
+  "version": 3,
   "method": "Per request, median of the rounds: server CPU time (user + system, /proc/<pid>/stat), eden and full collections per 100 000 requests, and per configuration the live heap after a full collection at the end of each round, all on the server as shipped; bytes allocated, the sum of the bytes each collection of the window reports as allocated in its cycle (BUN_JSC_logGC=1), on a second server with BUN_GC_TIMER_DISABLE=1. Configuration and route order rotated each round; keep-alive load from a separate process; CPU pass server pinned to CPU 0 and load to the others when the host allows; the allocation pass pinned to one CPU whenever the host can; NODE_ENV=production, --smol.",
   "recorded": {
-    "commit": "40914e5977",
+    "commit": "5475127682",
     "date": "2026-12-10",
     "bun": "1.4.5",
     "postgres": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
     "cpus": 4,
     "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
     "pinned": true,
-    "load1": 6.31
+    "load1": 5.07
   },
   "allocMode": "pinned-1-cpu",
   "settings": {
@@ -22,88 +22,173 @@
   "configs": {
     "bare": {
       "scenarios": {
+        "probe": {
+          "cpuUs": 11.1,
+          "bytes": 2305,
+          "edenPer100k": 31.2,
+          "fullPer100k": 10.2,
+          "unlogged": 0
+        },
         "health": {
-          "cpuUs": 13.5,
-          "bytes": 2504,
-          "edenPer100k": 37.8,
-          "fullPer100k": 9.2,
+          "cpuUs": 8.7,
+          "bytes": 1383,
+          "edenPer100k": 18.5,
+          "fullPer100k": 11.8,
           "unlogged": 1
         },
         "get": {
-          "cpuUs": 47.1,
-          "bytes": 5488,
-          "edenPer100k": 95.1,
-          "fullPer100k": 10.8,
-          "unlogged": 0
+          "cpuUs": 39.9,
+          "bytes": 5213,
+          "edenPer100k": 83.3,
+          "fullPer100k": 10.5,
+          "unlogged": 1
         },
         "list": {
-          "cpuUs": 137.5,
-          "bytes": 24603,
-          "edenPer100k": 382,
-          "fullPer100k": 49.8,
+          "cpuUs": 114.9,
+          "bytes": 20642,
+          "edenPer100k": 313.7,
+          "fullPer100k": 40.8,
           "unlogged": 0
         },
         "insert": {
-          "cpuUs": 54.7,
-          "bytes": 7719,
-          "edenPer100k": 129.2,
-          "fullPer100k": 12.6,
-          "unlogged": 0
+          "cpuUs": 41.7,
+          "bytes": 7375,
+          "edenPer100k": 118.8,
+          "fullPer100k": 11,
+          "unlogged": 1
+        },
+        "check": {
+          "cpuUs": 13.5,
+          "bytes": 3014,
+          "edenPer100k": 45,
+          "fullPer100k": 9,
+          "unlogged": 1
         },
         "mixed": {
-          "cpuUs": 95.7,
-          "bytes": 10072,
-          "edenPer100k": 166.6,
-          "fullPer100k": 18.3,
-          "unlogged": 1
+          "cpuUs": 54.2,
+          "bytes": 6572,
+          "edenPer100k": 100.5,
+          "fullPer100k": 13.5,
+          "unlogged": 0
         }
       },
       "liveHeap": {
-        "bytes": 5113472,
-        "objects": 36805
+        "bytes": 5270660,
+        "objects": 37641
       }
     },
     "matched": {
       "scenarios": {
-        "health": {
-          "cpuUs": 16.2,
-          "bytes": 3284,
-          "edenPer100k": 49.6,
-          "fullPer100k": 9.6,
+        "probe": {
+          "cpuUs": 12,
+          "bytes": 2898,
+          "edenPer100k": 42.8,
+          "fullPer100k": 8.6,
           "unlogged": 0
+        },
+        "health": {
+          "cpuUs": 9.9,
+          "bytes": 1506,
+          "edenPer100k": 18.1,
+          "fullPer100k": 9,
+          "unlogged": 1
         },
         "get": {
-          "cpuUs": 47.6,
-          "bytes": 6023,
-          "edenPer100k": 93.9,
-          "fullPer100k": 9.8,
-          "unlogged": 0
+          "cpuUs": 41.1,
+          "bytes": 5570,
+          "edenPer100k": 85.6,
+          "fullPer100k": 10,
+          "unlogged": 1
         },
         "list": {
-          "cpuUs": 151.9,
-          "bytes": 24928,
-          "edenPer100k": 345.3,
-          "fullPer100k": 56.7,
+          "cpuUs": 119.7,
+          "bytes": 24664,
+          "edenPer100k": 342.3,
+          "fullPer100k": 49.3,
           "unlogged": 0
         },
         "insert": {
-          "cpuUs": 63.4,
-          "bytes": 8378,
-          "edenPer100k": 131.6,
-          "fullPer100k": 11.6,
-          "unlogged": 1
+          "cpuUs": 45.3,
+          "bytes": 8073,
+          "edenPer100k": 122.2,
+          "fullPer100k": 11.1,
+          "unlogged": 0
+        },
+        "check": {
+          "cpuUs": 16.3,
+          "bytes": 3626,
+          "edenPer100k": 53.8,
+          "fullPer100k": 8.9,
+          "unlogged": 0
         },
         "mixed": {
-          "cpuUs": 93.8,
-          "bytes": 10747,
-          "edenPer100k": 158.2,
-          "fullPer100k": 17.9,
+          "cpuUs": 59.7,
+          "bytes": 7607,
+          "edenPer100k": 111.2,
+          "fullPer100k": 13.1,
+          "unlogged": 1
+        }
+      },
+      "liveHeap": {
+        "bytes": 5485664,
+        "objects": 37993
+      }
+    },
+    "plain": {
+      "scenarios": {
+        "probe": {
+          "cpuUs": 8,
+          "bytes": 998,
+          "edenPer100k": 40.5,
+          "fullPer100k": 40.5,
+          "unlogged": 0
+        },
+        "health": {
+          "cpuUs": 8.1,
+          "bytes": 995,
+          "edenPer100k": 52,
+          "fullPer100k": 51.9,
+          "unlogged": 0
+        },
+        "get": {
+          "cpuUs": 32.1,
+          "bytes": 3068,
+          "edenPer100k": 206.2,
+          "fullPer100k": 54.3,
+          "unlogged": 0
+        },
+        "list": {
+          "cpuUs": 90.2,
+          "bytes": 11417,
+          "edenPer100k": 522.9,
+          "fullPer100k": 292.4,
+          "unlogged": 0
+        },
+        "insert": {
+          "cpuUs": 34.9,
+          "bytes": 3814,
+          "edenPer100k": 266.6,
+          "fullPer100k": 57,
+          "unlogged": 0
+        },
+        "check": {
+          "cpuUs": 11.6,
+          "bytes": 1528,
+          "edenPer100k": 92.8,
+          "fullPer100k": 46.4,
+          "unlogged": 0
+        },
+        "mixed": {
+          "cpuUs": 43.8,
+          "bytes": 3538,
+          "edenPer100k": 207,
+          "fullPer100k": 83.1,
           "unlogged": 0
         }
       },
       "liveHeap": {
-        "bytes": 5387145,
-        "objects": 37343
+        "bytes": 1121087,
+        "objects": 10193
       }
     }
   }

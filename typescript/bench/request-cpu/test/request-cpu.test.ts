@@ -4,19 +4,39 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  ALLOC_PASS_ENV,
   allocModeOf,
+  benchEnv,
+  BUDGET_BAND_PERCENT,
+  BUDGET_CONFIGS,
+  BUDGET_SHAPES,
+  type BudgetRun,
+  budgetsDigest,
   type Baseline,
+  type BudgetRow,
+  type Budgets,
+  type BudgetShape,
+  budgetFailure,
+  budgetOf,
   baselineRoutes,
   bytesMismatch,
+  checkBudgets,
+  correctedBytes,
   CONFIGS,
   type ConfigResult,
   compare,
   GcLog,
   measuredTreeDirty,
   parseOptions,
+  readBudgets,
+  hostPinning,
+  parseCpuList,
+  retryUnlogged,
+  UnloggedWindow,
   processCpuUs,
   readBaseline,
   roundOrder,
+  servesGeneratedRoutes,
   SCENARIOS,
   type ScenarioCost,
   summarize,
@@ -54,6 +74,15 @@ describe('request CPU bench', () => {
   });
 
   describe('the collection log', () => {
+    it('runs the allocation pass with the collection timers of Bun and JavaScriptCore off', () => {
+      expect(ALLOC_PASS_ENV).toEqual({
+        BUN_GC_TIMER_DISABLE: '1',
+        BUN_JSC_percentCPUPerMBForEdenTimer: '0.000000001',
+        BUN_JSC_percentCPUPerMBForFullTimer: '0.000000001',
+        BUN_JSC_collectionTimerMaxPercentCPU: '0.000000001',
+      });
+    });
+
     it('reads the bytes of a collection an allocation started, from the line before it', () => {
       const log = new GcLog();
       const lines = [
@@ -141,13 +170,13 @@ describe('request CPU bench', () => {
   it('compares each configuration and scenario with the baseline, CPU and bytes apart', () => {
     const rows = compare({ bare: result(11, 1800) }, { bare: result(10, 2000), matched: result(10, 2000) });
     expect(rows).toHaveLength(SCENARIOS.length);
-    expect(rows[0]).toMatchObject({ config: 'bare', scenario: 'health', cpuDeltaPercent: 10, bytesDeltaPercent: -10 });
+    expect(rows[0]).toMatchObject({ config: 'bare', scenario: 'probe', cpuDeltaPercent: 10, bytesDeltaPercent: -10 });
     expect(compare({ matched: result(11, 1800) }, undefined)[0]?.cpuDeltaPercent).toBeUndefined();
   });
 
   describe('the baseline', () => {
     const valid = (): Baseline => ({
-      version: 2,
+      version: 3,
       method: 'test',
       recorded: {
         commit: 'abc',
@@ -165,13 +194,13 @@ describe('request CPU bench', () => {
     });
 
     it('reads a baseline that has every configuration the run measures', () => {
-      expect(readBaseline(JSON.stringify(valid()), ['bare', 'matched'])).toMatchObject({ version: 2 });
+      expect(readBaseline(JSON.stringify(valid()), ['bare', 'matched'])).toMatchObject({ version: 3 });
     });
 
     it('says why it cannot compare: missing, another version, another shape, or a configuration it lacks', () => {
       expect(readBaseline(undefined, ['bare'])).toBe('no baseline file');
       expect(readBaseline('{', ['bare'])).toBe('the baseline is not JSON');
-      expect(readBaseline(JSON.stringify({ ...valid(), version: 1 }), ['bare'])).toMatch(/version 1, not 2/);
+      expect(readBaseline(JSON.stringify({ ...valid(), version: 2 }), ['bare'])).toMatch(/version 2, not 3/);
       expect(readBaseline(JSON.stringify(valid()), ['bare', 'off'])).toBe('the baseline has no off configuration');
       const { allocMode: _, ...noMode } = valid();
       expect(readBaseline(JSON.stringify(noMode), ['bare'])).toBe('the baseline records no allocation mode');
@@ -224,13 +253,17 @@ describe('request CPU bench', () => {
     }
   });
 
-  it('runs bare and matched unless told otherwise, and refuses an unknown configuration', () => {
-    expect(parseOptions([]).configs).toEqual(['bare', 'matched']);
+  it('runs bare, matched and the plain Bun floor unless told otherwise, and refuses an unknown configuration', () => {
+    expect(parseOptions([]).configs).toEqual(['bare', 'matched', 'plain']);
     expect(parseOptions([]).allocSeconds).toBe(5);
     expect(parseOptions(['--configs', 'default,off,off']).configs).toEqual(['default', 'off']);
     expect(() => parseOptions(['--configs', 'fast'])).toThrow(/--configs/);
     expect(parseOptions([]).scenarios).toEqual([...SCENARIOS]);
-    expect(parseOptions(['--scenarios', 'wrong,head,head']).scenarios).toEqual(['head', 'wrong']);
+    expect(parseOptions(['--configs', 'bare,matched', '--scenarios', 'wrong,head,head']).scenarios).toEqual([
+      'head',
+      'wrong',
+    ]);
+    expect(() => parseOptions(['--scenarios', 'head'])).toThrow(/without plain/);
     expect(() => parseOptions(['--scenarios', 'trace'])).toThrow(/--scenarios/);
     expect(parseOptions([]).routes).toBe('compiled');
     expect(parseOptions(['--routes', 'generated']).routes).toBe('generated');
@@ -238,15 +271,20 @@ describe('request CPU bench', () => {
     expect(baselineRoutes({ routes: 'generated' })).toBe('generated');
     expect(baselineRoutes({})).toBe('compiled');
     expect(() => parseOptions(['--routes', 'cached'])).toThrow(/--routes/);
+    // plain serves its own handler: only a framework configuration serves generated routes.
+    expect(servesGeneratedRoutes('generated', 'bare')).toBe(true);
+    expect(servesGeneratedRoutes('generated', 'matched')).toBe(true);
+    expect(servesGeneratedRoutes('generated', 'plain')).toBe(false);
+    expect(servesGeneratedRoutes('compiled', 'bare')).toBe(false);
   });
 
-  it('commits a machine-readable baseline for every scenario of bare and matched', () => {
+  it('commits a machine-readable baseline for every scenario of bare, matched and plain', () => {
     const baseline = JSON.parse(
       readFileSync(join(import.meta.dir, '..', 'request-cpu.baseline.json'), 'utf8'),
     ) as Baseline;
-    expect(readBaseline(JSON.stringify(baseline), ['bare', 'matched'])).toEqual(baseline);
+    expect(readBaseline(JSON.stringify(baseline), ['bare', 'matched', 'plain'])).toEqual(baseline);
     expect(baseline.allocMode).toBe('pinned-1-cpu');
-    for (const config of ['bare', 'matched'] as const) {
+    for (const config of ['bare', 'matched', 'plain'] as const) {
       expect(CONFIGS).toContain(config);
       const measured = baseline.configs[config] as ConfigResult;
       for (const scenario of SCENARIOS) {
@@ -256,5 +294,189 @@ describe('request CPU bench', () => {
       expect(measured.liveHeap.bytes).toBeGreaterThan(0);
     }
     expect(baseline.recorded.cpus).toBeGreaterThan(0);
+  });
+
+  it("runs its servers without the runner's Putnami variables, collector options or database binding", () => {
+    expect(
+      benchEnv({
+        PATH: '/bin',
+        BUN_OPTIONS: '--smol',
+        BUN_JSC_numberOfGCMarkers: '4',
+        PUTNAMI_RUNTIME_EVENTS: '2',
+        DATABASE_BINDINGS: '{}',
+      }),
+    ).toEqual({ PATH: '/bin', BUN_OPTIONS: '--smol' });
+  });
+
+  describe('the allocation budgets', () => {
+    const shapes = (bytes: number) =>
+      Object.fromEntries(BUDGET_SHAPES.map((shape) => [shape, bytes])) as Record<BudgetShape, number>;
+    const run = (bare: number, matched: number): BudgetRun => ({
+      bytes: { bare: shapes(bare), matched: shapes(matched) },
+      windows: { bare: {}, matched: {} } as BudgetRun['windows'],
+    });
+    const valid = (): Budgets => ({
+      version: 1,
+      method: 'test',
+      bandPercent: 2,
+      allocMode: 'pinned-1-cpu',
+      bun: '1.4.5',
+      hostClass: 'linux x64, 4 CPUs (x)',
+      recorded: { commit: 'abc', date: '2026-12-10', cpus: 4, cpuModel: 'x', load1: 1 },
+      settings: { rounds: 3, allocSeconds: 5, warmup: 3, connections: 64, maxUnloggedShare: 0.06 },
+      runs: [run(990, 1200), run(1000, 1190)],
+      measured: { bare: shapes(1000), matched: shapes(1200) },
+      budgets: { bare: shapes(1020), matched: shapes(1224) },
+      budgetsDigest: budgetsDigest({ bare: shapes(1020), matched: shapes(1224) }),
+    });
+
+    it('digests the budgets in a fixed order, so a raised budget changes the digest', () => {
+      const budgets = { bare: shapes(1020), matched: shapes(1224) };
+      expect(budgetsDigest(budgets)).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(budgetsDigest({ matched: shapes(1224), bare: shapes(1020) })).toBe(budgetsDigest(budgets));
+      expect(budgetsDigest({ ...budgets, bare: { ...shapes(1020), get: 1021 } })).not.toBe(budgetsDigest(budgets));
+      expect(readBudgets(JSON.stringify({ ...valid(), budgets: { ...budgets, bare: shapes(1100) } }))).toBe(
+        'the budgets file records another digest than its budgets',
+      );
+    });
+
+    it('sets a budget at the measured value plus the band, rounded up to the byte', () => {
+      expect(budgetOf(1000, 2)).toBe(1020);
+      expect(budgetOf(1351, 2)).toBe(1379);
+      expect(budgetOf(1351, 0)).toBe(1351);
+    });
+
+    it('reads budgets that cover every shape of bare and matched, and says why it cannot otherwise', () => {
+      expect(readBudgets(JSON.stringify(valid()))).toEqual(valid());
+      expect(readBudgets(undefined)).toBe('no budgets file');
+      expect(readBudgets('{')).toBe('the budgets file is not JSON');
+      expect(readBudgets(JSON.stringify({ ...valid(), version: 2 }))).toMatch(/version 2, not 1/);
+      const { bandPercent: _, ...noBand } = valid();
+      expect(readBudgets(JSON.stringify(noBand))).toBe('the budgets file has no band');
+      expect(readBudgets(JSON.stringify({ ...valid(), runs: [] }))).toBe(
+        'the budgets file records no host class or runs',
+      );
+      const missing = valid();
+      delete (missing.budgets.matched as Partial<Record<BudgetShape, number>>).check;
+      expect(readBudgets(JSON.stringify(missing))).toBe('the budgets file has no matched check budget');
+    });
+
+    it('fails a shape over its budget with the measured value and the budget, and passes one at it', () => {
+      const measured = { bare: shapes(1020), matched: { ...shapes(1200), get: 1300 } };
+      const rows = checkBudgets(valid(), measured);
+      expect(rows).toHaveLength(BUDGET_CONFIGS.length * BUDGET_SHAPES.length);
+      const over = rows.filter((row) => row.over);
+      expect(over).toEqual([{ config: 'matched', shape: 'get', bytes: 1300, budget: 1224, over: true }]);
+      expect(budgetFailure(over[0] as BudgetRow)).toBe(
+        'matched get: 1300 B allocated per request, over its budget of 1224 B (+6.2 %)',
+      );
+    });
+
+    it('commits budgets for every shape of bare and matched, each the highest of 5 runs plus the 8 % band', () => {
+      const committed = readBudgets(
+        readFileSync(join(import.meta.dir, '..', 'request-cpu.budgets.baseline.json'), 'utf8'),
+      ) as Budgets;
+      expect(typeof committed).toBe('object');
+      expect(committed.bandPercent).toBe(BUDGET_BAND_PERCENT);
+      expect(BUDGET_BAND_PERCENT).toBe(8);
+      expect(committed.runs).toHaveLength(5);
+      expect(committed.budgetsDigest).toBe(budgetsDigest(committed.budgets));
+      const decision = JSON.parse(
+        readFileSync(
+          join(import.meta.dir, '..', '..', '..', '..', 'decisions', 'request-allocation-budgets.json'),
+          'utf8',
+        ),
+      ) as { check: { files: string[]; pointer: string; value: string } };
+      expect(decision.check).toMatchObject({
+        files: ['typescript/bench/request-cpu/request-cpu.budgets.baseline.json'],
+        pointer: '/budgetsDigest',
+        value: committed.budgetsDigest,
+      });
+      for (const config of BUDGET_CONFIGS) {
+        for (const shape of BUDGET_SHAPES) {
+          for (const each of committed.runs) {
+            const windows = each.windows[config][shape];
+            expect(windows).toHaveLength(committed.settings.rounds);
+            for (const window of windows) {
+              expect(window.unlogged).toBeLessThanOrEqual(committed.settings.maxUnloggedShare * window.collections);
+            }
+          }
+          expect(committed.measured[config][shape]).toBe(
+            Math.max(...committed.runs.map((each) => each.bytes[config][shape])),
+          );
+          expect(committed.budgets[config][shape]).toBe(
+            budgetOf(committed.measured[config][shape], committed.bandPercent),
+          );
+        }
+      }
+    });
+
+    it('measures a window again when too many of its collections logged no bytes, a bounded number of times', async () => {
+      let calls = 0;
+      const retried: string[] = [];
+      const flaky = async () => {
+        calls++;
+        if (calls < 3) throw new UnloggedWindow(`window ${calls}`);
+        return 42;
+      };
+      expect(await retryUnlogged(flaky, 3, (error) => retried.push(error.message))).toBe(42);
+      expect(retried).toEqual(['window 1', 'window 2']);
+      calls = 0;
+      const always = async () => {
+        calls++;
+        throw new UnloggedWindow('again');
+      };
+      await expect(retryUnlogged(always, 2, () => {})).rejects.toThrow('again');
+      expect(calls).toBe(3);
+      await expect(
+        retryUnlogged(
+          async () => {
+            throw new Error('other');
+          },
+          3,
+          () => {},
+        ),
+      ).rejects.toThrow('other');
+    });
+
+    it('pins the servers to the first CPU this process may run on and the load to the others, or says why not', () => {
+      expect(parseCpuList('0-2,5')).toEqual([0, 1, 2, 5]);
+      expect(parseCpuList('3')).toEqual([3]);
+      expect(hostPinning('Name:\tbun\nCpus_allowed_list:\t2-4\n', 8, true)).toEqual({
+        allowed: [2, 3, 4],
+        canPin: true,
+        serverCpu: '2',
+        loadCpus: '3,4',
+      });
+      expect(hostPinning('', 2, true)).toMatchObject({ allowed: [0, 1], serverCpu: '0', loadCpus: '1' });
+      expect(hostPinning('Cpus_allowed_list:\t1\n', 4, true)).toMatchObject({
+        canPin: false,
+        why: 'this process may run on 1 CPU, and pinning the server apart from its load needs 2',
+      });
+      expect(hostPinning('', 4, false)).toMatchObject({ canPin: false, why: 'taskset is not installed' });
+    });
+
+    it('counts a collection that logged no bytes at half the average cycle of the others', () => {
+      expect(correctedBytes(1000, 10, 0)).toBe(1000);
+      expect(correctedBytes(900, 10, 1)).toBe(950);
+      expect(correctedBytes(900, 1, 1)).toBe(900);
+    });
+
+    it('takes the budget flags', () => {
+      expect(parseOptions([]).budgetRuns).toBe(5);
+      expect(parseOptions(['--budget-runs', '2']).budgetRuns).toBe(2);
+      expect(parseOptions([]).maxUnloggedShare).toBe(0.05);
+      expect(() => parseOptions(['--check-budgets', '--write-budgets'])).toThrow(/pass one/);
+      expect(() => parseOptions(['--check-budgets', '--routes', 'generated'])).toThrow(/compiled routes/);
+      expect(() => parseOptions(['--routes', 'generated', '--write-budgets'])).toThrow(/compiled routes/);
+      expect(parseOptions(['--max-unlogged-share', '0.2']).maxUnloggedShare).toBe(0.2);
+      expect(() => parseOptions(['--max-unlogged-share', '1'])).toThrow(/under 1/);
+      expect(parseOptions(['--check-budgets']).checkBudgets).toBe(true);
+      expect(parseOptions(['--write-budgets', '--budgets', 'b.json'])).toMatchObject({
+        writeBudgets: true,
+        budgets: 'b.json',
+      });
+      expect(() => parseOptions(['--budgets'])).toThrow(/--budgets needs a path/);
+    });
   });
 });

@@ -7,8 +7,10 @@
  *   bun typescript/bench/request-cpu/request-cpu.ts [flags]
  *
  * It serves the bench's own subject (`subject/`, the users routes of the
- * 06-database sample, mirrored) in production mode in each configuration
- * (`bare`, `matched`, see `subject/serve.ts`), drives four routes and a mix of the four
+ * 06-database sample, mirrored, a compiled health route and a validated body)
+ * in production mode in each configuration (`bare`, `matched`, see
+ * `subject/serve.ts`), and the same routes on `Bun.serve` alone (`plain`, the
+ * floor, `subject/plain.ts`), drives six routes and a mix of the six
  * with keep-alive load from a separate process, and around each measured
  * window reads the server's CPU time from `/proc/<pid>/stat` and the
  * collections JavaScriptCore logs (`BUN_JSC_logGC=1`): each collection an
@@ -16,8 +18,9 @@
  * the window, divided by the requests the window completed, is the bytes
  * allocated per request. Each configuration runs two servers, two passes:
  * CPU time, collections and live heap come from the server as shipped; bytes
- * allocated from a second one whose Bun collection timer is off
- * (`BUN_GC_TIMER_DISABLE=1`), so that an allocation starts every collection.
+ * allocated from a second one whose collection timers are off (Bun's and
+ * JavaScriptCore's, ALLOC_PASS_ENV), so that an allocation starts every
+ * collection.
  * Rounds rotate the configuration and route order, and the result is the
  * median of the rounds. The bench runs its own throwaway PostgreSQL cluster
  * and removes it at the end, unless `--database-url` names a database; there
@@ -30,7 +33,7 @@
  * bench compares them only then.
  *
  * Flags:
- *   --configs LIST                    configurations, comma-separated: default, bare, matched, off (bare,matched)
+ *   --configs LIST                    configurations, comma-separated: default, bare, matched, off, plain (bare,matched,plain)
  *   --rounds N                        rounds, each over every configuration and route (default 3)
  *   --seconds S                       measured seconds of the CPU pass per route and round (default 10)
  *   --alloc-seconds S                 measured seconds of the allocation pass per route and round (default 5)
@@ -43,7 +46,16 @@
  *   --json                            print the result as one JSON object
  *   --no-pin                          do not pin the CPU pass's server and the load (the allocation pass stays pinned)
  *   --database-url URL                use this database instead of a throwaway cluster
- *   --routes compiled|generated       serve the compiled routes (default) or the routes generated for each configuration
+ *   --check-budgets                   measure the allocation pass of the budgeted shapes and exit 1 over a budget
+ *   --write-budgets                   measure the allocation pass of the budgeted shapes and write their budgets
+ *   --budgets PATH                    budgets to check or write (default request-cpu.budgets.baseline.json)
+ *   --budget-runs N                   runs --write-budgets measures; each budget starts from the highest (default 5)
+ *   --max-unlogged-share P            share of a budget window's collections that may log no bytes (default 0.05)
+ *   --routes compiled|generated       serve the compiled routes (default) or the routes generated for each framework configuration
+ *
+ * The budgets (`request-cpu.budgets.baseline.json`) hold the bytes each request shape
+ * may allocate in `bare` and `matched`: the highest of 5 measured runs plus an
+ * 8 % band. `test/budgets.test.ts` runs the check in the gate.
  */
 
 import { type Subprocess, spawn, spawnSync } from 'bun';
@@ -59,28 +71,57 @@ import {
 } from 'node:fs';
 import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { HEAP_LINE_PREFIX } from './subject/heap-line';
 
 const WORKSPACE_ROOT = join(import.meta.dir, '..', '..', '..');
 const SUBJECT = join(import.meta.dir, 'subject', 'serve.ts');
+/** The plain Bun server, the floor: the same routes without the framework. */
+const PLAIN_SUBJECT = join(import.meta.dir, 'subject', 'plain.ts');
 const HEAP_PROBE = join(import.meta.dir, 'subject', 'heap-probe.ts');
 const DEFAULT_BASELINE = join(import.meta.dir, 'request-cpu.baseline.json');
+const DEFAULT_BUDGETS = join(import.meta.dir, 'request-cpu.budgets.baseline.json');
 const CLOCK_TICK_US = 10_000; // USER_HZ = 100 on Linux
 /** A pause after each load, so the server ends the window idle and logs the collections it owes. */
 const SETTLE_MS = 200;
 /** The share of an allocation window's collections that may log no bytes before the window fails. */
 const MAX_UNLOGGED_SHARE = 0.05;
-const ROUTES = ['health', 'get', 'list', 'insert'] as const;
-/** Each route alone, then `mixed`: the four in turn over one connection pool. A run measures them by default, and the baseline holds them. */
+/**
+ * The share of a window's collections the budget run tolerates without bytes,
+ * by default (`--max-unlogged-share`). The half-cycle estimate may leave the
+ * corrected bytes about 0.19 u low (UNLOGGED_CYCLE_SHARE): at 5 %, under
+ * 1 %, well inside the 3 % the band keeps for one host. Above it, the window
+ * is measured again. With the collection timers off (ALLOC_PASS_ENV), a
+ * window rarely has such a collection.
+ */
+export const DEFAULT_BUDGET_UNLOGGED_SHARE = 0.05;
+/**
+ * The band each budget adds to its measured value, in percent: 3 % for one
+ * host's own repeats (the bytes' A/A band, 2 % in README.md, did not hold
+ * under gate load: 2.1 % on `matched check`), and 5 % across hosts: the CI
+ * runner measured the shapes it printed 1 to 4 % above the host the budgets
+ * come from.
+ */
+export const BUDGET_BAND_PERCENT = 8;
+/** The budget runs `--write-budgets` measures; each shape's budget starts from the highest. */
+const DEFAULT_BUDGET_RUNS = 5;
+const ROUTES = ['probe', 'health', 'get', 'list', 'insert', 'check'] as const;
+/** Each route alone, then `mixed`: every route in turn over one connection pool. A run measures them by default, and the baseline holds them. */
 export const SCENARIOS = [...ROUTES, 'mixed'] as const;
 /**
  * The answers the server gives at a route's path without its handler's own
- * method, measured on demand (`--scenarios`): `head` (HEAD of the get route),
- * `options` (OPTIONS of it) and `wrong` (a PUT it does not serve, 405).
+ * method, measured on demand (`--scenarios`) on the framework's configurations:
+ * `head` (HEAD of the get route), `options` (OPTIONS of it) and `wrong` (a PUT
+ * it does not serve, 405).
  */
 export const METHOD_SCENARIOS = ['head', 'options', 'wrong'] as const;
 export const ALL_SCENARIOS = [...SCENARIOS, ...METHOD_SCENARIOS] as const;
-export const CONFIGS = ['default', 'bare', 'matched', 'off'] as const;
+/** The framework's configurations, then `plain`: the same routes on `Bun.serve` alone, the floor. */
+export const CONFIGS = ['default', 'bare', 'matched', 'off', 'plain'] as const;
+/** The request shapes that carry an allocation budget: each route of the service, not the probe or the mix. */
+export const BUDGET_SHAPES = ['health', 'get', 'list', 'insert', 'check'] as const;
+/** The configurations whose bytes are budgeted. */
+export const BUDGET_CONFIGS = ['bare', 'matched'] as const;
 /** Every row the bench writes has an email under this domain, so it deletes nothing else. */
 const BENCH_DOMAIN = '@request-cpu.bench.example';
 const LOAD_PREFIX = 'load-';
@@ -95,8 +136,8 @@ export type Config = (typeof CONFIGS)[number];
 interface RouteRequest {
   method: 'GET' | 'POST' | 'HEAD' | 'OPTIONS' | 'PUT';
   path: string;
-  /** For an insert: a body made unique per request from a counter. */
-  insert?: boolean;
+  /** For an insert, a user body made unique per request from a counter; for a check, the same body each time. */
+  body?: 'unique' | 'fixed';
   expectStatus: number;
 }
 
@@ -120,6 +161,16 @@ interface Options {
   json: boolean;
   pin: boolean;
   databaseUrl?: string;
+  /** The allocation budgets file. */
+  budgets: string;
+  /** Measure the allocation pass of the budgeted shapes only, and check it against the budgets. */
+  checkBudgets: boolean;
+  /** Measure the allocation pass of the budgeted shapes only, and write the budgets from it. */
+  writeBudgets: boolean;
+  /** The budget runs `--write-budgets` measures. */
+  budgetRuns: number;
+  /** The share of a budget window's collections that may log no bytes before it is measured again. */
+  maxUnloggedShare: number;
   /** `generated`: each configuration serves the routes generated for its shape (`http({ routes })`). */
   routes: RouteMode;
 }
@@ -150,7 +201,7 @@ export interface ConfigResult {
 }
 
 export interface Baseline {
-  version: 2;
+  version: 3;
   /** What this file measures and how, for a reader of the file alone. */
   method: string;
   recorded: {
@@ -186,6 +237,60 @@ export function baselineRoutes(baseline: Pick<Baseline, 'routes'>): RouteMode {
 /** `pinned-1-cpu` when the host can pin the server to one CPU, `unpinned-<n>-cpus` otherwise. */
 export type AllocMode = `pinned-1-cpu` | `unpinned-${number}-cpus`;
 
+/** The CPUs a Linux CPU list names: `0-2,5` is 0, 1, 2 and 5. */
+export function parseCpuList(list: string): number[] {
+  const out: number[] = [];
+  for (const part of list.trim().split(',').filter(Boolean)) {
+    const [from, to] = part.split('-').map(Number);
+    if (from === undefined || !Number.isInteger(from)) continue;
+    const last = to === undefined ? from : to;
+    for (let cpu = from; cpu <= last; cpu++) out.push(cpu);
+  }
+  return out;
+}
+
+/** How the bench pins its servers and its load on this host, or why it cannot. */
+export interface Pinning {
+  /** The CPUs this process may run on. */
+  allowed: number[];
+  canPin: boolean;
+  /** The CPU each server runs on, and the CPUs of the load, as taskset lists. */
+  serverCpu?: string;
+  loadCpus?: string;
+  /** Why the host cannot pin, when it cannot. */
+  why?: string;
+}
+
+/**
+ * The pinning of this host: the servers on the first CPU this process may run
+ * on (`Cpus_allowed_list` of `/proc/self/status`, else every CPU), the load on
+ * the others. It needs two allowed CPUs and `taskset`.
+ */
+export function hostPinning(
+  status: string | undefined = readStatus(),
+  cpuCount = cpus().length,
+  hasTaskset = spawnSync(['sh', '-c', 'command -v taskset']).exitCode === 0,
+): Pinning {
+  const listed = status?.match(/^Cpus_allowed_list:\s*(.+)$/m)?.[1];
+  const allowed = listed ? parseCpuList(listed) : Array.from({ length: cpuCount }, (_, cpu) => cpu);
+  const why =
+    allowed.length < 2
+      ? `this process may run on ${allowed.length} CPU, and pinning the server apart from its load needs 2`
+      : !hasTaskset
+        ? 'taskset is not installed'
+        : undefined;
+  if (why) return { allowed, canPin: false, why };
+  return { allowed, canPin: true, serverCpu: String(allowed[0]), loadCpus: allowed.slice(1).join(',') };
+}
+
+function readStatus(): string | undefined {
+  try {
+    return readFileSync('/proc/self/status', 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
 export function allocModeOf(canPin: boolean, cpuCount: number): AllocMode {
   return canPin ? 'pinned-1-cpu' : `unpinned-${cpuCount}-cpus`;
 }
@@ -205,7 +310,7 @@ export function readBaseline(text: string | undefined, configs: readonly Config[
     return 'the baseline is not JSON';
   }
   const baseline = data as Partial<Baseline> | null;
-  if (baseline?.version !== 2) return `the baseline has version ${String(baseline?.version)}, not 2`;
+  if (baseline?.version !== 3) return `the baseline has version ${String(baseline?.version)}, not 3`;
   const recorded = baseline.recorded as Record<string, unknown> | undefined;
   if (
     typeof recorded?.['bun'] !== 'string' ||
@@ -241,6 +346,160 @@ export function bytesMismatch(baseline: Baseline, allocMode: AllocMode, bun: str
   }
   if (baseline.recorded.bun !== bun) return `the baseline ran Bun ${baseline.recorded.bun}, this run Bun ${bun}`;
   return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Allocation budgets.
+// ---------------------------------------------------------------------------
+
+export type BudgetShape = (typeof BUDGET_SHAPES)[number];
+export type BudgetConfig = (typeof BUDGET_CONFIGS)[number];
+export type ShapeBytes = Record<BudgetShape, number>;
+
+/**
+ * The bytes each request shape may allocate, per budgeted configuration, and
+ * the runs they were set from: `measured` is the highest of the runs, and each
+ * budget is its value plus the band, rounded up.
+ */
+export interface Budgets {
+  version: 1;
+  method: string;
+  /** The band added to each measured value: the bytes' A/A band, in percent. */
+  bandPercent: number;
+  allocMode: AllocMode;
+  bun: string;
+  /** The kind of host the runs measured: platform, CPUs and model. */
+  hostClass: string;
+  recorded: { commit: string; date: string; cpus: number; cpuModel: string; load1: number };
+  settings: {
+    rounds: number;
+    allocSeconds: number;
+    warmup: number;
+    connections: number;
+    maxUnloggedShare: number;
+  };
+  /** Each run, in the order they ran. */
+  runs: BudgetRun[];
+  /** The highest of the runs' medians, per shape. */
+  measured: Record<BudgetConfig, ShapeBytes>;
+  budgets: Record<BudgetConfig, ShapeBytes>;
+  /** budgetsDigest(budgets): the decision's check holds it, so a change of a budget changes the decision. */
+  budgetsDigest: string;
+}
+
+/** One measured window of a budget run. */
+export interface BudgetWindow {
+  /** Bytes per request as the log reports them. */
+  raw: number;
+  /** Bytes per request with the collections that logged none counted at the others' average. */
+  corrected: number;
+  /** The window's collections, and those that logged no bytes. */
+  collections: number;
+  unlogged: number;
+}
+
+/** One budget run: its medians, and every window they come from. */
+export interface BudgetRun {
+  bytes: Record<BudgetConfig, ShapeBytes>;
+  windows: Record<BudgetConfig, Record<BudgetShape, BudgetWindow[]>>;
+}
+
+/** The digest of the budgets, in a fixed order: `sha256:` and 64 hex digits. */
+export function budgetsDigest(budgets: Record<BudgetConfig, ShapeBytes>): string {
+  const ordered = BUDGET_CONFIGS.map((config) =>
+    BUDGET_SHAPES.map((shape) => `${config}.${shape}=${budgets[config][shape]}`),
+  );
+  return `sha256:${createHash('sha256').update(ordered.flat().join('\n')).digest('hex')}`;
+}
+
+/** A measured value plus the band, rounded up to the byte. */
+export function budgetOf(measured: number, bandPercent: number): number {
+  return Math.ceil(measured * (1 + bandPercent / 100));
+}
+
+/** The committed budgets, checked: their version, the band, and a budget for every shape. A string says why not. */
+export function readBudgets(text: string | undefined): Budgets | string {
+  if (text === undefined) return 'no budgets file';
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return 'the budgets file is not JSON';
+  }
+  const budgets = data as Partial<Budgets> | null;
+  if (budgets?.version !== 1) return `the budgets file has version ${String(budgets?.version)}, not 1`;
+  if (typeof budgets.bandPercent !== 'number' || !(budgets.bandPercent >= 0)) return 'the budgets file has no band';
+  if (typeof budgets.allocMode !== 'string' || typeof budgets.bun !== 'string') {
+    return 'the budgets file records no allocation mode or Bun';
+  }
+  if (typeof budgets.hostClass !== 'string' || !Array.isArray(budgets.runs) || budgets.runs.length === 0) {
+    return 'the budgets file records no host class or runs';
+  }
+  for (const config of BUDGET_CONFIGS) {
+    for (const shape of BUDGET_SHAPES) {
+      const budget = budgets.budgets?.[config]?.[shape];
+      if (typeof budget !== 'number' || !Number.isFinite(budget) || budget <= 0) {
+        return `the budgets file has no ${config} ${shape} budget`;
+      }
+    }
+  }
+  if (budgets.budgetsDigest !== budgetsDigest(budgets.budgets as Record<BudgetConfig, ShapeBytes>)) {
+    return 'the budgets file records another digest than its budgets';
+  }
+  return budgets as Budgets;
+}
+
+/**
+ * The share of an average cycle that a collection which logged no bytes
+ * misses. Such a collection starts on a timer, part-way through a cycle. Two
+ * fits of the bytes against u, the window's share of such collections, do not
+ * agree:
+ * - 60 windows of one tree, a quiet run and one at load 5.8 against each
+ *   shape's quiet median (u from 0 to 9.8 %, one window above 5 %; not
+ *   committed): raw -0.50 u, whole cycle +0.54 u, half cycle -0.03 u;
+ * - 150 windows of budget runs with only Bun's timer off, within each run: raw
+ *   -0.70 ± 0.05 u, whole cycle +0.32 ± 0.05 u, half cycle -0.19 ± 0.05 u.
+ * Half a cycle stays the estimate; DEFAULT_BUDGET_UNLOGGED_SHARE bounds what
+ * the disagreement can cost.
+ */
+export const UNLOGGED_CYCLE_SHARE = 0.5;
+
+/**
+ * The bytes of a window, with each of its collections that logged none
+ * counted at half the average cycle of those that did (UNLOGGED_CYCLE_SHARE):
+ * without it, such a collection lowers the window's bytes by its cycle.
+ */
+export function correctedBytes(bytes: number, collections: number, unlogged: number): number {
+  if (unlogged <= 0 || collections <= unlogged) return bytes;
+  return (bytes * (collections - unlogged + UNLOGGED_CYCLE_SHARE * unlogged)) / (collections - unlogged);
+}
+
+/** One budgeted shape: what it allocated, and what it may. */
+export interface BudgetRow {
+  config: BudgetConfig;
+  shape: BudgetShape;
+  bytes: number;
+  budget: number;
+  over: boolean;
+}
+
+export function checkBudgets(budgets: Budgets, measured: Record<BudgetConfig, ShapeBytes>): BudgetRow[] {
+  return BUDGET_CONFIGS.flatMap((config) =>
+    BUDGET_SHAPES.map((shape) => {
+      const bytes = measured[config][shape];
+      const budget = budgets.budgets[config][shape];
+      return { config, shape, bytes, budget, over: bytes > budget };
+    }),
+  );
+}
+
+/** The line a shape over its budget fails with: the measured value and the budget. */
+export function budgetFailure(row: BudgetRow): string {
+  const percent = ((row.bytes - row.budget) / row.budget) * 100;
+  return (
+    `${row.config} ${row.shape}: ${row.bytes} B allocated per request, over its budget of ${row.budget} B ` +
+    `(+${percent.toFixed(1)} %)`
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -323,8 +582,8 @@ async function runLoad(spec: { url: string; routes: RouteRequest[]; seconds: num
       // One route alone, or the routes of the mix in turn across every connection.
       const route = routes[turn++ % routes.length] as RouteRequest;
       const init: RequestInit = { method: route.method };
-      if (route.insert) {
-        const n = counter++;
+      if (route.body) {
+        const n = route.body === 'unique' ? counter++ : 0;
         init.headers = { 'content-type': 'application/json' };
         init.body = JSON.stringify({ email: `${prefix}-${n}${BENCH_DOMAIN}`, name: `Bench ${n}`, age: 30 });
       }
@@ -349,7 +608,7 @@ async function runLoad(spec: { url: string; routes: RouteRequest[]; seconds: num
 
 export function parseOptions(argv: string[]): Options {
   const options: Options = {
-    configs: ['bare', 'matched'],
+    configs: ['bare', 'matched', 'plain'],
     scenarios: [...SCENARIOS],
     rounds: 3,
     seconds: 10,
@@ -360,6 +619,11 @@ export function parseOptions(argv: string[]): Options {
     writeBaseline: false,
     json: false,
     pin: true,
+    budgets: DEFAULT_BUDGETS,
+    checkBudgets: false,
+    writeBudgets: false,
+    budgetRuns: DEFAULT_BUDGET_RUNS,
+    maxUnloggedShare: DEFAULT_BUDGET_UNLOGGED_SHARE,
     routes: 'compiled',
   };
   const number = (flag: string, raw: string | undefined) => {
@@ -431,11 +695,45 @@ export function parseOptions(argv: string[]): Options {
         options.databaseUrl = argv[++i];
         if (!options.databaseUrl) throw new Error('--database-url needs a URL');
         break;
+      case '--budgets':
+        options.budgets = argv[++i] ?? '';
+        if (!options.budgets) throw new Error('--budgets needs a path');
+        break;
+      case '--check-budgets':
+        options.checkBudgets = true;
+        break;
+      case '--write-budgets':
+        options.writeBudgets = true;
+        break;
+      case '--budget-runs':
+        options.budgetRuns = number(flag, argv[++i]);
+        break;
+      case '--max-unlogged-share':
+        options.maxUnloggedShare = number(flag, argv[++i]);
+        if (options.maxUnloggedShare >= 1) throw new Error('--max-unlogged-share takes a share under 1');
+        break;
       default:
         throw new Error(`unknown flag ${flag}`);
     }
   }
+  if (options.checkBudgets && options.writeBudgets) {
+    throw new Error('--check-budgets and --write-budgets are two runs: pass one');
+  }
+  if ((options.checkBudgets || options.writeBudgets) && options.routes === 'generated') {
+    throw new Error('the budgets are measured on the compiled routes: --routes generated measures something else');
+  }
+  const methodScenarios = options.scenarios.filter((name) => (METHOD_SCENARIOS as readonly string[]).includes(name));
+  if (methodScenarios.length > 0 && options.configs.includes('plain')) {
+    throw new Error(
+      `${methodScenarios.join(', ')} measure the framework's own answers: choose --configs without plain`,
+    );
+  }
   return options;
+}
+
+/** Whether `config` serves the routes generated for it: only a framework configuration; plain serves its own. */
+export function servesGeneratedRoutes(mode: RouteMode, config: Config): boolean {
+  return mode === 'generated' && config !== 'plain';
 }
 
 function log(message: string) {
@@ -538,19 +836,52 @@ async function startPostgres(): Promise<{ url: string; stop: () => void }> {
   return { url: `postgres://postgres@127.0.0.1:${port}/bench`, stop: remove };
 }
 
+/**
+ * The environment the bench's servers and load run in: the caller's, without
+ * what would change what a server allocates. A runner such as `putnami test`
+ * sets `PUTNAMI_*` variables and `BUN_JSC_*` collector options
+ * (`BUN_JSC_numberOfGCMarkers`): under that environment, `health` allocated
+ * about 60 bytes more per request than from a shell, and without both
+ * prefixes as much as from a shell. Which variable moves the bytes is not
+ * isolated.
+ */
+export function benchEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) => !name.startsWith('PUTNAMI_') && !name.startsWith('BUN_JSC_') && name !== 'DATABASE_BINDINGS',
+    ),
+  );
+}
+
 function pinned(cpuList: string | undefined, cmd: string[]): string[] {
   return cpuList ? ['taskset', '-c', cpuList, ...cmd] : cmd;
 }
 
 /**
  * A server runs one of two passes. The `cpu` pass serves as shipped: its CPU
- * time, collections and live heap are measured. The `alloc` pass turns Bun's
- * collection timer off (`BUN_GC_TIMER_DISABLE=1`): on one or two CPUs, as
- * pinned, the collections it starts, about one a second, log no allocated
- * bytes, so their share would follow the host's throughput. Without it, an allocation starts every collection under
- * load, and each logs the bytes of its cycle: its bytes allocated are measured.
+ * time, collections and live heap are measured. The `alloc` pass turns the
+ * collection timers off (ALLOC_PASS_ENV): on one or two CPUs, as pinned, the
+ * collections they start log no allocated bytes, so their share would follow
+ * the host's throughput. Without them, an allocation starts every collection
+ * under load, and each logs the bytes of its cycle: its bytes allocated are
+ * measured.
  */
 export type Pass = 'cpu' | 'alloc';
+
+/**
+ * The collection timers the `alloc` pass turns off: Bun's, and the eden and
+ * full timers of JavaScriptCore, whose delay grows as their share of CPU per
+ * MiB shrinks. A collection either timer starts logs no allocated bytes; on a
+ * busy host the server serves fewer requests a second, the timers start a
+ * larger share of the collections, and the window cannot be measured. With
+ * the timers off, an allocation starts each collection in a window.
+ */
+export const ALLOC_PASS_ENV: Readonly<Record<string, string>> = {
+  BUN_GC_TIMER_DISABLE: '1',
+  BUN_JSC_percentCPUPerMBForEdenTimer: '0.000000001',
+  BUN_JSC_percentCPUPerMBForFullTimer: '0.000000001',
+  BUN_JSC_collectionTimerMaxPercentCPU: '0.000000001',
+};
 
 /** A served configuration: its process, its URL, its collection totals and its live heap on demand. */
 interface Served {
@@ -565,7 +896,7 @@ interface Served {
 /** The environment of the subject in `config`, on `port`. */
 function subjectEnv(config: Config, databaseUrl: string, port: number): Record<string, string | undefined> {
   return {
-    ...process.env,
+    ...benchEnv(process.env),
     NODE_ENV: 'production',
     PORT: String(port),
     DATABASE_URL: databaseUrl,
@@ -607,14 +938,15 @@ async function startServer(
       '--smol',
       '--preload',
       HEAP_PROBE,
-      SUBJECT,
+      config === 'plain' ? PLAIN_SUBJECT : SUBJECT,
     ]),
     {
       cwd: import.meta.dir,
       env: {
         ...subjectEnv(config, databaseUrl, port),
         BUN_JSC_logGC: '1',
-        BUN_GC_TIMER_DISABLE: pass === 'alloc' ? '1' : undefined,
+        // The CPU pass serves as shipped, whatever the caller's environment turns off.
+        ...(pass === 'alloc' ? ALLOC_PASS_ENV : { BUN_GC_TIMER_DISABLE: undefined }),
         REQUEST_CPU_ROUTES: routes,
       },
       stdout: 'pipe',
@@ -696,6 +1028,7 @@ async function load(
 ): Promise<LoadResult> {
   const spec = JSON.stringify({ url, routes, seconds, connections });
   const proc = spawn(pinned(cpuList, [process.execPath, import.meta.path, '--load', spec]), {
+    env: benchEnv(process.env),
     stdout: 'pipe',
     stderr: 'inherit',
   });
@@ -705,6 +1038,114 @@ async function load(
   running.delete(proc);
   if (proc.exitCode !== 0) throw new Error(`the load process failed (exit ${proc.exitCode})`);
   return JSON.parse(out.trim()) as LoadResult;
+}
+
+/**
+ * A window too many of whose collections logged no bytes: a collection that
+ * no allocation started, which ALLOC_PASS_ENV leaves rare, misses its cycle's
+ * bytes. The budget run measures such a window again.
+ */
+export class UnloggedWindow extends Error {}
+
+/** How many times the budget run measures a window again after an UnloggedWindow. */
+export const BUDGET_WINDOW_RETRIES = 3;
+
+/** Runs `measure`, again after each UnloggedWindow, up to `retries` more times. */
+export async function retryUnlogged<T>(
+  measure: () => Promise<T>,
+  retries: number,
+  onRetry: (error: Error) => void,
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await measure();
+    } catch (error) {
+      if (!(error instanceof UnloggedWindow) || attempt >= retries) throw error;
+      onRetry(error);
+    }
+  }
+}
+
+/** What a measured window needs besides its server. */
+interface WindowContext {
+  routesOf: (scenario: Scenario, config: Config) => RouteRequest[];
+  warmup: number;
+  connections: number;
+  loadCpus: string | undefined;
+  sql: InstanceType<typeof Bun.SQL>;
+  /** The one-minute load average after each window. */
+  load1: number[];
+  /** The share of a window's collections that may log no bytes (MAX_UNLOGGED_SHARE by default). */
+  maxUnloggedShare?: number;
+}
+
+/** One measured window on one server, after its warm-up. */
+async function measureWindow(
+  ctx: WindowContext,
+  served: Served,
+  scenario: Scenario,
+  seconds: number,
+): Promise<ScenarioCost & { collections: number }> {
+  const routes = ctx.routesOf(scenario, served.config);
+  await load(served.url, routes, ctx.warmup, ctx.connections, ctx.loadCpus);
+  await Bun.sleep(SETTLE_MS);
+  const cpuBefore = cpuUs(served.server.pid);
+  const gcBefore = { ...served.gc };
+  const result = await load(served.url, routes, seconds, ctx.connections, ctx.loadCpus);
+  await Bun.sleep(SETTLE_MS);
+  const cpuSpent = cpuUs(served.server.pid) - cpuBefore;
+  const gcAfter = { ...served.gc };
+  ctx.load1.push(loadavg()[0] as number);
+  if (result.requests === 0 || result.errors > 0) {
+    throw new Error(
+      `${served.config} ${scenario} (${served.pass} pass): ${result.requests} answered as expected, ${result.errors} did not`,
+    );
+  }
+  const unlogged = gcAfter.unmeasured - gcBefore.unmeasured;
+  if (served.pass === 'alloc' && gcAfter.bytes === gcBefore.bytes) {
+    throw new Error(
+      `${served.config} ${scenario}: no collection of the window logged its allocated bytes; ` +
+        'the collection log of this Bun is not one the bench reads',
+    );
+  }
+  const collections = gcAfter.eden + gcAfter.full - gcBefore.eden - gcBefore.full;
+  const maxUnlogged = ctx.maxUnloggedShare ?? MAX_UNLOGGED_SHARE;
+  if (served.pass === 'alloc' && unlogged > maxUnlogged * collections) {
+    throw new UnloggedWindow(
+      `${served.config} ${scenario}: ${unlogged} of the window's ${collections} collections logged no allocated bytes, ` +
+        `more than ${maxUnlogged * 100} %: the bytes would miss their cycles`,
+    );
+  }
+  if (served.pass === 'alloc' && unlogged > 0) {
+    log(
+      `  ${unlogged} of ${collections} collections of this window logged no allocated bytes: the bytes miss their cycles`,
+    );
+  }
+  // Inserted rows, dead or alive, would make the next list scan and count more pages.
+  if (scenario === 'insert' || scenario === 'mixed') {
+    await ctx.sql`DELETE FROM users WHERE email LIKE ${`${LOAD_PREFIX}%${BENCH_DOMAIN}`}`;
+    await ctx.sql`VACUUM ANALYZE users`;
+  }
+  return { ...windowCost(result.requests, cpuSpent, gcBefore, gcAfter), collections };
+}
+
+/** The requests of each scenario, for the seeded user `id`. */
+function routesFor(id: string): (scenario: Scenario, config: Config) => RouteRequest[] {
+  const requests: Record<RouteName, RouteRequest> = {
+    probe: { method: 'GET', path: '/livez', expectStatus: 200 },
+    health: { method: 'GET', path: '/health', expectStatus: 200 },
+    get: { method: 'GET', path: `/users/${id}`, expectStatus: 200 },
+    list: { method: 'GET', path: '/users?limit=20', expectStatus: 200 },
+    insert: { method: 'POST', path: '/users', body: 'unique', expectStatus: 201 },
+    check: { method: 'POST', path: '/check', body: 'fixed', expectStatus: 200 },
+  };
+  return (scenario, config) => {
+    if (scenario === 'mixed') return ROUTES.map((route) => requests[route]);
+    if (scenario === 'head' || scenario === 'options' || scenario === 'wrong') {
+      return [methodRequest(scenario, config, `/users/${id}`)];
+    }
+    return [requests[scenario]];
+  };
 }
 
 async function seed(url: string): Promise<string> {
@@ -840,22 +1281,231 @@ function assertPinnedBun() {
   }
 }
 
+interface Host {
+  /** Stops the throwaway cluster the bench owns, when interrupted. */
+  stopDatabase?: () => void;
+  allocMode: AllocMode;
+  allocCpus: string | undefined;
+  loadCpus: string | undefined;
+  cpuCount: number;
+}
+
+/**
+ * The budget run: the allocation pass alone, on the budgeted configurations
+ * and shapes. Each server first serves every route through one warm-up, as a
+ * long-running service has, then each shape is measured; rounds rotate the
+ * configuration and shape order, and each shape keeps the median of its
+ * rounds. It writes the budgets with `--write-budgets`, and otherwise checks
+ * them: exit 1 when a shape allocates over its budget, 2 when the budgets
+ * cannot be compared.
+ */
+async function runBudgets(options: Options, databaseUrl: string, sharedDatabase: boolean, host: Host) {
+  const read = readBudgets(existsSync(options.budgets) ? readFileSync(options.budgets, 'utf8') : undefined);
+  if (options.checkBudgets && typeof read === 'string') {
+    log(`cannot check the budgets: ${options.budgets}: ${read}`);
+    process.exitCode = 2;
+    return;
+  }
+  const committed = typeof read === 'string' ? undefined : read;
+  if (options.checkBudgets && committed) {
+    const refused =
+      committed.allocMode !== host.allocMode
+        ? `the budgets were measured ${committed.allocMode}, this host runs ${host.allocMode}`
+        : committed.bun !== Bun.version
+          ? `the budgets were measured on Bun ${committed.bun}, this is Bun ${Bun.version}`
+          : undefined;
+    if (refused) {
+      log(`cannot check the budgets: ${refused}`);
+      process.exitCode = 2;
+      return;
+    }
+  }
+  const servers: Served[] = [];
+  const interrupted = () => {
+    for (const proc of running) proc.kill();
+    for (const served of servers) served.server.kill();
+    host.stopDatabase?.();
+    process.exit(130);
+  };
+  process.once('SIGINT', interrupted);
+  process.once('SIGTERM', interrupted);
+  const sql = new Bun.SQL(databaseUrl, { max: 1 });
+  try {
+    for (const config of BUDGET_CONFIGS) servers.push(await startServer(config, 'alloc', databaseUrl, host.allocCpus));
+    const routesOf = routesFor(await seed((servers[0] as Served).url));
+    const load1: number[] = [];
+    const ctx: WindowContext = {
+      routesOf,
+      warmup: options.warmup,
+      connections: options.connections,
+      loadCpus: host.loadCpus,
+      sql,
+      load1,
+      maxUnloggedShare: options.maxUnloggedShare,
+    };
+    for (const served of servers) {
+      await load(served.url, routesOf('mixed', served.config), options.warmup, options.connections, host.loadCpus);
+    }
+    const runCount = options.writeBudgets ? options.budgetRuns : 1;
+    const runs: BudgetRun[] = [];
+    let remeasured = 0;
+    for (let run = 0; run < runCount; run++) {
+      const windows = Object.fromEntries(
+        BUDGET_CONFIGS.map((config) => [config, Object.fromEntries(BUDGET_SHAPES.map((shape) => [shape, []]))]),
+      ) as unknown as Record<BudgetConfig, Record<BudgetShape, BudgetWindow[]>>;
+      for (let round = 0; round < options.rounds; round++) {
+        for (const served of roundOrder(servers, round)) {
+          for (const shape of roundOrder(BUDGET_SHAPES, round)) {
+            const cost = await retryUnlogged(
+              () => measureWindow(ctx, served, shape, options.allocSeconds),
+              BUDGET_WINDOW_RETRIES,
+              (error) => {
+                remeasured++;
+                log(`  ${error.message}; measuring the window again`);
+              },
+            );
+            const bytes = correctedBytes(cost.bytes, cost.collections, cost.unlogged);
+            windows[served.config as BudgetConfig][shape].push({
+              raw: Math.round(cost.bytes),
+              corrected: Math.round(bytes),
+              collections: cost.collections,
+              unlogged: cost.unlogged,
+            });
+            log(
+              `run ${run + 1}/${runCount} round ${round + 1}/${options.rounds}  ${served.config.padEnd(7)}  ` +
+                `${shape.padEnd(6)}  ${Math.round(bytes)} B  (${cost.unlogged}/${cost.collections} unlogged)`,
+            );
+          }
+        }
+      }
+      const medians = Object.fromEntries(
+        BUDGET_CONFIGS.map((config) => [
+          config,
+          Object.fromEntries(
+            BUDGET_SHAPES.map((shape) => [
+              shape,
+              Math.round(median(windows[config][shape].map((window) => window.corrected))),
+            ]),
+          ),
+        ]),
+      ) as Record<BudgetConfig, ShapeBytes>;
+      runs.push({ bytes: medians, windows });
+      log(`run ${run + 1}/${runCount}: ${JSON.stringify(medians)}, ${remeasured} window(s) measured again so far`);
+    }
+    const measured = Object.fromEntries(
+      BUDGET_CONFIGS.map((config) => [
+        config,
+        Object.fromEntries(
+          BUDGET_SHAPES.map((shape) => [shape, Math.max(...runs.map((run) => run.bytes[config][shape]))]),
+        ),
+      ]),
+    ) as Record<BudgetConfig, ShapeBytes>;
+
+    if (options.writeBudgets) {
+      const bandPercent = BUDGET_BAND_PERCENT;
+      const limits = Object.fromEntries(
+        BUDGET_CONFIGS.map((config) => [
+          config,
+          Object.fromEntries(BUDGET_SHAPES.map((shape) => [shape, budgetOf(measured[config][shape], bandPercent)])),
+        ]),
+      ) as Record<BudgetConfig, ShapeBytes>;
+      const budgets: Budgets = {
+        version: 1,
+        method:
+          'Bytes allocated per request, median of the rounds, on the allocation pass alone: the sum of the bytes each ' +
+          'collection of the window reports as allocated in its cycle (BUN_JSC_logGC=1), with the collection timers of Bun and JavaScriptCore off, ' +
+          'after one warm-up of every route; configuration and shape order rotated each round; keep-alive load from a ' +
+          'separate process; NODE_ENV=production, --smol. A collection that logged no bytes counts at half the ' +
+          "average cycle of the window's others, and a window where more than settings.maxUnloggedShare logged none is measured again, " +
+          'up to 3 times; each run records every window. ' +
+          'measured is the highest of the runs; each budget is its value plus bandPercent, rounded up.',
+        bandPercent,
+        allocMode: host.allocMode,
+        bun: Bun.version,
+        hostClass: `${process.platform} ${process.arch}, ${host.cpuCount} CPUs (${cpus()[0]?.model ?? 'unknown'})`,
+        recorded: {
+          commit: gitCommit(),
+          date: new Date().toISOString().slice(0, 10),
+          cpus: host.cpuCount,
+          cpuModel: cpus()[0]?.model ?? 'unknown',
+          load1: Number(Math.max(...load1).toFixed(2)),
+        },
+        settings: {
+          rounds: options.rounds,
+          allocSeconds: options.allocSeconds,
+          warmup: options.warmup,
+          connections: options.connections,
+          maxUnloggedShare: options.maxUnloggedShare,
+        },
+        runs,
+        measured,
+        budgets: limits,
+        budgetsDigest: budgetsDigest(limits),
+      };
+      writeFileSync(options.budgets, `${JSON.stringify(budgets, null, 2)}\n`);
+      log(`budgets written to ${options.budgets}`);
+      if (options.json) process.stdout.write(`${JSON.stringify({ allocMode: host.allocMode, measured, budgets })}\n`);
+      return;
+    }
+
+    const rows = checkBudgets(committed as Budgets, measured);
+    if (options.json) {
+      process.stdout.write(`${JSON.stringify({ allocMode: host.allocMode, rows, remeasured })}\n`);
+    } else {
+      const lines = ['config   shape   bytes/req   budget'];
+      for (const row of rows) {
+        lines.push(
+          `${row.config.padEnd(9)}${row.shape.padEnd(8)}${String(row.bytes).padStart(9)}${String(row.budget).padStart(9)}` +
+            (row.over ? '  over' : ''),
+        );
+      }
+      process.stdout.write(`${lines.join('\n')}\n`);
+    }
+    const over = rows.filter((row) => row.over);
+    for (const row of over) log(budgetFailure(row));
+    if (over.length > 0) process.exitCode = 1;
+  } finally {
+    if (sharedDatabase) await sql`DELETE FROM users WHERE email LIKE ${`%${BENCH_DOMAIN}`}`.catch(() => {});
+    await sql.close();
+    for (const served of servers) {
+      served.server.kill();
+      await served.server.exited;
+    }
+  }
+}
+
 async function main() {
   const options = parseOptions(process.argv.slice(2));
   assertPinnedBun();
-  const cpuCount = cpus().length;
-  const canPin = cpuCount >= 2 && spawnSync(['sh', '-c', 'command -v taskset']).exitCode === 0;
+  const pinning = hostPinning();
+  const cpuCount = pinning.allowed.length;
+  const canPin = pinning.canPin;
+  if (!canPin) log(`the servers run unpinned: ${pinning.why}`);
   const pin = options.pin && canPin;
-  const serverCpus = pin ? '0' : undefined;
-  const loadCpus = pin ? `1-${cpuCount - 1}` : undefined;
+  const serverCpus = pin ? pinning.serverCpu : undefined;
+  const loadCpus = pin ? pinning.loadCpus : undefined;
   // The allocation pass runs pinned to one CPU whenever the host can, --no-pin
   // or not: its bytes depend on the CPUs the server sees.
   const allocMode = allocModeOf(canPin, cpuCount);
-  const allocCpus = canPin ? '0' : undefined;
+  const allocCpus = canPin ? pinning.serverCpu : undefined;
   const gated = options.maxRegressionPercent !== undefined || options.maxBytesRegressionPercent !== undefined;
 
   const owned = options.databaseUrl ? undefined : await startPostgres();
   const databaseUrl = options.databaseUrl ?? (owned?.url as string);
+  if (options.checkBudgets || options.writeBudgets) {
+    try {
+      await runBudgets(options, databaseUrl, !owned, {
+        stopDatabase: owned?.stop,
+        allocMode,
+        allocCpus,
+        loadCpus,
+        cpuCount,
+      });
+    } finally {
+      owned?.stop();
+    }
+    return;
+  }
   /** Per configuration, its server as shipped and its allocation server. */
   const servers: { config: Config; cpu: Served; alloc: Served }[] = [];
   // The routes generated for each configuration, removed with the run.
@@ -879,7 +1529,7 @@ async function main() {
     routesDir = options.routes === 'generated' ? mkdtempSync(join(tmpdir(), 'request-cpu-routes-')) : undefined;
     for (const config of options.configs) {
       let routes: string | undefined;
-      if (routesDir) {
+      if (routesDir && servesGeneratedRoutes(options.routes, config)) {
         routes = join(routesDir, `${config}.routes.gen.ts`);
         await emitSubjectRoutes(config, databaseUrl, routes);
       }
@@ -890,20 +1540,7 @@ async function main() {
       });
       servers.push({ config, cpu, alloc });
     }
-    const id = await seed((servers[0] as { cpu: Served }).cpu.url);
-    const requests: Record<RouteName, RouteRequest> = {
-      health: { method: 'GET', path: '/livez', expectStatus: 200 },
-      get: { method: 'GET', path: `/users/${id}`, expectStatus: 200 },
-      list: { method: 'GET', path: '/users?limit=20', expectStatus: 200 },
-      insert: { method: 'POST', path: '/users', insert: true, expectStatus: 201 },
-    };
-    const routesOf = (scenario: Scenario, config: Config): RouteRequest[] => {
-      if (scenario === 'mixed') return ROUTES.map((route) => requests[route]);
-      if (scenario === 'head' || scenario === 'options' || scenario === 'wrong') {
-        return [methodRequest(scenario, config, `/users/${id}`)];
-      }
-      return [requests[scenario]];
-    };
+    const routesOf = routesFor(await seed((servers[0] as { cpu: Served }).cpu.url));
     if (options.writeBaseline && SCENARIOS.some((scenario) => !options.scenarios.includes(scenario))) {
       throw new Error(`--write-baseline needs every scenario a baseline holds: ${SCENARIOS.join(', ')}`);
     }
@@ -915,49 +1552,9 @@ async function main() {
     );
     const heaps = new Map<Config, LiveHeap[]>(options.configs.map((config) => [config, []]));
     const load1: number[] = [];
-    /** One measured window on one server, after its warm-up. */
-    const measure = async (served: Served, scenario: Scenario, seconds: number): Promise<ScenarioCost> => {
-      const routes = routesOf(scenario, served.config);
-      await load(served.url, routes, options.warmup, options.connections, loadCpus);
-      await Bun.sleep(SETTLE_MS);
-      const cpuBefore = cpuUs(served.server.pid);
-      const gcBefore = { ...served.gc };
-      const result = await load(served.url, routes, seconds, options.connections, loadCpus);
-      await Bun.sleep(SETTLE_MS);
-      const cpuSpent = cpuUs(served.server.pid) - cpuBefore;
-      const gcAfter = { ...served.gc };
-      load1.push(loadavg()[0] as number);
-      if (result.requests === 0 || result.errors > 0) {
-        throw new Error(
-          `${served.config} ${scenario} (${served.pass} pass): ${result.requests} answered as expected, ${result.errors} did not`,
-        );
-      }
-      const unlogged = gcAfter.unmeasured - gcBefore.unmeasured;
-      if (served.pass === 'alloc' && gcAfter.bytes === gcBefore.bytes) {
-        throw new Error(
-          `${served.config} ${scenario}: no collection of the window logged its allocated bytes; ` +
-            'the collection log of this Bun is not one the bench reads',
-        );
-      }
-      const collections = gcAfter.eden + gcAfter.full - gcBefore.eden - gcBefore.full;
-      if (served.pass === 'alloc' && unlogged > MAX_UNLOGGED_SHARE * collections) {
-        throw new Error(
-          `${served.config} ${scenario}: ${unlogged} of the window's ${collections} collections logged no allocated bytes, ` +
-            `more than ${MAX_UNLOGGED_SHARE * 100} %: the bytes would miss their cycles`,
-        );
-      }
-      if (served.pass === 'alloc' && unlogged > 0) {
-        log(
-          `  ${unlogged} of ${collections} collections of this window logged no allocated bytes: the bytes miss their cycles`,
-        );
-      }
-      // Inserted rows, dead or alive, would make the next list scan and count more pages.
-      if (scenario === 'insert' || scenario === 'mixed') {
-        await sql`DELETE FROM users WHERE email LIKE ${`${LOAD_PREFIX}%${BENCH_DOMAIN}`}`;
-        await sql`VACUUM ANALYZE users`;
-      }
-      return windowCost(result.requests, cpuSpent, gcBefore, gcAfter);
-    };
+    const window = { routesOf, warmup: options.warmup, connections: options.connections, loadCpus, sql, load1 };
+    const measure = (served: Served, scenario: Scenario, seconds: number) =>
+      measureWindow(window, served, scenario, seconds);
     for (let round = 0; round < options.rounds; round++) {
       for (const { config, cpu, alloc } of roundOrder(servers, round)) {
         for (const scenario of roundOrder(options.scenarios, round)) {
@@ -1001,12 +1598,12 @@ async function main() {
 
     if (options.writeBaseline) {
       const baseline: Baseline = {
-        version: 2,
+        version: 3,
         method:
           'Per request, median of the rounds: server CPU time (user + system, /proc/<pid>/stat), eden and full collections per ' +
           '100 000 requests, and per configuration the live heap after a full collection at the end of each round, all on the ' +
           'server as shipped; bytes allocated, the sum of the bytes each collection of the window reports as allocated in its ' +
-          'cycle (BUN_JSC_logGC=1), on a second server with BUN_GC_TIMER_DISABLE=1. Configuration and route order rotated ' +
+          'cycle (BUN_JSC_logGC=1), on a second server with the collection timers of Bun and JavaScriptCore off. Configuration and route order rotated ' +
           'each round; keep-alive load from a separate process; CPU pass server pinned to CPU 0 and load to the others when the host allows; the allocation pass pinned to one CPU whenever the host ' +
           'can; NODE_ENV=production, --smol.',
         recorded,
