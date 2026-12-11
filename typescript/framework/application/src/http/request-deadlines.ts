@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { useLogger } from '@putnami/runtime';
 
 /** One request waiting on its deadline in a {@link RequestDeadlines} queue. */
@@ -12,7 +13,10 @@ export const DEADLINE_NEXT: unique symbol = Symbol('deadlineNext');
 export const DEADLINE_QUEUED: unique symbol = Symbol('deadlineQueued');
 
 export interface RequestDeadline {
-  /** When the request expires, on the `performance.now()` clock; set when it is queued. */
+  /**
+   * When the request expires, on the `performance.now()` clock; set when it is
+   * queued. A generated route's context holds its arrival there until then.
+   */
   [DEADLINE_AT]: number;
   /** Called, as a method of the entry, when the deadline passes first. */
   [DEADLINE_EXPIRE](): void;
@@ -85,13 +89,18 @@ export class RequestDeadlines {
     return size;
   }
 
-  private arm(at: number): void {
+  /**
+   * Arms the timer in the async context the queue was built in, never in the
+   * context of the request that queued: a request's 408 teardown must not
+   * run in another request's context, nor the timer keep that context alive.
+   */
+  private readonly arm = AsyncResource.bind((at: number): void => {
     // A removed head leaves the timer armed for its deadline: when it fires,
     // the sweep finds the next live head and arms again for it.
     this.timer = setTimeout(this.sweep, Math.max(1, Math.ceil(at - performance.now())));
     // The server keeps the process alive; the timer never has to.
     (this.timer as { unref?: () => void }).unref?.();
-  }
+  });
 
   private readonly sweep = (): void => {
     this.timer = undefined;

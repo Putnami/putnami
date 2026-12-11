@@ -119,6 +119,12 @@ export interface RouteRuntime {
   inContext<T>(ctx: RouteContext, action: () => T): T;
   /** The context {@link inContext} runs its action on, taken. */
   taken(): RouteContext;
+  /**
+   * The current async context: in a continuation a route attached inside
+   * {@link inContext}, the context it ran with, so the continuation captures
+   * nothing and is built once per route.
+   */
+  current(): RouteContext;
   /** Whether `value` is a promise or a thenable. */
   isThenable(value: unknown): value is PromiseLike<unknown>;
   /** The Response of the handler's `value`: a JSON value through `Response.json`. */
@@ -141,10 +147,19 @@ export interface RouteRuntime {
   finish(ctx: RouteContext, answer: RouteResult): RouteAnswer;
   /**
    * The Response of the forms' `answer`, held to the request's deadline,
-   * counted from `arrivedAt` (`performance.now()` at the request's arrival):
-   * an answer that waits past it answers 408.
+   * counted from the request's arrival, which its context recorded: an
+   * answer that waits past it answers 408. An answer {@link hold} gave is
+   * already held.
    */
-  held(ctx: RouteContext, answer: RouteResult, arrivedAt: number): RouteAnswer;
+  held(ctx: RouteContext, answer: RouteResult): RouteAnswer;
+  /**
+   * Holds the request to its deadline before its answer is known: the
+   * promise answers with what {@link settled} hands it, or with the 408 past
+   * the deadline.
+   */
+  hold(ctx: RouteContext): RouteAnswer;
+  /** Answers the request {@link hold} held with the forms' `answer`, unless its deadline answered first. */
+  settled(ctx: RouteContext, answer: RouteResult): void;
 }
 
 /** The routes of Bun's table a generated module serves, by path then method. */
@@ -178,7 +193,7 @@ export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
 export const ROUTES_LOADER_KEY = 'routes-loader';
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 5;
+const GENERATOR_VERSION = 6;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -532,12 +547,15 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   out.push(...head);
   // A route with no form and no deadline answers with the Response of its handler's value itself.
   const direct = route.forms.length === 0 && !shape.deadlines;
-  if (shape.deadlines) {
-    out.push(
-      line(4, 'const arrivedAt = performance.now();', 'http({ requestTimeoutMs }): on, counted from the arrival'),
-    );
-  }
-  out.push(line(4, `const ctx = ${context}(req, server, ${params});`, 'the one object of the request'));
+  out.push(
+    line(
+      4,
+      `const ctx = ${context}(req, server, ${params});`,
+      shape.deadlines
+        ? 'the one object of the request; http({ requestTimeoutMs }): on, it records the arrival'
+        : 'the one object of the request',
+    ),
+  );
   const bodyOption = route.bodyBound === 'route' ? "the route's maxBodySizeBytes" : 'http({ maxBodySizeBytes })';
   const bound = line(6, 'rt.bound(ctx);', `${bodyOption}: on, before any form or handler reads the body`);
   const run = shape.asyncContext ? `rt.inContext(ctx, run_${name})` : `run_${name}(ctx)`;
@@ -559,7 +577,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(line(4, '}'));
     out.push(
       shape.deadlines
-        ? line(4, 'return rt.held(ctx, answer, arrivedAt);', 'http({ requestTimeoutMs }): on, 408 past the deadline')
+        ? line(4, 'return rt.held(ctx, answer);', 'http({ requestTimeoutMs }): on, 408 past the deadline')
         : line(4, 'return rt.finish(ctx, answer);'),
     );
   }
@@ -586,6 +604,18 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(line(4, 'if (!rt.isThenable(value)) {'));
     out.push(line(6, `return rt.answer(ctx, ${record}, value);`, answerWhy));
     out.push(line(4, '}'));
+    if (shape.asyncContext) {
+      // Run inside the request's async context, the continuations read it there: built once, they capture nothing.
+      out.push(line(4, `return Promise.resolve(value).then(answered${index}, failed${index});`));
+      out.push(line(2, '}'));
+      out.push(line(2, `function answered${index}(settled: unknown): RouteAnswer {`));
+      out.push(line(4, `return rt.answer(rt.current(), ${record}, settled);`, 'the context inContext ran with'));
+      out.push(line(2, '}'));
+      out.push(line(2, `function failed${index}(error: unknown): RouteAnswer {`));
+      out.push(line(4, 'return rt.failed(rt.current(), error);', 'the context inContext ran with'));
+      out.push(line(2, '}'));
+      return out;
+    }
     out.push(line(4, 'return Promise.resolve(value).then('));
     out.push(line(6, `(settled) => rt.answer(ctx, ${record}, settled),`));
     out.push(line(6, '(error: unknown) => rt.failed(ctx, error),'));
@@ -611,6 +641,63 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   out.push(line(4, 'if (!rt.isThenable(value)) {'));
   out.push(line(6, `return ${settle(n, `rt.respond(ctx, ${record}, value)`)};`, answerWhy));
   out.push(line(4, '}'));
+  const passed = forms.states.length === 1 && forms.states[0].startsWith('p') ? forms.states[0] : undefined;
+  if (shape.asyncContext && (forms.states.length === 0 || passed !== undefined)) {
+    // Run inside the request's async context, the continuations read it there: built once, they capture nothing.
+    // A form's passed flag picks the pair that carries it.
+    const variants =
+      passed === undefined
+        ? [{ suffix: '', states: [] as string[] }]
+        : [
+            { suffix: '', states: ['false'] },
+            { suffix: '_passed', states: ['true'] },
+          ];
+    const then = (suffix: string) => `Promise.resolve(value).then(answered${index}${suffix}, failed${index}${suffix})`;
+    const settleWith = (states: readonly string[], expression: string) =>
+      `settle_${name}(${args('ctx', forms.leaves || forms.fails ? [String(n)] : [], expression, states)})`;
+    if (shape.deadlines) {
+      // The continuations answer the held request themselves: its answer takes no promise of its own.
+      if (passed !== undefined) out.push(line(4, `if (${passed}) ${then('_passed')};`));
+      if (passed !== undefined) out.push(line(4, `else ${then('')};`));
+      else out.push(line(4, `${then('')};`));
+      out.push(line(4, 'return rt.hold(ctx);', 'http({ requestTimeoutMs }): on, 408 past the deadline'));
+      out.push(line(2, '}'));
+      for (const variant of variants) {
+        for (const [kind, param, expression] of [
+          ['answered', 'settled: unknown', `rt.respond(ctx, ${record}, settled)`],
+          ['failed', 'error: unknown', 'rt.failure(ctx, error)'],
+        ] as const) {
+          out.push(line(2, `function ${kind}${index}${variant.suffix}(${param}): void {`));
+          out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
+          out.push(line(4, 'let answer: RouteResult;'));
+          out.push(line(4, 'try {'));
+          out.push(line(6, `answer = ${settleWith(variant.states, expression)};`));
+          out.push(line(4, '} catch (thrown) {'));
+          out.push(line(6, 'answer = Promise.reject(thrown);'));
+          out.push(line(4, '}'));
+          out.push(line(4, 'rt.settled(ctx, answer);'));
+          out.push(line(2, '}'));
+        }
+      }
+      out.push(...emitHelpers(route, name, forms));
+      return out;
+    }
+    if (passed !== undefined) out.push(line(4, `if (${passed}) return ${then('_passed')};`));
+    out.push(line(4, `return ${then('')};`));
+    out.push(line(2, '}'));
+    for (const variant of variants) {
+      out.push(line(2, `function answered${index}${variant.suffix}(settled: unknown): RouteResult {`));
+      out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
+      out.push(line(4, `return ${settleWith(variant.states, `rt.respond(ctx, ${record}, settled)`)};`));
+      out.push(line(2, '}'));
+      out.push(line(2, `function failed${index}${variant.suffix}(error: unknown): RouteResult {`));
+      out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
+      out.push(line(4, `return ${settleWith(variant.states, 'rt.failure(ctx, error)')};`));
+      out.push(line(2, '}'));
+    }
+    out.push(...emitHelpers(route, name, forms));
+    return out;
+  }
   out.push(line(4, 'return Promise.resolve(value).then('));
   out.push(line(6, `(settled) => ${settle(n, `rt.respond(ctx, ${record}, settled)`)},`));
   out.push(line(6, `(error: unknown) => ${settle(n, 'rt.failure(ctx, error)')},`));

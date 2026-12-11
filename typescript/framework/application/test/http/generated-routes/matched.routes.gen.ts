@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = 'fbe63079627522d7';
+export const fingerprint = 'a82be61efdc4488c';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -22,15 +22,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C0(req, server, undefined); // the one object of the request
+    const ctx = C0(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_plain); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_plain(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -49,10 +48,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_plain(ctx, 1, rt.respond(ctx, R0, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_plain(ctx, 1, rt.respond(ctx, R0, settled), p0),
-      (error: unknown) => settle_GET_plain(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered0_passed, failed0_passed);
+    else Promise.resolve(value).then(answered0, failed0);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered0(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_plain(ctx, 1, rt.respond(ctx, R0, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed0(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_plain(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered0_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_plain(ctx, 1, rt.respond(ctx, R0, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed0_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_plain(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_plain(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -81,15 +119,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C1 = rt.contextOf(R1); // the route's context: its constants, written with the request's fields
   function GET_answers_query(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C1(req, server, undefined); // the one object of the request
+    const ctx = C1(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_query); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_query(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -108,10 +145,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, settled), p0),
-      (error: unknown) => settle_GET_answers_query(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered1_passed, failed1_passed);
+    else Promise.resolve(value).then(answered1, failed1);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered1(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed1(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_query(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered1_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed1_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_query(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_query(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -145,15 +221,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C2 = rt.contextOf(R2); // the route's context: its constants, written with the request's fields
   function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C2(req, server, undefined); // the one object of the request
+    const ctx = C2(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_page); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_page(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -172,10 +247,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_page(ctx, 1, rt.respond(ctx, R2, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_page(ctx, 1, rt.respond(ctx, R2, settled), p0),
-      (error: unknown) => settle_GET_page(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered2_passed, failed2_passed);
+    else Promise.resolve(value).then(answered2, failed2);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered2(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_page(ctx, 1, rt.respond(ctx, R2, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed2(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_page(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered2_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_page(ctx, 1, rt.respond(ctx, R2, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed2_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_page(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_page(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -204,15 +318,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
   function GET_livez(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C3(req, server, undefined); // the one object of the request
+    const ctx = C3(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_livez); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_livez(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -231,10 +344,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_livez(ctx, 1, rt.respond(ctx, R3, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_livez(ctx, 1, rt.respond(ctx, R3, settled), p0),
-      (error: unknown) => settle_GET_livez(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered3_passed, failed3_passed);
+    else Promise.resolve(value).then(answered3, failed3);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered3(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_livez(ctx, 1, rt.respond(ctx, R3, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed3(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_livez(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered3_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_livez(ctx, 1, rt.respond(ctx, R3, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed3_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_livez(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_livez(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -263,15 +415,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
   function GET_healthz(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C4(req, server, undefined); // the one object of the request
+    const ctx = C4(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_healthz); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_healthz(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -290,10 +441,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_healthz(ctx, 1, rt.respond(ctx, R4, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_healthz(ctx, 1, rt.respond(ctx, R4, settled), p0),
-      (error: unknown) => settle_GET_healthz(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered4_passed, failed4_passed);
+    else Promise.resolve(value).then(answered4, failed4);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered4(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_healthz(ctx, 1, rt.respond(ctx, R4, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed4(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_healthz(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered4_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_healthz(ctx, 1, rt.respond(ctx, R4, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed4_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_healthz(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_healthz(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -322,15 +512,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
   function GET_readyz(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C5(req, server, undefined); // the one object of the request
+    const ctx = C5(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_readyz); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_readyz(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -349,10 +538,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_readyz(ctx, 1, rt.respond(ctx, R5, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_readyz(ctx, 1, rt.respond(ctx, R5, settled), p0),
-      (error: unknown) => settle_GET_readyz(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered5_passed, failed5_passed);
+    else Promise.resolve(value).then(answered5, failed5);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered5(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_readyz(ctx, 1, rt.respond(ctx, R5, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed5(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_readyz(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered5_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_readyz(ctx, 1, rt.respond(ctx, R5, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed5_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_readyz(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_readyz(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -381,15 +609,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
   function GET_version(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C6(req, server, undefined); // the one object of the request
+    const ctx = C6(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_version); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_version(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -408,10 +635,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_version(ctx, 1, rt.respond(ctx, R6, value), p0); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_version(ctx, 1, rt.respond(ctx, R6, settled), p0),
-      (error: unknown) => settle_GET_version(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered6_passed, failed6_passed);
+    else Promise.resolve(value).then(answered6, failed6);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered6(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_version(ctx, 1, rt.respond(ctx, R6, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed6(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_version(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered6_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_version(ctx, 1, rt.respond(ctx, R6, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed6_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_version(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_version(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -475,15 +741,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
   function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C7(req, server, undefined); // the one object of the request
+    const ctx = C7(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_users); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_users(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -502,10 +767,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_users(ctx, 1, rt.respond(ctx, R7, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_users(ctx, 1, rt.respond(ctx, R7, settled), p0),
-      (error: unknown) => settle_GET_users(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered7_passed, failed7_passed);
+    else Promise.resolve(value).then(answered7, failed7);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered7(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users(ctx, 1, rt.respond(ctx, R7, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed7(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered7_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users(ctx, 1, rt.respond(ctx, R7, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed7_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_users(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -557,15 +861,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C8(req, server, params); // the one object of the request
+    const ctx = C8(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_users_id(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -584,10 +887,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_users_id(ctx, 1, rt.respond(ctx, R8, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_users_id(ctx, 1, rt.respond(ctx, R8, settled), p0),
-      (error: unknown) => settle_GET_users_id(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered8_passed, failed8_passed);
+    else Promise.resolve(value).then(answered8, failed8);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered8(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users_id(ctx, 1, rt.respond(ctx, R8, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed8(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users_id(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered8_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users_id(ctx, 1, rt.respond(ctx, R8, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed8_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users_id(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_users_id(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -616,15 +958,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C9(req, server, undefined); // the one object of the request
+    const ctx = C9(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_sync); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_sync(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -643,10 +984,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R9, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R9, settled), p0),
-      (error: unknown) => settle_GET_answers_sync(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered9_passed, failed9_passed);
+    else Promise.resolve(value).then(answered9, failed9);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered9(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R9, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed9(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_sync(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered9_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R9, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed9_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_sync(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_sync(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -697,15 +1077,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: word
     if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads word
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C10(req, server, params); // the one object of the request
+    const ctx = C10(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_fields_word); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_fields_word(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -724,10 +1103,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R10, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R10, settled), p0),
-      (error: unknown) => settle_GET_answers_fields_word(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered10_passed, failed10_passed);
+    else Promise.resolve(value).then(answered10, failed10);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered10(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R10, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed10(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_fields_word(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered10_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R10, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed10_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_fields_word(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_fields_word(
     ctx: RouteContext,
@@ -766,15 +1184,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
   function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C11(req, server, undefined); // the one object of the request
+    const ctx = C11(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_empty); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_empty(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -793,10 +1210,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R11, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R11, settled), p0),
-      (error: unknown) => settle_GET_answers_empty(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered11_passed, failed11_passed);
+    else Promise.resolve(value).then(answered11, failed11);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered11(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R11, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed11(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_empty(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered11_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R11, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed11_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_empty(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_empty(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -830,15 +1286,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
   function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C12(req, server, undefined); // the one object of the request
+    const ctx = C12(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_throws); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_throws(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -857,10 +1312,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R12, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R12, settled), p0),
-      (error: unknown) => settle_GET_answers_throws(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered12_passed, failed12_passed);
+    else Promise.resolve(value).then(answered12, failed12);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered12(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R12, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed12(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_throws(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered12_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R12, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed12_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_throws(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_throws(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -894,15 +1388,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C13 = rt.contextOf(R13); // the route's context: its constants, written with the request's fields
   function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C13(req, server, undefined); // the one object of the request
+    const ctx = C13(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_thenable); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_thenable(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -921,10 +1414,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R13, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R13, settled), p0),
-      (error: unknown) => settle_GET_answers_thenable(ctx, 1, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered13_passed, failed13_passed);
+    else Promise.resolve(value).then(answered13, failed13);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered13(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R13, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed13(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_thenable(ctx, 1, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered13_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R13, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed13_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_thenable(ctx, 1, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_thenable(
     ctx: RouteContext,
@@ -996,8 +1528,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F14_1 = rt.form(R14, 1); // http({ originGuard })
   const C14 = rt.contextOf(R14); // the route's context: its constants, written with the request's fields
   function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C14(req, server, undefined); // the one object of the request
+    const ctx = C14(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -1005,7 +1536,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_POST_users(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1032,10 +1563,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_POST_users(ctx, 2, rt.respond(ctx, R14, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_POST_users(ctx, 2, rt.respond(ctx, R14, settled), p0),
-      (error: unknown) => settle_POST_users(ctx, 2, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered14_passed, failed14_passed);
+    else Promise.resolve(value).then(answered14, failed14);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered14(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_POST_users(ctx, 2, rt.respond(ctx, R14, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed14(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_POST_users(ctx, 2, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered14_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_POST_users(ctx, 2, rt.respond(ctx, R14, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed14_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_POST_users(ctx, 2, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_POST_users(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -1110,8 +1680,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C15 = rt.contextOf(R15); // the route's context: its constants, written with the request's fields
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C15(req, server, params); // the one object of the request
+    const ctx = C15(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -1119,7 +1688,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_PATCH_users_id(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1146,10 +1715,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R15, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R15, settled), p0),
-      (error: unknown) => settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered15_passed, failed15_passed);
+    else Promise.resolve(value).then(answered15, failed15);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered15(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R15, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed15(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered15_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_PATCH_users_id(ctx, 2, rt.respond(ctx, R15, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed15_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_PATCH_users_id(ctx, 2, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_PATCH_users_id(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -1201,8 +1809,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C16 = rt.contextOf(R16); // the route's context: its constants, written with the request's fields
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C16(req, server, params); // the one object of the request
+    const ctx = C16(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -1210,7 +1817,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_DELETE_users_id(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1237,10 +1844,49 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R16, value), p0); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R16, settled), p0),
-      (error: unknown) => settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), p0),
-    );
+    if (p0) Promise.resolve(value).then(answered16_passed, failed16_passed);
+    else Promise.resolve(value).then(answered16, failed16);
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered16(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R16, settled), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed16(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), false);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function answered16_passed(settled: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_DELETE_users_id(ctx, 2, rt.respond(ctx, R16, settled), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed16_passed(error: unknown): void {
+    const ctx = rt.current(); // the context inContext ran with
+    let answer: RouteResult;
+    try {
+      answer = settle_DELETE_users_id(ctx, 2, rt.failure(ctx, error), true);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_DELETE_users_id(ctx: RouteContext, depth: number, answer: RouteResult, p0: boolean): RouteResult {
     if (answer instanceof Promise) {
@@ -1285,7 +1931,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: '6a4ed5f514a4447b',
+  fingerprint: '2a4e4c214d5cb4fe',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 
@@ -1298,15 +1944,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C0(req, server, undefined); // the one object of the request
+    const ctx = C0(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_plain); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_plain(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1389,15 +2034,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C1 = rt.contextOf(R1); // the route's context: its constants, written with the request's fields
   function GET_answers_query(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C1(req, server, undefined); // the one object of the request
+    const ctx = C1(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_query); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_query(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1486,15 +2130,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C2 = rt.contextOf(R2); // the route's context: its constants, written with the request's fields
   function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C2(req, server, undefined); // the one object of the request
+    const ctx = C2(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_page); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_page(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1577,15 +2220,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
   function GET_livez(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C3(req, server, undefined); // the one object of the request
+    const ctx = C3(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_livez); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_livez(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1668,15 +2310,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
   function GET_healthz(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C4(req, server, undefined); // the one object of the request
+    const ctx = C4(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_healthz); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_healthz(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1759,15 +2400,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
   function GET_readyz(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C5(req, server, undefined); // the one object of the request
+    const ctx = C5(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_readyz); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_readyz(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1850,15 +2490,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
   function GET_version(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C6(req, server, undefined); // the one object of the request
+    const ctx = C6(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_version); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_version(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -1976,15 +2615,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
   function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C7(req, server, undefined); // the one object of the request
+    const ctx = C7(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_users); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_users(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2090,15 +2728,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: id
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C8(req, server, params); // the one object of the request
+    const ctx = C8(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_users_id); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_users_id(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2181,15 +2818,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C9(req, server, undefined); // the one object of the request
+    const ctx = C9(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_sync); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_sync(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2300,15 +2936,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
     const params = req.params; // path parameters: word
     if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads word
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C10(req, server, params); // the one object of the request
+    const ctx = C10(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_fields_word); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_fields_word(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2397,15 +3032,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
   function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C11(req, server, undefined); // the one object of the request
+    const ctx = C11(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_empty); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_empty(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2494,15 +3128,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
   function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C12(req, server, undefined); // the one object of the request
+    const ctx = C12(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_throws); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_throws(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2591,15 +3224,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C13 = rt.contextOf(R13); // the route's context: its constants, written with the request's fields
   function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
     if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C13(req, server, undefined); // the one object of the request
+    const ctx = C13(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       answer = rt.inContext(ctx, run_GET_answers_thenable); // http({ asyncContext }): on
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_GET_answers_thenable(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2721,8 +3353,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F14_2 = rt.form(R14, 2); // http({ originGuard })
   const C14 = rt.contextOf(R14); // the route's context: its constants, written with the request's fields
   function POST_users(req: RouteRequest, server: RouteServer): RouteAnswer {
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C14(req, server, undefined); // the one object of the request
+    const ctx = C14(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -2730,7 +3361,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_POST_users(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2868,8 +3499,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C15 = rt.contextOf(R15); // the route's context: its constants, written with the request's fields
   function PATCH_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C15(req, server, params); // the one object of the request
+    const ctx = C15(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -2877,7 +3507,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_PATCH_users_id(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with
@@ -2998,8 +3628,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const C16 = rt.contextOf(R16); // the route's context: its constants, written with the request's fields
   function DELETE_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
     const params = req.params; // path parameters: id
-    const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
-    const ctx = C16(req, server, params); // the one object of the request
+    const ctx = C16(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
       rt.bound(ctx); // http({ maxBodySizeBytes }): on, before any form or handler reads the body
@@ -3007,7 +3636,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     } catch (error) {
       answer = Promise.reject(error);
     }
-    return rt.held(ctx, answer, arrivedAt); // http({ requestTimeoutMs }): on, 408 past the deadline
+    return rt.held(ctx, answer); // http({ requestTimeoutMs }): on, 408 past the deadline
   }
   function run_DELETE_users_id(): RouteResult {
     const ctx = rt.taken(); // the context inContext ran with

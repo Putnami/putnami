@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = 'f45ef812f3a94a4a';
+export const fingerprint = 'bd802e290ec577ea';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -39,10 +39,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R0, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R0, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered0, failed0);
+  }
+  function answered0(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R0, settled); // the context inContext ran with
+  }
+  function failed0(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /answers/query
@@ -69,10 +72,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R1, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R1, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered1, failed1);
+  }
+  function answered1(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R1, settled); // the context inContext ran with
+  }
+  function failed1(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /page
@@ -99,10 +105,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R2, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R2, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered2, failed2);
+  }
+  function answered2(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R2, settled); // the context inContext ran with
+  }
+  function failed2(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /livez
@@ -129,10 +138,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R3, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R3, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered3, failed3);
+  }
+  function answered3(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R3, settled); // the context inContext ran with
+  }
+  function failed3(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /healthz
@@ -159,10 +171,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R4, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R4, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered4, failed4);
+  }
+  function answered4(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R4, settled); // the context inContext ran with
+  }
+  function failed4(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /readyz
@@ -189,10 +204,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R5, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R5, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered5, failed5);
+  }
+  function answered5(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R5, settled); // the context inContext ran with
+  }
+  function failed5(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /version
@@ -219,10 +237,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R6, value); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R6, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered6, failed6);
+  }
+  function answered6(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R6, settled); // the context inContext ran with
+  }
+  function failed6(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /users
@@ -284,10 +305,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R7, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R7, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered7, failed7);
+  }
+  function answered7(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R7, settled); // the context inContext ran with
+  }
+  function failed7(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /users/[id]
@@ -337,10 +361,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R8, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R8, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered8, failed8);
+  }
+  function answered8(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R8, settled); // the context inContext ran with
+  }
+  function failed8(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /answers/sync
@@ -367,10 +394,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R9, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R9, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered9, failed9);
+  }
+  function answered9(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R9, settled); // the context inContext ran with
+  }
+  function failed9(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /answers/fields/[word]
@@ -419,10 +449,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R10, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R10, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered10, failed10);
+  }
+  function answered10(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R10, settled); // the context inContext ran with
+  }
+  function failed10(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /answers/empty
@@ -449,10 +482,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R11, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R11, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered11, failed11);
+  }
+  function answered11(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R11, settled); // the context inContext ran with
+  }
+  function failed11(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /answers/throws
@@ -479,10 +515,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R12, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R12, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered12, failed12);
+  }
+  function answered12(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R12, settled); // the context inContext ran with
+  }
+  function failed12(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // GET /answers/thenable
@@ -509,10 +548,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R13, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R13, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered13, failed13);
+  }
+  function answered13(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R13, settled); // the context inContext ran with
+  }
+  function failed13(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // POST /users
@@ -571,10 +613,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R14, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R14, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered14, failed14);
+  }
+  function answered14(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R14, settled); // the context inContext ran with
+  }
+  function failed14(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // PATCH /users/[id]
@@ -646,10 +691,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R15, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R15, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered15, failed15);
+  }
+  function answered15(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R15, settled); // the context inContext ran with
+  }
+  function failed15(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   // DELETE /users/[id]
@@ -698,10 +746,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R16, value); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => rt.answer(ctx, R16, settled),
-      (error: unknown) => rt.failed(ctx, error),
-    );
+    return Promise.resolve(value).then(answered16, failed16);
+  }
+  function answered16(settled: unknown): RouteAnswer {
+    return rt.answer(rt.current(), R16, settled); // the context inContext ran with
+  }
+  function failed16(error: unknown): RouteAnswer {
+    return rt.failed(rt.current(), error); // the context inContext ran with
   }
 
   return {
@@ -727,7 +778,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: '7f70fd0bc41fe5b7',
+  fingerprint: 'ee8971aab661a274',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 

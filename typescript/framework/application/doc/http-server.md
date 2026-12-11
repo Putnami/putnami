@@ -480,7 +480,11 @@ so the shapes the code all routes share sees do not grow with the number of
 routes. A copy of the context (`{ ...ctx }`) keeps the route's fields, as on a
 compiled route. A synchronous
 handler is answered with its `Response` at once, with no promise, forms and
-body bound included.
+body bound included. With `asyncContext` on, the answer of an asynchronous
+handler on a route whose forms keep no state past the handler, or only one
+passed flag, goes to continuations the module builds once per route: they read the
+request's context from the async context, so the request builds no closure
+for them. A route whose forms keep more state keeps a closure per request.
 
 The module carries the fingerprint of the shape it was generated for. A
 server of another shape (another structural option such as `asyncContext`
@@ -497,11 +501,13 @@ in its own lines, in the order its compiled route runs them: each form's
 `leave` innermost first, and a `fail` for an error past the forms inside it.
 The answer that waits past `requestTimeoutMs` answers 408, and a body over
 `maxBodySizeBytes` (or the route's own limit) answers 413, as on every
-compiled path:
+compiled path. Where those per-route continuations serve an asynchronous
+handler, they answer the request held to its deadline (`rt.hold`); any other
+answer is held by `rt.held`:
 
 ```typescript
-const arrivedAt = performance.now(); // http({ requestTimeoutMs }): on, counted from the arrival
 p0 = F8_0.passes(ctx); // http({ securityHeaders }): passes
+return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
 if (depth > 0 && !p0) answer = F8_0.leave(ctx, answer, undefined); // http({ securityHeaders }): leave
 ```
 

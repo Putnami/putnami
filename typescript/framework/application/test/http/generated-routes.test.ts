@@ -1261,7 +1261,7 @@ describe('generated routes with forms and a deadline', () => {
       // The compiled path is not called: the forms, the deadline and the bound are the route's own lines.
       const matched = readFileSync(join(GOLDEN, 'matched.routes.gen.ts'), 'utf8');
       expect(matched).not.toContain('rt.compiled');
-      for (const text of ['rt.form(R', '.leave(ctx', 'rt.held(ctx, answer, arrivedAt)', 'rt.bound(ctx)']) {
+      for (const text of ['rt.form(R', '.leave(ctx', 'rt.held(ctx, answer)', 'rt.hold(ctx)', 'rt.bound(ctx)']) {
         expect(matched).toContain(text);
       }
       for (const variant of Object.keys(VARIANTS) as Variant[]) {

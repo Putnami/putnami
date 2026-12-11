@@ -1,7 +1,7 @@
 import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
 import { type Server, serve } from 'bun';
-import { type ContainerContext, HttpException, runInContext, useConfig, useLogger } from '@putnami/runtime';
+import { type ContainerContext, HttpException, runInContext, tryContext, useConfig, useLogger } from '@putnami/runtime';
 import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
 import { READY_LOG_KEY, type ReadyEndpoint, readyMarker } from '@putnami/runtime/jobs';
 import type { WsDataType } from '../api/ws-context.type';
@@ -31,10 +31,13 @@ import {
   failServed,
   finishServed,
   followsRequests,
+  holdRouteServed,
   NO_PARAMS,
   releaseServed,
   requestTimedOut,
   routeContextFactory,
+  routeServedArrival,
+  routeServedHeld,
   ServedBy,
   serveContext,
   settleServed,
@@ -1185,6 +1188,7 @@ export class HttpPlugin implements Plugin {
           return runInContext(context, action) as T;
         },
         taken: takeContext,
+        current: () => tryContext() as RouteContext,
         isThenable: (value): value is PromiseLike<unknown> =>
           value instanceof Promise ||
           (typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function'),
@@ -1207,7 +1211,26 @@ export class HttpPlugin implements Plugin {
           httpDispatcher.routeError(error, context as HttpRequestContextInternal, LEFT) as Promise<RouteResponse>,
         answerError: (context, error) => answerChainError(context as HttpRequestContextInternal, error),
         finish: (context, answer) => answerCompiled(context as HttpRequestContextInternal, answer, 0),
-        held: (context, answer, arrivedAt) => answerCompiled(context as HttpRequestContextInternal, answer, arrivedAt),
+        held: (context, answer) =>
+          routeServedHeld(context as HttpRequestContextInternal)
+            ? (answer as Promise<Response>)
+            : answerCompiled(
+                context as HttpRequestContextInternal,
+                answer,
+                routeServedArrival(context as HttpRequestContextInternal),
+              ),
+        hold: (context) => holdRouteServed(context as HttpRequestContextInternal),
+        settled: (context, answer) => {
+          const served = context as HttpRequestContextInternal;
+          if (!(answer instanceof Promise)) {
+            finishServed(served, finishResponse, answer);
+            return;
+          }
+          answer.then(
+            (res) => finishServed(served, finishResponse, res),
+            (error: unknown) => failServed(served, failResponse, error),
+          );
+        },
       };
       this.serveGeneratedRoutes(generatedRoutes, runtime, nativeRoutes, shape);
     } else if (generatedRoutes !== undefined) {

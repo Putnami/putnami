@@ -1480,7 +1480,8 @@ function DeadlinedRouteHttpContext(
   this[SWEPT] = false;
   this[ABORT_LISTENER] = undefined;
   this.deadlineAt = Date.now() + (served.deadlines as RequestDeadlines).timeoutMs;
-  this[DEADLINE_AT] = 0;
+  // The request's arrival, on the `performance.now()` clock, until it is queued on its deadline.
+  this[DEADLINE_AT] = performance.now();
   this[DEADLINE_PREV] = undefined;
   this[DEADLINE_NEXT] = undefined;
   this[DEADLINE_QUEUED] = false;
@@ -1519,6 +1520,26 @@ export function releaseServed(ctx: ServedContext): void {
 /** Queues a served request on its deadline; the promise answers with the response or the 408. */
 export function startServed(ctx: ServedContext, arrivedAt?: number): Promise<Response> {
   return DeadlinedHttpContext.start(ctx as unknown as DeadlinedHttpContext, arrivedAt);
+}
+
+/**
+ * Queues a generated route's request on its deadline, counted from its
+ * arrival, which its context recorded; the promise answers with the response
+ * or the 408.
+ */
+export function holdRouteServed(ctx: ServedContext): Promise<Response> {
+  const deadlined = ctx as unknown as DeadlinedHttpContext;
+  return DeadlinedHttpContext.start(deadlined, deadlined[DEADLINE_AT]);
+}
+
+/** Whether a generated route's request is already queued on its deadline, by {@link holdRouteServed}. */
+export function routeServedHeld(ctx: ServedContext): boolean {
+  return (ctx as unknown as DeadlinedHttpContext)[RESOLVE] !== undefined;
+}
+
+/** When a generated route's request arrived, on the `performance.now()` clock, as its context recorded it. */
+export function routeServedArrival(ctx: ServedContext): number {
+  return (ctx as unknown as DeadlinedHttpContext)[DEADLINE_AT];
 }
 
 /** Answers a served request with what `answer` makes of `outcome`, unless its deadline answered first. */
