@@ -378,9 +378,10 @@ a closure input holds a `git:` pattern. A project task that reads the whole
 workspace declares `workspaceCandidateFiles` beside a workspace `git:**` input,
 and receives the cut through one file of the run. Open it through
 `go.putnami.dev/sdk/extension/gitcandidate`, which answers from the context
-when it covers the root asked and from Git otherwise. An uncached task that
-compares the change with the run's impacted baseline declares
-`changeHistory`; it has no Git fallback either:
+when it covers the root asked and from Git otherwise. A task that compares
+the change with the run's impacted baseline declares `changeHistory`; a cached
+one is keyed on the history it receives, from CLI contract 36 on. It has no
+Git fallback either:
 
 ```go
 tree, err := gitcandidate.OpenFrom(ctx, ctx.Project.FullPath)

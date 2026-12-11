@@ -1519,7 +1519,12 @@ again where the repository is when what Git finds it from moved: a `.git`,
 the repository's configuration, `HEAD`, the request's Git variables. Once the
 worker holds such an answer, the next identical request does not load the
 workspace or plan either; a bare command, which selects its projects from the
-last successful run, and a `--debug` run still do.
+last successful run, and a `--debug` run still do. An unchanged `validate` and
+`validate-workspace` are answered the same way: the steps that read the change
+history since the run's impacted baseline, such as the breaking marker, are
+cached under a key that holds that history. A bare run reads its baseline from
+the last successful run, which no witness sees, so the worker answers it only
+when each such step reads the history of the same baseline as the held run.
 A worker holds a run only when it executed no task and wrote nothing in the
 worktree. A job command that executed tasks, such as a cold run or a run after
 an edit, is settled once it returned: while no request is waiting, the worker

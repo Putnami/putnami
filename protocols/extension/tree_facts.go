@@ -9,8 +9,9 @@ import (
 // ValidateTreeFactInputs checks the tree-fact runtime inputs that bind a
 // task's other declarations (go.putnami.dev/protocol/job): a
 // task that declares workspaceCandidateFiles keys the workspace's whole cut
-// through a workspace `git:**` input, and a task that declares changeHistory
-// is never cached, since a commit is state no cache key names.
+// through a workspace `git:**` input. A cached task may declare changeHistory
+// from KeyedChangeHistoryContract on, whose readers key the history it reads;
+// the stamp's floor binds it (DeclaresKeyedChangeHistory), so no check here.
 func ValidateTreeFactInputs(m *Manifest) []diag.Diagnostic {
 	if m == nil {
 		return nil
@@ -24,13 +25,23 @@ func ValidateTreeFactInputs(m *Manifest) []diag.Diagnostic {
 				"task %q declares %s without a workspace input that holds %q: its key would not hold the cut it reads",
 				name, RuntimeInputWorkspaceCandidateFiles, workspaceCutPattern))
 		}
-		if declaresRuntimeInput(task, RuntimeInputChangeHistory) && task.Cache.IsEnabled() {
-			diags = append(diags, diag.Errorf("invalid-value", field+".inputs."+RuntimeInputChangeHistory,
-				"task %q declares %s while its cache is enabled: a commit is state no cache key names; set cache.enabled to false",
-				name, RuntimeInputChangeHistory))
-		}
 	}
 	return diags
+}
+
+// DeclaresKeyedChangeHistory reports whether the manifest uses the vocabulary
+// of protocolcli.KeyedChangeHistoryContract: a cached task that declares the
+// changeHistory runtime input.
+func DeclaresKeyedChangeHistory(m *Manifest) bool {
+	if m == nil {
+		return false
+	}
+	for _, task := range m.Tasks {
+		if declaresRuntimeInput(task, RuntimeInputChangeHistory) && task.Cache.IsEnabled() {
+			return true
+		}
+	}
+	return false
 }
 
 // declaresRuntimeInput reports whether a task declares the runtime input

@@ -176,9 +176,14 @@ Git:
 - `workspaceCandidateFiles`: the workspace's cut, for a project task with a
   workspace `git:**` input, written once per run to a file the context names
   with the SHA-256 the key holds;
-- `changeHistory`: for an uncached task only, the history since the run's
-  impacted baseline: whether the clone is shallow, the merge base, the commits
-  and the workspace config at the merge base. It adds nothing to a key.
+- `changeHistory`: the history since the run's impacted baseline: the
+  baseline, whether the clone is shallow, the merge base, the commits and the
+  workspace config at the merge base. A cached task's key holds its digest,
+  "none" in a run that did not select by impact (contract 36); an uncached
+  task's holds nothing of it. A machine worker answers a held plan only when
+  each such task reads the history of the same baseline: a bare run reads its
+  baseline from the successful-run markers, which no witness sees
+  ([ADR](adr/a-cached-task-keys-the-change-history-it-reads.md)).
 
 The task's directory is its project's directory, or the workspace for a
 workspace task. The CLI reads each fact once per run, adds the value to the

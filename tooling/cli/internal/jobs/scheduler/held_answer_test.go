@@ -14,6 +14,8 @@ import (
 	"time"
 
 	toolchainmodel "go.putnami.dev/cli/model/extension"
+	extproto "go.putnami.dev/protocol/extension"
+	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -331,6 +333,47 @@ func TestAPlanThatDiffersFromTheHeldOneRuns(t *testing.T) {
 	cancel()
 	if result, _, _ := answerHeld(canceled, heldTestRequest(t, root, heldTestPlan(), &mockRenderer{}, nil), held); result != nil {
 		t.Error("answered a run whose context was already done")
+	}
+}
+
+// historyPlan is heldTestPlan with each task cached and reading the change
+// history since baseline, the impacted baseline of the run's selection.
+func historyPlan(baseline string) []*ScheduledJob {
+	plan := heldTestPlan()
+	for _, job := range plan {
+		job.JobDef.Cache = true
+		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}}
+		job.Selection = &protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Baseline: baseline}
+	}
+	return plan
+}
+
+// TestAHeldPlanReadsTheSameBaselinesHistory pins what the worker does not
+// witness: a bare run reads its impacted baseline from the successful-run
+// markers under .putnami, so a plan whose task reads the change history since
+// another baseline is another plan, and runs. The same baseline is answered.
+func TestAHeldPlanReadsTheSameBaselinesHistory(t *testing.T) {
+	t.Parallel()
+	root := heldTestStore(t)
+	kept := historyPlan("abc123")
+	held := holdRecord(heldTestRequest(t, root, kept, &mockRenderer{}, nil), servedResult(t, root, kept))
+	if held == nil {
+		t.Fatal("a plan served from the local cache left no record to hold")
+	}
+	if result, _, _ := answerHeld(context.Background(), heldTestRequest(t, root, historyPlan(" abc123 "), &mockRenderer{}, nil), held); result == nil {
+		t.Error("the same baseline was not answered from the held record")
+	}
+	moved := historyPlan("def456")
+	renderer := &mockRenderer{}
+	if result, _, _ := answerHeld(context.Background(), heldTestRequest(t, root, moved, renderer, nil), held); result != nil || renderer.started {
+		t.Error("a plan reading another baseline's history was answered from the held record")
+	}
+	all := historyPlan("abc123")
+	for _, job := range all {
+		job.Selection = &protocoljob.Selection{Mode: "all"}
+	}
+	if result, _, _ := answerHeld(context.Background(), heldTestRequest(t, root, all, &mockRenderer{}, nil), held); result != nil {
+		t.Error("a plan that reads no history was answered from a record that read one")
 	}
 }
 

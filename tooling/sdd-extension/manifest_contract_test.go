@@ -430,22 +430,26 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("feature-coverage-ratchet-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Read options.sdd.featureCoverage.debt and options.sdd.requirementEvidence.debt in putnami.workspace.json at the merge base of the run's impacted baseline and HEAD, " +
 				"and fail with sdd.grown_coverage_debt or sdd.grown_evidence_debt naming each current entry that list does not hold: each debt list only shrinks. A removed or kept entry passes. " +
 				"A workspace that declares neither option, a run without an impacted baseline, and a merge base that does not declare the option pass with a note; a shallow clone fails. " +
-				"Uncached on purpose: the verdict reads Git history, which the candidate cut does not hold, so a restored answer could approve a list it never compared.",
+				"Served from the cache under a key that holds the history since the baseline, the workspace config at the merge base included, which the CLI reads once per run and hands the step, " +
+				"and putnami.workspace.json, which holds the current lists: a new commit, another baseline or an edited list runs it again.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"feature-coverage-ratchet-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
-			// No sources read: the current list arrives on the job context, and
-			// the other in its change history, read from a commit no task of the
-			// run rewrites.
+			// No sources read: the current lists arrive on the job context from
+			// putnami.workspace.json, which a workspace port keys, and the others
+			// in its change history, read from a commit no task of the run
+			// rewrites, which the CLI keys. The report is pure data.
 			Inputs: map[string]proto.TaskInputPort{
-				"changeHistory": {From: "runtime"},
+				"changeHistory":   {From: "runtime"},
+				"workspaceConfig": {From: "workspace", Files: []string{"putnami.workspace.json"}},
 			},
-			Cache: sdkmanifest.NoCache(),
+			Cache: cacheEnabledNoOutput(),
 			Outputs: map[string]proto.TaskOutputPort{
 				"data": {Description: "Feature-coverage ratchet report: whether the gate is adopted, the baseline, the merge base, the current and merge-base debt lists, the new entries, and diagnostics in list order."},
 			},
@@ -517,28 +521,28 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Declares: sdkmanifest.Declares(),
 		}).
 		Task("breaking-marker-validate", proto.TaskDefinition{
+			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Compare the proposed squash commit message in PUTNAMI_PROPOSAL_MESSAGE with the commits the change adds since the run's impacted baseline, " +
 				"and fail naming each commit that declares a breaking change the message does not. " +
 				"Every message is read as a conventional commit with the parser the version bump uses: a \"!\" before the subject colon, or a BREAKING CHANGE: footer in the body. " +
 				"An unset message passes with a note; a set message without an impacted baseline, or in a shallow clone, fails. " +
-				"Uncached on purpose: the verdict reads an environment variable and Git history, and the candidate cut holds neither, " +
-				"so a restored answer could approve a message or a range it never read.",
+				"Served from the cache under a key that holds the variable and the history since the baseline, which the CLI reads once per run and hands the step: " +
+				"a new commit, another baseline or another message runs it again, and an unchanged run restores the verdict.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"breaking-marker-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
-			// The port names the variable the step reads. It keys nothing, since
-			// the task is never cached; it states the contract with the runner
-			// that sets the variable.
+			// The key holds what the step reads: the variable, which an env port
+			// hashes, and the commits since the baseline, which the CLI keys and
+			// hands the job context.
 			Inputs: map[string]proto.TaskInputPort{
-				// The commits since the baseline, from the job context.
 				"changeHistory":            {From: "runtime"},
 				"PUTNAMI_PROPOSAL_MESSAGE": {From: "env"},
 			},
 			// No sources read: it reads commits, which no task of the run
-			// rewrites, and never the worktree.
-			Cache: sdkmanifest.NoCache(),
+			// rewrites, and never the worktree. The report is pure data.
+			Cache: cacheEnabledNoOutput(),
 			Outputs: map[string]proto.TaskOutputPort{
 				"data": {Description: "Breaking-marker report: the squash subject, whether it declares a break, the baseline, the number of commits read, and the commits that declare a break."},
 			},
@@ -1145,14 +1149,15 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 	}
 }
 
-// TestTheBreakingMarkerStepIsNeverServedFromCache pins the validation task
-// whose read set no key can hold. It reads PUTNAMI_PROPOSAL_MESSAGE and the
-// commits since the run's impacted baseline; the commits are not in the
-// candidate cut, and a replayed verdict would approve a range this run never
-// read. So the task is uncached, a port names the variable it reads, and a
-// second port declares the change history it reads from its context.
-func TestTheBreakingMarkerStepIsNeverServedFromCache(t *testing.T) {
-	spectest.Proves(t, "tooling/specification-driven-development", "squash-keeps-the-breaking-marker", "the-step-is-never-served-from-cache")
+// TestTheBreakingMarkerStepIsKeyedOnWhatItReads pins the validation task
+// cached under a key that holds everything its verdict reads:
+// PUTNAMI_PROPOSAL_MESSAGE, which an env port hashes, and the commits since the
+// run's impacted baseline, which the CLI reads once per run, keys and hands the
+// job context (contract 36). A new commit, another baseline or another message
+// runs it again; an unchanged run restores it. The report is pure data, so the
+// entry is status-only.
+func TestTheBreakingMarkerStepIsKeyedOnWhatItReads(t *testing.T) {
+	spectest.Proves(t, "tooling/specification-driven-development", "squash-keeps-the-breaking-marker", "the-step-is-keyed-on-what-it-reads")
 	m := committedManifest(t)
 
 	const name = "breaking-marker-validate"
@@ -1160,18 +1165,21 @@ func TestTheBreakingMarkerStepIsNeverServedFromCache(t *testing.T) {
 	if !found {
 		t.Fatalf("the manifest declares no %s task", name)
 	}
-	if task.Cache == nil || task.Cache.IsEnabled() {
-		t.Errorf("task %q cache = %+v, want disabled: its verdict reads state no key holds", name, task.Cache)
+	if task.Cache == nil || !task.Cache.IsEnabled() || !task.Cache.NoOutput {
+		t.Errorf("task %q cache = %+v, want enabled and noOutput: its key holds the message and the history it reads", name, task.Cache)
 	}
-	if !strings.Contains(task.Description, "Uncached on purpose") {
-		t.Errorf("task %q description = %q, want it to say why it is uncached", name, task.Description)
+	if strings.Contains(task.Description, "Uncached") {
+		t.Errorf("task %q description = %q, want it to say the step is keyed, not uncached", name, task.Description)
 	}
 	want := map[string]proto.TaskInputPort{
 		"PUTNAMI_PROPOSAL_MESSAGE": {From: "env"},
 		"changeHistory":            {From: "runtime"},
 	}
-	if !reflect.DeepEqual(task.Inputs, want) {
-		t.Errorf("task %q inputs = %+v, want %+v", name, task.Inputs, want)
+	if !reflect.DeepEqual(task.Inputs, want) || len(task.Reads) != 0 {
+		t.Errorf("task %q inputs = %+v, reads = %+v, want %+v", name, task.Inputs, task.Reads, want)
+	}
+	if m.CLIContract < protocolcli.KeyedChangeHistoryContract {
+		t.Errorf("cliContract = %d, want at least %d, the contract whose readers key the history", m.CLIContract, protocolcli.KeyedChangeHistoryContract)
 	}
 }
 
@@ -1206,29 +1214,32 @@ func TestTheAgentAttributionStepIsKeyedByTheMessageAndTheOption(t *testing.T) {
 	}
 }
 
-// TestTheCoverageRatchetIsNeverServedFromCache pins the feature-coverage
-// ratchet uncached. It reads the debt list at the merge base of the run's
-// impacted baseline, and the candidate cut holds neither the baseline nor the
-// history, so a replayed verdict would approve a list this run never compared.
-// Its one port is the change history: the current list arrives on the job
-// context.
-func TestTheCoverageRatchetIsNeverServedFromCache(t *testing.T) {
-	spectest.Proves(t, "tooling/specification-driven-development", "coverage-debt-only-shrinks", "the-step-is-never-served-from-cache")
+// TestTheCoverageRatchetIsKeyedOnWhatItReads pins the feature-coverage
+// ratchet cached under a key that holds what its verdict reads: the change
+// history since the run's impacted baseline, the workspace config at the merge
+// base included, which the CLI keys and hands the job context (contract 36),
+// and putnami.workspace.json, which holds the current lists the job context
+// carries. The report is pure data, so the entry is status-only.
+func TestTheCoverageRatchetIsKeyedOnWhatItReads(t *testing.T) {
+	spectest.Proves(t, "tooling/specification-driven-development", "coverage-debt-only-shrinks", "the-step-is-keyed-on-what-it-reads")
 	m := committedManifest(t)
 
 	task, found := m.Tasks["feature-coverage-ratchet-validate"]
 	if !found {
 		t.Fatal("the manifest declares no feature-coverage-ratchet-validate task")
 	}
-	if task.Cache == nil || task.Cache.IsEnabled() {
-		t.Errorf("cache = %+v, want disabled: its verdict reads history no key holds", task.Cache)
+	if task.Cache == nil || !task.Cache.IsEnabled() || !task.Cache.NoOutput {
+		t.Errorf("cache = %+v, want enabled and noOutput: its key holds the history and the lists it reads", task.Cache)
 	}
-	if !strings.Contains(task.Description, "Uncached on purpose") {
-		t.Errorf("description = %q, want it to say why it is uncached", task.Description)
+	if strings.Contains(task.Description, "Uncached") {
+		t.Errorf("description = %q, want it to say the step is keyed, not uncached", task.Description)
 	}
-	want := map[string]proto.TaskInputPort{"changeHistory": {From: "runtime"}}
+	want := map[string]proto.TaskInputPort{
+		"changeHistory":   {From: "runtime"},
+		"workspaceConfig": {From: "workspace", Files: []string{"putnami.workspace.json"}},
+	}
 	if !reflect.DeepEqual(task.Inputs, want) || len(task.Reads) != 0 {
-		t.Errorf("inputs = %+v, reads = %+v, want only the change history", task.Inputs, task.Reads)
+		t.Errorf("inputs = %+v, reads = %+v, want the change history and the workspace config", task.Inputs, task.Reads)
 	}
 	// The coverage gate keeps its key on the candidate cut:
 	// TestCachePolicyMatchesTheDeclaredReadSet pins that key.

@@ -111,7 +111,8 @@ type Tree struct {
 	WorkspaceCandidates *CandidateListing `json:"workspaceCandidates,omitempty"`
 	// ChangeHistory is the history of the change since the run's impacted
 	// baseline, present when the task declares the `changeHistory` runtime
-	// input, its cache is disabled and the run has an impacted baseline.
+	// input and the run has an impacted baseline. A cached task's key holds
+	// its digest (CLI contract 36).
 	ChangeHistory *ChangeHistory `json:"changeHistory,omitempty"`
 }
 

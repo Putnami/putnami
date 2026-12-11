@@ -526,9 +526,8 @@ func runDocsLinksValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (s
 // The baseline is the one the run's `--impacted` selection resolved, and only
 // that one: a run that selected its projects another way names no range, and
 // the engine refuses to compare a message against nothing. The step reads the
-// repository at the workspace root, needs no membership, and is never served
-// from cache: the variable and the history it reads are outside the candidate
-// cut.
+// history its job context carries, needs no membership, and is served from
+// the cache under a key that holds the variable and that history.
 func runBreakingMarkerValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	baseline := ""
 	if ctx.Selection != nil && ctx.Selection.Mode == pctx.SelectionModeImpacted {
@@ -617,8 +616,8 @@ func runFeatureCoverageValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []stri
 // list only shrinks. A run that selected its
 // projects another way names no baseline and passes with a note.
 //
-// The step reads Git history, which the candidate cut does not hold, so it is
-// never served from cache.
+// The step reads the history its job context carries, and the current lists
+// from putnami.workspace.json: its key holds both.
 func runFeatureCoverageRatchetValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	workspaceOptions, err := wsview.WorkspaceOptionsFromContext(ctx)
 	if err != nil {

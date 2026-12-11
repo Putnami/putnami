@@ -149,8 +149,10 @@ func TestAPinMoveReKeysOnlyTheFirstPartyTasksThatReadIt(t *testing.T) {
 	// graph from its job context keys the membership through a git: input;
 	// the others read none of it.
 	readsNoGraph := map[string]string{
-		"@putnami/sdd:agent-attribution-validate":      "it reads the squash message and the workspace options",
-		"@putnami/cloud:cloud-validate-config-project": "it reads its own project's files, never a workspace walk",
+		"@putnami/sdd:agent-attribution-validate":        "it reads the squash message and the workspace options",
+		"@putnami/sdd:breaking-marker-validate":          "it reads the squash message and the change history its key holds",
+		"@putnami/sdd:feature-coverage-ratchet-validate": "it reads the debt lists and the change history its key holds",
+		"@putnami/cloud:cloud-validate-config-project":   "it reads its own project's files, never a workspace walk",
 	}
 	for _, task := range tasks {
 		if !task.unpinned {

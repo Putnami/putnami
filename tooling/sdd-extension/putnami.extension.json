@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/sdd",
-  "cliContract": 30,
+  "cliContract": 36,
   "optionNamespaces": ["sdd", "publish", "evidence"],
   "extensionDependencies": {},
   "runtime": {
@@ -944,7 +944,8 @@
       "declares": {}
     },
     "breaking-marker-validate": {
-      "description": "Compare the proposed squash commit message in PUTNAMI_PROPOSAL_MESSAGE with the commits the change adds since the run's impacted baseline, and fail naming each commit that declares a breaking change the message does not. Every message is read as a conventional commit with the parser the version bump uses: a \"!\" before the subject colon, or a BREAKING CHANGE: footer in the body. An unset message passes with a note; a set message without an impacted baseline, or in a shallow clone, fails. Uncached on purpose: the verdict reads an environment variable and Git history, and the candidate cut holds neither, so a restored answer could approve a message or a range it never read.",
+      "extensionPins": "none",
+      "description": "Compare the proposed squash commit message in PUTNAMI_PROPOSAL_MESSAGE with the commits the change adds since the run's impacted baseline, and fail naming each commit that declares a breaking change the message does not. Every message is read as a conventional commit with the parser the version bump uses: a \"!\" before the subject colon, or a BREAKING CHANGE: footer in the body. An unset message passes with a note; a set message without an impacted baseline, or in a shallow clone, fails. Served from the cache under a key that holds the variable and the history since the baseline, which the CLI reads once per run and hands the step: a new commit, another baseline or another message runs it again, and an unchanged run restores the verdict.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -966,7 +967,8 @@
         }
       },
       "cache": {
-        "enabled": false
+        "enabled": true,
+        "noOutput": true
       },
       "declares": {}
     },
@@ -1084,7 +1086,8 @@
       "declares": {}
     },
     "feature-coverage-ratchet-validate": {
-      "description": "Read options.sdd.featureCoverage.debt and options.sdd.requirementEvidence.debt in putnami.workspace.json at the merge base of the run's impacted baseline and HEAD, and fail with sdd.grown_coverage_debt or sdd.grown_evidence_debt naming each current entry that list does not hold: each debt list only shrinks. A removed or kept entry passes. A workspace that declares neither option, a run without an impacted baseline, and a merge base that does not declare the option pass with a note; a shallow clone fails. Uncached on purpose: the verdict reads Git history, which the candidate cut does not hold, so a restored answer could approve a list it never compared.",
+      "extensionPins": "none",
+      "description": "Read options.sdd.featureCoverage.debt and options.sdd.requirementEvidence.debt in putnami.workspace.json at the merge base of the run's impacted baseline and HEAD, and fail with sdd.grown_coverage_debt or sdd.grown_evidence_debt naming each current entry that list does not hold: each debt list only shrinks. A removed or kept entry passes. A workspace that declares neither option, a run without an impacted baseline, and a merge base that does not declare the option pass with a note; a shallow clone fails. Served from the cache under a key that holds the history since the baseline, the workspace config at the merge base included, which the CLI reads once per run and hands the step, and putnami.workspace.json, which holds the current lists: a new commit, another baseline or an edited list runs it again.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1093,6 +1096,12 @@
       "inputs": {
         "changeHistory": {
           "from": "runtime"
+        },
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "putnami.workspace.json"
+          ]
         }
       },
       "cwd": "{workspaceRoot}",
@@ -1103,7 +1112,8 @@
         }
       },
       "cache": {
-        "enabled": false
+        "enabled": true,
+        "noOutput": true
       },
       "declares": {}
     },

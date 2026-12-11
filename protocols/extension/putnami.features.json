@@ -478,7 +478,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "a-workspace-cut-needs-a-workspace-git-input-and-history-an-uncached-task"
+              "a-workspace-cut-needs-a-workspace-git-input-and-cached-history-rung-36"
             ]
           }
         },

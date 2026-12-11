@@ -16,23 +16,21 @@ import (
 // stored one from another commit or invocation would be wrong. A task of the
 // same name in another manifest is not exempt.
 var uncachedByVerdict = map[string]string{
-	"tooling/sdd-extension/putnami.extension.json:sdd-selfcheck-exec":                "its verdict is the environment of this invocation",
-	"tooling/sdd-extension/putnami.extension.json:breaking-marker-validate":          "its verdict reads the proposed squash message of this invocation and the commits since its baseline",
-	"tooling/sdd-extension/putnami.extension.json:feature-coverage-ratchet-validate": "its verdict reads the debt list at the merge base of this invocation's baseline",
-	"cloud/extension/putnami.extension.json:cloud-package-config-member":             "its member embeds the HEAD commit, the origin repository and the linked workspace",
-	"cloud/extension/putnami.extension.json:cloud-package-site-content":              "its bundle embeds the HEAD commit",
-	"integrations/pants/putnami.extension.json:pants-graph-check-exec":               "it compares tracked files with what pants peek answers now, which no cache key can read",
-	"integrations/pants/putnami.extension.json:graph-run":                            "it runs nothing, and a delegated stack's run stores no cache entry",
-	"integrations/bazel/putnami.extension.json:bazel-graph-check-exec":               "it compares tracked files with what bazel query answers now, which no cache key can read",
-	"integrations/bazel/putnami.extension.json:graph-run":                            "it runs nothing, and a delegated stack's run stores no cache entry",
-	"integrations/nx/putnami.extension.json:nx-graph-check-exec":                     "it compares tracked files with what a sync would write in the recorded mode, which reads the whole Nx configuration",
-	"integrations/nx/putnami.extension.json:graph-run":                               "it runs nothing, and a delegated stack's run stores no cache entry",
-	"integrations/moon/putnami.extension.json:moon-graph-check-exec":                 "it compares tracked files with what a sync would write in the recorded mode, from the moon project graph",
-	"integrations/moon/putnami.extension.json:graph-run":                             "it runs nothing, and a delegated stack's run stores no cache entry",
-	"integrations/turbo/putnami.extension.json:turbo-graph-check-exec":               "it compares tracked files with what the package manifests answer now, which it reads outside any cache key",
-	"integrations/turbo/putnami.extension.json:graph-run":                            "it runs nothing, and a delegated stack's run stores no cache entry",
-	"integrations/rush/putnami.extension.json:rush-graph-check-exec":                 "it compares tracked files with what rush.json and the project manifests state now",
-	"integrations/rush/putnami.extension.json:graph-run":                             "it runs nothing, and a delegated stack's run stores no cache entry",
+	"tooling/sdd-extension/putnami.extension.json:sdd-selfcheck-exec":    "its verdict is the environment of this invocation",
+	"cloud/extension/putnami.extension.json:cloud-package-config-member": "its member embeds the HEAD commit, the origin repository and the linked workspace",
+	"cloud/extension/putnami.extension.json:cloud-package-site-content":  "its bundle embeds the HEAD commit",
+	"integrations/pants/putnami.extension.json:pants-graph-check-exec":   "it compares tracked files with what pants peek answers now, which no cache key can read",
+	"integrations/pants/putnami.extension.json:graph-run":                "it runs nothing, and a delegated stack's run stores no cache entry",
+	"integrations/bazel/putnami.extension.json:bazel-graph-check-exec":   "it compares tracked files with what bazel query answers now, which no cache key can read",
+	"integrations/bazel/putnami.extension.json:graph-run":                "it runs nothing, and a delegated stack's run stores no cache entry",
+	"integrations/nx/putnami.extension.json:nx-graph-check-exec":         "it compares tracked files with what a sync would write in the recorded mode, which reads the whole Nx configuration",
+	"integrations/nx/putnami.extension.json:graph-run":                   "it runs nothing, and a delegated stack's run stores no cache entry",
+	"integrations/moon/putnami.extension.json:moon-graph-check-exec":     "it compares tracked files with what a sync would write in the recorded mode, from the moon project graph",
+	"integrations/moon/putnami.extension.json:graph-run":                 "it runs nothing, and a delegated stack's run stores no cache entry",
+	"integrations/turbo/putnami.extension.json:turbo-graph-check-exec":   "it compares tracked files with what the package manifests answer now, which it reads outside any cache key",
+	"integrations/turbo/putnami.extension.json:graph-run":                "it runs nothing, and a delegated stack's run stores no cache entry",
+	"integrations/rush/putnami.extension.json:rush-graph-check-exec":     "it compares tracked files with what rush.json and the project manifests state now",
+	"integrations/rush/putnami.extension.json:graph-run":                 "it runs nothing, and a delegated stack's run stores no cache entry",
 }
 
 // interactiveTasks returns the tasks of a manifest that run only as

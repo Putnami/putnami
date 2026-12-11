@@ -45,6 +45,13 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
+//	36: ADDITIVE — a cached task that declares the `changeHistory` runtime
+//	   input. From 36 on, the CLI keys such a task on the history it reads
+//	   since the run's impacted baseline, and writes the same history to its
+//	   job context. A reader below 36 refuses the input on a cached task
+//	   only in strict validation; loading the manifest, it would key the task
+//	   without the history, so a manifest with one is stamped 36 from every
+//	   origin.
 //	35: ADDITIVE — a task that declares `extensionPins: none`. From 35 on,
 //	   the CLI keys such a task on the workspace root's
 //	   putnami.workspace.json and putnami.lock.json without the extension
@@ -485,7 +492,15 @@ const RuntimeToolchainSettingsContract = 34
 // keeps the stamp its other vocabulary requires.
 const ExtensionPinsContract = 35
 
+// KeyedChangeHistoryContract is required by a manifest whose cached task
+// declares the changeHistory runtime input. A reader at this contract keys
+// the task on the history since the run's impacted baseline that it writes to
+// the job context, so a commit, a moved baseline or a fetched history moves
+// the key. An older reader would key the task without it and replay a verdict
+// on a range it never read, so it refuses the stamp instead.
+const KeyedChangeHistoryContract = 36
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = ExtensionPinsContract
+const LatestContract = KeyedChangeHistoryContract

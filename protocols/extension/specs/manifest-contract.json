@@ -125,7 +125,7 @@
     },
     {
       "id": "a-tree-fact-input-binds-its-task",
-      "text": "A task reading workspace candidate files keys the whole candidate cut, and a task reading change history is never cached."
+      "text": "A task reading workspace candidate files keys the whole candidate cut, and a cached task reading change history requires contract 36."
     },
     {
       "id": "a-toolchain-probe-may-name-its-own-executable",

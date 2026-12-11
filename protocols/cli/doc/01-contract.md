@@ -428,6 +428,14 @@ the wider key, so the member raises no floor: a manifest that declares it
 keeps the stamp its other vocabulary requires. An older reader's strict
 validation (`putnami extensions validate`, an extension's packaging) refuses
 the member it does not know.
+Contract `36` (`KeyedChangeHistoryContract`) is additive for a cached task
+that declares the `changeHistory` runtime input. From 36 on, the CLI reads the
+history since the run's impacted baseline once per run, keys the task on its
+digest and the baseline, and writes the same history to the task's job
+context, so a commit, a moved baseline or a fetched history moves the key. A
+reader below 36 would key the task without it and replay a verdict on a range
+it never read, so the floor binds a manifest wherever it loads from. Only a
+manifest with such a task is stamped 36.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

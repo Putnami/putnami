@@ -16,7 +16,7 @@ import (
 // none. A fact Git cannot answer is left out:
 // the task's key failed on it, so the task runs uncached, and the job asks Git
 // itself. selection is the job's resolved selection: the change history is the
-// one of its impacted baseline, written only to an uncached job.
+// one of its impacted baseline.
 func jobTree(facts *cachekey.TreeFacts, ws *workspace.Workspace, job *ScheduledJob, selection *protocoljob.Selection) *protocoljob.Tree {
 	if facts == nil {
 		return nil
@@ -79,8 +79,9 @@ func jobTree(facts *cachekey.TreeFacts, ws *workspace.Workspace, job *ScheduledJ
 			tree.WorkspaceCandidates, carries = listing, true
 		}
 	}
-	// A commit is state no key names: history reaches no cached job.
-	if cachekey.DeclaresRuntimeInput(job, extproto.RuntimeInputChangeHistory) && job.JobDef != nil && !job.JobDef.Cache &&
+	// History reaches an uncached job, and a cached one whose key holds the
+	// same read (cachekey.changeHistoryIdentity), under contract 36.
+	if cachekey.DeclaresRuntimeInput(job, extproto.RuntimeInputChangeHistory) &&
 		selection != nil && selection.Mode == protocoljob.SelectionModeImpacted && strings.TrimSpace(selection.Baseline) != "" {
 		if history, err := facts.ChangeHistory(strings.TrimSpace(selection.Baseline)); err == nil {
 			tree.ChangeHistory, carries = history, true

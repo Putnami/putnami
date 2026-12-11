@@ -161,7 +161,7 @@ func (f *Facts) ReleaseBaseline() (*job.ReleaseBaseline, bool) {
 
 // ChangeHistory returns the history of the change since the run's impacted
 // baseline the context carries, and false when it carries none: the task did
-// not declare `changeHistory`, its cache is enabled, the run has no impacted
+// not declare `changeHistory`, the run has no impacted
 // baseline, or the orchestrator could not read it. As for the release baseline
 // there is no fallback here: a job without the member reads history as it did
 // before the member existed.

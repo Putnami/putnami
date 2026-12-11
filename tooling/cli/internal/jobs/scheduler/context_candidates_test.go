@@ -154,10 +154,13 @@ func TestTheWorkspaceCutIsOneFileOfTheRun(t *testing.T) {
 	}
 }
 
-// The change history since the impacted baseline reaches an uncached job of
-// an impacted run, and never a cached job or a run without a baseline.
-func TestChangeHistoryReachesOnlyAnUncachedJob(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "history-reaches-only-an-uncached-job")
+// The change history since the impacted baseline reaches a job of an
+// impacted run that declares it, cached or not, and never a run without a
+// baseline. An uncached job's key holds none of it; a cached job's key holds
+// the history and its baseline, so a commit or another baseline moves it, and
+// a run without a baseline keys "none".
+func TestChangeHistoryReachesAJobWhoseKeyHoldsIt(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "history-reaches-a-job-whose-key-holds-it")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, "putnami.workspace.json"), `{"name": "ws"}`+"\n")
 	treeKeyedGit(t, root, "add", "putnami.workspace.json")
@@ -168,9 +171,13 @@ func TestChangeHistoryReachesOnlyAnUncachedJob(t *testing.T) {
 	treeKeyedGit(t, root, "commit", "-q", "-am", "feat(app)!: drop the old flag\n\nBREAKING CHANGE: the flag is gone")
 	ws := treeFactsWorkspace(root)
 	key := extension.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}
-	uncached := candidatesJob(ws.ProjectByID("/app"), key, false)
-	cached := candidatesJob(ws.ProjectByID("/app"), key, true)
 	impacted := &protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Baseline: "main"}
+	job := func(cached bool, selection *protocoljob.Selection) *jobmodel.ScheduledJob {
+		j := candidatesJob(ws.ProjectByID("/app"), key, cached)
+		j.Selection = selection
+		return j
+	}
+	uncached, cached := job(false, impacted), job(true, impacted)
 
 	facts := cachekey.RunTreeFacts(newTreeFactsCache(t), root)
 	tree := jobTree(facts, ws, uncached, impacted)
@@ -183,15 +190,37 @@ func TestChangeHistoryReachesOnlyAnUncachedJob(t *testing.T) {
 		history.WorkspaceConfig == nil || *history.WorkspaceConfig != `{"name": "ws"}`+"\n" {
 		t.Fatalf("history = %+v", history)
 	}
-	if got := jobTree(facts, ws, cached, impacted); got != nil {
-		t.Errorf("a cached job got %+v", got)
+	if got := jobTree(facts, ws, cached, impacted); got == nil || got.ChangeHistory != history {
+		t.Errorf("a cached job got %+v, want the history its key holds", got)
 	}
 	if got := jobTree(facts, ws, uncached, &protocoljob.Selection{Mode: "all"}); got != nil {
 		t.Errorf("a run without an impacted baseline got %+v", got)
 	}
+
 	silent := candidatesJob(ws.ProjectByID("/app"), extension.TaskCacheKey{}, false)
+	silent.Selection = impacted
 	if treeFactKeyOf(t, ws, uncached, newTreeFactsCache(t)) != treeFactKeyOf(t, ws, silent, newTreeFactsCache(t)) {
-		t.Error("the change history moved a key")
+		t.Error("the change history moved an uncached job's key")
+	}
+	before := treeFactKeyOf(t, ws, cached, newTreeFactsCache(t))
+	if again := treeFactKeyOf(t, ws, job(true, impacted), newTreeFactsCache(t)); again != before {
+		t.Error("the same history keyed twice gave two keys")
+	}
+	all := treeFactKeyOf(t, ws, job(true, &protocoljob.Selection{Mode: "all"}), newTreeFactsCache(t))
+	if all == before {
+		t.Error("a run without a baseline kept the key of the history")
+	}
+	if other := treeFactKeyOf(t, ws, job(true, &protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Baseline: base}), newTreeFactsCache(t)); other == before {
+		t.Error("another baseline kept the key")
+	}
+	// A commit outside the project: only the history moves.
+	writeFileAt(t, filepath.Join(root, "other", "other.go"), "package other // changed\n")
+	treeKeyedGit(t, root, "commit", "-q", "-am", "fix(other): a commit of the change")
+	if after := treeFactKeyOf(t, ws, job(true, impacted), newTreeFactsCache(t)); after == before {
+		t.Error("a commit of the change kept the key")
+	}
+	if none := treeFactKeyOf(t, ws, job(true, &protocoljob.Selection{Mode: "all"}), newTreeFactsCache(t)); none != all {
+		t.Error("a commit moved the key of a run that reads no history")
 	}
 }
 

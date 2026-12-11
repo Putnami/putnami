@@ -282,7 +282,7 @@
     },
     {
       "id": "candidate-cut-and-history-follow-the-key",
-      "text": "A task declaring a candidate cut keys on it, and change history moves no key."
+      "text": "A task keys on the candidate cut or change history it declares."
     },
     {
       "id": "executed-directory-output-starts-empty",
@@ -486,6 +486,7 @@
     "tooling/cli/doc/adr/the-core-declares-no-development-verb.md",
     "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md",
     "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md",
-    "tooling/cli/doc/adr/an-unreachable-machine-supervisor-stops.md"
+    "tooling/cli/doc/adr/an-unreachable-machine-supervisor-stops.md",
+    "tooling/cli/doc/adr/a-cached-task-keys-the-change-history-it-reads.md"
   ]
 }

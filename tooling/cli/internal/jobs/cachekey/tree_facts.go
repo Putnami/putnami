@@ -1133,8 +1133,9 @@ func DeclaresRuntimeInput(job *jobmodel.ScheduledJob, name string) bool {
 }
 
 // TreeFactInputs are the runtime inputs that name a keyed tree fact, beside
-// releaseBaseline, which releaseBaselineIdentity keys. changeHistory and
-// releaseBaselineFiles add nothing to a key.
+// releaseBaseline, which releaseBaselineIdentity keys, and changeHistory,
+// which changeHistoryIdentity keys. releaseBaselineFiles adds nothing to a
+// key.
 var TreeFactInputs = []string{
 	extproto.RuntimeInputCandidateFiles,
 	extproto.RuntimeInputIgnoredDirectories,

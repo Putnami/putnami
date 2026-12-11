@@ -248,7 +248,7 @@
               "an-unset-message-passes-with-a-note",
               "a-missing-baseline-fails",
               "a-shallow-clone-fails",
-              "the-step-is-never-served-from-cache"
+              "the-step-is-keyed-on-what-it-reads"
             ]
           }
         },
@@ -393,7 +393,7 @@
               "a-run-without-an-impacted-baseline-passes-with-a-note",
               "an-unadopted-merge-base-passes-with-a-note",
               "a-shallow-clone-fails",
-              "the-step-is-never-served-from-cache",
+              "the-step-is-keyed-on-what-it-reads",
               "a-new-evidence-debt-entry-fails-naming-it"
             ]
           }

@@ -1108,7 +1108,7 @@
           "checks": [
             "a-candidate-cut-is-keyed-and-carried",
             "the-workspace-cut-is-one-file-of-the-run",
-            "history-reaches-only-an-uncached-job",
+            "history-reaches-a-job-whose-key-holds-it",
             "a-write-of-the-run-reads-the-cut-again"
           ]
         }
@@ -1852,6 +1852,7 @@
             "a-settled-run-gives-the-same-keys-and-results",
             "a-changed-tree-run-gives-the-same-keys-and-results",
             "an-answered-unchanged-run-starts-no-git-process",
+            "an-unchanged-validate-is-answered-from-memory",
             "a-run-whose-worker-ends-runs-in-its-own-process",
             "it-is-off-where-a-run-must-be-its-own"
           ]

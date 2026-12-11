@@ -857,6 +857,15 @@ func ComputeJobCacheHashWith(
 	if baseline != "" {
 		policy.RuntimeIdentity = append(policy.RuntimeIdentity, baseline)
 	}
+	// The change history a cached task reads, from the run's one read; the
+	// job context carries the same history.
+	history, err := changeHistoryIdentity(ws, job, cache)
+	if err != nil {
+		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
+	}
+	if history != "" {
+		policy.RuntimeIdentity = append(policy.RuntimeIdentity, history)
+	}
 	// The tree facts the task declared, from the run's one read; the job
 	// context carries the same values.
 	facts, err := treeFactIdentity(ws, job, cache, nil)

@@ -204,13 +204,10 @@ var extensionCases = []extensionCase{
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 13 · git 14 | engine git check-ignore 1 · config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:       "engine none | engine git none | jobs none | jobs git none",
-		settles:    true,
-		// The breaking-marker and coverage-ratchet checks read Git history,
-		// which no key holds, so they are uncached. The agent-attribution
-		// check reads the squash message and one workspace option, which its
-		// key holds, so it is served from the cache.
-		everyRun: []string{"counts:validate-workspace~breaking-marker",
-			"counts:validate-workspace~feature-coverage-ratchet"},
+		// The checks of the squash message and the coverage ratchet are
+		// served from the cache: their keys hold the message, the workspace
+		// option and the change history they read.
+		settles: true,
 	},
 	{
 		name:        "clientgen",

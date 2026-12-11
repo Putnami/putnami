@@ -5,7 +5,7 @@
     "go/extension/specs/go-project-toolchain.json": 744,
     "protocols/collaboration/specs/provider-contract.json": 532,
     "protocols/features/specs/feature-contracts.json": 555,
-    "tooling/cli/specs/job-planning-execution.json": 1608,
+    "tooling/cli/specs/job-planning-execution.json": 1605,
     "typescript/extension/specs/typescript-project-toolchain.json": 883
   }
 }

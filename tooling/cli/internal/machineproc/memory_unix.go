@@ -955,8 +955,8 @@ func changedPaths(j Journal, root string) []string {
 }
 
 // outsideWitness takes what a run reads that the worktree's journal does not
-// see: the stats of Git's HEAD, configuration, packed refs and every
-// directory of its refs, the digest of the index's entries (a run's status
+// see: the stats of Git's HEAD, configuration, packed refs, every directory
+// of its refs and, in a reftable repository, the table list, the digest of the index's entries (a run's status
 // refreshes the index's cached stats without changing an entry), the stats
 // of the directories of the Putnami home that hold extension runtimes and
 // toolchains, and of its global configuration, which every load of the
@@ -971,7 +971,11 @@ func changedPaths(j Journal, root string) []string {
 func outsideWitness(root string) map[string]string {
 	paths := []string{}
 	for _, dir := range gitDirs(root) {
+		// A reftable repository keeps its refs in tables that tables.list
+		// names, and rewrites that list on every ref update: HEAD then stays
+		// `ref: refs/heads/.invalid`, and refs/ holds nothing that moves.
 		for _, name := range []string{"HEAD", "config", "config.worktree", "packed-refs", "shallow", "commondir",
+			"reftable", "reftable/tables.list",
 			"info/exclude", "info/attributes", "info/grafts", "objects/info/alternates", "objects/pack"} {
 			paths = append(paths, filepath.Join(dir, name))
 		}

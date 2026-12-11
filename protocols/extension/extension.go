@@ -786,9 +786,9 @@ const (
 	// RuntimeInputChangeHistory is the history of the change since the run's
 	// impacted baseline: whether the clone is shallow, the merge base, the
 	// commits since the baseline and the workspace config at the merge base,
-	// written to the job context's `tree.changeHistory`. It adds nothing to a
-	// key, and only an uncached task declares it (ValidateTreeFactInputs): a
-	// commit is state no cache key names.
+	// written to the job context's `tree.changeHistory`. A cached task's key
+	// holds the history and the baseline, which raises the manifest's floor to
+	// KeyedChangeHistoryContract; an uncached task's adds nothing.
 	RuntimeInputChangeHistory = "changeHistory"
 )
 

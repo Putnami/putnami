@@ -250,7 +250,7 @@ activation:
 | Command | Scope | Steps | Cached? |
 |---|---|---|---|
 | `validate` | one project, activated by `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
-| `validate-workspace` | the workspace, once | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. Every cached step but features declares `extensionPins: none`: it keys `putnami.workspace.json` and `putnami.lock.json` without the extension pins, so moving a pin replays it. The breaking marker and the feature-coverage ratchet are never cached |
+| `validate-workspace` | the workspace, once | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. Every cached step but features declares `extensionPins: none`: it keys `putnami.workspace.json` and `putnami.lock.json` without the extension pins, so moving a pin replays it. The breaking marker and the feature-coverage ratchet are keyed on the change history since the impacted baseline, the marker also on the squash message |
 
 Both are in the canonical gate:
 
@@ -346,11 +346,11 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   serves every selection. Across runs it evaluates again only the projects
   whose reads moved, from a memo under the job's `cacheRoot` that never
   changes what it writes.
-- `breaking-marker-validate` is never cached. It compares the proposed squash
-  message in `PUTNAMI_PROPOSAL_MESSAGE` with the commits since the run's
-  impacted baseline, and the candidate cut holds neither the variable nor the
-  commits. Its `env` input names the variable and keys nothing. See
-  [the validation jobs](doc/02-validation-jobs.md#breaking-marker-validate--never-cached).
+- `breaking-marker-validate` is cached under a key that holds the proposed
+  squash message in `PUTNAMI_PROPOSAL_MESSAGE` and the commits since the run's
+  impacted baseline, which the CLI reads once per run and hands the step. A
+  new commit, another baseline or another message runs it again. See
+  [the validation jobs](doc/02-validation-jobs.md#breaking-marker-validate--keyed-by-the-message-and-the-history).
 - `agent-attribution-validate` is cached under a key that holds the proposed
   squash message and the workspace option it reads. It reads the message in
   `PUTNAMI_PROPOSAL_MESSAGE` when `options.sdd.agentAttribution` is
@@ -358,10 +358,11 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   `workspaceConfig` input holds `putnami.workspace.json`. A changed message or
   option runs the step again. See
   [the validation jobs](doc/02-validation-jobs.md#agent-attribution-validate--keyed-by-the-message-and-the-option).
-- `feature-coverage-ratchet-validate` is never cached. It reads the
-  feature-coverage and requirement-evidence debt lists at the merge base of
-  the run's impacted baseline and `HEAD`, and the candidate cut holds neither. See
-  [the validation jobs](doc/02-validation-jobs.md#feature-coverage-ratchet-validate--never-cached).
+- `feature-coverage-ratchet-validate` is cached under a key that holds the
+  change history since the run's impacted baseline, with the feature-coverage
+  and requirement-evidence debt lists at the merge base, and
+  `putnami.workspace.json`, which holds the current lists. See
+  [the validation jobs](doc/02-validation-jobs.md#feature-coverage-ratchet-validate--keyed-by-the-history-and-the-lists).
 
 ### The decision gate
 

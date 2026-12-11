@@ -25,8 +25,8 @@ import (
 // not. Every message is read with protocolcli.ParseConventionalCommit, the
 // parser the version bump calls.
 //
-// The verdict reads an environment variable and Git history, and the candidate
-// cut holds neither, so the task is uncached. A shallow clone is refused: its
+// The verdict reads an environment variable and the change history the job
+// context carries; the task's key holds both. A shallow clone is refused: its
 // range can stop at the clone depth.
 
 // ProposalMessageEnv names the variable that carries the proposed squash

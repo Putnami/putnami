@@ -26,8 +26,8 @@ import (
 // base, not the baseline commit, is the comparison point: a branch behind its
 // base still holds an entry the base removed since, and that entry is not new.
 //
-// The verdict reads Git history, which the candidate cut does not hold, so the
-// task is uncached. A shallow clone is refused: its history can stop before the
+// The verdict reads the change history the job context carries, which the
+// task's key holds. A shallow clone is refused: its history can stop before the
 // merge base.
 
 // ErrorCodeGrownCoverageDebt reports a debt entry the list at the merge base

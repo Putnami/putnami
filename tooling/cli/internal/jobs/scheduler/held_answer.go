@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -106,6 +107,13 @@ func (s *Scheduler) witnessServed(job *ScheduledJob, witness store.EntryWitness)
 type heldPlan struct {
 	keys []string
 	deps [][]string
+	// baselines are, in plan order, the impacted baseline whose change
+	// history each job reads (cachekey.ChangeHistoryBaseline), "" for a job
+	// that reads none. The worker witnesses the history of a baseline, Git's
+	// refs and objects, but not which baseline a bare run's selection reads
+	// from the successful-run markers under .putnami: a plan whose job reads
+	// another baseline is another plan.
+	baselines []string
 	// toolchains are the toolchain fields of the jobs' keys, in plan order:
 	// the settings a toolchain declares follow the environment and its own
 	// configuration files, which no witness of the hold sees, so a refreshed
@@ -151,6 +159,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 	held := &heldPlan{
 		keys:       make([]string, len(req.Plan)),
 		deps:       make([][]string, len(req.Plan)),
+		baselines:  make([]string, len(req.Plan)),
 		toolchains: make([]string, len(req.Plan)),
 		meta:       make([]string, len(req.Plan)),
 		result:     *result,
@@ -196,6 +205,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		copied := *r
 		held.result.Results[key] = &copied
 		held.keys[i], held.deps[i] = key, slices.Clone(job.DependsOn)
+		held.baselines[i] = cachekey.ChangeHistoryBaseline(job)
 		held.toolchains[i] = toolchain.CacheToolchainVersion(job)
 		identity, ok := jobIdentity(req.Workspace, job, req.CommandParams, req.Config.VersionInfo, req.Cache)
 		if !ok {
@@ -216,13 +226,15 @@ func holdable(req RunRequest) bool {
 }
 
 // matches says whether planned is the plan the record holds: the same jobs,
-// in the same order, with the same dependencies.
+// in the same order, with the same dependencies, each reading the change
+// history of the same baseline.
 func (h *heldPlan) matches(planned []*ScheduledJob) bool {
-	if len(planned) != len(h.keys) {
+	if len(planned) != len(h.keys) || len(planned) != len(h.baselines) {
 		return false
 	}
 	for i, job := range planned {
-		if job == nil || job.Key() != h.keys[i] || !slices.Equal(job.DependsOn, h.deps[i]) {
+		if job == nil || job.Key() != h.keys[i] || !slices.Equal(job.DependsOn, h.deps[i]) ||
+			cachekey.ChangeHistoryBaseline(job) != h.baselines[i] {
 			return false
 		}
 	}

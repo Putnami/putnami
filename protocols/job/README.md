@@ -330,7 +330,8 @@ defaults are) is the language extension's, the graph is core's.
   `160000`), `untracked` or `unmerged`; `workspaceCandidates`, the absolute
   `file` of the run that holds the workspace's cut in the same shape and the
   SHA-256 `digest` of its bytes (`ReadCandidateListing` refuses a file that
-  does not match); and `changeHistory`, for an uncached task only: the
+  does not match); and `changeHistory`, whose digest a cached task's key
+  holds from CLI contract 36 on: the
   impacted `baseline`, and either `shallow` alone or the `mergeBase`, the
   `commits` of `baseline..HEAD` newest first, and the `workspaceConfig` the
   merge base holds.

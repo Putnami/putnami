@@ -8,7 +8,7 @@ contract.
 | Command | Activation | Steps | Cached |
 |---|---|---|---|
 | `validate` | project-scoped, on `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
-| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. Every cached step but features declares `extensionPins: none`: it keys `putnami.workspace.json` and `putnami.lock.json` without the extension pins, so moving a pin replays it. The breaking marker and the feature-coverage ratchet are never cached |
+| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. Every cached step but features declares `extensionPins: none`: it keys `putnami.workspace.json` and `putnami.lock.json` without the extension pins, so moving a pin replays it. The breaking marker and the feature-coverage ratchet are keyed on the change history since the impacted baseline, the marker also on the squash message |
 
 Two commands rather than one, because one command carries one activation and
 these two have different subjects. A project's specs are a per-project
@@ -295,8 +295,9 @@ the verdict.
   parent that has since been squash-merged still holds the parent's commits,
   and a breaking commit reverted later on the branch still declares its break.
   Rebase the branch onto the base and drop those commits. The step does not
-  run when `--impacted` selects no project, because the run then plans no job. It is never cached (see
-  [below](#breaking-marker-validate--never-cached)). The rule is the
+  run when `--impacted` selects no project, because the run then plans no job. It is cached on the
+  message and the history (see
+  [below](#breaking-marker-validate--keyed-by-the-message-and-the-history)). The rule is the
   requirement `squash-keeps-the-breaking-marker` of the
   [specification](../specs/specification-driven-development.json).
 - **`agent-attribution-validate`** — the agent-attribution step. The squash
@@ -412,8 +413,9 @@ the verdict.
   full history; Contributor CI's squash commit checks run `validate-workspace`
   with the same flags. The hosted Putnami CI runner runs
   `--impacted` alone, which resolves the trunk or the nearest epic branch. A
-  run without `--impacted` enforces nothing here. The step is never cached (see
-  [below](#feature-coverage-ratchet-validate--never-cached)).
+  run without `--impacted` enforces nothing here. The step is cached on the
+  history and the lists (see
+  [below](#feature-coverage-ratchet-validate--keyed-by-the-history-and-the-lists)).
 
 - <a id="the-requirement-evidence-gate"></a>**The requirement-evidence
   gate** — what `features-validate` makes of a requirement's
@@ -1133,20 +1135,26 @@ the digest's walk under the named directories.
 Outside a Git work tree the step reads the disk, and its `git:` port has no
 key, so it runs every time.
 
-### `breaking-marker-validate` — never cached
+### `breaking-marker-validate` — keyed by the message and the history
 
 ```json
 "inputs": {
+  "changeHistory": { "from": "runtime" },
   "PUTNAMI_PROPOSAL_MESSAGE": { "from": "env" }
 },
-"cache": { "enabled": false }
+"cache": { "enabled": true, "noOutput": true }
 ```
 
-The verdict reads an environment variable and the commits of the range, and
-the candidate cut holds neither. A key would need those commits, and a key
-describes the tree, never the commit.
-So the task runs every time, and costs one `git log` of the range. The `env`
-port names the variable the step reads, and keys nothing.
+The verdict reads an environment variable and the commits of the range. The
+`env` port hashes the message into the key. The CLI reads the history since
+the run's impacted baseline once per run (the baseline, whether the clone is
+shallow, the merge base and every commit of the range with its message),
+keys its digest and hands the step the same history in its job context, from
+CLI contract 36 on. A new commit, another baseline or another message runs
+the step again; an unchanged run restores the verdict. The CLI still runs
+about six Git commands per run to read the history its key holds; a warm
+machine worker that answers the run from memory runs none. A history the CLI
+cannot read leaves the task uncached, and the step then reads Git itself.
 
 ### `agent-attribution-validate` — keyed by the message and the option
 
@@ -1168,16 +1176,22 @@ again. The key holds the whole of `putnami.workspace.json`, not only the
 again too. The step reads no other file and no history, so the key needs
 nothing more.
 
-### `feature-coverage-ratchet-validate` — never cached
+### `feature-coverage-ratchet-validate` — keyed by the history and the lists
 
 ```json
-"cache": { "enabled": false }
+"inputs": {
+  "changeHistory": { "from": "runtime" },
+  "workspaceConfig": { "from": "workspace", "files": ["putnami.workspace.json"] }
+},
+"cache": { "enabled": true, "noOutput": true }
 ```
 
-The verdict reads the debt lists at a commit the run's baseline names, and the
-candidate cut holds neither the baseline nor the history. So the task runs
-every time, and costs a few Git reads and one blob read. It declares no
-port: the current list arrives on the job context. `feature-coverage-validate`
+The verdict reads the debt lists at the merge base of the run's baseline and
+`HEAD`, and the current lists. The change history the CLI keys and hands the
+step holds the first, the workspace config at the merge base included; the
+`workspaceConfig` port keys the second, which arrives on the job context. A
+new commit, another baseline or an edited list runs the step again; an
+unchanged run restores the verdict. `feature-coverage-validate`
 keeps its key on the candidate cut and reads no history.
 
 ### `verdict-policy-validate` — cached on the policy and layout files

@@ -26,7 +26,9 @@ type ScheduledJob struct {
 	// It is run state, not task identity: nothing derived from it may reach a
 	// cache key. A task's verdict is a function of the files it read, and
 	// folding the selection in would give the same task a different key per
-	// baseline — a permanent miss on every `--impacted` run.
+	// baseline — a permanent miss on every `--impacted` run. The one exception
+	// is a cached task that reads the change history since the baseline: its
+	// key holds that history (cachekey.changeHistoryIdentity).
 	Selection *protocoljob.Selection
 	// UserScope is set only when an interactive subcommand runs outside any
 	// workspace from an extension pinned in the user scope. It carries the
