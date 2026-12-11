@@ -916,9 +916,10 @@ export class Repository<T extends TableDefinition> {
   /**
    * A compiled find sent in this turn, outside a transaction, on a member of
    * the pool the datasource's client leases at once and whose session holds
-   * its path: the compiled template goes to the driver as it is, with no
-   * captured query to replay, and each driver row is read into its entity
-   * once, with no client copy before it (see EntityHelper.driverEntities).
+   * its path: the compiled template goes to the driver with no captured
+   * query to replay, as its text built once (see driverQuery), and each
+   * driver row is read into its entity once, with no client copy before it
+   * (see EntityHelper.driverEntities).
    * The cancellation is abortableQuery's. `undefined` when the find takes
    * {@link findOnConnection}: a subclass that overrides {@link conn}, in a
    * transaction, a datasource not open yet, a filter that is not compiled or

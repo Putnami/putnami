@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { SQL } from 'bun';
 import { specTest } from '@putnami/spectest';
-import { CapturedQuery, normalizeError, poolClient, type Releasable } from '../src/postgres/sql-query';
+import { CapturedQuery, driverQuery, normalizeError, poolClient, type Releasable } from '../src/postgres/sql-query';
 
 type DriverResult = unknown[] & { count: number; command: string };
 
@@ -360,5 +360,65 @@ describe('row builders', () => {
     sql(bytes as never);
     expect(calls[0]?.[0]).toBe(dates);
     expect(calls[1]?.[0]).toBe(bytes);
+  });
+});
+
+describe('the driver query of a template', () => {
+  /** A driver stand-in that records how each statement reached it: as a template call, or as its text. */
+  function recordingDriver() {
+    const calls: { via: 'template' | 'text'; first: unknown; values: readonly unknown[] }[] = [];
+    const driver = (first: unknown, ...values: unknown[]) => {
+      calls.push({ via: 'template', first, values });
+      return {};
+    };
+    Object.assign(driver, {
+      unsafe: (text: string, parameters: readonly unknown[]) => {
+        calls.push({ via: 'text', first: text, values: parameters });
+        return {};
+      },
+    });
+    return { driver, calls };
+  }
+
+  const template = (strings: TemplateStringsArray, ..._values: unknown[]) => strings;
+
+  it('sends a template whose values are each one parameter as the text the driver builds, built once', () => {
+    const { driver, calls } = recordingDriver();
+    const strings = template`SELECT * FROM "t" WHERE "id" = ${0} AND "at" < ${0} LIMIT ${0}`;
+    const at = new Date(0);
+    // Each read of one of its strings is counted: the second statement reads none.
+    let reads = 0;
+    const counted = new Proxy(strings, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    driverQuery(driver, counted, ['a', at, 1]);
+    const readsOfTheFirst = reads;
+    driverQuery(driver, counted, [null, new Uint8Array([1]), 2n]);
+    expect(readsOfTheFirst).toBe(strings.length);
+    expect(reads).toBe(readsOfTheFirst);
+    expect(calls.map((call) => call.via)).toEqual(['text', 'text']);
+    expect(calls[0]?.first).toBe('SELECT * FROM "t" WHERE "id" = $1  AND "at" < $2  LIMIT $3 ');
+    expect(calls[1]?.first).toBe(calls[0]?.first);
+    expect(calls[0]?.values).toEqual(['a', at, 1]);
+  });
+
+  it('keeps the template call for a statement with no value, an undefined value, any other object, or a value count its strings do not match', () => {
+    const { driver, calls } = recordingDriver();
+    driverQuery(driver, template`SELECT 1`, []);
+    const strings = template`SELECT * FROM "t" WHERE "id" = ${0}`;
+    for (const value of [undefined, { a: 1 }, [1, 2], { strings: [] }]) driverQuery(driver, strings, [value]);
+    driverQuery(driver, strings, ['a', 'b']);
+    expect(calls.map((call) => call.via)).toEqual([
+      'template',
+      'template',
+      'template',
+      'template',
+      'template',
+      'template',
+    ]);
+    expect(calls[2]?.values).toEqual([{ a: 1 }]);
   });
 });

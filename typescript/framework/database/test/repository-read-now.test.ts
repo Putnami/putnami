@@ -91,6 +91,13 @@ class FakeQuery extends Promise<unknown> {
   }
 }
 
+/** The text `Bun.SQL`'s query builder writes for a template whose values are each one parameter. */
+function driverText(strings: TemplateStringsArray): string {
+  let text = strings[0] ?? '';
+  for (let i = 1; i < strings.length; i++) text += `$${i} ${strings[i]}`;
+  return text;
+}
+
 /** A driver result: rows, with the count and command the driver sets. */
 function result(rows: unknown[]): unknown[] {
   return Object.assign(rows, { count: rows.length, command: 'SELECT' });
@@ -207,7 +214,9 @@ describe('a compiled find on the pool client', () => {
     const found = new Repository(Items).get({ id: 'i1' });
 
     const [query] = statements();
-    expect(query?.strings).toBe(compiledFind(entityHelper(Items), { id: 'x' }, undefined, false, []) as never);
+    // The compiled template goes as the text the driver would build from it, and its parameters.
+    expect(query?.strings).toBeUndefined();
+    expect(query?.text).toBe(driverText(compiledFind(entityHelper(Items), { id: 'x' }, undefined, false, []) as never));
     expect(query?.params).toEqual(['i1', 1]);
     expect(query?.executed).toBe(true);
 
@@ -233,7 +242,7 @@ describe('a compiled find on the pool client', () => {
     expect(sent.length).toBe(before);
     await Bun.sleep(0);
     const [, other] = statements();
-    expect(other?.strings).toBe(query?.strings as never);
+    expect(driverText(other?.strings as TemplateStringsArray)).toBe(query?.text as never);
     other?.settle(result(rows.map((row) => ({ ...row }))));
 
     expect<unknown>(await direct).toEqual(await viaClient);
@@ -434,7 +443,8 @@ describe('a compiled count on the pool client', () => {
     const counted = new Repository(Items).count({ ownerId: 'o1' });
 
     const [query] = statements();
-    expect(query?.strings).toBe(compiledCount(entityHelper(Items), { ownerId: 'x' }, []) as never);
+    expect(query?.strings).toBeUndefined();
+    expect(query?.text).toBe(driverText(compiledCount(entityHelper(Items), { ownerId: 'x' }, []) as never));
     expect(query?.params).toEqual(['o1']);
     query?.settle(result([{ total: 7 }]));
     expect(await counted).toBe(7);
@@ -459,7 +469,7 @@ describe('a compiled count on the pool client', () => {
     }) as Promise<unknown>;
     await Bun.sleep(0);
     const [, other] = statements();
-    expect(other?.strings).toBe(query?.strings as never);
+    expect(driverText(other?.strings as TemplateStringsArray)).toBe(query?.text as never);
     other?.settle(result([{ total: 2 }]));
     expect(await viaClient).toBe(await direct);
   });

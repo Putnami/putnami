@@ -6,6 +6,7 @@ import {
   type CapturedQuery,
   createSqlClient,
   type DriverSql,
+  driverQuery,
   normalizeError,
   type PinnedOptions,
   queryCancelledError,
@@ -14,7 +15,6 @@ import {
   reservedClient,
   SPAN_TARGET,
   statementText,
-  templateCall,
 } from './sql-query';
 
 /**
@@ -276,7 +276,7 @@ function runNowOn(
     const span = startQuerySpan(target, () => statementText({ kind: 'template', strings, values }));
     let query: { execute(): unknown; cancel(): unknown };
     try {
-      query = templateCall(leased.sql, strings, values);
+      query = driverQuery(leased.sql, strings, values);
       query.execute();
     } catch (error) {
       leased.release();

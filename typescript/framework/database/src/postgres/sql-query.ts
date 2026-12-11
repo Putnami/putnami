@@ -525,6 +525,61 @@ export function templateCall(conn: unknown, strings: TemplateStringsArray, value
   }
 }
 
+/**
+ * The statement text of each template {@link driverQuery} sent, as the
+ * driver's query builder writes it: built once per template object.
+ */
+const templateTexts = new WeakMap<TemplateStringsArray, string>();
+
+/**
+ * The text the driver's query builder writes for `strings` when each value is
+ * one parameter: each string but the last followed by its placeholder and a
+ * space (`$1 `, `$2 `, …).
+ */
+function templateText(strings: TemplateStringsArray): string {
+  let text = templateTexts.get(strings);
+  if (text === undefined) {
+    text = strings[0] ?? '';
+    for (let i = 1; i < strings.length; i++) {
+      text += `$${i} ${strings[i]}`;
+    }
+    templateTexts.set(strings, text);
+  }
+  return text;
+}
+
+/**
+ * Whether the driver's template call binds `value` as one parameter, as it
+ * is: any primitive but `undefined`, `null`, a date or bytes. `undefined`
+ * (which the driver's transform may replace), a driver query or helper (which
+ * the driver writes into the text) and any other object are not.
+ */
+function boundAsIs(value: unknown): boolean {
+  if (typeof value !== 'object') return value !== undefined;
+  return value === null || value instanceof Date || ArrayBuffer.isView(value);
+}
+
+/**
+ * The driver query of `strings` and `values`, as {@link templateCall} builds
+ * it, with its text built once: when every value is bound as it is, the
+ * statement goes to the driver as its text and its parameters, the text the
+ * driver's query builder would write again on each call, and the same
+ * parameters. A template with no value, with any other value, or with a value
+ * count its strings do not match takes {@link templateCall}: sent as text, a
+ * statement with no parameter would take the simple protocol, which its
+ * template call does not.
+ */
+export function driverQuery(conn: unknown, strings: TemplateStringsArray, values: readonly unknown[]): DriverQuery {
+  if (values.length === 0 || values.length !== strings.length - 1) return templateCall(conn, strings, values);
+  for (let i = 0; i < values.length; i++) {
+    if (!boundAsIs(values[i])) return templateCall(conn, strings, values);
+  }
+  return (conn as { unsafe(text: string, parameters: readonly unknown[]): DriverQuery }).unsafe(
+    templateText(strings),
+    values,
+  );
+}
+
 type OnFulfilled = ((value: unknown) => unknown) | null | undefined;
 type OnRejected = ((reason: unknown) => unknown) | null | undefined;
 
