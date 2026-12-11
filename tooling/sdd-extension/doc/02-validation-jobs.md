@@ -430,7 +430,9 @@ the verdict.
   a check only another host can run is set apart outside CI
   ([When only another host can run a check](#when-only-another-host-can-run-a-check)),
   and `validate` alone runs no spec gate. The exception is a `threshold`
-  measured over a `rolling` window, which an environment measures, not a run.
+  measured over a `rolling` window, which an environment measures, not a run:
+  the spec gate leaves it to that environment
+  ([When an environment measures a requirement](#when-an-environment-measures-a-requirement)).
   A workspace adopts the rest of the gate with a debt list in
   `putnami.workspace.json`:
 
@@ -648,6 +650,28 @@ its requirement `contradicted`. The gate adds a `features.objective_missed`
 finding that names the requirement, the check, the measured value and the
 target: the failure of an enforced project repeats it, and a run that does not
 enforce prints it as a warning.
+
+## When an environment measures a requirement
+
+A `threshold` requirement over a `rolling` window names the environment that
+measures it, such as `prod`, and that environment's telemetry decides it after
+deploy. A run measures one invocation, not an hour of production, so no run
+proves it.
+
+When no observation of its check reached the gate, neither from the session
+nor from an attester's cache entry, the requirement resolves to
+**`unobserved`**: it is counted apart, the group carries a
+`features.unobserved_requirement` warning that names the requirement and its
+environment and says that the environment measures it, not a run, and
+`GroupBlocks` does not block on it. The gate still reads the attesters' cache
+entries for it, as for any unresolved requirement.
+
+An observation of its check that did reach the gate is judged like any other:
+one older than `maxAgeSeconds`, one measured in another environment, one that
+misses its target, a skipped or failed report, or a duplicated check keeps
+blocking under `enforce`. An `acceptance` requirement and a threshold over an
+`invocation` window are measured by a run, and block when no observation
+reports them.
 
 ## When a proof is outside the scope
 

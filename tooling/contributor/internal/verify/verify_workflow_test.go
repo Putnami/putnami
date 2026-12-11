@@ -624,6 +624,87 @@ func TestWorkflowReplaysUnsupportedHostState(t *testing.T) {
 	}
 }
 
+// A gate leaves to its environment a threshold over a rolling window whose
+// check no observation reported (specgate's environment rule), whatever the
+// rest of the group. The replay accepts that state on exactly such a row, also
+// beside a requirement the gate left missing, and refuses it on a threshold an
+// observation reached.
+func TestWorkflowReplaysAnEnvironmentThreshold(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, reason string
+		change       func(f *verifyFixture, group fxObj)
+	}{
+		{name: "left to its environment beside a missing requirement", change: func(*verifyFixture, fxObj) {}},
+		{name: "beside a requirement an attester left unobserved", change: func(_ *verifyFixture, group fxObj) {
+			fxObjAt(group, "requirements", 1)["state"] = "unobserved"
+		}},
+		{name: "no native warning", reason: "without the native warning", change: func(_ *verifyFixture, group fxObj) {
+			group["diagnostics"] = fxArr{}
+		}},
+		{name: "an observed threshold left to its environment", reason: "does not match native producer observations",
+			change: func(f *verifyFixture, group fxObj) {
+				report := f.readJSON(".context/verification-report.json")
+				report["observations"] = append(fxArrAt(report, "observations"), fxObj{
+					"feature": workflowFeature, "requirement": "read-latency", "check": "read-latency-p95", "status": "skipped",
+					"provenance": fxObj{"path": "app_test.go", "symbol": "TestReadLatency"}})
+				f.write(".context/verification-report.json", report)
+				fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+				fxObjAt(fxObjAt(group, "requirements", 2), "checks", 0)["reason"] = "check-skipped"
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f, w := newWorkflowFixture(t)
+			manifest := f.readJSON(".context/putnami.features.json")
+			spec := f.readJSON(".context/specs/workflow.json")
+			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
+			group := fxObjAt(record, "groups", 0)
+			group["mode"] = "report"
+			fxAppend(fxObjAt(manifest, "features", 0), "requirements", fxObj{
+				"id": "bulk-data", "stage": "coded", "evidenceKinds": fxArr{"attestation"},
+				"verification": fxObj{"kind": "acceptance", "checks": fxArr{"bulk-data-check"}}})
+			fxAppend(fxObjAt(manifest, "features", 0), "requirements", fxObj{
+				"id": "read-latency", "stage": "live-verified", "evidenceKinds": fxArr{"attestation"},
+				"verification": fxObj{"kind": "threshold", "checks": fxArr{"read-latency-p95"},
+					"metric": "http.server.duration", "aggregation": "p95", "operator": "lte", "target": 2000, "unit": "ms",
+					"window": fxObj{"kind": "rolling", "seconds": 3600}, "environment": "prod", "maxAgeSeconds": 7200}})
+			fxAppend(spec, "requirements", fxObj{"id": "bulk-data", "text": "No test proves it yet."})
+			fxAppend(spec, "requirements", fxObj{"id": "read-latency", "text": "Its environment measures it."})
+			fxAppend(group, "requirements", fxObj{"requirement": "bulk-data", "state": "missing",
+				"checks": fxArr{fxObj{"check": "bulk-data-check", "state": "missing", "reason": "check-not-observed"}}})
+			fxAppend(group, "requirements", fxObj{"requirement": "read-latency", "state": "unobserved",
+				"checks": fxArr{fxObj{"check": "read-latency-p95", "state": "missing", "reason": "check-not-observed"}}})
+			for _, id := range []string{"bulk-data", "read-latency"} {
+				fxAppend(w, "requirements", fxObj{"feature": workflowFeature, "id": id, "disposition": "excluded",
+					"reason":    f.note(id+"-reason", "No run of this unit proves it."),
+					"authority": f.note(id+"-authority", "Scope authority approved the exclusion.")})
+			}
+			group["diagnostics"] = fxArr{fxObj{"severity": "warning", "code": "features.unobserved_requirement",
+				"message": "1 requirement(s) are measured by the environment each names, not by a run.", "field": ".context/specs/workflow.json"}}
+			tc.change(f, group)
+			counts := fxObj{"specRequirements": 3, "executable": 3, "verified": 0, "unmapped": 0,
+				"unexecutable": 0, "missing": 0, "stale": 0, "contradicted": 0}
+			for _, item := range fxArrAt(group, "requirements") {
+				state := item.(fxObj)["state"].(string)
+				if counts[state] == nil {
+					counts[state] = 0
+				}
+				counts[state] = counts[state].(int) + 1
+			}
+			group["counts"], group["blocked"] = counts, false
+			f.write(".context/putnami.features.json", manifest)
+			f.write(".context/specs/workflow.json", spec)
+			f.write(".context/sessions/synthetic-gate/spec-verification.json", record)
+			source := fxObjAt(w, "sources", 0)
+			source["manifest"], source["spec"] = f.reference(".context/putnami.features.json"), f.reference(".context/specs/workflow.json")
+			fxObjAt(w, "proof")["specVerification"] = f.reference(".context/sessions/synthetic-gate/spec-verification.json")
+			f.workflow(w, true, tc.reason)
+		})
+	}
+}
+
 func TestWorkflowArtifactAndHandoffBindings(t *testing.T) {
 	spectest.Proves(t, "tooling/contributor-executable", "native-workflow-validation", "relevant-artifact-invalidation")
 	t.Parallel()

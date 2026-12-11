@@ -210,12 +210,13 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 	verdicts, unexpected := evaluateVerdicts(criteria, specRequirements, observations, at)
 	group.Reports = admittedReports(reportsByFeature[criteria.Feature], scope)
 
-	// The lazy trigger. Everything below runs only for a group the ordinary
-	// in-session join could not close, which is what keeps a fully green run
-	// free of any extra planning, keying or hashing.
+	// The lazy trigger. Recovery runs only for a group the ordinary in-session
+	// join could not close, which is what keeps a fully green run free of any
+	// extra planning, keying or hashing.
 	exemption := currentHostPolicy()
+	var recovered *recoveredEvidence
 	if evidence != nil && unresolvedInSession(verdicts, exemption) {
-		recovered := evidence.forProject(projectID, owned)
+		recovered = evidence.forProject(projectID, owned)
 		group.Diagnostics = append(group.Diagnostics, recovered.diagnostics...)
 		group.Unconsulted = unconsultedCandidates(recovered.unconsulted)
 		if len(recovered.observations) > 0 {
@@ -229,6 +230,19 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 			reporters = reporters.with(recovered.reporters)
 			group.Reports = append(group.Reports, recovered.reportsByFeature[criteria.Feature]...)
 		}
+	}
+
+	// A requirement an environment measures, whose check no observation
+	// reported, is left to that environment (environment.go) before the rules
+	// below read what is still unobserved: no test attests it, so neither an
+	// unconsulted attester nor an exhausted scope explains it.
+	measured := environmentMeasured(criteria)
+	if moved := reclassifyEnvironmentMeasured(verdicts, measured); len(moved) > 0 {
+		group.Diagnostics = append(group.Diagnostics,
+			environmentMeasuredDiagnostic(criteria.Feature, criteria.Spec, verdicts, moved, measured))
+	}
+
+	if recovered != nil {
 		if moved := reclassifyUnobserved(verdicts, recovered.unconsulted); moved > 0 {
 			group.Diagnostics = append(group.Diagnostics,
 				unobservedDiagnostic(projectID, criteria.Feature, criteria.Spec, moved, recovered.unconsulted))

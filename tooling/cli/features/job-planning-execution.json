@@ -660,6 +660,21 @@
         }
       },
       {
+        "id": "spec-gate-leaves-an-environment-threshold-to-its-environment",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unobserved-environment-threshold-warns-and-does-not-block",
+            "an-observed-environment-threshold-is-evaluated-like-any-other",
+            "an-acceptance-or-invocation-requirement-still-blocks"
+          ]
+        }
+      },
+      {
         "id": "a-run-fails-on-its-selected-projects-findings",
         "stage": "coded",
         "evidenceKinds": [

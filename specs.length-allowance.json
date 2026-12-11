@@ -24,7 +24,7 @@
     "sites/putnami.dev/specs/blog.json": 546,
     "sites/putnami.dev/specs/public-documentation.json": 1077,
     "sites/telemetry.putnami.dev/specs/cli-usage-receiver.json": 529,
-    "tooling/cli/specs/job-planning-execution.json": 1579,
+    "tooling/cli/specs/job-planning-execution.json": 1608,
     "tooling/clientgen-extension/specs/cross-language-rest-clients.json": 1621,
     "tooling/contributor/specs/agent-session-hooks.json": 1575,
     "tooling/contributor/specs/change-screenshots.json": 689,

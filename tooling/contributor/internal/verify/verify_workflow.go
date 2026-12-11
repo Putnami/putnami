@@ -315,16 +315,26 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 		for _, evaluation := range evaluated {
 			evaluatedByID[evaluation.Requirement] = evaluation
 		}
-		// The collector reclassifies, in one decision per group, every
-		// requirement features.Unobservable admits once an attester could not be
-		// consulted, and warns. Which attester was unreachable is cache state the
-		// record does not carry, so the replay checks what it can: the state on
+		// The collector leaves to its environment, whatever the rest of the
+		// group, each threshold over a rolling window that
+		// features.Unobservable admits, and warns. It reclassifies, in one
+		// decision per group, every other requirement features.Unobservable
+		// admits once an attester could not be consulted, and warns with the
+		// same code. Which attester was unreachable is cache state the record
+		// does not carry, so the replay checks what it can: the state on
 		// exactly the rows the pure evaluator finds unobservable, and, as a
 		// consistency check only, the warning the collector emits with them.
-		reclassified := slices.ContainsFunc(group.Requirements, func(verdict features.SpecRequirementVerdict) bool {
+		measured := map[string]bool{}
+		for _, requirement := range native.feature.Requirements {
+			measured[requirement.ID] = measuredByEnvironment(requirement.Verification)
+		}
+		unobserved := slices.ContainsFunc(group.Requirements, func(verdict features.SpecRequirementVerdict) bool {
 			return verdict.State == features.RequirementUnobserved
 		})
-		require(!reclassified || slices.ContainsFunc(group.Diagnostics, func(finding diag.Diagnostic) bool {
+		reclassified := slices.ContainsFunc(group.Requirements, func(verdict features.SpecRequirementVerdict) bool {
+			return verdict.State == features.RequirementUnobserved && !measured[verdict.Requirement]
+		})
+		require(!unobserved || slices.ContainsFunc(group.Diagnostics, func(finding diag.Diagnostic) bool {
 			return finding.Severity == diag.Warning && finding.Code == features.WarningCodeUnobservedRequirement
 		}), "workflow proof reclassifies unobserved requirements without the native warning for "+featureID)
 		// The collector sets apart, outside CI, a requirement whose only gaps
@@ -354,7 +364,7 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 			require(slices.Equal(actual, sortedExpected), "workflow proof check inventory differs for "+key)
 			evaluation := evaluatedByID[verdict.Requirement]
 			state := evaluation.State
-			if reclassified && features.Unobservable(workflowEvaluatedVerdict(evaluation)) {
+			if (reclassified || measured[verdict.Requirement]) && features.Unobservable(workflowEvaluatedVerdict(evaluation)) {
 				state = features.RequirementUnobserved
 			}
 			if verdict.State == features.RequirementUnsupportedHost && features.UnsupportedOnHost(workflowEvaluatedVerdict(evaluation), "") {
@@ -376,6 +386,13 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 		}
 	}
 	return result
+}
+
+// measuredByEnvironment reports whether criterion is a threshold over a
+// rolling window, which the environment it names measures, not a run.
+func measuredByEnvironment(criterion *features.VerificationCriterion) bool {
+	return criterion != nil && criterion.Kind == features.VerificationKindThreshold &&
+		criterion.Window != nil && criterion.Window.Kind == features.WindowKindRolling
 }
 
 // workflowEvaluatedVerdict projects the pure evaluator's result onto the record
