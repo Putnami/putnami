@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { tryContext } from '@putnami/runtime';
 import { api } from '../../src/api';
 import { endpoint } from '../../src/api/route/endpoint';
 import { application } from '../../src/application';
@@ -12,6 +13,9 @@ import { JSON_HEADERS, jsonResponse, sharedInit } from '../../src/http/response-
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 type BunHandler = (req: Request, server: unknown) => Response | Promise<Response>;
+
+/** The requests `call` handed a route: the requests under test of {@link countBuilt}. */
+const called = new WeakSet<Request>();
 
 /** Starts `plugin` and keeps the routes table it handed Bun, to call a compiled route as Bun would. */
 async function startCapturing(plugin: HttpPlugin, ...modules: Parameters<ReturnType<typeof application>['use']>[0][]) {
@@ -45,6 +49,7 @@ async function startCapturing(plugin: HttpPlugin, ...modules: Parameters<ReturnT
       if (!handler) throw new Error(`no native route ${method} ${pattern}`);
       const req = new Request(`${base}${path}`, { method, ...init });
       if (params) (req as Request & { params: Record<string, string> }).params = params;
+      called.add(req);
       return handler(req, server);
     },
   };
@@ -52,21 +57,32 @@ async function startCapturing(plugin: HttpPlugin, ...modules: Parameters<ReturnT
 
 /**
  * Counts the `HttpResponse`s turned into a native `Response` while `run`
- * runs, and the JSON ones made: a native answer makes neither.
+ * runs, and the JSON ones made: a native answer makes neither. Only those of
+ * a request `call` handed a route count: one made in that request's context,
+ * and its turning into a `Response`, wherever that runs. What another test's
+ * server still answers in the window, its 408 included, is not counted.
  */
 async function countBuilt<T>(run: () => Promise<T>): Promise<{ result: T; built: number; made: number }> {
   const get = HttpResponse.prototype.get;
   const json = HttpResponse.json;
+  const ours = new WeakSet<HttpResponse>();
   let built = 0;
   let made = 0;
-  // The 408 of a request another test left queued on its deadline is not the request under test's: it is not counted.
+  const underTest = () => {
+    const req = tryContext<{ req?: Request }>()?.req;
+    return req !== undefined && called.has(req);
+  };
   HttpResponse.prototype.get = function (this: HttpResponse) {
-    if (this.status !== 408) built++;
+    if (ours.has(this) || underTest()) built++;
     return get.call(this);
   };
   HttpResponse.json = (data, init) => {
-    if (init?.status !== 408) made++;
-    return json.call(HttpResponse, data, init);
+    const response = json.call(HttpResponse, data, init);
+    if (underTest()) {
+      made++;
+      ours.add(response);
+    }
+    return response;
   };
   try {
     return { result: await run(), built, made };
