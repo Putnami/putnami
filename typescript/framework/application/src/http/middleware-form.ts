@@ -155,10 +155,12 @@ type MarkedForm = MiddlewareForm<unknown> & { [FIXED_JSON_ANSWER]?: FixedJsonAns
 /**
  * Records on `form` what it does to a JSON answer known at start: a route
  * whose handler answers a literal then builds its whole answer at start, and
- * runs no hook of the form per request. Internal: only a form whose hooks
- * read nothing of the request but its matched handlers and its scheme, and
- * change nothing but the answer's headers and what its effect's `each` does,
- * carries it.
+ * runs no hook of the form per request. A generated route also answers any
+ * JSON value of its handler with the effect's headers, when no form's effect
+ * has an `each`, and skips the form's `leave` for it. Internal: only a form
+ * whose hooks read nothing of the request but its matched handlers and its
+ * scheme, and change nothing but the answer's headers and what its effect's
+ * `each` does, carries it.
  */
 export function markFixedJsonAnswer<S>(form: MiddlewareForm<S>, fixed: FixedJsonAnswer): MiddlewareForm<S> {
   (form as MarkedForm)[FIXED_JSON_ANSWER] = fixed;

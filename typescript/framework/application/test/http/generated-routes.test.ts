@@ -2004,3 +2004,64 @@ describe("platform()'s probes", () => {
     },
   );
 });
+
+describe('a generated route that answers a JSON value under the security headers', () => {
+  /** Counts the `HttpResponse`s turned into a native `Response` while `run` runs: a native answer builds none. */
+  async function built<T>(run: () => Promise<T>): Promise<{ result: T; built: number }> {
+    const get = HttpResponse.prototype.get;
+    let count = 0;
+    HttpResponse.prototype.get = function (this: HttpResponse) {
+      count++;
+      return get.call(this);
+    };
+    try {
+      return { result: await run(), built: count };
+    } finally {
+      HttpResponse.prototype.get = get;
+    }
+  }
+  const exact = async (response: Response) =>
+    normalized(response.status, response.headers, new Uint8Array(await response.arrayBuffer()), true);
+  // A value answered at once and through a promise, one that sets its status, one the route answers 404 and
+  // a failed input check, over plain HTTP and, with HSTS on, over HTTPS behind a proxy.
+  const paths = [
+    `/users/${USER_ID}`,
+    '/users/9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b',
+    '/users/nope',
+    '/answers/sync',
+    '/answers/query?q=1',
+    '/answers/thenable',
+    '/answers/fields/word',
+  ];
+  const requests: RequestInit[] = [{}, { headers: { 'X-Forwarded-Proto': 'https' } }];
+
+  it('answers with its native Response and the headers the forms add, as its compiled route', async () => {
+    for (const config of ['matched', 'hsts', 'deadline'] as const) {
+      const compiled = await start(config);
+      const served = await start(config, await importRoutes(await generated(config)));
+      for (const path of paths) {
+        for (const init of requests) {
+          const want = await exact(await fetch(`${compiled.base}${path}`, init));
+          const got = await exact(await fetch(`${served.base}${path}`, init));
+          expect({ config, path, init, ...got }).toEqual({ config, path, init, ...want });
+        }
+      }
+      // A JSON value the route answers with status 200 builds no HttpResponse on the generated route.
+      for (const path of [`/users/${USER_ID}`, '/answers/query?q=1', '/answers/thenable']) {
+        for (const init of requests) {
+          const { result, built: count } = await built(() => fetch(`${served.base}${path}`, init));
+          expect({ config, path, status: result.status, count }).toEqual({ config, path, status: 200, count: 0 });
+          await result.arrayBuffer();
+        }
+      }
+    }
+  });
+
+  it('keeps the HttpResponse when a form acts on each request, as logger() does', async () => {
+    const served = await start('matched', await importRoutes(await generated('matched', [logger()])), [logger()]);
+    const { result, built: count } = await built(() => fetch(`${served.base}/users/${USER_ID}`));
+    expect(result.status).toBe(200);
+    await result.arrayBuffer();
+    expect(count).toBe(1);
+  });
+});

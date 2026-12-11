@@ -51,7 +51,7 @@ import type { HttpMethod } from './http-method.type';
 import { computeAllowHeader, HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
-import { fixedJsonEffects, keepsNoStateOf, type MiddlewareForm } from './middleware-form';
+import { type FixedJsonHeaders, fixedJsonEffects, keepsNoStateOf, type MiddlewareForm } from './middleware-form';
 import { alonePatterns, type NativeEndpoint, nativeEndpoints, paramsAgree, routerRoute } from './native-endpoints';
 import {
   HEAD_FORM,
@@ -175,6 +175,8 @@ interface GeneratableRoute {
   readonly handler: RouteHandler<HttpRequestContext>;
   /** The endpoint's answer to its handler's result, when the route is an endpoint's. */
   readonly parts: EndpointAnswer | undefined;
+  /** Where the handler's answer goes once the route's forms are known, decided at start. */
+  readonly left: RouteContinuation<RouteResult>;
   readonly shape: GeneratedRouteShape;
 }
 
@@ -195,6 +197,24 @@ const leftAsIs = (native: boolean): RouteContinuation<RouteResult> => ({
 });
 const LEFT_NATIVE = leftAsIs(true);
 const LEFT = leftAsIs(false);
+
+/**
+ * What a generated route's forms leave, when the headers they answer a JSON
+ * value with are known at start: that value is answered natively with them.
+ */
+const leftWithHeaders = (jsonHeaders: FixedJsonHeaders): RouteContinuation<RouteResult> => ({
+  jsonHeaders,
+  answered: (_context, response) => response,
+  failed: (_context, error) => Promise.reject(error),
+});
+
+/** What the forms of `compiled` leave: the continuation its handler's answer goes to. */
+function leftOf(compiled: CompiledRoute): RouteContinuation<RouteResult> {
+  if (compiled.native) return LEFT_NATIVE;
+  const effects = fixedJsonEffects(compiled.forms, compiled.matched, JSON_HEADERS);
+  // A form that does something per request (a log record counted) runs its hooks.
+  return effects !== undefined && effects.each === undefined ? leftWithHeaders(effects.headers) : LEFT;
+}
 
 /** `METHOD route` of a generated route, for an error. */
 const describeRoute = (route: GeneratedRoute): string => {
@@ -1102,6 +1122,7 @@ export class HttpPlugin implements Plugin {
           compiled,
           handler,
           parts,
+          left: leftOf(compiled),
           shape: {
             method,
             route: compiled.route,
@@ -1245,8 +1266,7 @@ export class HttpPlugin implements Plugin {
           httpDispatcher.routeError(error, context as HttpRequestContextInternal, finishing) as FinishedAnswer,
         unanswered: (context, error) => failResponse(context as HttpRequestContextInternal, error),
         respond: (context, route, value) => {
-          const { parts, compiled } = route as GeneratableRoute;
-          const left = compiled.native ? LEFT_NATIVE : LEFT;
+          const { parts, left } = route as GeneratableRoute;
           return httpDispatcher.routeValue(parts, value, context as HttpRequestContextInternal, left) as RouteResult;
         },
         failure: (context, error) =>

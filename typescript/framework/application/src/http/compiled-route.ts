@@ -1,7 +1,7 @@
 import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import type { HttpResponse } from './http-response';
-import { type MiddlewareForm, middlewareFormOf } from './middleware-form';
+import { type FixedJsonHeaders, type MiddlewareForm, middlewareFormOf } from './middleware-form';
 import type { RouteHandler } from './route.type';
 
 /**
@@ -24,6 +24,14 @@ export interface RouteContinuation<A = CompiledAnswer> {
    * `HttpResponse`.
    */
   readonly native?: boolean;
+  /**
+   * The headers the route's forms answer a JSON value with, when they are
+   * known at start by the request's scheme and no form does anything else per
+   * request (see `fixedJsonEffects`): a JSON value is then answered with its
+   * native `Response` and these headers, as the forms would answer it, and
+   * `answered` takes it in place of an `HttpResponse`.
+   */
+  readonly jsonHeaders?: FixedJsonHeaders;
   answered(ctx: HttpRequestContextInternal, response: HttpResponse | Response | undefined): A;
   failed(ctx: HttpRequestContextInternal, error: unknown): A;
 }

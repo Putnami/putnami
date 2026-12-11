@@ -4,11 +4,11 @@ import { acceptsJsonAlone, negotiateResponse } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
 import type { RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
-import { buildHttpContext, NO_PARAMS } from './http-context.builder';
+import { buildHttpContext, NO_PARAMS, requestSecured } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
 import { HttpResponse } from './http-response';
 import { getHttpStatusText } from './http-status.type';
-import { jsonResponse } from './response-init';
+import { jsonResponse, sharedInit } from './response-init';
 import {
   answersProblemDetails,
   type ProblemScope,
@@ -167,11 +167,22 @@ export class HttpDispatcher {
     let wrapped: HttpResponse | Response | undefined;
     try {
       const answer = parts === undefined ? value : parts.answer(httpContext, value);
-      // A JSON value nothing reads after the handler: its native answer at
-      // once, with no HttpResponse in between.
+      // A JSON value nothing reads after the handler, or one whose headers
+      // the forms after it add are known at start: its native answer at once,
+      // with no HttpResponse in between.
+      const fixed = continuation.jsonHeaders;
       wrapped =
-        continuation.native === true && answersJsonNatively(answer, httpContext, this.contentNegotiation)
-          ? jsonResponse(answer, 200)
+        (continuation.native === true || fixed !== undefined) &&
+        answersJsonNatively(answer, httpContext, this.contentNegotiation)
+          ? fixed === undefined
+            ? jsonResponse(answer, 200)
+            : Response.json(
+                answer,
+                sharedInit(
+                  fixed.secured !== fixed.plain && requestSecured(httpContext) ? fixed.secured : fixed.plain,
+                  200,
+                ),
+              )
           : wrapResponse(answer, httpContext, this.contentNegotiation);
     } catch (e) {
       return this.routeError(e, httpContext, continuation);
