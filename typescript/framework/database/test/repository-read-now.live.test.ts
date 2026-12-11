@@ -267,6 +267,33 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
     await orders.deleteMany({ tenantId: 'c' });
   });
 
+  it('counts on the pool client what the connection path counts, and refuses what it refuses', async () => {
+    const things = new Repository(Things);
+    const orders = new Repository(Orders);
+    const cases: [() => Promise<unknown>, number][] = [
+      [() => things.count(), 3],
+      [() => things.count({ ownerId: 'o1' }), 2],
+      [() => orders.count({ tenantId: 'a', id: 1 }), 1],
+      [() => orders.count({ user: 'nobody' }), 0],
+      // A composed count: an operator.
+      [() => orders.count({ order: { gte: 2 } } as never), 2],
+    ];
+    const connection = spyOn(Repository.prototype as never, 'countOnConnection' as never);
+    try {
+      for (const [count, total] of cases) {
+        expect(await outcome(count, false)).toEqual({ value: total });
+        expect(await outcome(count, true)).toEqual({ value: total });
+      }
+      // Each count in transactional mode, and the composed one, took the connection path; the others did not.
+      expect(connection).toHaveBeenCalledTimes(cases.length + 1);
+    } finally {
+      connection.mockRestore();
+    }
+    const ghosts = new Repository(Ghost);
+    expect(await outcome(() => ghosts.count(), false)).toEqual({ code: '42P01' });
+    expect(await outcome(() => ghosts.count(), true)).toEqual({ code: '42P01' });
+  });
+
   it('cancels a find in flight at the abort, at the protocol level', async () => {
     const locker = await admin.reserve();
     try {

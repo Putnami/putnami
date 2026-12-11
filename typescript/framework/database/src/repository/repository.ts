@@ -21,7 +21,7 @@ import { poolClientNow, txConnectionIn } from '../transaction';
 import { Outcome } from '../transaction-outcome';
 import { driverEntity } from './driver-entity';
 import { repositorySql } from './repository-sql';
-import { compiledFind } from './find-statement';
+import { compiledCount, compiledFind } from './find-statement';
 import type { QueryFilters } from './query-builder';
 import { buildWhere, buildWhereFromColumnNames } from './repository-where';
 import { hasSaveKey, saveShape, saveTemplate } from './save-statement';
@@ -52,6 +52,9 @@ const oneOrNone = (entity: unknown): number => (entity === undefined ? 0 : 1);
 
 /** The row count of a save: the one row it wrote. */
 const one = (): number => 1;
+
+/** The row count recorded for a count: the total it read. */
+const identity = (total: number): number => total;
 
 /** Inferred entity type alias for a given TableDefinition */
 type Entity<T extends TableDefinition> = InferTable<T>;
@@ -84,27 +87,55 @@ export interface RotateSpec {
 }
 
 /**
- * The statement of a find sent at once (see `Repository.findNow`), and what
- * the find makes of it, in one object: the driver's rows read into entities,
- * the find recorded, and its result picked; a failure recorded as the
- * find's error. It is its own {@link QueryMetrics} record: a find builds no
- * other object to be recorded.
+ * A statement of a Repository operation sent at once (see `Repository.findNow`),
+ * and what the operation makes of it, in one object: the driver's result read
+ * into the operation's result, the operation recorded, as `observe` records
+ * it; a failure recorded as the operation's error. It is its own
+ * {@link QueryMetrics} record: the operation builds no other object to be
+ * recorded.
  */
-class FindStatement<T extends TableDefinition, R> extends AbortableStatement<R> implements QueryMetrics {
-  readonly operation = 'find' as const;
+abstract class RecordedStatement<R> extends AbortableStatement<R> implements QueryMetrics {
   duration = 0;
   rowCount: number | undefined = undefined;
 
   constructor(
-    private readonly helper: EntityHelper<T>,
+    readonly operation: SqlOperation,
     private readonly start: number,
     readonly table: string,
     readonly datasource: string | undefined,
     private readonly slowQueryThresholdMs: number,
-    private readonly pick: (entities: Entity<T>[]) => R,
     private readonly context: AbortContext | undefined,
   ) {
     super();
+  }
+
+  /** Records the operation that read `rowCount` rows. */
+  protected recorded(rowCount: number): void {
+    this.duration = performance.now() - this.start;
+    this.rowCount = rowCount;
+    recordQuery(this, this.context);
+    if (this.slowQueryThresholdMs > 0) {
+      recordSlowQuery(this, this.slowQueryThresholdMs, this.context);
+    }
+  }
+
+  failed(error: unknown): void {
+    recordQueryError(this.operation, this.table, performance.now() - this.start, error, this.datasource, this.context);
+  }
+}
+
+/** The statement of a find sent at once: the driver's rows read into entities, and its result picked. */
+class FindStatement<T extends TableDefinition, R> extends RecordedStatement<R> {
+  constructor(
+    private readonly helper: EntityHelper<T>,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    slowQueryThresholdMs: number,
+    private readonly pick: (entities: Entity<T>[]) => R,
+    context: AbortContext | undefined,
+  ) {
+    super('find', start, table, datasource, slowQueryThresholdMs, context);
   }
 
   read(result: unknown): R {
@@ -118,19 +149,15 @@ class FindStatement<T extends TableDefinition, R> extends AbortableStatement<R> 
     this.recorded(entities.length);
     return this.pick(entities);
   }
+}
 
-  /** Records the find that read `rowCount` rows. */
-  private recorded(rowCount: number): void {
-    this.duration = performance.now() - this.start;
-    this.rowCount = rowCount;
-    recordQuery(this, this.context);
-    if (this.slowQueryThresholdMs > 0) {
-      recordSlowQuery(this, this.slowQueryThresholdMs, this.context);
-    }
-  }
-
-  failed(error: unknown): void {
-    recordQueryError('find', this.table, performance.now() - this.start, error, this.datasource, this.context);
+/** The statement of a count sent at once: the driver's row read into its total, recorded as its row count. */
+class CountStatement extends RecordedStatement<number> {
+  read(result: unknown): number {
+    const rows = result as ArrayLike<Record<string, unknown> | undefined>;
+    const total = Number(rows[0]?.['total'] ?? 0);
+    this.recorded(total);
+    return total;
   }
 }
 
@@ -673,34 +700,119 @@ export class Repository<T extends TableDefinition> {
   /**
    * Count entities matching the filters with `SELECT count(*)` — use this
    * alongside paginated `find()` instead of loading every row to measure
-   * a total.
+   * a total. A count outside a transaction leases its connection in the
+   * turn it is called, as a find does.
    */
-  async count(filters: Partial<Entity<T>> | QueryFilters<Entity<T>> = {} as Partial<Entity<T>>): Promise<number> {
-    return this.observe(
-      'count',
-      async (context) => {
-        const sql = await this.connIn(context, 'read');
-        const { fragment: where, hasConditions } = buildWhere(sql, filters, (prop) => this.helper.columnName(prop));
-        const whereClause: SqlQuery = hasConditions ? sql`WHERE ${where}` : sql``;
+  count(filters: Partial<Entity<T>> | QueryFilters<Entity<T>> = {} as Partial<Entity<T>>): Promise<number> {
+    // What observe('count', …) does, in this frame, with one read of the
+    // context. Not an async function: a compiled count on the pool's client
+    // settles from the driver's result with no frame of its own; any failure
+    // still rejects.
+    let context: AbortContext | undefined;
+    let start: number;
+    let table: string;
+    let datasource: string | undefined;
+    try {
+      context = currentContext();
+      throwIfAbortedIn(context);
+      start = performance.now();
+      table = this.helper.tableName;
+      datasource = this.datasourceName();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    try {
+      return (
+        this.countNow(filters, start, table, datasource, context) ??
+        this.countOnConnection(filters, start, table, datasource, context)
+      );
+    } catch (error) {
+      recordQueryError('count', table, performance.now() - start, error, datasource, context);
+      return Promise.reject(error);
+    }
+  }
 
-        const rows = await abortableQueryIn(
-          sql`
+  /**
+   * A compiled count sent in this turn, as {@link findNow} sends a find: on
+   * a member of the pool the datasource's client leases at once, outside a
+   * transaction. `undefined` when the count takes {@link countOnConnection}.
+   */
+  private countNow(
+    filters: Partial<Entity<T>> | QueryFilters<Entity<T>>,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    context: AbortContext | undefined,
+  ): Promise<number> | undefined {
+    if (this.conn !== Repository.prototype.conn) {
+      return undefined;
+    }
+    const sql = poolClientNow(datasource, context);
+    const run = sql === undefined ? undefined : runNowOf(sql);
+    if (run === undefined) {
+      return undefined;
+    }
+    const values: unknown[] = [];
+    const strings = compiledCount(this.helper, filters, values);
+    if (strings === undefined) {
+      return undefined;
+    }
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] instanceof CapturedQuery) return undefined;
+    }
+    return abortableRun(
+      run,
+      strings,
+      values,
+      new CountStatement('count', start, table, datasource, this.slowQueryThresholdMs, context),
+      context,
+    );
+  }
+
+  /** A count on the connection `conn('read')` resolves: inside a transaction, its connection. */
+  private async countOnConnection(
+    filters: Partial<Entity<T>> | QueryFilters<Entity<T>>,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    context: AbortContext | undefined,
+  ): Promise<number> {
+    try {
+      const sql = await this.connIn(context, 'read');
+      const rows = await abortableQueryIn(this.countQuery(sql, filters), context);
+      const total = Number(rows[0]?.['total'] ?? 0);
+      this.recordSuccess('count', start, table, datasource, total, identity, context);
+      return total;
+    } catch (error) {
+      recordQueryError('count', table, performance.now() - start, error, datasource, context);
+      throw error;
+    }
+  }
+
+  /**
+   * The statement of a count: compiled once per filter shape when each filter
+   * property is compared to a value (see find-statement.ts), else composed
+   * from fragments.
+   */
+  private countQuery(sql: SqlClient, filters: Partial<Entity<T>> | QueryFilters<Entity<T>>): SqlQuery {
+    const values: unknown[] = [];
+    const strings = compiledCount(this.helper, filters, values);
+    if (strings !== undefined) {
+      return sql(strings, ...values);
+    }
+    const { fragment: where, hasConditions } = buildWhere(sql, filters, (prop) => this.helper.columnName(prop));
+    const whereClause: SqlQuery = hasConditions ? sql`WHERE ${where}` : sql``;
+    return sql`
           SELECT count(*)::int AS total
           FROM ${sql(this.helper.tableName)}
           ${whereClause}
-        `,
-          context,
-        );
-        return Number(rows[0]?.['total'] ?? 0);
-      },
-      (total) => total,
-    );
+        `;
   }
 
   /**
    * Finds the entities matching `filters`. A find outside a transaction leases
-   * its connection in the turn it is called, while the other operations of
-   * the Repository wait a turn for theirs: operations that are not awaited one
+   * its connection in the turn it is called, as a count does, while the other
+   * operations of the Repository wait a turn for theirs: operations that are not awaited one
    * after another have no order, as before.
    */
   find(

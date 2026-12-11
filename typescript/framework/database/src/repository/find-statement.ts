@@ -40,6 +40,8 @@ interface ShapeNode {
   plainOffset: Strings | undefined;
   /** Keyed on the ORDER BY clause, not on the `orderBy` text: `id`, `id asc` and `id ,` are one entry. */
   ordered: Map<string, OrderedShape> | undefined;
+  /** The `count` of the same conditions. */
+  count: Strings | undefined;
 }
 
 interface ShapeRoot {
@@ -50,6 +52,8 @@ interface ShapeRoot {
   nodes: number;
   /** ORDER BY entries held, under their own bound: request input can name clauses without end. */
   orders: number;
+  /** The ORDER BY clause of each `orderBy` text checked once: at most MAX_FIND_ORDERS texts, each of at most MAX_KEPT_ORDER_BY characters. */
+  readonly clauses: Map<string, string>;
 }
 
 /** Condition nodes one table holds; past it, a new filter shape is compiled for its call only. */
@@ -61,10 +65,20 @@ export const MAX_FIND_NODES = 256;
  */
 export const MAX_FIND_ORDERS = 256;
 
+/** The longest `orderBy` text whose clause a table keeps: request input can be as long as it likes. */
+export const MAX_KEPT_ORDER_BY = 256;
+
 const roots = new WeakMap<object, ShapeRoot>();
 
 function newNode(conditions: readonly string[]): ShapeNode {
-  return { conditions, next: new Map(), plain: undefined, plainOffset: undefined, ordered: undefined };
+  return {
+    conditions,
+    next: new Map(),
+    plain: undefined,
+    plainOffset: undefined,
+    ordered: undefined,
+    count: undefined,
+  };
 }
 
 /** An identifier as the client's `sql(name)` builder writes it. */
@@ -92,7 +106,7 @@ export function compiledFind<T extends TableDefinition>(
   const root = rootOf(helper);
   const node = conditionsOf(root, helper, record, values);
   if (node === undefined) return undefined;
-  const clause = orderBy ? orderByClause(helper, orderBy) : '';
+  const clause = orderBy ? clauseOf(root, helper, orderBy) : '';
   if (clause === '') {
     if (withOffset) {
       node.plainOffset ??= compile(root.table, node.conditions, '', true);
@@ -110,11 +124,33 @@ export function compiledFind<T extends TableDefinition>(
   return ordered.plain;
 }
 
+/**
+ * The template of `count(filters)`, `SELECT count(*)::int AS total FROM
+ * "table" [WHERE …]`, compiled once per shape as a find's is, the condition
+ * values pushed on `values` in order, or `undefined` when the filter takes the
+ * general path. It throws what the general path throws for an unknown
+ * property of the filter.
+ */
+export function compiledCount<T extends TableDefinition>(
+  helper: EntityHelper<T>,
+  filters: unknown,
+  values: unknown[],
+): Strings | undefined {
+  if (typeof filters !== 'object' || filters === null || Array.isArray(filters)) return undefined;
+  const record = filters as Record<string, unknown>;
+  if (record['$or'] !== undefined || record['$and'] !== undefined) return undefined;
+  const root = rootOf(helper);
+  const node = conditionsOf(root, helper, record, values);
+  if (node === undefined) return undefined;
+  node.count ??= compileCount(root.table, node.conditions);
+  return node.count;
+}
+
 function rootOf<T extends TableDefinition>(helper: EntityHelper<T>): ShapeRoot {
   let root = roots.get(helper);
   if (root === undefined) {
     assertSafeIdentifier(helper.tableName, 'table');
-    root = { node: newNode([]), table: quoted(helper.tableName), nodes: 0, orders: 0 };
+    root = { node: newNode([]), table: quoted(helper.tableName), nodes: 0, orders: 0, clauses: new Map() };
     roots.set(helper, root);
   }
   return root;
@@ -171,6 +207,22 @@ function orderedOf(root: ShapeRoot, node: ShapeNode, clause: string): OrderedSha
 }
 
 /**
+ * The ORDER BY clause of `orderBy`, checked against the schema on its first
+ * call and kept: a find called with one `orderBy` text checks and writes it
+ * once. A text that fails the check throws on every call, and is not kept;
+ * past MAX_FIND_ORDERS texts, or past MAX_KEPT_ORDER_BY characters, a text is
+ * checked on each call.
+ */
+function clauseOf<T extends TableDefinition>(root: ShapeRoot, helper: EntityHelper<T>, orderBy: string): string {
+  let clause = root.clauses.get(orderBy);
+  if (clause === undefined) {
+    clause = orderByClause(helper, orderBy);
+    if (root.clauses.size < MAX_FIND_ORDERS && orderBy.length <= MAX_KEPT_ORDER_BY) root.clauses.set(orderBy, clause);
+  }
+  return clause;
+}
+
+/**
  * Whether an object filter value is compared to its property as it is, as
  * the general path reads it: anything but an operator object (`{ gt: 1 }`).
  */
@@ -221,6 +273,18 @@ function compile(table: string, conditions: readonly string[], orderBy: string, 
   strings.push(`${text}${orderBy ? ` ${orderBy}` : ''} LIMIT `);
   if (withOffset) strings.push(' OFFSET ');
   strings.push('');
+  return templateStrings(strings);
+}
+
+/** `SELECT count(*)::int AS total FROM "table" [WHERE "c1" = $ AND …]` as template strings: one value per condition. */
+function compileCount(table: string, conditions: readonly string[]): Strings {
+  const strings: string[] = [];
+  let text = `SELECT count(*)::int AS total FROM ${table}`;
+  for (let i = 0; i < conditions.length; i++) {
+    strings.push(`${text}${i === 0 ? ' WHERE ' : ' AND '}${conditions[i]}`);
+    text = '';
+  }
+  strings.push(text);
   return templateStrings(strings);
 }
 

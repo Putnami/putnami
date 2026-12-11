@@ -22,7 +22,7 @@ import { __setPhysicalPoolFactoryForTests, driverOptions } from '../src/postgres
 import { createDatasourceClient } from '../src/postgres/datasource-client';
 import { asDriverRows, clientRows, isDriverResult, runNowOf } from '../src/postgres/sql-query';
 import { driverEntity } from '../src/repository/driver-entity';
-import { compiledFind } from '../src/repository/find-statement';
+import { compiledCount, compiledFind } from '../src/repository/find-statement';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory, poolClientNow, withTransaction } from '../src/transaction';
 
@@ -426,6 +426,45 @@ describe('a compiled find on the pool client', () => {
   });
 });
 
+describe('a compiled count on the pool client', () => {
+  it('sends a count in the turn it is called, reads its total and records it as its row count', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+    const counted = new Repository(Items).count({ ownerId: 'o1' });
+
+    const [query] = statements();
+    expect(query?.strings).toBe(compiledCount(entityHelper(Items), { ownerId: 'x' }, []) as never);
+    expect(query?.params).toEqual(['o1']);
+    query?.settle(result([{ total: 7 }]));
+    expect(await counted).toBe(7);
+    expect(memberIsFree()).toBe(true);
+
+    const failed = new Repository(Items).count();
+    statements()[1]?.fail(new Error('connection lost'));
+    await failed.catch(() => undefined);
+    const bucket = drainMetrics(collector);
+    expect(bucket.counters['sql.count.now_items']).toBe(1);
+    expect(bucket.counters['sql.count.now_items.error']).toBe(1);
+  });
+
+  it('counts in transactional mode on the client path, with the same template', async () => {
+    await primed();
+    const direct = new Repository(Items).count({ ownerId: 'o1' });
+    const [query] = statements();
+    query?.settle(result([{ total: 2 }]));
+    const viaClient = runInContext({}, () => {
+      withTransaction();
+      return new Repository(Items).count({ ownerId: 'o1' });
+    }) as Promise<unknown>;
+    await Bun.sleep(0);
+    const [, other] = statements();
+    expect(other?.strings).toBe(query?.strings as never);
+    other?.settle(result([{ total: 2 }]));
+    expect(await viaClient).toBe(await direct);
+  });
+});
+
 describe('a compiled find that fails before the driver answers', () => {
   it('rejects with what building the statement throws, and gives the member back', async () => {
     await primed();
@@ -573,6 +612,20 @@ describe('the cancellation of a compiled find on the pool client', () => {
 
     // A result that comes after the abort is dropped, and the member given back.
     query?.settle(result([itemRow('i1')]));
+    await Bun.sleep(0);
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('unwinds a count at the abort, and cancels its statement, as a find', async () => {
+    await primed();
+    const request = hooks();
+    const counted = runInContext(request.context, () => new Repository(Items).count()) as Promise<unknown>;
+    const [query] = statements();
+    expect(request.listeners.size).toBe(1);
+    request.abort();
+    expect(await counted.catch((reason: unknown) => reason)).toBeInstanceOf(QueryAbortError);
+    expect(query?.cancels).toBe(1);
+    query?.settle(result([{ total: 1 }]));
     await Bun.sleep(0);
     expect(memberIsFree()).toBe(true);
   });

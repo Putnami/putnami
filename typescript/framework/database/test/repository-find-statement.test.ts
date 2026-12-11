@@ -41,6 +41,7 @@ function recordingClient(): SqlClient {
     dispatch: (query) => {
       query.build(builders);
       sent.push(query);
+      if (isCount(query)) return Promise.resolve(Object.assign([{ total: 3 }], { count: 1, command: 'SELECT' }));
       return Promise.resolve(
         Object.assign([{ id: 'i1', ownerId: 'o1', isDone: false, label: null, createdAt: CREATED }], {
           count: 1,
@@ -52,6 +53,12 @@ function recordingClient(): SqlClient {
     begin: () => Promise.reject(new Error('no transaction here')),
     end: async () => {},
   });
+}
+
+/** Whether a query is a count, compiled or composed: the client answers it its total. */
+function isCount(query: CapturedQuery): boolean {
+  const template = query.template;
+  return template.kind === 'template' && /^\s*SELECT count\(\*\)/.test(template.strings[0] ?? '');
 }
 
 /** The strings and values of the template a query sent. */
@@ -278,5 +285,63 @@ describe('the statement of a find', () => {
       strings: ['SELECT * FROM "find_items" WHERE "id" = ', ' ORDER BY "created_at" DESC LIMIT ', ''],
       values: ['i1', 1],
     });
+  });
+});
+
+describe('the statement of a count', () => {
+  it('sends a count as one template, with each compared value', async () => {
+    const repository = new Repository(Items);
+    expect(await repository.count()).toBe(3);
+    expect(await repository.count({ ownerId: 'o1', isDone: false })).toBe(3);
+    expect(sent.map(hasFragment)).toEqual([false, false]);
+    expect(sentTemplate(sent[0])).toEqual({ strings: ['SELECT count(*)::int AS total FROM "find_items"'], values: [] });
+    expect(sentTemplate(sent[1])).toEqual({
+      strings: ['SELECT count(*)::int AS total FROM "find_items" WHERE "owner_id" = ', ' AND "is_done" = ', ''],
+      values: ['o1', false],
+    });
+  });
+
+  it('compiles a count shape once, apart from the finds of the same filter', async () => {
+    await new Repository(Items).count({ ownerId: 'o1' });
+    await new Repository(Items).count({ ownerId: 'o2' });
+    await new Repository(Items).find({ ownerId: 'o3' });
+    expect(templateOf(sent[1])).toBe(templateOf(sent[0]));
+    expect(templateOf(sent[2])).not.toBe(templateOf(sent[0]));
+    expect(sentTemplate(sent[1]).values).toEqual(['o2']);
+  });
+
+  it('composes an operator, an $or and an $and filter from fragments, as before', async () => {
+    const repository = new Repository(Items);
+    expect(await repository.count({ label: { equals: 'x' } } as never)).toBe(3);
+    expect(await repository.count({ $or: [{ ownerId: 'o1' }, { ownerId: 'o2' }] } as never)).toBe(3);
+    expect(sent.map(hasFragment)).toEqual([true, true]);
+  });
+
+  it('refuses an unknown filter property before anything is sent, as the composed path does', async () => {
+    const repository = new Repository(Items);
+    const compiled = await repository.count({ bogus: 'x' } as never).catch((error: unknown) => error);
+    const composed = await repository.count({ bogus: { equals: 'x' } } as never).catch((error: unknown) => error);
+    expect(compiled).toBeInstanceOf(RepositoryError);
+    expect((compiled as Error).message).toBe((composed as Error).message);
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe('the ORDER BY of a find', () => {
+  it('keeps the clause of an orderBy text it checked, and checks a refused text again on each call', async () => {
+    const Kept = Table('find_kept', { id: Key(String), ownerId: Column(String) });
+    const repository = new Repository(Kept);
+    await repository.find({}, { orderBy: 'ownerId desc, id' });
+    await repository.find({ id: 'x' }, { orderBy: 'ownerId desc, id' });
+    expect(sentTemplate(sent[1])).toEqual({
+      strings: ['SELECT * FROM "find_kept" WHERE "id" = ', ' ORDER BY "owner_id" DESC, "id" ASC LIMIT ', ''],
+      values: ['x', 1000],
+    });
+
+    for (let i = 0; i < 2; i++) {
+      const refused = await repository.find({}, { orderBy: 'id, nope' }).catch((error: unknown) => error);
+      expect((refused as Error).message).toBe('Unknown property "nope" in orderBy. Valid properties: id, ownerId');
+    }
+    expect(sent).toHaveLength(2);
   });
 });
