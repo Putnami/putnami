@@ -3,79 +3,57 @@
   "protocolVersion": 1,
   "feature": "cli/workspace-model",
   "outcomes": [
-    "Every consumer of the CLI's workspace model — the orchestrator, extensions, and tools — sees one deterministic answer for what a target expression selects, what depends on what, and what a change reaches",
-    "The model stays a pure library: it can be read, tested and depended on without pulling in the engine that drives it"
+    "Every consumer of the workspace model sees one deterministic answer for what a target selects, what depends on what, and what a change reaches.",
+    "The model stays a pure library that never pulls in the engine driving it."
   ],
   "nonGoals": [
-    "Workspace discovery from the filesystem, baseline resolution, and command-line flag handling, which tooling/cli owns",
-    "Scheduling and executing the jobs planned over the selected projects, which tooling/cli owns"
+    "Workspace discovery, baseline resolution and flag handling, which tooling/cli owns.",
+    "Scheduling and executing jobs, which tooling/cli owns."
   ],
   "requirements": [
     {
       "id": "target-expression-grammar",
-      "text": "A target expression resolves deterministically across exact ids, relative paths, recursive and wildcard paths, aliases, groups, unions, and subtractions: input order is preserved, a union is deduplicated, and an unknown target is an error rather than an empty selection."
+      "text": "A target expression resolves deterministically, and an unknown target is an error rather than an empty selection."
     },
     {
       "id": "selection-filters",
-      "text": "Selection filters compose over the resolved targets: name and tag filters and explicit exclusions always apply, while a default-excluded tag is overridden by naming the project directly or including its tag — never the other way around."
+      "text": "Name and tag filters and explicit exclusions compose over resolved targets, and a default-excluded tag yields only to a direct name or an included tag."
     },
     {
       "id": "dependency-graph",
-      "text": [
-        "The dependency graph answers transitive dependents, transitive dependencies, and a topological order deterministically, and keeps external path dependencies out of the ordering.",
-        "It groups the projects that all reach each other into one component, and a task waits only for the components its project's component depends on.",
-        "A cycle loads when every extension each of its projects names declares workspace.buildGraphEdges; any other cycle is reported instead of looping."
-      ]
+      "text": "The dependency graph answers dependents, dependencies and topological order deterministically, loads cycles only where extensions declare buildGraphEdges, and reports any other cycle instead of looping."
     },
     {
       "id": "change-impact",
-      "text": [
-        "A changed file claims its nearest directory owner (symlinks, grouped paths canonicalized), asset, declared-input and scope-config readers, then the tasks of each that read it;",
-        "a file no task reads claims nothing.",
-        "Dependency edges, and contract edges whose committed contract changed, carry the tasks whose `^` reference names a source task; ordering-only edges carry none.",
-        "A rebuilt extension reaches consumers for tasks it may plan there; an unattributable claim or workspace-wide input keeps a project whole."
-      ]
+      "text": "A changed file selects the tasks that read it and, through dependency edges and the contract edges of a changed committed contract, the dependent tasks whose `^` references name them, and a file no task reads selects nothing."
     },
     {
       "id": "a-verdict-policy-selects-only-the-tasks-that-name-it",
-      "text": [
-        "A changed putnami.verdict-policy.json file, at the workspace root, in a scope or in a project, claims only the tasks whose input pattern names it in its last segment.",
-        "Owning one keeps no project whole, an extension project included, and it is no changed file of its project, which still owns it by path."
-      ]
+      "text": "A changed verdict-policy file selects only the tasks whose inputs name it and keeps no project whole."
     },
     {
       "id": "canonical-identity",
-      "text": "A project's canonical id derives from its workspace-relative path, grouped folders stay transparent so a grouped physical path resolves to the logical id, and a legacy name still resolves as a fallback."
+      "text": "A project's canonical id derives from its workspace-relative path, grouped folders stay transparent, and a legacy name still resolves."
     },
     {
       "id": "model-purity",
-      "text": "The model module requires only protocol modules and never imports the CLI that drives it, so the boundary is enforced by the build rather than by convention."
+      "text": "The model requires only protocol modules and never imports the CLI, a boundary the build enforces."
     },
     {
       "id": "import-visibility",
-      "text": [
-        "Every dependency edge carries the manifest family it came from — a declaration, a go.mod require or replace, a package.json dependency, or a generated client's contract — without changing which edges the graph carries.",
-        "A project is importable in its scope, the nearest ancestor directory whose putnami.json sets scope fields, and from projects inside its directory;",
-        "an import that leaves it is reported unless the imported project is public or a generated client, and a contract edge is always allowed."
-      ]
+      "text": "A dependency edge records the manifest family it came from, and an import leaving its scope is reported unless the imported project is public or a generated client."
     },
     {
       "id": "a-dependent-takes-only-the-step-references-it-may-run",
-      "text": [
-        "A dependency or contract edge carries into each dependent only the tasks a `^` reference reaches when a command that declares the reference may be planned in that dependent;",
-        "a dependent it reaches nothing in is not selected through the edge."
-      ]
+      "text": "A dependency or contract edge carries into a dependent only the tasks a `^` reference reaches there, and a dependent it reaches nothing in is not selected."
     },
     {
       "id": "an-unchanged-runtime-fires-no-consumer-edge",
-      "text": [
-        "An extension whose runtime the caller proved byte for byte identical to the one the diff's base prepares fires no extension-consumer edge for a runtime input: its consumers are not selected for its tasks, while the extension itself keeps the tasks its dependency edges carry;",
-        "a confined manifest change still fires the edge, and an extension the change touches directly is never cut off."
-      ]
+      "text": "An extension whose runtime is provably unchanged from the diff's base selects none of its consumers for a runtime input, but still keeps its own tasks."
     },
     {
       "id": "a-checking-task-moves-no-extension-runtime",
-      "text": "A changed file that only the checking-kind tasks of an extension read, such as its tests, scopes the extension to those tasks and moves no runtime its consumers execute, so it selects none of them."
+      "text": "A changed file only an extension's checking tasks read, such as its tests, selects none of its consumers."
     }
   ]
 }

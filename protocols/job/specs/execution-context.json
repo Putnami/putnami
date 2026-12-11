@@ -3,54 +3,50 @@
   "protocolVersion": 1,
   "feature": "job/execution-context",
   "outcomes": [
-    "An extension in any language reads the job it runs, its project, its selection and its parameters from one documented context",
-    "An orchestrator that adds a member never breaks an older extension, and a version 1 producer keeps emitting the same bytes",
-    "Each rule of the contract is held by a fixture that another implementation can run, not only by this package's code"
+    "An extension in any language reads the job it runs, its project, its selection and its parameters from one documented context.",
+    "An orchestrator that adds a member never breaks an older extension, and a version 1 producer keeps emitting the same bytes.",
+    "Each rule of the contract is held by a fixture that another implementation can run."
   ],
   "nonGoals": [
-    "Defining what a job does or which jobs run: the extension manifest and the planner own those",
-    "Publishing a JSON Schema: the Go types, the strict parser and the fixture corpus are the contract",
-    "Claiming parity with an SDK in another language: today this Go package is the only parser"
+    "Defining what a job does or which jobs run, which the extension manifest and the planner own.",
+    "Publishing a JSON Schema: the Go types, the strict parser and the fixtures are the contract."
   ],
   "requirements": [
     {
       "id": "the-version-is-read-from-the-document",
-      "text": "A document without protocolVersion, or with 1, is version 1, and protocolVersion 2 is version 2. The two constants stay 1 and 2, so a bump is a reviewed change. Validation refuses any other version, a negative one included, while the lenient parser still reads the members it knows from a future version."
+      "text": "A document without protocolVersion or with 1 is version 1, 2 is version 2, and validation refuses any other version."
     },
     {
       "id": "version-1-stays-frozen",
-      "text": "A version 1 document refuses the version 2 members identity, staging, the extension runtime path and cache root, the project metadata, type, dependency closure, tags and generation binding, the invocation, the selection and the workspace options. Every version 1 fixture still validates, reads as version 1 and carries no version 2 member. Parsed and written again, a version 1 document still carries no protocolVersion, identity or staging, so a producer that has not migrated writes no version 2 member."
+      "text": "A version 1 document refuses every version 2 member and, parsed and written again, gains none."
     },
     {
       "id": "strict-producers-lenient-consumers",
-      "text": "ParseAndValidate accepts every valid fixture of both versions and refuses every invalid one. Parse accepts everything ParseAndValidate accepts and ignores an unknown field, so an older extension keeps reading a newer orchestrator's document. Every valid version 2 fixture reads as version 2 and carries an identity whose key equals its derived key."
+      "text": "ParseAndValidate accepts every valid fixture and refuses every invalid one, while Parse ignores an unknown field so an older extension reads a newer document."
     },
     {
       "id": "every-reject-branch-has-a-fixture",
-      "text": "Each required-field reject branch of version 1, and each reject code and field path of version 2, is triggered by an invalid fixture, so relaxing one rule turns a red fixture green and fails the suite."
+      "text": "Every reject branch of the contract is triggered by an invalid fixture, so relaxing a rule fails the suite."
     },
     {
       "id": "parameters-resolve-alike",
-      "text": "A parameter lookup falls back to the alternative names the caller lists. 1 and on read as true, 0 and off as false, and a JSON true as true. A numeric string reads as its number. An unrecognized or missing value returns the caller's default, and a string lookup returns the raw value."
+      "text": "A parameter lookup falls back to alternative names, reads boolean and numeric spellings alike, and returns the caller's default for an unrecognized or missing value."
     },
     {
       "id": "tree-facts-are-answers",
-      "text": "Only a version 2 document carries tree facts: the directory they cover, the repository state, the tracked files, the ignored directories and the release baseline. A listing is sorted, unique and at or below the directory, and an empty listing is an answer that stays an empty listing when the document is written again, while an absent fact stays absent. A tree without a fact, a null listing, an unknown state, and a release baseline member its state does not allow are refused."
+      "text": "Only a version 2 document carries tree facts, each an answer: an empty listing stays empty and an absent fact stays absent, and a malformed tree is refused."
     },
     {
       "id": "candidate-cut-and-history-are-answers",
-      "text": "A version 2 tree also carries the candidate cut and the change history. The cut names its directories and lists each path below one with a known mode, sorted and unique; the workspace's cut is a file of the run named with the SHA-256 its reader checks. The history names the baseline, and either a shallow clone alone or the merge base and the commits. A cut without directories, a null cut, an unknown mode, a stray path, a relative file, a bad digest or a history without commits are refused."
+      "text": "A version 2 tree also carries the candidate cut and the change history, and a malformed cut or history is refused."
     },
     {
       "id": "the-cli-produces-a-conforming-context",
-      "text": "The context the CLI builds for a job passes the strict reader as version 2. It carries the plan node's typed identity and key, the run's resolved selection byte for byte and no staging tree, and a numeric string parameter still reads as its number on the consumer side."
+      "text": "The context the CLI builds for a job passes the strict reader as version 2, with the plan node's identity and the run's resolved selection."
     },
     {
       "id": "a-supervisor-launch-names-what-it-supervises",
-      "text": [
-        "The launch of a verb supervisor carries supervisor: the verb and the sorted project ids of its serveable, selected and excluded sets, which only that launch carries.",
-        "A workspaceProjects entry of a generated client carries boundProvider, the id of the one project whose committed contract declares its service, and none when no project or several declare it."
-      ]
+      "text": "A verb supervisor's launch names what it supervises, and a generated client's workspace project names its one bound provider, if any."
     }
   ],
   "decisions": [

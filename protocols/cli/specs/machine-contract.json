@@ -3,171 +3,90 @@
   "protocolVersion": 1,
   "feature": "cli/machine-contract",
   "outcomes": [
-    "A script or an agent branches on one exit-code taxonomy and one versioned machine document, whatever binary it ran",
-    "A document a CLI wrote stays readable by the next one, and a document that breaks the contract fails a test instead of a consumer",
-    "Every bounded surface keeps the failures first and counts what it drops"
+    "A script or an agent branches on one exit-code taxonomy and one versioned machine document, whatever binary it ran.",
+    "A document a CLI wrote stays readable by the next one, and a document that breaks the contract fails a test instead of a consumer.",
+    "Every bounded surface keeps the failures first and counts what it drops."
   ],
   "nonGoals": [
-    "The CLI's commands and behavior: the features of @putnami/cli own them",
-    "Producing the bounded JSONL stream by default: this module defines the wire, and the CLI producer adopts it separately"
+    "The CLI's commands and behavior, which the features of @putnami/cli own.",
+    "Producing the bounded JSONL stream by default."
   ],
   "requirements": [
     {
       "id": "exit-codes-and-error-classification",
-      "text": [
-        "The exit codes are 0 success, 1 failure, 2 usage, 3 auth, 4 API and 130 signal.",
-        "ExitCodeForError and ErrorCode read the class of a wrapped or classified error, an unclassified error is a failure.",
-        "A signal exits 130, and a version 2 envelope carries that code with status aborted.",
-        "Classify keeps the message.",
-        "The suggested next action of the innermost WithNext wins, and an empty one shadows nothing."
-      ]
+      "text": "The exit codes are 0 success, 1 failure, 2 usage, 3 auth, 4 API and 130 signal, derived from the class of an error."
     },
     {
       "id": "output-modes-and-the-result-envelope",
-      "text": [
-        "ResolveOutputMode reads text, json, jsonl and cloud-logging, reads --json as --output=json, and refuses an unknown mode and a --json that conflicts with another mode.",
-        "Only json and jsonl are structured.",
-        "NewResultV2 carries no error on success, maps each failure class to the contract's code and carries the suggested next action, and WriteResultV2 writes the envelope in every mode."
-      ]
+      "text": "ResolveOutputMode reads text, json, jsonl and cloud-logging, and a result envelope is written in every mode."
     },
     {
       "id": "version-2-is-the-only-machine-contract",
-      "text": [
-        "Every emitted document carries protocolVersion 2, the pinned ResultProtocolVersion, which equals the schema's protocolVersion constant.",
-        "The version 1 envelope is read-only: recorded success and failure documents still decode, carry no protocolVersion, and validate against the released version 1 schema.",
-        "That schema has not drifted since its last release, and the recorded release artifacts stay byte for byte."
-      ]
+      "text": "Every emitted document carries protocolVersion 2, and version 1 documents stay readable and unchanged."
     },
     {
       "id": "the-schemas-and-the-types-agree",
-      "text": [
-        "The version 2 schema and the Go structs declare the same members and enums.",
-        "The TypeScript member lists declare the same members, and the TypeScript test case statuses match the schema's.",
-        "The schema's $id equals its constant.",
-        "The validators check every schema definition.",
-        "The report, test case and machine output bounds the code enforces are the schema's.",
-        "The retained version 1 schema matches its Go type, and the version 2 error object matches the version 1 one."
-      ]
+      "text": "The version 2 schema, the Go structs and the TypeScript members declare the same members, enums and bounds."
     },
     {
       "id": "one-validator-and-a-shared-corpus",
-      "text": [
-        "ValidateDocument refuses an unknown kind, malformed JSON, a wrong container type, a non-integer where the contract wants an integer, and an inconsistent local cache attribution, and reports violations sorted, with index paths.",
-        "Every case of the shared conformance corpus meets its accept or reject expectation in Go and in TypeScript, and the pack names that corpus;",
-        "every document kind and violation code has a case, and case ids are unique."
-      ]
+      "text": "ValidateDocument gives one sorted verdict, and every case of the shared conformance corpus meets its expectation in Go and TypeScript."
     },
     {
       "id": "one-run-verdict-on-every-surface",
-      "text": [
-        "A task identity derives its key from its parts.",
-        "RunSummary derives one verdict: a reused failure fails the run, and an aborted run never succeeds, whatever its counts, and keeps the failures it accumulated visible.",
-        "The JSON envelope, the session end record and the session file report that same run summary type."
-      ]
+      "text": "RunSummary derives one verdict that the envelope, the session end record and the session file report alike, and an aborted run never succeeds."
     },
     {
       "id": "session-members-are-additive",
-      "text": [
-        "The session file's executions, environment, placement, preparation and tree members are optional: a document without them parses, and each round-trips.",
-        "An execution id resolves, a superseded execution is allowed and counts once.",
-        "Placement, a remote request run locally included, leaves the tree member unchanged, and its provenance is complete or absent.",
-        "Preparation phases form a closed histogram that overlaps only under parallelism.",
-        "An unmeasured environment fact is absent, and a measured zero stays zero."
-      ]
+      "text": "The session file's executions, environment, placement, preparation and tree members are optional, and a document without them parses."
     },
     {
       "id": "the-report-is-a-bounded-projection",
-      "text": [
-        "report.json round-trips, and a fact the run could not measure is omitted rather than reported as zero.",
-        "It keeps at most 64 jobs, 16 diagnostics per job and 1024 UTF-8 bytes per message, and the jobs it elides are counted so the totals still account for the whole run."
-      ]
+      "text": "report.json round-trips and keeps at most 64 jobs, 16 diagnostics per job and 1024 bytes per message, counting what it elides."
     },
     {
       "id": "the-bounded-stream-keeps-its-promises",
-      "text": [
-        "The bounded JSONL profile has a fixed budget per mode, hard partitions in arrival order, and room for failures once the ordinary budget is spent.",
-        "Every task:start and task:end is live, outside the budget.",
-        "Normal mode drops debug detail, test cases included; verbose admits it.",
-        "Lifecycle, failure priority and debug detail are closed vocabularies whose classifiers agree.",
-        "Sanitizing drops control characters, redacts credentials and keeps member names.",
-        "Validation refuses invalid UTF-8 and unpaired surrogates."
-      ]
+      "text": "The bounded JSONL stream keeps a fixed budget per mode, reserves room for failures and keeps every task start and end outside the budget."
     },
     {
       "id": "test-cases-are-bounded",
-      "text": [
-        "Past the cap, SelectTestCases keeps failed, then skipped, then passed cases that observe a declared check, then the slowest passed ones, and reports the count and time of the rest;",
-        "under the cap it keeps every case.",
-        "It drops a case it cannot describe and a passed case's output, cuts text on code points and repairs invalid UTF-8.",
-        "Truncation keeps head and tail and stays bounded and redacted.",
-        "Failed cases fit the task's byte budget, a batch member shares the batch budget, and the result validates as records."
-      ]
+      "text": "SelectTestCases keeps failed cases first within a bounded size and reports the count and time of the cases it drops."
     },
     {
       "id": "reserved-flags-and-the-extension-contract",
-      "text": [
-        "The reserved global-flag registry has no duplicate long or short name and hands out an independent copy.",
-        "IsReservedGlobalFlag, LookupReservedGlobalFlag and ValidateNoReservedShadow agree on it, so no extension flag redefines a reserved one.",
-        "CurrentContract is pinned and only moves forward, and the additive contracts above it are ordered."
-      ]
+      "text": "No extension flag redefines a reserved global flag, and the current contract only moves forward."
     },
     {
       "id": "the-command-surface-names-breaking-changes",
-      "text": [
-        "NewCommandSurface writes a sorted document and refuses a duplicate.",
-        "ParseCommandSurface reads every version up to its own, reports a later one as ErrUnknownCommandSurfaceVersion, refuses an oversized document and names the same null member every time.",
-        "IncompatibleCommandChanges names each change that can break an invocation, sorted and once.",
-        "The corpus passes, and the schema matches the Go types."
-      ]
+      "text": "The command surface document is sorted and versioned, and IncompatibleCommandChanges names each change that can break an invocation."
     },
     {
       "id": "a-commit-is-read-one-way",
-      "text": [
-        "ParseConventionalCommit reads a subject's type, scope and ! marker and a BREAKING CHANGE footer, and refuses any other subject.",
-        "Where its reading departs from Conventional Commits 1.0.0, the departure is pinned."
-      ]
+      "text": "ParseConventionalCommit reads a subject's type, scope, ! marker and BREAKING CHANGE footer, and refuses any other subject."
     },
     {
       "id": "the-reporting-wire",
-      "text": [
-        "The session and log reporter capabilities keep their names.",
-        "Their chunk, ACK and handshake documents pass the shared corpus, the schema and its bounds;",
-        "an ACK binds every identity field, and the handshake hands the run credential only in its authenticate step.",
-        "The subscribers file passes its shared corpus and schema, and new subscriber evidence is classified and validated."
-      ]
+      "text": "The session and log reporter documents pass the shared corpus and schema, and the run credential travels only in the authenticate step."
     },
     {
       "id": "a-large-frame-is-negotiated",
-      "text": [
-        "A frame of more than 64 KiB is version 3: it carries at most 4 MiB of decoded bytes on a line of at most 6 MiB, its acknowledgement echoes version 3, and every other version 1 rule holds; a frame of 64 KiB or less stays version 1.",
-        "An acknowledgement may carry chunkBytes, between 65,536 and 4 MiB: the cap the reporter's destination accepts.",
-        "The Go parsers, the TypeScript twin, the schema and the shared corpus agree on both, and on the framing variable and the frame_unsupported code."
-      ]
+      "text": "A frame over 64 KiB is version 3, with at most 4 MiB decoded on a line of at most 6 MiB, and a smaller frame stays version 1."
     },
     {
       "id": "the-cli-emits-conforming-documents",
-      "text": [
-        "The CLI's --output=json envelope, its bounded JSONL stream and its two recorded session files each pass ValidateDocument as version 2 and match a committed golden.",
-        "No value of the retired selection variable makes the CLI write another contract, and the goldens encode the strict verdict and abort precedence."
-      ]
+      "text": "The CLI's JSON envelope, bounded JSONL stream and session files each validate as version 2 and match a committed golden."
     },
     {
       "id": "workspace-warnings-travel-in-the-envelope",
-      "text": [
-        "The envelope's optional workspaceWarnings lists the warnings the workspace load recorded, beside any status and an unchanged data payload.",
-        "Each warning is closed and carries a non-empty code and message; a load that recorded none leaves the member out rather than writing an empty array."
-      ]
+      "text": "The envelope's optional workspaceWarnings lists the warnings the workspace load recorded and is omitted when there are none."
     },
     {
       "id": "a-failure-envelope-carries-its-data",
-      "text": "WithResultData attaches a data payload to an error without changing its class or its exit code, and ResultData reads the payload back, so a failure envelope can carry data."
+      "text": "WithResultData attaches a data payload to an error without changing its class or exit code, so a failure envelope can carry data."
     },
     {
       "id": "a-session-records-the-reuse-it-took",
-      "text": [
-        "A session file's optional selection.reuse names the full commit its reused records came from, the head it took them from and at least one member, each with its version.",
-        "Members are sorted by ecosystem then coordinate, each once, and a plan that reused nothing records no reuse block."
-      ]
+      "text": "A session file's optional selection.reuse names the commit and members its reused records came from, and is absent when nothing was reused."
     }
   ],
   "decisions": [

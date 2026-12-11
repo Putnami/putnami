@@ -3,75 +3,51 @@
   "protocolVersion": 1,
   "feature": "cli/workspace-discovery-selection",
   "outcomes": [
-    "A user can identify the active workspace and inspect every project without reading private state",
-    "A user can select projects by canonical id, name, path, alias, group, tag, current directory, or explicit list",
-    "An impacted selection includes direct owners and their transitive dependents against an explicit or safely resolved baseline"
+    "A user can identify the active workspace and inspect every project without reading private state.",
+    "A user can select projects by id, name, path, alias, group, tag, directory or explicit list.",
+    "An impacted selection includes direct owners and their transitive dependents against an explicit or safely resolved baseline."
   ],
   "nonGoals": [
-    "Adding project or impacted filters to feature and specification commands",
-    "Letting language manifests replace Putnami workspace membership",
-    "Treating generated workspace projections as authored identity",
-    "Owning the target-expression grammar, filter composition, dependency-graph closure, and change-to-owner mapping, which cli/workspace-model specifies and /tooling/cli-model proves"
+    "Project or impacted filters on feature and specification commands.",
+    "Language manifests replacing Putnami workspace membership.",
+    "Owning the target grammar, filter composition and change-to-owner mapping, which cli/workspace-model specifies."
   ],
   "requirements": [
     {
       "id": "workspace-root",
-      "text": [
-        "Workspace discovery walks upward to the nearest putnami.workspace.json, the only workspace marker, so a package.json that declares workspaces marks no root.",
-        "It canonicalizes the result, and gives commands that require a workspace an actionable initialization error when none exists."
-      ]
+      "text": "Workspace discovery walks upward to the nearest putnami.workspace.json, the only workspace marker, and gives an actionable initialization error when none exists."
     },
     {
       "id": "project-inventory",
-      "text": [
-        "Project listing and description expose canonical identities, physical paths, tags, dependencies, dependents, extensions, and metadata from the same loaded workspace graph, and report the warnings that load recorded on stderr and, with their stable code, in the result envelope's workspaceWarnings.",
-        "A command that runs jobs, or loads the workspace before it runs any, carries the same member in its --output=json envelope, each warning once.",
-        "An interactive extension launch also hands them in the job context."
-      ]
+      "text": "Project listing and description expose canonical identities, paths, tags and dependencies from the loaded workspace graph, and surface load warnings on stderr and in the result envelope."
     },
     {
       "id": "target-selection",
-      "text": "Target expressions and selection flags resolve through the workspace model's shared grammar: one resolver serves the wire and the flags, the reported selection scope matches what was asked, and an ordinary selection that matches nothing is a usage error rather than an empty run."
+      "text": "Target expressions and selection flags share one resolver, and an ordinary selection that matches nothing is a usage error rather than an empty run."
     },
     {
       "id": "impacted-closure",
-      "text": [
-        "Impacted selection maps changed files to the tasks reading them where their command may run, plus the transitive dependent closure, reaching an in-workspace extension's consumers for the tasks its change moves.",
-        "A task-scoped project keeps those jobs, each job with side effects, each criteria job when its scope names a task of a command with a kind, and their dependencies, in order.",
-        "A run executing the selection records its complete trace, the diff base and the uncommitted changed files as a session event."
-      ]
+      "text": "Impacted selection maps changed files to the tasks reading them plus the transitive dependent closure, and a run records its trace, diff base and changed files as a session event."
     },
     {
       "id": "a-hosted-run-compares-runtimes-prepared-before-it",
-      "text": [
-        "`putnami extensions prepare` admits, for each path extension whose runtime inputs differ at the merge base an --impacted run compares against, the runtimes of the tree and of that base, best effort.",
-        "It reads only extensions whose directory or local module replacements hold a changed path, all when the lock changed.",
-        "A hosted run of a source workspace answers equal locked digests unchanged, otherwise compares only runtimes the store holds under them, compares nothing elsewhere, and prepares none."
-      ]
+      "text": "`putnami extensions prepare` admits the runtimes a later hosted --impacted comparison looks up, preparing only what the diff reaches, and a hosted run prepares none."
     },
     {
       "id": "impacted-pin-move",
-      "text": [
-        "A moved pin of an installed extension adds its tasks whose implementation digest moved, or every task of each project it describes when its probe executable may move.",
-        "The base tree is the base lock's archive, stored or downloaded and verified; if unreadable, every task of the extension is selected.",
-        "A toolchain whose identity for the run's platform moved adds its declaring tasks and every task of a local extension prepared with it.",
-        "Each adds its closure; a move no key holds selects nothing."
-      ]
+      "text": "A moved extension or toolchain pin selects the tasks whose keys moved, every task of the extension when the base archive is unreadable, and nothing when no key holds the move."
     },
     {
       "id": "impacted-ignores-own-writes",
-      "text": "The impacted diff leaves out every path under a .gen/ or .putnami/ directory, whether or not .gitignore lists it, and every uncommitted file the run wrote before it selected: one that was not uncommitted when the run started and that no commit since the base changes."
+      "text": "The impacted diff leaves out paths under .gen/ or .putnami/ and the files the run itself wrote."
     },
     {
       "id": "safe-baseline",
-      "text": "An implicit impacted baseline resolves from reviewed workspace and trunk candidates and never compares a branch with its own published counterpart. Every impacted run, dry runs included, states its base and the tier that chose it."
+      "text": "An implicit impacted baseline resolves from reviewed workspace and trunk candidates, never a branch's own published counterpart, and every run states its base and why."
     },
     {
       "id": "explicit-baseline",
-      "text": [
-        "A job command given --baseline <ref> with no target, --all or --impacted selects the projects impacted against <ref>, as --impacted --baseline <ref> does, and tag filters narrow that set.",
-        "Beside named projects or --all, --baseline changes no selection."
-      ]
+      "text": "A job command given --baseline <ref> with no other target selects the projects impacted against that ref."
     },
     {
       "id": "version-lines-are-scopes",
@@ -79,51 +55,31 @@
     },
     {
       "id": "registries-keyed-by-ecosystem",
-      "text": "The loader gives each project the registries entry of each ecosystem the workspace or the project declares."
+      "text": "The loader gives each project the registries entry of each ecosystem it declares."
     },
     {
       "id": "registry-pin-wins",
-      "text": [
-        "A workspace extensions key equal to a project manifest's name, and that is not that project's path, pins the published build: it wins over the project manifest for every project.",
-        "A path the workspace lists keeps the project manifest, and the project manifest loads when the pinned build does not."
-      ]
+      "text": "A workspace extensions key equal to a project manifest's name pins the published build over that manifest, and the manifest loads when the pinned build does not."
     },
     {
       "id": "starters-declare-their-registries",
-      "text": "putnami init declares, in the new workspace's registries, the entry its starter's framework dependencies install from: the TypeScript starter maps the @putnami npm scope to https://npm.putnami.dev, and the workspace install writes the .npmrc scope line from it. putnami init --force keeps every entry the existing workspace config declares, whole."
+      "text": "putnami init declares the registries entry its starter's framework dependencies install from, and init --force keeps every existing entry."
     },
     {
       "id": "import-visibility-check",
-      "text": [
-        "Every workspace synchronization holds the resolved graph to the import boundaries its projects declare, on the edges providers attributed to a real import and never on declared dependencies alone.",
-        "One workspace switch sets the severity, options.workspace.visibility: enforce — the default — refuses the graph while the repair commands stay reachable, report publishes warnings and changes no exit code, and off skips the check."
-      ]
+      "text": "Every workspace synchronization holds the resolved graph to the declared import boundaries, with a single option setting whether violations refuse the graph, warn, or are skipped."
     },
     {
       "id": "declared-edge-check",
-      "text": [
-        "Every workspace synchronization reports each declared dependency edge no import, contract or declared file input backs: a putnami.json entry, a language manifest entry no source imports, an unresolved generatedFrom service.",
-        "A project with no provenance map is skipped with a notice if an entry names a workspace project;",
-        "an empty map is an answer.",
-        "options.workspace.declaredEdges sets the severity.",
-        "putnami deps prune removes what it can edit and names the hand edit for the rest."
-      ]
+      "text": "Every workspace synchronization reports each declared dependency edge that no import, contract or declared input backs, and putnami deps prune removes what it can."
     },
     {
       "id": "change-shape-report",
-      "text": [
-        "An impacted run reports its change's size split into authored code, tests, docs and generated files, and warns when the authored code spans projects no dependency relates, unless the branch is on a configured epic branch.",
-        "Both are recorded as a session event and never change the exit code; no line-count threshold exists."
-      ]
+      "text": "An impacted run reports its change's size by category and warns on authored code spanning unrelated projects an epic does not declare, never changing the exit code."
     },
     {
       "id": "a-client-binds-from-generated-from",
-      "text": [
-        "A project whose putnami.json declares generatedFrom is bound at load to the provider whose committed schema/openapi.json declares that service id.",
-        "The client's identity folds that contract's digest, computed at load, so a provider change that leaves its contract alone moves no client key and a contract edit moves every one.",
-        "An unresolved service folds a fixed marker.",
-        "The contract edge selects the client under change impact and orders no job."
-      ]
+      "text": "A project declaring generatedFrom binds to the provider whose committed contract names that service, and a contract change moves the client's key while an implementation change does not."
     }
   ]
 }

@@ -3,114 +3,66 @@
   "protocolVersion": 1,
   "feature": "tooling/local-system",
   "outcomes": [
-    "A developer starts the whole system, or the projects they select and everything they call, with one command: putnami serve",
-    "A project joins a system through its own files: its tags, its runsWith and the generated clients it depends on, never a central list",
-    "A member that fails leaves the rest of the system running, and a watched member comes back on the next change to its files",
-    "A page open on a watched member reloads by itself once the member serves again after a change to its files",
-    "A member's databases survive a restart of the system in the same worktree, until the developer asks for fresh ones",
-    "Every member keeps the same address from one run of a worktree to the next, and a second run of the same worktree runs beside the first"
+    "A developer starts the whole system, or the selected projects and everything they call, with one command: putnami serve.",
+    "A project joins a system through its own files, never a central list, and a failing member leaves the rest running.",
+    "Members keep their addresses and databases across runs of a worktree, and a second run of the same worktree runs beside the first."
   ],
   "nonGoals": [
-    "Starting an excluded project on its address with the system's configuration",
-    "Serving the impacted projects: a running system is not a diff"
+    "Starting an excluded project on its address with the system's configuration.",
+    "Serving the impacted projects: a running system is not a diff."
   ],
   "requirements": [
     {
       "id": "serve-hands-the-invocation-to-serve-up",
-      "text": [
-        "The @putnami/dev manifest names serve-up as the supervisor of its serve verb and claims CLI contract 33. serve-up declares the serve workload and the flags port, watch, ready-timeout and reset-databases; its task runs the dev executable in the workspace root, uncached and without a deadline.",
-        "The manifest declares no compose command group, and the core's refusal of putnami compose names putnami serve <project>."
-      ]
+      "text": "The @putnami/dev manifest names serve-up as the supervisor of the serve verb, and declares no compose command group."
     },
     {
       "id": "members-are-the-selection-and-its-upstream",
-      "text": [
-        "serve-up reads the serveable, selected and excluded projects from the job context's supervisor object. The members are the selected serveable projects and the closure of their upstream within the serveable set, minus the excluded projects.",
-        "A selected project that is not serveable is skipped and listed in the start document; a selection with no serveable project is serve.nothing_to_serve, refused before anything starts."
-      ]
+      "text": "The members are the selected serveable projects and their upstream closure among serveable projects, minus the excluded ones, and a selection with no serveable project is refused before anything starts."
     },
     {
       "id": "upstream-is-runs-with-and-bound-providers",
-      "text": [
-        "A member's upstream is the transitive closure, through members only, of the projects its runsWith names and of the bound provider the job context names for each generated client among its direct dependencies, without its module-graph dependencies.",
-        "A dependant receives each upstream member's URL under the service id of the client that binds it, under the provider's client-contract service id, and under its project name.",
-        "A client bound to no provider adds nothing, and the member's notes name it."
-      ]
+      "text": "A member's upstream is what its runsWith names plus the bound provider of each generated client it depends on, and a dependant receives each upstream member's URL."
     },
     {
       "id": "members-start-in-waves",
-      "text": [
-        "A member starts once every member upstream of it is ready or has failed; members that form a cycle start in the same wave.",
-        "A wave prepares at most as many members at once as the machine has CPUs."
-      ]
+      "text": "A member starts once every member upstream of it is ready or has failed, members forming a cycle start together, and a wave prepares at most as many members as the machine has CPUs."
     },
     {
       "id": "the-selected-members-watch",
-      "text": [
-        "Every member watches when the invocation selects the whole workspace, and only the selected members otherwise; the members the closure adds run production-mode without watch.",
-        "--no-watch turns watch off for every member."
-      ]
+      "text": "Selected members watch, or every member when the whole workspace is selected, the members added by the closure run production-mode without watch, and --no-watch turns watch off for all."
     },
     {
       "id": "per-project-flags-reach-the-selected-members",
-      "text": [
-        "The serve verb's per-project flags the invocation carries, such as --inspect, --race, --args and --entrypoint, reach the member runs of the selected projects, and the deployment profile reaches every member run as --profile.",
-        "--port with one selected project sets that member's port for the run; with several it is a usage error. --ready-timeout bounds each member's ready event, 60s by default."
-      ]
+      "text": "The serve verb's per-project flags reach the selected members' runs, --port needs a single selected project, and --ready-timeout bounds each member's ready event."
     },
     {
       "id": "a-failed-member-keeps-the-system-running",
-      "text": [
-        "A member that fails, before or after it was ready, is reported with its code, phase and last lines, its address answers 503 with the readiness envelope, and the other members keep running.",
-        "A watched member keeps its serve run, so the next change to its files restarts it; an unwatched one stays down.",
-        "The run exits 1 when it stops if a member was down at that moment."
-      ]
+      "text": "A failed member is reported and its address answers 503 while the other members keep running, and a watched member restarts on the next change to its files."
     },
     {
       "id": "databases-are-kept-per-worktree",
-      "text": [
-        "On a provider that isolates, a member datasource's database is serve_<worktree>_<slug>_<datasource>_<hash>: <worktree> is the worktree record's key, <hash> the first 8 hex digits of the SHA-256 of the project id and datasource, cut before _<hash> past 63 bytes.",
-        "A missing one is created and named in the worktree's record; none is dropped at a stop or a reap, and a collected record's databases are dropped.",
-        "--reset-databases recreates the selected members' databases, and is refused on a provided server."
-      ]
+      "text": "On an isolating provider, a member's datasource database is created once per worktree and kept across stops."
     },
     {
       "id": "members-are-reached-at-stable-addresses",
-      "text": [
-        "The primary run of a worktree opens each member's address on its derived member port, the one the worktree's record remembers, before any member starts, and a member's address does not change when its serve step restarts.",
-        "A dependant receives in CONFIG_DATA the address of each member upstream of it, never the port its serve step bound.",
-        "The front proxy of the worktree routes each member's full and short names to its address and answers the index."
-      ]
+      "text": "The primary run of a worktree opens each member's address before any member starts and keeps it when the member's serve step restarts, and dependants receive these addresses."
     },
     {
       "id": "a-second-run-of-a-worktree-runs-beside-the-first",
-      "text": [
-        "A putnami serve that cannot take the worktree's lock is a secondary run: it opens its members' addresses on ephemeral ports, except the one --port sets for a single selected project, opens no front proxy, gives each datasource a database of its own that it drops at its end, writes no record, and says so in its start document.",
-        "putnami qualify --target local always runs that way."
-      ]
+      "text": "A putnami serve that cannot take the worktree's lock is a secondary run with ephemeral ports, no front proxy and databases of its own that it drops at its end, as putnami qualify --target local always is."
     },
     {
       "id": "an-excluded-upstream-keeps-its-address",
-      "text": [
-        "An excluded project upstream of a member gets its address from the allocation like a member, keeps it while the port is busy, and its dependants receive that address in CONFIG_DATA.",
-        "The run opens no listener for it and starts nothing; the index and the start document name its address and the command that starts it there."
-      ]
+      "text": "An excluded project upstream of a member keeps its allocated address, which its dependants receive, though the run starts nothing for it."
     },
     {
       "id": "the-start-document-names-addresses-and-urls",
-      "text": [
-        "The start document lists each member with its address, its front URLs, its state and its readiness time, the excluded projects with their addresses, the selected projects it skipped, the front proxy's URL and whether the run is primary or secondary.",
-        "Human output ends with the address to open of each selected member that is ready: its shortest front URL, or its address on a secondary run.",
-        "Every error code serve-up and its composition report starts with serve."
-      ]
+      "text": "The start document lists each member with its address, front URLs and state, the excluded and skipped projects, and whether the run is primary or secondary."
     },
     {
       "id": "an-open-page-reloads-after-a-restart",
-      "text": [
-        "serve-up has each watched member's address reload its open pages (tooling/serve-addresses), so a page open on a watched member reloads once the member serves again after a change to its files.",
-        "An unwatched member's address, and every address of a --no-watch run, adds no reload script.",
-        "A member whose serve step reports its completed startup (a workload claim) reloads its open pages at that claim, not when its port listens."
-      ]
+      "text": "A page open on a watched member reloads once the member serves again after a change to its files, and an unwatched member or a --no-watch run adds no reload script."
     }
   ]
 }

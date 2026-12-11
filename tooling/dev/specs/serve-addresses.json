@@ -3,77 +3,51 @@
   "protocolVersion": 1,
   "feature": "tooling/serve-addresses",
   "outcomes": [
-    "Every member of a served system keeps the same address on a developer machine from one run to the next, without any project declaring a port",
-    "A person reaches each member of a worktree's system by name through one front port, and reads an index of the members at its root",
-    "Adding a project never changes another project's files, ports or names, and never fails anyone's start",
-    "A deleted worktree leaves nothing reserved on the machine once another worktree serves",
-    "A page a person opens on a reloading member's address reloads by itself once the member serves again"
+    "Every member of a served system keeps the same address on a developer machine from one run to the next, with no project declaring a port.",
+    "A person reaches each member of a worktree's system by name through one front port, and reads an index of the members at its root.",
+    "A deleted worktree leaves nothing reserved on the machine, and a page open on a reloading member's address reloads once the member serves again."
   ],
   "nonGoals": [
-    "Supervising members, provisioning databases or writing CONFIG_DATA: the serve supervisor does it with this package",
-    "One proxy per machine on a fixed port, or a proxy in the machine process",
-    "Names for traffic between services: services use the stable addresses"
+    "Supervising members, provisioning databases or writing CONFIG_DATA: the serve supervisor does it.",
+    "One proxy per machine on a fixed port.",
+    "Names for traffic between services: services use the stable addresses."
   ],
   "requirements": [
     {
       "id": "one-record-per-worktree",
-      "text": [
-        "The Putnami home holds serve/worktrees/<worktree>.json for each worktree that served, where <worktree> is the first eight hexadecimal digits of the SHA-256 of the worktree's root, made absolute with its symbolic links resolved, so one worktree reached by two paths has one key.",
-        "A record carries version 1, the worktree root, the front port, the member ports by project id and the kept databases."
-      ]
+      "text": "The Putnami home holds one record per worktree that served, keyed by a digest of the worktree's resolved root, with its front port, member ports and kept databases."
     },
     {
       "id": "the-primary-run-allocates-under-the-machine-lock",
-      "text": [
-        "The run that holds serve/worktrees/<worktree>.lock, an exclusive lock the operating system releases when the process ends, is the worktree's primary run; a run that cannot take it is a secondary run.",
-        "The primary run reads every record, chooses its ports and writes its own record, replaced atomically, in one step under serve/allocate.lock."
-      ]
+      "text": "The run that holds a worktree's lock is its primary run, and it chooses its ports and writes its record in one step under a machine-wide allocation lock."
     },
     {
       "id": "member-ports-derive-from-the-project-id",
-      "text": [
-        "A member's preferred port is 20000 + (n mod 10000), where n is the first four bytes of the SHA-256 of its project id read as a big-endian unsigned integer.",
-        "The allocation takes the first port, from the preferred one and wrapping around the range once, that no record holds, this worktree's included, that the same allocation has not just given, and that is free."
-      ]
+      "text": "A member's preferred port derives from its project id, and the allocation takes the first free port from it that no record holds."
     },
     {
       "id": "a-remembered-port-is-kept-while-free",
-      "text": [
-        "A remembered port is kept while it is free; one found busy is replaced by the same search and recorded.",
-        "A port the caller asks to keep, as for an excluded project, stays its own while busy, unless another record holds it.",
-        "A port the caller forgets is checked again by the next allocation of the run.",
-        "A range with no port left fails with serve.no_free_port."
-      ]
+      "text": "A remembered port is kept while it is free, a busy one is replaced and recorded, and an exhausted range fails with serve.no_free_port."
     },
     {
       "id": "the-front-port-is-chosen-once-and-remembered",
-      "text": "The front port is chosen by the same allocation, from 3000 up to 19999, at the worktree's first run, and remembered by its record while it is free."
+      "text": "The front port is chosen from 3000 up at the worktree's first run and remembered by its record while it is free."
     },
     {
       "id": "stale-records-are-collected",
-      "text": [
-        "In the allocation step, a record whose worktree root no longer exists is marked stale, and its ports are free again.",
-        "After the step, out of the allocation lock and within a bounded time, the run collects each stale record while it holds that worktree's lock: it hands the record's kept databases to the caller to drop, then, under the allocation lock, deletes the record if it is still stale and its root still absent."
-      ]
+      "text": "A record whose worktree root no longer exists frees its ports at once, and its databases are handed to the caller to drop before the record is deleted."
     },
     {
       "id": "a-member-listener-answers-unavailable-until-bound",
-      "text": "Each member is reached at http://127.0.0.1:<member port>, a listener that forwards to the port the member's serve step bound and answers 503 with the readiness envelope while none is bound or the bound one does not answer; a reloading address answers a navigation with a page."
+      "text": "Each member is reached at 127.0.0.1 on its port through a listener that forwards to the port its serve step bound, and answers 503 while none answers."
     },
     {
       "id": "one-front-proxy-routes-by-host",
-      "text": [
-        "One listener on 127.0.0.1 per worktree routes by Host: <name>.localhost:<front port> reaches the member that carries the name, through its address.",
-        "localhost:<front port>/ answers an index of the members, their names, their addresses, their states and, for an excluded project, the command that starts it on its address; an unknown name answers 404 with that index."
-      ]
+      "text": "One front proxy per worktree routes <name>.localhost to the member carrying the name, and answers an index of the members at localhost, with 404 for an unknown name."
     },
     {
       "id": "names-derive-from-the-workspace-path",
-      "text": [
-        "The full name is the project's workspace path segments in reverse order joined by a dot, each lowercased with every byte outside [a-z0-9-] replaced by a hyphen and cut to 63 bytes; a member whose full name passes 253 bytes has none.",
-        "When two members of one run get the same full name, neither gets it and the index says why.",
-        "The short name is the last segment alone, given only when no other serveable project of the workspace has the same last segment; the index lists the projects that share one."
-      ]
+      "text": "A member's full name derives from its workspace path and its short name is its last segment, given only when no other serveable project shares it."
     },
     {
       "id": "the-proxy-package-stands-alone",
@@ -81,21 +55,15 @@
     },
     {
       "id": "listeners-answer-loopback-hosts-only",
-      "text": [
-        "A member listener answers only a request whose Host is 127.0.0.1, localhost, ::1, a name under .localhost or host.docker.internal, with or without a port, and answers 421 to any other, so a page whose name rebinds to the loopback reaches no member.",
-        "Closing a listener also cuts the connections it handed over, such as WebSockets."
-      ]
+      "text": "A member listener answers only loopback host names and answers 421 to any other, so a page whose name rebinds to the loopback reaches no member."
     },
     {
       "id": "a-record-is-written-whole",
-      "text": "A record is replaced atomically, and the temporary file of a write a crash interrupted is removed by the next allocation, never read as a record."
+      "text": "A record is replaced atomically, and the leftover of an interrupted write is never read as a record."
     },
     {
       "id": "a-reloading-address-reloads-its-open-pages",
-      "text": [
-        "A reloading member address adds a same-origin script, with the nonce of the response's policy, after each HTML document a browser navigates to (a GET with Sec-Fetch-Dest: document), served uncompressed, uncached and streamed.",
-        "The script's channel, /_putnami/serve/events, sends reload each time the member serves again, and at once to a page another run served; the page reloads. A hidden page holds no channel. A navigation it cannot forward gets a 503 page with the script. Other traffic passes unchanged."
-      ]
+      "text": "A reloading member address adds a reload script to each HTML page a browser navigates to, and the page reloads each time the member serves again."
     }
   ]
 }

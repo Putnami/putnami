@@ -3,501 +3,474 @@
   "protocolVersion": 1,
   "feature": "cli/job-planning-execution",
   "outcomes": [
-    "A user can discover the jobs installed in the current workspace and run one or several of them with one project selection",
-    "A user can preview the exact dependency plan without executing subprocesses or mutating workspace state",
-    "Terminal, extension, watch, and lifecycle adapters execute through one engine and one result model"
+    "A user can discover the workspace's jobs and run several with one project selection.",
+    "A user can preview the dependency plan without executing subprocesses or mutating state.",
+    "Terminal, extension, watch and lifecycle adapters share one engine and one result model."
   ],
   "nonGoals": [
-    "Publishing, installer distribution, release governance, or the open-source license switch",
-    "Making the internal cli-model module a public package",
-    "Removing narrow ratcheted command-vertical or model-decoupling exceptions merely to reduce their count"
+    "Publishing, installer distribution, release governance or the license switch.",
+    "Making cli-model a public package."
   ],
   "requirements": [
     {
       "id": "git-candidate-inputs",
-      "text": "A git: file-pattern input selects tracked and non-ignored untracked candidates from the containing repository, matched against project-relative paths. Its key covers raw bytes, the executable bit, symlink target text and file type, changes on addition, edit, chmod, rename or deletion, excludes ignored untracked state, and refuses failed Git enumeration, unmerged paths and submodules. git:** covers the whole repository. Impact matches the same path grammar without requiring the changed path still to exist."
+      "text": "A git: file-pattern input keys the tracked and non-ignored untracked files it matches."
     },
     {
       "id": "command-catalog",
-      "text": "One catalog defines core command paths, flags, help, completion, structured output and workspace requirements; it has no job or alias. A root that left the core (channel, ci, change-plan, infra, dev, contributor) is a usage error unless an installed extension declares it as a group or job; tree verify and proposals finalize always are. So is putnami help of each. The error precedes workspace bootstrap and links the moved-commands reference. It names no extension; dev and contributor name core successors."
+      "text": "One catalog defines core commands, and a root left out of the core is refused unless an extension declares it."
     },
     {
       "id": "workspace-scoped-help",
-      "text": "Help lists the public commands the loaded extensions declare: the vocabulary's verbs first, in vocabulary order, then the other declared commands by name, with the vocabulary's aliases and the provider-bound global flags a loaded extension gives meaning. Outside a workspace, help names putnami init and how to add an extension, and reads no user-scope extension. When an extension did not load, help keeps the vocabulary of those that did. --credential-fd is always listed."
+      "text": "Help lists the public commands the loaded extensions declare, in vocabulary order."
     },
     {
       "id": "job-flags-follow-job-commands",
-      "text": "Help, its references and shell completion list a flag that only extension commands read, such as --retry, only where a loaded extension declares a job command or command group, and a provider-bound flag, such as --providers, only where its provider is declared. A core command refuses a flag that only extension commands read unless its own catalog entry declares it, with a usage error naming the flag, and its help and completion omit it. --help still prints. --credential-fd stays listed."
+      "text": "Help and completion list extension-only flags only where a loaded extension declares their command."
     },
     {
       "id": "flags-follow-the-command",
-      "text": "A flag goes after the full command: putnami <command> [subcommand] [options]. A flag before the command word, before a subcommand of a command root, or before a word of the command help describes, is a usage error that names the flag and says where flags go; nothing else runs in its place. --help, help --man and --markdown, and --version still answer, and flags alone still print help. Shell completion follows: nothing after such a flag, and after help the command names, then their subcommands."
+      "text": "A flag before its command word is a usage error saying where flags go."
     },
     {
       "id": "help-lists-command-groups",
-      "text": "Help inside a workspace lists the command groups of the loaded extensions in a section titled Commands (from extensions), after the job commands: one row per group, in name order, with its description. A group named like a core command is not listed, because the core answers that name first. A name that a group shares with a flat extension command is listed once, as the group. Outside a workspace the section is absent."
+      "text": "Workspace help lists each loaded extension's command groups once."
     },
     {
       "id": "completion-skips-carried-commands",
-      "text": "Top-level completion offers the command groups of the loaded extensions and their subcommands, and no flat command that a group carries, which fails typed directly. Help and completion read one rule for a carried command."
+      "text": "Top-level completion offers extension command groups, never the flat commands they carry."
     },
     {
       "id": "completion-reads-names-literally",
-      "text": "Shell completion offers each name it lists as one literal word in bash, zsh and fish: a workspace command, alias, project group or project name, and an extension flag name. A quote, space, newline, bracket, colon, backslash or command substitution in a name neither splits, changes nor runs it. A backslash or bracket in a flag description hides no flag in zsh. Bash matches the current word, and bash and zsh read each earlier word, without its quotes, running nothing: a quoted alias takes its command's flags."
+      "text": "Shell completion offers each name as one literal word, never split or run."
     },
     {
       "id": "completion-keeps-a-colon-in-its-word",
-      "text": "In bash 4 and later, which split a completion word at each colon, completion keeps a colon inside its word: a command alias such as build:prod takes the flags of its command, and a name that holds a colon completes in place."
+      "text": "In bash, completion keeps a colon inside its word."
     },
     {
       "id": "completion-offers-a-flag-value-in-its-slot",
-      "text": "After a flag that takes a value, completion offers only its values in bash, zsh and fish: project targets after --projects, project names after --exclude, the values the catalog or extension lists, and nothing for a free value, except files in fish after a path. This holds after --flag=, a short spelling and a command alias. A job-only flag on a core command offers nothing, and help nothing after --projects. The word after the value completes as the word before the flag."
+      "text": "After a flag that takes a value, completion offers only that flag's values."
     },
     {
       "id": "extension-verb-vocabulary",
-      "text": "An extension manifest may declare a verb vocabulary: an ordered list of verbs, each with a description, aliases, default traits and related commands. The CLI merges the loaded vocabularies in extension-name order. Help, completion, impact-plan and the live view read the result. Its aliases are the only short command names; a same-named workspace alias hides one with a warning, and an alias never takes a verb, command, command group or core root."
+      "text": "Extension manifests may declare verb vocabularies that the CLI merges in extension-name order."
     },
     {
       "id": "vocabulary-default-traits",
-      "text": "After discovery loads every extension, a job whose manifest declares no traits takes the default traits of its verb in the merged vocabulary; a job of a verb no vocabulary names takes none. Declared traits replace them wholesale. The core keeps no side-effect floor: a command's side effects are the traits its loaded jobs declare, which the git requirement, the cache trust floor and the task scope read. A manifest that declares a vocabulary requires CLI contract 9 wherever it loads from."
+      "text": "A job without declared traits takes its verb's default traits."
     },
     {
       "id": "no-core-development-verb",
-      "text": "The core declares no job command, alias or default trait of build, test, lint, serve, run, format, package, publish, deploy, generate or validate. Help, completion and dispatch read the loaded extensions. Every entry point refuses once a command no loaded extension declares as a job, saying how to add an extension or naming each that did not load. An empty plan names the extension serving the command that the selected projects do not use. A workspace with no development extension shows none."
+      "text": "The core declares no development job command, and an undeclared command is refused."
     },
     {
       "id": "selection-before-plan",
-      "text": "Every job run resolves one explicit project selection before planning and applies that selection to every requested command. A channel publish sharing the session narrows itself alone: its members come from the channel head, every other command keeps the caller's selection, and the run reports both sets."
+      "text": "Every job run resolves one project selection before planning and applies it to every command but a channel publish, which narrows itself."
     },
     {
       "id": "recursive-activation-project-ownership",
-      "text": "Within a project's tree, recursive activation-file patterns use the loaded workspace project roots to exclude files owned by nested projects. Neither a static prefix starting below a nested project nor the directory walk can source a match from that project. Ordinary source subdirectories remain searchable, and a selected child or genuinely multi-language parent activates from its own matching files without requiring an explicit language-extension dependency for config-extract."
+      "text": "A recursive activation-file pattern never matches files owned by a nested project."
     },
     {
       "id": "a-plan-holds-only-the-steps-a-project-context-gives-work-to",
-      "text": "A pipeline step whose activation gate the project's files, type and closure do not satisfy is not planned. Each answer is decided once per plan and, when its reads can be witnessed, kept under the stats of what it read, so a project that gains a file giving the step work plans it on the next run. The Go generate step declares no gate, so an idle library still plans it and its dependents' keys still read the library's sources through ^generate."
+      "text": "A step whose activation gate the project does not satisfy is not planned."
     },
     {
       "id": "dependency-plan",
-      "text": "Planning builds a deterministic DAG that keeps functional dependencies apart from write-serialization edges, resolves same-session prerequisites across providers, and rejects missing selected commands. A command~step dependency plans the whole command, reads that step and runs after its other leaves. A ^command dependency runs that command across the dependency closure. A captured runner AFTER contract makes every protected write depend on every required gate leaf; missing gates and cycles fail closed."
+      "text": "Planning builds a deterministic dependency DAG and fails closed on missing commands and cycles."
     },
     {
       "id": "one-run-checks-the-tree-it-leaves",
-      "text": "In one run, a task that reads a project's sources and derives from no writer of them runs after the run's tasks that fix those sources in place (writers of source-fixes beside sources), so a run that reports success leaves the tree its checks read. A fixer that waits for the reader, and every writer from the first non-fixer on, still run after it. The plan refuses a source-fixes writer without project sources or with a cloud or registry effect. A failed rewriter still drops the digests it may have moved."
+      "text": "Source-reading tasks run after the run's in-place source fixers."
     },
     {
       "id": "dependents-wait-for-an-output-they-read",
-      "text": "A declared output may state readByDependents: the projects that depend on its project read it, such as a generated client they compile. The validate command names each output it refuses. Every planned job of a direct or transitive dependent runs after the writer over an ordering edge that never reaches a cache key. Finalizers and jobs already running before the writer take no edge, so the plan stays a DAG."
+      "text": "Dependent jobs run after the writer of an output declared readByDependents."
     },
     {
       "id": "a-workspace-once-command-plans-one-job",
-      "text": "A command whose activation is workspace-once plans exactly one job per session, whatever the selection holds, without reading any selected project's extension list, so no project opts out by not declaring the extension. Only that command plans it, and a workspace that disables the extension plans none. When the command depends on no other command, its job depends on nothing and the session plans no other job of that extension, even for a selection that holds a provider and its client project."
+      "text": "A workspace-once command plans exactly one job per session, whatever the selection holds, unless the workspace disables its extension."
     },
     {
       "id": "preview-no-effects",
-      "text": "Plan-only previews do not execute subprocesses, update successful-run markers, or write generated workspace state; a command-level dry run executes only when its catalog or extension contract explicitly forwards a dry-run simulation. For --plan and plan-only --dry-run, explicit JSON output carries one typed plan envelope and JSONL carries one terminal plan:end record, including an explicit zero-task plan when empty; neither shape claims a run, session:end, or persisted session artifact."
+      "text": "A plan-only preview executes nothing, writes no state and emits one plan envelope."
     },
     {
       "id": "a-dry-run-reports-what-the-cache-serves",
-      "text": "A plan-only --dry-run table marks each cacheable task HIT when the local store holds its entry at the key the run computes, HIT (failure) for a replayed failure, MISS otherwise, and UNKNOWN naming the task it waits for when a planned task may move that key first. It reads the store without writing to it, asks no remote cache and starts no task. On a warm unchanged workspace every served task is a hit; its misses are tasks the run executes."
+      "text": "A plan-only dry run marks each cacheable task HIT, MISS or UNKNOWN."
     },
     {
       "id": "single-engine",
-      "text": "All execution adapters invoke the shared engine instead of constructing a scheduler or reproducing the run lifecycle."
+      "text": "All execution adapters invoke the shared engine instead of building their own scheduler."
     },
     {
       "id": "canonical-result",
-      "text": "All renderers and machine surfaces reduce execution events through the canonical result model, with status and reuse represented independently."
+      "text": "Every renderer and machine surface reduces execution events through one result model."
     },
     {
       "id": "declared-output-cache-boundary",
-      "text": "Cache eligibility under package is the task's own declaration, as in every other command: a package step that writes only inside its declared outputs is captured and restored like any other, the channel it recorded travels with the output that carries it, and a restored current Docker candidate selected by the plan stays authoritative whatever a sibling packager recorded."
+      "text": "A package step writing only inside its declared outputs is cached like any other."
     },
     {
       "id": "release-set-channel-advance",
-      "text": "Resolve all heads once in the declared distribution namespace (workspace name by default). Measure impact against the first advanced channel, or, when it has no head, against the named baseline channel, resolved with them and never advanced: republish members whose package execution-key fingerprint (excluding embedded version) changed and their dependents; inherit the rest. The snapshot is released through distribution/release-set-contract."
+      "text": "A release republishes members whose package fingerprint changed and their dependents."
     },
     {
       "id": "release-set-reuse-channel",
-      "text": "A publication may name one reuse channel, resolved last, never advanced or used as baseline. A selected member is released from the reuse head's record, rebound to this commit and the run's tree, with no package or publish job, when that record has the run's fingerprint, sorts above the advanced and baseline heads' records, matches the run's version but for the commit suffix, and names the final dependency versions. --all refuses it, a tagged run ignores it; a plan that reuses nothing keeps its bytes."
+      "text": "A publication may reuse a matching member record from a named channel head."
     },
     {
       "id": "release-set-reuse-source-revision",
-      "text": "A publication that names a reuse channel names --reuse-source-revision too: the full commit of that channel's reviewed final head. Either flag alone, or a value that is not a full commit, is refused before anything is packaged; a tagged run then ignores both. A member is reused only when its reuse-head record has exactly that revision, so a record the channel inherited from an earlier push is built. The plan and selection.reuse record the revision."
+      "text": "A reused record carries the reuse channel's exact reviewed revision."
     },
     {
       "id": "release-set-attribution-opt-in",
-      "text": "A selected member records its source project and artifact kind only when the repository's distribution policy declares memberAttribution; by default the plan handed to publishing extensions and the released set carry neither field, so an extension or provider built before the fields existed decodes them strictly without error. An unchanged member inherits its head record verbatim either way."
+      "text": "Member attribution fields are recorded only when the distribution policy opts in."
     },
     {
       "id": "release-set-source-tree-opt-in",
-      "text": "With distribution.memberSourceTree declared, a republished member records sourceTree, HEAD's git tree, even when PUTNAMI_SOURCE_REVISION names another commit. A dirty checkout, an unreadable tree, or a checkout that moved before the commit records none and never fails the publication. By default neither plan nor released set carries the field. An unchanged member inherits its head's tree either way."
+      "text": "A member records its source tree only when the distribution policy opts in."
     },
     {
       "id": "release-set-frameworks-opt-in",
-      "text": "With distribution.memberFrameworks declared, a republished image member records frameworks: each go.putnami.dev/ module of its go.mod and each @putnami/ package its package.json resolves to an installed copy, with the version the build selected, the lowest of two copies. One built from workspace source records none. No match, or more than the protocol bound, records no field and never fails. Unchanged and reused members keep their record's frameworks."
+      "text": "An image member records framework versions only when the distribution policy opts in."
     },
     {
       "id": "release-set-members-by-ecosystem",
-      "text": "Members retain ecosystem/coordinate identity, owning publish/package routes and dependency closure; unselected sibling steps are excluded. Mixed runs retain requested verification providers without their unrelated publish jobs, even when no member changes. The provider receives selected tuples and frozen route provenance through an invocation-owned private versioned file. Inherited members and ambient/repository paths cannot supply same-run evidence."
+      "text": "Release-set members keep their ecosystem identity, owning routes and dependency closure."
     },
     {
       "id": "release-set-keeps-command-dependency-providers",
-      "text": "A release-set scope also retains, without their publish jobs, the providers of each command that a retained command depends on, transitively, through extension or project command dependencies, so a member build plans the generated clients it compiles."
+      "text": "A release-set scope keeps the providers of commands that its retained commands depend on."
     },
     {
       "id": "private-selected-publication-handoff",
-      "text": "After final executing plan attachment, a runner-private loopback callback receives the canonical selected publication tuple. Callback and capability are captured before repository execution, never serialized into jobs. Exact digest acknowledgment neither bypasses gates nor returns registry credentials. Preview/dry-run do not arm publication. An empty-member handoff arms only release-set authority to confirm the head. A callback without AFTER is refused at capture with a credential-free diagnostic."
+      "text": "A runner-private callback receives the selected publication tuple after the executing plan attaches."
     },
     {
       "id": "generated-output-drift",
-      "text": "A drift policy compares an output, executed or restored, with its path's bytes before the task wrote it. A difference is the diagnostic generated-output-drift naming the paths; fail fails the task with outputs written, warn keeps its status. An output with no prior bytes reports nothing outside a hosted run unless Git tracks a file under its root; then it warns; fail fails hosted or in CI. A pathFrom output is judged in a project root digest. No reference or verdict reaches a key, entry or failure cache."
+      "text": "A drift policy compares an output with its earlier bytes and reports generated-output-drift."
     },
     {
       "id": "generated-output-drift-refresh",
-      "text": "Outside CI and a hosted run, without --fail-on-drift, a terminal text run of a command without side effects or workload whose every failed task failed on generated-output-drift names each refreshed output and the planned clients bound to it, then runs once more, so the refreshed contract generates those clients and their consumers are checked. In CI, a hosted run, with --fail-on-drift, in machine output, on interrupt or when another task failed, it fails on the drift as before, with the same diagnostic."
+      "text": "A local terminal run without --fail-on-drift that fails only on output drift refreshes the outputs and reruns once."
     },
     {
       "id": "spec-gate-records-an-empty-evaluation",
-      "text": "A session whose spec gate ran records a verdict with no group and no diagnostic when no selected project states a requirement: every selected project a criteria-projection producer applies to ran one that succeeded and none emitted a projection; a project no producer applies to states none. When a producer applies but did not run, or it failed, was canceled or was skipped, the session writes no record or one that carries only its collection findings."
+      "text": "A spec gate records an empty verdict when no selected project states a requirement."
     },
     {
       "id": "spec-gate-evidence-scope",
-      "text": "A selected project's requirements resolve from observations its transitive dependencies, its DIRECT dependents and the projects whose featureAuthority.owner is one of its features already published: an unplanned attester answers from its report producer's cache entry, provenance contained in the reporting project. Other projects stay out of scope. A consulted source that did not support a check, or an exhausted scope, still blocks under enforce; a check no reachable source could report is warned."
+      "text": "A project's requirements resolve only from observations of itself, its transitive dependencies, direct dependents and its features' authority projects."
     },
     {
       "id": "spec-gate-rejects-an-out-of-scope-proof",
-      "text": "A check is observed in-session only from the owning project, its transitive dependencies, its DIRECT dependents or a project whose featureAuthority.owner is one of its features. Another project's observation grants no support: the owner's group carries a features.invalid_observation error naming the check, both projects, the proof file and three fixes (move the spectest.Proves call, add a dependency edge, declare featureAuthority). It blocks under enforce, the failure repeats it, and report prints it."
+      "text": "An out-of-scope observation grants no support and blocks under enforce."
     },
     {
       "id": "spec-gate-names-a-duplicated-proof",
-      "text": "When the reports of two tasks carry the same check of a requirement, the group carries a features.duplicate_observation finding that names the feature, the requirement, the check and the reporting projects. The requirement still blocks under enforce; the failure counts it as duplicated, apart from the missing ones, and repeats the finding. Under report the run prints it as a warning."
+      "text": "A check reported by two tasks yields a duplicate_observation finding naming the reporters."
     },
     {
       "id": "spec-gate-sets-apart-a-check-only-another-host-runs",
-      "text": [
-        "Outside CI and a hosted run, when the only unresolved checks of a requirement were reported unsupported-host and no observation names the CLI's GOOS/GOARCH, the requirement counts as unsupported-host:",
-        "a features.unsupported_host_requirement warning names the feature, the checks, their hosts and the run's host, and it does not block under enforce.",
-        "On a named host, in CI (any variable a CI service sets) or in a hosted run, the check stays missing and blocks."
-      ]
+      "text": "Outside CI and hosted runs, a check only another host runs warns without blocking."
     },
     {
       "id": "a-run-fails-on-its-selected-projects-findings",
-      "text": "After the session, the CLI reads the putnami-evidence artifact of every planned task, run or cached, stamps each finding with the project that owns its path, and fails the run on each error finding of a selected project, as <project>:evidence~verdict. A finding no project owns counts under every selection. Warnings print one line per project and rule with a count; each reaches the session record. A task declaring selection none gets no selection and keys none, so one entry serves every selection."
+      "text": "A run fails on each error finding of a selected project's evidence artifact."
     },
     {
       "id": "declared-verification-producers",
-      "text": "A session naming a verification command carries the spec gate, which plans those commands to recover cached reports and the declaring criteria commands to learn applicability. A warm hit restores both the verification report and the criteria projection. Coverage comes from verification jobs and replays under their command. A local or remote hit reports the coverage its producing run measured, with or without its cached events."
+      "text": "A session naming a verification command plans its report and criteria producers."
     },
     {
       "id": "batch-parity-and-live-cells-follow-declared-kinds",
-      "text": "A batch member tallies by its task's batchable.kind, names its phase from batchable.phase else its step id, and names its command in the meta event as a solo run does. The live view values a cell, its Tasks line and its failure cause by the command's kind: diagnostics counts errors and warnings, verification tests and coverage, files produced files; criteria or no kind shows status only. Columns follow the loaded vocabulary, then name order; width and hide priority follow kind, side effects and workload."
+      "text": "A batch member tallies like a solo run."
     },
     {
       "id": "publication-follows-declared-effects",
-      "text": "A job publishes when its command traits declare the registry side effect, whatever its name, and has external effects when its traits or task declare a registry or cloud effect. A job with external effects never reaches a remote cache. A run naming a registry command joins the release set and reads the distribution policy; that command alone executes under --dry-run. A member's package job is the one command its publisher's publish runs first with injectPublishChannels and the member's package step."
+      "text": "A job publishes when its command traits declare the registry side effect."
     },
     {
       "id": "publish-run-checks-declared-channels",
-      "text": "A publishing run fails when a selected project declares a publish channel that no planned job serves. A job serves a channel when its task declares it in publishChannels and the job is the project's own or depends on one of its jobs; the command's traits decide nothing. The failure names the project and its unserved channels. --<channel>=false opts a declared channel out. A project that declares no channel is not checked, and the owner of a release-set member is left to the release-set coordinator."
+      "text": "A publishing run fails when no planned job serves a declared publish channel."
     },
     {
       "id": "scoped-cache-bypass",
-      "text": "--no-cache-projects <selector> refuses cache reuse for the named projects' tasks and every planned task that transitively depends on one, while the rest of the run keeps its reuse. A bypassed task is never looked up, served, published or failure-replayed, and records no failure; only its success deletes one. The selector speaks the --projects grammar, ignores tag and exclude filters, and fails the run when it matches nothing. --no-cache subsumes it. Neither reaches a cache key or task params."
+      "text": "--no-cache-projects bypasses the cache for the named projects' tasks and their planned dependents."
     },
     {
       "id": "concurrent-session-output-exclusion",
-      "text": "No two sessions of a workspace write one task output at once. In one global order, a task locks its command-output directory, unless its serve step released it, and any project or workspace with a durable output, from a cache restore or execution through capture; a preparation writing the project tree locks it until its subprocess starts. A contended task names the holder's session, pid and tasks, then waits for release or cancellation. Nested sessions hold their spawner's locks. No lock is a cache input."
+      "text": "No two sessions of a workspace write one task output at once."
     },
     {
       "id": "concurrent-session-read-exclusion",
-      "text": "An executing task reading a resource it does not write shares its writers' lock: its project's, or the workspace's for a workspace resource, from its preparation through its capture, unless a serve step released it once ready. Sources take none; a restore reads nothing. Readers in several sessions hold it together, a writer in another session waits for all of them, and a reader waits for that writer. A wait behind readers prints one line saying another putnami process is reading, naming no one."
+      "text": "A writer in another session waits for the readers of its lock."
     },
     {
       "id": "a-serve-step-releases-its-command-output-once-it-started",
-      "text": "A serve-workload step, the terminal uncacheable step of a serve pipeline, whose task declares no command-output output releases its command-output lock once its process started, through its retries and capture, and keeps its writer locks until capture. Another session, such as a dependent's serve run, then runs that project's finite serve steps beside it. A finite step, and a serve step whose task declares a command-output output, keep the lock until capture. The process never sees the released lock held."
+      "text": "A serve step releases its command-output lock once its process started."
     },
     {
       "id": "a-serve-step-releases-its-reader-locks-once-ready",
-      "text": "A serve-workload step that reads a resource it does not write holds that reader lock, and a preparation lock on the same key, until its process claims readiness with a typed ready event for a server or a workload, or 30 seconds after its first attempt's process started when no claim came first. It then releases it through its retries and capture, so another session's writer of that resource, such as a generate, runs beside the server. The process never sees the released lock held."
+      "text": "A serve step releases its reader locks once ready, or 30 seconds after it started without a ready claim."
     },
     {
       "id": "scratch-generation-retention",
-      "text": "Workspace scratch has a 30-day generation lifetime. The next idle execution, install hook, or workspace cache gc reclaims the expired generation independently of extension names or project inventory. Shared leases protect runs and subprocesses; nested consumers never wait for exclusive ownership. An active lease is the only silent skip; others warn. Reaping requires cross-process locks, never follows symlinks, and retries failed deletion without extending retention. This is retention, not a byte quota."
+      "text": "Workspace scratch lives 30 days and is then reclaimed."
     },
     {
       "id": "failure-replay-cache",
-      "text": "A failed task is recorded locally at the key its success would use; a later run with unchanged inputs replays it without running, with its status, exit code, diagnostics and logs plus age and attempts. Canceled, skipped, bailed-out, leak and host-unsupported results are never recorded, nor is a timeout the CLI or an extension reports; one run counts one observation per key. A success at that key deletes the record under any selection or bypass, --retry-failed re-executes, and no record is shared remotely."
+      "text": "A failure its key explains is replayed without running while inputs are unchanged, unless --retry-failed, until a success at that key deletes it."
     },
     {
       "id": "extension-implementation-cache-key",
-      "text": "A task key names its extension's implementation: a local prepared runtime by its digest, or, with compiled inputs, by the executable the task runs and its uncompiled inputs; an installed extension by its tree without its version and executables, and by the executable the task runs; any other by its version. Version-only builds share entries; other changes or a toolchain pin move the key. A digest recorded beside a store entry is trusted only there, under the current schema."
+      "text": "A task key names its extension's implementation, so version-only builds share entries."
     },
     {
       "id": "unchanged-planning-reads-records",
-      "text": "Planning an unchanged workspace whose toolchains are Putnami home releases or name their own file (probe self) starts its git calls and, once per run, each declared settings command alone. Handshakes, probes and input-resolve answers are read from records keyed by what each follows: the runtime's store entry and file identity, the binary identity, or the extension's implementation, the request, the probe digest and the basis. A dispatcher is probed each run and checked once; failures are never recorded."
+      "text": "Planning an unchanged workspace reads handshakes, probes and input-resolve answers from records for a Putnami home release or a probe naming its own file, and probes any other binary each run."
     },
     {
       "id": "hosted-source-built-provider-identity",
-      "text": "A hosted run of a source workspace names a source-built provider it has not loaded yet by the digest from the workspace lock it loads the runtime under, the identity a loaded one carries, so a probe answer recorded by one synchronization of the run serves the next."
+      "text": "A hosted run names a not-yet-loaded source-built provider by its workspace-lock digest."
     },
     {
       "id": "unchanged-run-writes-nothing",
-      "text": "A run of an unchanged workspace whose tasks are cached or run every time writes no file outside .git and .putnami. A restore holds a tree that has its bytes, a directory leading to a kept path, or a project stamp differing only in fields the scheduler owns. Tasks sharing an output write the same content. An executing task re-stamps .gen/version.json only when its identity changes. After a commit that changes no file, the next run writes only stamps, and the run after it nothing."
+      "text": "A run of an unchanged, cached workspace writes no file outside .git and .putnami."
     },
     {
       "id": "selection-resolves-each-selector-once",
-      "text": "An impacted selection resolves each input selector query once, by the key of its answer and its project directory, and answers every changed path and task from that expansion; a failed resolution is asked again for the next path. Keys computed after the selection check each answer's basis again. The selected tasks, their keys and their results are the ones the selection gave before."
+      "text": "An impacted selection resolves each input selector query once, selecting the same tasks."
     },
     {
       "id": "go-embed-cache-inputs",
-      "text": "A task input that names an input selector keys the exact bytes of every file the extension that lists the selector answers through __putnami input-resolve, so a listed file edit moves the key and its dependents' keys and an older entry cannot restore. A failed call, a rejected or error answer or an unlisted selector fails the task before restore or execution; portable admission fails on a deleted listed file. Change impact reads listed files and basis paths only where the command may be planned."
+      "text": "An input selector keys the bytes of every file it lists."
     },
     {
       "id": "clientgen-key-reads-no-run-written-tree",
-      "text": "The client-generate-module key reads no file under .gen, which a build of the run writes: generation reads the committed clientgen.json and schema/openapi.json, and an edit to either moves the key. When a build writes .gen/schema and .gen/clientgen, the generation job starts with the key the run computed before any job started."
+      "text": "The client-generate-module key reads no file under .gen."
     },
     {
       "id": "result-only-remote-restore",
-      "text": "With a provider that echoes restore-result-only, a remote hit whose files no job of the run reads, in minimal mode or in toplevel mode outside the selected projects, moves no blob: it reports its cached status, writes nothing, and records a local result-only entry. A task keeps its files when a planned job depends on it, or waits on it and reads a file it writes, or it declares readByDependents, shares the waiter's execution or is unplanned. A run that reads the files restores the full entry or executes."
+      "text": "A result-only remote hit whose files no job reads moves no blob."
     },
     {
       "id": "tree-keyed-task-cache",
-      "text": "Two runs on one tree, at one base version of its release line, compute the same task cache key, whatever the commit, the branch or the checkout directory. A file pattern reads the build stamp without its build-time, commit and publication fields. A generate asset under the workspace root contributes its workspace-relative path and content; a stamp inside it keeps all but its build time. Otherwise, the commit reaches a key only through the publish version of a task with cache.versionAware or version-var."
+      "text": "Runs on one tree at one base version compute one task cache key, except that a version-aware task follows its publish version."
     },
     {
       "id": "a-verdict-policy-is-no-build-input",
-      "text": "A putnami.verdict-policy.json file is no task input unless a pattern names it in its last segment. A pattern by type or by directory, git:**, the empty pattern set, a generate asset directory and an extension runtime input leave it out of the key, so adding, editing or removing one moves no key and selects no task but those of a naming pattern. The workspace protocol states the CI protocol's file name."
+      "text": "A verdict-policy file is a task input only when a pattern names its file."
     },
     {
       "id": "release-baseline-cache-key",
-      "text": "A task that declares the releaseBaseline runtime input keys on its project's release baseline: the repository state, the line's tag pattern, the tag of its last release, the tree that tag holds at the project, and whether a commit since that tag that touches the project declares a breaking change. The key names no commit: a branch and its squash merge share it if they declare one break. A new tag, other content at the tag, a shallow clone and a changed breaking marker, even in a squash title, move it."
+      "text": "A task declaring the releaseBaseline input keys on its project's release baseline."
     },
     {
       "id": "tree-facts-follow-the-key",
-      "text": "A task that declares the trackedFiles, ignoredDirectories or repository runtime input keys on that fact, bounded to its project's directory or the workspace for a workspace task, and its job context carries the same value. A task that declares none gets no fact and keeps its key. A run reads each fact once, and extracts a line's last tag once per tag commit for the projects that declare releaseBaselineFiles, which moves no key."
+      "text": "A task keys on the tree facts it declares, and only those."
     },
     {
       "id": "release-baseline-files-follow-the-tag-commit",
-      "text": "A release baseline names the object its tag held at the project directory when the line's last release was read, read from that release's commit, so a tag moved during the run cannot pair a key with other files. An extraction of the baseline's files that fails keeps the task's key, since the key holds the baseline and not the files: the failure is logged, the context carries no release baseline, and the job reads Git."
+      "text": "A release baseline reads its files from the last release's commit."
     },
     {
       "id": "candidate-cut-and-history-follow-the-key",
-      "text": "A task that declares candidateFiles keys on the candidate cut its git: inputs cover, with each path's index mode, and one that declares workspaceCandidateFiles on the workspace's cut, which its job reads from one file of the run. A task that declares changeHistory gets the history since the run's impacted baseline only when its cache is disabled, and the history moves no key. A write outside .putnami reads the cut again for the next key or uncached job it reaches. A task that declares none keeps its key."
+      "text": "A task declaring a candidate cut keys on it, and change history moves no key."
     },
     {
       "id": "executed-directory-output-starts-empty",
-      "text": "Before a task executes, the engine empties each literal-path directory output that is required, under the command-output root, or declares emptied, keeping ceded and preserved subpaths and the build stamp, and removes each emptied file. A hit recording such an output empty or absent empties it, or else executes the task. Other hits and adopted results empty nothing; a retry empties again; a failure to empty fails the task. A key marker keeps entries stored without emptying from being served."
+      "text": "Before a task executes, the engine empties its required or emptied directory outputs."
     },
     {
       "id": "emptied-output-keeps-tracked-files",
-      "text": "An output that declares emptied and holds a file the Git index tracks outside its kept subpaths is never emptied: its execution fails before the subprocess starts, naming the output, its path, the file and the Git command that takes it out (git rm --cached when the file is gone from the worktree), and a hit whose restore would empty it is not served. Outside a Git work tree it is emptied as before; a work tree with no git program to read its index fails the task, naming the missing program."
+      "text": "An emptied output never deletes a Git-tracked file; execution fails first."
     },
     {
       "id": "session-written-input-keys",
-      "text": "A task is looked up, stored and shared at the key of the bytes it reads when it starts: a declared output an earlier task of the session wrote, by executing, whatever its verdict, or by restoring its entry, moves that key. A key computed before any task runs is never used for a task whose inputs another planned task may write. A setup a consumer starts is decided by the key that consumer computes when it starts."
+      "text": "A task is keyed on the bytes it reads at start, including earlier tasks' outputs."
     },
     {
       "id": "lazy-invocation-setup",
-      "text": "A finalizes relation whose pruneIf is absent, or valid and true, and whose producer no job outside its consumers waits for, starts its producer only when a consumer misses the cache, once, before any consumer executes. When every consumer is served from the cache or does not run, neither the producer nor its finalizer starts a process: the producer is skipped as not needed. A false or invalid pruneIf keeps the producer running."
+      "text": "A pruneable setup producer starts only when a consumer misses the cache."
     },
     {
       "id": "planned-write-reach",
-      "text": "Before any task runs, a planned write moves a key only when it can reach a file the key selects: not when the key's exclusions cover the written tree, its patterns do not match the written file, or, for an input selector, the write reaches neither a file the answer lists nor a path its basis selects, and no other planned write reaches that basis. A path a task reports is written anywhere under its declared within bound, or its whole root without one. A write the key may read under another name reaches it."
+      "text": "A planned write moves a key only when it reaches a file the key selects."
     },
     {
       "id": "job-context-names-member-types",
-      "text": "Every job context the core writes lists the complete workspace membership in workspaceProjects. Each entry names its resolved type: its putnami.json's, else its provider's, else application. It names its resolved runsWith: its putnami.json's list, else its provider's; without one it runs with nothing. It names as moduleGraphDependencies the direct dependencies only module-graph edges back, and without them it names none. selectedProjects and dependencyClosure carry none of the three."
+      "text": "Every job context lists workspace members with their resolved type and dependencies."
     },
     {
       "id": "extension-command-host-rpc",
-      "text": "An interactive extension subcommand launch opens one host RPC channel: a fresh Unix socket in a directory only the user can open, named by PUTNAMI_HOST_RPC, with 32 random bytes hex-encoded in PUTNAMI_HOST_RPC_TOKEN. The channel closes and its directory is removed when the process exits, whatever its exit. A planned job, a provider call and a hosted run receive neither variable, and a process drops the pair it inherited."
+      "text": "Outside hosted runs, an interactive extension subcommand gets one private host RPC channel."
     },
     {
       "id": "host-rpc-core-calls",
-      "text": "The channel speaks JSON-RPC 2.0, one request per line of at most 32 MiB; a larger frame is refused. A request without the launch token is refused, compared in constant time, and its connection closed. An unknown method is method-not-found. Calls run one at a time, and stopping the channel cancels the call in flight. host.hello returns the protocol version and methods, collaboration.call the envelope putnami <contract> <operation> --output=json prints, and verification.report what the cache corroborates."
+      "text": "The host channel speaks JSON-RPC 2.0 and refuses requests without the launch token."
     },
     {
       "id": "host-rpc-workspace-owners",
-      "text": "workspace.owners takes workspace-relative paths in io/fs form and answers one entry per path, in request order. A path's owners are the projects impact analysis treats as owners: its nearest project, every project that claims it as an asset, and, for a workspace-root file, every project whose provider watches it. They are sorted by ID; none gives an empty list. An empty list of paths, or a path outside io/fs form, is invalid params. Outside a workspace the method is unavailable."
+      "text": "workspace.owners answers each path with its owning projects, sorted by ID."
     },
     {
       "id": "host-rpc-version-lines",
-      "text": "version.lines answers the bound source revision and, for each version line or the one its scope names, the line's version at HEAD, whether HEAD carries the line's tag, the line's next release and the commits since the last release. After a failed graph refresh it names the recorded graph it used. A scope naming no line is invalid params, an invalid catalog or source revision is an invalid configuration, outside a workspace it is unavailable, and a git failure is a host error."
+      "text": "version.lines answers each version line's version, tag state and next release."
     },
     {
       "id": "host-rpc-workspace-probe",
-      "text": "workspace.probe answers a root and the projects and edges the workspace probes declare under it, merged as the workspace view merges them, sorted by path. In a workspace it answers the workspace's synchronized view. Outside one it runs the probes of the user scope's extensions on the caller's directory and writes nothing there. A failed or invalid probe answer, and a merge conflict, are error diagnostics of the answer, never a refused call."
+      "text": "workspace.probe answers the projects and edges the workspace probes declare under a root."
     },
     {
       "id": "source-bound-cache",
-      "text": "A task that declares cache.sourceBound stores and looks up its entry, locally and remotely, at a key derived from its cache key and its project's source binding: the stamped binding when storing, the current one when looking up, the empty one in an unmanaged workspace. A binding the CLI cannot compute inside a repository gives no hit and no store. Dependents fold the unchanged cache key, so a test-only edit keeps every key. A source-bound failure is never replayed, and its entry prunes no producer."
+      "text": "A source-bound task's cache entry is addressed by its key and source binding."
     },
     {
       "id": "source-bound-settle",
-      "text": "A successful execution of a source-bound task that moves its own project's binding executes once more at the binding it left, with or without the cache, so its outputs, its entry and the tree it leaves name one binding. A task settles at most once per run. A settling execution holds back its log lines, which repeat the ones the execution it settles printed, and renders its other events live; one that fails then renders the log lines it held."
+      "text": "A source-bound execution that moves its project's binding runs once more at the new one."
     },
     {
       "id": "command-kinds-and-traits",
-      "text": "A command's traits may declare its kind (verification, criteria, diagnostics or files), its workload (serve or once), that it rewrites sources, and that it consumes the release set; a batchable task may declare the kind and phase of its shared invocation. The validate command names each field outside a vocabulary. Discovery skips a manifest stamped below the contract these need, with the reason."
+      "text": "A command's traits may declare its kind, workload, source rewriting and release-set use."
     },
     {
       "id": "publish-tasks-declare-their-channels",
-      "text": "A task's v3 declaration may list publishChannels, the publish channels the task publishes, in the grammar of a project's publish list. The validate command names each task with an invalid list. Discovery skips a manifest stamped below the contract the list needs, with the reason, and a planned job exposes its task's channels."
+      "text": "A task may list the publishChannels it publishes, which its planned job exposes."
     },
     {
       "id": "a-package-run-with-no-channel-on-says-which-option-to-set",
-      "text": "A project for which no gated step of a matching packaging job would plan, after its options, publish list and the run's flags, packages nothing. A run whose --projects entry or positional target spells it fails with exit 2 naming options.<command>.<channel> and the flags; another selection (--all, --impacted, a glob, a watch iteration) warns plan.package_channels_off and keeps its exit code. A packaging job offering no channel always packages."
+      "text": "A package run planning nothing for a named project names the option to set."
     },
     {
       "id": "an-extension-manifest-names-its-extension",
-      "text": "An extension manifest names its extension. Strict validation and putnami extensions validate refuse a manifest without a name; the loader still loads an installed manifest without one, under its reference. Discovery names an extension from its manifest, else the name in its putnami.json, else its reference, takes its version from the manifest alone, and reads no package.json."
+      "text": "Strict validation refuses an extension manifest without a name."
     },
     {
       "id": "extension-flags-reach-their-command",
-      "text": "extensions validate refuses a manifest flag the core parses as a global flag, by name, short alias or boolean --no- negation, where its command never receives it, naming the field and the global. All commands get --max-parallel and --no-cache. A declaring subcommand or publisher gets --dry-run; other planned ones get a plan preview. A serve workload, or a command with no workload trait, gets --watch; interactive, only if watch defaults true. Interactive subcommands get --projects, --all and --baseline."
+      "text": "extensions validate refuses a manifest flag the core parses as a global flag."
     },
     {
       "id": "a-short-alias-reaches-the-task-under-its-long-name",
-      "text": "A flag spelled by the short alias a selected task or the extension subcommand declares reaches the params, the task inputs that read params, the cache key and the run marker under the flag's long name, so -t x and --test x run with the same key. A spelling no selected task declares as a short alias keeps its name. Spelling one flag both ways in one invocation is a usage error naming both spellings, and runs nothing."
+      "text": "A short alias reaches the task and cache key under the flag's long name."
     },
     {
       "id": "an-interactive-subcommand-refuses-a-preview-it-cannot-honor",
-      "text": "An interactive extension subcommand has no plan to preview. It refuses --plan, and refuses --dry-run unless its resolved flags declare dry-run, in a workspace and outside one; each refusal exits 2, names the flag and the subcommand, and runs nothing. A declaring subcommand runs and receives dry-run: true."
+      "text": "An interactive extension subcommand refuses --plan, and --dry-run unless it declares dry-run."
     },
     {
       "id": "source-bound-stamp",
-      "text": "A source-bound task rewrites its project's binding stamp whole, so a reader sees the earlier stamp or the new one. The source-bound tasks of one project take turns from the stamp rewrite to the capture of their entry, within a session and across sessions. A restore of paths the binding excludes keeps the project's computed binding."
+      "text": "A source-bound task rewrites its project's binding stamp whole."
     },
     {
       "id": "workload-lifecycle",
-      "text": "A command whose traits declare the serve workload streams until interrupted: it, or a group invocation running it, is promoted to watch unless its own --no-watch is set; a hosted run refuses it; a serve run, as a composition member's, streams only each selected project's terminal uncacheable step; no portable run carries it. The once workload streams once and forwards its exit code. A command declaring rewritesSources is never portable. Neither behavior follows a command's name."
+      "text": "A serve-workload command streams until interrupted, except in a hosted run, which refuses it."
     },
     {
       "id": "an-interactive-launch-names-the-directory-it-was-typed-in",
-      "text": "An interactive extension subcommand launch carries the absolute directory it was typed in as the job context's invocationDir and PUTNAMI_INVOCATION_DIR, and the typed output globals as params: verbose (--verbose, --debug), quiet, and color (false for --no-color, true for --color). The task keeps its working directory; userScope and PUTNAMI_CALLER_DIR stay absent in a workspace; outside one, the directory is the caller's. A planned job carries none, so no cache key reads them; an inherited value is dropped."
+      "text": "An interactive extension subcommand launch carries the directory it was typed in."
     },
     {
       "id": "a-group-default-takes-positionals",
-      "text": "When a command group's default subcommand declares positionals, `putnami <group> <word>` runs it for a word naming no subcommand of the group, with the word as its first argument. A declared subcommand wins, so a project named like one needs its id; a default without positionals refuses an unknown word. Help shows each positional in its usage line; completion offers project IDs after the group word for a first positional named project. Discovery skips such a manifest stamped too low, with the reason."
+      "text": "A group's default subcommand with positionals runs for a word naming no subcommand."
     },
     {
       "id": "a-flag-takes-its-ci-default-when-ci-is-set",
-      "text": "A manifest flag may declare a ciDefault, which replaces its default when the CI environment variable is set. Workspace options, project options and an explicit flag still win over it, and help shows both defaults. A flag with a ciDefault keys only the tasks that declare it as an input, so a CI run and a local run of any other task of the command share one cache entry."
+      "text": "A manifest flag's ciDefault replaces its default when CI is set."
     },
     {
       "id": "a-step-reads-the-changed-files",
-      "text": "A step can gate on the run's changed files (activation.changedFiles) and bind them (from: context, path selection.changedFiles). It is planned only for a project whose own directory holds a matching changed file, and binds the files its gate selects, project-relative and sorted, into its parameters and cache key; other steps' keys ignore the change. A run without a diff plans it nowhere; a portable request plans from the submitter's paths. A finalizer waits for planned consumers. It needs CLI contract 16."
+      "text": "A step may gate on and bind the run's changed files."
     },
     {
       "id": "an-interactive-command-stops-on-its-own-terms",
-      "text": "After a terminal signal cancels an interactive extension subcommand, the CLI waits up to 90 seconds for the child, which shares the terminal, to exit, then kills it; the CLI's shutdown bound covers that budget from before the child starts. A second signal kills the child at once, or as soon as it started. A child that exits by itself after the signal keeps its exit code, 0 included; the run exits 130 only when the child died by the signal or the CLI killed it."
+      "text": "After a terminal signal, the CLI waits up to 90 seconds for an interactive child, then kills it."
     },
     {
       "id": "project-setup-runs-in-the-project-extension",
-      "text": "projects create runs the project-setup job of the rendered project's extension with params path and, on a channel, putnami-channel. When a toolchain the job needs does not resolve, create runs the job with stage prepare, pins and installs what the lock misses, runs the job once, then the workspace installers if a toolchain the extension locks was newly pinned. A failed job runs no installer, keeps the project and names the create to rerun with --force; init names putnami deps install for a failed installer."
+      "text": "projects create runs the project-setup job of the rendered project's extension."
     },
     {
       "id": "create-declares-the-template-extension-once",
-      "text": "projects create declares the template's extension in the workspace config unless the workspace already declares it, by its name or by a local path whose manifest names it, so a workspace that loads the extension from its source gains no published build of it."
+      "text": "projects create declares the template's extension unless the workspace already declares it."
     },
     {
       "id": "deps-add-refuses-the-version-none",
-      "text": "putnami deps add refuses a module spec at the version none before any job runs, with a usage error that names the deps remove command for those modules and the --projects selector the command was given. A spec splits at its last @ that is not its first character, so @scope/pkg@none is refused as @scope/pkg, and @scope/pkg alone is not."
+      "text": "putnami deps add refuses a module spec at the version none."
     },
     {
       "id": "deps-edit-runs-in-the-project-extension",
-      "text": "deps add and deps remove run the deps-edit job of the selected project's extension for that project only, with the params action, edits (one {project, path, modules} entry) and, under --dry-run, dry-run true; the CLI prints a summary the job marks always visible. deps prune hands it each manifest finding with the target directories. The extension is the first by name the project lists that declares the job. A project whose extensions declare none is refused, naming them. A failed job fails the command."
+      "text": "deps add and deps remove run the deps-edit job of the selected project's extension."
     },
     {
       "id": "the-cache-provider-owns-its-configuration",
-      "text": "The core reads no remote cache configuration: no .putnami/cache.json and no PUTNAMI_CACHE_URL or PUTNAMI_CACHE_MODE. When an extension declares the cache provider and the trust is not none, the run uses that provider, which resolves its configuration. A provider that is not ready stops, and the run builds locally with no notice. A run starts at most one provider."
+      "text": "The core reads no remote cache configuration; the declared cache provider resolves its own."
     },
     {
       "id": "a-declared-provider-that-cannot-serve-says-so-once",
-      "text": "When an extension declares the cache provider and the provider cannot serve the run, the run builds locally and says so once on stderr with the cause: a hosted run removed the provider from a path extension, the provider fails to start, or its initialize handshake fails. An extension skipped for another reason adds no notice."
+      "text": "A declared cache provider that cannot serve the run is reported once."
     },
     {
       "id": "a-step-may-read-no-command-option-layer",
-      "text": "A pipeline step with commandLayerInputs: false takes no filePatterns or envInputs from its project's command option layers (options.<command> and its <extension>:<command> forms): a file only such a layer selects moves neither its cache key nor its selection, nor its dependents' through it. The extension layer still reaches it; a step without the field reads every layer. The field requires CLI contract 23. The TypeScript and Go test steps that run build tasks declare it."
+      "text": "A step declaring commandLayerInputs false reads no command option layer."
     },
     {
       "id": "the-impact-index-answers-for-the-tasks-a-project-runs",
-      "text": "A project's option layer claims only the tasks of commands the planner may run in that project, as a task's own input ports do. A `^` reference reaches a dependent only when a command that declares it may be planned there, so one stack's `^test` carries no other stack's test step to a dependent."
+      "text": "A project claims only tasks of commands the planner may run there."
     },
     {
       "id": "a-task-only-a-dependent-runs-claims-no-step-of-the-project",
-      "text": [
-        "A port read in a project only because a dependent may run its command claims that task alone there: the project runs none of its own steps after it, so another stack's step of the same name claims nothing.",
-        "A `closure` port's scope travels through every dependent but claims its task there only where a command that declares the port may be planned; carried alone, it moves no extension's runtime."
-      ]
+      "text": "A port read only for a dependent claims no step of the project."
     },
     {
       "id": "a-run-records-whether-the-remote-cache-answered",
-      "text": [
-        "A run's cache record holds remote only when the run looked a remote cache up: answered is true when every lookup got an answer, a hit or a miss, so a cold cache answers.",
-        "Otherwise the record counts the failed lookups and gives one reason from a closed set, refused over unreachable over timeout, and every lookup failure maps into that set."
-      ]
+      "text": "A run's cache record says whether the remote cache answered."
     },
     {
       "id": "a-project-adds-what-a-command-waits-for",
-      "text": [
-        "The commands a project file names under commands.<command>.dependsOn join, for that project's jobs of the command alone, the dependsOn the extension manifests declare: the planner plans each prerequisite and orders the command's root steps after its leaves, as it does a manifest's command or ^command dependency.",
-        "A prerequisite the project runs no job of adds no edge."
-      ]
+      "text": "A project's commands.<command>.dependsOn adds prerequisites for that project's jobs only."
     },
     {
       "id": "a-key-reads-a-dependency-that-publishes-none",
-      "text": [
-        "A cacheable task's key folds, for a direct dependency in another project whose cache is off, the key it would have, and for one in its own project, the digest of the keys and would-be keys that reach it from other projects: a change to the inputs of a delegated upstream build moves the key of a task that waits for it.",
-        "Neither addresses an entry, and a dependency that publishes a key contributes it as before."
-      ]
+      "text": "A task's key folds the would-be key of a dependency whose cache is off."
     },
     {
       "id": "a-key-folds-the-artifact-it-binds",
-      "text": [
-        "A task port that folds an artifact keys its consumer on the digest of the producer output its step binds, not on the producer's key: an edit that writes the same bytes keeps the key. The binding plans its producers, ^step each direct dependency running it; an optional port without one folds a fixed absent value.",
-        "Before a producer runs, the key folds the digest its local entry recorded, else its key; the consumer is keyed again when it starts. No digest reads the build stamp."
-      ]
+      "text": "A task port folding an artifact keys on the producer output's digest."
     },
     {
       "id": "a-consumer-keys-on-the-generation-of-its-clients",
-      "text": [
-        "With the shipped Go and TypeScript extensions, a test, serve or build of a consumer selected alone plans the generation of every client in its dependency closure, a library client with no test file included.",
-        "The consumer's jobs that compile the client reach it over functional edges, and its key folds the provider's contract digest: a contract edit moves their keys, so no verdict stored against the previous client is replayed."
-      ]
+      "text": "A consumer selected alone plans generation of its clients and keys on their contract digest."
     },
     {
       "id": "the-scheduler-admits-the-cpu-it-grants",
-      "text": [
-        "After a cache miss, a task with history reserves its measured occupancy, at least one CPU, at most its ceiling; one with none one CPU. A hit or serve reserves none. A waiter starts while any CPU is free.",
-        "A task with history is granted its ceiling raised to the CPUs running ceilings leave free; one with none the whole capacity. A weight scales occupancy before the critical-path lift.",
-        "auto and max run one worker per CPU of capacity, eco half, and a serve step adds one."
-      ]
+      "text": "After a cache miss, a task reserves its measured CPU occupancy, or one CPU without history."
     },
     {
       "id": "a-background-job-is-never-held-by-its-terminal",
-      "text": "On Linux, a job that is not interactive starts with SIGTTOU and SIGTTIN ignored, so it sets the attributes of the run's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the job restores them and job control stops it anyway, the run finds it within two seconds, ends the job and fails it with the process, its signal and what to do. An interactive job starts with the CLI's own dispositions, in its foreground group."
+      "text": "On Linux, a non-interactive job writes to its terminal without stopping, and one that job control stops anyway fails within two seconds."
     },
     {
       "id": "a-workspace-hook-is-never-held-by-its-terminal",
-      "text": "On Linux, a workspace hook starts as a job that is not interactive does: with SIGTTOU and SIGTTIN ignored, in a process group of its own, so it sets the attributes of the CLI's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the hook restores them and job control stops it anyway, the CLI finds it within two seconds, ends the hook and fails it as stopped, with the hook, the process, its signal and what to do, not as timed out."
+      "text": "On Linux, a workspace hook writes to its terminal without stopping, and one that job control stops anyway fails as stopped within two seconds."
     },
     {
       "id": "a-cycle-among-delegated-projects-loads",
-      "text": "A dependency cycle loads only when every project of its component names an extension and each one it names declares workspace.buildGraphEdges; a recorded view that holds such a cycle is adopted. The scheduler orders the components, a member waits for what its component depends on outside it, and the build tool orders the members' targets. Any other cycle fails the load, and a member's task of an extension that does not declare it fails the plan; each names the cycle and its projects."
+      "text": "A dependency cycle loads only when its projects' extensions declare workspace.buildGraphEdges."
     },
     {
       "id": "the-machine-process-accelerates-and-never-decides",
-      "text": "A machine process run gives the plan, keys, outcomes and exit code of one in its own process, rerunning it if its worker ends. A job command its worker could not hold is rerun idle, executing and writing nothing, then held; a changed tree keys only what its change reaches. Its variable or setting turns it off; CI and a job's CLI keep it off despite the variable."
+      "text": "A machine process run gives the plan, keys, outcomes and exit code its own process would."
     },
     {
       "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",
-      "text": "A run whose command's loaded jobs declare registry side effects raises a remote cache trust of any to ci, so a release reads no cache entry a developer machine wrote. A cloud side effect, such as a deploy's, raises none; a command whose loaded jobs declare none keeps the trust, and no run lowers a trust."
+      "text": "A run with registry side effects raises a remote cache trust of any to ci."
     },
     {
       "id": "a-supplied-flag-token-carries-one-value-to-every-command",
-      "text": "In a command list, a supplied flag token carries one value to every command that declares the flag, each applying it under its own declaration. Two declarations that read the token differently, by type, short alias or choices, fail the run with a usage error that names the flag and the commands and how to run them separately. A different default or description is no conflict, and an unsupplied flag never conflicts."
+      "text": "A supplied flag carries one value to every listed command declaring it."
     }
   ],
   "decisions": [

@@ -3,7 +3,7 @@
   "protocolVersion": 1,
   "feature": "cli/diagnostics-results",
   "outcomes": [
-    "A failed run names what failed and where, and recorded sessions tell what a run cost, checked and reused without rerunning it"
+    "A failed run names what failed and where, and recorded sessions tell what a run cost, checked and reused without rerunning it."
   ],
   "requirements": [
     {
@@ -16,19 +16,19 @@
     },
     {
       "id": "bounded-test-output",
-      "text": "Report diagnostics obey count and message limits and account for omissions; attributed log events survive batch splitting."
+      "text": "Report diagnostics obey count and message limits and account for omissions."
     },
     {
       "id": "a-passing-test-prints-its-counts",
-      "text": "A passing or cached test step's text line prints its passed and skipped counts, or its task's summary instead."
+      "text": "A passing or cached test step's text line prints its passed and skipped counts."
     },
     {
       "id": "a-run-summarizes-its-checks",
-      "text": "A run of checks ends with at most ten plain summary lines; --verbose adds detail."
+      "text": "A run of checks ends with at most ten plain summary lines."
     },
     {
       "id": "doctor-gate",
-      "text": "Doctor is deterministic; production stops before execution on unwaived high or critical findings and fails closed when the gate is unavailable or malformed."
+      "text": "Doctor is deterministic, and production stops before execution on unwaived high or critical findings, failing closed when the gate is unavailable."
     },
     {
       "id": "doctor-machine",
@@ -36,7 +36,7 @@
     },
     {
       "id": "doctor-names-a-missing-readme",
-      "text": "Doctor reports a project without a root README.md as advisory, with a remediation, in every profile; templates and generated clients are exempt."
+      "text": "Doctor reports a project without a root README.md as advisory, with a remediation, except templates and generated clients."
     },
     {
       "id": "redaction",
@@ -44,23 +44,23 @@
     },
     {
       "id": "terminal-outcome",
-      "text": "An interactive extension subcommand past its deadline exits 1 naming the command; one a signal ends exits 1 naming the signal, except SIGINT: 130, no line."
+      "text": "An interactive extension subcommand past its deadline or ended by a signal exits 1, or 130 for SIGINT."
     },
     {
       "id": "bounded-machine-detail",
-      "text": "Machine JSONL is bounded, failure first, sanitized and recorded, streams one task:start and task:end per task, and never changes the verdict."
+      "text": "Machine JSONL is bounded, failure first and sanitized, and never changes the verdict."
     },
     {
       "id": "opening-session-identity",
-      "text": "The opening scheduler event names the written plan before tasks start, prepared once; a sessionless scheduler omits it."
+      "text": "The opening scheduler event names the written plan before tasks start."
     },
     {
       "id": "session-record-durability",
-      "text": "Export forwards recorded sessions verbatim, oldest first by recorded start, deduplicated; --since is inclusive. Retention is configurable, its default unchanged."
+      "text": "Export forwards recorded sessions verbatim, oldest first and deduplicated."
     },
     {
       "id": "gated-tree-identity",
-      "text": "putnami tree fingerprint prints one digest of HEAD, the tracked diff and untracked content of the worktree it runs in, needing no workspace. A session records it, its head and dirty verdict before its first task, or nothing when undeterminable."
+      "text": "putnami tree fingerprint prints one digest of the worktree it runs in, and a session records it before its first task."
     },
     {
       "id": "recorded-run-context",
@@ -68,35 +68,35 @@
     },
     {
       "id": "session-summary-view",
-      "text": "Summary gives one row per session, oldest first, deduplicated, with tasks, CPU, wall, selection and outcome; --command matches the exact command set; a nested run is marked, never a gate."
+      "text": "Summary gives one row per session, oldest first and deduplicated, with tasks, CPU, wall, selection and outcome."
     },
     {
       "id": "task-input-digest",
-      "text": "Each executed or reused task record carries inputDigest, its cache key, moving only for a touched input's consumers; a skipped one has none. --by-digest groups records with executed, reused and failed counts, digestless ones apart."
+      "text": "Each executed or reused task record carries inputDigest, its cache key, and --by-digest groups records by it."
     },
     {
       "id": "doctor-names-unreachable-agent-hooks",
-      "text": "Doctor reports, advisory and at the workspace root, a host whose user hook file lacks the workspace's hooks, an unrecorded repository and putnami off the PATH, naming putnami install, a setup script and /hooks; reachable hooks report nothing."
+      "text": "Doctor reports, as advisory, a host whose hooks are unreachable, and nothing when they are reachable."
     },
     {
       "id": "doctor-names-the-last-agent-hook-failure",
-      "text": "Doctor warns at the workspace root of its last agent hook failure within 24 hours, with its time, host, event and error; an older, foreign or rootless failure reports nothing."
+      "text": "Doctor warns of the workspace's last agent hook failure within 24 hours, and nothing for an older one."
     },
     {
       "id": "a-retired-extension-is-named",
-      "text": "putnami install warns of each retired extension the workspace binds and goes on; doctor names each, and is quiet without one."
+      "text": "putnami install warns of each retired extension the workspace binds and goes on, and doctor names each."
     },
     {
       "id": "a-run-reports-its-orchestration-cost",
-      "text": "The session and result carry engine phase walls and task waits, an unmeasured one absent, never zero; engine and SDK jobs count processes by kind and git calls by subcommand."
+      "text": "The session and result carry engine phase walls and task waits, an unmeasured one absent rather than zero."
     },
     {
       "id": "a-run-reports-its-orchestration-cpu",
-      "text": "An SDK job reports its CPU apart from its children's; the --trace-profile summary prints orchestration CPU, its share and ms per task."
+      "text": "An SDK job reports its CPU apart from its children's, and the --trace-profile summary prints orchestration CPU."
     },
     {
       "id": "a-run-reports-the-cpu-it-grants-and-the-machine-load",
-      "text": "The capacity report carries CPUs, workers, and samples of granted subprocess CPU and machine load; --trace-profile prints both peaks."
+      "text": "The capacity report carries CPUs, workers, and samples of granted subprocess CPU and machine load."
     }
   ],
   "decisions": [
