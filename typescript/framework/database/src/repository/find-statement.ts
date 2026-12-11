@@ -1,7 +1,7 @@
 import { RepositoryError, type RepositoryErrorCode } from '../errors';
 import type { EntityHelper } from '../metadata/entity.helper';
 import { assertSafeIdentifier } from '../metadata/identifier';
-import { clientColumnKey, fromCamel } from '../postgres/sql-query';
+import { fromCamel } from '../postgres/sql-query';
 import type { TableDefinition } from '../table';
 import { parseConditionValue } from './query-builder';
 
@@ -271,36 +271,26 @@ function orderByClause<T extends TableDefinition>(helper: EntityHelper<T>, order
   return parts.length > 0 ? `ORDER BY ${parts.join(', ')}` : '';
 }
 
-/** The longest identifier PostgreSQL keeps whole, in bytes: a longer alias comes back truncated. */
-const MAX_IDENTIFIER_BYTES = 63;
-
 /**
  * The columns a compiled find selects: each field of the schema, in its order,
  * written as the client's `sql(name)` builder writes it, under its property
  * name when the two differ (`"created_at" AS "createdAt"`). The driver's rows
  * then hold the entity's keys, in its order, and are read in place (see
- * EntityHelper.driverEntities). A field is aliased only when the client reads
- * its column under that property today and reads the property back as it is;
- * when one field is not, the find selects `*` and its rows are copied, as
- * before: its entities keep exactly the fields they held.
+ * EntityHelper.driverEntities). When no such list gives each field the value
+ * a row of every column gives it (EntityHelper.inPlaceOutputs), the find
+ * selects `*` and its rows are copied, as before.
  */
 function selectList<T extends TableDefinition>(helper: EntityHelper<T>): string {
+  const outputs = helper.inPlaceOutputs();
+  if (outputs === undefined || outputs.length === 0) return '*';
+  const props = Object.keys(helper.schemaDefinition);
   const columns: string[] = [];
-  for (const prop of Object.keys(helper.schemaDefinition)) {
-    const column = quoted(helper.columnName(prop));
-    const read = clientColumnKey(column.slice(1, -1));
-    if (column === `"${prop}"`) {
-      columns.push(column);
-      continue;
-    }
-    const aliased =
-      (read === prop || read === helper.columnName(prop)) &&
-      clientColumnKey(prop) === prop &&
-      Buffer.byteLength(prop) <= MAX_IDENTIFIER_BYTES;
-    if (!aliased) return '*';
-    columns.push(`${column} AS "${prop.replaceAll('"', '""')}"`);
+  for (let i = 0; i < props.length; i++) {
+    const column = quoted(helper.columnName(props[i] as string));
+    const output = `"${(outputs[i] as string).replaceAll('"', '""')}"`;
+    columns.push(column === output ? column : `${column} AS ${output}`);
   }
-  return columns.length > 0 ? columns.join(', ') : '*';
+  return columns.join(', ');
 }
 
 /**

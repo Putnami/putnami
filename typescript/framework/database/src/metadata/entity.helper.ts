@@ -9,7 +9,7 @@ import {
 } from '@putnami/runtime';
 import { type AcceptedInput, compileAcceptedInput } from '@putnami/utils';
 import { RepositoryError, RepositoryErrorCode } from '../errors';
-import { clientColumnKey, clientRow, clientRows, clientValue } from '../postgres/sql-query';
+import { clientColumnKey, clientRow, clientRows, clientValue, fromCamel } from '../postgres/sql-query';
 import { type ColumnOptions, isKeyDefinition, type KeyOptions, type TableDefinition, type TableField } from '../table';
 import type { DatabaseValue } from '../type.type';
 import { assertSafeIdentifier } from './identifier';
@@ -335,6 +335,33 @@ export class EntityHelper<T extends TableDefinition> {
     return entity;
   }
 
+  /**
+   * @internal The name each field's column can be selected under, in schema
+   * order, so that a row of them is read in place as its entity, with the
+   * value each field reads from a row of every column of the table; or
+   * undefined when no such names exist (a field read from another field's
+   * column, a name the client does not keep as it is, a name past 63 bytes).
+   * A compiled find then selects `*`.
+   */
+  inPlaceOutputs(): readonly string[] | undefined {
+    const readers = this.readers ?? this.buildReaders();
+    const columns = readers.map((reader) => fromCamel(reader.column));
+    const outputs = readers.map((reader) => reader.prop);
+    const whole = driverShape(columns, readers);
+    const aliased = driverShape(outputs, readers);
+    if (!aliased.inPlace) return undefined;
+    for (let i = 0; i < readers.length; i++) {
+      const name = outputs[i] as string;
+      if (name === '' || Buffer.byteLength(name) > MAX_IDENTIFIER_BYTES) return undefined;
+      if (Buffer.byteLength(columns[i] as string) > MAX_IDENTIFIER_BYTES) return undefined;
+      // A row of every column gives the field its own column's value.
+      const source = whole.sources[i] as DriverSource;
+      const read = source.column ?? source.property;
+      if (read !== columns[i]) return undefined;
+    }
+    return outputs;
+  }
+
   private buildReaders(): readonly FieldReader[] {
     const readers: FieldReader[] = [];
     for (const [prop, field] of Object.entries(this.tableDef.schema)) {
@@ -436,6 +463,9 @@ function readInPlace(row: Record<string, unknown>, sources: readonly DriverSourc
   if (transforms) transformFields(row, sources);
   return row;
 }
+
+/** The longest identifier PostgreSQL keeps whole, in bytes: a longer name comes back truncated. */
+const MAX_IDENTIFIER_BYTES = 63;
 
 /** What {@link driverValue} answers for a row that lacks a column it reads. */
 const MISSING: unique symbol = Symbol('missing column');

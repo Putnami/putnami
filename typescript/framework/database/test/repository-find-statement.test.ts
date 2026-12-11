@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { DateIso, Optional } from '@putnami/runtime';
 import { SQL } from 'bun';
 import { RepositoryError } from '../src/errors';
-import { Column, Key, Repository, Table } from '../src/index';
-import { CapturedQuery, createSqlClient } from '../src/postgres/sql-query';
+import { Column, entityHelper, Key, Repository, Table } from '../src/index';
+import { CapturedQuery, createSqlClient, fromCamel } from '../src/postgres/sql-query';
 import { MAX_FIND_NODES, MAX_FIND_ORDERS } from '../src/repository/find-statement';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory } from '../src/transaction';
@@ -135,10 +135,49 @@ describe('the statement of a find', () => {
       Table('find_unrelated', { id: Key(String), name: Column(String, { columnName: 'full_name' }) }),
       Table('find_snake_prop', { id: Key(String), user_name: Column(String, { columnName: 'login' }) }),
       Table('find_long_prop', { id: Key(String), [`p${'x'.repeat(63)}`]: Column(String, { columnName: 'c' }) }),
+      Table('find_long_column', { id: Key(String), short: Column(String, { columnName: `c${'_x'.repeat(40)}` }) }),
+      // An alias that is another field's column: swapped, chained, or met first.
+      Table('find_swap', {
+        id: Key(String),
+        name: Column(String, { columnName: 'title' }),
+        title: Column(String, { columnName: 'name' }),
+      }),
+      Table('find_chain', {
+        id: Key(String),
+        status: Column(String, { columnName: 'state' }),
+        state: Column(String, { columnName: 'phase' }),
+      }),
+      Table('find_pair', {
+        id: Key(String),
+        userName: Column(String, { columnName: 'login' }),
+        user_name: Column(String),
+      }),
     ];
     for (const [i, table] of tables.entries()) {
       await new Repository(table).get({ id: 'x' } as never);
       expect((sentTemplate(sent[i + 1]).strings as readonly string[])[0]).toStartWith('SELECT * FROM ');
+    }
+  });
+
+  it('reads from its column list the entity a row of every column gives', () => {
+    const schemas = [
+      { id: Key(String), ownerId: Column(String), createdAt: Column(String, { columnName: 'created_at' }) },
+      { id: Key(String), tags: Column(String, { columnName: 'tagList' }), order: Column(String) },
+      { id: Key(String), a: Column(String, { columnName: 'b' }), c: Column(String, { columnName: 'd' }) },
+      { id: Key(String), name: Column(String, { columnName: 'title' }), title: Column(String, { columnName: 'name' }) },
+    ];
+    for (const [i, schema] of schemas.entries()) {
+      const helper = entityHelper(Table(`find_parity_${i}`, schema as never));
+      const props = Object.keys(schema);
+      const columns = props.map((prop) => fromCamel(helper.columnName(prop)));
+      const whole = Object.fromEntries(columns.map((column) => [column, `v:${column}`]));
+      const expected = helper.driverEntities([whole]);
+      const outputs = helper.inPlaceOutputs();
+      if (outputs === undefined) continue;
+      const row = Object.fromEntries(outputs.map((output, j) => [output, `v:${columns[j]}`]));
+      const read = helper.driverEntities([row]) as unknown[];
+      expect(read).toStrictEqual(expected as unknown[]);
+      expect(read[0]).toBe(row);
     }
   });
 
