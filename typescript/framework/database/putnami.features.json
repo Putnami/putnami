@@ -144,6 +144,15 @@
             "kind": "acceptance",
             "checks": ["a-repository-operation-reads-the-async-context-once"]
           }
+        },
+        {
+          "id": "compiled-find-reads-rows-in-place",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-compiled-find-selects-the-schema-columns-and-reads-its-rows-in-place"]
+          }
         }
       ]
     },

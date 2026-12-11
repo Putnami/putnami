@@ -312,6 +312,10 @@ export class EntityHelper<T extends TableDefinition> {
    */
   private readDriverRow(row: unknown, shape: DriverShape): unknown {
     if (row === null || typeof row !== 'object' || Array.isArray(row)) return undefined;
+    if (shape.inPlace && Object.getPrototypeOf(row) === Object.prototype) {
+      const read = readInPlace(row as Record<string, unknown>, shape.sources);
+      if (read !== undefined) return read;
+    }
     const entity: Record<string, unknown> = {};
     const sources = shape.sources;
     let transforms = false;
@@ -391,6 +395,46 @@ interface DriverShape {
   /** The column list, as the driver names the columns of a row. */
   readonly columns: readonly string[];
   readonly sources: readonly DriverSource[];
+  /**
+   * Whether a row of these columns holds the entity's keys, in its order:
+   * each column is the property of the field read at its place, and nothing
+   * else. Such a row becomes its entity in place, with no copy.
+   */
+  readonly inPlace: boolean;
+}
+
+/** The one driver column a source reads, or undefined when it reads two. */
+function soleColumn(source: DriverSource): string | undefined {
+  if (source.column !== undefined) return source.property === undefined ? source.column : undefined;
+  return source.property;
+}
+
+/**
+ * `row`, a plain driver row whose columns are its entity's properties in
+ * order (a shape {@link DriverShape.inPlace}), made its entity in place: each
+ * value as {@link EntityHelper.readDriverRow} reads it into a copy. Undefined,
+ * the row untouched, when a column has no value: the copy then leaves its
+ * field out.
+ */
+function readInPlace(row: Record<string, unknown>, sources: readonly DriverSource[]): unknown {
+  for (let i = 0; i < sources.length; i++) {
+    if (row[(sources[i] as DriverSource).reader.prop] === undefined) return undefined;
+  }
+  let transforms = false;
+  for (let i = 0; i < sources.length; i++) {
+    const reader = (sources[i] as DriverSource).reader;
+    const value = row[reader.prop];
+    const plain = clientValue(value);
+    if (reader.options.fromDatabase) {
+      transforms = true;
+      if (plain !== value) row[reader.prop] = plain;
+    } else {
+      const read = entityValue(reader, plain as DatabaseValue);
+      if (read !== value) row[reader.prop] = read;
+    }
+  }
+  if (transforms) transformFields(row, sources);
+  return row;
 }
 
 /** What {@link driverValue} answers for a row that lacks a column it reads. */
@@ -446,7 +490,12 @@ function driverShape(columns: string[], readers: readonly FieldReader[]): Driver
       property: reader.column === reader.prop ? undefined : lastColumn(reader.prop),
     }),
   );
-  return { columns, sources };
+  let inPlace = sources.length === columns.length;
+  for (let i = 0; inPlace && i < sources.length; i++) {
+    const source = sources[i] as DriverSource;
+    inPlace = source.reader.prop === columns[i] && soleColumn(source) === columns[i];
+  }
+  return { columns, sources, inPlace };
 }
 
 /**

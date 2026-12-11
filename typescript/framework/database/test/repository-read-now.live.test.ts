@@ -60,6 +60,18 @@ const Orders = Table(
   },
   { db: DATASOURCE },
 );
+/** The same table, with the columns it has: a reserved word, a custom column name; the table has one the schema lacks. */
+const OrdersKnown = Table(
+  ordersTable,
+  {
+    tenantId: Key(String),
+    id: Key(Int),
+    order: Column(Int),
+    user: Column(Optional(String)),
+    label: Column(Optional(String), { columnName: 'display_name' }),
+  },
+  { db: DATASOURCE },
+);
 
 let admin: SqlClient;
 let previousOverride: string | undefined;
@@ -91,7 +103,7 @@ async function waitFor(check: () => Promise<boolean>): Promise<void> {
 async function waitingFinds(): Promise<number> {
   const [row] = await admin`
     SELECT count(*)::int AS n FROM pg_stat_activity
-    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ${`SELECT * FROM "${table}"%`}
+    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ${`SELECT % FROM "${table}" %`}
   `;
   return row?.['n'] as number;
 }
@@ -167,7 +179,9 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
     const orders = new Repository(Orders);
     const T = `"${table}"`;
     const O = `"${ordersTable}"`;
-    const cases: [() => Promise<unknown>, typeof Things | typeof Orders, string, unknown[]][] = [
+    // A compiled find selects the schema's columns: on Orders, whose table lacks `absent`, it fails with 42703.
+    const lacking = { code: '42703' };
+    const cases: [() => Promise<unknown>, typeof Things | typeof Orders, string, unknown[], unknown?][] = [
       [() => things.get({ id: 't1' }), Things, `SELECT * FROM ${T} WHERE id = $1`, ['t1']],
       [() => things.get({ id: 'missing' }), Things, `SELECT * FROM ${T} WHERE id = $1`, ['missing']],
       [
@@ -187,14 +201,16 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
         Orders,
         `SELECT * FROM ${O} WHERE tenant_id = $1 AND id = $2`,
         ['a', 1],
+        lacking,
       ],
       [
         () => orders.find({ tenantId: 'a' }, { orderBy: 'order desc' }),
         Orders,
         `SELECT * FROM ${O} WHERE tenant_id = $1 ORDER BY "order" DESC`,
         ['a'],
+        lacking,
       ],
-      [() => orders.find({ user: 'u2' }), Orders, `SELECT * FROM ${O} WHERE "user" = $1`, ['u2']],
+      [() => orders.find({ user: 'u2' }), Orders, `SELECT * FROM ${O} WHERE "user" = $1`, ['u2'], lacking],
       // A composed find: an operator.
       [
         () => orders.find({ order: { gte: 2 } } as never, { orderBy: 'tenantId, id' }),
@@ -205,8 +221,8 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
     ];
     const connection = spyOn(Repository.prototype as never, 'findOnConnection' as never);
     try {
-      for (const [find, definition, query, params] of cases) {
-        const expected = await viaClient(definition, query, params);
+      for (const [find, definition, query, params, failure] of cases) {
+        const expected = failure ?? (await viaClient(definition, query, params));
         expect(await listed(find, false)).toEqual(expected);
         expect(await listed(find, true)).toEqual(expected);
       }
@@ -227,12 +243,20 @@ describe.skipIf(!dockerAvailable)('a compiled find on the pool client against Po
       bytes: new Uint8Array([7]),
       label: '<one>',
     } as never);
-    expect(await orders.get({ tenantId: 'a', id: 2 })).toMatchObject({
+    expect(await outcome(() => orders.get({ tenantId: 'a', id: 2 }), false)).toEqual({ code: '42703' });
+    // The columns the table has, under their properties; the one the schema lacks is not read.
+    const known = new Repository(OrdersKnown);
+    expect(await known.get({ tenantId: 'a', id: 2 })).toEqual({
       tenantId: 'a',
       id: 2,
       order: 1,
       user: null,
+      label: null,
     } as never);
+    expect(await known.find({ tenantId: 'a' }, { orderBy: 'id' })).toEqual([
+      { tenantId: 'a', id: 1, order: 3, user: 'u1', label: 'first' },
+      { tenantId: 'a', id: 2, order: 1, user: null, label: null },
+    ] as never);
     const ghosts = new Repository(Ghost);
     expect(await outcome(() => ghosts.get({ id: 'g1' }), false)).toEqual({ code: '42P01' });
     expect(await outcome(() => ghosts.get({ id: 'g1' }), true)).toEqual({ code: '42P01' });

@@ -108,7 +108,11 @@ describe('the statement of a find', () => {
     expect(sent).toHaveLength(1);
     expect(hasFragment(sent[0])).toBe(false);
     expect(sentTemplate(sent[0])).toEqual({
-      strings: ['SELECT * FROM "find_items" WHERE "id" = ', ' LIMIT ', ''],
+      strings: [
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "id" = ',
+        ' LIMIT ',
+        '',
+      ],
       values: ['i1', 1],
     });
   });
@@ -120,7 +124,7 @@ describe('the statement of a find', () => {
     );
     expect(sentTemplate(sent[0])).toEqual({
       strings: [
-        'SELECT * FROM "find_items" WHERE "owner_id" = ',
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "owner_id" = ',
         ' AND "is_done" = ',
         ' ORDER BY "created_at" DESC, "id" ASC, "label" DESC LIMIT ',
         ' OFFSET ',
@@ -132,7 +136,13 @@ describe('the statement of a find', () => {
 
   it('reads every row of a table with no filter, under the row ceiling', async () => {
     await new Repository(Items).find();
-    expect(sentTemplate(sent[0])).toEqual({ strings: ['SELECT * FROM "find_items" LIMIT ', ''], values: [1000] });
+    expect(sentTemplate(sent[0])).toEqual({
+      strings: [
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" LIMIT ',
+        '',
+      ],
+      values: [1000],
+    });
   });
 
   it('compiles a shape once: the same strings for every repository of the table', async () => {
@@ -152,14 +162,18 @@ describe('the statement of a find', () => {
   it('skips an undefined filter value and binds null, a date and an object as values', async () => {
     const repository = new Repository(Items);
     await repository.find({ ownerId: undefined, id: 'i1' } as never, { limit: 1 });
-    expect(sentTemplate(sent[0]).strings).toEqual(['SELECT * FROM "find_items" WHERE "id" = ', ' LIMIT ', '']);
+    expect(sentTemplate(sent[0]).strings).toEqual([
+      'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "id" = ',
+      ' LIMIT ',
+      '',
+    ]);
 
     const at = new Date('2026-05-05T00:00:00Z');
     const json = { nested: true };
     await repository.find({ label: null, createdAt: at, ownerId: json } as never);
     expect(sentTemplate(sent[1])).toEqual({
       strings: [
-        'SELECT * FROM "find_items" WHERE "label" = ',
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "label" = ',
         ' AND "created_at" = ',
         ' AND "owner_id" = ',
         ' LIMIT ',
@@ -216,7 +230,11 @@ describe('the statement of a find', () => {
 
   it('keeps an empty ORDER BY option out of the statement', async () => {
     await new Repository(Items).find({ id: 'i1' }, { orderBy: ' , ' });
-    expect(sentTemplate(sent[0]).strings).toEqual(['SELECT * FROM "find_items" WHERE "id" = ', ' LIMIT ', '']);
+    expect(sentTemplate(sent[0]).strings).toEqual([
+      'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "id" = ',
+      ' LIMIT ',
+      '',
+    ]);
   });
 
   it('keys an ORDER BY on its clause: its spellings share one entry and leave a new filter shape its room', async () => {
@@ -231,7 +249,7 @@ describe('the statement of a find', () => {
     const ordered = sent.map(templateOf);
     expect(new Set(ordered).size).toBe(1);
     expect([...(ordered[0] as TemplateStringsArray)]).toEqual([
-      'SELECT * FROM "find_spelled" WHERE "id" = ',
+      'SELECT "id", "owner_id" AS "ownerId" FROM "find_spelled" WHERE "id" = ',
       ' ORDER BY "id" ASC LIMIT ',
       '',
     ]);
@@ -260,7 +278,11 @@ describe('the statement of a find', () => {
     await repository.find({ id: 'y' }, { orderBy: 'ownerId DESC' });
     expect(templateOf(sent[1])).not.toBe(templateOf(sent[0]));
     expect(sentTemplate(sent[1])).toEqual({
-      strings: ['SELECT * FROM "find_ordered" WHERE "id" = ', ' ORDER BY "owner_id" DESC LIMIT ', ''],
+      strings: [
+        'SELECT "id", "owner_id" AS "ownerId" FROM "find_ordered" WHERE "id" = ',
+        ' ORDER BY "owner_id" DESC LIMIT ',
+        '',
+      ],
       values: ['y', 1000],
     });
 
@@ -282,7 +304,11 @@ describe('the statement of a find', () => {
     const found = await new Defaulted(Items).findOne({ id: 'i1' });
     expect(found?.id).toBe('i1');
     expect(sentTemplate(sent[0])).toEqual({
-      strings: ['SELECT * FROM "find_items" WHERE "id" = ', ' ORDER BY "created_at" DESC LIMIT ', ''],
+      strings: [
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "id" = ',
+        ' ORDER BY "created_at" DESC LIMIT ',
+        '',
+      ],
       values: ['i1', 1],
     });
   });
@@ -334,7 +360,11 @@ describe('the ORDER BY of a find', () => {
     await repository.find({}, { orderBy: 'ownerId desc, id' });
     await repository.find({ id: 'x' }, { orderBy: 'ownerId desc, id' });
     expect(sentTemplate(sent[1])).toEqual({
-      strings: ['SELECT * FROM "find_kept" WHERE "id" = ', ' ORDER BY "owner_id" DESC, "id" ASC LIMIT ', ''],
+      strings: [
+        'SELECT "id", "owner_id" AS "ownerId" FROM "find_kept" WHERE "id" = ',
+        ' ORDER BY "owner_id" DESC, "id" ASC LIMIT ',
+        '',
+      ],
       values: ['x', 1000],
     });
 

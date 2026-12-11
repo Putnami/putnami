@@ -12,6 +12,7 @@ import {
   tryContext,
 } from '@putnami/runtime';
 import { MemoryLogger } from '@putnami/runtime/testing';
+import { specTest } from '@putnami/spectest';
 import type { SQL } from 'bun';
 import { QueryAbortError } from '../src/abort';
 import { closeAllDatabases, database } from '../src/factory';
@@ -215,6 +216,40 @@ afterEach(async () => {
 });
 
 describe('a compiled find on the pool client', () => {
+  specTest(
+    'selects the schema columns under their properties and reads each driver row in place',
+    {
+      feature: 'typescript/relational-persistence',
+      requirement: 'compiled-find-reads-rows-in-place',
+      check: 'a-compiled-find-selects-the-schema-columns-and-reads-its-rows-in-place',
+    },
+    async () => {
+      await primed();
+      const found = new Repository(Items).get({ id: 'i1' });
+      const [query] = statements();
+      expect(query?.text).toBe(
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "now_items" WHERE "id" = $1  LIMIT $2 ',
+      );
+      // The driver's row holds the properties: it is the entity, its values read as the client reads them.
+      const row = { id: 'i1', ownerId: 'o1', isDone: false, label: null, createdAt: CREATED };
+      query?.settle(result([row]));
+      const entity = await found;
+      expect(entity as unknown).toBe(row);
+      expect(entity as unknown).toEqual({ id: 'i1', ...ITEM });
+
+      // A find with an operator is composed, and selects every column as before.
+      const composed = runInContext({}, () => {
+        withTransaction();
+        return new Repository(Items).find({ id: { in: ['i1'] } } as never);
+      }) as Promise<unknown>;
+      await Bun.sleep(0);
+      const last = statements().at(-1);
+      expect(driverText(last?.strings as TemplateStringsArray).trim()).toStartWith('SELECT * FROM ');
+      last?.settle(result([itemRow('i1')]));
+      expect<unknown>(await composed).toEqual([{ id: 'i1', ...ITEM }]);
+    },
+  );
+
   it('sends its compiled template in the turn it is called, straight to the member, and reads the driver row once', async () => {
     await primed();
     const found = new Repository(Items).get({ id: 'i1' });
@@ -711,7 +746,10 @@ describe('a find that takes the client path', () => {
     const found = new Repository(Items).get({ id: 'i1' });
     await Bun.sleep(0);
     const texts = sent.map((query) => query.text);
-    expect(texts.slice(-2)).toEqual(['RESET search_path', 'SELECT * FROM "now_items" WHERE "id" = ? LIMIT ?']);
+    expect(texts.slice(-2)).toEqual([
+      'RESET search_path',
+      'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "now_items" WHERE "id" = ? LIMIT ?',
+    ]);
     statements()[0]?.settle(result([itemRow('i1')]));
     expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
   });
@@ -728,7 +766,9 @@ describe('a find that takes the client path', () => {
     const [nested, query] = statements();
     expect(nested?.text).toBe("SELECT 'o1'");
     expect(nested?.executed).toBe(false);
-    expect(query?.text).toBe('SELECT * FROM "now_items" WHERE "owner_id" = ? LIMIT ?');
+    expect(query?.text).toBe(
+      'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "now_items" WHERE "owner_id" = ? LIMIT ?',
+    );
     expect(query?.params[0]).toBe(nested);
     query?.settle(result([itemRow('i1')]));
     expect<unknown>(await found).toEqual([{ id: 'i1', ...ITEM }]);
@@ -758,7 +798,12 @@ describe('a find that takes the client path', () => {
       }
     }
     expect<unknown>(await new Routed(Items).get({ id: 'i9' })).toEqual({ id: 'i9', ownerId: 'o9' });
-    expect(answered).toEqual([['SELECT * FROM "now_items" WHERE "id" = ? LIMIT ?', ['i9', 1]]]);
+    expect(answered).toEqual([
+      [
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "now_items" WHERE "id" = ? LIMIT ?',
+        ['i9', 1],
+      ],
+    ]);
     expect(statements()).toEqual([]);
   });
 
@@ -1137,7 +1182,79 @@ describe('the entities of a driver result', () => {
     ['a first row that is not a row', () => result([null, { id: 8 }])],
     ['a later row that is not a row', () => result([itemRowOf(9), [1, 2]])],
     ['no row', () => result([])],
+    [
+      'the properties as columns, in the schema order: each row read in place',
+      () =>
+        result([
+          {
+            id: 10,
+            ownerId: 'o10',
+            createdAt: CREATED,
+            amount: '3.25',
+            scores: new Int32Array([4]),
+            raw: new Uint8Array([1]),
+            tags: 'c',
+          },
+          { id: 11, ownerId: null, createdAt: null, amount: null, scores: null, raw: null, tags: null },
+        ]),
+    ],
+    [
+      'the properties as columns, one without a value',
+      () =>
+        result([{ id: 12, ownerId: undefined, createdAt: CREATED, amount: '1', scores: null, raw: null, tags: 'd' }]),
+    ],
+    [
+      'the properties as columns, in another order',
+      () => result([{ ownerId: 'o13', id: 13, createdAt: CREATED, amount: '1', scores: null, raw: null, tags: null }]),
+    ],
   ];
+
+  /** A row whose columns are Mixed's properties, in its order: the rows of a compiled find. */
+  function propertyRowOf(id: number): Record<string, unknown> {
+    return { id, ownerId: `o${id}`, createdAt: CREATED, amount: '2.5', scores: null, raw: null, tags: 't' };
+  }
+
+  it('are the driver rows themselves when the columns are the properties in order, with no copy', () => {
+    const helper = entityHelper(Mixed);
+    const rows = result([propertyRowOf(20), propertyRowOf(21)]) as Record<string, unknown>[];
+    const first = rows[0];
+    const entities = helper.driverEntities(rows) as unknown[];
+    expect(entities[0]).toBe(first);
+    expect(entities[1]).toBe(rows[1]);
+    expect(first).toEqual({
+      id: 20,
+      ownerId: 'o20',
+      createdAt: CREATED.toISOString(),
+      amount: 2.5,
+      scores: null,
+      raw: null,
+      tags: 'tags:t',
+    });
+    // A row with another prototype, or snake_case columns, is copied.
+    const bare = Object.assign(Object.create(null), propertyRowOf(22));
+    const [copied] = helper.driverEntities(result([bare])) as unknown[];
+    expect(copied).not.toBe(bare);
+    expect(copied).toEqual({ ...propertyRowOf(22), createdAt: CREATED.toISOString(), amount: 2.5, tags: 'tags:t' });
+    const snake = itemRowOf(23);
+    expect((helper.driverEntities(result([snake])) as unknown[])[0]).not.toBe(snake);
+  });
+
+  it('call a column transform once per row they read in place, and leave a row without a value untouched', () => {
+    let calls = 0;
+    const Counted = Table('now_in_place', {
+      id: Key(Int),
+      label: Column(Optional(String), { fromDatabase: (value) => (calls++, `<${String(value)}>`) }),
+    });
+    const helper = entityHelper(Counted);
+    const row = { id: 1, label: 'a' };
+    expect(helper.driverEntities(result([row]))).toEqual([{ id: 1, label: '<a>' }] as never);
+    expect(calls).toBe(1);
+    const missing = { id: 2, label: undefined };
+    const [read] = helper.driverEntities(result([missing])) as unknown[];
+    expect(read).toEqual({ id: 2 });
+    expect(missing).toEqual({ id: 2, label: undefined });
+    expect(calls).toBe(1);
+  });
 
   function itemRowOf(id: number): Record<string, unknown> {
     return { id, owner_id: `o${id}`, created_at: CREATED, amount: '1', scores: null, raw: null, tag_list: null };

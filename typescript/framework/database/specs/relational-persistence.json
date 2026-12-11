@@ -57,6 +57,10 @@
     {
       "id": "one-context-read-per-query",
       "text": "A Repository operation reads the async context once: its abort check, its connection, the cancellation of its statements and the logger of its query record use that one read."
+    },
+    {
+      "id": "compiled-find-reads-rows-in-place",
+      "text": "A find whose filter compares each property to a value selects the schema's columns under their property names and reads each driver row as its entity, with no copy: a column the schema lacks is not read, and a table that lacks a schema column fails the find with SQLSTATE 42703. A find with an operator and a query of the sql client return what they returned before."
     }
   ]
 }
