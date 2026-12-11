@@ -271,23 +271,34 @@ function orderByClause<T extends TableDefinition>(helper: EntityHelper<T>, order
   return parts.length > 0 ? `ORDER BY ${parts.join(', ')}` : '';
 }
 
+/** The longest identifier PostgreSQL keeps whole, in bytes: a longer alias comes back truncated. */
+const MAX_IDENTIFIER_BYTES = 63;
+
 /**
  * The columns a compiled find selects: each field of the schema, in its order,
  * written as the client's `sql(name)` builder writes it, under its property
- * name when the field is read from that column today (its camelCase name is
- * the property or the field's `columnName`): `"created_at" AS "createdAt"`.
- * The driver's rows then hold the entity's keys, in its order, and are read
- * in place (see EntityHelper.driverEntities). A column no read finds under
- * its camelCase name (`full_name` for `name`) is selected as it is, and its
- * table's rows are copied, as before.
+ * name when the two differ (`"created_at" AS "createdAt"`). The driver's rows
+ * then hold the entity's keys, in its order, and are read in place (see
+ * EntityHelper.driverEntities). A field is aliased only when the client reads
+ * its column under that property today and reads the property back as it is;
+ * when one field is not, the find selects `*` and its rows are copied, as
+ * before: its entities keep exactly the fields they held.
  */
 function selectList<T extends TableDefinition>(helper: EntityHelper<T>): string {
   const columns: string[] = [];
   for (const prop of Object.keys(helper.schemaDefinition)) {
     const column = quoted(helper.columnName(prop));
     const read = clientColumnKey(column.slice(1, -1));
-    const aliased = read === prop || read === helper.columnName(prop);
-    columns.push(aliased && column !== `"${prop}"` ? `${column} AS "${prop.replaceAll('"', '""')}"` : column);
+    if (column === `"${prop}"`) {
+      columns.push(column);
+      continue;
+    }
+    const aliased =
+      (read === prop || read === helper.columnName(prop)) &&
+      clientColumnKey(prop) === prop &&
+      Buffer.byteLength(prop) <= MAX_IDENTIFIER_BYTES;
+    if (!aliased) return '*';
+    columns.push(`${column} AS "${prop.replaceAll('"', '""')}"`);
   }
   return columns.length > 0 ? columns.join(', ') : '*';
 }

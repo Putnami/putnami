@@ -117,19 +117,29 @@ describe('the statement of a find', () => {
     });
   });
 
-  it('selects each column under its property where the client reads it so, and any other as it is', async () => {
-    const Named = Table('find_named', {
+  it('selects each column under its property where the client reads it back so, and else every column', async () => {
+    const Aliased = Table('find_aliased', {
       id: Key(String),
-      name: Column(String, { columnName: 'full_name' }),
       tags: Column(String, { columnName: 'tagList' }),
       order: Column(String),
     });
-    await new Repository(Named).get({ id: 'n1' });
+    await new Repository(Aliased).get({ id: 'a1' });
     expect(sentTemplate(sent[0]).strings).toEqual([
-      'SELECT "id", "full_name", "tag_list" AS "tags", "order" FROM "find_named" WHERE "id" = ',
+      'SELECT "id", "tag_list" AS "tags", "order" FROM "find_aliased" WHERE "id" = ',
       ' LIMIT ',
       '',
     ]);
+    // A column the client does not read under its property, a property it does not read back as it is,
+    // a property longer than an identifier: the find selects every column, as the general path does.
+    const tables = [
+      Table('find_unrelated', { id: Key(String), name: Column(String, { columnName: 'full_name' }) }),
+      Table('find_snake_prop', { id: Key(String), user_name: Column(String, { columnName: 'login' }) }),
+      Table('find_long_prop', { id: Key(String), [`p${'x'.repeat(63)}`]: Column(String, { columnName: 'c' }) }),
+    ];
+    for (const [i, table] of tables.entries()) {
+      await new Repository(table).get({ id: 'x' } as never);
+      expect((sentTemplate(sent[i + 1]).strings as readonly string[])[0]).toStartWith('SELECT * FROM ');
+    }
   });
 
   it('writes each compared column, the ORDER BY and the OFFSET as the fragments write them', async () => {
