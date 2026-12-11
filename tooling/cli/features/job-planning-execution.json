@@ -670,7 +670,8 @@
           "checks": [
             "an-unobserved-environment-threshold-warns-and-does-not-block",
             "an-observed-environment-threshold-is-evaluated-like-any-other",
-            "an-acceptance-or-invocation-requirement-still-blocks"
+            "an-acceptance-or-invocation-requirement-still-blocks",
+            "an-observation-the-gate-could-not-read-keeps-it-blocking"
           ]
         }
       },

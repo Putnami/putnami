@@ -147,14 +147,17 @@ func assertLeftToTheEnvironment(t *testing.T, group features.SpecVerificationGro
 	if len(findings) != 1 {
 		t.Fatalf("environment findings = %+v, want one", findings)
 	}
-	if findings[0].Severity != diag.Warning || findings[0].Field != "billing/specs/invoicing.json" {
-		t.Errorf("finding = %+v, want a warning on the spec", findings[0])
+	if findings[0].Severity != diag.Warning || findings[0].Field != "billing/specs/invoicing.json#"+environmentRequirement {
+		t.Errorf("finding = %+v, want a warning on the spec's requirement", findings[0])
 	}
-	for _, want := range []string{`"billing/invoicing"`, environmentRequirement + " (environment prod)",
-		"measured by the environment each names, not by a run", "did not fail the run"} {
+	for _, want := range []string{`requirement "` + environmentRequirement + `" of feature "billing/invoicing"`,
+		"measured by the environment it names, prod, not by a run", "did not fail the run", "the telemetry of prod"} {
 		if !strings.Contains(findings[0].Message, want) {
 			t.Errorf("finding %q does not say %q", findings[0].Message, want)
 		}
+	}
+	if left := leftToEnvironment(group); len(left) != 1 || !left[environmentRequirement] {
+		t.Errorf("left to the environment = %v, want %s alone", left, environmentRequirement)
 	}
 	for _, finding := range group.Diagnostics {
 		if strings.Contains(finding.Message, attesterWarning) || strings.Contains(finding.Message, "evidence scope is exhausted") {
@@ -178,6 +181,18 @@ func TestAnEnvironmentThresholdNoRunObservedIsLeftToItsEnvironment(t *testing.T)
 		}
 		if warnings := WarningMessages(record)["/billing"]; len(warnings) != 1 || !strings.Contains(warnings[0], environmentWarning) {
 			t.Errorf("warnings = %v, want the environment's warning printed", warnings)
+		}
+		// A run whose only unresolved requirement its environment measures is
+		// told nothing is missing, and asked to run no test.
+		summary := strings.Join(SummaryLines(SummaryInput{Spec: record}), "\n")
+		for _, want := range []string{"1 of 2 spec requirements proved by a test", "Nothing is missing",
+			"Left to an environment: 1 spec requirement measured by the environment it names, not by a run, in /billing."} {
+			if !strings.Contains(summary, want) {
+				t.Errorf("summary does not say %q:\n%s", want, summary)
+			}
+		}
+		if strings.Contains(summary, "Missing:") || strings.Contains(summary, "run the tests") {
+			t.Errorf("summary asks for a test of a requirement no run proves:\n%s", summary)
 		}
 
 		// The state rests on exactly the verdict a replay recomputes: the pure
@@ -280,6 +295,103 @@ func TestAnObservedEnvironmentThresholdIsEvaluatedLikeAnyOther(t *testing.T) {
 	})
 }
 
+// An observation of the check that reached the gate and could not be read
+// arrived all the same: the requirement it may name stays missing and blocks,
+// as a missed objective would, rather than being left to its environment.
+func TestAnEnvironmentThresholdWithAnUnreadObservationStillBlocks(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-leaves-an-environment-threshold-to-its-environment",
+		"an-observation-the-gate-could-not-read-keeps-it-blocking")
+	missed := latencyMeasured("invoice_test.go", 2500, gateInstant.Add(-10*time.Minute), "prod")
+	assertHeldBack := func(t *testing.T, group features.SpecVerificationGroup) {
+		t.Helper()
+		if got := requirementState(t, group, environmentRequirement); got != features.RequirementMissing {
+			t.Fatalf("%s = %s, want missing: an observation of it arrived", environmentRequirement, got)
+		}
+		if !group.Blocked {
+			t.Error("an unread observation of a threshold its environment measures did not block under enforce")
+		}
+		if findings := environmentFindings(group); len(findings) != 0 {
+			t.Errorf("a requirement an unread observation may name was left to its environment: %+v", findings)
+		}
+		if left := leftToEnvironment(group); len(left) != 0 {
+			t.Errorf("left to the environment = %v, want none", left)
+		}
+	}
+	for name, report := range map[string]string{
+		"a report its strict reader refuses": strings.Replace(verificationReport(issuePassed, missed),
+			`{"protocolVersion": 1,`, `{"protocolVersion": 1, "unknown": true,`, 1),
+		"the same observation twice in one report": verificationReport(issuePassed, missed, missed),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fixture := newGateFixture(t, environmentProjection(true), report)
+			fixture.setPolicy("project", "enforce")
+			record := collect(t, fixture)
+			if !hasDiagnostic(record.Diagnostics, features.ErrorCodeInvalidObservation) {
+				t.Fatalf("record diagnostics = %+v, want the report refused", record.Diagnostics)
+			}
+			assertHeldBack(t, soleGroup(t, record))
+		})
+	}
+
+	t.Run("a provenance that is not a file of the project", func(t *testing.T) {
+		t.Parallel()
+		record := environmentGate(t, true, issuePassed, latencyMeasured("gone_test.go", 2500, gateInstant.Add(-10*time.Minute), "prod"))
+		if !hasDiagnostic(record.Diagnostics, features.ErrorCodeInvalidPath) {
+			t.Fatalf("record diagnostics = %+v, want the observation dropped", record.Diagnostics)
+		}
+		group := soleGroup(t, record)
+		if got := requirementState(t, group, "issue"); got != features.RequirementVerified {
+			t.Fatalf("issue = %s, want verified: its observation was read", got)
+		}
+		assertHeldBack(t, group)
+	})
+
+	t.Run("a restored report's provenance that is not a file of the project", func(t *testing.T) {
+		t.Parallel()
+		fixture := environmentAttested(t)
+		restored := fixture.writeCachedReport(t, verificationReport(
+			latencyMeasured("gone_test.go", 2500, time.Date(2026, 9, 9, 11, 50, 0, 0, time.UTC), "prod")))
+		group := soleGroup(t, fixture.collect(t, &stubRecovery{answer: Recovery{Reports: []RecoveredReport{restored}}}))
+		if !hasDiagnostic(group.Diagnostics, features.ErrorCodeInvalidPath) {
+			t.Fatalf("group diagnostics = %+v, want the restored observation dropped", group.Diagnostics)
+		}
+		assertHeldBack(t, group)
+	})
+}
+
+func TestTheFailureStatesARequirementLeftToItsEnvironmentApart(t *testing.T) {
+	t.Parallel()
+	notObserved := []features.SpecCheckVerdict{{Check: "c", State: features.CheckMissing, Reason: features.ReasonCheckNotObserved}}
+	requirements := []features.SpecRequirementVerdict{
+		{Requirement: "attested", State: features.RequirementUnobserved, Checks: notObserved},
+		{Requirement: "latency", State: features.RequirementUnobserved, Checks: notObserved},
+		{Requirement: "unproven", State: features.RequirementMissing, Checks: notObserved},
+	}
+	group := features.SpecVerificationGroup{
+		Project: "/a", Feature: "go/x", Spec: "a/specs/x.json", Mode: features.VerificationModeEnforce,
+		AutomaticEvaluation: true, Blocked: true, Requirements: requirements, Counts: features.CountSpecVerdicts(requirements),
+		Diagnostics: []diag.Diagnostic{
+			diag.Warningf(features.WarningCodeUnobservedRequirement, "a/specs/x.json", "an attester was not consulted"),
+			diag.Warningf(features.WarningCodeUnobservedRequirement, environmentField("a/specs/x.json", "latency"), "its environment measures it"),
+		},
+	}
+	record := &features.SpecVerificationRecord{Groups: []features.SpecVerificationGroup{group}}
+	message := Sanctions(record)["/a"].Message
+	for _, want := range []string{"1 of 3", "missing 1", "a further 1 had no observation source",
+		"a further 1 is measured by the environment it names, not by a run"} {
+		if !strings.Contains(message, want) {
+			t.Errorf("sanction %q does not carry %q", message, want)
+		}
+	}
+	summary := strings.Join(SummaryLines(SummaryInput{Spec: record}), "\n")
+	if !strings.Contains(summary, "Missing: 2 spec requirements without a passing test") ||
+		!strings.Contains(summary, "Left to an environment: 1 spec requirement") {
+		t.Errorf("summary does not count the environment's requirement apart:\n%s", summary)
+	}
+}
+
 func TestARequirementARunMeasuresStillBlocksWhenMissing(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-leaves-an-environment-threshold-to-its-environment",
@@ -300,8 +412,16 @@ func TestARequirementARunMeasuresStillBlocksWhenMissing(t *testing.T) {
 		}
 		sanction, failed := Sanctions(record)["/billing"]
 		if !failed || !strings.Contains(sanction.Message, "1 of 2") || !strings.Contains(sanction.Message, "missing 1") ||
-			!strings.Contains(sanction.Message, "a further 1 had no observation source") {
+			!strings.Contains(sanction.Message, "a further 1 is measured by the environment it names, not by a run") {
 			t.Errorf("sanction = %+v, want billing failed on its acceptance requirement alone", sanction)
+		}
+		if strings.Contains(sanction.Message, "no observation source") {
+			t.Errorf("sanction %q says a requirement its environment measures had no observation source", sanction.Message)
+		}
+		summary := strings.Join(SummaryLines(SummaryInput{Spec: record}), "\n")
+		if !strings.Contains(summary, "Missing: 1 spec requirement without a passing test") ||
+			!strings.Contains(summary, "Left to an environment: 1 spec requirement") {
+			t.Errorf("summary does not count the environment's requirement apart from the missing one:\n%s", summary)
 		}
 	})
 

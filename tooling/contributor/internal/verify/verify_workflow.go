@@ -324,6 +324,16 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 		// does not carry, so the replay checks what it can: the state on
 		// exactly the rows the pure evaluator finds unobservable, and, as a
 		// consistency check only, the warning the collector emits with them.
+		// The collector does not leave to its environment a requirement an
+		// observation it could not read may name: a refused report is an error
+		// of the record or the group, which the replay refuses above, and a
+		// dropped observation is a features.invalid_path warning, of the record
+		// for a session report and of the group for a restored one. The record
+		// does not say which requirement a dropped observation named, so where
+		// one was dropped the replay also accepts such a row left missing.
+		dropped := slices.ContainsFunc(slices.Concat(record.Diagnostics, group.Diagnostics), func(finding diag.Diagnostic) bool {
+			return finding.Severity == diag.Warning && finding.Code == features.ErrorCodeInvalidPath
+		})
 		measured := map[string]bool{}
 		for _, requirement := range native.feature.Requirements {
 			measured[requirement.ID] = measuredByEnvironment(requirement.Verification)
@@ -364,8 +374,13 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 			require(slices.Equal(actual, sortedExpected), "workflow proof check inventory differs for "+key)
 			evaluation := evaluatedByID[verdict.Requirement]
 			state := evaluation.State
-			if (reclassified || measured[verdict.Requirement]) && features.Unobservable(workflowEvaluatedVerdict(evaluation)) {
+			if unobservable := features.Unobservable(workflowEvaluatedVerdict(evaluation)); unobservable && reclassified {
 				state = features.RequirementUnobserved
+			} else if unobservable && measured[verdict.Requirement] {
+				state = features.RequirementUnobserved
+				if dropped && verdict.State == features.RequirementMissing {
+					state = features.RequirementMissing
+				}
 			}
 			if verdict.State == features.RequirementUnsupportedHost && features.UnsupportedOnHost(workflowEvaluatedVerdict(evaluation), "") {
 				state = features.RequirementUnsupportedHost

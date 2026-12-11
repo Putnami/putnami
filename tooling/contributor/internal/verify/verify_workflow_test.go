@@ -626,24 +626,39 @@ func TestWorkflowReplaysUnsupportedHostState(t *testing.T) {
 
 // A gate leaves to its environment a threshold over a rolling window whose
 // check no observation reported (specgate's environment rule), whatever the
-// rest of the group. The replay accepts that state on exactly such a row, also
-// beside a requirement the gate left missing, and refuses it on a threshold an
-// observation reached.
+// rest of the group, unless an observation it dropped may name it. The replay
+// accepts that state on exactly such a row, also beside a requirement the gate
+// left missing, accepts the row left missing only where an observation was
+// dropped, and refuses the state on a threshold an observation reached.
 func TestWorkflowReplaysAnEnvironmentThreshold(t *testing.T) {
 	t.Parallel()
+	dropped := fxObj{"severity": "warning", "code": "features.invalid_path", "field": ".context/verification-report.json",
+		"message": "observation names provenance that is not a regular file of the project; dropped"}
 	cases := []struct {
 		name, reason string
-		change       func(f *verifyFixture, group fxObj)
+		change       func(f *verifyFixture, record, group fxObj)
 	}{
-		{name: "left to its environment beside a missing requirement", change: func(*verifyFixture, fxObj) {}},
-		{name: "beside a requirement an attester left unobserved", change: func(_ *verifyFixture, group fxObj) {
+		{name: "left to its environment beside a missing requirement", change: func(*verifyFixture, fxObj, fxObj) {}},
+		{name: "beside a requirement an attester left unobserved", change: func(_ *verifyFixture, _, group fxObj) {
 			fxObjAt(group, "requirements", 1)["state"] = "unobserved"
 		}},
-		{name: "no native warning", reason: "without the native warning", change: func(_ *verifyFixture, group fxObj) {
+		{name: "no native warning", reason: "without the native warning", change: func(_ *verifyFixture, _, group fxObj) {
 			group["diagnostics"] = fxArr{}
 		}},
+		{name: "left missing where a session observation was dropped", change: func(_ *verifyFixture, record, group fxObj) {
+			record["diagnostics"] = fxArr{dropped}
+			fxObjAt(group, "requirements", 2)["state"] = "missing"
+		}},
+		{name: "left missing where a restored observation was dropped", change: func(_ *verifyFixture, _, group fxObj) {
+			group["diagnostics"] = fxArr{dropped}
+			fxObjAt(group, "requirements", 2)["state"] = "missing"
+		}},
+		{name: "left missing with nothing dropped", reason: "does not match native producer observations",
+			change: func(_ *verifyFixture, _, group fxObj) {
+				fxObjAt(group, "requirements", 2)["state"] = "missing"
+			}},
 		{name: "an observed threshold left to its environment", reason: "does not match native producer observations",
-			change: func(f *verifyFixture, group fxObj) {
+			change: func(f *verifyFixture, _, group fxObj) {
 				report := f.readJSON(".context/verification-report.json")
 				report["observations"] = append(fxArrAt(report, "observations"), fxObj{
 					"feature": workflowFeature, "requirement": "read-latency", "check": "read-latency-p95", "status": "skipped",
@@ -683,7 +698,7 @@ func TestWorkflowReplaysAnEnvironmentThreshold(t *testing.T) {
 			}
 			group["diagnostics"] = fxArr{fxObj{"severity": "warning", "code": "features.unobserved_requirement",
 				"message": "1 requirement(s) are measured by the environment each names, not by a run.", "field": ".context/specs/workflow.json"}}
-			tc.change(f, group)
+			tc.change(f, record, group)
 			counts := fxObj{"specRequirements": 3, "executable": 3, "verified": 0, "unmapped": 0,
 				"unexecutable": 0, "missing": 0, "stale": 0, "contradicted": 0}
 			for _, item := range fxArrAt(group, "requirements") {

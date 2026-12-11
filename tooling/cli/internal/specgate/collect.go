@@ -83,7 +83,7 @@ func CollectReads(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results
 	}
 
 	ordered := orderedJobs(planned, results)
-	observations, reportsByFeature, reportDiagnostics := collectObservations(ws.Root, ordered, results)
+	observations, reportsByFeature, unread, reportDiagnostics := collectObservations(ws.Root, ordered, results)
 	record.Diagnostics = append(record.Diagnostics, reportDiagnostics...)
 	// A group is evaluated against the observations of its own feature, and
 	// every reader below them (the evaluator, the duplicate trace, the scope
@@ -143,7 +143,7 @@ func CollectReads(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results
 		for _, criteria := range projection.Groups {
 			reads.Clock = reads.Clock || (mode != features.VerificationModeOff && readsClock(criteria))
 			record.Groups = append(record.Groups, evaluateGroup(projectID, criteria, mode, source,
-				observationsByFeature[criteria.Feature], reportsByFeature, at, evidence, owned, scope))
+				observationsByFeature[criteria.Feature], reportsByFeature, unread, at, evidence, owned, scope))
 		}
 	}
 	// Nothing was projected and nothing was diagnosed. The record is empty when
@@ -179,10 +179,11 @@ func readsClock(criteria features.SpecCriteriaGroup) bool {
 // observations of the group's feature: one a project outside the owner's
 // evidence scope reports grants no support and is an error of the group.
 // session needs to hold only the observations of the group's feature, which
-// is all Collect passes; any other feature's are read by nothing here.
+// is all Collect passes; any other feature's are read by nothing here. unread
+// is what the session's reports carried that the gate could not read.
 func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode features.VerificationMode,
 	source features.VerificationModeSource, session []sessionObservation,
-	reportsByFeature map[string][]features.VerificationReportRef, at time.Time,
+	reportsByFeature map[string][]features.VerificationReportRef, unread unreadEvidence, at time.Time,
 	evidence *evidenceSource, owned map[string]bool, scope *scopeOf) features.SpecVerificationGroup {
 	group := features.SpecVerificationGroup{
 		Project:    projectID,
@@ -235,11 +236,16 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 	// A requirement an environment measures, whose check no observation
 	// reported, is left to that environment (environment.go) before the rules
 	// below read what is still unobserved: no test attests it, so neither an
-	// unconsulted attester nor an exhausted scope explains it.
-	measured := environmentMeasured(criteria)
+	// unconsulted attester nor an exhausted scope explains it. An observation
+	// the gate could not read arrived all the same, so a requirement it may
+	// name is not left to its environment.
+	if recovered != nil {
+		unread = unread.with(recovered.unread)
+	}
+	measured := environmentMeasured(criteria, unread, scope)
 	if moved := reclassifyEnvironmentMeasured(verdicts, measured); len(moved) > 0 {
 		group.Diagnostics = append(group.Diagnostics,
-			environmentMeasuredDiagnostic(criteria.Feature, criteria.Spec, verdicts, moved, measured))
+			environmentMeasuredDiagnostics(criteria.Feature, criteria.Spec, verdicts, moved, measured)...)
 	}
 
 	if recovered != nil {
@@ -484,11 +490,14 @@ func outOfScopeDiagnostic(projectID string, criteria features.SpecCriteriaGroup,
 // verification commands that can write the report. Observations survive only
 // with trusted provenance: the declaration they name must be a regular,
 // contained file of the REPORTING task's own project, so a report can never
-// claim another project's source as its proof.
+// claim another project's source as its proof. What it could not read, a
+// declared report it refused and an observation it dropped, is returned as
+// unread evidence.
 func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results map[string]*jobs.JobResult) (
-	[]sessionObservation, map[string][]features.VerificationReportRef, []diag.Diagnostic) {
+	[]sessionObservation, map[string][]features.VerificationReportRef, unreadEvidence, []diag.Diagnostic) {
 	var observations []sessionObservation
 	var diagnostics []diag.Diagnostic
+	var unread unreadEvidence
 	reportsByFeature := make(map[string][]features.VerificationReportRef)
 	readPaths := make(map[string]bool)
 
@@ -503,19 +512,25 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 			}
 			resolved, findings := resolveArtifact(wsRoot, job, artifact.Path)
 			diagnostics = append(diagnostics, findings...)
-			if resolved == "" || readPaths[resolved] {
+			if resolved == "" {
+				unread.refuse(job.Project.ID)
+				continue
+			}
+			if readPaths[resolved] {
 				continue
 			}
 			readPaths[resolved] = true
 			data, digest, findings := readContained(wsRoot, resolved)
 			diagnostics = append(diagnostics, findings...)
 			if data == nil {
+				unread.refuse(job.Project.ID)
 				continue
 			}
 			report, parseFindings := features.ParseAndValidateVerificationReport(data)
 			if report == nil || diag.HasErrors(parseFindings) {
 				diagnostics = append(diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation, artifactField(wsRoot, resolved),
 					"verification report from task %s failed its strict reader", job.Key()))
+				unread.refuse(job.Project.ID)
 				continue
 			}
 			reference := features.VerificationReportRef{
@@ -531,6 +546,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 						"observation (%s, %s, %s) names provenance %q that is not a regular file of project %s; dropped",
 						observation.Feature, observation.Requirement, observation.Check,
 						observation.Provenance.Path, job.Project.ID))
+					unread.drop(observation)
 					continue
 				}
 				observations = append(observations, sessionObservation{observation: observation, project: job.Project})
@@ -541,7 +557,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 			}
 		}
 	}
-	return observations, reportsByFeature, diagnostics
+	return observations, reportsByFeature, unread, diagnostics
 }
 
 // readProjection finds and reads one job's declared criteria projection.

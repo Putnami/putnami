@@ -63,12 +63,14 @@ func Sanctions(record *features.SpecVerificationRecord) map[string]Sanction {
 	}
 	totals := make(map[string]features.SpecVerificationCounts)
 	duplicated := make(map[string]int)
+	environment := make(map[string]int)
 	findings := make(map[string][]string)
 	for _, group := range record.Groups {
 		if !group.Blocked {
 			continue
 		}
 		duplicated[group.Project] += duplicatedRequirements(group.Requirements)
+		environment[group.Project] += len(leftToEnvironment(group))
 		findings[group.Project] = append(findings[group.Project], repeatedFindings(group)...)
 		counts := totals[group.Project]
 		counts.SpecRequirements += group.Counts.SpecRequirements
@@ -106,13 +108,15 @@ func Sanctions(record *features.SpecVerificationRecord) map[string]Sanction {
 		// stated, because the project is failing anyway and the reader needs the
 		// whole picture.
 		// Requirements set apart as unsupported-host are subtracted the same
-		// way: the run's host cannot execute their checks.
+		// way: the run's host cannot execute their checks. The unobserved ones
+		// left to the environment that measures them are stated apart.
 		unresolved := counts.SpecRequirements - counts.Verified - counts.Unobserved - counts.UnsupportedHost
 		sanctions[project] = Sanction{Code: features.ErrorCodeUnresolvedRequirement, Message: fmt.Sprintf(
 			"spec verification: %d of %d textual requirement(s) unresolved under enforce (unmapped %d, unexecutable %d, missing %d%s, stale %d, contradicted %d)%s%s; run `putnami specs verify` for the audit report (docs: https://putnami.dev/docs/labs/spec-driven-development/validation-jobs)",
 			unresolved, counts.SpecRequirements, counts.Unmapped, counts.Unexecutable,
 			counts.Missing-duplicated[project], duplicatedCount(duplicated[project]), counts.Stale, counts.Contradicted,
-			findingsClause(findings[project]), unobservedClause(counts.Unobserved)+unsupportedHostClause(counts.UnsupportedHost))}
+			findingsClause(findings[project]), unobservedClause(counts.Unobserved-environment[project])+
+				environmentClause(environment[project])+unsupportedHostClause(counts.UnsupportedHost))}
 	}
 	return sanctions
 }

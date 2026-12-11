@@ -132,7 +132,11 @@ the native `features.unobserved_requirement` warning. A `threshold` over a
 `rolling` window, which its environment measures rather than a run, is
 recorded `unobserved` exactly when the recomputed verdict is `missing` only
 because no observation reported its check, whatever the rest of its group, and
-its group then carries the same warning. A requirement recorded
+its group then carries the same warning; it is also accepted `missing` when the
+record or its group carries a `features.invalid_path` warning for an
+observation the gate dropped, which may have reported it. Such a requirement
+stays `unobserved` until its environment measures it, so no run completes a
+`current` unit with it. A requirement recorded
 `unsupported-host`, because only other hosts can run its unresolved checks,
 matches when every such check is missing with reason `check-unsupported-host`
 and the group carries the native
