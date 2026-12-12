@@ -30,7 +30,7 @@ flowchart TD
 A pin reaches a task in two ways besides its bytes, and the key holds both.
 The build that runs the task reaches its key through the extension's
 implementation digest, or its version when it has none (see
-[Caching](../10-caching.md#extension-implementation)). The builds of the other
+[Caching](../../../doc/03-jobs-&-caching.md#what-the-key-holds)). The builds of the other
 extensions reach a task that reads the project graph of its job context:
 they report its project types, its edges and its module-graph edges. Such a task declares a `git:`
 input, which makes its key fold the workspace membership, as every task that

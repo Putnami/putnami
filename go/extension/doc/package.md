@@ -142,8 +142,53 @@ OCI layout and candidate digest. No registry is needed between the two package
 tasks. This local-base composition uses the native assembler; combining
 `dockerBaseProject` with the legacy `--workspace-builder-image` path fails
 closed because that builder cannot import the typed local layout without
-silently discarding the requested base. See
-[Image projects and project-derived bases](../../../tooling/cli/doc/05-configuration.md#image-projects-and-project-derived-bases).
+silently discarding the requested base. See [Image projects](#image-projects).
+
+#### Image projects
+
+An image project packages an OCI filesystem spec directly, without compiling
+application source, invoking Docker, or interpreting a Dockerfile:
+
+```json
+{
+  "name": "images/toolchain",
+  "type": "image",
+  "extensions": ["@putnami/go"],
+  "publish": ["docker"],
+  "options": {
+    "package": {
+      "image": {
+        "base": "registry.example.com/team/base@sha256:<64-hex-digest>",
+        "platform": "linux/amd64",
+        "layers": [
+          { "tarball": "rootfs/toolchain.tar" },
+          {
+            "files": [
+              { "source": "bin/entrypoint", "path": "/usr/local/bin/entrypoint", "mode": 493 }
+            ]
+          }
+        ],
+        "env": ["PATH=/usr/local/bin:/usr/bin"],
+        "entrypoint": ["/usr/local/bin/entrypoint"]
+      }
+    }
+  }
+}
+```
+
+The base must be digest-pinned. The base reference, platform, runtime
+configuration, layer bytes, destination paths and modes form one SHA-256 content
+version. Packaging writes the local candidate under
+`.putnami/out/<project>/~package/docker/oci` and never resolves an output
+registry, requests write credentials or pushes. Publishing resolves its target
+from `registries.oci.publish`, pushes or reuses the candidate by digest,
+verifies the remote digest, and tags the image with its version and its content
+tag only. A `--docker-registry` value overrides the registry for one push, and
+the order is that flag, `registries.oci.publish`, `DOCKER_REGISTRY`, then the
+managed target `oci.putnami.dev/<workspace>/<flattened-project>`.
+`dockerBaseProject` is a real workspace dependency edge: it must resolve inside
+the workload's dependency closure, its image package runs first, and a change
+to the base repackages the workload.
 
 ### Go module
 
@@ -338,7 +383,7 @@ resolves, the request is anonymous and the event says so. A private registry
 that refuses an anonymous read fails the dry run as `unverified`. The task
 succeeds whatever the answer; the CLI fails the run on `conflict` and
 `unverified`
-(see [Publish and `--dry-run`](../../../tooling/cli/doc/03-commands.md#registry-checks)).
+(see [Check the registries with a dry run](../../../sites/putnami.dev/doc/03-how-to/15-publish-impacted-libraries.md#check-the-registries-with-a-dry-run)).
 
 On a linked developer checkout, the publisher obtains its write credential only
 after reading the staged module coordinate. It asks `@putnami/cloud` for a
@@ -501,7 +546,7 @@ There is no flag and no configuration field that sets it:
 `<next>` is the line's last tag advanced by the conventional commits that touch
 the line. Release a line with `putnami version tag --scope <line>`, a command
 of `@putnami/dev`; see
-[Version Management](../../../tooling/cli/doc/14-version-management.md).
+[Version lines](../../../tooling/doc/01-workspace.md#version-lines).
 
 ## Archive Contents
 

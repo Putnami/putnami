@@ -75,6 +75,14 @@ never adds a dependency to `putnami.workspace.json`. Discovery then loads each
 dependency the lock pins. A workspace project with a dependency's name does
 not replace that dependency's build.
 
+A key of `extensions` that names a project's `name` and is not that project's path pins the published build, and every project runs that build, though the project still builds, tests, packages and publishes itself. List the project's path (`"/tools/acme": ""`) to run the source instead. A project can name the extension either way in its own `extensions`; a path entry also keeps it an extension consumer for `--impacted`, so a change to the extension's source re-runs that project's jobs of the extension, and a name entry adds no such edge.
+
+```json
+"extensions": { "@acme/tool": "1.4.0" }
+```
+
+`putnami extensions install` is lock-first: it installs the exact versions `putnami.lock.json` records, so a channel moving ahead never changes what a bare install fetches. `putnami extensions update` and `install --latest` move the pins, and a pin that `putnami.workspace.json` holds at one exact release moves with them. A channel never moves a pin back: when the channel serves an older build than the pin, or one that does not compare with it, the command downloads nothing and reports `kept: channel latest serves the older build <version>`. Name an exact version to go back. Downloads time out after 60 seconds, set by `PUTNAMI_HTTP_TIMEOUT` (`90s`, `2m`, or bare seconds), and an archive with no SHA-256 digest is refused unless `PUTNAMI_UNSAFE_INSTALL=1`.
+
 ## Extension caching
 
 Discovered extensions are cached in `.putnami/extensions.cache.json` for fast startup. The cache auto-invalidates when dependencies change.
@@ -111,7 +119,7 @@ Every extension is defined by a `putnami.extension.json` file. The manifest decl
 | `$schema` | no | JSON Schema reference for editor support |
 | `commands` | yes, unless the manifest declares a provider, agent content or a verb vocabulary | Public commands exposed to users |
 | `tasks` | no | Atomic executable units referenced by commands |
-| `hooks` | no | Lifecycle hooks (e.g., `preBuild`) |
+| `hooks` | no | Lifecycle hooks: `preBuild` and `onInstall` (see [Lifecycle hooks](#lifecycle-hooks)) |
 | `templates` | no | Project templates (see [Templates](/docs/tooling-&-workspace/templates)) |
 | `contracts` | no | Input/output schemas for task validation |
 | `extensionDependencies` | no | Other extensions this one needs, each with a version constraint. Installing this extension installs and pins each registry dependency (`@scope/name`), and the manifest then requires CLI contract 8 |
@@ -158,13 +166,15 @@ A command is a user-facing operation invoked via `putnami <command>`. It defines
 | `activationFiles` | no | File patterns that must exist for the command to activate |
 | `flags` | no | CLI flags the command accepts |
 | `defaults` | no | Default parameter values |
-| `priority` | no | Higher priority wins when multiple extensions provide the same command |
+| `priority` | no | Orders the contributors when several extensions provide the same command; all of them run (see [Command priority](#command-priority)) |
 | `quiet` | no | Suppress from job recap |
 | `visibility` | no | `public` (default) or `internal` |
 | `outputs` | no | Named outputs projected from step results |
 | `channel` | no | Execution channel for concurrency control |
 
 Commands only activate for projects that match `activationFiles` patterns. If no patterns are specified, the command activates for all projects that use the extension.
+
+A flag reaches the job under its long name, whichever spelling the command line used: with `"short": "-t"` on `test`, `putnami test -t Unit` and `putnami test --test Unit` give the job the same param and the same cache key. Spelling one flag both ways, as in `-t a --test b`, is a usage error.
 
 **Flag properties:**
 
@@ -221,6 +231,7 @@ A task is an atomic executable unit — a subprocess with defined inputs, output
 | `outputs` | no | Output port declarations |
 | `writes` | no | Resources written; conflicting accesses are serialized (project- or workspace-scoped) |
 | `reads` | no | Resources read; serialized against conflicting writers |
+| `resources` | no | Budget claims, such as `{ "db-connections": 230 }`, held while the task runs (see [Resource budgets](03-jobs-&-caching.md#resource-budgets)) |
 | `cache` | no | Cache policy (`{ enabled, deterministic }`) |
 | `inputSchemaRef` | no | Reference to a contract schema for input validation |
 | `outputSchemaRef` | no | Reference to a contract schema for output validation |
@@ -388,11 +399,32 @@ A collaboration provider declares its contract under `providers`, with one comma
 }
 ```
 
-`@putnami/github-collaboration`, `@putnami/gitlab-collaboration`, `@putnami/jira-collaboration`, `@putnami/linear-collaboration`, `@putnami/local-collaboration` and `@putnami/memory-store` are providers. A workspace binds them in `options.collaboration` of `putnami.workspace.json`, and `putnami tasks` and `putnami proposals` call them.
+The shipped providers are [`@putnami/github-collaboration`](../github-collaboration/README.md), [`@putnami/gitlab-collaboration`](../gitlab-collaboration/README.md), [`@putnami/jira-collaboration`](../jira-collaboration/README.md), [`@putnami/linear-collaboration`](../linear-collaboration/README.md), [`@putnami/local-collaboration`](../local-collaboration/README.md) and [`@putnami/memory-store`](../memory-store/README.md). `putnami tasks` and `putnami proposals` call them.
+
+Bind each contract in `options.collaboration` of `putnami.workspace.json`, and nowhere else: a project's `putnami.json` and the global configuration never bind a provider.
+
+```json
+{
+  "extensions": ["@putnami/local-collaboration"],
+  "options": {
+    "collaboration": {
+      "tasks": { "provider": "@putnami/local-collaboration", "version": 1 },
+      "proposals": {
+        "provider": "@putnami/local-collaboration",
+        "version": 1,
+        "require": ["merge"],
+        "settings": { "repository": "acme/app" }
+      }
+    }
+  }
+}
+```
+
+`provider` names exactly one installed extension, `version` is the contract version the workspace speaks, `require` lists operations the binding depends on (a provider that lacks one makes the binding invalid instead of failing the first call that needs it), and `settings` is the provider's own configuration. A setting named like a credential (`token`, `secret`, `password`, `apiKey`) invalidates the binding: the provider resolves its own credentials. Contracts are independent, so `tasks` and `proposals` can name two providers. Putnami never picks a provider the workspace did not name and never falls back to another when the bound one fails, and a workspace with no binding reserves none of the command names. The operations and their outcomes are in [the collaboration protocol](../../protocols/collaboration/doc/01-operations.md).
 
 ## The JSONL event protocol
 
-Extensions communicate with the CLI via JSON Lines on stdout. Each line is a JSON object with protocol version `v: 1` and a `type` field. Stderr is reserved for human-readable diagnostic output.
+Extensions communicate with the CLI via JSON Lines on stdout. Each line is a JSON object with protocol version `v: 2` and a `type` field. The CLI advertises v2 in `PUTNAMI_RUNTIME_EVENTS`, and an extension that emits v1 does not load. A script that emits JSONL by hand must stamp `"v": 2` on every line. Stderr is reserved for human-readable diagnostic output.
 
 ### Invocation
 
@@ -435,21 +467,22 @@ The `project` field is absent for workspace-level jobs.
 | `metric` | Performance and size metrics | `name`, `value`, `unit` |
 | `artifact` | Output artifact registration | `id`, `name`, `kind`, `path` |
 | `summary` | Human-readable label for job recap | `message` |
+| `ready` | A server or the whole workload finished starting (`serve` jobs, once per start and restart; arms the file watcher) | `data: { target, endpoints }` |
 | `result` | Job result (must be last event) | `data: { status: "OK" \| "FAILED" \| "SKIP" }` |
 
 ### Example JSONL output
 
 ```jsonl
-{"v": 1, "type": "meta", "time": "...", "level": "info", "message": "Starting build", "data": {"extension": "my-ext", "job": "build"}}
-{"v": 1, "type": "phase", "time": "...", "name": "compile", "action": "start"}
-{"v": 1, "type": "log", "time": "...", "level": "info", "message": "Compiling 42 files..."}
-{"v": 1, "type": "progress", "time": "...", "current": 21, "total": 42, "message": "Compiling..."}
-{"v": 1, "type": "diagnostic", "time": "...", "severity": "warning", "message": "unused import", "code": "TS2304", "location": {"file": "src/main.go", "line": 5, "column": 1}}
-{"v": 1, "type": "metric", "time": "...", "name": "binary-size", "value": 4096, "unit": "bytes"}
-{"v": 1, "type": "artifact", "time": "...", "id": "binary", "name": "App Binary", "kind": "file", "path": "bin/app"}
-{"v": 1, "type": "summary", "time": "...", "message": "Build complete (4.1 KB)"}
-{"v": 1, "type": "phase", "time": "...", "name": "compile", "action": "end", "status": "success"}
-{"v": 1, "type": "result", "time": "...", "level": "info", "message": "Job OK", "data": {"status": "OK"}}
+{"v": 2, "type": "meta", "time": "...", "level": "info", "message": "Starting build", "data": {"extension": "my-ext", "job": "build"}}
+{"v": 2, "type": "phase", "time": "...", "name": "compile", "action": "start"}
+{"v": 2, "type": "log", "time": "...", "level": "info", "message": "Compiling 42 files..."}
+{"v": 2, "type": "progress", "time": "...", "current": 21, "total": 42, "message": "Compiling..."}
+{"v": 2, "type": "diagnostic", "time": "...", "severity": "warning", "message": "unused import", "code": "TS2304", "location": {"file": "src/main.go", "line": 5, "column": 1}}
+{"v": 2, "type": "metric", "time": "...", "name": "binary-size", "value": 4096, "unit": "bytes"}
+{"v": 2, "type": "artifact", "time": "...", "id": "binary", "name": "App Binary", "kind": "file", "path": "bin/app"}
+{"v": 2, "type": "summary", "time": "...", "message": "Build complete (4.1 KB)"}
+{"v": 2, "type": "phase", "time": "...", "name": "compile", "action": "end", "status": "success"}
+{"v": 2, "type": "result", "time": "...", "level": "info", "message": "Job OK", "data": {"status": "OK"}}
 ```
 
 ## Lifecycle primitives
@@ -481,7 +514,17 @@ before any job is scheduled; it resolves dependencies from the extension's own
 module alone, so a locally prepared runtime and one shipped inside a published
 archive are the same artifact. The prepared artifact's digest is part of every
 cache key for tasks that run on it. `prepare` is optional — omit it when each
-platform archive already carries the binary.
+platform archive already carries the binary. A preparation failure is reported
+and stops the run; there is no fallback to a wrapper script. On Windows the CLI
+runs the declared `executable` with an `.exe` suffix, so ship `bin/putnami-ts.exe`
+for `bin/putnami-ts`, not a POSIX launcher script.
+
+The remote-cache provider, the runner provider and the session reporter accept
+`{extensionRuntime}` too. When their runtime cannot be prepared, the cache
+provider falls back to the local cache with one notice that names the failure,
+the runner provider stops the remote run before it submits anything, and the
+session reporter says it is unavailable and keeps the session for
+`putnami sessions replay`.
 
 ### Workspace adapter
 
@@ -720,7 +763,7 @@ import argparse, json, subprocess, sys
 from datetime import datetime, timezone
 
 def emit(event):
-    event.setdefault("v", 1)
+    event.setdefault("v", 2)
     event.setdefault("time", datetime.now(timezone.utc).isoformat())
     print(json.dumps(event), flush=True)
 
@@ -765,11 +808,11 @@ if __name__ == "__main__":
 
 ## Lifecycle hooks
 
-Extensions can define hooks for cross-cutting concerns like code generation.
+Extensions can define hooks for cross-cutting concerns like code generation. The manifest knows two, `preBuild` and `onInstall`, both command hooks.
 
 ### Command hooks
 
-Command hooks execute as subprocesses:
+A hook executes as a subprocess:
 
 ```json
 {
@@ -792,19 +835,7 @@ hook that only writes generated sources, and raise it for a hook that must
 observe what the others generated — for example one that imports the workload
 entry point.
 
-### Module hooks
-
-Module hooks import JavaScript modules directly:
-
-```json
-{
-  "hooks": {
-    "onLoad": "./hooks/on-load",
-    "onBeforeJob": "./hooks/on-before-job",
-    "onAfterJob": "./hooks/on-after-job"
-  }
-}
-```
+A `preBuild` hook runs once per extension and project before the first job, with a context file for the workspace, project and extension, and a timeout of 120 seconds by default. It returns exports and assets in a JSONL `summary` event, which stays at `"v": 1` (the hook channel is not part of the runtime-event versions). A task starts from an empty owned output directory, so a file a hook writes inside a task's declared directory output is gone once that task executes or is restored: write outside every declared output, or under a subpath the task cedes (`excludes`) or preserves (`preserves`). `onInstall` hooks run when the extension is installed.
 
 ## Registering local extensions
 
@@ -823,7 +854,7 @@ Paths can be relative (resolved from workspace root) or absolute. Each path must
 
 ## Command priority
 
-When multiple extensions provide the same command name, priority determines which one runs:
+When several extensions provide the same command name, every one that matches a project contributes to one plan, so a canonical command such as `publish` or `deploy` composes the work of each extension. `priority` only orders the contributors: a higher value runs earlier (default 0), ties broken by extension name.
 
 ```json
 {
@@ -836,7 +867,7 @@ When multiple extensions provide the same command name, priority determines whic
 }
 ```
 
-Higher priority value wins (default: 0). Only the highest-priority matching command runs for each project.
+A contributor joins a project's plan only where its activation files, channel and disable filters match. Flags with the same name across contributors must have identical definitions, or validation fails. With a single match the job names are unchanged, such as `deploy~apply`; when several match, the plan output names each job with its extension, as in `deploy~apply (@putnami/pulumi)`.
 
 ## Managing extensions
 

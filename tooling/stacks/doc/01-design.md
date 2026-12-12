@@ -430,7 +430,7 @@ drifts from the core fails its own gate.
 ## The cache key
 
 A task's key is the core's key (see the CLI's
-[caching](../../cli/doc/10-caching.md)) over what the task declares:
+[caching](../../doc/03-jobs-&-caching.md#caching)) over what the task declares:
 
 | Part of the core key | What it carries for a stack task |
 |---|---|

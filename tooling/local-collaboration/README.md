@@ -30,7 +30,7 @@ Declare the extension and bind the contracts in `putnami.workspace.json`:
 Then `putnami tasks create --input '{"title":"…","idempotencyKey":"…"}'`,
 `putnami proposals upsert --input '{"change":{"base":"main","head":"my-branch"},"title":"…"}'`,
 or the same operations through the extension host RPC `collaboration.call`
-([CLI guide](../cli/doc/25-collaboration-providers.md)). The first call compiles
+([CLI guide](../doc/04-extensions.md#providers)). The first call compiles
 the runtime from this directory (`bin/prepare`, Go toolchain resolved like any
 extension runtime).
 

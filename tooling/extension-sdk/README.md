@@ -45,7 +45,7 @@ extension, and no fourth. They are what replaced the CLI's built-in knowledge of
 languages, toolchains, project markers and test databases. The normative
 contract is [`protocols/extension/doc/07-lifecycles.md`](../../protocols/extension/doc/07-lifecycles.md);
 the author's-eye version, with the CLI-side behavior, is
-[`tooling/cli/doc/07-extensions.md`](../cli/doc/07-extensions.md#lifecycle-primitives).
+[`protocols/extension/doc/07-lifecycles.md`](../../protocols/extension/doc/07-lifecycles.md).
 
 | Primitive | Manifest | SDK support |
 |-----------|----------|-------------|

@@ -610,13 +610,13 @@ func TestReadScopeConfig_Empty(t *testing.T) {
 }
 
 // TestReadScopeConfig_ActivatedExample mirrors the activated-scope example from
-// docs/05-configuration.md. Both ReadScopeConfig and LoadProjectConfig must
+// tooling/doc/01-workspace.md. Both ReadScopeConfig and LoadProjectConfig must
 // successfully parse the same file, since the schema accepts project fields
 // alongside scope fields when activate is true.
 func TestReadScopeConfig_ActivatedExample(t *testing.T) {
 	spectest.Proves(t, "workspace/workspace-contract", "scopes-resolve-through-one-chain", "a-scope-is-recognized-from-both-sides")
 	root := t.TempDir()
-	// Verbatim from tooling/cli/doc/05-configuration.md.
+	// Verbatim from tooling/doc/01-workspace.md.
 	writeFile(t, filepath.Join(root, ConfigFilename), `{
 		"name": "cloud",
 		"activate": true,

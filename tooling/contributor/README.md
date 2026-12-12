@@ -33,7 +33,7 @@ alone activates nothing:
 This repository declares it by path (`/tooling/contributor`) and runs exactly
 the content it distributes; `./putnamiw context generate` rebuilds the host
 copies from `src/`. Bind the providers the workflows reach
-([collaboration providers](../cli/doc/25-collaboration-providers.md)), and
+([collaboration providers](../doc/04-extensions.md#providers)), and
 state the repository's conventions in its [policy](doc/02-repository-policy.md).
 
 ## What it contains

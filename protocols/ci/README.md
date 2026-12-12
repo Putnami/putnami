@@ -363,9 +363,7 @@ repository. A consumer derives it from an ImpactPlan with
 CLI emits none. This package owns that document: the `ChangePlan` type, its
 canonical bytes, its digest and its validation. Nothing in this module imports
 the CLI. The members a ChangePlan shares with an ImpactPlan mean what they mean
-there, as
-[`tooling/cli/doc/17-impact-plans.md`](../../tooling/cli/doc/17-impact-plans.md)
-documents.
+there, as [The impact plan](#the-impact-plan) documents.
 
 - `ChangePlanVersion` is `1`, the only version a consumer accepts.
 - `ChangePlanCanonicalBytes` is Go's `encoding/json` encoding of
@@ -417,6 +415,38 @@ An ImpactPlan holds the members of a ChangePlan that describe the change:
 `commands`, the command list it was planned for, in the requested order. It
 has no `repository` and no `digest`: the document a consumer derives from it
 holds both.
+
+`commands` is the list the caller named, in its order. `impact.projects` is the
+full impacted closure, `directProjects` own at least one changed path, and
+`transitiveDependents` is the rest of the closure. `tasks` holds every task the
+engine plans for the command list over that closure, including those of a
+companion command an extension's `alsoRuns` adds to a command named. Each task
+carries a typed identity, a resolved hard deadline, its declared scheduling
+resources and its ordering edges, and emission fails closed for a task with no
+hard deadline. Arrays are deduplicated and sorted. Environment values, source
+contents, command arguments, working directories, output paths, invocation
+locators and secrets never enter the document.
+
+The command takes one positional argument, the comma-separated command list.
+Aliases resolve as they do for `putnami <command>`; a command named twice, an
+alias that expands to several commands, and a command no discovered extension
+declares are usage errors, so a misspelled command never yields an empty plan.
+`--baseline`, `--impacted`, `--projects` and `--all` are refused, because the
+range selects the projects, and no repository remote is needed. It requires a
+clean worktree: `--head` defaults to the checked-out `HEAD` and, when given,
+must resolve to it, and `--base` must be an ancestor of it. Changed files are
+the direct `base..head` commit diff, never staged or untracked files, with
+rename detection disabled so a move contributes both its source and its
+destination. A plan whose planning changed the checkout is refused. Without
+`--output`, the command prints a short summary.
+
+`cache.status` is `available` when every cacheable task has a key and a local
+presence hint, `disabled` when the caller passed `--no-cache`, and
+`unavailable` when a key would depend on ambient environment or runtime input,
+key computation failed, or presence could not be checked; the static `reason`
+names which, and no partial entries are emitted. Keys are emitted only when they
+can be recomputed from the checked-out revision. The summary is advisory: it
+never changes admission work or lets a runner skip a planned task.
 
 - `ImpactPlanVersion` is `1`, the only version a consumer accepts.
 - `ValidateImpactPlan` refuses an unknown version, an incomplete generator, a

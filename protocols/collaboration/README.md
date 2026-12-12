@@ -133,7 +133,7 @@ semantics. Every diagnostic code carries the `collaboration.` prefix;
   backend and its Git backend behind a bare remote.
   `@putnami/local-collaboration` runs `RunMissions` on missions v1 and v2,
   and `RunMissionRuns`, against a fresh store.
-- The CLI routes calls: [`tooling/cli/doc/25-collaboration-providers.md`](../../tooling/cli/doc/25-collaboration-providers.md).
+- The CLI routes calls: [`tooling/doc/04-extensions.md`](../../tooling/doc/04-extensions.md#providers).
 - [`@putnami/memory-store`](../../tooling/memory-store/README.md) implements
   the memory contract with a file or a Git backend.
 

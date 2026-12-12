@@ -82,7 +82,7 @@ Options: `InProject()` (default), `InWorkspace()`, `InCommandOutput()`, `Optiona
 
 `OptionalEmpty()` marks an output that may legitimately be absent, or an empty directory, after a *successful* run (a coverage file when coverage is off). Without it, a missing declared output means the declaration and the task disagree.
 
-Before a task executes, the engine empties each `Directory(...)` output it owns, except an `OptionalEmpty()` one in the project or the workspace that does not also declare `Emptied()`. Keep no state there that must outlive a run, such as an incremental build cache. A restore of an entry that recorded an `OptionalEmpty().InCommandOutput()` directory, or an `OptionalEmpty()` directory with `Emptied()`, empty also empties it. See [Task-owned entries](../../cli/doc/10-caching.md#task-owned-entries-declared-outputs).
+Before a task executes, the engine empties each `Directory(...)` output it owns, except an `OptionalEmpty()` one in the project or the workspace that does not also declare `Emptied()`. Keep no state there that must outlive a run, such as an incremental build cache. A restore of an entry that recorded an `OptionalEmpty().InCommandOutput()` directory, or an `OptionalEmpty()` directory with `Emptied()`, empty also empties it. See [Declared outputs](../../doc/03-jobs-&-caching.md#declared-outputs).
 
 `Emptied()` is for an `OptionalEmpty()` project or workspace directory that only this task writes, so no committed file lives there. Its bytes are then a function of the task's key, and a later task that reads them can fold that key instead of hashing them. `Build` rejects it on a file, a `...FromPort` output, an invocation-scoped output, a command-output directory and a required directory (`invalid-output-emptied`).
 

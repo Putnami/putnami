@@ -28,7 +28,7 @@ Declare the extension and bind the contract in `putnami.workspace.json`:
 ```
 
 Then call `putnami tasks <operation>`
-([CLI guide](../cli/doc/25-collaboration-providers.md)). The first call
+([CLI guide](../doc/04-extensions.md#providers)). The first call
 compiles the runtime from this directory (`bin/prepare`).
 
 ### Settings

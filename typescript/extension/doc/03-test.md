@@ -371,7 +371,7 @@ extension-loop). This amortizes the extension-process startup while each project
 keeps its own suite run, its own captured output directory (coverage, JUnit),
 its own coverage-threshold evaluation, and its own pass/fail and cache identity.
 A failing or crashing suite is isolated to that project and never fails a
-batch-mate. See `tooling/cli/doc/04-job-execution.md` for the scheduler
+batch-mate. See [Orchestration](../../../tooling/doc/03-jobs-&-caching.md#orchestration) for the scheduler
 mechanics.
 
 ## Boundaries

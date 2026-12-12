@@ -144,4 +144,4 @@ project's `pytest` in turn (an extension-loop). Batching amortizes only the
 extension-process startup — each project still pays its own `pytest` boot, keeps
 its own pass/fail and cache identity, and a failing or crashing suite is
 isolated to that project (respawned once on a hard crash or hang) without
-failing a batch-mate. See `tooling/cli/doc/04-job-execution.md` for details.
+failing a batch-mate. See [Orchestration](../../../tooling/doc/03-jobs-&-caching.md#orchestration) for details.
