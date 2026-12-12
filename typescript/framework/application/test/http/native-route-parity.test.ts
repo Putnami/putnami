@@ -255,6 +255,82 @@ describe("Bun's router and the JS router", () => {
     },
   );
 
+  /** The params `route` reads on `path`, both of plain segments: each `[name]` its segment, `*` the rest. */
+  function ownParams(route: string, path: string): Record<string, string> {
+    const pattern = route === '/' ? [] : route.slice(1).split('/');
+    const segments = path.slice(1).split('/');
+    const params: Record<string, string> = {};
+    for (let i = 0; i < pattern.length; i++) {
+      const segment = pattern[i] as string;
+      if (segment === '*') params['*'] = segments.slice(i).join('/');
+      else if (segment.startsWith('[')) params[segment.slice(1, -1)] = segments[i] as string;
+    }
+    return params;
+  }
+
+  specTest(
+    'reads the params of each route under its own names where routes share a position under different names, on both routers',
+    { feature, requirement, check: 'each-route-reads-its-params-under-its-own-names-where-routes-share-a-position' },
+    async () => {
+      const users = [
+        '/users/[id]/posts',
+        '/users/[userId]/likes',
+        '/users/[uid]',
+        '/users/[id]/files/*',
+        '/orgs/[orgId]/members/[memberId]',
+      ];
+      for (const jsOnly of [false, true]) {
+        const { port, routed } = await serve(users, jsOnly);
+        expect(await raw(port, '/users/1/posts')).toBe(
+          'HTTP/1.1 200 OK {"route":"/users/[id]/posts","params":{"id":"1"}}',
+        );
+        expect(await raw(port, '/users/2/likes')).toBe(
+          'HTTP/1.1 200 OK {"route":"/users/[userId]/likes","params":{"userId":"2"}}',
+        );
+        expect(await raw(port, '/users/3')).toBe('HTTP/1.1 200 OK {"route":"/users/[uid]","params":{"uid":"3"}}');
+        expect(await raw(port, '/users/4/files/a/b')).toBe(
+          'HTTP/1.1 200 OK {"route":"/users/[id]/files/*","params":{"id":"4","*":"a/b"}}',
+        );
+        // These routes overlap on no path: Bun's table serves each of them.
+        if (!jsOnly) expect(routed()).toBe(0);
+        // An empty segment reads as an empty param, and the next value keeps its own name.
+        expect(await raw(port, '/orgs//members/42')).toBe(
+          'HTTP/1.1 200 OK {"route":"/orgs/[orgId]/members/[memberId]","params":{"orgId":"","memberId":"42"}}',
+        );
+        while (stops.length > 0) await stops.pop()?.();
+      }
+
+      // Seeded sets whose params take names of a small pool, one position named apart by two routes.
+      for (let seed = 31; seed <= 45; seed++) {
+        const routes = routeSet(seed, true);
+        const subject = await serve(routes, false);
+        const reference = await serve(routes, true);
+        for (const target of [...PATHS, '/a//a', '/a//b/a', '/b//a/b', '/a/b//a']) {
+          const [answer, expected] = await Promise.all([raw(subject.port, target), raw(reference.port, target)]);
+          expect(`${routes.join(' ')} ${target} ${answer}`).toBe(`${routes.join(' ')} ${target} ${expected}`);
+          if (!answer.startsWith('HTTP/1.1 200')) continue;
+          // A route reads no name another route gives its position. A `*` route
+          // whose prefix ends at a param of another route also answers the path
+          // that ends there, with no `*`: its params are then a part of its own.
+          const body = JSON.parse(answer.slice(answer.indexOf('{'))) as {
+            route: string;
+            params: Record<string, string>;
+          };
+          const own = ownParams(body.route, target);
+          // The `*` rest is the wildcard checks' business: here, each name and its value.
+          const read = Object.fromEntries(
+            Object.keys(body.params).map((name) => [name, name === '*' ? body.params[name] : own[name]]),
+          );
+          expect(`${routes.join(' ')} ${target} ${JSON.stringify(body.params)}`).toBe(
+            `${routes.join(' ')} ${target} ${JSON.stringify(read)}`,
+          );
+          if (!body.route.endsWith('*')) expect(Object.keys(body.params)).toEqual(Object.keys(own));
+        }
+        while (stops.length > 0) await stops.pop()?.();
+      }
+    },
+  );
+
   specTest(
     "checks a server's rewrites on each request Bun matches: a rewritten request goes to the JS router, any other stays native",
     { feature, requirement, check: 'a-rewritten-request-goes-to-the-js-router-and-the-others-stay-native' },

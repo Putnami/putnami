@@ -1677,7 +1677,8 @@
               "an-overlapping-route-answers-as-the-js-router-fallthrough-included",
               "a-wildcard-route-answers-with-the-rest-of-the-path-the-js-router-reads",
               "a-rewritten-request-goes-to-the-js-router-and-the-others-stay-native",
-              "a-parameter-whose-schema-refuses-unsafe-segments-is-not-checked-again"
+              "a-parameter-whose-schema-refuses-unsafe-segments-is-not-checked-again",
+              "each-route-reads-its-params-under-its-own-names-where-routes-share-a-position"
             ]
           }
         },

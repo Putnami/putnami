@@ -344,3 +344,87 @@ describe('Router static paths that share a trie node with another route', () => 
     expect(handlers(router, '/about').sort()).toEqual(['about', 'group']);
   });
 });
+
+describe('Router params of routes that share a position under different names', () => {
+  const paramsOf = (router: Router<string>, path: string) =>
+    router.find(path).map((match) => [match.handler, match.params]);
+
+  it('names each whole-segment param after its own route', () => {
+    const router = new Router<string>()
+      .add('/users/[id]/posts', 'posts')
+      .add('/users/[userId]/likes', 'likes')
+      .add('/users/[uid]', 'user');
+    expect(paramsOf(router, '/users/1/posts')).toEqual([['posts', { id: '1' }]]);
+    expect(paramsOf(router, '/users/2/likes')).toEqual([['likes', { userId: '2' }]]);
+    expect(paramsOf(router, '/users/3')).toEqual([['user', { uid: '3' }]]);
+  });
+
+  it('names a suffixed param after its own route', () => {
+    const router = new Router<string>()
+      .add('/files/[id].json', 'json')
+      .add('/files/[slug].xml', 'xml')
+      .add('/files/[name]', 'file');
+    expect(paramsOf(router, '/files/a.json')).toEqual([['json', { id: 'a' }]]);
+    expect(paramsOf(router, '/files/b.xml')).toEqual([['xml', { slug: 'b' }]]);
+    expect(paramsOf(router, '/files/c')).toEqual([['file', { name: 'c' }]]);
+  });
+
+  it('names the params of merged routers after their own routes', () => {
+    const router = new Router<string>()
+      .add('/users/[id]/posts', 'posts')
+      .merge(new Router<string>().add('/users/[userId]/likes', 'likes'));
+    expect(paramsOf(router, '/users/1/posts')).toEqual([['posts', { id: '1' }]]);
+    expect(paramsOf(router, '/users/2/likes')).toEqual([['likes', { userId: '2' }]]);
+  });
+
+  it('names the param after an optional group after its own route', () => {
+    const router = new Router<string>().add('/o/[k]/x', 'x').add('/o/([g])/[id]', 'group');
+    expect(paramsOf(router, '/o/1')).toEqual([['group', { id: '1' }]]);
+    expect(paramsOf(router, '/o/2/x')).toEqual([['x', { k: '2' }]]);
+  });
+
+  it('reads an empty segment as an empty param, never shifting the next value onto its name', () => {
+    const router = new Router<string>().add('/users/[id]/x/[name]', 'both').add('/u/[id]/x', 'one');
+    expect(paramsOf(router, '/users//x/5')).toEqual([['both', { id: '', name: '5' }]]);
+    expect(paramsOf(router, '/u//x')).toEqual([['one', { id: '' }]]);
+  });
+
+  it('reads an empty segment as an empty param where a catch-all route and a param route continue from one node', () => {
+    const router = new Router<string>().add('/users/[id]/*', 'rest').add('/users/[uid]/[name]', 'pair');
+    // The same matches, in the same order, as on `/users/1/7`: each value under its own name.
+    expect(paramsOf(router, '/users//7')).toEqual([
+      ['rest', { id: '' }],
+      ['pair', { uid: '', name: '7' }],
+      ['rest', { id: '', '*': '7' }],
+    ]);
+    expect(paramsOf(router, '/users/1/7')).toEqual([
+      ['rest', { id: '1' }],
+      ['pair', { uid: '1', name: '7' }],
+      ['rest', { id: '1', '*': '7' }],
+    ]);
+  });
+
+  it('keeps the match of a catch-all route whose pattern goes on past its `*`', () => {
+    const router = new Router<string>().add('/docs/*.json', 'json').add('/docs/[slug]', 'doc');
+    // As on the base, `/docs/*.json` answers first; it now reads no name of `/docs/[slug]`.
+    expect(paramsOf(router, '/docs/x')).toEqual([
+      ['json', {}],
+      ['doc', { slug: 'x' }],
+      ['json', { '*': 'x' }],
+    ]);
+  });
+
+  it('matches a static route beside a prefixed param only with its own values', () => {
+    const router = new Router<string>().add('/a-/x/[m]', 'static').add('/a-[id]/x/[n]', 'param');
+    expect(paramsOf(router, '/a-/x/5')).toEqual([
+      ['static', { m: '5' }],
+      ['param', { id: '', n: '5' }],
+    ]);
+  });
+
+  it('names the params of a catch-all route after its own route', () => {
+    const router = new Router<string>().add('/x/[slug]/*', 'rest').add('/x/[id]', 'one');
+    expect(paramsOf(router, '/x/1/a/b')).toEqual([['rest', { slug: '1', '*': 'a/b' }]]);
+    expect(paramsOf(router, '/x/2')).toContainEqual(['one', { id: '2' }]);
+  });
+});

@@ -23,6 +23,19 @@ type Handler<T> = {
    * them, so a match names the handler's own route, never the node's.
    */
   route: string;
+  /**
+   * The names of the route's params, in the order of their segments. A trie
+   * node holds one param segment for every route that reaches it, whatever
+   * each names it: the walk reads the values by position, and a match names
+   * them after its own route.
+   */
+  paramNames: readonly string[];
+  /**
+   * Whether this is the plain handler a catch-all route also leaves at its `*`
+   * node: when that node is another route's param, the walk through it reads
+   * one value more than the route names.
+   */
+  atStar?: boolean;
   handler: T;
   accept: Set<string>;
   statusCode: number;
@@ -38,6 +51,7 @@ type Node<T> = {
   route?: string;
   children?: Record<number, Node<T>>;
   handlers?: Handler<T>[];
+  /** The param name of the first route registered through this node; any route reaching it marks a param segment. */
   paramName?: string;
   paramNode?: Node<T>;
   wildcard?: Handler<T>[];
@@ -81,7 +95,8 @@ type Context<T> = {
   i: number;
   matches: NodeMatch<T>[];
   slashesCounter?: number;
-  params?: Record<string, string> | undefined;
+  /** The decoded param values read so far, in the order of their segments. */
+  values?: readonly string[] | undefined;
   requestAccept: readonly string[];
 };
 
@@ -208,6 +223,8 @@ export class Router<T = undefined> {
     };
 
     let prevChar = -1;
+    let atStar = false;
+    const paramNames: string[] = [];
     // Whether this route qualifies for the static fast-path index. Cleared the
     // moment a dynamic construct (wildcard, optional segment, or `[param]`) is
     // seen, and re-checked for a trailing slash after the walk.
@@ -221,6 +238,7 @@ export class Router<T = undefined> {
         n.wildcard ||= [];
         n.wildcard.push({
           route,
+          paramNames,
           handler,
           statusCode: option.statusCode || 200,
           accept: new Set(option.accept || []),
@@ -231,6 +249,7 @@ export class Router<T = undefined> {
           firstPartyErrors: option.firstPartyErrors,
           maxBodySizeBytes: option.maxBodySizeBytes,
         });
+        atStar = true;
         break;
       }
       if (c === CODE_OPEN_PARENT) {
@@ -259,7 +278,9 @@ export class Router<T = undefined> {
         if (route.charCodeAt(j) !== CODE_CLOSE_BRACKET) {
           throw new Error(`Route parsing failed: no closing ']' detected in route "${route}"`);
         }
-        n.paramName = String.fromCharCode(...paramBuf);
+        const paramName = String.fromCharCode(...paramBuf);
+        n.paramName ||= paramName;
+        paramNames.push(paramName);
         i = j;
 
         // Continue processing any characters after the parameter
@@ -292,6 +313,8 @@ export class Router<T = undefined> {
     n.route = route;
     const entryHandler: Handler<T> = {
       route,
+      paramNames,
+      atStar,
       handler,
       accept: new Set(option?.accept || []),
       statusCode: option?.statusCode || 200,
@@ -617,9 +640,21 @@ function pushMatch<T>(
   coef: number,
   slashesCounter: number,
   handler: Handler<T>,
-  currentParams?: Record<string, string>,
+  values: readonly string[] | undefined,
+  rest?: string,
+  atParam = false,
 ): void {
   if (slashesCounter === 0) {
+    return;
+  }
+  // A walk reads one value per param its route names. A catch-all route also
+  // sits as a plain handler at its `*` node: when that node is another route's
+  // param, the walk through it reads one value more. Any other count is a walk
+  // that took a param node's own `/` child past an empty segment, whose values
+  // stand out of place: the walk through the param, which reads that segment
+  // empty, names them in their places.
+  const extra = atParam && handler.atStar ? 1 : 0;
+  if ((values?.length ?? 0) !== handler.paramNames.length + extra) {
     return;
   }
   const acceptScore = scoreAccept(handler, ctx.requestAccept);
@@ -631,28 +666,49 @@ function pushMatch<T>(
     handler,
     score: slashesCounter * coef * acceptScore,
   };
-  if (currentParams) {
-    match.params = { ...currentParams };
+  const params = paramsOf(handler.paramNames, values, rest);
+  if (params) {
+    match.params = params;
   }
   ctx.matches.push(match);
 }
 
+/**
+ * The params of a match: the values read by position, named after the
+ * matched route's own params, and the `*` rest of a catch-all route;
+ * `undefined` for none. A name a route repeats takes its last value.
+ */
+function paramsOf(
+  names: readonly string[],
+  values: readonly string[] | undefined,
+  rest: string | undefined,
+): Record<string, string> | undefined {
+  if (values === undefined && rest === undefined) {
+    return undefined;
+  }
+  const params: Record<string, string> = {};
+  if (values !== undefined) {
+    // A catch-all route at another route's param reads one value more than it names.
+    for (let k = 0; k < names.length; k++) {
+      params[names[k] as string] = values[k] as string;
+    }
+  }
+  if (rest !== undefined) {
+    params['*'] = rest;
+  }
+  return params;
+}
+
 /** Capture the remaining path as the `*` parameter for catch-all routes. */
 function visitWildcard<T>(ctx: Context<T>, slashesCounter: number): void {
-  const { n, path, i, params } = ctx;
+  const { n, path, i, values } = ctx;
   if (!n.wildcard) {
     return;
   }
   const remainingPath = path.slice(i);
+  const rest = remainingPath ? (remainingPath.startsWith('/') ? remainingPath.slice(1) : remainingPath) : undefined;
   for (const handler of n.wildcard) {
-    let currentParams = params;
-    if (remainingPath) {
-      currentParams = {
-        ...params,
-        '*': remainingPath.startsWith('/') ? remainingPath.slice(1) : remainingPath,
-      };
-    }
-    pushMatch(ctx, 0.1, slashesCounter, handler, currentParams);
+    pushMatch(ctx, 0.1, slashesCounter, handler, values, rest);
   }
 }
 
@@ -676,37 +732,38 @@ export function decodeParam(value: string): string {
  * through `paramNode`, record a leaf handler, then continue past the next slash.
  */
 function visitParamNode<T>(ctx: Context<T>, startIndex: number, slashesCounter: number): void {
-  const { n, path, params, matches, requestAccept } = ctx;
+  const { n, path, values, matches, requestAccept } = ctx;
   if (!n.paramName) {
     return;
   }
 
   const paramResult = extractParameterValue(n, path, startIndex);
   const i = paramResult.newIndex;
-  const currentParams = { ...params, [n.paramName]: decodeParam(paramResult.value) };
+  const value = decodeParam(paramResult.value);
+  const currentValues = values === undefined ? [value] : [...values, value];
 
   // Check for suffix match through paramNode
   if (n.paramNode && i < path.length && path.charCodeAt(i) !== CODE_SLASH) {
     const suffixNext = n.paramNode.children?.[path.charCodeAt(i)];
     if (suffixNext) {
-      visitNode({ path, n: suffixNext, i: i + 1, matches, slashesCounter, params: currentParams, requestAccept });
+      visitNode({ path, n: suffixNext, i: i + 1, matches, slashesCounter, values: currentValues, requestAccept });
     }
   }
 
   if (n.handlers && i === path.length) {
     for (const handler of n.handlers) {
-      pushMatch(ctx, 0.3, slashesCounter, handler, currentParams);
+      pushMatch(ctx, 0.3, slashesCounter, handler, currentValues, undefined, true);
     }
   }
 
   const next = n.children?.[CODE_SLASH];
   if (next) {
-    visitNode({ path, n: next, i: i + 1, matches, slashesCounter, params: currentParams, requestAccept });
+    visitNode({ path, n: next, i: i + 1, matches, slashesCounter, values: currentValues, requestAccept });
   }
 }
 
 function visitNode<T>(context: Context<T>): void {
-  const { path, matches, requestAccept, params } = context;
+  const { path, matches, requestAccept, values } = context;
   let n = context.n;
   let i = context.i;
   let slashesCounter = context.slashesCounter ?? 0;
@@ -717,7 +774,7 @@ function visitNode<T>(context: Context<T>): void {
   for (;;) {
     if (n.wildcard) {
       visitWildcard(
-        n === context.n ? context : { path, n, i, matches, slashesCounter, params, requestAccept },
+        n === context.n ? context : { path, n, i, matches, slashesCounter, values, requestAccept },
         slashesCounter,
       );
     }
@@ -725,7 +782,7 @@ function visitNode<T>(context: Context<T>): void {
     if (i >= path.length) {
       if (n.handlers && !n.paramName) {
         for (const handler of n.handlers) {
-          pushMatch(context, 10, slashesCounter, handler, params);
+          pushMatch(context, 10, slashesCounter, handler, values);
         }
       }
       return;
@@ -742,10 +799,10 @@ function visitNode<T>(context: Context<T>): void {
     const staticChild = n.children?.[c];
     if (n.paramName) {
       if (staticChild) {
-        visitNode({ path, n: staticChild, i: i + 1, matches, slashesCounter, params, requestAccept });
+        visitNode({ path, n: staticChild, i: i + 1, matches, slashesCounter, values, requestAccept });
       }
       visitParamNode(
-        n === context.n ? context : { path, n, i, matches, slashesCounter, params, requestAccept },
+        n === context.n ? context : { path, n, i, matches, slashesCounter, values, requestAccept },
         i,
         slashesCounter,
       );

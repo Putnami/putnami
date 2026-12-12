@@ -268,8 +268,8 @@ interface Pattern {
   /** The segments the JS router matches the pattern with. */
   segments: readonly Segment[];
   /**
-   * The param name of each segment, as the JS router names it, `undefined` for
-   * a static segment or a `*`; Bun's table names the params the same way.
+   * The param name of each segment, as the route names it, `undefined` for
+   * a static segment or a `*`; the JS router and Bun's table both read it.
    */
   names: readonly (string | undefined)[];
   readonly registered: RegisteredRoute[];
@@ -362,7 +362,6 @@ function shadowTest(pattern: Pattern, other: Pattern): readonly (readonly [strin
 export function nativeEndpoints(
   routes: readonly RegisteredRoute[],
   reserved: readonly string[] = [],
-  paramNames?: ParamNamesOf,
 ): NativeEndpoint[] {
   const byMethod = new Map<HttpMethod, RegisteredRoute[]>();
   for (const route of routes) {
@@ -409,7 +408,7 @@ export function nativeEndpoints(
         pattern.segments = [null];
         pattern.names = [undefined];
       }
-      const named = root || namedAsTheJsRouterNamesThem(pattern, paramNames);
+      const named = root || namesEachParamApart(pattern);
       pattern.native =
         !root &&
         named &&
@@ -473,34 +472,13 @@ export function nativeEndpoints(
 }
 
 /**
- * The names the JS router gives the params of `route` on `witness`, a path
- * only `route`'s pattern spells, in the order of its segments, or `undefined`
- * when it does not match `route` there. The JS router keeps one name per node
- * of its tree: two patterns that name the param of one node apart both read
- * the name it kept.
+ * Whether Bun's table can name the params of `pattern` as its route names
+ * them, which the JS router also reads: Bun refuses a name repeated in one
+ * pattern.
  */
-export type ParamNamesOf = (route: RegisteredRoute, witness: string) => readonly string[] | undefined;
-
-/**
- * Names the params of `pattern` as the JS router names them, read through
- * `paramNames` on a path the pattern spells; `false` when its params cannot
- * take the same names in Bun's table: the JS router gives two of them one
- * name, or a name Bun refuses to repeat in one pattern.
- */
-function namedAsTheJsRouterNamesThem(pattern: Pattern, paramNames: ParamNamesOf | undefined): boolean {
-  const count = pattern.names.filter((name) => name !== undefined).length;
-  if (count === 0) return true;
-  let names: readonly string[] = pattern.names.filter((name): name is string => name !== undefined);
-  if (paramNames !== undefined) {
-    const witness = `/${pattern.segments.map((segment) => (typeof segment === 'string' ? segment : '0')).join('/')}`;
-    const read = paramNames(pattern.registered[0] as RegisteredRoute, witness);
-    if (read === undefined) return false;
-    names = read;
-  }
-  if (names.length !== count || new Set(names).size !== count) return false;
-  let next = 0;
-  pattern.names = pattern.names.map((name) => (name === undefined ? undefined : names[next++]));
-  return true;
+function namesEachParamApart(pattern: Pattern): boolean {
+  const names = pattern.names.filter((name) => name !== undefined);
+  return new Set(names).size === names.length;
 }
 
 /**

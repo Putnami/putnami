@@ -1625,16 +1625,9 @@ export class HttpPlugin implements Plugin {
 
     // A native route runs ahead of the pipeline: an endpoint whose pattern any
     // native route may share a path with stays on the fetch path.
-    // Each route's params take the names the JS router gives them.
     const endpoints = nativeEndpoints(
       this._routeEntries,
       this._nativeRoutes.map(({ path }) => path),
-      (route, witness) => {
-        const found = this.router
-          .findPath(route.method, witness, null)
-          .find((match) => match.handler === route.handler && match.route === routerPathOf(route.path));
-        return found === undefined ? undefined : Object.keys(found.params ?? {}).filter((name) => name !== '*');
-      },
     );
     const compiledRoutes: string[] = [];
     const chained: { method: string; route: string; reason: string }[] = [];
@@ -1937,12 +1930,6 @@ function createJsonErrorResponse(status: number, error: string, headers?: Header
 type RestParams = NonNullable<NativeEndpoint['rest']>;
 
 const NATIVE_PARAM_RE = /\[([^\]]+)\]/g;
-
-/** A route path as the JS router records it: a leading slash, trimmed. */
-function routerPathOf(path: string): string {
-  const route = path === '' ? '/' : path[0] === '/' ? path : `/${path}`;
-  return route.trim();
-}
 
 /** Convert a Putnami route path (`/users/[id]`) to Bun's native router syntax (`/users/:id`). */
 function toBunPath(path: string): string {
