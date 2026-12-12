@@ -307,7 +307,7 @@
             "a-replayed-failure-blocks-its-dependents",
             "a-replayed-failure-reports-its-provenance-and-original-output",
             "only-a-failure-the-key-explains-is-recorded",
-            "a-go-work-workspace-without-nested-clients-run-twice-executes-no-task",
+            "a-go-work-workspace-with-a-nested-client-run-twice-executes-no-task",
             "one-run-counts-one-observation-per-key",
             "a-recorded-failure-stays-local",
             "a-success-clears-the-recorded-failure",
