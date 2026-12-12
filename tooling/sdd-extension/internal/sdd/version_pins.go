@@ -23,9 +23,11 @@ import (
 // putnami.workspace.json may pin an extension or a template to one release,
 // putnami.lock.json records the release each one resolved to, package.json
 // manifests pin @putnami/* npm packages, and go.work replaces go.putnami.dev
-// modules with one version. `putnami upgrade` writes every place at once. A
-// pin moved by hand moves one place and leaves the others behind, and the
-// workspace then builds with versions nobody resolved together.
+// modules with one version. `putnami upgrade` writes the workspace file and
+// the lock together, the root package.json and go.work. A pin moved by hand,
+// or a copy of a pin in a member manifest that upgrade never moves, leaves
+// the workspace building with versions nobody resolved together. Each
+// failure names the step that aligns its kind of pin.
 //
 // This step fails when one pin names more than one version:
 //
@@ -56,10 +58,26 @@ const ErrorCodeVersionPinsDisagree = "sdd.version_pins_disagree"
 // and that the step cannot read or parse.
 const ErrorCodeVersionPinsUnreadable = "sdd.version_pins_unreadable"
 
-// VersionPinsRemedy closes every failure: the one way a pin moves.
-const VersionPinsRemedy = "Pins move only through `putnami upgrade`, which writes every place at once " +
-	"(`putnami extensions install|update` for one extension); do not edit a pin by hand. " +
-	"Run `putnami upgrade` to align them."
+// VersionPinsRule opens the remedy of every disagreement: the one way a pin
+// moves.
+const VersionPinsRule = "Pins move only through `putnami upgrade`; do not edit a pin by hand."
+
+// versionPinRemedy is the step that aligns a pin of kind, after the rule.
+// `putnami upgrade` writes the extension and template pins of the workspace
+// file and the lock together, and for the framework dependencies only the
+// root package.json and go.work: a pin anywhere else is a copy it never moves.
+func versionPinRemedy(kind, name string) string {
+	switch kind {
+	case VersionPinExtension:
+		return VersionPinsRule + " Run `putnami extensions install " + name + "@<version>` to keep one release, or `putnami upgrade --extensions`: each writes putnami.workspace.json and putnami.lock.json together."
+	case VersionPinTemplate:
+		return VersionPinsRule + " Run `putnami templates update` or `putnami upgrade --extensions`: each writes putnami.workspace.json and putnami.lock.json together."
+	case VersionPinNPM:
+		return VersionPinsRule + " `putnami upgrade --deps` moves the root package.json pin only: reference " + name + " with `catalog:` in the other manifests, or drop their pin, so the root pin is the only one."
+	default:
+		return VersionPinsRule + " `putnami upgrade --deps` moves the go.work replace only: drop the replace of " + name + " from each go.mod, which go.work overrides in this workspace."
+	}
+}
 
 // Kinds of pin.
 const (
@@ -200,7 +218,7 @@ func BuildVersionPinsResult(ws *workspace.Workspace) (VersionPinsReport, error) 
 		sort.SliceStable(sites, func(i, j int) bool { return sites[i].place() < sites[j].place() })
 		report.Conflicts = append(report.Conflicts, VersionPinConflict{Kind: key.kind, Name: key.name, Sites: sites})
 		report.Diagnostics = append(report.Diagnostics, diag.Errorf(ErrorCodeVersionPinsDisagree, sites[0].File,
-			"%s %s is pinned to %d versions: %s. %s", key.kind, key.name, len(versions), describeSites(sites), VersionPinsRemedy))
+			"%s %s is pinned to %d versions: %s. %s", key.kind, key.name, len(versions), describeSites(sites), versionPinRemedy(key.kind, key.name)))
 	}
 	sortDiagnostics(report.Diagnostics)
 	if !diag.HasErrors(report.Diagnostics) {
@@ -210,7 +228,8 @@ func BuildVersionPinsResult(ws *workspace.Workspace) (VersionPinsReport, error) 
 	if len(report.Conflicts) > 0 {
 		fmt.Fprintf(&failure, "version pins: %d pin(s) name more than one version:\n", len(report.Conflicts))
 		for _, conflict := range report.Conflicts {
-			fmt.Fprintf(&failure, "  %s %s: %s\n", conflict.Kind, conflict.Name, describeSites(conflict.Sites))
+			fmt.Fprintf(&failure, "  %s %s: %s\n    %s\n", conflict.Kind, conflict.Name, describeSites(conflict.Sites),
+				strings.TrimPrefix(versionPinRemedy(conflict.Kind, conflict.Name), VersionPinsRule+" "))
 		}
 	}
 	for _, d := range report.Diagnostics {
@@ -218,7 +237,9 @@ func BuildVersionPinsResult(ws *workspace.Workspace) (VersionPinsReport, error) 
 			fmt.Fprintf(&failure, "  %s\n", d.Message)
 		}
 	}
-	failure.WriteString(VersionPinsRemedy)
+	if len(report.Conflicts) > 0 {
+		failure.WriteString(VersionPinsRule)
+	}
 	return report, protocolcli.WithResultData(protocolcli.Classify(errors.New(failure.String()), protocolcli.ErrInvalidConfig), report)
 }
 
@@ -230,9 +251,14 @@ func describeSites(sites []VersionPin) string {
 	return strings.Join(parts, ", ")
 }
 
-// exactVersion matches one release: a semantic version, optionally with a
-// leading v or =, and with fewer than three numeric parts as the CLI accepts.
-var exactVersion = regexp.MustCompile(`^[v=]?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+// exactVersion matches one release of an extension or template: a semantic
+// version, optionally with a leading v, and with fewer than three numeric
+// parts as the CLI accepts.
+var exactVersion = regexp.MustCompile(`^v?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+
+// exactNPMVersion matches one npm release: npm and Bun read "1" or "0.7" as
+// ranges, so an exact version has three numeric parts.
+var exactNPMVersion = regexp.MustCompile(`^[v=]?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 
 func isExactVersion(value string) bool { return exactVersion.MatchString(value) }
 
@@ -280,12 +306,16 @@ func readExtensionPins(set *versionPinSet, tree *worktree) {
 	}
 	var templates []any
 	if json.Unmarshal(declared.Templates, &templates) == nil {
+		// The last entry for a name declares it, as the CLI reads the list.
+		last := map[string]string{}
 		for _, raw := range templates {
-			entry, ok := raw.(string)
-			if !ok {
-				continue
+			if entry, ok := raw.(string); ok {
+				name, release, _ := strings.Cut(entry, ":")
+				last[name] = release
 			}
-			if name, release, found := strings.Cut(entry, ":"); found && !isLocalRef(name) && isExactVersion(release) {
+		}
+		for name, release := range last {
+			if !isLocalRef(name) && isExactVersion(release) {
 				pins[pinKey{VersionPinTemplate, name}] = release
 			}
 		}
@@ -340,7 +370,11 @@ func readNPMPins(set *versionPinSet, tree *worktree, file string) {
 	}
 	var manifest map[string]json.RawMessage
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		set.unreadable(file, err)
+		// A manifest that names no package of the scope holds no pin, such
+		// as a broken fixture: it is not this step's to judge.
+		if strings.Contains(string(data), `"`+npmScope) {
+			set.unreadable(file, err)
+		}
 		return
 	}
 	section := func(where string, raw json.RawMessage) {
@@ -350,7 +384,7 @@ func readNPMPins(set *versionPinSet, tree *worktree, file string) {
 		}
 		for name, value := range entries {
 			version, ok := value.(string)
-			if ok && strings.HasPrefix(name, npmScope) && isExactVersion(version) {
+			if ok && strings.HasPrefix(name, npmScope) && exactNPMVersion.MatchString(version) {
 				set.add(VersionPinNPM, name, VersionPin{File: file, Where: where, Version: version})
 			}
 		}
@@ -397,7 +431,7 @@ func listPackageManifests(set *versionPinSet, tree *worktree) []string {
 	var files []string
 	if tree.tree != nil {
 		for _, rel := range tree.tree.Paths() {
-			if path.Base(rel) == packageFile && !skipped(rel) {
+			if mode, _ := tree.tree.Lstat(rel); path.Base(rel) == packageFile && mode.IsRegular() && !skipped(rel) {
 				files = append(files, rel)
 			}
 		}
@@ -418,7 +452,7 @@ func listPackageManifests(set *versionPinSet, tree *worktree) []string {
 			}
 			return nil
 		}
-		if entry.Name() == packageFile {
+		if entry.Name() == packageFile && entry.Type().IsRegular() {
 			files = append(files, workspaceRelative(tree.root, current))
 		}
 		return nil

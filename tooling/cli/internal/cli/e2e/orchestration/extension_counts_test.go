@@ -202,7 +202,9 @@ var extensionCases = []extensionCase{
 		files:      sddFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 13 · git 14 | engine git check-ignore 1 · config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// One engine job per validate-workspace step and per project spec:
+		// the version pin gate is the fourteenth.
+		cold:       "engine job 14 · git 14 | engine git check-ignore 1 · config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:       "engine none | engine git none | jobs none | jobs git none",
 		// The checks of the squash message and the coverage ratchet are
 		// served from the cache: their keys hold the message, the workspace

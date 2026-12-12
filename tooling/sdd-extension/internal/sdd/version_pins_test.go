@@ -138,6 +138,17 @@ func TestAlignedAndSourcePinsPass(t *testing.T) {
 			"go.work":                   "use ./go/app\n",
 			"go/app/go.mod":             "module go.putnami.dev/app\nreplace go.putnami.dev/http => ../http\n",
 		},
+		// npm and Bun read a version with fewer than three parts as a range.
+		"short npm versions are ranges": {
+			"package.json":     `{"catalog":{"@putnami/web":"0.7"}}`,
+			"app/package.json": `{"dependencies":{"@putnami/web":"0.7.3"}}`,
+			"lib/package.json": `{"dependencies":{"@putnami/web":"1"}}`,
+		},
+		// The last entry for a template declares it: an unpinned one pins nothing.
+		"a later unpinned template entry": {
+			"putnami.workspace.json": `{"name":"w","templates":["@putnami/go-library:1.2.0","@putnami/go-library"]}`,
+			"putnami.lock.json":      `{"version":5,"extensions":{},"templates":{"@putnami/go-library":{"version":"1.3.0"}}}`,
+		},
 		"pin the lock does not record yet": {
 			"putnami.workspace.json": `{"name":"w","extensions":{"@putnami/go":"0.6.3"}}`,
 		},
@@ -162,22 +173,49 @@ func TestTheFailureNamesPutnamiUpgrade(t *testing.T) {
 	if err == nil {
 		t.Fatal("disagreeing pins passed")
 	}
-	const remedy = "Pins move only through `putnami upgrade`"
-	if !strings.Contains(err.Error(), remedy) {
-		t.Errorf("failure %q does not say %q", err, remedy)
-	}
-	if len(report.Diagnostics) != 1 || !strings.Contains(report.Diagnostics[0].Message, remedy) {
-		t.Errorf("diagnostics = %+v, want one that says %q", report.Diagnostics, remedy)
+	const rule = "Pins move only through `putnami upgrade`"
+	const step = "reference @putnami/web with `catalog:` in the other manifests"
+	for _, want := range []string{rule, step} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("failure %q does not say %q", err, want)
+		}
+		if len(report.Diagnostics) != 1 || !strings.Contains(report.Diagnostics[0].Message, want) {
+			t.Errorf("diagnostics = %+v, want one that says %q", report.Diagnostics, want)
+		}
 	}
 }
 
-func TestAnUnparsableManifestFailsNamingIt(t *testing.T) {
+// Each kind of pin names the step that aligns it: upgrade moves only the
+// workspace file with the lock, the root package.json and go.work.
+func TestEachKindOfPinNamesTheStepThatAlignsIt(t *testing.T) {
 	spectest.Proves(t, versionPinsFeature, "version-pins-agree", "the-failure-names-putnami-upgrade")
-	root := pinWorkspace(t, map[string]string{"app/package.json": `{"dependencies":`})
+	for kind, want := range map[string]string{
+		VersionPinExtension: "putnami extensions install @putnami/go@<version>",
+		VersionPinTemplate:  "putnami templates update",
+		VersionPinNPM:       "with `catalog:`",
+		VersionPinGo:        "drop the replace of @putnami/go from each go.mod",
+	} {
+		if got := versionPinRemedy(kind, "@putnami/go"); !strings.HasPrefix(got, VersionPinsRule) || !strings.Contains(got, want) {
+			t.Errorf("remedy of %s = %q, want the rule then %q", kind, got, want)
+		}
+	}
+}
+
+// A manifest that names a package of the scope and does not parse fails
+// naming it, without the upgrade rule: no pin disagrees. One that names none
+// holds no pin and passes.
+func TestAnUnparsableManifestFailsOnlyWhenItHoldsAPin(t *testing.T) {
+	root := pinWorkspace(t, map[string]string{
+		"app/package.json":     `{"dependencies":{"@putnami/web":"1.0.0"`,
+		"fixture/package.json": `{"dependencies":`,
+	})
 	report, err := buildPins(t, root)
 	if err == nil || len(report.Diagnostics) != 1 || report.Diagnostics[0].Code != ErrorCodeVersionPinsUnreadable ||
 		report.Diagnostics[0].Field != "app/package.json" {
 		t.Fatalf("an unparsable manifest: err = %v, diagnostics = %+v, want one %s on app/package.json", err, report.Diagnostics, ErrorCodeVersionPinsUnreadable)
+	}
+	if strings.Contains(err.Error(), VersionPinsRule) {
+		t.Errorf("failure %q names the upgrade rule, but no pin disagrees", err)
 	}
 }
 

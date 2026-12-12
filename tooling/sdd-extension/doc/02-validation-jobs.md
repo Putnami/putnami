@@ -488,9 +488,10 @@ the verdict.
   [Caching](#verdict-policy-validate--cached-on-the-policy-and-layout-files)).
 
 - **`version-pins-validate`** — the version pin gate. A workspace writes the
-  Putnami version it builds with in several files, and `putnami upgrade`
-  writes them all at once. A pin moved by hand moves one of them. The step
-  fails when one pin names more than one version:
+  Putnami version it builds with in several files. `putnami upgrade` writes
+  the workspace file with the lock, the root `package.json` and `go.work`; a
+  pin moved by hand, or a copy in a member manifest that upgrade never moves,
+  leaves them apart. The step fails when one pin names more than one version:
 
   | Pin | Places compared |
   |---|---|
@@ -506,15 +507,29 @@ the verdict.
   | Two packages or modules at two different builds | Passes: a channel resolves each one on its own |
   | A `go.mod` `require` that differs from the `go.work` replace | Passes: in a `go.work` workspace the replace decides |
   | One pin at two versions | Fails with `sdd.version_pins_disagree` at the first file, naming each place and version |
-  | A file that holds pins and does not parse | Fails with `sdd.version_pins_unreadable` at the file |
+  | A file that holds pins and does not parse | Fails with `sdd.version_pins_unreadable` at the file, without the rule |
 
-  A failure ends with the way pins move:
+  Each conflict names the step that aligns its kind of pin, and the failure
+  ends with the rule:
+
+  | Pin | Step |
+  |---|---|
+  | Extension | `putnami extensions install <name>@<version>`, or `putnami upgrade --extensions` |
+  | Template | `putnami templates update`, or `putnami upgrade --extensions` |
+  | npm package | Reference it with `catalog:` in the member manifests, or drop their pin: `putnami upgrade --deps` moves the root pin only |
+  | Go module | Drop its replace from each `go.mod`: `go.work` overrides it, and `putnami upgrade --deps` moves the `go.work` replace only |
 
   ```text
   version pins: 1 pin(s) name more than one version:
     extension @putnami/go: putnami.lock.json#extensions pins 0.6.3-20261209155402-4bc47363c, putnami.workspace.json#extensions pins 0.6.3-20261211102706-996340e23
-  Pins move only through `putnami upgrade`, which writes every place at once (`putnami extensions install|update` for one extension); do not edit a pin by hand. Run `putnami upgrade` to align them.
+      Run `putnami extensions install @putnami/go@<version>` to keep one release, or `putnami upgrade --extensions`: each writes putnami.workspace.json and putnami.lock.json together.
+  Pins move only through `putnami upgrade`; do not edit a pin by hand.
   ```
+
+  An npm version with fewer than three numeric parts, such as `0.7`, is a
+  range, not a pin. A `package.json` that does not parse fails only when it
+  names an `@putnami/` package; a symbolic link is not read. Catalogs in
+  `pnpm-workspace.yaml` are not read.
 
   The step reads no network. The listing of `package.json` files never
   enters `testdata`, nor the directories the next section names. The rule is
