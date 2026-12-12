@@ -52,7 +52,7 @@ func TestClassifyChangedFile(t *testing.T) {
 		"cli/internal/cli/testdata/help.golden": ChangeTests,
 		"protocols/fixtures/valid/full.json":    ChangeTests,
 		"README.md":                             ChangeDocs,
-		"cli/doc/03-commands.md":                ChangeDocs,
+		"cli/doc/01-internals.md":               ChangeDocs,
 		"site/docs/guide/image.png":             ChangeDocs,
 		"go.sum":                                ChangeGenerated,
 		"bun.lock":                              ChangeGenerated,

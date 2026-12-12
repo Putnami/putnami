@@ -110,6 +110,10 @@ putnami extensions install @putnami/go
 putnami context generate
 ```
 
+`context generate` keeps an edited block and reports it. To restore the block,
+run `putnami context generate --force`: it rewrites the block only and never
+changes a byte outside it.
+
 
 ## Orient in a project with agent context
 

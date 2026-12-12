@@ -9,7 +9,7 @@ import (
 )
 
 // countsHint is what a count above its ceiling says: how to change it.
-const countsHint = "a count may fall below its ceiling with no edit; a pull request that raises a count raises its ceiling here and says why next to it, in one short comment; tooling/cli/doc/12-profiling-and-telemetry.md says what each count is and how it is lowered"
+const countsHint = "a count may fall below its ceiling with no edit; a pull request that raises a count raises its ceiling here and says why next to it, in one short comment; the package comment of tooling/cli/internal/cli/e2e/orchestration says what each count is and how it is lowered"
 
 // ledgerCounts is one ledger (clitest.Counts.Ledger) read back: the processes
 // each origin started by kind, and the git calls each made by subcommand.

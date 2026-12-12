@@ -27,6 +27,7 @@
       "coverage-threshold": 80,
       "filePatterns": [
         "doc/**",
+        "../doc/02-cli.md",
         "scripts/**",
         "command-surface.json",
         "../../protocols/ci/fixtures/change-plan/**",

@@ -5,7 +5,7 @@
 covers a prototype and an ADR. The workflow source is in `src/skills/`; both hosts receive the same
 content through the contributor extension. The exact v1 field contract is
 [workflow.md](../src/skills/build/references/workflow.md), and the native CLI
-command is described in the [CLI commands](../../cli/doc/03-commands.md).
+command is described in the [CLI commands](../../doc/02-cli.md).
 
 Start with the requested observable outcome and acceptance. Native feature
 declarations and specs supply requirement IDs and expected verification

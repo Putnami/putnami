@@ -17,6 +17,59 @@
 // it there and in the sentence of tooling/cli/specs/hot-path-budgets.json that
 // states it.
 //
+// Each test runs the real CLI in a fixture workspace and reads the counts from
+// its run.orchestration report (clitest.RunCounts; the report is described in
+// protocols/cli/doc/02-result-v2.md#orchestration-report). Each extension case
+// holds two ceiling ledgers, one line each: the run with --no-cache, every
+// task executed, and the plan of the unchanged workspace; a third run of the
+// unchanged workspace from the cache holds the tasks it executes. A ledger
+// names every process kind the engine started, its git calls by subcommand,
+// then the CLI starts and git calls of the jobs. The tools jobs run (go, bun,
+// cargo) are the jobs' work and are left out. Each extension built here is
+// either the subject of a case or listed in skippedExtensions with the reason
+// it holds no count (TestEveryExtensionBuiltHereIsCounted).
+//
+// What each count is, and how it is lowered:
+//
+//   - Git calls per job: the engine's git calls on runs of 6 and 15 tasks,
+//     whose difference is held at 0, and the git calls of the SDK jobs by
+//     subcommand. The engine reads the tree once per run and hands its facts
+//     to jobs in the job context; it reads the index and the work tree
+//     in-process and asks Git only for objects, status, refs and the states
+//     its reader does not read.
+//   - Processes started by planning an unchanged workspace: every process
+//     --dry-run starts (git, toolchain probes, control processes), read from
+//     the process-wide ledger around the plan (clitest.PlanCounts). A probe or
+//     a read that does not depend on the change is answered from what the
+//     run already knows, or from state kept between runs.
+//   - Tasks a second run executes: the tasks a run of the unchanged workspace
+//     executes once a first run filled the cache (clitest.ExecutedTasks).
+//     Most cases execute none, but the tasks a case names as never served
+//     from the cache, each with its reason. A key reads only what the tree
+//     holds: a fixture ignores .gen as putnami init writes it, no lint
+//     rewrites what another task generated, and a fixture's sources are
+//     written as its lint formats them.
+//   - CLI starts per job: the putnami processes the SDK jobs start, such as a
+//     registry credential a job resolves itself. The engine materializes what
+//     jobs ask the CLI for once per run (and, for a task that declares
+//     nativeRegistryCredential, once per origin and per 4-minute window) and
+//     hands it to them.
+//   - Extension processes per run: the job, batch and control processes the
+//     engine starts. Ready tasks share a batch process, or one extension
+//     process runs many jobs.
+//   - Engine cost per task: the CLI process's own CPU, and the heap objects
+//     and bytes it allocates, per task on 300 and on 1,200 trivial batchable
+//     tasks run with --no-cache on four workers, each the least of three runs
+//     after a first one. The CPU per task may grow 1.5 times from the smaller
+//     plan to the larger, and the objects or bytes per task on the larger plan
+//     may move 1.25 or 1.5 times, either way, from their committed baselines:
+//     a count that falls past its margin fails too, so the change that lowers
+//     it lowers the baseline. No time is read against a fixed threshold, since
+//     a host's speed and load move it by a factor of three. Work the engine
+//     repeats per task or per pending candidate is done once per run, or once
+//     per job. The race detector multiplies the CPU, so a run with -race
+//     skips that test.
+//
 // The tests swap the process streams and the working directory, so they run
 // in their own test binary, one after another.
 package orchestration
