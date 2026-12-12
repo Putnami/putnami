@@ -29,7 +29,6 @@ require (
 require (
 	github.com/google/go-containerregistry v0.21.6
 	go.putnami.dev/evidence/readers v0.0.0 // indirect
-	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
 	go.putnami.dev/protocol/cli v0.0.0 // indirect
 	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/distribution v0.0.0 // indirect

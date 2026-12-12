@@ -191,7 +191,7 @@ the verdict.
   `node_modules/<package>/AI.md` no workspace project publishes, fails with
   `sdd.recipe_reference_missing`. An
   **absent** index is adoption. A sample directory exists when it holds a tracked or unignored file, and the step is
-  cached on the input `git:**` (see [Caching](#the-steps-cached-on-the-git-candidate-cut)).
+  cached on what its indexes name (see [Caching](#recipes-validate--cached-on-what-its-indexes-name)).
 
 - **`codeowners-sync`** — the CODEOWNERS step. It writes
   `.github/CODEOWNERS` from `options.sdd.owners`: `putnami.workspace.json`
@@ -205,43 +205,45 @@ the verdict.
   declaration without a catch-all (`sdd.codeowners_no_default`), or a
   `putnami.json` the step cannot read (`sdd.codeowners_read_failed`) fails
   without writing. A workspace that declares no owners and has no such file is
-  left alone. It is cached on the input `git:**`, which also holds the file it
-  rewrites: the CLI never replays a run that rewrote `CODEOWNERS`.
-- **`docs-links-validate`** — the documentation link gate. Each
-  language extension's `lint` checks the `README.md` files and `doc/` trees
-  inside its project, which is the feedback you get while working on it. This
-  step checks every `README.md` file and `doc/` tree of the workspace, once
-  per run whatever the selection. It covers what no `lint` task does: the
-  documents no project owns, the projects without a language extension, and a
-  link from one project into another that a change to the other breaks. A link
-  broken inside a selected project is reported by both. It walks the
-  workspace once, with one `git` process, in about 4 s on this repository.
-  Inside a project it reads what that project's `lint` reads, and it skips a
-  project that sets `docs-links: false` under its `lint` options or under
-  one of its own extensions' options. A directory inside a project that is not itself a project,
-  such as a nested Go module, belongs to that project. It applies the same
-  rule, from the extension SDK's
-  [`docslinks`](../../extension-sdk/docslinks/README.md) package, and fails with
-  one `docs-links` diagnostic per broken link, located at the link. A link may
-  name any file of the workspace, so it reads the Git candidate cut and is
-  cached on the input `git:**`: a link to a file Git ignores is broken, as it
-  is in a clone.
+  left alone. It is cached on the candidates it reads, every `putnami.json`,
+  every `specs.baseline.json` and the `CODEOWNERS` file it rewrites, through
+  `git:` inputs that name them, and the file a linked `putnami.json` names,
+  which the `owners:workspace` selector lists: an edit to a README or a source
+  file replays it, and the CLI never replays a run that rewrote `CODEOWNERS`.
+- **`docs-links-validate`** — the documentation link gate, the one link
+  check of the workspace: no language extension repeats it. It checks every
+  `README.md` file and `doc/` tree of the workspace, once per run whatever the
+  selection: the documents every project owns, the documents no project owns,
+  and a link from one project into another that a change to the other breaks.
+  It skips a project that sets `docs-links: false` under its `lint` options or
+  under one of its own extensions' options. A directory inside a project that
+  is not itself a project, such as a nested Go module, belongs to that
+  project. It applies the extension SDK's
+  [`docslinks`](../../extension-sdk/docslinks/README.md) rule, and fails with
+  one `docs-links` diagnostic per broken link, located at the link. It reads
+  the Git candidate cut: a link to a file Git ignores is broken, as it is in a
+  clone.
+
+  It is keyed on what it reads. The `docs:workspace` input selector lists the
+  documents and each Markdown file a link names with an anchor, whose
+  headings decide the anchor; the listing of the cut, with each path's mode,
+  holds whether every other target exists, in the exact case of its name; and
+  a `git:` membership port holds the projects. Deleting or renaming a link
+  target, or editing a heading an anchor names, moves the key; an edit to a
+  source file, or to a document the check does not read, replays the verdict.
 
   A workspace can name its documents instead. Each entry of
   `options.evidence.documents` in `putnami.workspace.json` whose `type` is
   `docs` selects files by `patterns`, in the file-pattern grammar with `!`
   exclusions, and the step then checks exactly the files of the candidate cut
   those patterns select. The `docs-links` lint option no longer removes a
-  project: the patterns are the whole selection. A workspace that names its
-  documents usually turns the per-project `lint-docs` tasks off with
-  `"lint": { "docs-links": false }` in the same file, since this step already
-  checks every document once. Entries of the other document types (`spec`,
+  project: the patterns are the whole selection. Entries of the other document types (`spec`,
   `decision`, `architecture`) are left to the checks of those documents, and
   a list without a `docs` entry keeps the default documents. An entry with an
   unknown `type`, a member other than `type`, `format` and `patterns`, no
   include pattern, or patterns that select no file fails the step, naming the
-  entry. The block lives in `putnami.workspace.json`, which the step's
-  `git:**` input keys.
+  entry. The block lives in `putnami.workspace.json`, which the step's key
+  holds.
 
   ```json
   "options": {
@@ -249,8 +251,7 @@ the verdict.
       "documents": [
         { "type": "docs", "patterns": ["**/README.md", "**/doc/**/*.md", "!**/node_modules/**", "!**/.*/**/*"] }
       ]
-    },
-    "lint": { "docs-links": false }
+    }
   }
   ```
 - **`breaking-marker-validate`** — the breaking-marker step. A pull request
@@ -383,8 +384,8 @@ the verdict.
   The list only shrinks: a paid debt fails until its entry is removed, and
   `feature-coverage-ratchet-validate` refuses a new entry. This step reads no
   history. A manifest or a spec covers its project when it is a tracked or
-  unignored file, and the step is cached on the input `git:**` (see
-  [Caching](#the-steps-cached-on-the-git-candidate-cut)). The rule is the
+  unignored file, and the step is cached on what it reads (see
+  [Caching](#docs-links-validate-feature-coverage-validate-and-codeowners-sync--cached-on-what-they-read)). The rule is the
   requirement `every-project-carries-feature-coverage` of the
   [specification](../specs/specification-driven-development.json).
 
@@ -872,14 +873,19 @@ producer recorded what a component was configured with.
     "from": "workspace",
     "files": ["**/putnami.features.json", "**/features/*.json", "**/specs/*.json", "**/putnami.json", "putnami.workspace.json", "**/specs.baseline.json", "!**/.gen/**"]
   },
-  "externalSpecs": { "from": "workspace", "files": ["git:**/*.md", "git:**/*.feature"] }
+  "specs": { "from": "project", "files": ["specs:workspace"] },
+  "candidateFiles": { "from": "runtime" }
 }
 ```
 
-Both sides of the ratchet comparison are committed files the input patterns
-name — the manifests, specs, and options the floor derives from, and the
-committed baseline it compares against — and the job reads no git history, for
-the same reason `architecture-validate` reads none. The reviewed policy change
+Both sides of the ratchet comparison are committed files the inputs name —
+the manifests, specs, and options the floor derives from, and the committed
+baseline it compares against — and the job reads no git history, for the same
+reason `architecture-validate` reads none. An external spec lives wherever a
+manifest's `spec.path` says, which no pattern can name: the `specs:workspace`
+input selector lists the files of each one the manifests name, and the listing
+of the cut keys which of them are candidates. An edit to a README or a source
+file keeps the key. The reviewed policy change
 the rule demands is an edit to a `specs.baseline.json`, which changes an input
 and re-keys the task.
 
@@ -1005,45 +1011,53 @@ fails on them.
 `putnami features validate`, the interactive command, still reads the disk,
 the version Git resolved, and the HEAD commit it reports.
 
-### The steps cached on the Git candidate cut
+### `docs-links-validate`, `feature-coverage-validate` and `codeowners-sync` — cached on what they read
 
 ```json
-"inputs": {
-  "repository": { "from": "project", "files": ["git:**"] }
-}
+"docs-links-validate":       { "documents": { "from": "project", "files": ["docs:workspace"] }, ... },
+"feature-coverage-validate": { "specs": { "from": "project", "files": ["specs:workspace"] }, ... },
+"codeowners-sync":           { "owners": { "from": "project", "files": ["git:putnami.workspace.json", "git:putnami.json", "git:**/putnami.json", "git:**/specs.baseline.json", "git:.github/CODEOWNERS", "owners:workspace", "!../**"] }, ... }
 ```
 
-`codeowners-sync`,
-`docs-links-validate` and `feature-coverage-validate` read files no narrow
-pattern names: every `putnami.json` above a project, any
-file a link names, and the feature manifest and specs of every project. Each
-reads the repository's **candidate cut** and nothing else: the tracked files
-and the untracked files no ignore rule excludes, as
-`git ls-files --cached --others --exclude-standard` lists them. The input
-`git:**` holds exactly that cut: each candidate's path, bytes and executable
-bit, and a symbolic link's target text.
+Each reads the repository's **candidate cut** and nothing else: the tracked
+files and the untracked files no ignore rule excludes, as
+`git ls-files --cached --others --exclude-standard` lists them. Each is keyed
+on the files it reads, and on the listing of the cut, each path with its mode,
+through the `candidateFiles` runtime input, which the job also reads from its
+context instead of asking Git:
 
-- Editing, adding, deleting or renaming a candidate moves the key, so a
-  deleted link target or an emptied sample directory is never served a stale
-  green verdict.
+- `docs-links-validate` reads the documents and the Markdown files their
+  links name with an anchor, which the `docs:workspace` selector lists, and
+  only the existence of every other link target, which the listing holds.
+- `feature-coverage-validate` reads the feature manifests and specs of every
+  project, with the external specs the manifests name, which the
+  `specs:workspace` selector lists, and each project's `featureAuthority`,
+  from the workspace membership a `git:` membership port keys.
+- `codeowners-sync` reads every `putnami.json` above a project, the
+  `specs.baseline.json` files and the file it rewrites, which its `git:`
+  patterns name, and, behind a `putnami.json` that is a symbolic link, the
+  file the link names, which the `owners:workspace` selector lists.
+
+The listing of the cut holds the target text of every symbolic link, tracked
+or not, and the selectors state each link they follow, on any segment of a
+path, in their basis: retargeting a link, or changing what it names, moves the
+key as an edit of the file would.
+
+- Editing a file a step reads, or adding, deleting or renaming any candidate,
+  moves its key, so a deleted link target is never served a stale green
+  verdict. An edit to any other file, a README a step does not read or a
+  source file, replays the verdict.
 - An ignored file is neither read nor keyed, and staging changes nothing.
   A directory that holds no candidate does not exist for these steps, as it
   does not exist in a clone.
-- The port is project-scoped because a workspace-once task's project is rooted
-  at the workspace root. A workspace port alone would leave the project side of
-  the key empty, and the CLI keys an empty project side on every file under the
-  root, ignored build output included.
-- The key of a task cached on the cut also holds the workspace membership,
-  with each project's configuration. `feature-coverage-validate` reads each
-  `featureAuthority` from that configuration, so declaring one moves its key.
-- Outside a Git work tree the steps read the disk, and the `git:` input has no
-  key, so they run every time.
+- Outside a Git work tree the steps read the disk, and the `git:` inputs have
+  no key, so they run every time.
 
-`codeowners-sync` rewrites `.github/CODEOWNERS`, which the cut holds. The CLI
-replays a source writer only when rehashing its project-side key after the run
-finds the bytes unchanged, so a run that rewrote the file is never replayed:
-the next run is keyed on the new bytes, and its clean result is the one a later
-run replays.
+`codeowners-sync` rewrites `.github/CODEOWNERS`, which its project-scoped
+port names. The CLI replays a source writer only when rehashing its
+project-side key after the run finds the bytes unchanged, so a run that
+rewrote the file is never replayed: the next run is keyed on the new bytes,
+and its clean result is the one a later run replays.
 
 ### `decisions-validate` and `project-decisions-validate` — cached on what their globs name
 

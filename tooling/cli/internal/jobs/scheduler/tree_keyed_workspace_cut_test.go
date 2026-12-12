@@ -79,28 +79,33 @@ func TestKeysOnTheWorkspaceCutClassifiesEachGitInput(t *testing.T) {
 }
 
 // The shipped build-emit task keys on the cut of its project and closure
-// members only, and the shipped lint-docs on the workspace's whole cut, so the
-// control classifies each by what its key reads.
-func TestTheShippedEmitAndDocsTasksReadTheirCuts(t *testing.T) {
+// members only, and the shipped specs-validate of @putnami/sdd on the
+// workspace's whole cut of Markdown and feature files, so the control
+// classifies each by what its key reads.
+func TestTheShippedEmitAndSpecsTasksReadTheirCuts(t *testing.T) {
 	repotest.Require(t)
-	exts := treeKeyedExtensions(t)
-	tasks := map[string]bool{"build-emit": false, "lint-docs": true}
-	for _, ext := range exts {
-		if ext.Name != "@putnami/typescript" {
-			continue
-		}
-		for name, want := range tasks {
+	tasks := map[string]map[string]bool{
+		"@putnami/typescript": {"build-emit": false},
+		"@putnami/sdd":        {"specs-validate": true},
+	}
+	seen := map[string]bool{}
+	for _, ext := range treeKeyedExtensions(t) {
+		for name, want := range tasks[ext.Name] {
+			seen[ext.Name] = true
 			task, ok := ext.Tasks[name]
 			if !ok {
-				t.Fatalf("@putnami/typescript declares no %s task", name)
+				t.Fatalf("%s declares no %s task", ext.Name, name)
 			}
 			key := extension.DeriveTaskCacheKey(task.Inputs)
 			job := &ScheduledJob{JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Key: &key}}}
 			if got := keysOnTheWorkspaceCut(job); got != want {
-				t.Errorf("%s keys on the workspace's cut = %v, want %v (key %s)", name, got, want, strings.Join(slices.Concat(key.Files, key.ClosureFiles, key.WorkspaceFiles), " "))
+				t.Errorf("%s of %s keys on the workspace's cut = %v, want %v (key %s)", name, ext.Name, got, want, strings.Join(slices.Concat(key.Files, key.ClosureFiles, key.WorkspaceFiles), " "))
 			}
 		}
-		return
 	}
-	t.Fatal("no @putnami/typescript extension loaded")
+	for name := range tasks {
+		if !seen[name] {
+			t.Errorf("no %s extension loaded", name)
+		}
+	}
 }

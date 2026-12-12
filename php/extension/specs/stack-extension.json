@@ -56,10 +56,6 @@
       "text": "With no coverage driver, test still reports its results and warns that coverage is unavailable."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the project's documentation, unless docs-links is off."
-    },
-    {
       "id": "filters-the-tests",
       "text": "test --test passes the filter to PHPUnit, and the filter is part of the task's key."
     },

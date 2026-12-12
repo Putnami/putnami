@@ -82,10 +82,6 @@
       "text": "deps-upgrade updates every project's package references, and refuses an SDK older than .NET 10 or an offline run."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the project's documentation, unless docs-links is off."
-    },
-    {
       "id": "filters-the-tests",
       "text": "test --test runs the tests the filter selects, and a test project with none selected passes."
     },

@@ -116,6 +116,10 @@ type cutRead struct {
 	listedOnce  sync.Once
 	listedDirs  map[string]bool
 	linkTargets []string
+	// diskOnce asks the work tree once what each candidate is on disk
+	// (diskFacts).
+	diskOnce sync.Once
+	disk     map[string]string
 }
 
 // pendingWrite is a write of the run since the current read of the cut: the
@@ -1258,7 +1262,8 @@ func treeFactIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache
 			identity = append(identity, name+"="+listingDigest(directory, paths))
 		case extproto.RuntimeInputCandidateFiles:
 			directories := CandidateDirectories(ws, job)
-			files, found, err := facts.keyCut(job.Key(), directories).under(directories)
+			read := facts.keyCut(job.Key(), directories)
+			files, found, err := read.under(directories)
 			if err != nil {
 				return nil, fmt.Errorf("read the candidate cut: %w", err)
 			}
@@ -1266,7 +1271,7 @@ func treeFactIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache
 				identity = append(identity, name+"="+protocoljob.RepositoryUnmanaged)
 				continue
 			}
-			identity = append(identity, name+"="+candidatesDigest(directories, files))
+			identity = append(identity, name+"="+candidatesDigest(directories, files, read.diskFacts(facts.root)))
 		case extproto.RuntimeInputWorkspaceCandidateFiles:
 			_, digest, found, err := facts.keyCut(job.Key(), workspaceDirectories).encodedFiles()
 			if err != nil {
@@ -1294,8 +1299,9 @@ func listingDigest(directory string, paths []string) string {
 }
 
 // candidatesDigest is the key value of a candidate cut: the directories it
-// covers, then each path and its mode, NUL-separated.
-func candidatesDigest(directories []string, files []protocoljob.CandidateFile) string {
+// covers, then each path and its mode, NUL-separated, and what the work tree
+// holds at the path when it is no regular file or directory (diskFacts).
+func candidatesDigest(directories []string, files []protocoljob.CandidateFile, disk map[string]string) string {
 	h := sha256.New()
 	h.Write([]byte(strings.Join(directories, "\x00")))
 	for _, file := range files {
@@ -1303,8 +1309,40 @@ func candidatesDigest(directories []string, files []protocoljob.CandidateFile) s
 		h.Write([]byte(file.Path))
 		h.Write([]byte{0})
 		h.Write([]byte(file.Mode))
+		if fact := disk[file.Path]; fact != "" {
+			h.Write([]byte{2})
+			h.Write([]byte(fact))
+		}
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// diskFacts asks the work tree under root, once per read, what each candidate
+// of the read is on disk, beside the mode the listing gives it: "missing" for
+// a candidate the index lists and the work tree no longer holds, and "link:"
+// and its target, in slash form, for a symbolic link, tracked or not, and for
+// a tracked file the work tree replaced by one. A task that reads the cut
+// follows the disk, so these facts move its key as the `git:**` input it
+// replaces did; a regular file or a directory adds nothing.
+func (r *cutRead) diskFacts(root string) map[string]string {
+	r.diskOnce.Do(func() {
+		r.disk = map[string]string{}
+		for _, file := range r.files {
+			full := filepath.Join(root, filepath.FromSlash(file.Path))
+			info, err := os.Lstat(full)
+			switch {
+			case err != nil:
+				r.disk[file.Path] = "missing"
+			case info.Mode()&os.ModeSymlink != 0:
+				target, err := os.Readlink(full)
+				if err != nil {
+					target = "\x00unreadable"
+				}
+				r.disk[file.Path] = "link:" + filepath.ToSlash(target)
+			}
+		}
+	})
+	return r.disk
 }
 
 // IgnoredUnder is the ignoredDirectories fact of directory: the directories

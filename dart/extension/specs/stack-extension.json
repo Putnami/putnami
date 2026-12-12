@@ -56,7 +56,7 @@
     },
     {
       "id": "workspace-commands",
-      "text": "workspace-fetch, workspace-install and deps-upgrade resolve or upgrade each stack root with pub, deps-upgrade failing offline, and lint checks documentation links."
+      "text": "workspace-fetch, workspace-install and deps-upgrade resolve or upgrade each stack root with pub, deps-upgrade failing offline."
     },
     {
       "id": "fetch-reads-the-credential-first",

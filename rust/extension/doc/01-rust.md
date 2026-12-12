@@ -151,11 +151,8 @@ directory.
 | `test` | `cargo llvm-cov nextest --package {component} --profile ci --lcov --output-path {output}/lcov.info` |
 | `build` | `cargo build --package {component} --locked` |
 
-`lint` also checks every relative link and anchor of the crate's `README.md`
-files and `doc/` tree, with the documentation link check every Putnami
-extension shares: a broken one fails lint, and `--docs-links=false` turns the
-check off. A crate below the project, marked by its `Cargo.toml`, answers for
-its own documents. The check needs no Rust.
+`lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 Before its steps, `build` removes `{root}/target/debug/{component}`, and after
 them copies the crate's binary from there into its output when cargo wrote

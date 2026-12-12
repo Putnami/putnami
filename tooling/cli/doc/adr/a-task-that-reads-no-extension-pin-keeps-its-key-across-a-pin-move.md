@@ -75,7 +75,6 @@ workspace whose CLI predates 35 still loads a later `@putnami/sdd` or
 | `@putnami/sdd` `features-validate` | yes: an evidence source bound at the workspace root records the bytes of every file it covers, these two included | yes | no |
 | `@putnami/cloud` `cloud-validate-config-project` | no | no: it reads its own project's files, the workspace name and the `@putnami/cloud` options | yes |
 | `@putnami/cloud` `cloud-image-layers-check` | yes: the warm store layer it verifies holds the extensions the lock pins | no | no |
-| `lint-docs` of every language extension (`docslinks.ExtensionPins` of the SDK) | no: it reads links and their targets | yes: `git:**` | yes |
 | `@putnami/clientgen` `clientgen-workspace-check` | no: it reads committed sources and manifests | yes: `git:**` | yes |
 
 `TestAPinMoveReKeysOnlyTheFirstPartyTasksThatReadIt` holds the table: each
@@ -90,18 +89,17 @@ a decision about a pin re-keys the task.
 
 Measured by the same test over every first-party manifest, on a probe
 workspace that pins `@putnami/sdd` and `@putnami/cloud`: moving the pin of
-either moves the file-input digest of 2 of the 106 cached tasks, the two that
-read a pin, against 25 when both files are keyed whole. The 23 that keep their
-digest are the sdd and cloud tasks above, the `lint-docs` task each language
-extension shares from the SDK, and `clientgen-workspace-check`; each declares
-`none`. The test composes each key from the task's declared file inputs only.
-The rest of a key moves with a pin only through what the pin installs: the
+either moves the file-input digest of 2 of the 98 cached tasks, the two that
+read a pin, against 17 when both files are keyed whole. The 15 that keep their
+digest are the sdd and cloud tasks above and `clientgen-workspace-check`; each
+declares `none`. The test composes each key from the task's declared file
+inputs only. The rest of a key moves with a pin only through what the pin installs: the
 implementation digest of the moved extension's own tasks, and the membership,
 when the new build reports another graph.
 
 The declaring tasks are held to their declaration by behavior, not only by
-manifest tests: the sdd steps, the cloud config check and the shared
-`lint-docs` each answer byte for byte the same after a pin move.
+manifest tests: the sdd steps and the cloud config check each answer byte for
+byte the same after a pin move.
 
 ## Why
 

@@ -202,9 +202,6 @@ func TestAStepThatGainsWorkIsPlannedInTheNextRun(t *testing.T) {
 		{"a TypeScript infrastructure output left behind gives infra work", "/tslib:build~infra", func(t *testing.T, root string) {
 			writeProjectFile(t, root, "tslib", ".gen/infra/runtime.json", "{}\n")
 		}},
-		{"a document gives docs lint work", "/plain:lint~docs", func(t *testing.T, root string) {
-			writeProjectFile(t, root, "plain", "doc/guide.md", "# Guide\n")
-		}},
 	}
 	// The subtests run one after another: each reads the process's count of
 	// answers held by their witnesses.

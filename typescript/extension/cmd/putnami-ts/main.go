@@ -8,7 +8,6 @@ import (
 
 	"go.putnami.dev/sdk/extension/cli"
 	"go.putnami.dev/sdk/extension/dbtestenv"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 	"go.putnami.dev/typescript/extension/internal/apicheck"
 	"go.putnami.dev/typescript/extension/internal/cachepolicy"
@@ -25,9 +24,6 @@ var commands = map[string]cli.JobFunc{
 	"build-tsc":       runBuildTsc,
 	"build-infra":     buildInfra(),
 	"config-extract":  runConfigExtract,
-	// The documentation link check is the SDK's shared task body, so a broken
-	// link fails lint the same way in every language.
-	"lint-docs": docslinks.Job(),
 	// The database test environment is the SDK's shared task body: policy, closure discovery, the Postgres container and the
 	// invocation-scoped sensitive binding are identical for every language, so
 	// three copies of them would drift.

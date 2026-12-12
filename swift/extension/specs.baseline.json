@@ -3,7 +3,6 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "swift/stack-extension#applications-serve-and-run",
-    "swift/stack-extension#checks-documentation-links",
     "swift/stack-extension#components-become-projects",
     "swift/stack-extension#manifest-follows-the-profile",
     "swift/stack-extension#overrides-are-honored",

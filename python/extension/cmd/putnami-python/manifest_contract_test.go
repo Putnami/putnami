@@ -15,7 +15,6 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/python/extension/internal/toolchain"
-	"go.putnami.dev/sdk/extension/docslinks"
 )
 
 // The v3 task contract makes this extension's manifest
@@ -456,10 +455,9 @@ func TestOnlyTheRuffFixTasksMutateSources(t *testing.T) {
 		}
 	}
 
-	// The read-only halves, and the documentation link check that runs in both
-	// modes, must still READ the sources they report on, so the planner keeps
-	// ordering them against a concurrent formatter.
-	for _, name := range []string{"lint-format-readonly", "lint-check-readonly", "lint-docs"} {
+	// The read-only halves must still READ the sources they report on, so the
+	// planner keeps ordering them against a concurrent formatter.
+	for _, name := range []string{"lint-format-readonly", "lint-check-readonly"} {
 		task, ok := m.Tasks[name]
 		if !ok {
 			t.Fatalf("manifest task %q is missing", name)
@@ -471,21 +469,18 @@ func TestOnlyTheRuffFixTasksMutateSources(t *testing.T) {
 
 	// The pipeline is what makes the split real: each ruff step must be gated on
 	// the fix param its task is named for, so a check-only run can never
-	// schedule a mutating task. The documentation link check never writes, so
-	// it runs in both modes, gated only on its own flag.
+	// schedule a mutating task.
 	guards := map[string]string{
 		"format":            "params.fix",
 		"check":             "params.fix",
 		"format-check-only": "!params.fix",
 		"check-check-only":  "!params.fix",
-		"docs":              "params.docs-links",
 	}
 	tasksByStep := map[string]string{
 		"format":            "lint-format-fix",
 		"check":             "lint-check-fix",
 		"format-check-only": "lint-format-readonly",
 		"check-check-only":  "lint-check-readonly",
-		"docs":              "lint-docs",
 	}
 	lint, ok := m.Commands["lint"]
 	if !ok {
@@ -624,35 +619,21 @@ func sortedTaskNames(m *proto.Manifest) []string {
 	return names
 }
 
-// TestLintDocsIsKeyedOnTheCandidateCut holds the lint-docs declaration to the
-// one the SDK's docslinks.Job reads, so every language extension caches the
-// check on the same key. The check reads the workspace's Git candidate cut,
-// which the workspace input `git:**` holds: a deleted or renamed link target
-// moves the key, and an ignored file does not. It writes nothing, so it
-// declares no output, no effect and no source rewrite. A `git:` input needs
-// the CLI contract whose key holds the executable bit, and the manifest
-// carries the stamp the packager earns for it.
-func TestLintDocsIsKeyedOnTheCandidateCut(t *testing.T) {
+// TestLintRunsNoDocumentationLinkCheck holds the language extension to the
+// owner's decision that it keeps no link check: the workspace's check is
+// @putnami/sdd's docs-links-validate, keyed on the documents it reads.
+func TestLintRunsNoDocumentationLinkCheck(t *testing.T) {
 	manifest := loadExtensionManifest(t)
-	task, ok := manifest.Tasks["lint-docs"]
-	if !ok {
-		t.Fatal("manifest task \"lint-docs\" is missing")
+	if _, ok := manifest.Tasks["lint-docs"]; ok {
+		t.Error("the manifest declares a lint-docs task")
 	}
-	if manifest.CLIContract != proto.RequiredCLIContract(manifest) {
-		t.Errorf("cliContract = %d, want the contract the manifest's vocabulary requires, %d",
-			manifest.CLIContract, proto.RequiredCLIContract(manifest))
+	if _, ok := manifest.Commands["lint"].Flags["docs-links"]; ok {
+		t.Error("lint declares a docs-links flag")
 	}
-	if !reflect.DeepEqual(task.Inputs, docslinks.Inputs()) {
-		t.Errorf("lint-docs inputs = %+v, want docslinks.Inputs() = %+v", task.Inputs, docslinks.Inputs())
-	}
-	if got := task.ExtensionPins; got != docslinks.ExtensionPins {
-		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
-	}
-	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
-		t.Errorf("lint-docs cache = %+v, want enabled with noOutput", task.Cache)
-	}
-	if task.Declares == nil || len(task.Declares.Outputs) > 0 || len(task.Declares.Effects) > 0 || task.Declares.MutatesSources {
-		t.Errorf("lint-docs declares %+v, want no output, no effect and no source rewrite", task.Declares)
+	for _, step := range manifest.Commands["lint"].Run {
+		if step.Task == "lint-docs" {
+			t.Errorf("the lint pipeline runs %+v", step)
+		}
 	}
 }
 
@@ -690,7 +671,7 @@ func TestUVTasksRequireThePinnedUVToolchain(t *testing.T) {
 		t.Fatalf("runToolchains = %v: workspace-sync runs before a uv is pinned and must not require one", m.Runtime.RunToolchains)
 	}
 
-	runsNoUV := map[string]bool{"lint-docs": true, "publish-docker": true, "workspace-sync-exec": true}
+	runsNoUV := map[string]bool{"publish-docker": true, "workspace-sync-exec": true}
 	for _, name := range sortedTaskNames(m) {
 		got := m.Tasks[name].Toolchains
 		want := []string{"uv"}

@@ -118,10 +118,6 @@
       "text": "deps-upgrade runs cargo update at each stack root, and fails offline."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "A broken documentation link fails lint unless docs-links is off."
-    },
-    {
       "id": "filters-the-tests",
       "text": "test -t runs the tests the filter names, and the filter keys the task."
     },

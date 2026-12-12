@@ -44,8 +44,8 @@ import (
 //
 // The step reads the putnami.json of every project and of every directory
 // above one, the committed spec floors, and the file it rewrites, all through
-// the workspace's candidate cut (worktree.go). It is cached on the input
-// `git:**`, which holds each of them, under the CLI's rule for a task that
+// the workspace's candidate cut (worktree.go). It is cached on `git:` inputs
+// that name each of them, under the CLI's rule for a task that
 // rewrites its sources: a run that rewrote .github/CODEOWNERS is never
 // replayed, and the next run, keyed on the rewritten bytes, stores the clean
 // result a later run may replay.

@@ -215,9 +215,6 @@
           ]
         }
       ]
-    },
-    "lint": {
-      "docs-links": false
     }
   },
   "output": "text",

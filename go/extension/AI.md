@@ -140,9 +140,8 @@ skip with a platform, dependency or `testing.Short()` check. A skip that stays
 on purpose carries `//putnami:allow-skip <reason>` on its line or just above;
 lint reports it as a warning. See [doc/lint.md](doc/lint.md#skip-guard).
 
-Lint also fails on a relative link or an anchor in the project's `README.md`
-files and `doc/` trees that does not resolve, including a path whose case
-differs from the file on disk. Fix the link; do not turn the check off. See
+Lint checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`. See
 [doc/lint.md](doc/lint.md#documentation-links).
 
 ### API compatibility

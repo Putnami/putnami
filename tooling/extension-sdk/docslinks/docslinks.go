@@ -1,9 +1,9 @@
 // Package docslinks checks the relative links in a project's documentation:
 // every README.md, and every Markdown file under a doc/ directory. A link
 // whose file does not exist, or whose anchor names no heading of its target,
-// is a finding. The language extensions run it as a lint step over each
-// project and the SDD extension runs it over the whole workspace, so one rule
-// decides what a broken link is everywhere.
+// is a finding. The SDD extension runs it over the whole workspace, and an
+// extension may register Job to run it over a project, so one rule decides
+// what a broken link is everywhere.
 //
 // The check reads the filesystem as a reader of the repository would: a path
 // must match the case of the file it names, because a link that resolves only
@@ -16,9 +16,10 @@
 // gitcandidate reads it: the tracked files and the untracked files no ignore
 // rule excludes. A link to an ignored file, to an empty directory, or through
 // a symbolic link to anything outside the cut is broken, as it is in a clone.
-// That cut is exactly what a `git:**` task input keys, so the tasks that run
-// the check are cached on it. Outside a Git work tree the check reads the
-// disk, and no `git:` input can key it.
+// A task that runs the check keys the cut's listing and the files it reads:
+// the documents and the Markdown files their anchored links name
+// (AnchoredTargets), or the whole cut through a `git:**` input. Outside a Git
+// work tree the check reads the disk, and no `git:` input can key it.
 //
 // A link to a putnami.verdict-policy.json file inside the workspace is not
 // checked: the CI plane reads that file and no build does, so `git:**` does

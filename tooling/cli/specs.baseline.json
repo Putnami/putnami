@@ -154,6 +154,7 @@
     "cli/first-use-path#pasted-block-reaches-the-command",
     "cli/first-use-path#start-help-outside-a-workspace",
     "cli/hot-path-budgets#a-missed-budget-names-its-value-and-its-budget",
+    "cli/hot-path-budgets#an-edit-re-keys-only-the-evidence-that-reads-it",
     "cli/hot-path-budgets#cached-run-allocations",
     "cli/hot-path-budgets#cached-run-starts-no-process",
     "cli/hot-path-budgets#cold-run-allocations",

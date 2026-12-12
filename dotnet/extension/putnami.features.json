@@ -224,19 +224,6 @@
           }
         },
         {
-          "id": "checks-documentation-links",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "lint-checks-the-documentation-links"
-            ]
-          }
-        },
-        {
           "id": "filters-the-tests",
           "stage": "coded",
           "evidenceKinds": [

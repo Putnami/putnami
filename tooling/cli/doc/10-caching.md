@@ -2014,10 +2014,12 @@ complete, and the first file it misses is a silently stale verdict. Such a task
 reads the Git candidate cut instead, the tracked files and the untracked files
 no ignore rule excludes, and keys on `git:**`, which hashes exactly that set:
 its read set and its key
-are then one list. `lint-docs`, the `validate-workspace` checks,
-`@putnami/sdd`'s `features-validate` (the `features` step of `putnami
-validate-workspace`) and `@putnami/clientgen`'s `clientgen-workspace-check` (the
-`clientgen-guard` task of `putnami validate`) do this.
+are then one list. `@putnami/sdd`'s `features-validate` (the `features` step of
+`putnami validate-workspace`) and `@putnami/clientgen`'s
+`clientgen-workspace-check` (the `clientgen-guard` task of `putnami validate`)
+do this. The other `validate-workspace` checks name what they read through
+input selectors, beside the listing of the cut, so an edit to a file they do
+not read replays them.
 
 ### Source-Bound Tasks
 

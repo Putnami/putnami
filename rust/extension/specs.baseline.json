@@ -3,7 +3,6 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "rust/stack-extension#cases-are-attributed",
-    "rust/stack-extension#checks-documentation-links",
     "rust/stack-extension#coverage-is-attributed",
     "rust/stack-extension#coverage-is-optional",
     "rust/stack-extension#crate-kind-is-detected",

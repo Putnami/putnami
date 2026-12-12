@@ -43,7 +43,7 @@
       ],
       "toolchains": ["runtimeCompiler"]
     },
-    "inputSelectors": ["decisions:project", "decisions:workspace", "recipes:workspace"]
+    "inputSelectors": ["decisions:project", "decisions:workspace", "docs:workspace", "owners:workspace", "recipes:workspace", "specs:workspace"]
   },
   "commands": {
     "sdd-architecture-init": {
@@ -911,7 +911,7 @@
     },
     "docs-links-validate": {
       "extensionPins": "none",
-      "description": "Check every relative link and anchor in every README.md file and doc/ tree of the workspace, once per run whatever the selection: the documents no project owns, the projects without a language extension, and a link from one project into another that a change to the other breaks. It applies the SDK's docslinks rule, which each language extension's lint-docs task applies inside its project. A link may name any file of the workspace, so the task reads the workspace's Git candidate cut and its key is the input `git:**`, which holds that cut: deleting or renaming a link target, or editing a heading, moves the key, and a link to an ignored file is broken, as it is in a clone. A workspace that lists docs entries in options.evidence.documents names its documents instead: the task checks exactly the files those patterns select, no project opt-out applies, and an entry that selects no file fails the task.",
+      "description": "Check every relative link and anchor in the documents of the workspace with the SDK's docslinks rule, once per run whatever the selection: the one link check of the workspace, which no language extension repeats. A workspace that lists docs entries in options.evidence.documents names its documents: the task checks exactly the files those patterns select, no project opt-out applies, and an entry that selects no file fails the task. One that lists none checks every README.md file and doc/ tree, less the projects whose lint docs-links option is false. The task reads the workspace's Git candidate cut, where a link to an ignored file is broken, as it is in a clone. Its key holds what the docs:workspace input selector lists, the documents and the Markdown files their links name with an anchor, and, beside them, the listing of the cut and the workspace membership: deleting or renaming a link target, or editing a heading an anchor names, moves the key, and an edit to a file no document reads, a README outside the patterns or a source file, replays the verdict from the cache.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -920,14 +920,20 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
-        "candidateFiles": {
-          "from": "runtime"
-        },
-        "repository": {
+        "documents": {
           "from": "project",
           "files": [
-            "git:**"
+            "docs:workspace"
           ]
+        },
+        "membership": {
+          "from": "workspace",
+          "files": [
+            "git:putnami.workspace.json"
+          ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
         }
       },
       "outputs": {
@@ -955,6 +961,12 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
+        "root": {
+          "from": "project",
+          "files": [
+            "putnami.workspace.json"
+          ]
+        },
         "changeHistory": {
           "from": "runtime"
         },
@@ -984,6 +996,12 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
+        "root": {
+          "from": "project",
+          "files": [
+            "putnami.workspace.json"
+          ]
+        },
         "PUTNAMI_PROPOSAL_MESSAGE": {
           "from": "env"
         },
@@ -1007,7 +1025,7 @@
     },
     "codeowners-sync": {
       "extensionPins": "none",
-      "description": "Write .github/CODEOWNERS from the owners declared in options.sdd.owners: putnami.workspace.json gives the catch-all rule, a scope or project putnami.json gives its directory a rule, and the spec-governance files stay with the workspace owners. The committed file is rewritten only when it differs, so it follows the declarations without a command of its own; a workspace that declares no owners is left alone. The task reads the workspace's Git candidate cut, which holds the putnami.json of every project and every directory above one and the CODEOWNERS file it rewrites, and its key is the input `git:**`, which holds that cut. A run that rewrote the file is never replayed: the next run is keyed on the new bytes, and only a run that left the tree unchanged is.",
+      "description": "Write .github/CODEOWNERS from the owners declared in options.sdd.owners: putnami.workspace.json gives the catch-all rule, a scope or project putnami.json gives its directory a rule, and the spec-governance files stay with the workspace owners. The committed file is rewritten only when it differs, so it follows the declarations without a command of its own; a workspace that declares no owners is left alone. The task reads the workspace's Git candidate cut: the putnami.json of every project and every directory above one, the specs.baseline.json files that adopt the spec gate, and the CODEOWNERS file it rewrites. Its key holds those candidates, through `git:` inputs that name them, with the listing of the cut and the workspace membership beside them: an edit to a README or a source file replays the verdict from the cache. A run that rewrote the file is never replayed: the next run is keyed on the new bytes, and only a run that left the tree unchanged is.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1016,14 +1034,20 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
-        "candidateFiles": {
-          "from": "runtime"
-        },
-        "repository": {
+        "owners": {
           "from": "project",
           "files": [
-            "git:**"
+            "git:putnami.workspace.json",
+            "git:putnami.json",
+            "git:**/putnami.json",
+            "git:**/specs.baseline.json",
+            "git:.github/CODEOWNERS",
+            "owners:workspace",
+            "!../**"
           ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
         }
       },
       "outputs": {
@@ -1095,6 +1119,12 @@
         "feature-coverage-ratchet-validate"
       ],
       "inputs": {
+        "root": {
+          "from": "project",
+          "files": [
+            "putnami.workspace.json"
+          ]
+        },
         "changeHistory": {
           "from": "runtime"
         },
@@ -1120,7 +1150,7 @@
     },
     "feature-coverage-validate": {
       "extensionPins": "none",
-      "description": "Check that every workspace project carries a feature authored in its own putnami.features.json or features/*.json, a spec under its own specs/, or a reviewed featureAuthority in its putnami.json: an owner that names an authored feature, or none with a reason. A project that carries none fails unless options.sdd.featureCoverage.debt in putnami.workspace.json names it. The list is exact: an entry whose project is covered, or that names no project, fails until it is removed. A workspace that declares no options.sdd.featureCoverage has not adopted the gate and passes with a note. The task reads the manifests and specs through the workspace's Git candidate cut and each project's putnami.json from the job context, and its key is the input `git:**`, which holds that cut and the workspace membership with each project's config: declaring a feature, a spec or a featureAuthority moves the key, and an ignored file covers nothing.",
+      "description": "Check that every workspace project carries a feature authored in its own putnami.features.json or features/*.json, a spec under its own specs/, or a reviewed featureAuthority in its putnami.json: an owner that names an authored feature, or none with a reason. A project that carries none fails unless options.sdd.featureCoverage.debt in putnami.workspace.json names it. The list is exact: an entry whose project is covered, or that names no project, fails until it is removed. A workspace that declares no options.sdd.featureCoverage has not adopted the gate and passes with a note. The task reads the manifests and specs through the workspace's Git candidate cut and each project's putnami.json from the job context. Its key holds what the specs:workspace input selector lists, every feature manifest, native spec and specs baseline outside node_modules, vendor and dot directories and the external specs the manifests name, with the listing of the cut and the workspace membership with each project's config beside them: declaring a feature, a spec or a featureAuthority moves the key, an ignored file covers nothing, and an edit to a README or a source file replays the verdict from the cache.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1129,14 +1159,20 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
-        "candidateFiles": {
-          "from": "runtime"
-        },
-        "repository": {
+        "specs": {
           "from": "project",
           "files": [
-            "git:**"
+            "specs:workspace"
           ]
+        },
+        "membership": {
+          "from": "workspace",
+          "files": [
+            "git:putnami.workspace.json"
+          ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
         }
       },
       "outputs": {
@@ -1539,7 +1575,7 @@
     },
     "specs-ratchet-validate": {
       "extensionPins": "none",
-      "description": "Compare the executable-spec enforce floor against the specs.baseline.json each enforced project commits, with the protocol's shrink-only rule. The CURRENT floor \u2014 every project whose effective options.sdd.verification.specs is enforce, with the feature#requirement identities its criteria make executable \u2014 is derived from the same committed manifests, specs, and options every other gate surface reads. An enforced project that regressed to report/off, or lost a recorded requirement, fails; the reviewed policy change is an edit to the project's committed baseline in the same diff. Once any baseline is committed, a file that differs from the bytes `putnami specs baseline --update` writes (a grown floor, an enforced project without its file, a file in another layout) fails with sdd.stale_specs_baseline; a workspace that commits none passes with an adoption warning. Runs over the CURRENT WORKTREE ONLY and reads no git history, so the declared input patterns cover the whole read set and a cached verdict stays honest.",
+      "description": "Compare the executable-spec enforce floor against the specs.baseline.json each enforced project commits, with the protocol's shrink-only rule. The CURRENT floor \u2014 every project whose effective options.sdd.verification.specs is enforce, with the feature#requirement identities its criteria make executable \u2014 is derived from the same committed manifests, specs, and options every other gate surface reads. An enforced project that regressed to report/off, or lost a recorded requirement, fails; the reviewed policy change is an edit to the project's committed baseline in the same diff. Once any baseline is committed, a file that differs from the bytes `putnami specs baseline --update` writes (a grown floor, an enforced project without its file, a file in another layout) fails with sdd.stale_specs_baseline; a workspace that commits none passes with an adoption warning. Runs over the CURRENT WORKTREE ONLY and reads no git history, so the declared inputs cover the whole read set and a cached verdict stays honest: the manifests, specs, configs and baselines its floor patterns name, and what the specs:workspace input selector lists, the external specs the manifests name among them, with the listing of the cut beside them. An edit to a README or a source file replays the verdict from the cache.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1548,12 +1584,20 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
-        "externalSpecs": {
+        "specs": {
+          "from": "project",
+          "files": [
+            "specs:workspace"
+          ]
+        },
+        "membership": {
           "from": "workspace",
           "files": [
-            "git:**/*.md",
-            "git:**/*.feature"
+            "git:putnami.workspace.json"
           ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
         },
         "floor": {
           "from": "workspace",
@@ -1668,6 +1712,12 @@
       "cwd": "{workspaceRoot}",
       "timeoutMs": 120000,
       "inputs": {
+        "root": {
+          "from": "project",
+          "files": [
+            "putnami.workspace.json"
+          ]
+        },
         "membership": {
           "from": "workspace",
           "files": [

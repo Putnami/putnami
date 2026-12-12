@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -15,7 +14,6 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/sdk/extension/infraagg"
 	"go.putnami.dev/sdk/extension/releaseset"
 )
@@ -1211,35 +1209,21 @@ func TestEveryLockfileKeysTheTasksThatReadTheBunLock(t *testing.T) {
 	}
 }
 
-// TestLintDocsIsKeyedOnTheCandidateCut holds the lint-docs declaration to the
-// one the SDK's docslinks.Job reads, so every language extension caches the
-// check on the same key. The check reads the workspace's Git candidate cut,
-// which the workspace input `git:**` holds: a deleted or renamed link target
-// moves the key, and an ignored file does not. It writes nothing, so it
-// declares no output, no effect and no source rewrite. A `git:` input needs
-// the CLI contract whose key holds the executable bit, and the manifest
-// carries the stamp the packager earns for it.
-func TestLintDocsIsKeyedOnTheCandidateCut(t *testing.T) {
+// TestLintRunsNoDocumentationLinkCheck holds the language extension to the
+// owner's decision that it keeps no link check: the workspace's check is
+// @putnami/sdd's docs-links-validate, keyed on the documents it reads.
+func TestLintRunsNoDocumentationLinkCheck(t *testing.T) {
 	manifest := loadExtensionManifest(t)
-	task, ok := manifest.Tasks["lint-docs"]
-	if !ok {
-		t.Fatal("manifest task \"lint-docs\" is missing")
+	if _, ok := manifest.Tasks["lint-docs"]; ok {
+		t.Error("the manifest declares a lint-docs task")
 	}
-	if manifest.CLIContract != proto.RequiredCLIContract(manifest) {
-		t.Errorf("cliContract = %d, want the contract the manifest's vocabulary requires, %d",
-			manifest.CLIContract, proto.RequiredCLIContract(manifest))
+	if _, ok := manifest.Commands["lint"].Flags["docs-links"]; ok {
+		t.Error("lint declares a docs-links flag")
 	}
-	if !reflect.DeepEqual(task.Inputs, docslinks.Inputs()) {
-		t.Errorf("lint-docs inputs = %+v, want docslinks.Inputs() = %+v", task.Inputs, docslinks.Inputs())
-	}
-	if got := task.ExtensionPins; got != docslinks.ExtensionPins {
-		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
-	}
-	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
-		t.Errorf("lint-docs cache = %+v, want enabled with noOutput", task.Cache)
-	}
-	if task.Declares == nil || len(task.Declares.Outputs) > 0 || len(task.Declares.Effects) > 0 || task.Declares.MutatesSources {
-		t.Errorf("lint-docs declares %+v, want no output, no effect and no source rewrite", task.Declares)
+	for _, step := range manifest.Commands["lint"].Run {
+		if step.Task == "lint-docs" {
+			t.Errorf("the lint pipeline runs %+v", step)
+		}
 	}
 }
 
@@ -1386,7 +1370,6 @@ func TestTasksDeclareTheTreeFactsTheyRead(t *testing.T) {
 	want := map[string][]string{
 		"build-emit":   {proto.RuntimeInputCandidateFiles},
 		"build-tsc":    {proto.RuntimeInputCandidateFiles},
-		"lint-docs":    {proto.RuntimeInputWorkspaceCandidateFiles},
 		"validate-api": {proto.RuntimeInputCandidateFiles, proto.RuntimeInputReleaseBaseline, proto.RuntimeInputReleaseBaselineFiles},
 	}
 	m := loadExtensionManifest(t)
@@ -1458,10 +1441,10 @@ func TestWithCISetLintSchedulesNoStepThatWritesSources(t *testing.T) {
 		overrides proto.ParamMap
 		want      []string
 	}{
-		{"with CI set", true, nil, []string{"lint-all", "lint-docs"}},
-		{"--fix=false", false, proto.ParamMap{"fix": false}, []string{"lint-all", "lint-docs"}},
-		{"without CI", false, nil, []string{"lint-check", "lint-docs", "lint-format"}},
-		{"the named remedy --fix with CI set", true, proto.ParamMap{"fix": true}, []string{"lint-check", "lint-docs", "lint-format"}},
+		{"with CI set", true, nil, []string{"lint-all"}},
+		{"--fix=false", false, proto.ParamMap{"fix": false}, []string{"lint-all"}},
+		{"without CI", false, nil, []string{"lint-check", "lint-format"}},
+		{"the named remedy --fix with CI set", true, proto.ParamMap{"fix": true}, []string{"lint-check", "lint-format"}},
 	} {
 		got := scheduled(run.ci, run.overrides)
 		if !slices.Equal(got, run.want) {

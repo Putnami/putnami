@@ -19,7 +19,6 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/sdk/extension/infraagg"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"gopkg.in/yaml.v3"
@@ -2722,28 +2721,21 @@ func TestWorkspaceAdapterDeclaresEdgeAttribution(t *testing.T) {
 	}
 }
 
-// TestLintDocsIsKeyedOnTheCandidateCut holds the lint-docs declaration to the
-// one the SDK's docslinks.Job reads, so every language extension caches the
-// check on the same key. The check reads the workspace's Git candidate cut,
-// which the workspace input `git:**` holds: a deleted or renamed link target
-// moves the key, and an ignored file does not. It writes nothing, so it
-// declares no output, no effect and no source rewrite.
-func TestLintDocsIsKeyedOnTheCandidateCut(t *testing.T) {
-	task, ok := loadExtensionManifest(t).Tasks["lint-docs"]
-	if !ok {
-		t.Fatal("manifest task \"lint-docs\" is missing")
+// TestLintRunsNoDocumentationLinkCheck holds the language extension to the
+// owner's decision that it keeps no link check: the workspace's check is
+// @putnami/sdd's docs-links-validate, keyed on the documents it reads.
+func TestLintRunsNoDocumentationLinkCheck(t *testing.T) {
+	manifest := loadExtensionManifest(t)
+	if _, ok := manifest.Tasks["lint-docs"]; ok {
+		t.Error("the manifest declares a lint-docs task")
 	}
-	if !reflect.DeepEqual(task.Inputs, docslinks.Inputs()) {
-		t.Errorf("lint-docs inputs = %+v, want docslinks.Inputs() = %+v", task.Inputs, docslinks.Inputs())
+	if _, ok := manifest.Commands["lint"].Flags["docs-links"]; ok {
+		t.Error("lint declares a docs-links flag")
 	}
-	if got := task.ExtensionPins; got != docslinks.ExtensionPins {
-		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
-	}
-	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
-		t.Errorf("lint-docs cache = %+v, want enabled with noOutput", task.Cache)
-	}
-	if task.Declares == nil || len(task.Declares.Outputs) > 0 || len(task.Declares.Effects) > 0 || task.Declares.MutatesSources {
-		t.Errorf("lint-docs declares %+v, want no output, no effect and no source rewrite", task.Declares)
+	for _, step := range manifest.Commands["lint"].Run {
+		if step.Task == "lint-docs" {
+			t.Errorf("the lint pipeline runs %+v", step)
+		}
 	}
 }
 

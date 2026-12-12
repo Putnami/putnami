@@ -129,7 +129,7 @@ runs `verify`, so the JaCoCo report a POM binds to `verify` is written. With
 its `test`; a repository that installs its modules into the local repository
 can drop the flag with an override.
 
-## Test filter and documentation links
+## Test filter
 
 `putnami test --test <filter>`, short `-t`, runs the tests the filter names.
 The filter also reaches the components the selected ones depend on, where it
@@ -162,12 +162,8 @@ post-integration-test phases.
 A step override keeps the filter when its last step runs `gradlew`, `gradle`,
 `mvn`, `mvnw` or `mvnd`; a last step that runs any other program gets none.
 
-`putnami lint` also checks every relative link and anchor of the component's
-`README.md` files and `doc/` trees, and a broken one fails it. A directory
-below the component that holds a build file (`build.gradle.kts`,
-`build.gradle`, `pom.xml`, `settings.gradle.kts` or `settings.gradle`) is a
-component or a build of its own, which answers for its own documents.
-`--docs-links=false` turns the check off. The check needs no JDK.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## Reports
 

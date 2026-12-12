@@ -15,7 +15,6 @@ import (
 	"go.putnami.dev/go/extension/internal/jobs/test"
 	"go.putnami.dev/sdk/extension/cli"
 	"go.putnami.dev/sdk/extension/dbtestenv"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/sdk/extension/infraagg"
 )
 
@@ -31,9 +30,6 @@ func generalHandlers() map[string]cli.JobFunc {
 		// The deployment declaration is the same aggregate in canonical bytes,
 		// under the same hook as build-infra so the two never disagree.
 		"package-deployment": infraagg.DeploymentJob(infraagg.Options{}),
-		// The documentation link check is the SDK's shared task body too, so a
-		// broken link fails lint the same way in every language.
-		"lint-docs": docslinks.Job(),
 		// The database test environment is the SDK's shared task body: policy,
 		// closure discovery, the Postgres container and the invocation-scoped
 		// sensitive binding are identical for every language, so three copies of

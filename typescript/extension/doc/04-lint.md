@@ -66,7 +66,7 @@ A project that lints with ESLint keeps its ESLint release, configuration and plu
 - **Cache**: the lint tasks key `eslint.config.{js,mjs,cjs,ts,mts,cts}`, `.eslintrc`, `.eslintrc.{js,cjs,json,yaml,yml}` and `.eslintignore`, in the project and at the workspace root, besides the project's sources, which include the `.vue`, `.svelte`, `.astro`, `.md`, `.mdx`, `.yml` and `.yaml` files ESLint plugins lint. A configuration in a directory between the project and the workspace root, or a file a configuration imports from outside the project, is not keyed: keep the configuration in the project or at the root.
 - **Batching**: in a batch, the Biome projects share one Biome invocation and the ESLint projects run their own ESLint in parallel, up to the task's CPU budget; each result belongs to its project, and an ESLint that cannot start fails its project alone.
 
-The skip guard and the documentation link check run the same way for both linters.
+The skip guard runs the same way for both linters.
 
 ## Pipeline
 
@@ -107,8 +107,8 @@ that `tsconfig.json`. No lint gives Biome the `.gen` and `.putnami` of a project
 root, and neither the Biome nor the ESLint tasks key them: other tasks write
 them, and a lint that
 rewrote them would move their outputs after they ran, so the next run of the
-unchanged workspace would run again. `lint~docs` keys every file Git lists, so
-the workspace's `.gitignore` lists `.gen`, as `putnami init` writes it. An import
+unchanged workspace would run again. The workspace's `.gitignore` lists `.gen`,
+as `putnami init` writes it. An import
 from Nx, Turborepo, Rush or moon writes `fix: false` in
 `options["@putnami/typescript:lint"]` of each project whose lint script it
 moves and that passes no write flag, so that the moved lint only checks, as
@@ -224,21 +224,12 @@ The same key in a project's `putnami.json` turns it off for that project.
 
 ### Documentation links
 
-`lint` checks every relative link and anchor in the project's `README.md`
-files and `doc/` trees. A link to a file that does not exist, a path whose case
-differs from the name on disk, or an anchor that names no heading of its
-Markdown target is an `error` diagnostic coded `docs-links`, and it fails the
-task. Links to web pages and site routes are not checked. Inside a Git work
-tree the step reads the repository's candidate cut, so a link to a file Git
-ignores is broken, as it is in a clone. A link may name any file of the
-workspace, so the step is cached on the input `git:**`: any change to a tracked
-or unignored file reruns it, and an unchanged tree replays it whatever the
-commit or the branch.
-
-Turn it off for one run with `--docs-links=false`, or for a project with
-`"options": { "lint": { "docs-links": false } }` in `putnami.json`, which
-also takes the project out of the link check `validate-workspace` runs. The rule
-itself, shared by every language extension, is documented in the
+`lint` checks no documentation link. The workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`, one task for the whole workspace, run
+by `putnami validate`; it is keyed on the documents it reads, so an edit to a
+source file does not rerun it. See
+[Validation jobs](../../../tooling/sdd-extension/doc/02-validation-jobs.md).
+The rule itself is documented in the
 [extension SDK](../../../tooling/extension-sdk/docslinks/README.md).
 
 ### Nested projects
@@ -359,7 +350,6 @@ To override the defaults, create a `biome.json` in your project root. It extends
 | `--max-diagnostics` | `number` | `10` | Maximum number of diagnostics to display |
 | `--diagnostic-level` | `string` | `warn` | Minimum severity to report: `error`, `warn`, or `info` |
 | `--skip-guard` | `boolean` | `true` | Refuse a focused test and a test skip without a guard. See [Skip guard](#skip-guard) |
-| `--docs-links` | `boolean` | `true` | Check every relative link and anchor in the project's documentation. See [Documentation links](#documentation-links) |
 
 ### Output
 

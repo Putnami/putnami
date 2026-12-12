@@ -304,7 +304,6 @@
         "tool": { "type": "string", "default": "all", "description": "Which tool: golangci-lint, staticcheck, or all" },
         "timeout": { "type": "string", "description": "Timeout for golangci-lint" },
         "skip-guard": { "type": "boolean", "default": true, "description": "Refuse a test skip that runs unconditionally or names flakiness or CI (runs with golangci-lint). A reviewed exception is written `//putnami:allow-skip <reason>` and reported as a warning." },
-        "docs-links": { "type": "boolean", "default": true, "description": "Check every relative link and anchor in the project's README.md files and doc/ trees; a broken one fails lint (runs when tool is all)." },
         "remote-build-cache": { "type": "boolean", "default": true, "description": "Back the Go build cache with the run's shared object cache when a cache provider offers one; the local Go cache is used either way. Off keeps the local cache alone." }
       },
       "run": [
@@ -332,12 +331,6 @@
           "heavy": true,
           "task": "lint-staticcheck",
           "if": "!params.fix && (params.tool == 'all' || params.tool == 'staticcheck')"
-        },
-        {
-          "id": "docs",
-          "task": "lint-docs",
-          "if": "params.docs-links && params.tool == 'all'",
-          "activation": { "files": ["**/*.md"] }
         }
       ]
     },
@@ -1533,30 +1526,6 @@
           "toolchain-cache"
         ]
       }
-    },
-    "lint-docs": {
-      "extensionPins": "none",
-      "description": "Documentation link check: every relative link and anchor in the project's README.md files and doc/ trees must resolve, with the exact case of the file's name. The task body is the SDK's docslinks.Job, shared with every language extension. A link may name any file of the workspace, so the check reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the workspace input `git:**`, which holds that cut: deleting or renaming a link target, or editing a heading an anchor names, moves the key, and an ignored file is neither read nor keyed. The project input names the README.md the check starts from, so the key does not fold the project's ignored build output. Outside a Git work tree the check reads the disk and the task has no key. The check reads text and starts no tool.",
-      "kind": "command",
-      "command": "{extensionRuntime}",
-      "args": ["lint-docs"],
-      "cwd": "{projectRoot}",
-      "timeoutMs": 120000,
-      "inputs": {
-        "workspaceCandidateFiles": { "from": "runtime" },
-        "readme": { "from": "project", "files": ["README.md"] },
-        "repository": { "from": "workspace", "files": ["git:**"] },
-        "docs-links": { "from": "params" }
-      },
-      "outputs": {
-        "data": { "description": "Documentation link result with diagnostics" }
-      },
-      "reads": ["sources"],
-      "cache": {
-        "noOutput": true,
-        "enabled": true
-      },
-      "declares": {}
     },
     "validate-api": {
       "description": "API compatibility check of one Go project against its version line's last release, the line's highest MAJOR.MINOR.PATCH tag that HEAD reaches: the exported functions, types, methods, fields, interface methods, variables and constants of every importable package, read from source with go/parser and no type-checking. When the workspace has a support catalog, only a project it lists as stable is checked; a preview, experimental or unlisted project is skipped. With the command-surface option, it also compares the project's command-surface document (go.putnami.dev/protocol/cli), read from the working tree and from the same tag, and holds a removed command, flag, short alias or accepted value to the same marker. The released document is the one at the path the project's putnami.json named at the tag. A tag at which the project declared no document gives a note; a declared document the tag does not hold, or holds in a later protocol version, gives a not-compared warning, as does a document the tag declares while the project declares none now; the API is compared in every case. The working-tree document must be a .json file outside the directories the key does not read, and not a putnami.verdict-policy.json file, which the key leaves out. Cached on what the verdict reads: the project's non-test Go files and the files their embed directives select, its go.mod files and .json files but putnami.verdict-policy.json, all outside directories whose name starts with a dot and outside node_modules, out, dist and vendor, whose Go files the check does not read either, the root putnami.support.json, the command-surface option, and the releaseBaseline runtime input, which the CLI reads from git before the task runs: the repository state, the line's tag pattern, the tag of its last release, the tree that tag holds at the project, and whether a commit since that tag that touches the project declares a breaking change. The project's tags select the catalog entry, protocol or package: the check reads the resolved tags the job context carries (project.tags), which every key holds through the project's metadata, and reads no tag from a putnami.json. The key names no commit, so a branch and its squash merge share the verdict when the squash message declares the same break; a squash title that adds or drops the breaking marker moves it. The task also declares the releaseBaselineFiles runtime input, which adds nothing to the key: the CLI extracts the regular files the tag holds at the project and the job context names their directory, so the check reads the baseline and those files from its context and starts no tool; it reads git only when the context carries no release baseline. A symbolic link or a submodule at the tag is absent for the check either way.",

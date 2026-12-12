@@ -96,7 +96,7 @@ The test task reads the JUnit and coverage reports into its test and coverage
 summary. A failed case, a step that fails, or a report that is missing fails
 the task.
 
-## Test filter and documentation links
+## Test filter
 
 `putnami test --test <filter>`, short `-t`, adds `--filter <filter>` to the
 task's last step when that step is the `swiftpm-test` or `xcodebuild` command;
@@ -108,9 +108,8 @@ reaches the components the selected ones depend on: a package in which it
 selects no test passes with empty reports. An Xcode project whose scheme has
 no target the filter names fails, since `xcodebuild` refuses the selection.
 
-`putnami lint` also checks every relative link and anchor of the component's
-`README.md` files and `doc/` trees, and a broken one fails it.
-`--docs-links=false` turns the check off.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## Install and upgrade dependencies
 

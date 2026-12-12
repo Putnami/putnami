@@ -2,7 +2,6 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
-    "ruby/stack-extension#checks-documentation-links",
     "ruby/stack-extension#components-become-projects",
     "ruby/stack-extension#fetches-the-locked-gems",
     "ruby/stack-extension#filters-the-tests",

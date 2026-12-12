@@ -170,13 +170,6 @@
     },
     "lint": {
       "description": "Lint the Ruby components with RuboCop.",
-      "flags": {
-        "docs-links": {
-          "type": "boolean",
-          "default": true,
-          "description": "Check every relative link and anchor in the project's README.md files and doc/ trees; a broken one fails lint."
-        }
-      },
       "run": [
         {
           "id": "install",
@@ -189,11 +182,6 @@
             "install",
             "^lint"
           ]
-        },
-        {
-          "id": "docs",
-          "task": "lint-docs",
-          "if": "params.docs-links"
         }
       ]
     },
@@ -534,50 +522,6 @@
           "toolchain-cache"
         ]
       }
-    },
-    "lint-docs": {
-      "extensionPins": "none",
-      "description": "Documentation link check: every relative link and anchor in the project's README.md files and doc/ trees must resolve, with the exact case of the file's name. The task body is the SDK's docslinks.Job, shared with every language extension. A link may name any file of the workspace, so the check reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the workspace input `git:**`, which holds that cut: deleting or renaming a link target, or editing a heading an anchor names, moves the key, and an ignored file is neither read nor keyed. The project input names the README.md the check starts from, so the key does not fold the project's ignored build output. Outside a Git work tree the check reads the disk and the task has no key. It needs neither Ruby nor Bundler.",
-      "kind": "command",
-      "command": "{extensionRuntime}",
-      "args": [
-        "lint-docs"
-      ],
-      "cwd": "{projectRoot}",
-      "timeoutMs": 120000,
-      "inputs": {
-        "workspaceCandidateFiles": {
-          "from": "runtime"
-        },
-        "readme": {
-          "from": "project",
-          "files": [
-            "README.md"
-          ]
-        },
-        "repository": {
-          "from": "workspace",
-          "files": [
-            "git:**"
-          ]
-        },
-        "docs-links": {
-          "from": "params"
-        }
-      },
-      "outputs": {
-        "data": {
-          "description": "Documentation link result with diagnostics"
-        }
-      },
-      "reads": [
-        "sources"
-      ],
-      "cache": {
-        "noOutput": true,
-        "enabled": true
-      },
-      "declares": {}
     },
     "workspace-fetch-exec": {
       "description": "Run bundle cache with no install, a frozen lockfile, a private install path and a private local configuration, which leaves the locked gems in the extension's gem cache and writes nothing in the repository.",

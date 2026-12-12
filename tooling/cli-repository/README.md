@@ -208,6 +208,7 @@ tests.
 - `internal/commands/lifecycle.TestInitLanguagesFollowTheExtensionManifests`
 - `internal/commands/lifecycle.TestInitStartersNameTheirExtension`
 - `internal/commands/lifecycle.TestTheInitBriefOfTypescriptWebNamesOnlyPathsThatExist`
+- `internal/engine.TestEachEditReKeysOnlyTheEvidenceTasksThatReadIt`
 - `internal/engine.TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept`
 - `internal/engine.TestUnpublishedProjects_CloudArchivePublishIsTheProjectsOwnJob`
 - `internal/extension.TestFirstPartyDeclaredTasksConform`
@@ -289,7 +290,7 @@ tests.
 - `internal/jobs/scheduler.TestSynchronizeFirstPartyRuntimesFromCleanArtifactStore`
 - `internal/jobs/scheduler.TestTheAPICheckKeysOnTheReleaseBaselineNotTheCommit`
 - `internal/jobs/scheduler.TestTheJobContextCarriesTheTagsTheCacheKeyHolds`
-- `internal/jobs/scheduler.TestTheShippedEmitAndDocsTasksReadTheirCuts`
+- `internal/jobs/scheduler.TestTheShippedEmitAndSpecsTasksReadTheirCuts`
 - `internal/jobs/scheduler.TestTwoLanesOnOneTreeShareTheirCacheKeys`
 - `internal/jobs/scheduler.TestTypeScriptGenerateEditOutsideItsKeyExecutesAtTheNewBinding`
 - `internal/jobs/scheduler.TestWarmSourceBoundHitsComputeTheBindingOnce`

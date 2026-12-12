@@ -54,10 +54,6 @@
       "text": "test --test runs the tests the filter names."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the component's documentation, unless docs-links is off."
-    },
-    {
       "id": "provides-its-toolchain",
       "text": "Online, on Linux or macOS, a package task whose Swift is missing or outside .swift-version installs that release once under the Putnami home."
     },

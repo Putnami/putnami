@@ -41,8 +41,6 @@ pre-bake the same toolchain before the lint gate runs.
      pattern from the shared `go.work` root instead (see
      [Staticcheck batching](#staticcheck-batching))
    - Parse output and emit diagnostics
-3. **Documentation links** (if `--tool` is `all` and `--docs-links` is on): see
-   [Documentation links](#documentation-links)
 
 ### Source mutation is declared, not inferred
 
@@ -164,22 +162,15 @@ invocation is pure process and package-listing overhead that buys no analysis.
 
 ## Documentation links
 
-`lint` checks every relative link and anchor in the project's `README.md`
-files and `doc/` trees. A link to a file that does not exist, a path whose case
-differs from the name on disk, or an anchor that names no heading of its
-Markdown target is an `error` diagnostic coded `docs-links`, and it fails the
-task. Links to web pages and site routes are not checked. Inside a Git work
-tree the step reads the repository's candidate cut, so a link to a file Git
-ignores is broken, as it is in a clone. A link may name any file of the
-workspace, so the step is cached on the input `git:**`: any change to a tracked
-or unignored file reruns it, and an unchanged tree replays it whatever the
-commit or the branch.
-
-Turn it off for one run with `--docs-links=false`, or for a project with
-`"options": { "lint": { "docs-links": false } }` in `putnami.json`, which
-also takes the project out of the link check `validate-workspace` runs. The rule
-itself, shared by every language extension, is documented in the
-[extension SDK](../../../tooling/extension-sdk/docslinks/README.md).
+`lint` checks no documentation link. The workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`, one task for the whole workspace, run
+by `putnami validate`; it is keyed on the documents it reads, so an edit to a
+source file does not rerun it. See
+[Validation jobs](../../../tooling/sdd-extension/doc/02-validation-jobs.md).
+The rule itself is documented in the
+[extension SDK](../../../tooling/extension-sdk/docslinks/README.md); the
+package archive check applies it to the `README.md` and `AI.md` it stages
+(see [Package](./package.md)).
 
 ## Skip guard
 
@@ -288,7 +279,6 @@ An explicit value takes precedence over the scheduler-derived value — see
 | `--tool <name>` | `all` | Which tool to run: `golangci-lint`, `staticcheck`, or `all` |
 | `--timeout <duration>` | derived from the scheduler deadline; `8m` fallback | Explicit timeout passed to golangci-lint; keep it below the scheduler deadline |
 | `--skip-guard` | `true` | Refuse a test skip that runs unconditionally or names flakiness or CI. See [Skip guard](#skip-guard) |
-| `--docs-links` | `true` | Check every relative link and anchor in the project's documentation. Runs when `--tool` is `all`. See [Documentation links](#documentation-links) |
 | `--remote-build-cache` | `true` | Back the Go build cache with the run's shared object cache when a cache provider offers one. `--remote-build-cache=false` keeps the local Go cache alone. See [Remote build cache](./build.md#remote-build-cache) |
 
 ## Timeouts

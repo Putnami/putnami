@@ -58,10 +58,6 @@
       "text": "deps-upgrade runs bundle update at each stack root."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the component's documentation with no Ruby, unless docs-links is off."
-    },
-    {
       "id": "filters-the-tests",
       "text": "test --test runs the tests the filter selects, a component with none passes, and the filter is part of the key."
     },

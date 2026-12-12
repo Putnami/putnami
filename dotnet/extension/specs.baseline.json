@@ -3,7 +3,6 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "dotnet/stack-extension#applications-are-told-apart",
-    "dotnet/stack-extension#checks-documentation-links",
     "dotnet/stack-extension#fetch-reads-the-credential-first",
     "dotnet/stack-extension#filters-the-tests",
     "dotnet/stack-extension#inputs-stay-narrow",

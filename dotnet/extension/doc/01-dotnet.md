@@ -78,9 +78,8 @@ on the command line. The filter also reaches the test projects the selected
 ones depend on; one in which it selects no test writes no TRX report, and its
 run passes with zero tests. The filter is part of the task's cache key.
 
-`lint` also checks every relative link and anchor of the project's
-`README.md` files and `doc/` trees with the documentation link check every
-language extension shares; `--docs-links=false` turns it off.
+`lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 A task of a project waits for the same task of the projects it references.
 Every project has the workspace root for stack root, because MSBuild reads

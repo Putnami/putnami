@@ -2,21 +2,14 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	proto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/protocol/features/spectest"
-	protojob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/sdk/extension/cli"
-	pctx "go.putnami.dev/sdk/extension/context"
-	"go.putnami.dev/sdk/extension/docslinks"
-	"go.putnami.dev/sdk/extension/jsonl"
 )
 
 func TestRunAnswersTheRuntimeHandshake(t *testing.T) {
@@ -34,7 +27,7 @@ func TestRunHandsTheTasksToTheJobDispatcher(t *testing.T) {
 		}
 	})
 	slices.Sort(got)
-	want := []string{"build", "deps-upgrade", "install", "lint", "lint-docs", "package-docker", "publish-docker", "run", "serve", "test", "workspace-fetch", "workspace-install"}
+	want := []string{"build", "deps-upgrade", "install", "lint", "package-docker", "publish-docker", "run", "serve", "test", "workspace-fetch", "workspace-install"}
 	if code != 0 || !slices.Equal(got, want) {
 		t.Fatalf("exit %d, jobs %v", code, got)
 	}
@@ -48,8 +41,7 @@ func TestRunReportsAFailedControlCallOnStderr(t *testing.T) {
 	}
 }
 
-func TestLintFailsOnABrokenDocumentationLinkUnlessDocsLinksIsOff(t *testing.T) {
-	spectest.Proves(t, "dart/stack-extension", "workspace-commands", "workspace-install-and-deps-upgrade-run-pub-at-each-stack-root")
+func TestLintRunsNoDocumentationLinkCheck(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -58,62 +50,15 @@ func TestLintFailsOnABrokenDocumentationLinkUnlessDocsLinksIsOff(t *testing.T) {
 	if manifest == nil {
 		t.Fatal("the manifest does not parse")
 	}
-	if flag := manifest.Commands["lint"].Flags["docs-links"]; flag.Default != true {
-		t.Errorf("the docs-links flag = %+v", flag)
+	if _, ok := manifest.Tasks["lint-docs"]; ok {
+		t.Error("the manifest declares a lint-docs task: the workspace's link check is @putnami/sdd's docs-links-validate")
 	}
-	step := manifest.Commands["lint"].Run[len(manifest.Commands["lint"].Run)-1]
-	if step.Task != "lint-docs" || step.If != "params.docs-links" {
-		t.Errorf("the lint pipeline's last step = %+v", step)
+	if _, ok := manifest.Commands["lint"].Flags["docs-links"]; ok {
+		t.Error("lint declares a docs-links flag")
 	}
-	if got, want := manifest.Tasks["lint-docs"].Inputs, docslinks.Inputs(); !reflect.DeepEqual(got, want) {
-		t.Errorf("lint-docs inputs = %+v, want %+v", got, want)
-	}
-	if got := manifest.Tasks["lint-docs"].ExtensionPins; got != docslinks.ExtensionPins {
-		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
-	}
-
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("[gone](missing.md)\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var job cli.JobFunc
-	run([]string{"test"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, func(jobs map[string]cli.JobFunc) { job = jobs["lint-docs"] })
-	devnull, err := os.Open(os.DevNull)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer devnull.Close()
-	stdout := os.Stdout
-	os.Stdout = devnull
-	defer func() { os.Stdout = stdout }()
-	ctx := &pctx.Context{WorkspaceRoot: root, Project: pctx.Project{FullPath: root}}
-	if status, _, _ := job(ctx, jsonl.New(), nil); status != "FAILED" {
-		t.Errorf("a broken link: status %s", status)
-	}
-	ctx.Params = protojob.Params{"docs-links": json.RawMessage(`false`)}
-	if status, _, _ := job(ctx, jsonl.New(), nil); status != "SKIP" {
-		t.Errorf("docs-links off: status %s", status)
-	}
-
-	// A nested package answers for its own documents.
-	nested := filepath.Join(root, "packages", "pricing")
-	if err := os.MkdirAll(nested, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for name, content := range map[string]string{"README.md": "[gone](missing.md)\n", "pubspec.yaml": "name: pricing\n"} {
-		if err := os.WriteFile(filepath.Join(nested, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
+	for _, step := range manifest.Commands["lint"].Run {
+		if step.Task == "lint-docs" {
+			t.Errorf("the lint pipeline runs %+v", step)
 		}
-	}
-	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("# Root\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	ctx.Params = nil
-	if status, _, _ := job(ctx, jsonl.New(), nil); status != "OK" {
-		t.Errorf("the root read a nested component's document: status %s", status)
-	}
-	ctx.Project.FullPath = nested
-	if status, _, _ := job(ctx, jsonl.New(), nil); status != "FAILED" {
-		t.Errorf("the nested component's broken link: status %s", status)
 	}
 }

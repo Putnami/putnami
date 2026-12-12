@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -246,6 +247,10 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Args:      []string{"architecture-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
+			// No project port: a waiver's expiry is judged against today's
+			// date, which no input holds, so the step keeps the project side
+			// that reads every file under the root and runs again on every
+			// change, until the date is keyed.
 			Inputs: map[string]proto.TaskInputPort{
 				"policy": {From: "workspace", Files: []string{"putnami.workspace.json"}},
 				// The verdict reads the project graph from the job context,
@@ -291,7 +296,9 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 				"is derived from the same committed manifests, specs, and options every other gate surface reads. An enforced project that regressed to report/off, or lost a recorded " +
 				"requirement, fails; the reviewed policy change is an edit to the project's committed baseline in the same diff. " +
 				"Once any baseline is committed, a file that differs from the bytes `putnami specs baseline --update` writes (a grown floor, an enforced project without its file, a file in another layout) fails with sdd.stale_specs_baseline; a workspace that commits none passes with an adoption warning. " +
-				"Runs over the CURRENT WORKTREE ONLY and reads no git history, so the declared input patterns cover the whole read set and a cached verdict stays honest.",
+				"Runs over the CURRENT WORKTREE ONLY and reads no git history, so the declared inputs cover the whole read set and a cached verdict stays honest: " +
+				"the manifests, specs, configs and baselines its floor patterns name, and what the specs:workspace input selector lists, the external specs the manifests name among them, " +
+				"with the listing of the cut beside them. An edit to a README or a source file replays the verdict from the cache.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"specs-ratchet-validate"},
@@ -310,13 +317,13 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 					"**/specs.baseline.json",
 					"!**/.gen/**",
 				}},
-				// The files an external spec may live in. A manifest's path cannot
-				// key a task, so the port holds each extension a reader reads, and
-				// discovery reads those files through the same candidate cut.
-				"externalSpecs": {From: "workspace", Files: []string{
-					"git:**/*.md",
-					"git:**/*.feature",
-				}},
+				// The external specs the manifests name, which no pattern can:
+				// the selector lists them, and the listing of the cut keys which
+				// of them are candidates. The membership port keys the graph the
+				// floor derives each project's policy from.
+				"specs":          {From: "project", Files: []string{"specs:workspace"}},
+				"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
+				"candidateFiles": {From: "runtime"},
 			},
 			// No `reads` resource for the same reason as architecture-validate:
 			// every file this task opens is named by its input patterns, and no
@@ -404,21 +411,19 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Description: "Check that every workspace project carries a feature authored in its own putnami.features.json or features/*.json, a spec under its own specs/, or a reviewed featureAuthority in its putnami.json: an owner that names an authored feature, or none with a reason. " +
 				"A project that carries none fails unless options.sdd.featureCoverage.debt in putnami.workspace.json names it. The list is exact: an entry whose project is covered, or that names no project, fails until it is removed. " +
 				"A workspace that declares no options.sdd.featureCoverage has not adopted the gate and passes with a note. " +
-				"The task reads the manifests and specs through the workspace's Git candidate cut and each project's putnami.json from the job context, and its key is the input `git:**`, which holds that cut and the workspace membership with each project's config: " +
-				"declaring a feature, a spec or a featureAuthority moves the key, and an ignored file covers nothing.",
+				"The task reads the manifests and specs through the workspace's Git candidate cut and each project's putnami.json from the job context. " +
+				"Its key holds what the specs:workspace input selector lists, every feature manifest, native spec and specs baseline outside node_modules, vendor and dot directories " +
+				"and the external specs the manifests name, with the listing of the cut and the workspace membership with each project's config beside them: " +
+				"declaring a feature, a spec or a featureAuthority moves the key, an ignored file covers nothing, and an edit to a README or a source file replays the verdict from the cache.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"feature-coverage-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
-			// The cut holds every manifest, spec and putnami.json, and
-			// putnami.workspace.json with the debt list. The port is
-			// project-scoped for the reason decisions-validate gives.
-			Inputs: map[string]proto.TaskInputPort{
-				// The cut the port keys, which the job reads from its context.
-				"candidateFiles": {From: "runtime"},
-				"repository":     {From: "project", Files: []string{"git:**"}},
-			},
+			// The selector lists every manifest and spec; the membership port
+			// holds each project's putnami.json, and the key the workspace
+			// config with the debt list.
+			Inputs: featureCoverageInputs(),
 			// Serialized after the tasks that rewrite the tree, like
 			// decisions-validate: a formatter reflowing a manifest while this
 			// task parses it would be a verdict about bytes that no longer exist.
@@ -446,6 +451,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// in its change history, read from a commit no task of the run
 			// rewrites, which the CLI keys. The report is pure data.
 			Inputs: map[string]proto.TaskInputPort{
+				"root":            rootPort,
 				"changeHistory":   {From: "runtime"},
 				"workspaceConfig": {From: "workspace", Files: []string{"putnami.workspace.json"}},
 			},
@@ -472,6 +478,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// never a glob such as `**/*.json`. The layout port holds the files
 			// that place the root, the scopes and the projects.
 			Inputs: map[string]proto.TaskInputPort{
+				"root":           rootPort,
 				"candidateFiles": {From: "runtime"},
 				// It places the root, the scopes and the projects from the
 				// membership its job context carries: a `git:` input keys it.
@@ -495,21 +502,19 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		}).
 		Task("docs-links-validate", proto.TaskDefinition{
 			ExtensionPins: proto.TaskExtensionPinsNone,
-			Description: "Check every relative link and anchor in every README.md file and doc/ tree of the workspace, once per run whatever the selection: the documents no project owns, the projects without a language extension, and a link from one project into another that a change to the other breaks. It applies the SDK's docslinks rule, which each language extension's lint-docs task applies inside its project. " +
-				"A link may name any file of the workspace, so the task reads the workspace's Git candidate cut and its key is the input `git:**`, which holds that cut: " +
-				"deleting or renaming a link target, or editing a heading, moves the key, and a link to an ignored file is broken, as it is in a clone. " +
-				"A workspace that lists docs entries in options.evidence.documents names its documents instead: the task checks exactly the files those patterns select, " +
-				"no project opt-out applies, and an entry that selects no file fails the task.",
+			Description: "Check every relative link and anchor in the documents of the workspace with the SDK's docslinks rule, once per run whatever the selection: the one link check of the workspace, which no language extension repeats. " +
+				"A workspace that lists docs entries in options.evidence.documents names its documents: the task checks exactly the files those patterns select, " +
+				"no project opt-out applies, and an entry that selects no file fails the task. One that lists none checks every README.md file and doc/ tree, " +
+				"less the projects whose lint docs-links option is false. The task reads the workspace's Git candidate cut, where a link to an ignored file is broken, as it is in a clone. " +
+				"Its key holds what the docs:workspace input selector lists, the documents and the Markdown files their links name with an anchor, and, beside them, " +
+				"the listing of the cut and the workspace membership: deleting or renaming a link target, or editing a heading an anchor names, moves the key, " +
+				"and an edit to a file no document reads, a README outside the patterns or a source file, replays the verdict from the cache.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
 			Args:      []string{"docs-links-validate"},
 			Cwd:       "{workspaceRoot}",
 			TimeoutMs: 120000,
-			Inputs: map[string]proto.TaskInputPort{
-				// The cut the port keys, which the job reads from its context.
-				"candidateFiles": {From: "runtime"},
-				"repository":     {From: "project", Files: []string{"git:**"}},
-			},
+			Inputs:    docsInputs(),
 			// Serialized after the tasks that rewrite the tree, like
 			// recipes-validate: a formatter rewriting a README while this task
 			// reads it would be a verdict about bytes that no longer exist.
@@ -537,6 +542,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// hashes, and the commits since the baseline, which the CLI keys and
 			// hands the job context.
 			Inputs: map[string]proto.TaskInputPort{
+				"root":                     rootPort,
 				"changeHistory":            {From: "runtime"},
 				"PUTNAMI_PROPOSAL_MESSAGE": {From: "env"},
 			},
@@ -565,6 +571,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// options.sdd.agentAttribution. The config is a workspace port, so
 			// the key holds the whole file, not the sdd options layer alone.
 			Inputs: map[string]proto.TaskInputPort{
+				"root":                     rootPort,
 				"PUTNAMI_PROPOSAL_MESSAGE": {From: "env"},
 				"workspaceConfig":          {From: "workspace", Files: []string{"putnami.workspace.json"}},
 			},
@@ -579,8 +586,9 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Write .github/CODEOWNERS from the owners declared in options.sdd.owners: putnami.workspace.json gives the catch-all rule, a scope or project putnami.json gives its directory a rule, " +
 				"and the spec-governance files stay with the workspace owners. The committed file is rewritten only when it differs, so it follows the declarations without a command of its own; " +
-				"a workspace that declares no owners is left alone. The task reads the workspace's Git candidate cut, which holds the putnami.json of every project and every directory above one " +
-				"and the CODEOWNERS file it rewrites, and its key is the input `git:**`, which holds that cut. A run that rewrote the file is never replayed: " +
+				"a workspace that declares no owners is left alone. The task reads the workspace's Git candidate cut: the putnami.json of every project and every directory above one, " +
+				"the specs.baseline.json files that adopt the spec gate, and the CODEOWNERS file it rewrites. Its key holds those candidates, through `git:` inputs that name them, " +
+				"with the listing of the cut and the workspace membership beside them: an edit to a README or a source file replays the verdict from the cache. A run that rewrote the file is never replayed: " +
 				"the next run is keyed on the new bytes, and only a run that left the tree unchanged is.",
 			Kind:      "command",
 			Command:   "{extensionRuntime}",
@@ -598,12 +606,8 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// The port is project-scoped on purpose: the CLI proves a source
 			// writer left the tree unchanged by rehashing its project-side
 			// key patterns after the run, and only then replays its result.
-			Inputs: map[string]proto.TaskInputPort{
-				// The cut the port keys, which the job reads from its context.
-				"candidateFiles": {From: "runtime"},
-				"repository":     {From: "project", Files: []string{"git:**"}},
-			},
-			Cache: cacheEnabledNoOutput(),
+			Inputs: codeownersInputs(),
+			Cache:  cacheEnabledNoOutput(),
 			Outputs: map[string]proto.TaskOutputPort{
 				"data": {Description: "CODEOWNERS report: whether owners are declared, the rendered rules with their declaring file, whether the file was rewritten, and sorted diagnostics."},
 			},
@@ -666,7 +670,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		},
 		// The decision tasks' read set is named by the registries' globs, which
 		// no manifest pattern can name: these selectors list it.
-		InputSelectors: []string{"decisions:project", "decisions:workspace", "recipes:workspace"},
+		InputSelectors: []string{"decisions:project", "decisions:workspace", "docs:workspace", "owners:workspace", "recipes:workspace", "specs:workspace"},
 	})
 
 	built, err := builder.Build()
@@ -706,6 +710,61 @@ func recipeInputs() map[string]proto.TaskInputPort {
 		"candidateFiles": {From: "runtime"},
 	}
 }
+
+// docsInputs are the ports of docs-links-validate: what the docs:workspace
+// selector lists, the documents and the files whose headings an anchor names;
+// the listing of the cut the job reads from its context, which holds whether
+// every other link target exists; and a `git:` workspace port that makes the
+// CLI key the membership, whose projects a workspace without docs patterns
+// reads.
+func docsInputs() map[string]proto.TaskInputPort {
+	return map[string]proto.TaskInputPort{
+		"documents":      {From: "project", Files: []string{"docs:workspace"}},
+		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
+		"candidateFiles": {From: "runtime"},
+	}
+}
+
+// featureCoverageInputs are the ports of feature-coverage-validate: what the
+// specs:workspace selector lists, the listing of the cut the job reads from
+// its context, and a `git:` workspace port that makes the CLI key the
+// membership, whose project configs carry each featureAuthority.
+func featureCoverageInputs() map[string]proto.TaskInputPort {
+	return map[string]proto.TaskInputPort{
+		"specs":          {From: "project", Files: []string{"specs:workspace"}},
+		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
+		"candidateFiles": {From: "runtime"},
+	}
+}
+
+// codeownersInputs are the ports of codeowners-sync: the candidates it reads,
+// the workspace config with the catch-all owners, each putnami.json, each
+// specs.baseline.json and the CODEOWNERS file it rewrites, on a
+// project-scoped port the CLI rehashes after the run and keeps under the
+// workspace root, and the listing of the cut the job reads from its context.
+func codeownersInputs() map[string]proto.TaskInputPort {
+	return map[string]proto.TaskInputPort{
+		"owners": {From: "project", Files: []string{
+			"git:putnami.workspace.json",
+			"git:putnami.json",
+			"git:**/putnami.json",
+			"git:**/specs.baseline.json",
+			"git:.github/CODEOWNERS",
+			// The file a putnami.json link points at, which the step reads
+			// through it; the git: pattern holds the link's text.
+			"owners:workspace",
+			"!../**",
+		}},
+		"candidateFiles": {From: "runtime"},
+	}
+}
+
+// rootPort is the project port of a workspace step whose other inputs are
+// workspace, runtime or env ports. The step's project is the workspace root,
+// and a project side left empty keys every file under it, a README and a
+// source file included; the port names the workspace config, which the step's
+// key holds without its pins.
+var rootPort = proto.TaskInputPort{From: "project", Files: []string{"putnami.workspace.json"}}
 
 // decisionInputs are the ports of a decision task. The selector lists every
 // file the verdict could read, from the disk; which of them are candidates is
@@ -1066,7 +1125,7 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"decisions:project", "decisions:workspace", "recipes:workspace"}; m.Runtime == nil || !reflect.DeepEqual(m.Runtime.InputSelectors, want) {
+	if want := []string{"decisions:project", "decisions:workspace", "docs:workspace", "owners:workspace", "recipes:workspace", "specs:workspace"}; m.Runtime == nil || !reflect.DeepEqual(m.Runtime.InputSelectors, want) {
 		t.Errorf("runtime input selectors = %+v, want %v", m.Runtime, want)
 	}
 
@@ -1082,18 +1141,22 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 		t.Errorf("task \"recipes-validate\" inputs = %+v, want %+v", recipes.Inputs, want)
 	}
 
-	for _, name := range []string{"codeowners-sync", "docs-links-validate", "feature-coverage-validate"} {
-		task := m.Tasks[name]
-		if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
-			t.Errorf("task %q cache = %+v, want enabled with noOutput: its key holds the candidate cut it reads", name, task.Cache)
-		}
-		want := map[string]proto.TaskInputPort{
-			"repository":     {From: "project", Files: []string{"git:**"}},
-			"candidateFiles": {From: "runtime"},
-		}
-		if !reflect.DeepEqual(task.Inputs, want) {
-			t.Errorf("task %q inputs = %+v, want %+v", name, task.Inputs, want)
-		}
+	// The link step reads the documents and the files an anchor names, which
+	// its selector lists; the listing of the cut keys whether every other
+	// target exists.
+	if docs := m.Tasks["docs-links-validate"]; !reflect.DeepEqual(docs.Inputs, docsInputs()) {
+		t.Errorf("task \"docs-links-validate\" inputs = %+v, want %+v", docs.Inputs, docsInputs())
+	}
+
+	// The coverage step reads every manifest and spec, which its selector
+	// lists, and each project's config, which the membership holds; the
+	// CODEOWNERS step the files its git: patterns name. Neither keys the
+	// whole cut.
+	if coverage := m.Tasks["feature-coverage-validate"]; !coverage.Cache.IsEnabled() || !reflect.DeepEqual(coverage.Inputs, featureCoverageInputs()) {
+		t.Errorf("task \"feature-coverage-validate\" cache = %+v, inputs = %+v, want enabled with %+v", coverage.Cache, coverage.Inputs, featureCoverageInputs())
+	}
+	if owners := m.Tasks["codeowners-sync"]; !owners.Cache.IsEnabled() || !reflect.DeepEqual(owners.Inputs, codeownersInputs()) {
+		t.Errorf("task \"codeowners-sync\" cache = %+v, inputs = %+v, want enabled with %+v", owners.Cache, owners.Inputs, codeownersInputs())
 	}
 
 	// port scope -> the reason it cannot move.
@@ -1122,7 +1185,7 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 		// files that place the scopes and the projects belong to no project.
 		// The step lists the policy files from the candidate cut its context
 		// carries, so its key folds the cut's listing.
-		"verdict-policy-validate": {"policies": "workspace", "layout": "workspace", "candidateFiles": "runtime", "membership": "workspace"},
+		"verdict-policy-validate": {"policies": "workspace", "layout": "workspace", "candidateFiles": "runtime", "membership": "workspace", "root": "project"},
 	}
 	for _, name := range sortedKeys(wantScopes) {
 		task := m.Tasks[name]
@@ -1178,6 +1241,7 @@ func TestTheBreakingMarkerStepIsKeyedOnWhatItReads(t *testing.T) {
 	want := map[string]proto.TaskInputPort{
 		"PUTNAMI_PROPOSAL_MESSAGE": {From: "env"},
 		"changeHistory":            {From: "runtime"},
+		"root":                     rootPort,
 	}
 	if !reflect.DeepEqual(task.Inputs, want) || len(task.Reads) != 0 {
 		t.Errorf("task %q inputs = %+v, reads = %+v, want %+v", name, task.Inputs, task.Reads, want)
@@ -1212,6 +1276,7 @@ func TestTheAgentAttributionStepIsKeyedByTheMessageAndTheOption(t *testing.T) {
 	want := map[string]proto.TaskInputPort{
 		"PUTNAMI_PROPOSAL_MESSAGE": {From: "env"},
 		"workspaceConfig":          {From: "workspace", Files: []string{"putnami.workspace.json"}},
+		"root":                     rootPort,
 	}
 	if !reflect.DeepEqual(task.Inputs, want) {
 		t.Errorf("task %q inputs = %+v, want %+v", name, task.Inputs, want)
@@ -1241,6 +1306,7 @@ func TestTheCoverageRatchetIsKeyedOnWhatItReads(t *testing.T) {
 	want := map[string]proto.TaskInputPort{
 		"changeHistory":   {From: "runtime"},
 		"workspaceConfig": {From: "workspace", Files: []string{"putnami.workspace.json"}},
+		"root":            rootPort,
 	}
 	if !reflect.DeepEqual(task.Inputs, want) || len(task.Reads) != 0 {
 		t.Errorf("inputs = %+v, reads = %+v, want the change history and the workspace config", task.Inputs, task.Reads)
@@ -1268,6 +1334,7 @@ func TestTheVerdictPolicyStepKeysOnTheFileItNames(t *testing.T) {
 		"policies":       {From: "workspace", Files: []string{"putnami.verdict-policy.json", "**/putnami.verdict-policy.json", "!**/.gen/**"}},
 		"layout":         {From: "workspace", Files: []string{"putnami.workspace.json", "**/putnami.json", "!**/.gen/**"}},
 		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
+		"root":           rootPort,
 	}
 	if !reflect.DeepEqual(task.Inputs, want) {
 		t.Errorf("inputs = %+v, want %+v", task.Inputs, want)
@@ -1460,16 +1527,17 @@ func TestCodeownersSyncDeclaresItWritesSources(t *testing.T) {
 	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
 		t.Errorf("codeowners-sync cache = %+v, want enabled with noOutput", task.Cache)
 	}
-	port, found := task.Inputs["repository"]
-	if !found || port.From != "project" || !reflect.DeepEqual(port.Files, []string{"git:**"}) {
-		t.Errorf("codeowners-sync inputs = %+v, want the project-scoped port repository on git:**, "+
+	port, found := task.Inputs["owners"]
+	if !found || port.From != "project" || !slices.Contains(port.Files, "git:.github/CODEOWNERS") {
+		t.Errorf("codeowners-sync inputs = %+v, want the project-scoped port owners naming git:.github/CODEOWNERS, "+
 			"the patterns the CLI rehashes to prove a run left CODEOWNERS unchanged", task.Inputs)
 	}
 }
 
 // TestSpecTasksKeyEveryExtensionAReaderReads: a task input cannot depend on a
 // manifest's path, so each extension a format's reader sees has a static input
-// on both cached spec tasks.
+// on the per-project spec task, and the ratchet keys what the specs:workspace
+// selector lists, the external specs the manifests name among them.
 func TestSpecTasksKeyEveryExtensionAReaderReads(t *testing.T) {
 	spectest.Proves(t, "tooling/specification-driven-development", "external-spec-files-key-the-spec-tasks", "the-spec-tasks-key-every-extension-a-reader-reads")
 	data, err := os.ReadFile("putnami.extension.json")
@@ -1486,7 +1554,14 @@ func TestSpecTasksKeyEveryExtensionAReaderReads(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	for _, task := range []string{"specs-validate", "specs-ratchet-validate"} {
+	ratchet := false
+	for _, input := range manifest.Tasks["specs-ratchet-validate"].Inputs {
+		ratchet = ratchet || slices.Contains(input.Files, "specs:workspace")
+	}
+	if !ratchet {
+		t.Error("specs-ratchet-validate does not key specs:workspace, which lists the external specs the manifests name")
+	}
+	for _, task := range []string{"specs-validate"} {
 		declared := make(map[string]bool)
 		for _, input := range manifest.Tasks[task].Inputs {
 			for _, file := range input.Files {

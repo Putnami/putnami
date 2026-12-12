@@ -92,10 +92,6 @@
       "text": "publish pushes the packaged image through the shared publisher, and an application that publishes an image is a release-set member."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the component's documentation with no JDK, unless docs-links is off."
-    },
-    {
       "id": "overrides-are-honored",
       "text": "A component's putnami.json overrides its profile, and an invalid override fails the task."
     },

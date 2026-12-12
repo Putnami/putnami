@@ -244,9 +244,8 @@ in which it selects no test passes. The filter is part of the task's key, so
 a filtered result never answers an unfiltered run. A test step an override
 names for another runner gets no filter.
 
-`putnami lint` also checks every relative link and anchor of the component's
-`README.md` files and `doc/` trees, as the other language extensions do; a
-broken one fails it. `--docs-links=false` skips the check.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## The Ruby and Bundler checks
 

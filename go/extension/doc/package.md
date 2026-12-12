@@ -166,7 +166,7 @@ putnami package . --deployment
    at the root. `doc/` and `specs/` travel because `README.md` and `AI.md` link them
 2. For `@putnami/go` only, stage each `go/framework/{module}/AI.md` from the workspace as `framework-docs/{module}/AI.md`; no other extension archive carries the Go framework guidance
 3. Check the links of the staged `README.md` and `AI.md` with the staged archive as their whole tree, by the
-   [documentation link rule](lint.md#documentation-links) `lint` applies: a relative link to a file the archive
+   [documentation link rule](lint.md#documentation-links) of the extension SDK: a relative link to a file the archive
    does not carry, or one that climbs out of it, is a `warning` that names the file and the target. Link a putnami.dev page for
    what lives outside the extension. Packaging goes on
 4. Stamp version into `putnami.extension.json` (if present)

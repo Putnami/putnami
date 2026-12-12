@@ -116,9 +116,8 @@ selected ones depend on. The extension adds
 `--do-not-fail-on-empty-test-suite` when the help of the last step's program
 lists the option; an older PHPUnit keeps its own default for such a project.
 
-`putnami lint` also checks every relative link and anchor of the project's
-`README.md` files and `doc/` trees, and a broken one fails it. `--docs-links=false`
-turns the check off.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## Run an application
 

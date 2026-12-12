@@ -129,19 +129,6 @@
           }
         },
         {
-          "id": "checks-documentation-links",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "lint-fails-on-a-broken-documentation-link-unless-docs-links-is-off"
-            ]
-          }
-        },
-        {
           "id": "provides-its-toolchain",
           "stage": "coded",
           "evidenceKinds": [

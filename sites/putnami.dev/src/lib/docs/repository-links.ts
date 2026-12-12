@@ -3,7 +3,7 @@
  *
  * A document under a project's `doc/` folder links its neighbours by their
  * repository path (`./03-commands.md`, `../../cli/doc/adr/sdd-as-a-standalone-extension.md`): the
- * links the repository's own `lint-docs` check holds valid. The site serves the
+ * links the workspace's `docs-links-validate` check holds valid. The site serves the
  * same document at another path, so a browser would resolve such a link
  * against the page URL and land on a 404.
  *

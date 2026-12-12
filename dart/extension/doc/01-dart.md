@@ -75,6 +75,9 @@ resolved every root from the pub cache before.
 | `test` | `dart test --coverage={output}/coverage --file-reporter=json:{output}/tests.json`, then `format_coverage` into `{output}/lcov.info` and `tojunit` | `flutter test --no-pub --coverage --file-reporter=json:{output}/tests.json`, then `tojunit` |
 | `build` | `dart compile exe bin/<name>.dart -o {output}/<name>` for each `bin/*.dart` | `flutter build <platform>` for each platform of an app |
 
+`lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
+
 A `dart-in-flutter` package runs the Dart package's steps. A step's `dart` is
 the one beside the selected `flutter` for a Flutter or `dart-in-flutter`
 package, whatever comes first on `PATH`.
@@ -249,7 +252,6 @@ the host system. The design of the stack core is in
 | `putnami deps-upgrade` | `pub upgrade` at each stack root. It needs the network. |
 | `putnami run` | `dart run` in a Dart command-line package, with `--entrypoint` and `--args`, and forwards its exit code. A Flutter app runs on a device with `flutter run`, outside Putnami. |
 | `putnami serve` | A Dart server: `dart run` on `bin/server.dart`, or `--entrypoint`, followed by the words of `--args`, or the package's executable, with `PORT` set. A Flutter app with `web/`: `flutter run -d web-server --web-port <port> --web-hostname 0.0.0.0`. It reports ready once the port accepts connections; `--port 0` picks a free one. |
-| `putnami lint --docs-links` | Checks every relative link and anchor of the package's `README.md` and `doc/`, on by default. |
 
 On a hosted run, the engine hands `workspace-fetch` a read credential on an
 inherited descriptor. The job reads that descriptor and closes it before it
