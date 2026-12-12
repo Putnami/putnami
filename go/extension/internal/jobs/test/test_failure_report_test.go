@@ -99,7 +99,7 @@ func writePackageFailureModule(t *testing.T, dir string) {
 // diagnostic and must not summarize as a clean "N/N passed". Before the fix
 // this produced FAILED with "(no details emitted)" and "1/1 passed".
 func TestRun_PackageLevelFailureIsDiagnosed(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-failure-attribution", "a-package-level-failure-is-diagnosed")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-package-level-failure-is-diagnosed")
 	dir := t.TempDir()
 	outDir := t.TempDir()
 	writePackageFailureModule(t, dir)
@@ -166,7 +166,7 @@ func TestRun_PackageLevelFailureIsDiagnosed(t *testing.T) {
 // cadence, where there are no events to parse. The diagnostics used to be gated
 // behind useJSON, so such a run failed with nothing at all.
 func TestRun_FailureWithoutJSONStillDiagnoses(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-failure-attribution", "a-failure-with-no-parseable-per-test-output-is-still-a-failure")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-failure-with-no-parseable-per-test-output-is-still-a-failure")
 	dir := t.TempDir()
 	outDir := t.TempDir()
 	writePackageFailureModule(t, dir)
@@ -260,7 +260,7 @@ func TestRunBatchSingleProjectRaceReportIsDiagnosed(t *testing.T) {
 // module resolution error, a build failure that never reached the JSON writer)
 // used to be swallowed because unattributedFailure was hardcoded to "".
 func TestRunBatchSingleProjectUnattributedFailureIsReported(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-failure-attribution", "a-single-project-batch-failure-that-cannot-be-attributed-is-still-reported")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-single-project-batch-failure-that-cannot-be-attributed-is-still-reported")
 	ctx := makeBatchTestContext(t, false)
 	ctx.SelectedProjects = ctx.SelectedProjects[:1]
 	t.Setenv("GOWORK", "off")
@@ -311,7 +311,7 @@ func TestSplitBatchTestOutputSingleProjectAttributedFailure(t *testing.T) {
 }
 
 func TestSplitBatchTestOutputKeepsLargeSuccessfulTranscriptLine(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "bounded-test-output", "a-large-successful-transcript-line-survives-the-split")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-large-successful-transcript-line-survives-the-split")
 	projects := []*batchProject{
 		{ref: pctx.ProjectRef{ID: "/a"}, modulePath: "example.com/a", packages: []string{"example.com/a"}},
 		{ref: pctx.ProjectRef{ID: "/b"}, modulePath: "example.com/b", packages: []string{"example.com/b"}},

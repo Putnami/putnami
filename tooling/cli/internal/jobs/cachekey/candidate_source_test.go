@@ -29,7 +29,7 @@ func cutDigests(t *testing.T, root string) (viaGit, viaCut string, gitErr, cutEr
 // the Git listing gives, in every state of the tree, and refuses what the Git
 // listing refuses.
 func TestTheWorkspaceDigestFromTheCutIsTheGitDigest(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n*.log\n")
 	treeKeyedGit(t, root, "add", ".gitignore")
@@ -117,7 +117,7 @@ func TestTheWorkspaceDigestFromTheCutIsTheGitDigest(t *testing.T) {
 // every digest and fact until a write of the run, and the digest after a write
 // sees it.
 func TestTheWorkspaceDigestFollowsTheRunsRead(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	var reads atomic.Int32
 	saved := candidateFiles
@@ -163,7 +163,7 @@ func treeKeyedGitStatus(dir string, args ...string) error {
 // `git:**` digest covers the repository, so an edit above the workspace moves
 // it, and the cut, which covers the workspace, is not used.
 func TestANestedWorkspaceKeepsTheGitListing(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	repo := t.TempDir()
 	treeKeyedGit(t, repo, "init", "-q")
 	writeFileAt(t, filepath.Join(repo, "top.txt"), "top\n")
@@ -188,7 +188,7 @@ func TestANestedWorkspaceKeepsTheGitListing(t *testing.T) {
 // nested, and keeps the Git listing, so an edit above it moves the run's
 // digest as it moves Git's.
 func TestAnEmptyGitDirectoryKeepsTheGitListing(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	repo := t.TempDir()
 	treeKeyedGit(t, repo, "init", "-q")
 	writeFileAt(t, filepath.Join(repo, "top.txt"), "top\n")
@@ -236,7 +236,7 @@ func TestAnEmptyGitDirectoryKeepsTheGitListing(t *testing.T) {
 // ignores, which the empty index the variable names does not: a reader that
 // honored it would leave that file out, and the digest would move.
 func TestAnIndexFileOfTheEnvironmentKeepsTheCut(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	treeKeyedGit(t, root, "add", "-f", "app/dist/out.js")
 	treeKeyedGit(t, root, "commit", "-q", "-m", "chore: track an ignored file")
@@ -263,7 +263,7 @@ func TestAnIndexFileOfTheEnvironmentKeepsTheCut(t *testing.T) {
 // An untracked file whose name reads as a stage entry stays untracked in the
 // cut, and its bytes stay in the digest.
 func TestAnUntrackedNameThatReadsAsAStageEntryStaysUntracked(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	hostile := "100644 0000000000000000000000000000000000000000 0\tzz.txt"
 	writeFileAt(t, filepath.Join(root, hostile), "x\n")
@@ -292,7 +292,7 @@ func TestAnUntrackedNameThatReadsAsAStageEntryStaysUntracked(t *testing.T) {
 // candidates elsewhere: a write under it reads the cut again. A .putnami Git
 // ignores as a whole does not, and Git is asked once per run.
 func TestAPutnamiDirectoryIgnoredInPartIsReadAgain(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	for _, tc := range []struct {
 		name, rule string
 		rereads    bool

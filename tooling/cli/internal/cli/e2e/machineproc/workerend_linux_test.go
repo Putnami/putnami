@@ -21,7 +21,7 @@ import (
 // code a run in its own process gets (a crash never fails a
 // run).
 func TestARunWhoseWorkerEndsRunsAgainInItsOwnProcess(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-whose-worker-ends-runs-in-its-own-process")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-run-whose-worker-ends-runs-in-its-own-process")
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	root := clitest.WritingCountsFixture(t, 1)

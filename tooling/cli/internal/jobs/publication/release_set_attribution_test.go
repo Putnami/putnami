@@ -102,7 +102,7 @@ func attributionWorkspace(t *testing.T) *workspace.Workspace {
 // built before the fields existed — the extension decodes the plan strictly
 // and failed with `decode releaseSetPlan: json: unknown field "kind"`.
 func TestReleaseSetAttributionIsOffUntilTheRepositoryOptsIn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-attribution-opt-in", "default-plan-and-set-decode-under-a-pre-attribution-strict-reader")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "default-plan-and-set-decode-under-a-pre-attribution-strict-reader")
 	for _, policy := range []*ciproto.Distribution{nil, {Namespace: "putnami"}} {
 		ws := attributionWorkspace(t)
 		useReleaseSetProvenance(t, nil)
@@ -149,7 +149,7 @@ func TestReleaseSetAttributionIsOffUntilTheRepositoryOptsIn(t *testing.T) {
 // plan — which is exactly why the declaration is the operator's, made only
 // after every pinned extension and the provider know the fields.
 func TestReleaseSetAttributionFollowsTheRepositoryOptIn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-attribution-opt-in", "opted-in-plan-records-project-and-kind")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "opted-in-plan-records-project-and-kind")
 	ws := attributionWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	options := releaseSetAllOptions()
@@ -174,7 +174,7 @@ func TestReleaseSetAttributionFollowsTheRepositoryOptIn(t *testing.T) {
 // unchanged member keeps the attribution its head record carries, as every
 // other field of the record, and only the republished member loses it.
 func TestReleaseSetAttributionInheritsTheHeadVerbatimWithoutTheOptIn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-attribution-opt-in", "inherited-member-keeps-head-attribution")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "inherited-member-keeps-head-attribution")
 	ws := attributionWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	attributed := releaseSetAllOptions()
@@ -211,7 +211,7 @@ func TestReleaseSetAttributionInheritsTheHeadVerbatimWithoutTheOptIn(t *testing.
 // same values. The artifact record of the carried-over member is still the
 // head's, verbatim.
 func TestReleaseSetAttributionStampsCarriedOverMembersFromThePlan(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-attribution-opt-in", "opted-in-plan-attributes-carried-over-members")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "opted-in-plan-attributes-carried-over-members")
 	ws := attributionWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	plain := releaseSetAllOptions()

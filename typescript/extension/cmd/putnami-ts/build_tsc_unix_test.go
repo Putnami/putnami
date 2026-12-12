@@ -76,10 +76,10 @@ func tscJob(root, project string) *pctx.Context {
 // from the store leaves them on a fresh checkout: app's tsc -b, which runs as
 // tsc -p, compiles app and leaves lib untouched.
 func TestBuildTscCompilesWithTheScriptsTscAndLeavesAReferenceAlone(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-build-runs-the-installed-tsc", "tsc-runs-with-bun-and-no-node")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-build-runs-the-installed-tsc", "tsc-b-with-references-runs-as-tsc-p")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "phase-isolation", "a-tsc-build-writes-nothing-in-a-referenced-project")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-compiler-choice", "a-tsc-project-plans-no-bun-transpile-or-types")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "tsc-runs-with-bun-and-no-node")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "tsc-b-with-references-runs-as-tsc-p")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "a-tsc-build-writes-nothing-in-a-referenced-project")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-tsc-project-plans-no-bun-transpile-or-types")
 	bun := requireBun(t)
 	if _, err := stdexec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
@@ -157,7 +157,7 @@ func TestBuildTscCompilesWithTheScriptsTscAndLeavesAReferenceAlone(t *testing.T)
 // fails the build, as it fails a transpile. On the bun runtime the check does
 // not run.
 func TestATscBuildOnNodeRunsTheNodeTargetCheck(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "node-workload-runtime", "a-tsc-build-on-node-runs-the-node-target-check")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "node-runtime", "a-tsc-build-on-node-runs-the-node-target-check")
 	requireBun(t)
 	if _, err := stdexec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")

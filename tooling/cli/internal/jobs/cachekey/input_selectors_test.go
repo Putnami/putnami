@@ -123,7 +123,7 @@ func (f *selectorFixture) keys(t *testing.T, resolver store.InputResolver) (libK
 // other input changes, and its edit reaches every dependent through the
 // upstream fold. A file the answer does not list keys nothing.
 func TestListedFileEditMovesTheKeyAndItsDependents(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "a-listed-file-edit-moves-the-key-and-its-dependents")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-listed-file-edit-moves-the-key-and-its-dependents")
 	fixture := newSelectorFixture(t)
 	resolver := listingResolver(map[string][]string{"lib": {"assets/migration.sql"}})
 	baseLib, baseApp := fixture.keys(t, resolver)
@@ -145,7 +145,7 @@ func TestListedFileEditMovesTheKeyAndItsDependents(t *testing.T) {
 // An entry stored at the key of the listed file's old bytes never answers the
 // key of its new bytes, so a stale output cannot be restored.
 func TestAnOldEntryCannotRestoreAfterAListedFileEdit(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "an-old-entry-cannot-restore-after-a-listed-file-edit")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-old-entry-cannot-restore-after-a-listed-file-edit")
 	fixture := newSelectorFixture(t)
 	resolver := listingResolver(map[string][]string{"lib": {"assets/migration.sql"}})
 	keyA, _ := fixture.keys(t, resolver)
@@ -173,7 +173,7 @@ func TestAnOldEntryCannotRestoreAfterAListedFileEdit(t *testing.T) {
 // call; a listed file that is gone fails the projection instead of dropping
 // out of it.
 func TestPortableInputsBindAListedFileAndFailOnItsDeletion(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "portable-inputs-bind-a-listed-file-and-fail-on-its-deletion")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "portable-inputs-bind-a-listed-file-and-fail-on-its-deletion")
 	fixture := newSelectorFixture(t)
 	resolver := listingResolver(map[string][]string{"lib": {"assets/migration.sql"}})
 	projection, err := PortableInputs(fixture.ws, []*jobmodel.ScheduledJob{fixture.lib}, nil, resolver)
@@ -200,7 +200,7 @@ func TestPortableInputsBindAListedFileAndFailOnItsDeletion(t *testing.T) {
 // A failed or missing answer, and a selector a filePatterns option or flag
 // names, fail the key and the unkeyed validation with ErrInputSelector.
 func TestAFailedAnswerFailsTheKey(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "a-failed-answer-fails-the-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-failed-answer-fails-the-key")
 	fixture := newSelectorFixture(t)
 	failing := &stubResolver{answer: func(store.InputQuery) (store.InputExpansion, error) {
 		return store.InputExpansion{}, errors.New("embed pattern ../x: invalid")

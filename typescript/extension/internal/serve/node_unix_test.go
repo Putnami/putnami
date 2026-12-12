@@ -269,7 +269,7 @@ func startWatch(t *testing.T) *watchFixture {
 }
 
 func TestNodeServeAnswersOnThePortAndRestartsAfterAnEdit(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-serve", "node-serve-answers-on-the-port-and-restarts-after-an-edit")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "node-serve-answers-on-the-port-and-restarts-after-an-edit")
 	f := startWatch(t)
 	starts := readStarts(t, f.log)
 	if want := "start PORT=4321 --enable-source-maps /bundle/src/main.js"; starts[0] != want {
@@ -351,7 +351,7 @@ func TestAFileTheWorkloadWritesDoesNotRestartNode(t *testing.T) {
 }
 
 func TestAFailedRebuildKeepsTheRunningProcess(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-serve", "a-failed-rebuild-keeps-the-running-process")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "a-failed-rebuild-keeps-the-running-process")
 	f := startWatch(t)
 	f.failing.Store(true)
 	edit(t, f.project, "v2 does not parse")
@@ -366,7 +366,7 @@ func TestAFailedRebuildKeepsTheRunningProcess(t *testing.T) {
 }
 
 func TestLookNodeWithoutNodeFailsNamingNode(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-run", "serve-and-run-without-node-fail-naming-node")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "serve-and-run-without-node-fail-naming-node")
 	t.Setenv("PATH", t.TempDir())
 	_, err := LookNode()
 	if err == nil {
@@ -420,7 +420,7 @@ func TestWatchSnapshotReadsTheInputsOutsideNodeModules(t *testing.T) {
 // TestARealNodeAnswersOnThePortAfterEachEdit serves a module with the node on
 // PATH and reads its answer before and after an edit.
 func TestARealNodeAnswersOnThePortAfterEachEdit(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-serve", "node-serve-answers-on-the-port-and-restarts-after-an-edit")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "node-serve-answers-on-the-port-and-restarts-after-an-edit")
 	nodeBin, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("no node on PATH")

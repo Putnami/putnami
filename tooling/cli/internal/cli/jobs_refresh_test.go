@@ -16,7 +16,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-const driftRefreshRequirement = "generated-output-drift-refresh"
+const driftRefreshRequirement = "generated-output-drift"
 
 // driftFailure is a task that failed on the drift of the output at file.
 func driftFailure(file string) *scheduler.JobResult {

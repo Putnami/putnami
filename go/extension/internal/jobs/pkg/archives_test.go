@@ -36,7 +36,7 @@ import (
 // platform, and any future asset that joins or leaves the archive root fails
 // here instead of in a consumer's workspace.
 func TestCreateExtensionArchivesIncludesCommonFiles(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "reproducible-archives", "independent-staging-produces-identical-archive-bytes")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "independent-staging-produces-identical-archive-bytes")
 	workspaceRoot := t.TempDir()
 	projectRoot := filepath.Join(workspaceRoot, "go", "extension")
 	outputRoot := t.TempDir()
@@ -164,7 +164,7 @@ func TestCreateExtensionArchivesOmitsAbsentGuidance(t *testing.T) {
 }
 
 func TestCreateExtensionArchivesCarriesDeclaredRuntimePerPlatform(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-matrix-honesty", "each-declared-platform-carries-its-own-runtime")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "each-declared-platform-carries-its-own-runtime")
 	projectRoot := t.TempDir()
 	outputRoot := t.TempDir()
 	manifest := `{
@@ -373,7 +373,7 @@ func main() {
 }
 
 func TestCreateExtensionArchivesRefusesMissingPreparedRuntime(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-matrix-honesty", "an-archive-whose-prepared-runtime-is-missing-is-refused")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "an-archive-whose-prepared-runtime-is-missing-is-refused")
 	projectRoot := t.TempDir()
 	outputRoot := t.TempDir()
 	mustWrite(t, filepath.Join(projectRoot, "putnami.extension.json"), `{
@@ -601,7 +601,7 @@ func readArchiveEntries(t *testing.T, archivePath string) map[string][]byte {
 // on a binary nobody built or publish an archive for a platform the release
 // matrix no longer names.
 func TestCreateExtensionArchivesStagesTheDeclaredMatrixOnly(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-matrix-honesty", "an-archive-stages-exactly-the-declared-platform-matrix")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "an-archive-stages-exactly-the-declared-platform-matrix")
 	projectRoot := t.TempDir()
 	outputRoot := t.TempDir()
 
@@ -639,7 +639,7 @@ func TestCreateExtensionArchivesStagesTheDeclaredMatrixOnly(t *testing.T) {
 // project that declares no `platforms` keeps the four archives it has always
 // published, so the narrowing applies only where a project asked for it.
 func TestReleaseTargetsDefaultsToTheArchiveMatrix(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-matrix-honesty", "the-release-target-set-defaults-to-the-archive-matrix")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "the-release-target-set-defaults-to-the-archive-matrix")
 	got, err := releaseTargets(&pctx.Context{Params: pctx.Params{}})
 	if err != nil {
 		t.Fatal(err)
@@ -1095,7 +1095,7 @@ func declaredExecutableFixture(t *testing.T, withEmitter bool) (*pctx.Context, s
 // archive that carries the runtime alone fails every consumer's
 // clientgen~generate-go.
 func TestCreateExtensionArchivesShipsEveryDeclaredExecutable(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-matrix-honesty", "each-declared-executable-ships-beside-the-runtime")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "each-declared-executable-ships-beside-the-runtime")
 	ctx, outputRoot := declaredExecutableFixture(t, true)
 	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/testext", "1.2.3", outputRoot, false); !ok {
 		t.Fatal("createExtensionArchives failed")
@@ -1121,7 +1121,7 @@ func TestCreateExtensionArchivesShipsEveryDeclaredExecutable(t *testing.T) {
 // A declared executable the cross-compile did not produce fails the package
 // job, and no archive is written.
 func TestCreateExtensionArchivesRefusesAMissingDeclaredExecutable(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-matrix-honesty", "an-archive-missing-a-declared-executable-is-refused")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "an-archive-missing-a-declared-executable-is-refused")
 	ctx, outputRoot := declaredExecutableFixture(t, false)
 	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/testext", "1.2.3", outputRoot, false); ok {
 		t.Fatal("createExtensionArchives succeeded without the declared executable")

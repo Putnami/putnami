@@ -331,7 +331,7 @@ func TestGetVersionInfo_DirtyHashMatchesCLI(t *testing.T) {
 // ---- GetImageVersionInfo ----
 
 func TestGetImageVersionInfo_BeforeTheFirstCommitTakesTheNoCommitSuffix(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-before-the-first-commit")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-before-the-first-commit")
 	t.Setenv(SourceRevisionEnv, "")
 	dir := t.TempDir()
 	gittest.Run(t, dir, "init")
@@ -350,7 +350,7 @@ func TestGetImageVersionInfo_BeforeTheFirstCommitTakesTheNoCommitSuffix(t *testi
 }
 
 func TestGetImageVersionInfo_AfterACommitIsTheCommitVersion(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-before-the-first-commit")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-before-the-first-commit")
 	t.Setenv(SourceRevisionEnv, "")
 	dir := initTestRepo(t)
 	want, err := GetVersionInfo(dir)
@@ -367,7 +367,7 @@ func TestGetImageVersionInfo_AfterACommitIsTheCommitVersion(t *testing.T) {
 }
 
 func TestGetImageVersionInfo_ABoundRevisionStillFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-before-the-first-commit")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-before-the-first-commit")
 	dir := t.TempDir()
 	gittest.Run(t, dir, "init")
 	t.Setenv(SourceRevisionEnv, strings.Repeat("a", 40))
@@ -394,7 +394,7 @@ func TestHasCommit(t *testing.T) {
 // A repository whose HEAD git cannot read is a git failure, never a fresh
 // workspace: the image must not be stamped nogit.
 func TestGetImageVersionInfo_ABrokenRepositoryStillFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-before-the-first-commit")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-before-the-first-commit")
 	t.Setenv(SourceRevisionEnv, "")
 	dir := initTestRepo(t)
 	if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("garbage\n"), 0o644); err != nil {
@@ -417,7 +417,7 @@ func TestGetImageVersionInfo_ABrokenRepositoryStillFails(t *testing.T) {
 // A workspace with no .git above it, such as a source archive, has no commit
 // to give: the image takes the nogit suffix, as the Go extension's does.
 func TestGetImageVersionInfo_OutsideARepositoryTakesTheNoCommitSuffix(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-outside-a-repository")
 	t.Setenv(SourceRevisionEnv, "")
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "file.txt"), []byte("hello"), 0o644)
@@ -436,7 +436,7 @@ func TestGetImageVersionInfo_OutsideARepositoryTakesTheNoCommitSuffix(t *testing
 
 // With no git program on PATH, git has no commit to give either.
 func TestGetImageVersionInfo_WithNoGitProgramTakesTheNoCommitSuffix(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-outside-a-repository")
 	t.Setenv(SourceRevisionEnv, "")
 	dir := initTestRepo(t)
 	t.Setenv("PATH", t.TempDir())
@@ -453,7 +453,7 @@ func TestGetImageVersionInfo_WithNoGitProgramTakesTheNoCommitSuffix(t *testing.T
 // A publication bound to a commit must read that commit: outside a repository
 // the git failure stays an error, even with the commit time given.
 func TestGetImageVersionInfo_ABoundRevisionOutsideARepositoryStillFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-outside-a-repository")
 	t.Setenv(SourceRevisionEnv, strings.Repeat("a", 40))
 	t.Setenv(SourceCommitTimeEnv, "1700000000")
 	if _, err := GetImageVersionInfo(t.TempDir()); err == nil {
@@ -464,7 +464,7 @@ func TestGetImageVersionInfo_ABoundRevisionOutsideARepositoryStillFails(t *testi
 // A repository whose HEAD names a commit it lost the objects of is broken,
 // not fresh: HasCommit asks no ^{commit} peel, so it is not stamped nogit.
 func TestGetImageVersionInfo_MissingObjectsStillFail(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-before-the-first-commit")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-before-the-first-commit")
 	t.Setenv(SourceRevisionEnv, "")
 	dir := initTestRepo(t)
 	if err := os.RemoveAll(filepath.Join(dir, ".git", "objects")); err != nil {

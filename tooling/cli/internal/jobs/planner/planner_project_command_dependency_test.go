@@ -47,7 +47,7 @@ func waitsFor(dependsOn ...string) *wsproto.ProjectConfig {
 // as the manifest says, and a project that runs no build adds no edge.
 func TestPlan_ProjectCommandDependencyPlansAndOrdersThePrerequisite(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-project-adds-what-a-command-waits-for", "a-project-command-dependency-plans-and-orders-the-prerequisite")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-project-command-dependency-plans-and-orders-the-prerequisite")
 	tool := []string{"@putnami/tool"}
 	projects := []*workspace.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: tool, Dependencies: []string{"/lib"}, Config: waitsFor("build", "^build")},

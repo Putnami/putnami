@@ -52,7 +52,7 @@ func candidateIdentity(t *testing.T, ws *workspace.Workspace, job *jobmodel.Sche
 // mode alone, or a candidate added in a closure member alone, moves the key,
 // and after each the key is the digest of what the context carries.
 func TestTheKeyHoldsTheCutTheContextCarries(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
 	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
@@ -97,7 +97,7 @@ func TestTheKeyHoldsTheCutTheContextCarries(t *testing.T) {
 // where command outputs live, reads nothing again; under one Git does not
 // ignore, it does.
 func TestAWriteOfTheRunReadsTheCutAgain(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	// The store and the command outputs live under .putnami, which the
 	// workspace ignores.
@@ -145,7 +145,7 @@ func TestAWriteOfTheRunReadsTheCutAgain(t *testing.T) {
 // A .putnami directory Git does not ignore holds candidates, so a write under
 // it reads the cut again.
 func TestAWriteUnderAPutnamiDirectoryGitListsReadsTheCutAgain(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".putnami", "cache.json"), "{}\n")
 	var reads atomic.Int32
@@ -168,7 +168,7 @@ func TestAWriteUnderAPutnamiDirectoryGitListsReadsTheCutAgain(t *testing.T) {
 // under .putnami asks Git whether .putnami is excluded only once a key it
 // reaches asks for the cut, here the workspace's.
 func TestAWriteReadsTheCutAgainOnlyForTheKeysItReaches(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n.putnami\n")
 	ws := treeFactsWorkspace(root)
@@ -227,7 +227,7 @@ func TestAWriteReadsTheCutAgainOnlyForTheKeysItReaches(t *testing.T) {
 // gives: a .gitignore written above the key's directory, at the workspace root,
 // and a write a symbolic link leads into the key's directory both reach it.
 func TestAKeptReadIsTheCutAFreshReadGives(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n.putnami\n")
 	writeFileAt(t, filepath.Join(root, "lib", "extra.txt"), "untracked\n")
@@ -299,7 +299,7 @@ func TestReachedPath(t *testing.T) {
 // which Git refuses to answer for, is not asked about and costs .putnami
 // nothing.
 func TestAWriteUnderAnIgnoredOutputLeavesTheCutAsItIs(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n.putnami\ngen\n")
 	writeFileAt(t, filepath.Join(root, "lib", "gen", "pinned.txt"), "tracked\n")
@@ -387,7 +387,7 @@ func TestAWriteUnderAnIgnoredOutputLeavesTheCutAsItIs(t *testing.T) {
 // repository at the root, under its .git or of the root as a whole, reads it
 // again.
 func TestOutsideARepositoryTheCutIsReadOnce(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := t.TempDir()
 	writeFileAt(t, filepath.Join(root, "app", "main.go"), "package main\n")
 	var reads atomic.Int32
@@ -420,7 +420,7 @@ func TestOutsideARepositoryTheCutIsReadOnce(t *testing.T) {
 // and the cut read after a write under that output is the one a fresh read
 // gives. A plan whose outputs change rebuilds the ancestors it checks.
 func TestAWriteMovesTheRulesOnlyWhereTheyMayHaveChanged(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n.putnami\n")
 	appRules := filepath.Join(root, "app", ".gitignore")

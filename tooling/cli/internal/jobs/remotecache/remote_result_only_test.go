@@ -233,7 +233,7 @@ func TestDependedOnJobsCountsOnlyTheEdgesThatReadFiles(t *testing.T) {
 // the bare build dependency, the generators depend on the compile leaf and it
 // keeps its files.
 func TestAStepDependencyLeavesTheCompileResultOnly(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore", "a-hit-no-job-waits-for-moves-no-bytes")
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "a-hit-no-job-waits-for-moves-no-bytes")
 	keys := func(jobs []*jobmodel.ScheduledJob) []string {
 		out := make([]string, 0, len(jobs))
 		for _, job := range jobs {

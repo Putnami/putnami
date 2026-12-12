@@ -21,7 +21,7 @@ import (
 // submitter's.
 func TestFrozenSelectionPlansTheSubmittersChangedFiles(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-reads-the-changed-files",
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan",
 		"a-frozen-request-plans-the-submitters-changed-files")
 	root := t.TempDir()
 	for _, rel := range []string{"lib/a.go", "lib/sub/b.go"} {

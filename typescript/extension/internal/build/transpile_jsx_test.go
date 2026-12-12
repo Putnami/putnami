@@ -48,7 +48,7 @@ func writeTSXLibrary(t *testing.T) string {
 // must import the production automatic runtime and keep NODE_ENV a runtime
 // read.
 func TestRunTranspile_TSXLibraryEmitsProductionJSXRuntime(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "environment-independent-library-output", "a-tsx-library-built-under-a-development-environment-imports-the-production-jsx-runtime")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-tsx-library-built-under-a-development-environment-imports-the-production-jsx-runtime")
 	bunBin, err := toolchain.ResolveBun()
 	if err != nil {
 		t.Skip("bun is not installed")
@@ -103,7 +103,7 @@ func TestRunTranspile_TSXLibraryEmitsProductionJSXRuntime(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_DisablesBuilderEnvironment(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "environment-independent-library-output", "the-transpile-step-never-inlines-the-builder-environment")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "the-transpile-step-never-inlines-the-builder-environment")
 	for _, target := range []string{"bun", "node", "browser"} {
 		args := buildTranspileArgs("/proj", "/out", TranspileParams{Target: target}, []string{"src/index.tsx"}, nil)
 		if !containsArg(args, "--env=disable") {
@@ -119,8 +119,8 @@ func TestBuildTranspileArgs_DisablesBuilderEnvironment(t *testing.T) {
 // import source. Each module must build under its own tsconfig, and the output
 // must hold no module built from a tsconfig.
 func TestRunTranspile_TsconfigIsConfigurationNotAnEntry(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsconfig-is-configuration-not-an-entry", "a-transpiled-library-holds-no-module-built-from-its-tsconfig")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsconfig-is-configuration-not-an-entry", "each-transpiled-module-builds-under-its-nearest-tsconfig")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-transpiled-library-holds-no-module-built-from-its-tsconfig")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "each-transpiled-module-builds-under-its-nearest-tsconfig")
 	bunBin, err := toolchain.ResolveBun()
 	if err != nil {
 		t.Skip("bun is not installed")

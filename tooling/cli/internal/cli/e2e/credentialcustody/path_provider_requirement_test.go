@@ -75,7 +75,7 @@ func writePathProviderFixture(t *testing.T, publish bool) (wsRoot, log string) {
 func TestAHostedRunFailsWhenTheCIConfigurationNeedsAPathExtensionProvider(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/credential-custody", "needed-provider-only-on-a-path-extension", "a-hosted-run-fails-when-the-ci-needs-a-path-extension-provider")
-	spectest.Proves(t, "cli/job-planning-execution", "a-declared-provider-that-cannot-serve-says-so-once", "a-hosted-run-without-its-path-cache-provider-builds-locally")
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration", "a-hosted-run-without-its-path-cache-provider-builds-locally")
 	clitest.RequireShell(t)
 	self, err := os.Executable()
 	if err != nil {

@@ -331,7 +331,7 @@ func realPath(t *testing.T, path string) string {
 // its context and from PUTNAMI_CALLER_DIR, gets every workspace path rooted at
 // the user scope, and leaves the caller's directory byte-identical.
 func TestAppRun_UserScope_OptionalSubcommandRunsInCallerDir(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-launch-names-the-directory-it-was-typed-in", "outside-a-workspace-it-equals-the-caller-directory")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc", "outside-a-workspace-it-equals-the-caller-directory")
 	userRoot, callerDir := userScopeTestEnv(t)
 	pinUserScopeExtension(t, userRoot, "user-scope")
 	before := snapshotTree(t, callerDir)
@@ -536,7 +536,7 @@ func TestAppRun_UserScope_RejectsSelectionFlags(t *testing.T) {
 // subcommand, interactive by construction, refuses --plan and a --dry-run it
 // does not declare, rather than running for real.
 func TestAppRun_UserScope_RefusesAnUnhonoredPreview(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-subcommand-refuses-a-preview-it-cannot-honor", "an-undeclared-interactive-preview-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "an-undeclared-interactive-preview-is-refused")
 	userRoot, _ := userScopeTestEnv(t)
 	pinUserScopeExtension(t, userRoot, "user-scope")
 
@@ -563,7 +563,7 @@ func TestAppRun_UserScope_RefusesAnUnhonoredPreview(t *testing.T) {
 // subcommand that declares `dry-run` runs under --dry-run and reads it from its
 // job context.
 func TestAppRun_UserScope_DeclaredDryRunReachesTheCommand(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-subcommand-refuses-a-preview-it-cannot-honor", "a-declaring-interactive-subcommand-gets-dry-run")
+	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "a-declaring-interactive-subcommand-gets-dry-run")
 	userRoot, _ := userScopeTestEnv(t)
 	pinUserScopeExtension(t, userRoot, "user-scope")
 	manifest := userScopeExtensionManifest(userScopeExtensionName, "1.0.0")

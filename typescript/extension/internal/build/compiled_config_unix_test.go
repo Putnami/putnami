@@ -68,9 +68,9 @@ func freeTCPPort(t *testing.T) int {
 // NODE_ENV=production on the production port. Its src/serve.ts runs too, as
 // under `putnami serve`, though the project marks itself "sideEffects": false.
 func TestCompiledExecutableListensOnTheConfiguredPort(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compiled-executable-listens-on-the-configured-port")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compiled-entry-runs-the-project-serve-entry")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compiled-executable-listens-on-the-configured-port")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compiled-entry-runs-the-project-serve-entry")
 	if testing.Short() {
 		t.Skip("compiles an executable")
 	}

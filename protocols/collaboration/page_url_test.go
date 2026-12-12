@@ -17,7 +17,7 @@ const pageURLProposal = `"ref":{"source":"local:x","id":"P-1"},"revision":"r1","
 // it through a parse and a re-encoding, and one answered without it stays
 // without it, on every operation that answers a proposal.
 func TestPageURL_SurvivesAReEncoding(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-page-url", "a-proposal-keeps-its-page-url-through-a-re-encoding")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "a-proposal-keeps-its-page-url-through-a-re-encoding")
 	const page = `"pageUrl":"https://console.example.com/acme/app/changes/7"`
 	results := map[string]func(members string) string{
 		OperationStatus: func(m string) string { return `{"proposal":{` + pageURLProposal + m + `},"checks":{"state":"none"}}` },
@@ -47,7 +47,7 @@ func TestPageURL_SurvivesAReEncoding(t *testing.T) {
 // TestPageURL_InvalidIsRefused: a pageUrl that is not an absolute http or
 // https link, or that carries credentials, is refused like any display link.
 func TestPageURL_InvalidIsRefused(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-page-url", "an-invalid-page-url-is-refused")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "an-invalid-page-url-is-refused")
 	for name, value := range map[string]string{
 		"relative":         "/changes/7",
 		"no scheme":        "console.example.com/changes/7",
@@ -68,7 +68,7 @@ func TestPageURL_InvalidIsRefused(t *testing.T) {
 // on the operations that answer a proposal, and the member on another
 // operation withdraws the contract version.
 func TestReadProviderOffer_DeclaredPageURL(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-page-url", "only-the-operations-that-answer-a-proposal-declare-page-url")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-the-operations-that-answer-a-proposal-declare-page-url")
 	declare := func(members map[string][]string) map[string]extension.ProviderDeclaration {
 		proposals := fullProvider(ContractProposals)
 		for operation, list := range members {

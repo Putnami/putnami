@@ -441,7 +441,7 @@ func TestTheMissionsStatusScenarioPassesAgainstACorrectProvider(t *testing.T) {
 // against a provider that keeps the report it declares, and against one that
 // declares none and receives none.
 func TestTheMissionsScenariosCheckMissedSyncs(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-missed-syncs", "the-missions-scenarios-check-missed-syncs")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-missions-scenarios-check-missed-syncs")
 	for _, declared := range []bool{true, false} {
 		t.Run(fmt.Sprintf("declared %v", declared), func(t *testing.T) {
 			RunMissions(t, func(t *testing.T) Target {

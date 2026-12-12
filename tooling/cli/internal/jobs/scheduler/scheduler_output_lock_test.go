@@ -282,7 +282,7 @@ func requireSuccess(t *testing.T, name string, result *SchedulerResult, key stri
 // output directory, must name the first session, and must observe the first
 // execution's complete output, never a partial one.
 func TestScheduler_SecondSessionWaitsForTheTaskOutputHolder(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-second-session-waits-for-the-task-output-holder")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -322,7 +322,7 @@ func TestScheduler_SecondSessionWaitsForTheTaskOutputHolder(t *testing.T) {
 // session is executing into. The restore must wait for the execution, so the
 // executing task never has its output replaced mid-run.
 func TestScheduler_RestoreWaitsForTheTaskOutputHolder(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-restore-waits-for-the-task-output-holder")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -374,7 +374,7 @@ func TestScheduler_RestoreWaitsForTheTaskOutputHolder(t *testing.T) {
 // takes keeps the second hook from rewriting .gen while the first one writes
 // it.
 func TestScheduler_PreBuildHookWaitsForTheProjectHolder(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-second-session-waits-for-the-task-output-holder")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -494,7 +494,7 @@ func (f *outputRaceFixture) servingScript(t *testing.T) string {
 // released once its process started, so it runs to completion while proj
 // serves.
 func TestScheduler_AFiniteStepRunsBesideAnotherSessionsServeStep(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-command-output-once-it-started",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-finite-step-runs-beside-another-sessions-serve-step")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -537,7 +537,7 @@ func TestScheduler_AFiniteStepRunsBesideAnotherSessionsServeStep(t *testing.T) {
 // the run's serve-workload step. It keeps the command-output key until its
 // capture, so the second session's finite step waits for it and names it.
 func TestScheduler_AFiniteStepWaitsForAnotherSessionsFiniteStep(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-command-output-once-it-started",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-finite-step-still-waits-for-another-sessions-finite-step")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -578,7 +578,7 @@ func TestScheduler_AFiniteStepWaitsForAnotherSessionsFiniteStep(t *testing.T) {
 // output and the capture stores it. Another session's finite step of the same
 // command therefore waits for the serving step and names it.
 func TestScheduler_AServeStepThatDeclaresACommandOutputKeepsIt(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-command-output-once-it-started",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-that-declares-a-command-output-keeps-it-until-capture")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -684,7 +684,7 @@ func awaitStarted(t *testing.T, fifo string, session <-chan *SchedulerResult, wh
 // another cache key, takes the project and starts writing .gen. The build step
 // must wait for that writer, name it, and read its complete output.
 func TestScheduler_AReaderWaitsForAnotherSessionsWriter(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-reader-and-another-sessions-writer-exclude-each-other")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -746,9 +746,9 @@ func TestScheduler_AReaderWaitsForAnotherSessionsWriter(t *testing.T) {
 // to write it. The generate must wait, with a line that says the project is
 // being read, and the build step must read the same .gen from start to end.
 func TestScheduler_AWriterWaitsForAnotherSessionsReader(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-reader-and-another-sessions-writer-exclude-each-other")
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-wait-behind-readers-names-no-holder")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -805,7 +805,7 @@ func TestScheduler_AWriterWaitsForAnotherSessionsReader(t *testing.T) {
 // finished: the second session's build step runs to completion while the
 // first session's test step still reads, without a wait line.
 func TestScheduler_ReadersInTwoSessionsRunTogether(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"readers-in-several-sessions-share-their-lock")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -882,9 +882,9 @@ func TestScheduler_ReadersInTwoSessionsRunTogether(t *testing.T) {
 // writes only once both released the project, first its own session's
 // reader, then the other session's.
 func TestScheduler_AnInfraStepWaitsForItsSessionsReaders(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"readers-in-several-sessions-share-their-lock")
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-reader-and-another-sessions-writer-exclude-each-other")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())

@@ -33,7 +33,7 @@ func heavyResourceJob(id string) *ScheduledJob {
 
 func TestFirstColdTaskIsGrantedTheMachineAndChargedOneCPU(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
 	tests := []struct {
 		name           string
 		cpu            int
@@ -75,7 +75,7 @@ func TestFirstColdTaskIsGrantedTheMachineAndChargedOneCPU(t *testing.T) {
 
 func TestFirstColdChargeFollowsTheConfiguredWeight(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
 	job := heavyResourceJob("/weighted")
 	job.CPUWeight = 2
 	if charge := bootstrapCPUCharge(job, 4); charge != 2 {
@@ -88,7 +88,7 @@ func TestFirstColdChargeFollowsTheConfiguredWeight(t *testing.T) {
 }
 
 func TestAdmissionChargesTheHistoryBackedOccupancy(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	t.Parallel()
 	job := statJob("/measured", "test")
 	job.ExpectedCPUWorkMs = 1500
@@ -151,7 +151,7 @@ func TestRegularColdProfileControlsMemoryAdmission(t *testing.T) {
 }
 
 func TestExecutionWaitsInLongestFirstOrder(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	pool := newResourcePool(4, 0, nil)
 	occupied, ok := pool.acquireExecution(context.Background(), resourceRequest{cpuMilli: 4 * milliCPU}, executionRank{key: "/held"})
 	if !ok {
@@ -213,7 +213,7 @@ func TestExecutionWaitEndsWithItsContext(t *testing.T) {
 
 func TestACacheHitReservesNoCPU(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	job := statJob("/app", "test")
 	scheduler := &Scheduler{
 		resources:         newResourcePool(4, 0, nil),
@@ -375,7 +375,7 @@ func TestResourceReservationTelemetryIsBoundedSortedAndPublic(t *testing.T) {
 
 func TestAServeStepReservesNoCPU(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	serve := statJob("/app", "serve~serve")
 	finite := statJob("/app", "test")
 	scheduler := &Scheduler{

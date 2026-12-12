@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 // The requirement these tests prove.
 const (
 	groupDefaultFeature     = "cli/job-planning-execution"
-	groupDefaultRequirement = "a-group-default-takes-positionals"
+	groupDefaultRequirement = "command-catalog"
 )
 
 // groupDefaultPositionalsFixture is a workspace whose @acme/stage extension, at

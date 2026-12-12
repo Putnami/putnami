@@ -1082,7 +1082,7 @@ func TestPlan_ConfigExtractActivatesForGoProjectWithoutExplicitExtension(t *test
 
 func TestPlan_ConfigExtractRecursiveActivationStaysInOwningProject(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "recursive-activation-project-ownership", "recursive-patterns-stay-with-the-selected-project")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "recursive-patterns-stay-with-the-selected-project")
 	tests := []struct {
 		name      string
 		pattern   string
@@ -1120,7 +1120,7 @@ func TestPlan_ConfigExtractRecursiveActivationStaysInOwningProject(t *testing.T)
 
 func TestPlan_ConfigExtractKeepsChildAndMixedLanguageActivation(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "recursive-activation-project-ownership", "own-files-activate-selected-children-and-mixed-parents")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "own-files-activate-selected-children-and-mixed-parents")
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "app", "package.json"), "{}")
 	writeTestFile(t, filepath.Join(root, "app", "clients", "go", "client.go"), "package client\n")

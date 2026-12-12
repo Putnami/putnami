@@ -43,7 +43,7 @@ func scriptFunction(t *testing.T, script, name string) string {
 // the default's flags. A default whose first positional is not project
 // completes no project.
 func TestCompletionScripts_GroupWordCompletesProjectIDs(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-group-default-takes-positionals",
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"completion-offers-project-ids-after-the-group-word")
 	dir := copyGroupDefaultPositionalsFixture(t)
 	cfg := &wsproto.Config{}

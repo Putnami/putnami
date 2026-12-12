@@ -736,7 +736,7 @@ func TestCollaboration_TheProviderReceivesTheValidatedRequestAndItsSettings(t *t
 
 func TestCollaboration_EmptyAndPaginatedResults(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "collaboration/provider-contract", "bounded-pages", "the-cli-answers-empty-and-paginated-lists")
+	spectest.Proves(t, "collaboration/provider-contract", "bounded-documents", "the-cli-answers-empty-and-paginated-lists")
 	empty := newCollabFixture(t, "empty", bindAll, nil)
 	envelope := empty.call(t, collab.ContractTasks, collab.OperationFind, `{}`)
 	expectOutcome(t, envelope, collab.OutcomeOK, "")
@@ -773,7 +773,7 @@ func TestCollaboration_EmptyAndPaginatedResults(t *testing.T) {
 
 func TestCollaboration_AnOversizedPageIsRefused(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "collaboration/provider-contract", "bounded-pages", "the-cli-refuses-a-page-above-the-requested-size")
+	spectest.Proves(t, "collaboration/provider-contract", "bounded-documents", "the-cli-refuses-a-page-above-the-requested-size")
 	fixture := newCollabFixture(t, "overfull", bindAll, nil)
 	envelope := fixture.call(t, collab.ContractTasks, collab.OperationFind, `{"page":{"size":2}}`)
 	expectOutcome(t, envelope, collab.OutcomeUnavailable, collab.ReasonProviderIdentity)

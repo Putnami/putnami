@@ -46,7 +46,7 @@ func artifactKey(t *testing.T, job *jobmodel.ScheduledJob, hashes map[string]str
 // job's key.
 func TestArtifactInput_TheKeyFoldsTheArtifactNotTheProducerKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	digest := ArtifactDigestKey(emitKey, "manifest")
 	consumer := artifactConsumer("/proj:test~lint")
 	before := artifactKey(t, consumer, map[string]string{emitKey: "key-1", digest: "artifact-a", "/proj:test~lint": "lint-1"})
@@ -76,7 +76,7 @@ func TestArtifactInput_TheKeyFoldsTheArtifactNotTheProducerKey(t *testing.T) {
 // artifact, even an empty one.
 func TestArtifactInput_AnAbsentProducerFoldsAFixedValue(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	absent := cacheableJob("test", "/test-proj", "test-proj", "test-proj")
 	absent.ArtifactInputs = []jobmodel.ArtifactInput{{Port: "manifest", Output: "manifest", Optional: true}}
 	first := artifactKey(t, absent, map[string]string{"/proj:other": "x"})
@@ -95,7 +95,7 @@ func TestArtifactInput_AnAbsentProducerFoldsAFixedValue(t *testing.T) {
 // and moving a digest from one project to another does.
 func TestArtifactInput_AnUpstreamListIsOrderIndependent(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	upstream := func(producers ...jobmodel.ArtifactProducer) *jobmodel.ScheduledJob {
 		job := cacheableJob("test", "/app", "app", "proj", producers[0].Key, producers[1].Key)
 		job.ArtifactInputs = []jobmodel.ArtifactInput{{Port: "outDir", Output: "outDir", Upstream: true, Producers: producers}}
@@ -127,7 +127,7 @@ func TestArtifactInput_AnUpstreamListIsOrderIndependent(t *testing.T) {
 // whose key folds the consumer's.
 func TestArtifactInput_BeforePublicationTheKeyFoldsTheProducerKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
 	ws := makeExecutorTestWorkspace(t)
 	producer := cacheableJob("emit", "/proj", "proj", "proj")
 	producer.JobDef.Name = "test~emit"
@@ -165,7 +165,7 @@ func TestArtifactInput_BeforePublicationTheKeyFoldsTheProducerKey(t *testing.T) 
 // artifact digests its artifact inputs read, and nothing else of the map.
 func TestArtifactInput_TheViewCopiesThePublishedDigests(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
 	consumer := artifactConsumer()
 	published := map[string]string{
 		emitKey:                                 "key-1",
@@ -190,7 +190,7 @@ func TestArtifactInput_TheViewCopiesThePublishedDigests(t *testing.T) {
 // file is the empty digest.
 func TestArtifactDigest_ADirectoryIsItsSortedTree(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	a := ArtifactFile{Path: "a.js", Mode: 0o644, Digest: "sha256:aa"}
 	b := ArtifactFile{Path: "lib/b.js", Mode: 0o644, Digest: "sha256:bb"}
 	tree := ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{a, b})
@@ -268,7 +268,7 @@ func ingestArtifactEntry(t *testing.T, cache *store.CacheManager, key string, sp
 // producer may still execute.
 func TestArtifactInput_APrecomputedKeyFoldsTheDigestALocalEntryRecorded(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	producer := emitProducer()
@@ -325,7 +325,7 @@ func TestArtifactInput_APrecomputedKeyFoldsTheDigestALocalEntryRecorded(t *testi
 // output at the stamp's path holds nothing.
 func TestArtifactDigest_TheBuildStampIsNoPartOfIt(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	gen := store.DeclaredEntryOutput{ID: "gen", Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen"}

@@ -168,7 +168,7 @@ func namesFixCommand(messages []string, project string) bool {
 // drift or a Biome safe fix, past the diagnostics it shows too, an ESLint fix,
 // and in a batch, on the failed projects with such a finding only.
 func TestReadOnlyLintFailureNamesTheFixCommand(t *testing.T) {
-	spectest.Proves(t, lintFeature, "a-check-run-writes-no-source", "a-read-only-lint-failure-names-the-command-that-applies-the-fixes")
+	spectest.Proves(t, lintFeature, "lint", "a-read-only-lint-failure-names-the-command-that-applies-the-fixes")
 	mockBiomeResolution(t)
 
 	for name, findings := range map[string][]string{
@@ -234,7 +234,7 @@ func TestReadOnlyLintFailureNamesTheFixCommand(t *testing.T) {
 // A failure the fixing lint cannot fix names no command, and neither does a
 // fixing lint, which already applied the fixes.
 func TestLintFailureWithNothingToFixNamesNoCommand(t *testing.T) {
-	spectest.Proves(t, lintFeature, "a-check-run-writes-no-source", "a-failure-with-nothing-to-fix-names-no-command")
+	spectest.Proves(t, lintFeature, "lint", "a-failure-with-nothing-to-fix-names-no-command")
 	mockBiomeResolution(t)
 
 	for name, findings := range map[string][]string{

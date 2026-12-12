@@ -267,7 +267,7 @@ func TestCollectCatalogPutnamiRefs(t *testing.T) {
 // ---- ensureWorkspaceCatalog ----
 
 func TestEnsureWorkspaceCatalog_SeedsMissing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-missing-catalog-entry-is-seeded")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-missing-catalog-entry-is-seeded")
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "package.json"),
 		[]byte(`{"private":true,"workspaces":["packages/web"]}`), 0644)
@@ -296,7 +296,7 @@ func TestEnsureWorkspaceCatalog_SeedsMissing(t *testing.T) {
 // manifest's existing keys — not inserted alphabetically — and every existing
 // key must keep its original relative order.
 func TestEnsureWorkspaceCatalog_NewTopLevelKeyAppended(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "the-root-manifest-top-level-key-order-is-preserved")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-root-manifest-top-level-key-order-is-preserved")
 	dir := t.TempDir()
 	original := `{"name":"@app/root","private":true,"workspaces":["packages/web"]}`
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(original), 0644)
@@ -325,7 +325,7 @@ func TestEnsureWorkspaceCatalog_NewTopLevelKeyAppended(t *testing.T) {
 }
 
 func TestEnsureWorkspaceCatalog_PreservesExisting(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "an-existing-entry-is-left-alone")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "an-existing-entry-is-left-alone")
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{
 		"workspaces": ["packages/web"],
@@ -354,7 +354,7 @@ func TestEnsureWorkspaceCatalog_PreservesExisting(t *testing.T) {
 }
 
 func TestEnsureWorkspaceCatalog_SeedsNamedCatalogRefs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-requested-named-catalog-is-selected")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-requested-named-catalog-is-selected")
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{
 		"workspaces": {
@@ -402,7 +402,7 @@ func TestEnsureWorkspaceCatalog_SeedsNamedCatalogRefs(t *testing.T) {
 }
 
 func TestEnsureWorkspaceCatalog_NoRefsCreatesNothing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "no-catalog-references-seeds-nothing")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "no-catalog-references-seeds-nothing")
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "package.json"),
 		[]byte(`{"workspaces":["packages/web"]}`), 0644)

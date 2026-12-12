@@ -93,7 +93,7 @@ func awaitResult(t *testing.T, done <-chan *JobResult, limit time.Duration) *Job
 // The core gives a canceled interactive child the 90 s budget the owner set,
 // rather than the five seconds a streamed job gets.
 func TestInteractiveStopBudgetIsNinetySeconds(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-waits-for-an-interactive-child-after-a-terminal-signal")
 	if abort.InteractiveStopBudget != 90*time.Second || interactiveStopBudget != abort.InteractiveStopBudget {
 		t.Fatalf("stop budget = %s (abort %s), want 90s", interactiveStopBudget, abort.InteractiveStopBudget)
@@ -105,9 +105,9 @@ func TestInteractiveStopBudgetIsNinetySeconds(t *testing.T) {
 // its exit within the budget instead of killing it. The child exited by
 // itself, so its exit code 0 is the run's: the run succeeds.
 func TestRunJobInteractive_CanceledChildStopsOnItsOwnTerms(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-waits-for-an-interactive-child-after-a-terminal-signal")
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-exits-by-itself-after-the-signal-keeps-its-exit-code")
 	withInteractiveStopBudget(t, 30*time.Second)
 	ws, job, wsRoot := interactiveStopJob(t,
@@ -133,7 +133,7 @@ func TestRunJobInteractive_CanceledChildStopsOnItsOwnTerms(t *testing.T) {
 // A canceled child that exits by itself with a code of its own keeps it: the
 // run fails with that code, and putnami does not report it as interrupted.
 func TestRunJobInteractive_CanceledChildKeepsItsOwnExitCode(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-exits-by-itself-after-the-signal-keeps-its-exit-code")
 	withInteractiveStopBudget(t, 30*time.Second)
 	ws, job, wsRoot := interactiveStopJob(t,
@@ -153,7 +153,7 @@ func TestRunJobInteractive_CanceledChildKeepsItsOwnExitCode(t *testing.T) {
 // A canceled child that dies by the terminal signal has no exit code of its
 // own: the run is canceled, which putnami reports as interrupted.
 func TestRunJobInteractive_ChildThatDiesByTheSignalIsCanceled(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-dies-by-the-signal-or-is-killed-is-interrupted")
 	withInteractiveStopBudget(t, 30*time.Second)
 	ws, job, wsRoot := interactiveStopJob(t,
@@ -170,9 +170,9 @@ func TestRunJobInteractive_ChildThatDiesByTheSignalIsCanceled(t *testing.T) {
 
 // A child that ignores the cancel is killed once the budget runs out.
 func TestRunJobInteractive_ChildPastTheBudgetIsKilled(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-waits-for-an-interactive-child-after-a-terminal-signal")
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-dies-by-the-signal-or-is-killed-is-interrupted")
 	withInteractiveStopBudget(t, 200*time.Millisecond)
 	ws, job, wsRoot := interactiveStopJob(t,
@@ -189,9 +189,9 @@ func TestRunJobInteractive_ChildPastTheBudgetIsKilled(t *testing.T) {
 
 // A second signal to the CLI kills the child at once, within the budget.
 func TestRunJobInteractive_KillInteractiveEndsTheChildAtOnce(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-second-signal-kills-the-interactive-child-at-once")
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-dies-by-the-signal-or-is-killed-is-interrupted")
 	withInteractiveStopBudget(t, time.Minute)
 	ws, job, wsRoot := interactiveStopJob(t,
@@ -215,7 +215,7 @@ func TestRunJobInteractive_KillInteractiveEndsTheChildAtOnce(t *testing.T) {
 // shutdown bound, and a second one that lands then kills it as soon as it
 // started.
 func TestRunInteractive_HoldsTheChildFromBeforeItsStart(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-holds-the-interactive-child-from-before-its-start")
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable on this platform")

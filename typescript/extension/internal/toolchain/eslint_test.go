@@ -16,7 +16,7 @@ const eslintFeature = "typescript/typescript-project-toolchain"
 // workspace, and a JavaScript launcher starts with the node ResolveNode found,
 // never with Bun.
 func TestResolveESLint_NearestBinStartsWithTheNodeOnPath(t *testing.T) {
-	spectest.Proves(t, eslintFeature, "lint-runs-eslint", "eslint-runs-from-node-modules-bin-with-the-node-on-path")
+	spectest.Proves(t, eslintFeature, "lint", "eslint-runs-from-node-modules-bin-with-the-node-on-path")
 	root := t.TempDir()
 	project := filepath.Join(root, "packages", "app")
 	if err := os.MkdirAll(project, 0o755); err != nil {
@@ -66,7 +66,7 @@ func TestResolveESLint_NearestBinStartsWithTheNodeOnPath(t *testing.T) {
 // Without eslint in node_modules/.bin, or without node on PATH, the error
 // names what is missing. An eslint on PATH is never used.
 func TestResolveESLint_MissingESLintOrNodeIsNamed(t *testing.T) {
-	spectest.Proves(t, eslintFeature, "lint-runs-eslint", "a-missing-eslint-or-node-is-named")
+	spectest.Proves(t, eslintFeature, "lint", "a-missing-eslint-or-node-is-named")
 	root := t.TempDir()
 	pathDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(pathDir, "eslint"), []byte("#!/bin/sh\n"), 0o755); err != nil {

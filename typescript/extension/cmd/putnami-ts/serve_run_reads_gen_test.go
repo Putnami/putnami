@@ -12,7 +12,7 @@ import (
 // holds the project reader lock while their program loads, so another
 // session's generate never empties .gen under it.
 func TestServeAndRunStepsReadGen(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-and-run-read-the-generated-tree", "the-serve-and-run-steps-read-gen")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "the-serve-and-run-steps-read-gen")
 	m := readTscManifest(t)
 	if !slices.Contains(m.Tasks["build-generate"].Writes, any("gen")) {
 		t.Fatalf("build-generate writes = %v, want gen", m.Tasks["build-generate"].Writes)

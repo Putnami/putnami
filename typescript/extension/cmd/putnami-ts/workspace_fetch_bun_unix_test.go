@@ -371,7 +371,7 @@ func assertInstalledFromTheCache(t *testing.T, fixture *fetchFixture) {
 // there and only there, the lock never changes, and no environment and no file
 // any later process can read holds the bearer.
 func TestWorkspaceFetchThenHostedInstall(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-hosted-run-installs-from-the-fetched-cache-and-no-process-reads-the-bearer")
 	bun := requireBun(t)
 	for _, linker := range []string{"isolated", "hoisted"} {
@@ -477,7 +477,7 @@ func sameDirectory(a, b string) bool {
 // machine's own configuration, and the hosted install still runs from the
 // cache.
 func TestWorkspaceFetchWithoutACredentialThenHostedInstall(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-hosted-run-installs-from-the-fetched-cache-and-no-process-reads-the-bearer")
 	bun := requireBun(t)
 	fixture := newFetchFixture(t, bun, "", "isolated")
@@ -517,7 +517,7 @@ func TestWorkspaceFetchWithoutACredentialThenHostedInstall(t *testing.T) {
 // A manifest that no longer matches the committed lock fails the fetch, and
 // the lock stays as committed.
 func TestWorkspaceFetchRefusesALockThatDoesNotMatch(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-fetch-never-rewrites-the-committed-lock")
 	bun := requireBun(t)
 	fixture := newFetchFixture(t, bun, fetchTestBearer, "isolated")

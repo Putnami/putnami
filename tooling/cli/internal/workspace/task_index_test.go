@@ -209,7 +209,7 @@ func TestTaskIndex_OptionLayersAreAttributedToTheTasksThatReadThem(t *testing.T)
 // which dependents name through `^describe`. The extension layer still reaches
 // it, and a scope another declaring step reads the layer for keeps it.
 func TestTaskIndex_AStepThatLeavesTheCommandLayerIsNotSeededByIt(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-may-read-no-command-option-layer",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-command-layer-file-selects-only-the-steps-that-read-the-layer")
 	leaving := func() *extension.ExtensionDescription {
 		ext := taskIndexExtension()
@@ -281,7 +281,7 @@ func stackExtension() *extension.ExtensionDescription {
 // run: the Go project's `test` layer seeds none of the Dart stack's `test`
 // steps, whose `^graph` would carry it to every dependent.
 func TestTaskIndex_ALayerClaimsNoTaskOfACommandTheProjectDoesNotRun(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-impact-index-answers-for-the-tasks-a-project-runs",
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan",
 		"a-layer-claims-no-task-of-a-command-the-project-does-not-run")
 	ws := NewWorkspace("/workspace", nil, []*Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
@@ -301,7 +301,7 @@ func TestTaskIndex_ALayerClaimsNoTaskOfACommandTheProjectDoesNotRun(t *testing.T
 // dependent and to no Go dependent. TasksReachedFrom names no project and
 // keeps the wide answer.
 func TestTaskIndex_AStepReferenceReachesOnlyADependentThatMayRunItsCommand(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-impact-index-answers-for-the-tasks-a-project-runs",
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan",
 		"a-step-reference-reaches-only-a-dependent-that-may-run-its-command")
 	ws := NewWorkspace("/workspace", nil, []*Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},

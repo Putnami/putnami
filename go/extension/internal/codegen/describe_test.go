@@ -128,7 +128,7 @@ func TestSnapshotChangedSinceDetectsNewAndModified(t *testing.T) {
 }
 
 func TestCollectArtifactsCommitsOnlyChangedFiles(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "only-changed-files-are-committed")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "only-changed-files-are-committed")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	schemaDir := filepath.Join(genDir, "schema")
@@ -181,7 +181,7 @@ func TestCollectArtifactsCommitsOnlyChangedFiles(t *testing.T) {
 }
 
 func TestCollectArtifactsPreservesUnmergedCanonicalOpenAPIBytesAndHash(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "publishing-an-unmerged-canonical-provider-document-preserves-its-hash")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "publishing-an-unmerged-canonical-provider-document-preserves-its-hash")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	schemaDir := filepath.Join(genDir, "schema")
@@ -247,7 +247,7 @@ func TestCollectArtifactsPreservesUnmergedCanonicalOpenAPIBytesAndHash(t *testin
 }
 
 func TestCollectArtifactsSkipsCommitWhenOptedOut(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "generation-opt-out", "collect-skips-the-commit-for-an-opted-out-project")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "collect-skips-the-commit-for-an-opted-out-project")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	schemaDir := filepath.Join(genDir, "schema")
@@ -528,7 +528,7 @@ func runOpenAPIGenerateDescribeCycle(t *testing.T, projectPath string, staticSpe
 }
 
 func TestCollectArtifactsFailsWhenUnknownSchemaProducerOverwrites(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "an-unknown-schema-producer-overwriting-a-committed-file-is-an-error")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "an-unknown-schema-producer-overwriting-a-committed-file-is-an-error")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	schemaDir := filepath.Join(genDir, "schema")
@@ -705,7 +705,7 @@ func TestCollectArtifactsTakesFreshFeatureEvidenceOverStaleGen(t *testing.T) {
 }
 
 func TestMergeIntoManifestAppendsAndExportsRelative(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "relocatable-generation-manifest", "a-merged-manifest-exports-a-relative-path")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-merged-manifest-exports-a-relative-path")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	if err := os.MkdirAll(genDir, 0o755); err != nil {
@@ -762,7 +762,7 @@ func TestMergeIntoManifestAppendsAndExportsRelative(t *testing.T) {
 // describe's own output checkout-dependent again, so the merge normalizes the
 // whole file, not just the entries it adds.
 func TestMergeIntoManifestRelativizesLegacyAbsolutePaths(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "relocatable-generation-manifest", "a-legacy-absolute-path-is-relativized")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-legacy-absolute-path-is-relativized")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	if err := os.MkdirAll(genDir, 0o755); err != nil {
@@ -1499,7 +1499,7 @@ func TestCollectArtifactsCommitsStagedStubDescribeLeftUntouched(t *testing.T) {
 // resurrecting stale .gen/ leftovers: a file neither staged by generate this
 // build nor changed by the describe binary must never be committed.
 func TestCollectArtifactsIgnoresUnstagedUntouchedFiles(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "an-unchanged-untouched-file-is-left-alone")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "an-unchanged-untouched-file-is-left-alone")
 	projectPath := t.TempDir()
 	genDir := filepath.Join(projectPath, ".gen")
 	schemaDir := filepath.Join(genDir, "schema")
@@ -1851,7 +1851,7 @@ func mustResolveGo(t *testing.T) string {
 // not commit its schemas, removes it. Another framework's evidence in the same
 // directory stays.
 func TestCollectArtifactsRemovesCommittedFeatureEvidenceItDidNotWrite(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "committed-feature-evidence-is-only-what-the-run-wrote")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "committed-feature-evidence-is-only-what-the-run-wrote")
 	const (
 		stale = `{"evidence":[{"source":{"binding":"source-v1:sha256:earlier"}}]}` + "\n"
 		fresh = `{"evidence":[{"source":{"binding":"source-v1:sha256:current"}}]}` + "\n"
@@ -1915,7 +1915,7 @@ func TestCollectArtifactsRemovesCommittedFeatureEvidenceItDidNotWrite(t *testing
 // wrote none, or whose project does not commit its schemas, removes it. Other
 // committed sidecars stay.
 func TestCollectArtifactsRemovesCommittedGRPCInventoryItDidNotWrite(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "committed-grpc-inventory-is-only-what-the-run-wrote")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "committed-grpc-inventory-is-only-what-the-run-wrote")
 	const routes = `{"protocol":"putnami.capabilities.v1"}` + "\n"
 	stale := string(grpcInventory(t, "old.v1.Gone"))
 	fresh := string(grpcInventory(t))
@@ -1976,7 +1976,7 @@ func TestCollectArtifactsRemovesCommittedGRPCInventoryItDidNotWrite(t *testing.T
 // removes a copy an earlier run left. Its entry then records the file absent,
 // and a hit never restores an inventory the run did not write.
 func TestCollectArtifactsRemovesAnUncommittedRouteInventory(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "committed-route-inventory-drift", "an-uncommitted-route-inventory-is-removed")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "an-uncommitted-route-inventory-is-removed")
 	const stale = `{"protocol":"putnami.http-routes.v1","routes":[{"method":"GET","path":"/gone"}]}` + "\n"
 	fresh, committedFresh := routeInventory(t, "/health")
 	for _, test := range []struct {
@@ -2018,7 +2018,7 @@ func TestCollectArtifactsRemovesAnUncommittedRouteInventory(t *testing.T) {
 // inventory the parser refuses fails the run without touching the committed
 // copy.
 func TestCollectArtifactsCommitsTheRouteInventoryWithoutItsDigest(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "committed-route-inventory-drift", "describe-commits-the-inventory-without-its-digest")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "describe-commits-the-inventory-without-its-digest")
 	artifact, want := routeInventory(t, "/health", "/items/{id}")
 	const prior = `{"routes":[]}` + "\n"
 
@@ -2140,7 +2140,7 @@ func grpcInventory(t *testing.T, names ...string) []byte {
 // staging before it snapshots, and no static generator writes the inventory,
 // so this holds the collector's contract with a seeded snapshot.
 func TestCollectArtifactsReplacesDescribesOwnStaleGRPCInventory(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "a-fresh-grpc-inventory-replaces-describes-own-stale-copy")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-fresh-grpc-inventory-replaces-describes-own-stale-copy")
 	stale := grpcInventory(t, "old.v1.Gone")
 	fresh := grpcInventory(t, "items.v1.Items", "orders.v1.Orders")
 	projectPath := t.TempDir()
@@ -2182,7 +2182,7 @@ func TestRunDescribeRemovesTheGRPCInventoryOnlyAfterASuccessfulRun(t *testing.T)
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-script stand-in not portable to Windows")
 	}
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "a-failed-describe-keeps-the-committed-grpc-inventory")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-failed-describe-keeps-the-committed-grpc-inventory")
 	stale := string(grpcInventory(t, "old.v1.Gone"))
 	fresh := string(grpcInventory(t))
 	freshFixture := filepath.Join(t.TempDir(), "grpc-services.json")
@@ -2420,7 +2420,7 @@ func TestRunDescribeRefusesAnInvalidGRPCInventoryBeforePromotingAnySchema(t *tes
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-script stand-in not portable to Windows")
 	}
-	spectest.Proves(t, "go/go-project-toolchain", "grpc-inventory-checked-before-promotion", "an-invalid-grpc-inventory-fails-describe-before-any-schema-is-promoted")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "an-invalid-grpc-inventory-fails-describe-before-any-schema-is-promoted")
 	valid := grpcInventory(t, "items.v1.Items")
 	manifest, diagnostics := grpcservices.ParseAndValidateManifest(valid)
 	if len(diagnostics) > 0 {
@@ -2459,7 +2459,7 @@ func TestRunDescribeRefusesANonCanonicalGRPCInventoryWithoutRewritingIt(t *testi
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-script stand-in not portable to Windows")
 	}
-	spectest.Proves(t, "go/go-project-toolchain", "grpc-inventory-checked-before-promotion", "a-non-canonical-grpc-inventory-is-refused-not-rewritten")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-non-canonical-grpc-inventory-is-refused-not-rewritten")
 	canonical := grpcInventory(t, "items.v1.Items", "orders.v1.Orders")
 	manifest, diagnostics := grpcservices.ParseAndValidateManifest(canonical)
 	if len(diagnostics) > 0 {
@@ -2502,7 +2502,7 @@ func TestRunDescribeChecksTheGRPCInventoryWhenSchemasAreNotCommitted(t *testing.
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-script stand-in not portable to Windows")
 	}
-	spectest.Proves(t, "go/go-project-toolchain", "grpc-inventory-checked-before-promotion", "the-schema-opt-out-still-checks-the-grpc-inventory")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "the-schema-opt-out-still-checks-the-grpc-inventory")
 	valid := grpcInventory(t, "items.v1.Items")
 	manifest, diagnostics := grpcservices.ParseAndValidateManifest(valid)
 	if len(diagnostics) > 0 {
@@ -2535,7 +2535,7 @@ func TestRunDescribeChecksTheGRPCInventoryWhenSchemasAreNotCommitted(t *testing.
 // neither promoted nor checked.
 func TestPreflightGRPCInventoryChecksOnlyTheCurrentInventory(t *testing.T) {
 	spectest.Proves(t, "grpc-services/service-inventory-contract", "an-inventory-fails-closed", "the-go-extension-refuses-an-inventory-the-parser-refuses")
-	spectest.Proves(t, "go/go-project-toolchain", "grpc-inventory-checked-before-promotion", "only-the-current-grpc-inventory-is-checked")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "only-the-current-grpc-inventory-is-checked")
 	canonical := grpcInventory(t, "items.v1.Items")
 	malformed := []byte(`{"protocol":`)
 	staged := map[string]bool{grpcServicesSchemaRelPath: true}
@@ -2591,7 +2591,7 @@ func TestDescribeFailsClosedWhenItCannotReadTheGRPCInventory(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-script stand-in not portable to Windows, and Windows reports a path under a regular file as absent")
 	}
-	spectest.Proves(t, "go/go-project-toolchain", "grpc-inventory-checked-before-promotion", "an-unreadable-grpc-inventory-fails-describe")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "an-unreadable-grpc-inventory-fails-describe")
 	t.Run("an unreadable inventory fails runDescribe", func(t *testing.T) {
 		run := runDescribeWritingGRPCInventory(t, nil, true)
 		if run.err == nil || !strings.Contains(run.err.Error(), "check gRPC service inventory") {

@@ -74,7 +74,7 @@ func encoded(t *testing.T, m Manifest) string {
 }
 
 func TestManifestHoldsForATypeOrCommentChange(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "a-type-or-comment-change-keeps-the-emit-manifest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "a-type-or-comment-change-keeps-the-emit-manifest")
 	bun := requireBun(t)
 	ws, members := fixture(t)
 	before := build(t, ws, members, bun)
@@ -100,7 +100,7 @@ export function area(s: Readonly<Shape>): number {
 }
 
 func TestManifestMovesWithWhatRuns(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "what-runs-moves-the-emit-manifest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "what-runs-moves-the-emit-manifest")
 	bun := requireBun(t)
 	cases := map[string]func(ws string){
 		"emitted JS": func(ws string) {
@@ -148,7 +148,7 @@ func TestDeclarationFilesAreNotKeyed(t *testing.T) {
 }
 
 func TestATransformingHookKeysEveryModuleOnItsBytes(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "a-transforming-hook-keys-every-module-on-its-bytes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "a-transforming-hook-keys-every-module-on-its-bytes")
 	bun := requireBun(t)
 	hooks := map[string]func(ws string){
 		"a Bun plugin": func(ws string) {

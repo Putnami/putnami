@@ -29,7 +29,7 @@ func aliasingExtensions() []*extension.ExtensionDescription {
 
 func TestVocabularyAliasesResolveFirstAndNeverShadowACommand(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "vocabulary-aliases-resolve-first-and-never-shadow-a-command")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "vocabulary-aliases-resolve-first-and-never-shadow-a-command")
 	vocabulary := commandVocabulary(aliasingExtensions(), nil).AliasMap()
 	if want := map[string]string{"b": "bundle", "x": "bundle", "deploy": "bundle", "w": "bundle"}; !maps.Equal(vocabulary, want) {
 		t.Fatalf("vocabulary aliases = %v, want %v: an alias never takes a catalog command, an extension command or a command group, and the core reserves no development verb", vocabulary, want)
@@ -61,7 +61,7 @@ func TestVocabularyAliasesResolveFirstAndNeverShadowACommand(t *testing.T) {
 
 func TestAWorkspaceAliasWinsOverAVocabularyAlias(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "a-workspace-alias-wins-over-a-vocabulary-alias")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-workspace-alias-wins-over-a-vocabulary-alias")
 	cfg := &wsproto.Config{Aliases: map[string]string{"x": "test", "b": "lint"}}
 	aliases, warnings := processAliases(cfg, false, aliasingExtensions())
 	// The core declares no alias, so the workspace alias b applies and hides
@@ -91,7 +91,7 @@ func TestAWorkspaceAliasWinsOverAVocabularyAlias(t *testing.T) {
 
 func TestAProviderProcessResolvesNoVocabularyAlias(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "a-provider-process-resolves-no-vocabulary-alias")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-provider-process-resolves-no-vocabulary-alias")
 	cfg := &wsproto.Config{Aliases: map[string]string{"u": "test"}}
 	aliases, warnings := processAliases(cfg, true, aliasingExtensions())
 	if aliases.vocabulary != nil || aliases.user != nil || warnings != nil {
@@ -108,7 +108,7 @@ func TestAProviderProcessResolvesNoVocabularyAlias(t *testing.T) {
 
 func TestImpactPlanResolvesTheVocabularyAliases(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "impact-plan-resolves-the-vocabulary-aliases")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "impact-plan-resolves-the-vocabulary-aliases")
 	user := map[string]string{"S": "lint"}
 	scope := helpScopeOf(vocabularyDiscovery(), user)
 	got, err := impactPlanCommands("x,test,S", scope.commandAliases(user))

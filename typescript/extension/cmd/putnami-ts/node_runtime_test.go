@@ -19,7 +19,7 @@ import (
 )
 
 func TestANodeProjectTranspilesForNodeUnlessTheCommandNamesATarget(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-workload-runtime", "a-node-project-transpiles-for-node-unless-the-command-names-a-target")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "a-node-project-transpiles-for-node-unless-the-command-names-a-target")
 	cases := []struct {
 		params pctx.Params
 		want   string
@@ -89,7 +89,7 @@ func nodeAppCtx(t *testing.T) *pctx.Context {
 }
 
 func TestANodeCompileWritesANodeBundle(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-compile-bundle", "a-node-compile-writes-a-node-bundle")
+	spectest.Proves(t, toolchainFeature, "compile", "a-node-compile-writes-a-node-bundle")
 	ctx := nodeAppCtx(t)
 	status, _, err := runBuildCompile(ctx, jsonl.New(), nil)
 	if err != nil || status != "OK" {
@@ -127,7 +127,7 @@ func TestANodeCompileWritesANodeBundle(t *testing.T) {
 }
 
 func TestNodeRunForwardsTheExitCode(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-run", "node-run-forwards-the-exit-code")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "node-run-forwards-the-exit-code")
 	ctx := nodeAppCtx(t)
 	ctx.Params["args"] = json.RawMessage(`"7"`)
 	realNode, realNodeErr := exec.LookPath("node")
@@ -177,7 +177,7 @@ func TestNodeRunForwardsTheExitCode(t *testing.T) {
 }
 
 func TestRunWithoutNodeFailsNamingNode(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-run", "serve-and-run-without-node-fail-naming-node")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "serve-and-run-without-node-fail-naming-node")
 	ctx := nodeAppCtx(t)
 	t.Setenv("PATH", t.TempDir())
 	for name, job := range map[string]func(*pctx.Context, *jsonl.Emitter, []string) (string, map[string]any, error){"run": runRun, "serve": runServe} {

@@ -28,7 +28,7 @@ func loadRealPlannerExtension(t *testing.T, dir, name string) *extension.Extensi
 func TestPackageChannels_AreTheFlagsAStepIsPlannedOn(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-package-run-with-no-channel-on-says-which-option-to-set", "the-channels-of-a-packaging-command")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "the-channels-of-a-packaging-command")
 	cases := []struct {
 		dir, name, command string
 		want               []string
@@ -54,7 +54,7 @@ func TestPackageChannels_AreTheFlagsAStepIsPlannedOn(t *testing.T) {
 func TestInactiveChannels_NamesAProjectWithEveryChannelOff(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-package-run-with-no-channel-on-says-which-option-to-set", "a-project-with-every-channel-off")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-project-with-every-channel-off")
 	ext := loadGoPlannerExtension(t)
 	cases := []struct {
 		name    string
@@ -127,7 +127,7 @@ func TestInactiveChannels_IgnoresOtherCommandsAndUnmatchedProjects(t *testing.T)
 func TestInactiveChannels_AJobWithNoChannelAlwaysPackages(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-package-run-with-no-channel-on-says-which-option-to-set", "a-project-with-every-channel-off")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-project-with-every-channel-off")
 	goExt := loadGoPlannerExtension(t)
 	member := &extension.ExtensionDescription{
 		Name:  "@test/member",
@@ -156,7 +156,7 @@ func TestInactiveChannels_AJobWithNoChannelAlwaysPackages(t *testing.T) {
 // "." inside it: a glob or a subtraction names none, even of one project.
 func TestNamedProjects_NamesOnlyAProjectAnEntrySpells(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-package-run-with-no-channel-on-says-which-option-to-set", "fail-when-named-warn-otherwise")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "fail-when-named-warn-otherwise")
 	api := &workspace.Project{ID: "/services/api", Name: "api", Path: "services/api"}
 	web := &workspace.Project{ID: "/services/web", Name: "web", Path: "services/web"}
 	ws := testWorkspace(t.TempDir(), api, web)

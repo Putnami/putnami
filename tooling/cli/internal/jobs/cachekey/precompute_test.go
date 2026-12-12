@@ -263,7 +263,7 @@ func TestTopoSortJobs_DetectsCycle(t *testing.T) {
 // them in terms of themselves). A packager build that differs only in its
 // version is the same recipe.
 func TestSelectionFingerprintChangesWithPackagerIdentity(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "selection-fingerprint-follows-the-package-key")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "selection-fingerprint-follows-the-package-key")
 
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "library"), 0o755); err != nil {
@@ -427,7 +427,7 @@ func TestSelectionFingerprintsRequireThePackageTaskOfTheDeclaringPublisher(t *te
 }
 
 func TestSelectionFingerprintsUseTheDeclaredPackagePublisher(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "distinct-package-provider-fingerprint-follows-real-package-key")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "distinct-package-provider-fingerprint-follows-real-package-key")
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "library"), 0o755); err != nil {
 		t.Fatal(err)
@@ -493,7 +493,7 @@ func TestSelectionFingerprintsUseTheDeclaredPackagePublisher(t *testing.T) {
 // member, and two candidates are refused rather than chosen between.
 func TestSelectionFingerprintsFindTheMemberPackageJobByItsDeclaredRoute(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publication-follows-declared-effects", "a-member-package-job-is-found-by-its-declared-route")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-member-package-job-is-found-by-its-declared-route")
 	root := t.TempDir()
 	project := &workspace.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Type: "library",

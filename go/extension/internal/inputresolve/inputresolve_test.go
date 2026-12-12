@@ -47,7 +47,7 @@ func smallProject(t *testing.T) string {
 // The answer lists the files and states the basis the documentation
 // describes, for both selectors.
 func TestAnswerListsTheSelectionAndItsBasis(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-input-selectors",
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs",
 		"the-files-are-the-cores-embed-selection")
 	root := t.TempDir()
 	appFixture(t, root)
@@ -133,7 +133,7 @@ func TestResolveAnswersInRequestOrder(t *testing.T) {
 // A selection the core refuses, a selector this extension does not expand,
 // and a pattern the basis cannot bind are error answers.
 func TestAnInvalidSelectionIsAnError(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-input-selectors",
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs",
 		"an-invalid-selection-is-an-error-answer")
 	root := smallProject(t)
 
@@ -185,7 +185,7 @@ func TestAPathTheProtocolCannotCarryIsAnError(t *testing.T) {
 // Every read the basis digest cannot see makes the input an error, while
 // the core's own selection accepts the same tree.
 func TestAReadTheDigestCannotSeeIsAnError(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-input-selectors",
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs",
 		"a-read-the-digest-cannot-see-is-an-error-answer")
 	cases := []struct {
 		name     string

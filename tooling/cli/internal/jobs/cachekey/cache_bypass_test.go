@@ -13,7 +13,7 @@ import (
 // own, including the two edges that must NOT extend it.
 func TestNewCacheBypass_ResolvesTheDependentClosure(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"only-the-named-projects-and-their-dependents-lose-the-cache")
 
 	job := func(projectID, name string) *jobmodel.ScheduledJob {

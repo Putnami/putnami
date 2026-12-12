@@ -17,7 +17,7 @@ import (
 // planned task's cache key moves.
 func TestAppRun_ExtensionSubcommand_ReceivesTheTypedOutputGlobals(t *testing.T) {
 	requireShell(t)
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-launch-names-the-directory-it-was-typed-in",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-context-carries-the-typed-output-globals")
 	// want is the output params the context carries, as JSON.
 	cases := []struct {

@@ -31,7 +31,7 @@ func offlineGoldenEnv(cacheRoot string, extra ...string) []string {
 // Only the value "1" is the signal; any other value, or none, changes nothing
 // but the entry that carries it.
 func TestGoCommandEnvIsUnchangedWithoutTheOfflineSignal(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"without-the-offline-signal-go-commands-are-unchanged")
 	cacheRoot := filepath.Join(t.TempDir(), "cache")
 	want := []string{
@@ -64,7 +64,7 @@ func TestGoCommandEnvIsUnchangedWithoutTheOfflineSignal(t *testing.T) {
 // added to GOFLAGS. Everything else is the environment the command gets
 // without the signal.
 func TestGoCommandEnvForbidsModuleDownloadsOffline(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"offline-go-commands-forbid-every-module-download")
 	cacheRoot := filepath.Join(t.TempDir(), "cache")
 	want := []string{
@@ -123,7 +123,7 @@ func TestGoCommandEnvOfflineOverridesEveryDownloadRoute(t *testing.T) {
 // off. Fields are read the way Go reads GOFLAGS: split on spaces, with a
 // quote honored only at the start of a field.
 func TestOfflineGoFlags(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"offline-goflags-keep-an-explicit-mod")
 	for _, tt := range []struct{ in, want string }{
 		{"", "-mod=readonly"},
@@ -196,7 +196,7 @@ func offlineGoEnv(t *testing.T, extra ...string) (string, []string) {
 // command, that -mod=readonly from GOFLAGS is accepted in workspace mode by
 // every command a task runs: build, vet, list and test.
 func TestOfflinePolicyRunsTheWorkspaceGoCommands(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"offline-policy-runs-workspace-go-commands")
 	goBinary, inherited := offlineGoEnv(t, offlineSignal)
 	root := t.TempDir()
@@ -241,7 +241,7 @@ func TestOfflinePolicyRunsTheWorkspaceGoCommands(t *testing.T) {
 // GONOPROXY. The module path is under the reserved .test domain, so a
 // regression fails on name resolution rather than reaching a real host.
 func TestOfflinePolicyClosesTheDirectOriginRoute(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"offline-policy-closes-the-direct-origin-route")
 	goBinary, inherited := offlineGoEnv(t, offlineSignal, "GOPRIVATE=private.example.test/*",
 		"PUTNAMI_GO_CACHE_DIR="+filepath.Join(t.TempDir(), "cache"))

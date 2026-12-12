@@ -15,7 +15,7 @@ import (
 // then relays its digest on that edge, not generate's key, which moves with
 // every source of the closure.
 func TestTestEnvStepFoldsWhatGenerateWroteNotItsKey(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "the-test-environment-relays-what-generate-wrote")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-test-environment-relays-what-generate-wrote")
 	m := loadExtensionManifest(t)
 	steps := map[string]proto.PipelineStep{}
 	for _, step := range m.Commands["test"].Run {

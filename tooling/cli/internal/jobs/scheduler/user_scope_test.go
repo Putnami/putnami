@@ -126,7 +126,7 @@ func TestJobInvocation_WorkspaceRunStripsInheritedCallerDir(t *testing.T) {
 // The requirement these tests prove.
 const (
 	invocationDirFeature     = "cli/job-planning-execution"
-	invocationDirRequirement = "an-interactive-launch-names-the-directory-it-was-typed-in"
+	invocationDirRequirement = "extension-command-host-rpc"
 )
 
 // interactiveTestJob is a job the CLI launches interactively: a workspace job

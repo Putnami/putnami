@@ -302,7 +302,7 @@ func TestSpecGateMatrix_EndToEnd(t *testing.T) {
 	})
 
 	t.Run("producers under other command names gate the run", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"a-third-party-producer-command-gates-the-run")
 		wsRoot := newWorkspace(t)
 		// The same tasks and command kinds, under commands named neither
@@ -386,7 +386,7 @@ func TestSpecGateMatrix_EndToEnd(t *testing.T) {
 	})
 
 	t.Run("a selection that states no requirement records an empty evaluation", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "spec-gate-records-an-empty-evaluation",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"every-answered-selected-project-records-no-group")
 		wsRoot := newWorkspace(t)
 		setGatePolicy(t, wsRoot, "alpha", "enforce")
@@ -805,7 +805,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 	}
 
 	t.Run("an unplanned attester resolves from its cache entry", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"an-unplanned-attester-resolves-from-its-cache-entry")
 		code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--projects", "alpha")
 		if code != cli.ExitSuccess {
@@ -847,7 +847,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 	})
 
 	t.Run("unresolvable evidence warns and does not block", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"unresolvable-evidence-warns-with-the-attesting-projects-named")
 		// --no-cache serves no stored byte, so the library cannot be consulted
 		// at all. That is not a regression and must not sanction the run.
@@ -885,7 +885,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 	})
 
 	t.Run("a contradicting attester still blocks the selection that excluded it", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"a-consulted-source-that-did-not-support-the-check-still-blocks")
 		// The library now reports the check FAILED. Its entry is a new key, so
 		// the narrowed run has to re-run the library... it is not selected, so
@@ -918,7 +918,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 	})
 
 	t.Run("a silent attester behind an uncacheable prerequisite still blocks", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"an-exhausted-evidence-scope-blocks-and-says-so")
 		// The library's suite now reports nothing. Its test~test entry records the
 		// report empty, which is an answer; its test~generate has no entry at all

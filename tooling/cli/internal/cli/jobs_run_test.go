@@ -295,7 +295,7 @@ func TestAncestryCommandsReadAGroupThroughItsFlatCommand(t *testing.T) {
 // satisfy the marker a real publication would write).
 func TestApplyPublishDryRun_SingleCommandOptsIntoExecution(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publication-follows-declared-effects", "a-registry-command-alone-executes-under-dry-run")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-registry-command-alone-executes-under-dry-run")
 	parsed := &ParsedArgs{Commands: []string{"ship"}}
 	parsed.Global.DryRun = true
 	req := engine.Request{CommandParams: map[string]any{"docker": true}}

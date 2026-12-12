@@ -221,7 +221,7 @@ func TestReadReleaseBaselineReadsTheProjectPathLiterally(t *testing.T) {
 // the released commit, so the key's object and the files a job receives
 // describe one commit.
 func TestReleaseBaselineObjectIsReadFromTheReleaseCommit(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-baseline-files-follow-the-tag-commit",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"the-baseline-object-is-read-from-the-release-commit")
 	root, api := releasedAPIRepo(t)
 	released := strings.TrimSpace(gitOut(t, root, "rev-parse", "api/v0.1.0^{commit}"))

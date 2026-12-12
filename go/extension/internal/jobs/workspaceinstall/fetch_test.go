@@ -123,7 +123,7 @@ func requireCredentialOnlyInDownloads(t *testing.T, i *installJob, wantNetrc str
 // is gone when the job ends. The NETRC names each host as go matches it: a
 // port is kept, and the default https port is also written without it.
 func TestWorkspaceFetch_GivesTheCredentialOnlyToTheDownloads(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"workspace-fetch-gives-the-credential-only-to-the-downloads")
 	t.Parallel()
 	workspace, proxy := buildListWorkspace(t)
@@ -164,7 +164,7 @@ func TestWorkspaceFetch_GivesTheCredentialOnlyToTheDownloads(t *testing.T) {
 
 // A download that fails still removes the credential file, and fails the job.
 func TestWorkspaceFetch_RemovesTheCredentialWhenTheDownloadFails(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"workspace-fetch-removes-the-credential-on-failure")
 	t.Parallel()
 	workspace, _ := buildListWorkspace(t)
@@ -257,7 +257,7 @@ func fetchAndOfflineWorkspace(t *testing.T) (workspace, proxy string) {
 // offline workspace-install keep a go.work that misses a member as committed,
 // where an install without the offline signal adds the member.
 func TestWorkspaceInstall_AHostedRunKeepsGoWorkAsCommitted(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"a-hosted-run-keeps-go-work-as-committed")
 	t.Parallel()
 	workspace, proxy := fetchAndOfflineWorkspace(t)
@@ -297,7 +297,7 @@ func TestWorkspaceInstall_AHostedRunKeepsGoWorkAsCommitted(t *testing.T) {
 // tools the fetch installed. The fixture proxy stays reachable throughout, so
 // a download would have succeeded.
 func TestWorkspaceInstall_OfflineDownloadsNothing(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"offline-workspace-install-downloads-nothing")
 	t.Parallel()
 	workspace, proxy := fetchAndOfflineWorkspace(t)
@@ -423,7 +423,7 @@ func TestWorkspaceInstall_OfflineWithoutAQualifyingGoFails(t *testing.T) {
 }
 
 func TestCredentialNetrc(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"the-fetch-netrc-names-each-host-as-go-matches-it")
 	got, err := credentialNetrc(testCredential("a.example.test", "b.example.test:443", "b.example.test", "c.example.test:8443"))
 	if err != nil {

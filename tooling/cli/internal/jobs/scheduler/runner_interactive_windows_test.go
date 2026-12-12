@@ -201,9 +201,9 @@ func exitedWith(t *testing.T, code uint32) *os.ProcessState {
 // that the console control event ended (STATUS_CONTROL_C_EXIT) or the runner
 // killed did not exit on its own.
 func TestExitedOnItsOwn_TellsAConsoleControlEventFromAnExit(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-exits-by-itself-after-the-signal-keeps-its-exit-code")
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-child-that-dies-by-the-signal-or-is-killed-is-interrupted")
 	cases := []struct {
 		name   string

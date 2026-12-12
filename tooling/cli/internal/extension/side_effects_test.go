@@ -12,7 +12,7 @@ import (
 // side effect of their own.
 func TestCommandSideEffects(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "vocabulary-default-traits", "side-effects-come-only-from-loaded-jobs")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "side-effects-come-only-from-loaded-jobs")
 	job := func(effects string) *JobDefinition {
 		return &JobDefinition{Traits: CommandTraits{SideEffects: effects}}
 	}

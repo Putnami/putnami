@@ -72,7 +72,7 @@ func managerWorkspace(t *testing.T, rootManifest string, files map[string]string
 }
 
 func TestThePackageManagerFieldNamesTheInstaller(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "the-package-manager-field-names-the-installer")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-package-manager-field-names-the-installer")
 	for _, tc := range []struct {
 		declared string
 		want     packageManager
@@ -95,7 +95,7 @@ func TestThePackageManagerFieldNamesTheInstaller(t *testing.T) {
 }
 
 func TestARootLockfileNamesTheInstaller(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "a-root-lockfile-names-the-installer")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-root-lockfile-names-the-installer")
 	for _, tc := range []struct {
 		files map[string]string
 		want  packageManager
@@ -124,7 +124,7 @@ func TestARootLockfileNamesTheInstaller(t *testing.T) {
 }
 
 func TestAWorkspaceWithNeitherInstallsWithBun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "a-workspace-with-neither-installs-with-bun")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-workspace-with-neither-installs-with-bun")
 	for _, manifest := range []string{"", `{"name":"fresh","private":true}`} {
 		dir := t.TempDir()
 		if manifest != "" {
@@ -154,7 +154,7 @@ func TestAWorkspaceWithNeitherInstallsWithBun(t *testing.T) {
 }
 
 func TestAManagerMissingFromPathFailsNamingIt(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "a-manager-missing-from-path-fails-naming-it")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-manager-missing-from-path-fails-naming-it")
 	ctx, dir := managerWorkspace(t, `{"name":"repo","private":true,"packageManager":"pnpm@10.26.1"}`, nil)
 	ctx.WorkspaceProjects = membership()
 	mockLookPath(t, nil)
@@ -177,7 +177,7 @@ func TestAManagerMissingFromPathFailsNamingIt(t *testing.T) {
 }
 
 func TestAnUnknownPackageManagerFailsTheInstall(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "an-unknown-package-manager-fails-the-install")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "an-unknown-package-manager-fails-the-install")
 	ctx, _ := managerWorkspace(t, `{"name":"repo","private":true,"packageManager":"deno@2.1.0"}`, nil)
 	mockBunResolution(t)
 	calls := recordCalls(t)
@@ -194,8 +194,8 @@ func TestAnUnknownPackageManagerFailsTheInstall(t *testing.T) {
 // pnpm-workspace.yaml the member they do not name, keeps its lockfile, and
 // gets no bun.lock, no packageManager and no root workspaces.
 func TestAPNPMInstallKeepsItsLockfileAndWritesNoBunLock(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "a-pnpm-install-keeps-its-lockfile-and-writes-no-bun-lock")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-lists-the-members", "a-pnpm-workspace-lists-its-members-in-pnpm-workspace-yaml")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-pnpm-install-keeps-its-lockfile-and-writes-no-bun-lock")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-pnpm-workspace-lists-its-members-in-pnpm-workspace-yaml")
 	lock := "lockfileVersion: '9.0'\n\nimporters:\n\n  .: {}\n\n  web: {}\n"
 	manifest := "{\n  \"name\": \"shop\",\n  \"private\": true\n}\n"
 	ctx, dir := managerWorkspace(t, manifest, map[string]string{
@@ -233,7 +233,7 @@ func TestAPNPMInstallKeepsItsLockfileAndWritesNoBunLock(t *testing.T) {
 }
 
 func TestAWorkspaceOnAnotherManagerDeclaresNoBun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-bun-pin", "a-workspace-on-another-manager-declares-no-bun")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "a-workspace-on-another-manager-declares-no-bun")
 	for _, tc := range []struct {
 		lock    string
 		program string
@@ -261,7 +261,7 @@ func TestAWorkspaceOnAnotherManagerDeclaresNoBun(t *testing.T) {
 }
 
 func TestEachManagerInstallsFrozenAndOfflineOnAHostedRun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "each-manager-installs-frozen-and-offline")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "each-manager-installs-frozen-and-offline")
 	for _, tc := range []struct {
 		manager packageManager
 		force   bool
@@ -289,7 +289,7 @@ func TestEachManagerInstallsFrozenAndOfflineOnAHostedRun(t *testing.T) {
 }
 
 func TestProjectsSyncWritesThePNPMMembersToo(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-lists-the-members", "projects-sync-writes-the-pnpm-members-too")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "projects-sync-writes-the-pnpm-members-too")
 	installCtx, installRoot := managerWorkspace(t, `{"name":"shop","private":true,"packageManager":"pnpm@10.26.1"}`, nil)
 	installCtx.WorkspaceProjects = membership()
 	_, syncRoot := managerWorkspace(t, `{"name":"shop","private":true,"packageManager":"pnpm@10.26.1"}`, nil)
@@ -320,7 +320,7 @@ func TestProjectsSyncWritesThePNPMMembersToo(t *testing.T) {
 }
 
 func TestAPNPMRootManifestGetsNoWorkspaces(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-creates-the-root-manifest", "a-pnpm-root-manifest-gets-no-workspaces")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-pnpm-root-manifest-gets-no-workspaces")
 	ctx, dir := managerWorkspace(t, "", map[string]string{"pnpm-lock.yaml": "lockfileVersion: '9.0'\n"})
 	ctx.Workspace.Name = "shop"
 	ctx.WorkspaceProjects = membership()
@@ -338,7 +338,7 @@ func TestAPNPMRootManifestGetsNoWorkspaces(t *testing.T) {
 }
 
 func TestAPNPMCatalogEntryIsSeededInPNPMWorkspaceYAML(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-pnpm-catalog-entry-is-seeded-in-pnpm-workspace-yaml")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-pnpm-catalog-entry-is-seeded-in-pnpm-workspace-yaml")
 	ctx, dir := managerWorkspace(t, "{\n  \"name\": \"shop\",\n  \"private\": true\n}\n", map[string]string{
 		"pnpm-workspace.yaml": "packages:\n  - web\n\ncatalog:\n  react: ^19.0.0\n  '@putnami/runtime': 1.0.0\n",
 	})
@@ -364,7 +364,7 @@ func TestAPNPMCatalogEntryIsSeededInPNPMWorkspaceYAML(t *testing.T) {
 }
 
 func TestNPMAndYarnSeedNoCatalog(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "npm-and-yarn-seed-no-catalog")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "npm-and-yarn-seed-no-catalog")
 	for _, manager := range []packageManager{{Name: managerNPM}, {Name: managerYarn}, {Name: managerYarn, Berry: true}} {
 		manifest := "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"workspaces\": [\n    \"web\"\n  ]\n}\n"
 		ctx, dir := managerWorkspace(t, manifest, nil)
@@ -394,7 +394,7 @@ func readFile(t *testing.T, path string) string {
 // the Node-workspace detector the monorepo probes read, and a Bun lock still
 // outranks it.
 func TestAPNPMWorkspaceFileNamesPNPM(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-package-manager", "a-pnpm-workspace-file-names-pnpm")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-pnpm-workspace-file-names-pnpm")
 	dir := t.TempDir()
 	writeProbeFile(t, filepath.Join(dir, "package.json"), `{"name":"repo","private":true}`)
 	writeProbeFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n")
@@ -424,7 +424,7 @@ func TestWorkspaceMemberDirsPrefersThePNPMWorkspaceFile(t *testing.T) {
 // pnpm-workspace.yaml declares, in place, removes the redundant root pins,
 // and reinstalls with pnpm's own forced install; it writes no bun.lock.
 func TestAPNPMUpgradePinsThePNPMWorkspaceCatalogAndInstallsWithPNPM(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "upgrade-installs-with-the-package-manager", "a-pnpm-upgrade-pins-the-pnpm-workspace-catalog-and-installs-with-pnpm")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "a-pnpm-upgrade-pins-the-pnpm-workspace-catalog-and-installs-with-pnpm")
 	ctx, dir := makeTestCtx(t)
 	ctx.Params["putnami-version"] = []byte(`"1.4.2"`)
 	writeProbeFile(t, filepath.Join(dir, "package.json"), "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"packageManager\": \"pnpm@10.26.1\",\n  \"dependencies\": {\n    \"@putnami/web\": \"1.0.0\"\n  }\n}\n")
@@ -456,7 +456,7 @@ func TestAPNPMUpgradePinsThePNPMWorkspaceCatalogAndInstallsWithPNPM(t *testing.T
 // A failed reinstall restores the root package.json, pnpm-workspace.yaml and
 // the manager's lockfile, and removes a lockfile the failed install created.
 func TestAFailedUpgradeRestoresTheManagersFiles(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "upgrade-installs-with-the-package-manager", "a-failed-upgrade-restores-the-managers-files")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "a-failed-upgrade-restores-the-managers-files")
 	ctx, dir := makeTestCtx(t)
 	ctx.Params["putnami-version"] = []byte(`"1.4.2"`)
 	files := map[string]string{
@@ -502,7 +502,7 @@ func TestWorkspaceMemberDirsOfAnotherManagerReadsThePackageJSON(t *testing.T) {
 // reads, so the manifest, pnpm-workspace.yaml and the lockfile stay
 // byte-identical.
 func TestAnImportWhoseTasksNeedNoPackageKeepsTheLockfile(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-adds-what-a-task-needs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-workspace-whose-tasks-need-no-package-keeps-its-manifest")
 	lock := "lockfileVersion: '9.0'\n\nimporters:\n\n  .: {}\n\n  apps/web: {}\n"
 	manifest := "{\n    \"name\": \"shop\",\n    \"private\": true,\n    \"packageManager\": \"pnpm@10.26.1\",\n    \"devDependencies\": {\n        \"turbo\": \"^2.5.0\"\n    }\n}\n"
@@ -532,7 +532,7 @@ func TestAnImportWhoseTasksNeedNoPackageKeepsTheLockfile(t *testing.T) {
 // A failed install reports what the manager printed: pnpm prints the error of
 // a lifecycle script on stdout, and Yarn can print a whole bundle on one line.
 func TestAFailedInstallReportsTheManagersError(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-reports-the-managers-error", "a-failed-install-reports-the-managers-error")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-failed-install-reports-the-managers-error")
 	ctx, _ := managerWorkspace(t, `{"name":"repo","private":true,"packageManager":"pnpm@10.19.0"}`, map[string]string{
 		"pnpm-workspace.yaml": "packages:\n  - web\n",
 	})
@@ -566,7 +566,7 @@ func TestAFailedInstallReportsTheManagersError(t *testing.T) {
 // and no lockfile of another manager: Rush installs the projects rush.json
 // lists, and the npm install-run-rush.js runs fails on a root manifest.
 func TestARushRepositoryInstallsWithRushAndGetsNoRootManifest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-runs-rush-install", "a-rush-repository-installs-with-rush-install")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-rush-repository-installs-with-rush-install")
 	ctx, dir := managerWorkspace(t, "", map[string]string{
 		"rush.json":                         `{"rushVersion": "5.140.0", "pnpmVersion": "9.15.0", "projects": [{"packageName": "web", "projectFolder": "web"}]}`,
 		"common/config/rush/pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
@@ -594,7 +594,7 @@ func TestARushRepositoryInstallsWithRushAndGetsNoRootManifest(t *testing.T) {
 // A hosted run starts no rush install: it runs the release rush.json pins,
 // which it downloads first, and that is repository code.
 func TestAHostedRushInstallIsRefused(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-runs-rush-install", "a-rush-repository-installs-with-rush-install")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-rush-repository-installs-with-rush-install")
 	t.Setenv(extensionproto.OfflineDependenciesEnv, "1")
 	ctx, _ := managerWorkspace(t, "", map[string]string{"rush.json": `{"rushVersion": "5.140.0", "projects": []}`})
 	mockLookPath(t, map[string]string{"rush": "/usr/local/bin/rush"})

@@ -41,7 +41,7 @@ var managerLocationVariables = []string{
 // registry gone, and neither job rewrites the lock or leaves the bearer in a
 // file.
 func TestEachRealManagerFetchesThenInstallsOffline(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "each-manager-fetches-its-committed-lockfile-into-its-cache")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "each-manager-fetches-its-committed-lockfile-into-its-cache")
 	for _, tc := range []struct {
 		program string
 		lock    string

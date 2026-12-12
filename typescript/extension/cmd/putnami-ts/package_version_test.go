@@ -17,7 +17,7 @@ import (
 // source archive: it reads no version and writes a context without one. The
 // image still packages, as the Go extension's does.
 func TestRunPackageDocker_OutsideARepositoryPackagesTheImage(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "an-image-packages-outside-a-repository")
 	t.Setenv(git.SourceRevisionEnv, "")
 	ctx, dir := makeTestCtx(t)
 	ctx.ProtocolVersion = job.ProtocolVersion2

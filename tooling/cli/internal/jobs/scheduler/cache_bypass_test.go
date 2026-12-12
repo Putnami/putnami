@@ -89,7 +89,7 @@ func TestScopedCacheBypass_SparesTheDependencyClosure(t *testing.T) {
 		"only-the-named-projects-and-their-dependents-lose-the-cache",
 		"a-bypassed-task-is-neither-served-nor-published",
 	} {
-		spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass", check)
+		spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", check)
 	}
 	requireShell(t)
 

@@ -555,7 +555,7 @@ func TestLoadRemoteCache_TheProviderOwnsTheConfiguration(t *testing.T) {
 // removal of the provider from a path extension, adds no notice: the run did
 // not ask for a remote cache, so local-only is the default.
 func TestLoadRemoteCache_ASkippedExtensionAddsNoNotice(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-declared-provider-that-cannot-serve-says-so-once", "a-skipped-extension-adds-no-cache-notice")
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration", "a-skipped-extension-adds-no-cache-notice")
 	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), nil, &extension.DiscoveryResult{
 		Skipped: []extension.SkippedExtension{
 			{Ref: "@acme/cache", Name: "@acme/cache", Reason: errors.New("requires a newer putnami (contract 4 > 3)")},

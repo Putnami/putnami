@@ -295,7 +295,7 @@ func TestInitRefusesAnUnknownTemplate(t *testing.T) {
 // stops before its ready summary and names the install, not a create to run
 // again.
 func TestInitReportsTheInstallersTheProjectSetupRan(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"init-reports-the-installers-the-project-setup-ran")
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -714,7 +714,7 @@ func TestInitNextStepsServeNoLibrary(t *testing.T) {
 // init's create returns the failure of the installers the project setup ran
 // as an initInstallError, and a create failure as it is.
 func TestInitCreateReportsTheSetupInstallers(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"init-reports-the-installers-the-project-setup-ran")
 	installs := errors.New("resolve the workspace build list")
 	var installErr initInstallError

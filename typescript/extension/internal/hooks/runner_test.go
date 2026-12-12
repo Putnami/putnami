@@ -58,7 +58,7 @@ func writeRunnerProjectAt(t *testing.T, dir string, withRunner bool, protocol in
 }
 
 func TestRunHooksPreBuild_RunsTheHooksThroughTheRunner(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "pre-build-hooks-run-through-the-framework-runner", "hooks-run-through-the-framework-runner")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "hooks-run-through-the-framework-runner")
 	dir := t.TempDir()
 	runner := writeRunnerProject(t, dir, true)
 
@@ -156,7 +156,7 @@ func TestRunHooksPreBuild_RunnerWithoutSummaryFails(t *testing.T) {
 }
 
 func TestRunHooksPreBuild_AFrameworkWithoutTheRunnerRunsEachHook(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "pre-build-hooks-run-through-the-framework-runner", "an-unread-runner-protocol-runs-each-hook")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "an-unread-runner-protocol-runs-each-hook")
 	dir := t.TempDir()
 	writeRunnerProject(t, dir, false)
 
@@ -225,7 +225,7 @@ func TestLocateRunner_FindsTheFrameworkAHookPackageResolves(t *testing.T) {
 }
 
 func TestRunHooksPreBuild_AnotherRunnerProtocolRunsTheGoLoopBeforeAnyHook(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "pre-build-hooks-run-through-the-framework-runner", "an-unread-runner-protocol-runs-each-hook")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "an-unread-runner-protocol-runs-each-hook")
 	for _, protocol := range []int{0, 2} {
 		dir := t.TempDir()
 		writeRunnerProjectAt(t, dir, true, protocol)

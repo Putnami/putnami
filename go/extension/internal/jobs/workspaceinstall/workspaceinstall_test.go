@@ -232,7 +232,7 @@ func TestWorkspaceInstall_DownloadsTheCompleteBuildListWithoutRewritingGoWorkSum
 // downloaded too, and its go.sum, which that graph could rewrite, is put back
 // byte for byte.
 func TestWorkspaceInstall_WarmsAStandaloneMemberDeclaredThroughIncludes(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "included-members-are-go-projects", "included-standalone-members-are-warmed")
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "included-standalone-members-are-warmed")
 	t.Parallel()
 	workspace, proxy := buildListWorkspace(t)
 	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"includes":["app"]}`+"\n")
@@ -931,9 +931,9 @@ func goLessJob(t *testing.T, workspace string) *installJob {
 // and provisions. A go.mod alone gives the lock no Go to pin, so the install
 // provisions none: the remedy names a go on PATH or a go.work declaration.
 func TestWorkspaceInstall_WithoutGoOrAGoDeclarationSkipsGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "install-without-go", "workspace-install-skips-go-when-nothing-declares-it")
-	spectest.Proves(t, "go/go-project-toolchain", "install-without-go", "a-declared-go-with-no-go-command-fails-naming-putnami-install")
-	spectest.Proves(t, "go/go-project-toolchain", "install-without-go", "an-unpinned-go-fails-naming-a-go-work-declaration")
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin", "workspace-install-skips-go-when-nothing-declares-it")
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin", "a-declared-go-with-no-go-command-fails-naming-putnami-install")
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin", "an-unpinned-go-fails-naming-a-go-work-declaration")
 	t.Parallel()
 	workspace := jobtest.RealTempDir(t)
 	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"name":"fresh","includes":[]}`+"\n")
@@ -998,7 +998,7 @@ func TestWorkspaceInstall_WithoutGoOrAGoDeclarationSkipsGo(t *testing.T) {
 // that lost a member; a use directive, the go directive and the go.mod files
 // are left as they are.
 func TestWorkspaceInstall_AddsTheIncludedGoProjectsToGoWork(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "included-members-join-go-work", "included-go-members-are-added-to-go-work")
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "included-go-members-are-added-to-go-work")
 	t.Parallel()
 	workspace := jobtest.RealTempDir(t)
 	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"includes":["services"]}`+"\n")
@@ -1050,7 +1050,7 @@ func TestWorkspaceInstall_AddsTheIncludedGoProjectsToGoWork(t *testing.T) {
 // Without a go.work the job creates none for the included projects: its go
 // directive would be the running go's release, and the Go pin derives from it.
 func TestWorkspaceInstall_CreatesNoGoWorkForIncludedProjects(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "included-members-join-go-work", "included-members-create-no-go-work")
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "included-members-create-no-go-work")
 	t.Parallel()
 	workspace := jobtest.RealTempDir(t)
 	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"includes":["api"]}`+"\n")

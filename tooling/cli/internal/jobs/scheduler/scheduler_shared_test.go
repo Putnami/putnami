@@ -111,7 +111,7 @@ func selectorRuntimeCache(t *testing.T, resolver store.InputResolver) *store.Cac
 // fails its task before the task opens, in every cache mode; a run without a
 // resolver fails it alike.
 func TestSelectorInvalidInputFailsBeforeTaskExecutionAcrossCacheModes(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "a-failed-selector-fails-the-task-before-execution")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-failed-selector-fails-the-task-before-execution")
 	requireShell(t)
 	missing := listedInputs(store.InputExpansion{Files: []string{"missing.txt"}})
 	failing := &stubInputResolver{answer: func(store.InputQuery) (store.InputExpansion, error) {
@@ -395,7 +395,7 @@ func requireShell(t *testing.T) {
 // stored for its old bytes after an edit: both execute on the edit, and a warm
 // run restores the output of the new bytes.
 func TestSelectorMixedBuildTestKeepsEditedOwnedOutput(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "an-old-entry-cannot-restore-after-a-listed-file-edit")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-old-entry-cannot-restore-after-a-listed-file-edit")
 	requireShell(t)
 	logPath := filepath.Join(t.TempDir(), "invocations")
 	ws, planned := sharedRuntimeFixture(t, logPath, "0")

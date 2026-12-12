@@ -348,7 +348,7 @@ func TestComputeContentHash_EmptyProject(t *testing.T) {
 }
 
 func TestComputeContentHash_Deterministic(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "deterministic-content-identity", "identical-inputs-yield-an-identical-hash")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "identical-inputs-yield-an-identical-hash")
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "src"), 0755)
 	os.WriteFile(filepath.Join(dir, "src", "main.ts"), []byte("export const x = 1;"), 0644)
@@ -362,7 +362,7 @@ func TestComputeContentHash_Deterministic(t *testing.T) {
 }
 
 func TestComputeContentHash_DifferentContent(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "deterministic-content-identity", "changed-content-changes-the-hash")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "changed-content-changes-the-hash")
 	dir1 := t.TempDir()
 	os.MkdirAll(filepath.Join(dir1, "src"), 0755)
 	os.WriteFile(filepath.Join(dir1, "src", "main.ts"), []byte("const a = 1;"), 0644)
@@ -379,7 +379,7 @@ func TestComputeContentHash_DifferentContent(t *testing.T) {
 }
 
 func TestComputeContentHash_IgnoresNonSourceFiles(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "deterministic-content-identity", "non-source-files-do-not-affect-the-hash")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "non-source-files-do-not-affect-the-hash")
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "src"), 0755)
 	os.WriteFile(filepath.Join(dir, "src", "main.ts"), []byte("const x = 1;"), 0644)
@@ -860,7 +860,7 @@ func writeServeProject(t *testing.T, packageJSON string, files map[string]string
 // `putnami serve` runs, after the embedded config, the app entrypoint's
 // activation and the loaders.
 func TestGenerateBundledServe_RunsTheProjectServeEntry(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compiled-entry-runs-the-project-serve-entry")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compiled-entry-runs-the-project-serve-entry")
 	dir := writeServeProject(t, `{"name":"test","main":"src/main.ts"}`, map[string]string{
 		"src/serve.ts": "await bootstrapServe(app);",
 	})
@@ -887,7 +887,7 @@ func TestGenerateBundledServe_RunsTheProjectServeEntry(t *testing.T) {
 }
 
 func TestProjectServeEntry(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compiled-entry-runs-the-project-serve-entry")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compiled-entry-runs-the-project-serve-entry")
 	cases := []struct {
 		name        string
 		packageJSON string
@@ -917,7 +917,7 @@ func TestProjectServeEntry(t *testing.T) {
 // written, in a fixed order, and never a secrets file nor a machine-local
 // override (conf/.env.local.yaml, conf/.env.prod.yaml).
 func TestGenerateBundledServe_EmbedsTheProjectConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compiled-entry-embeds-the-project-conf-files")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compiled-entry-embeds-the-project-conf-files")
 	dir := writeServeProject(t, `{"name":"test","main":"src/main.ts"}`, map[string]string{
 		"conf/.env.yaml":                "putnami:\n  port: 8080\n",
 		"conf/.env.production.yaml":     "putnami:\n  port: \"9090\" # quoted\n",
@@ -956,7 +956,7 @@ registerEmbeddedConfig({
 
 // A project without conf/ embeds no file.
 func TestGenerateBundledServe_EmbedsNoConfigWithoutConf(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compiled-entry-embeds-the-project-conf-files")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compiled-entry-embeds-the-project-conf-files")
 	dir := writeServeProject(t, `{"name":"test","main":"src/main.ts"}`, map[string]string{})
 	manifestPath := writeCapabilityActivationManifest(t, dir, `{"protocolVersion":1,"project":"test"}`)
 
@@ -1370,7 +1370,7 @@ func TestResolveCompileOutputFile_NestedEntrypoint(t *testing.T) {
 // ---- buildCompileArgs ----
 
 func TestBuildCompileArgs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
 	args := buildCompileArgs("/w/bun-compile.ts", "", "serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
 	want := []string{"--no-install", "/w/bun-compile.ts", "serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64"}
@@ -1380,7 +1380,7 @@ func TestBuildCompileArgs(t *testing.T) {
 }
 
 func TestBuildCompileArgs_Config(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
 	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
 	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--config=/p/bunfig.toml"}
@@ -1390,7 +1390,7 @@ func TestBuildCompileArgs_Config(t *testing.T) {
 }
 
 func TestBuildCompileArgs_Bytecode(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
 	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", true)
 	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--bytecode", "--config=/p/bunfig.toml"}
@@ -1456,7 +1456,7 @@ func TestBunCompilesReproducibleBytecode(t *testing.T) {
 }
 
 func TestRunCompile_BytecodeFollowsTheBunVersion(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-compile-bytecode",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile",
 		"a-compile-on-bun-1-4-5-or-later-carries-bytecode-and-an-earlier-bun-compiles-without")
 	for _, tc := range []struct {
 		version string
@@ -1498,7 +1498,7 @@ func TestRunCompile_BytecodeFollowsTheBunVersion(t *testing.T) {
 }
 
 func TestRunCompile_FailsWhenTheBunVersionCannotBeRead(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-compile-bytecode",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile",
 		"a-bun-whose-version-cannot-be-read-fails-the-compile")
 	dir := t.TempDir()
 	var compiles int
@@ -1945,7 +1945,7 @@ func TestRunTypes_ConcurrentSameProject(t *testing.T) {
 }
 
 func TestComputeContentHash_FileOrderIndependent(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "deterministic-content-identity", "file-discovery-order-does-not-affect-the-hash")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "file-discovery-order-does-not-affect-the-hash")
 	// Create two projects with same files but created in different order
 	dir1 := t.TempDir()
 	os.MkdirAll(filepath.Join(dir1, "src"), 0755)
@@ -1979,7 +1979,7 @@ func TestComputeContentHash_FileOrderIndependent(t *testing.T) {
 // and `--compile-target all` the distribution matrix. An image carries one
 // executable, and a local production build starts one.
 func TestResolveCompileTargets(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-local-compile-targets-the-host", "an-unbound-compile-targets-the-host")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "an-unbound-compile-targets-the-host")
 	tests := []struct {
 		name string
 		req  CompileTargetRequest

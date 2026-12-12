@@ -43,7 +43,7 @@ func TestGateStampsAVocabularyOnlyManifest(t *testing.T) {
 // the stamp-only arm of a hook-only dependent: a valid one is stamped 9, and
 // a defective one fails packaging and leaves the staged manifest as it was.
 func TestGateValidatesAVocabularyNextToARegistryDependency(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "vocabulary-default-traits", "the-go-packager-validates-a-vocabulary-next-to-a-dependency")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "the-go-packager-validates-a-vocabulary-next-to-a-dependency")
 	valid := `{
 	"name": "@putnami/testverbs",
 	"extensionDependencies": ["@putnami/go"],

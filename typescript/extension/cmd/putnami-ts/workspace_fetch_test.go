@@ -163,7 +163,7 @@ func unitCredential() *registry.Credential {
 // the manifests and the stripped .npmrc, the private home holds exactly the
 // credential's hosts, and both are gone when the job returns.
 func TestRunWorkspaceFetch_ReadsTheCredentialFirstAndRemovesItsPrivateFiles(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-credential-is-read-before-any-process-and-its-files-are-removed")
 	ctx := fetchUnitWorkspace(t)
 	refreshed := recordCredentialRefresh(t)
@@ -214,7 +214,7 @@ func TestRunWorkspaceFetch_ReadsTheCredentialFirstAndRemovesItsPrivateFiles(t *t
 // A failed scratch install and a stopped one remove the private files too, and
 // the report never carries the bearer.
 func TestRunWorkspaceFetch_RemovesItsPrivateFilesOnFailure(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-credential-is-read-before-any-process-and-its-files-are-removed")
 	for name, tc := range map[string]struct {
 		result *exec.Result
@@ -265,7 +265,7 @@ func TestFetchWorkspaceDependencies_StoppedParentRemovesItsPrivateFiles(t *testi
 // Without a committed bun.lock the fetch fails before it writes anything or
 // starts bun, and names the command that fixes it.
 func TestRunWorkspaceFetch_RequiresACommittedLock(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-workspace-without-a-committed-lock-fails")
 	ctx := fetchUnitWorkspace(t)
 	if err := os.Remove(filepath.Join(ctx.WorkspaceRoot, committedLockFile)); err != nil {
@@ -333,7 +333,7 @@ func TestRunWorkspaceFetch_WithoutACredentialUsesTheNativeOne(t *testing.T) {
 }
 
 func TestWorkspaceInstallArgs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-hosted-install-is-frozen-and-materializes-no-credential")
 	for _, tc := range []struct {
 		force, hosted bool
@@ -375,7 +375,7 @@ func installArgv(t *testing.T, force bool) ([]string, []string) {
 }
 
 func TestRunWorkspaceInstall_OutsideAHostedRunKeepsTodaysArgv(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-hosted-install-is-frozen-and-materializes-no-credential")
 	t.Setenv(extensionproto.OfflineDependenciesEnv, "")
 	argv, refreshed := installArgv(t, false)
@@ -392,7 +392,7 @@ func TestRunWorkspaceInstall_OutsideAHostedRunKeepsTodaysArgv(t *testing.T) {
 }
 
 func TestRunWorkspaceInstall_HostedRunInstallsFrozenAndMaterializesNothing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-hosted-install-is-frozen-and-materializes-no-credential")
 	t.Setenv(extensionproto.OfflineDependenciesEnv, "1")
 	for _, force := range []bool{false, true} {
@@ -579,7 +579,7 @@ func TestRunBunWithin_ReportsAStoppedParent(t *testing.T) {
 // Shaping twice rewrites nothing the second time: every file it writes keeps
 // its bytes and its modification time.
 func TestShapeWorkspaceManifests_IsIdempotent(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"fetch-and-install-shape-the-same-manifests")
 	ctx, dir := membershipTree(t)
 	ctx.WorkspaceProjects = membership()
@@ -634,7 +634,7 @@ func keys(m map[string]string) []string {
 }
 
 func TestRunWorkspaceFetch_RunsNoBunFromTheWorkspace(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"workspace-fetch-runs-no-bun-from-the-workspace")
 	ctx := fetchUnitWorkspace(t)
 	committed := filepath.Join(ctx.WorkspaceRoot, "node_modules", ".bin", "bun")

@@ -628,7 +628,7 @@ func TestEnsureWorkspaceDevDeps_AddsMissingDeps(t *testing.T) {
 // package.json changes by the added entries alone, and a check that the
 // entries are sorted, such as sherif, still passes.
 func TestEnsureWorkspaceDevDeps_KeepsTheManifestKeyOrder(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "the-root-manifest-top-level-key-order-is-preserved")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-root-manifest-top-level-key-order-is-preserved")
 	wsDir := t.TempDir()
 	extDir := t.TempDir()
 	os.WriteFile(filepath.Join(extDir, "putnami.extension.json"), []byte(`{"workspaceDevDependencies":{"typescript":"^6.0.2","@types/bun":"^1.4.0","@biomejs/biome":"2.5.15"}}`), 0644)
@@ -745,7 +745,7 @@ func TestEnsureWorkspaceDevDeps_InvalidManifestJSON(t *testing.T) {
 // A fresh workspace gets exactly the Biome release the shipped rules' $schema
 // names.
 func TestEnsureWorkspaceDevDeps_AddsTheBiomeTheRulesTarget(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-added-biome-is-the-release-the-rules-target")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-added-biome-is-the-release-the-rules-target")
 	t.Parallel()
 	extensionRoot := extensionProjectRoot(t)
 	rules, err := os.ReadFile(filepath.Join(extensionRoot, "config", "biome.json"))
@@ -793,7 +793,7 @@ func TestEnsureWorkspaceDevDeps_AddsTheBiomeTheRulesTarget(t *testing.T) {
 // ---- ensureWorkspaceTsConfig ----
 
 func TestEnsureWorkspaceTsConfig_HoldsTheShippedCompilerOptions(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-tsconfig-needs-no-putnami-directory",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-root-tsconfig-holds-the-shipped-compiler-options")
 	wsDir := t.TempDir()
 	extDir := extensionProjectRoot(t)
@@ -825,7 +825,7 @@ func TestEnsureWorkspaceTsConfig_HoldsTheShippedCompilerOptions(t *testing.T) {
 }
 
 func TestEnsureWorkspaceTsConfig_RewritesAnExtendsUnderPutnami(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-tsconfig-needs-no-putnami-directory",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-root-tsconfig-that-only-extends-the-putnami-directory-is-rewritten")
 	extDir := extensionProjectRoot(t)
 	for name, c := range map[string]struct {
@@ -921,7 +921,7 @@ func TestEnsureWorkspaceTsConfig_SkipsIfExists(t *testing.T) {
 // ---- ensureWorkspaceBiomeConfig ----
 
 func TestEnsureWorkspaceBiomeConfig_ProjectsShippedRulesAsWorkspaceRoot(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "a-missing-workspace-biome-config-materializes-extension-rules-as-a-root-config")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-missing-workspace-biome-config-materializes-extension-rules-as-a-root-config")
 	wsDir := t.TempDir()
 	extDir := extensionProjectRoot(t)
 	shipped, err := os.ReadFile(filepath.Join(extDir, "config", "biome.json"))
@@ -958,7 +958,7 @@ func TestEnsureWorkspaceBiomeConfig_ProjectsShippedRulesAsWorkspaceRoot(t *testi
 // alone: the shipped rules are in Biome's own layout, so the workspace's own
 // Biome check passes the file a fresh init writes.
 func TestEnsureWorkspaceBiomeConfig_KeepsTheShippedLayout(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
 	wsDir := t.TempDir()
 	extDir := extensionProjectRoot(t)
 	shipped, err := os.ReadFile(filepath.Join(extDir, "config", "biome.json"))
@@ -1016,11 +1016,11 @@ func extensionProjectRoot(t *testing.T) string {
 }
 
 func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-check-run-writes-no-source", "a-read-only-lint-failure-names-the-command-that-applies-the-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-writes-only-safe-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "unsafe-fixes-apply-only-when-asked")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-read-only-lint-failure-names-the-command-that-applies-the-fixes")
 	putnami := spawningPutnami(t)
 	extensionRoot := extensionProjectRoot(t)
 	workspaceRoot := t.TempDir()
@@ -1150,7 +1150,7 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 // and still applies the formatting and the safe fixes. The order of the lint
 // before the readers is pinned by the manifest and planner tests.
 func TestLintTestBuildLeavesTheTreeItChecked(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-writes-only-safe-fixes")
 	putnami := spawningPutnami(t)
 	extensionRoot := extensionProjectRoot(t)
 	workspaceRoot := t.TempDir()
@@ -1236,7 +1236,7 @@ func readFreshWorkspaceFile(t *testing.T, workspaceRoot, path string) string {
 // biome.json the same install materializes. Both files are declared test
 // inputs, so an edit to either reruns this check.
 func TestWorkspaceBiomeDefault_InstallsTheBiomeReleaseTheShippedRulesName(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-installed-biome-is-the-release-the-shipped-rules-name")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-installed-biome-is-the-release-the-shipped-rules-name")
 	extensionRoot := extensionProjectRoot(t)
 
 	manifestData, err := os.ReadFile(filepath.Join(extensionRoot, "putnami.extension.json"))
@@ -1280,7 +1280,7 @@ func TestWorkspaceBiomeDefault_InstallsTheBiomeReleaseTheShippedRulesName(t *tes
 // the layout `putnami specs baseline --update` writes, so lint --fix never
 // rewrites a baseline the specs ratchet compares byte for byte.
 func TestWorkspaceBiomeDefault_KeepsASpecsBaselineExpanded(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-shipped-rules-keep-a-specs-baseline-expanded")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "the-shipped-rules-keep-a-specs-baseline-expanded")
 	data, err := os.ReadFile(filepath.Join(extensionProjectRoot(t), "config", "biome.json"))
 	if err != nil {
 		t.Fatalf("read shipped biome config: %v", err)
@@ -1433,7 +1433,7 @@ func tryPutnamiInWorkspaceWithCI(t *testing.T, putnami, workspaceRoot string, ci
 }
 
 func TestEnsureWorkspaceBiomeConfig_PreservesExistingConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "an-existing-workspace-biome-config-is-preserved")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "an-existing-workspace-biome-config-is-preserved")
 	wsDir := t.TempDir()
 	extDir := t.TempDir()
 	configDir := filepath.Join(extDir, "config")
@@ -1505,7 +1505,7 @@ func TestEnsureWorkspaceNpmrc_CreatesFile(t *testing.T) {
 }
 
 func TestEnsureWorkspaceNpmrc_WritesOneLinePerDeclaredScope(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "registries-drive-npmrc", "npmrc-lines-come-from-registries")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "npmrc-lines-come-from-registries")
 
 	wsDir := t.TempDir()
 	ctx := npmrcContext(t, wsDir, map[string]string{
@@ -3074,7 +3074,7 @@ func devDepsWorkspace(t *testing.T, config string) (*pctx.Context, string) {
 // no devDependency, so the root manifest, and with it the lockfile, stays
 // byte-identical.
 func TestEnsureWorkspaceDevDeps_AddsNothingNoMovedTaskNeeds(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-adds-what-a-task-needs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-workspace-whose-tasks-need-no-package-keeps-its-manifest")
 	ctx, original := devDepsWorkspace(t, `{"extensions":["@putnami/turbo"]}`)
 	if err := ensureWorkspaceDevDeps(ctx, jsonl.New()); err != nil {
@@ -3089,7 +3089,7 @@ func TestEnsureWorkspaceDevDeps_AddsNothingNoMovedTaskNeeds(t *testing.T) {
 // repository's tool, and lints with ESLint, needs the TypeScript compiler and
 // Bun's types its type check reads, and no Biome.
 func TestEnsureWorkspaceDevDeps_AddsOnlyWhatAMovedTaskNeeds(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-adds-what-a-task-needs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-devdependency-is-added-for-a-moved-task-only")
 	ctx, _ := devDepsWorkspace(t, `{"extensions":["@putnami/turbo","@putnami/typescript"],"disable":{"jobs":["@putnami/turbo:build","@putnami/typescript:test"]}}`)
 	if err := ensureWorkspaceDevDeps(ctx, jsonl.New()); err != nil {
@@ -3104,7 +3104,7 @@ func TestEnsureWorkspaceDevDeps_AddsOnlyWhatAMovedTaskNeeds(t *testing.T) {
 // A member with no putnami.json runs every job of the extension, so it needs
 // every devDependency, Biome excepted while it lints with ESLint.
 func TestEnsureWorkspaceDevDeps_AMemberWithoutConfigNeedsItsJobsTools(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-adds-what-a-task-needs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-devdependency-is-added-for-a-moved-task-only")
 	ctx, _ := devDepsWorkspace(t, "")
 	if err := ensureWorkspaceDevDeps(ctx, jsonl.New()); err != nil {
@@ -3127,7 +3127,7 @@ func TestEnsureWorkspaceDevDeps_AMemberWithoutConfigNeedsItsJobsTools(t *testing
 // the one the member's own putnami.json chooses, over what its lint script
 // runs.
 func TestEnsureWorkspaceDevDeps_ReadsTheMembersJobsAndLinter(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-adds-what-a-task-needs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-devdependency-is-added-for-a-moved-task-only")
 	ctx, _ := devDepsWorkspace(t, `{"disable":{"jobs":["build","test"]},"options":{"@putnami/typescript":{"lint":{"linter":"biome"}}}}`)
 	if err := ensureWorkspaceDevDeps(ctx, jsonl.New()); err != nil {

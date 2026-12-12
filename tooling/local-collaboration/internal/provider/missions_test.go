@@ -332,7 +332,7 @@ func TestAWriteThatChangesNothingLeavesTheDocument(t *testing.T) {
 // keeps them, an older sync changes neither, and an ended session holds the
 // ended state.
 func TestASessionKeepsItsStageItsUsageAndItsEnd(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "missions-session-report", "the-local-provider-keeps-the-stage-and-usage-of-a-session")
+	spectest.Proves(t, "collaboration/provider-contract", "missions-provider-semantics", "the-local-provider-keeps-the-stage-and-usage-of-a-session")
 	h := newMissionsHarness(t)
 	session := func() store.Session {
 		t.Helper()
@@ -406,7 +406,7 @@ func TestASessionThatMovesRetiresTheEmptyMissionItLeft(t *testing.T) {
 // last applied sync that carried them, a sync without them keeps them, an
 // older sync changes nothing, and status answers them with the session.
 func TestASessionKeepsItsMissedSyncs(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-missed-syncs", "the-local-provider-keeps-the-missed-syncs-of-a-session")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-local-provider-keeps-the-missed-syncs-of-a-session")
 	h := newMissionsHarness(t)
 	h.sync(10, `,"missedSyncs":{"count":3,"reason":"auth.unavailable","lastAt":"2026-09-24T07:00:05Z"}`)
 	h.sync(20, "")

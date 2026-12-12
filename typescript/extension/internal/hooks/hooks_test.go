@@ -640,7 +640,7 @@ func hookNames(hooks []discoveredHook) []string {
 // must run LAST ("@acme/aardvark", "@putnami/application") are the two whose
 // names sort FIRST.
 func TestDiscoverHooks_OrderIsDeterministicAndRankedFirst(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-order-determinism", "ranked-manifests-are-discovered-first")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "ranked-manifests-are-discovered-first")
 	dir := t.TempDir()
 
 	ranks := map[string]int{
@@ -698,7 +698,7 @@ func TestDiscoverHooks_OrderIsDeterministicAndRankedFirst(t *testing.T) {
 // before the order key existed: they all rank 0, so the sequence is byte order
 // and, most importantly, is the same on every run and every platform.
 func TestDiscoverHooks_UnrankedManifestsKeepByteOrder(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-order-determinism", "unranked-manifests-keep-a-stable-order")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "unranked-manifests-keep-a-stable-order")
 	dir := t.TempDir()
 
 	for _, name := range []string{"ext-c", "ext-a", "ext-b"} {
@@ -725,7 +725,7 @@ func TestDiscoverHooks_UnrankedManifestsKeepByteOrder(t *testing.T) {
 // just discovery: RunHooks walks the slice, so a producer/finalizer inversion
 // here is exactly the missing-capability-manifest failure.
 func TestRunHooks_InvokesInDiscoveredOrder(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-order-determinism", "invocation-follows-discovery-order")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "invocation-follows-discovery-order")
 	dir := t.TempDir()
 	writeHookDependency(t, dir, "@putnami/application", 100)
 	writeHookDependency(t, dir, "@putnami/web", 0)
@@ -777,7 +777,7 @@ func failOnHookExec(t *testing.T) {
 // lacking schema/, under the same key as a complete
 // run, and the shared cache then served that tree to every checkout.
 func TestRunHooks_UninstalledDependencyFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-discovery-fails-closed", "an-uninstalled-dependency-fails-discovery")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "an-uninstalled-dependency-fails-discovery")
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "apps", "api")
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
@@ -803,7 +803,7 @@ func TestRunHooks_UninstalledDependencyFails(t *testing.T) {
 // TestRunHooks_DanglingWorkspaceLinkFails covers a workspace: dependency whose
 // node_modules link points nowhere: it is not installed either.
 func TestRunHooks_DanglingWorkspaceLinkFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-discovery-fails-closed", "an-uninstalled-dependency-fails-discovery")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "an-uninstalled-dependency-fails-discovery")
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "apps", "api")
 	linkDir := filepath.Join(projectDir, "node_modules", "@acme")
@@ -830,7 +830,7 @@ func TestRunHooks_DanglingWorkspaceLinkFails(t *testing.T) {
 // from the project's node_modules up to the workspace root's, so a hoisted
 // install still runs its hooks and is not reported as missing.
 func TestRunHooks_DependencyInstalledAtWorkspaceRootRuns(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-discovery-fails-closed", "a-hoisted-dependency-is-installed")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-hoisted-dependency-is-installed")
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "apps", "api")
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
@@ -914,7 +914,7 @@ func TestInvokeHook_Success(t *testing.T) {
 // levels, whether the hook succeeds or fails; its other events and its noise
 // do not.
 func TestInvokeHookForwardsTheHookLogs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-logs-reach-the-task-output", "a-hook-log-reaches-the-task-in-order-even-when-the-hook-fails")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-hook-log-reaches-the-task-in-order-even-when-the-hook-fails")
 	stdout := strings.Join([]string{
 		`{"v":1,"type":"log","level":"warn","message":"no React app directory"}`,
 		`not json`,
@@ -1776,8 +1776,8 @@ func TestParseRouteEvaluation_AcceptsTheHelperLiterals(t *testing.T) {
 // unavailable and one that reports them complete. The outputs of every hook
 // still merge; the caller fails before it publishes them.
 func TestRunHooks_CollectsEveryRouteEvaluationCause(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "unavailable-route-producers-fail-generate")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "unavailable-route-producers-fail-generate")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
 	dir := t.TempDir()
 	writePreBuildDeps(t, dir, "ext-a", "ext-b", "ext-c")
 
@@ -1818,7 +1818,7 @@ func TestRunHooks_CollectsEveryRouteEvaluationCause(t *testing.T) {
 // cause that names the hook, the defect and the remedy. Neither a generic
 // status nor a JSON null certifies a legacy hook.
 func TestRunHooks_MalformedRouteEvaluationNamesTheHook(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
 	missing := "hook ext-a reported no route evaluation: its summary has no data.httpRoutes; " + routeEvaluationGuidanceFor("ext-a")
 	malformed := func(detail string) string {
 		return "hook ext-a reported a malformed route evaluation: data.httpRoutes " + detail + "; " + routeEvaluationGuidanceFor("ext-a")
@@ -1925,7 +1925,7 @@ func TestRunHooks_RouteEvaluationIsAPreBuildContract(t *testing.T) {
 // A discovery gap reaches the caller through RunHooks, and the hooks that
 // were discovered still run.
 func TestRunHooks_DiscoveryGapIsRecordedAndOtherHooksRun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "unavailable-route-producers-fail-generate")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "unavailable-route-producers-fail-generate")
 	dir := t.TempDir()
 	writePreBuildDeps(t, dir, "ext-a", "ext-b")
 	if err := os.WriteFile(filepath.Join(dir, "node_modules", "ext-b", "putnami.extension.json"), []byte(`{"hooks":`), 0o644); err != nil {

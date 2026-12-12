@@ -480,7 +480,7 @@ func TestRequireRepository(t *testing.T) {
 func TestRequireRepository_FollowsOnlyTheDeclaredSideEffects(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-without-git", "git-history-is-refused-in-one-line",
 		"a-declared-side-effect-outside-a-repository-names-git")
-	spectest.Proves(t, "cli/job-planning-execution", "vocabulary-default-traits", "side-effects-come-only-from-loaded-jobs")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "side-effects-come-only-from-loaded-jobs")
 	root := rootWithoutRepository(t)
 	step := func(id string) []extensionproto.PipelineStep {
 		return []extensionproto.PipelineStep{{ID: id, Task: "noop"}}

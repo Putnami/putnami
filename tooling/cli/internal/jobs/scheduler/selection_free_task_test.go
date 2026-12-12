@@ -62,7 +62,7 @@ func workspaceOnceJob(t *testing.T, run selectionRun, selection string) *Schedul
 // same under --all, --impacted and --projects, and its job context carries no
 // selection, so it cannot read what its key omits.
 func TestATaskThatReadsNoSelectionKeysOnceForEverySelection(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-task-that-reads-no-selection-keys-once-for-every-selection")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
@@ -98,7 +98,7 @@ func TestATaskThatReadsNoSelectionKeysOnceForEverySelection(t *testing.T) {
 // a workspace-once task that does not declare it may read the selection, so
 // its context carries it and its key holds the selected projects.
 func TestAnUndeclaredWorkspaceOnceTaskStillKeysOnTheSelection(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-task-that-reads-no-selection-keys-once-for-every-selection")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
@@ -126,7 +126,7 @@ func TestAnUndeclaredWorkspaceOnceTaskStillKeysOnTheSelection(t *testing.T) {
 // task that reads no selection must not receive the outer run's, while an
 // undeclared task with this run's selection gets this run's.
 func TestASelectionFreeTaskInheritsNoSelection(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-task-that-reads-no-selection-keys-once-for-every-selection")
 	for _, key := range selectedProjectsEnv {
 		t.Setenv(key, "/outer")

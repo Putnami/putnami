@@ -28,7 +28,7 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 func TestResolveRunnerIsTheParameterElseTheTestScriptElseBun(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "test-runner-choice", "the-runner-is-the-option-else-the-test-script-else-bun")
+	spectest.Proves(t, toolchainFeature, "test-runners", "the-runner-is-the-option-else-the-test-script-else-bun")
 	cases := []struct {
 		name, param, packageJSON string
 		want                     Runner
@@ -81,7 +81,7 @@ func stubLookPath(t *testing.T, fn func(string) (string, error)) {
 }
 
 func TestResolveCommandRunsTheBinOfTheProjectOrWorkspaceWithNode(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "test-runner-choice", "vitest-and-jest-run-from-node-modules-bin-with-node")
+	spectest.Proves(t, toolchainFeature, "test-runners", "vitest-and-jest-run-from-node-modules-bin-with-node")
 	stubLookPath(t, func(name string) (string, error) {
 		if name != "node" {
 			t.Fatalf("looked up %q, want node", name)
@@ -127,7 +127,7 @@ func TestResolveCommandRunsTheBinOfTheProjectOrWorkspaceWithNode(t *testing.T) {
 }
 
 func TestResolveCommandWithoutNodeFailsAndNamesNode(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "test-runner-choice", "a-missing-node-fails-the-task-and-names-node")
+	spectest.Proves(t, toolchainFeature, "test-runners", "a-missing-node-fails-the-task-and-names-node")
 	stubLookPath(t, func(string) (string, error) { return "", errors.New("not found") })
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "node_modules", "vitest", "package.json"), `{"bin":"vitest.mjs"}`)
@@ -164,7 +164,7 @@ func flagValue(args []string, prefix string) string {
 }
 
 func TestRunSuiteVitestWritesJUnitAndLCOVIntoTheOutput(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "test-runner-reports", "vitest-writes-junit-and-lcov-into-the-task-output")
+	spectest.Proves(t, toolchainFeature, "test-runners", "vitest-writes-junit-and-lcov-into-the-task-output")
 	project, output := t.TempDir(), t.TempDir()
 	var got []string
 	stubExec(t, func(name string, args []string) (*exec.Result, error) {
@@ -260,7 +260,7 @@ const jestResultFixture = `{
 }`
 
 func TestConvertJestResultWritesJUnit(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "test-runner-reports", "jest-json-results-convert-to-junit")
+	spectest.Proves(t, toolchainFeature, "test-runners", "jest-json-results-convert-to-junit")
 	project, scratch := t.TempDir(), t.TempDir()
 	resultPath := filepath.Join(scratch, "jest.json")
 	writeFile(t, resultPath, strings.ReplaceAll(jestResultFixture, "%[1]s", filepath.ToSlash(project)))
@@ -342,7 +342,7 @@ func TestRunSuiteJestWithAnUnreadableResultFailsWithoutError(t *testing.T) {
 }
 
 func TestRunnerConfigurationFilesAreCacheInputs(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "test-runner-reports", "runner-configuration-files-are-cache-inputs")
+	spectest.Proves(t, toolchainFeature, "test-runners", "runner-configuration-files-are-cache-inputs")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {
 		t.Fatal(err)

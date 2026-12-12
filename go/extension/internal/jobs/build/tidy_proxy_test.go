@@ -135,7 +135,7 @@ func diagnostics(events []map[string]any) []string {
 // `cache.deterministic` (IsCacheableResult,
 // tooling/cli/internal/jobs/cachekey/executor.go).
 func TestRunTidy_APackageLookupIsReportedAndStaysASkip(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "proxy-dependent-tidy-is-reported-and-uncached",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"a-package-lookup-is-reported-and-stays-a-skip")
 	root, appDir := proxyTidyFixture(t, "v0.1.0")
 	committed := readTidyFile(t, appDir, "go.mod")
@@ -168,7 +168,7 @@ func TestRunTidy_APackageLookupIsReportedAndStaysASkip(t *testing.T) {
 // nothing up: the run is a cacheable OK with no diagnostic, and a second run
 // leaves byte-identical files, so a cached and an uncached run agree.
 func TestRunTidy_AGoModThatProvidesEveryPackageTidiesWithoutALookup(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "proxy-dependent-tidy-is-reported-and-uncached",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"a-go-mod-that-provides-every-package-tidies-without-a-lookup")
 	root, appDir := proxyTidyFixture(t, "v0.2.0")
 
@@ -194,7 +194,7 @@ func TestRunTidy_AGoModThatProvidesEveryPackageTidiesWithoutALookup(t *testing.T
 }
 
 func TestTidyRaisedRequirements_ReportsAnExistingRequirementMovedUp(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "proxy-dependent-tidy-is-reported-and-uncached",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"a-raised-requirement-is-reported")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod",
@@ -253,7 +253,7 @@ func TestTidyPackageLookups_ReadsTheModuleAndVersionTidyPicked(t *testing.T) {
 // it queries no proxy. Such a tidy is the ordinary workspace case: it reports
 // no proxy lookup and stays a cacheable OK.
 func TestRunTidy_APackageResolvedThroughAReplaceIsNoLookup(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "proxy-dependent-tidy-is-reported-and-uncached",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"a-package-resolved-through-a-replace-is-no-lookup")
 	root, appDir := proxyTidyFixture(t, "v0.2.0")
 	libDir := filepath.Join(root, "lib")

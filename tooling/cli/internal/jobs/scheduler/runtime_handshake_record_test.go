@@ -68,7 +68,7 @@ func TestARecordedHandshakeStartsNoRuntime(t *testing.T) {
 	if got := starts(t, counter); got != 1 {
 		t.Fatalf("three loads of one entry started the runtime %d times, want 1", got)
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-recorded-handshake-starts-no-runtime")
 }
 
@@ -116,7 +116,7 @@ func TestAChangedRuntimeIsHandshakenAgain(t *testing.T) {
 	if got := starts(t, counter); got != 4 {
 		t.Fatalf("after a failed handshake, two loads left %d starts, want 4", got)
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-changed-runtime-is-handshaken-again")
 }
 

@@ -280,7 +280,7 @@ func ended(records []protocolcli.SessionStreamRecord, key string) (status, reuse
 // up, and each ends with its serve step.
 func TestADependentsServeRunComesUpBesideItsDependencysServeRun(t *testing.T) {
 	clitest.RequireShell(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-command-output-once-it-started",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-dependents-serve-run-comes-up-beside-its-dependencys-serve-run")
 	root := dependencyWorkspace(t)
 

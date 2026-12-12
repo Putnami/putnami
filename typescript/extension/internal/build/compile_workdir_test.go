@@ -113,7 +113,7 @@ func TestRunCompileLeavesNoUntrackedFileInTheProject(t *testing.T) {
 // the project, and checks the two inputs Bun takes from its working directory
 // still come from the project: the relative entrypoint and the bunfig.toml.
 func TestRunCompileKeepsTheProjectInputs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-react-values", "the-compile-applies-the-project-bunfig")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-applies-the-project-bunfig")
 	bunBin, err := stdexec.LookPath("bun")
 	if err != nil {
 		t.Skip("bun is not installed")
@@ -162,7 +162,7 @@ func TestRunCompileKeepsTheProjectInputs(t *testing.T) {
 // putnami build and putnami-build: compileScript is the bytes of the compile
 // script of @putnami/application.
 func TestCompileScriptIsTheApplicationCopy(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-react-values", "putnami-build-runs-the-application-compile-script")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "putnami-build-runs-the-application-compile-script")
 	source := filepath.Join("..", "..", "..", "framework", "application", "src", "build", compileScriptName)
 	want, err := os.ReadFile(source)
 	if err != nil {
@@ -189,7 +189,7 @@ var reactValuesProject = map[string]string{
 // Bun and runs the executable: it prints what `bun run` prints for the same
 // entry, the React export as a value.
 func TestCompiledExecutableReadsReactExportsAsBunRunDoes(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-react-values", "the-executable-reads-react-exports-as-bun-run-does")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-executable-reads-react-exports-as-bun-run-does")
 	if testing.Short() {
 		t.Skip("compiles an executable")
 	}

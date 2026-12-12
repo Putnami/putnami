@@ -108,7 +108,7 @@ func runFetchWithMockedManager(t *testing.T, ctx *pctx.Context, program, bin str
 }
 
 func TestEachManagerFetchesItsCommittedLockfileIntoItsCache(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "each-manager-fetches-its-committed-lockfile-into-its-cache")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "each-manager-fetches-its-committed-lockfile-into-its-cache")
 	t.Setenv("COREPACK_HOME", "/users/ci/corepack")
 	cache := "/users/ci/cache"
 	homeNpmrc := "//npm.fake.test/:_authToken=" + unitFetchBearer + "\n//registry.fake.test:8443/:_authToken=" + unitFetchBearer + "\n"
@@ -245,7 +245,7 @@ func TestEachManagerFetchesItsCommittedLockfileIntoItsCache(t *testing.T) {
 }
 
 func TestAFetchWithoutTheManagersLockFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "each-manager-fetches-its-committed-lockfile-into-its-cache")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "each-manager-fetches-its-committed-lockfile-into-its-cache")
 	for declared, want := range map[string]string{
 		"pnpm@10.26.1": "committed pnpm-lock.yaml",
 		"npm@10.9.0":   "committed package-lock.json or npm-shrinkwrap.json",
@@ -264,7 +264,7 @@ func TestAFetchWithoutTheManagersLockFails(t *testing.T) {
 }
 
 func TestAManagerInsideTheWorkspaceAYarnPathOrPluginIsRefused(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "a-manager-inside-the-workspace-a-yarn-path-or-plugin-is-refused")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-manager-inside-the-workspace-a-yarn-path-or-plugin-is-refused")
 	for _, tc := range []struct {
 		name     string
 		declared string
@@ -301,8 +301,8 @@ func TestAManagerInsideTheWorkspaceAYarnPathOrPluginIsRefused(t *testing.T) {
 // flow-style key, a setting in a directory above the workspace, a pnpm
 // configuration dependency or pnpmfile setting. A file that names none passes.
 func TestPNPMConfigDependenciesAndPnpmfileSettingsAreRefused(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "pnpm-config-dependencies-and-pnpmfile-settings-are-refused")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "a-manager-inside-the-workspace-a-yarn-path-or-plugin-is-refused")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "pnpm-config-dependencies-and-pnpmfile-settings-are-refused")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-manager-inside-the-workspace-a-yarn-path-or-plugin-is-refused")
 	berry := packageManager{Name: managerYarn, Berry: true}
 	pnpm := packageManager{Name: managerPNPM}
 	for _, tc := range []struct {
@@ -359,7 +359,7 @@ func TestPNPMConfigDependenciesAndPnpmfileSettingsAreRefused(t *testing.T) {
 // release and a pnpmfile, and without the Corepack switch that runs a manager
 // from a URL.
 func TestNoFetchProcessLoadsAPnpmfileOrAYarnPath(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "no-fetch-process-loads-a-pnpmfile-or-a-yarn-path")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "no-fetch-process-loads-a-pnpmfile-or-a-yarn-path")
 	t.Setenv("COREPACK_ENABLE_UNSAFE_CUSTOM_URLS", "1")
 	for _, tc := range []struct {
 		declared string
@@ -440,7 +440,7 @@ func TestStripYarnrcCredentialsDropsEveryStyle(t *testing.T) {
 // A hosted install of each manager runs its frozen, offline argv in the
 // workspace and writes no file.
 func TestAHostedPNPMInstallIsFrozenAndOfflineAndWritesNothing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hosted-install-fetches-first", "each-manager-installs-frozen-and-offline")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "each-manager-installs-frozen-and-offline")
 	t.Setenv(extensionproto.OfflineDependenciesEnv, "1")
 	ctx := managerFetchWorkspace(t, "pnpm@10.26.1", map[string]string{"pnpm-lock.yaml": "lockfileVersion: '9.0'\n"})
 	ctx.WorkspaceProjects = []pctx.ProjectRef{{ID: "/pkgs/a", Name: "a", SourceName: "a", Path: "pkgs/a"}}

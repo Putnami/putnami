@@ -292,7 +292,7 @@ func TestRunWorkspaceInstall_ForceFlag(t *testing.T) {
 }
 
 func TestRunWorkspaceInstall_MissingBiomeDefaultFailsExplicitly(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "a-missing-extension-biome-default-fails-install")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-missing-extension-biome-default-fails-install")
 	mockBunResolution(t)
 	ctx, dir := makeTestCtx(t)
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
@@ -363,7 +363,7 @@ func setupUninstalledDependencyProject(t *testing.T) (*pctx.Context, string) {
 // contract under the same key as a complete one; a restore of it left the
 // project's clients without the contract they generate from.
 func TestRunBuildGenerate_UninstalledDependencyFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-discovery-fails-closed", "a-generate-with-an-uninstalled-dependency-fails")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-generate-with-an-uninstalled-dependency-fails")
 	ctx, projectPath := setupUninstalledDependencyProject(t)
 
 	status, _, err := runBuildGenerate(ctx, jsonl.New(), nil)
@@ -381,7 +381,7 @@ func TestRunBuildGenerate_UninstalledDependencyFails(t *testing.T) {
 // TestRunBuildGenerateBatch_UninstalledDependencyFails holds the batch path to
 // the same rule, project by project.
 func TestRunBuildGenerateBatch_UninstalledDependencyFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-discovery-fails-closed", "a-generate-with-an-uninstalled-dependency-fails")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-generate-with-an-uninstalled-dependency-fails")
 	ctx, projectPath := setupUninstalledDependencyProject(t)
 	ctx.SelectedProjects = []pctx.ProjectRef{
 		{ID: "/project", Name: "@test/pkg", Path: "project", FullPath: projectPath},
@@ -433,7 +433,7 @@ func TestGenerateDiagnostics_NilErrorHasNoFrames(t *testing.T) {
 // solo path: a jsonl consumer must never see a generate failure as `Job FAILED`
 // with an empty diagnostic list.
 func TestRunBuildGenerate_FailureAlwaysEmitsDiagnostic(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "batch-failure-isolation", "a-solo-generate-failure-emits-a-diagnostic")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "a-solo-generate-failure-emits-a-diagnostic")
 	ctx, _ := setupUnmanifestedLoaderProject(t)
 
 	var status string
@@ -457,7 +457,7 @@ func TestRunBuildGenerate_FailureAlwaysEmitsDiagnostic(t *testing.T) {
 // TestRunBuildGenerateBatch_FailureAlwaysEmitsDiagnostic pins the same contract
 // on the batch path, which reconstructs diagnostics without an emitter.
 func TestRunBuildGenerateBatch_FailureAlwaysEmitsDiagnostic(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "batch-failure-isolation", "a-batched-generate-failure-emits-a-diagnostic")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "a-batched-generate-failure-emits-a-diagnostic")
 	ctx, projectPath := setupUnmanifestedLoaderProject(t)
 	ctx.SelectedProjects = []pctx.ProjectRef{
 		{ID: "/project", Name: "@test/pkg", Path: "project", FullPath: projectPath},

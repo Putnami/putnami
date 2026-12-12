@@ -28,7 +28,7 @@ func batchAdmission(cpu0, cpu1 int) (*Scheduler, *groupAdmission, *ScheduledJob,
 // takes before its lease claim.
 func TestABatchReservesAMemberThatRunsWithoutALease(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	s, admission, m0, m1 := batchAdmission(4, 1)
 	admission.settle(m0, true)
 	if !admission.acquire(t.Context()) {
@@ -51,7 +51,7 @@ func TestABatchReservesAMemberThatRunsWithoutALease(t *testing.T) {
 // the cache leaves the reservation at once, without a wait.
 func TestABatchGivesBackWhatAMemberThatHitReserved(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	s, admission, m0, m1 := batchAdmission(1, 4)
 	if !admission.acquire(t.Context()) || admission.hold.request.cpuMilli != 4*milliCPU {
 		t.Fatalf("first reservation = %d CPUs, want 4 for the members not yet looked up", admission.hold.request.cpuMilli)
@@ -96,7 +96,7 @@ func TestAGroupThatHitsReservesNothing(t *testing.T) {
 // to another session waits for its owner holding no CPU, and takes the CPU
 // again before it claims the lease the owner abandoned.
 func TestALeaseLoserGivesItsCPUBackWhileItWaits(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	root := t.TempDir()
 	owner := store.NewCacheManager(store.NewLocalStore(root))
 	waiter := store.NewCacheManager(store.NewLocalStore(root))
@@ -156,7 +156,7 @@ func TestALeaseLoserGivesItsCPUBackWhileItWaits(t *testing.T) {
 // exactly the waiters the freed CPU fits, in order.
 func TestResizeFreesWithoutWaitingAndGrantsWhatFits(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	pool := newResourcePool(4, 0, nil)
 	held, _ := pool.tryAcquire(resourceRequest{cpuMilli: 4 * milliCPU})
 	granted := make(chan resourceReservation, 2)
@@ -193,7 +193,7 @@ func TestResizeFreesWithoutWaitingAndGrantsWhatFits(t *testing.T) {
 // reservation is left alone.
 func TestResizeRaisesOnlyWhatFitsAtOnce(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	pool := newResourcePool(4, 0, nil)
 	held, _ := pool.tryAcquire(resourceRequest{cpuMilli: 3_200})
 	other, _ := pool.tryAcquire(resourceRequest{cpuMilli: 800})
@@ -229,7 +229,7 @@ func TestResizeRaisesOnlyWhatFitsAtOnce(t *testing.T) {
 // learned; the batch takes the difference, which fits at once.
 func TestABatchTakesTheMemoryItsExecutingMemberNeeds(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	profile := taskResourceProfile{Observations: []taskResourceObservation{
 		{CPUMs: 1000, WallMs: 1000, MaxRSSBytes: int64(2000 * testMiB), GrantedConcurrency: 1, BatchSize: 1, Samples: 4, Confidence: 1},
 		{CPUMs: 1000, WallMs: 1000, MaxRSSBytes: int64(1000 * testMiB), GrantedConcurrency: 1, BatchSize: 2, Samples: 4, Confidence: 1},

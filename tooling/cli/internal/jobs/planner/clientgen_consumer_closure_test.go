@@ -213,7 +213,7 @@ func sortedJobKeys(planned []*jobmodel.ScheduledJob) []string {
 // in place of tidy, reads no client.
 func TestAConsumerOnlySelectionPlansTheGenerationOfItsClosureClients(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-consumer-keys-on-the-generation-of-its-clients",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-consumer-only-selection-plans-the-generation-of-its-closure-clients")
 	root := writeClosureWorkspace(t)
 	exts := closureExtensions(t)
@@ -268,7 +268,7 @@ func consumerKeys(t *testing.T, ws *workspace.Workspace, planned []*jobmodel.Sch
 // provider's implementation that leaves the contract alone keeps every key.
 func TestAContractEditMovesTheKeysOfTheConsumerJobs(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-consumer-keys-on-the-generation-of-its-clients",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-contract-edit-moves-the-keys-of-the-consumer-jobs")
 	exts := closureExtensions(t)
 	for _, language := range closureLanguages {

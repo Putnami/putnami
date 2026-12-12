@@ -161,7 +161,7 @@ func kindTraits(traits CommandTraits) CommandTraits {
 func TestFirstPartyJobsKeepTheirTraitsUnderADevelopmentVocabulary(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "vocabulary-default-traits", "first-party-jobs-keep-their-traits")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "first-party-jobs-keep-their-traits")
 	repoRoot := findRepoRoot(t)
 	jobs := discoverJobs(t, repoRoot, firstPartyVocabularyProjects, "")
 	baseline := make(map[string]CommandTraits, len(jobs))
@@ -282,7 +282,7 @@ var verbKinds = map[string]CommandTraits{
 func TestTheDevVocabularyDeclaresEveryFirstPartyKind(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "command-kinds-and-traits", "the-dev-vocabulary-declares-every-first-party-kind")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "the-dev-vocabulary-declares-every-first-party-kind")
 	repoRoot := findRepoRoot(t)
 	shipped, err := os.ReadFile(filepath.Join(repoRoot, "tooling", "dev", ManifestFilename))
 	if err != nil {

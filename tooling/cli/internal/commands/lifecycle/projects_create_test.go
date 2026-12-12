@@ -124,7 +124,7 @@ func TestEnsureWorkspaceExtension(t *testing.T) {
 // A workspace that loads the template's extension from its source, as a local
 // entry whose manifest names it, gains no registry entry of the same name.
 func TestEnsureWorkspaceExtension_KeepsALocalEntryOfTheSameName(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "create-declares-the-template-extension-once",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"create-keeps-a-local-entry-of-the-template-extension")
 	dir := t.TempDir()
 	extDir := filepath.Join(dir, "typescript", "extension")

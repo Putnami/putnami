@@ -68,7 +68,7 @@ func (m *fakeMatcher) PrimeInputs(queries []InputSelectorQuery) {
 // that names the selector, whether the path still exists or not; any other
 // path is not, and a selector the extension cannot expand selects every path.
 func TestInputSelectorSelectsChangedAndDeletedTargets(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs", "go-embed-selector-selects-changed-and-deleted-targets")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "go-embed-selector-selects-changed-and-deleted-targets")
 	inputs := &fakeMatcher{files: []string{"assets/removed.sql"}, content: []string{"lib/source.txt"}}
 	idx := NewTaskIndex(selectorIndexWorkspace(t), []*extension.ExtensionDescription{selectorIndexExtension()}, inputs)
 	for path, want := range map[string][]string{
@@ -122,7 +122,7 @@ func TestInputSelectorImpactPrimesTheChangedProjects(t *testing.T) {
 // and the index asks the extension nothing for it. Where it takes part, an
 // answer that fails still reads every path.
 func TestInputSelectorReadsNothingInAProjectItsExtensionCannotPlan(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "go-embed-cache-inputs",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-selector-reads-nothing-in-a-project-its-extension-cannot-plan")
 	root := t.TempDir()
 	for _, dir := range []string{"libs/http", "libs/bare", "libs/pub"} {

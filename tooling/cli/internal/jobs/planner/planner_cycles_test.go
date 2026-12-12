@@ -73,7 +73,7 @@ func runOrder(t *testing.T, planned []*jobmodel.ScheduledJob) []string {
 
 func TestPlan_ADelegatedCycleRunsAsOneComponent(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "the-scheduler-orders-the-components")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "the-scheduler-orders-the-components")
 	ws := cycleWorkspace("@fixture/delegated")
 	planned, err := Plan(ws, []string{"test"}, ws.Projects,
 		[]*extension.ExtensionDescription{cycleTestExtension("@fixture/delegated", true)}, nil, nil, nil, nil)
@@ -121,7 +121,7 @@ func TestPlan_ADelegatedCycleRunsAsOneComponent(t *testing.T) {
 // component depends on, and none of its peers'.
 func TestPlan_AMemberOfADelegatedCycleWaitsForTheComponentsUpstream(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "the-scheduler-orders-the-components")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "the-scheduler-orders-the-components")
 	ws := cycleWorkspace("@fixture/delegated")
 	planned, err := Plan(ws, []string{"test"}, []*workspace.Project{ws.ProjectByID("/proto/api/v1")},
 		[]*extension.ExtensionDescription{cycleTestExtension("@fixture/delegated", true)}, nil, nil, nil, nil)
@@ -138,7 +138,7 @@ func TestPlan_AMemberOfADelegatedCycleWaitsForTheComponentsUpstream(t *testing.T
 
 func TestPlan_ACycleWithATaskPutnamiOrdersFails(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "a-task-putnami-orders-in-a-member-fails-the-plan")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-task-putnami-orders-in-a-member-fails-the-plan")
 	ws := cycleWorkspace("@fixture/delegated", "@fixture/ordered")
 	_, err := Plan(ws, []string{"test"}, ws.Projects, []*extension.ExtensionDescription{
 		cycleTestExtension("@fixture/delegated", true),

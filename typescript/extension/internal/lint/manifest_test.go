@@ -19,7 +19,7 @@ import (
 // excludes generated output from its cache key: .gen is ignored by lint and
 // changes whenever generation runs, so hashing it makes unchanged source miss.
 func TestLintCommandAndTasksCoverEveryBiomeWritableProjectFile(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "lint-covers-every-biome-writable-project-file")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "lint-covers-every-biome-writable-project-file")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {
 		t.Fatalf("read extension manifest: %v", err)
@@ -76,7 +76,7 @@ func TestLintCommandAndTasksCoverEveryBiomeWritableProjectFile(t *testing.T) {
 // in the project or at the workspace root. The file types ESLint plugins lint
 // are keyed by TestLintCommandAndTasksCoverEveryBiomeWritableProjectFile.
 func TestLintTasksKeyESLintConfigurationAndIgnoreFiles(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-runs-eslint", "eslint-configuration-ignore-and-plugin-files-are-cache-inputs")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "eslint-configuration-ignore-and-plugin-files-are-cache-inputs")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {
 		t.Fatalf("read extension manifest: %v", err)
@@ -119,8 +119,8 @@ func TestLintTasksKeyESLintConfigurationAndIgnoreFiles(t *testing.T) {
 // formatter and the linter's safe fixes still apply, and keeps Biome's unsafe
 // fixes behind an explicit flag the writing pass reads.
 func TestLintFixesAreSafeByDefault(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-writes-only-safe-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "unsafe-fixes-apply-only-when-asked")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {
 		t.Fatalf("read extension manifest: %v", err)

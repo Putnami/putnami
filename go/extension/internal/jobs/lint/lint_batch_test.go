@@ -85,7 +85,7 @@ func hasPattern(args []string, pattern string) bool {
 // invocations, and each finding is attributed back to the project owning its
 // file with the same workspace-relative path a solo run would emit.
 func TestRunGolangciBatchSplitsByConfigAndAttributes(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "lint-batch-equivalence", "a-batched-golangci-run-splits-by-config-and-attributes-each-finding")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-batched-golangci-run-splits-by-config-and-attributes-each-finding")
 	root := t.TempDir()
 	mustWrite(t, filepath.Join(root, "go.work"), "go 1.26\n\nuse (\n\t./go/framework/api\n\t./go/framework/errors\n\t./tooling/cli\n)\n")
 	mustWrite(t, filepath.Join(root, "go", "framework", ".golangci.yml"), "version: \"2\"\n")

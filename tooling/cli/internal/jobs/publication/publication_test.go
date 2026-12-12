@@ -1265,7 +1265,7 @@ func TestNotForwardHeadIsRefusedAtOpen(t *testing.T) {
 // the tree web was built from. The provider accepts that release, and canary
 // moves to the set.
 func TestReferenceProviderReleasesAPlanThatReusesAMember(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-selected-member-is-released-from-the-reuse-channel")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-selected-member-is-released-from-the-reuse-channel")
 	npm := newNPMRegistry(t)
 	h := newPublicationHarness(t, providertest.Config{Bearer: publicationBearer, Hosts: []string{serverHost(t, npm.server)}})
 	outbox := stageOutbox(t, func(w *publicationoutbox.Writer) []extensionproto.OutboxMember {

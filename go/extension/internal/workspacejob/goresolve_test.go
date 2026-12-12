@@ -152,7 +152,7 @@ func goDotDevPin(version string, integrities map[string]string) wsproto.LockTool
 // toolchain directives, and a missing go.work, or one that names neither,
 // declares none.
 func TestGoWorkDeclarationIsTheHigherDirective(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"the-release-is-the-higher-go-work-directive")
 	for _, tc := range []struct {
 		name, goWork, want string
@@ -185,7 +185,7 @@ func TestGoWorkDeclarationIsTheHigherDirective(t *testing.T) {
 // committed pin when go.work declares none, is kept as committed, with no
 // request.
 func TestAnswerKeepsACommittedFormat5Pin(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-committed-format-5-pin-of-the-release-is-kept-as-committed")
 	committed := wsproto.LockToolchainEntry{
 		Version: "1.26.1",
@@ -257,7 +257,7 @@ func TestAnswerConvertsACommittedFormat4PinOffline(t *testing.T) {
 // Rule c: a declared release the lock does not pin is resolved from its pin
 // record under the Putnami home, with no request.
 func TestAnswerResolvesTheDeclaredReleaseFromItsPinRecord(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-pin-reuses-the-machine-record",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-recorded-release-is-answered-without-a-request")
 	records := isolatedPutnamiHome(t)
 	forbidReleaseIndex(t)
@@ -294,9 +294,9 @@ func TestGoPinRecordAcceptsOnlyTheIndexEntry(t *testing.T) {
 // release index, and the answer is written as the pin record the CLI reads,
 // so the next answer makes no request.
 func TestAnswerResolvesTheDeclaredReleaseFromTheIndexAndRecordsIt(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"each-platform-archive-and-digest-come-from-the-go-dev-index")
-	spectest.Proves(t, "go/go-project-toolchain", "go-pin-reuses-the-machine-record",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-resolved-release-is-recorded-under-the-putnami-home")
 	records := isolatedPutnamiHome(t)
 	index := []goRelease{
@@ -364,7 +364,7 @@ func singleReleaseIndex(version, digest string) http.HandlerFunc {
 // ignored: the release is resolved from the index and the record is replaced
 // with the index's answer.
 func TestAnswerReplacesAPinRecordItCannotUse(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-pin-reuses-the-machine-record",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"an-invalid-record-is-ignored-and-replaced")
 	for _, tc := range []struct{ name, record string }{
 		{"malformed", `{"version":`},
@@ -402,7 +402,7 @@ func TestAnswerReplacesAPinRecordItCannotUse(t *testing.T) {
 // Rule c: a Putnami home the answer cannot write a record in still yields the
 // pin the index publishes.
 func TestAnswerPinsWhenThePutnamiHomeCannotBeWritten(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-pin-reuses-the-machine-record",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"an-unwritable-home-still-pins")
 	home := filepath.Join(t.TempDir(), "home")
 	if err := os.WriteFile(home, []byte("a file, not a directory"), 0o644); err != nil {
@@ -434,7 +434,7 @@ func TestAnswerOfflineWithoutPinRecordIsAProblem(t *testing.T) {
 // Rule c: a lookup that fails is a problem carrying the error, and writes no
 // pin record.
 func TestAnswerFailedLookupIsAProblem(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-pin-reuses-the-machine-record",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-failed-lookup-writes-no-record")
 	for _, tc := range []struct {
 		name    string
@@ -561,7 +561,7 @@ func writeWorkspaceFile(t *testing.T, root, rel, content string) {
 // command on PATH runs, asked as the runtime compiler's probe asks it, is
 // resolved from the release index and recorded, and then from its record.
 func TestAnswerPinsTheReleaseOfTheMachineGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"without-a-declaration-the-release-of-the-machine-go-is-pinned")
 	for _, tc := range []struct{ name, goWork string }{
 		{"no go.work", ""},
@@ -594,7 +594,7 @@ func TestAnswerPinsTheReleaseOfTheMachineGo(t *testing.T) {
 // GOROOT/bin/go when GOROOT holds one, else the first go in an absolute PATH
 // directory; a relative PATH entry is skipped.
 func TestAnswerAsksTheGorootGoBeforeThePathGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"the-goroot-go-is-asked-before-the-go-on-path")
 	records := isolatedPutnamiHome(t)
 	forbidReleaseIndex(t)
@@ -630,7 +630,7 @@ func TestAnswerAsksTheGorootGoBeforeThePathGo(t *testing.T) {
 // no record the answer omits Go rather than report a problem, so a hosted run
 // goes on as it did without a pin.
 func TestAnswerOfflineWithoutARecordOfTheMachineGoPinsNoGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"an-offline-request-without-a-record-of-the-machine-go-pins-no-go")
 	records := isolatedPutnamiHome(t)
 	forbidReleaseIndex(t)
@@ -672,7 +672,7 @@ func TestAnswerFailedLookupOfTheMachineGoPinsNoGo(t *testing.T) {
 // Rule d: with no declaration and no committed pin, the answer omits Go when
 // no go command runs a Go release.
 func TestAnswerOmitsGoWithoutDeclarationPinOrMachineGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"no-declaration-no-committed-pin-and-no-go-command-pins-no-go")
 	for _, tc := range []struct{ name, goWork, machine, module string }{
 		{"no go.work and no go command", "", "", "apps/api/go.mod"},
@@ -768,7 +768,7 @@ func TestProblemTextIsBounded(t *testing.T) {
 // vendor and testdata directories pins no Go from the machine, as before its
 // first Go project renders the go.work that declares the release.
 func TestAnswerWithoutAGoModulePinsNoMachineGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-workspace-without-a-go-module-pins-no-machine-go")
 	for _, tc := range []struct{ name, module string }{
 		{"no go.mod", ""},

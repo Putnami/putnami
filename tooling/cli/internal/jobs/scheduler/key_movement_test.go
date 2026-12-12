@@ -170,7 +170,7 @@ func TestPlanKeyMovementFollowsWritersAndFoldedKeys(t *testing.T) {
 	})
 
 	t.Run("a bounded port-reported path", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "planned-write-reach",
+		spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 			"a-bounded-port-output-moves-only-the-keys-that-read-its-bound")
 		merge := declaredJob("build~merge", "merge", &extension.TaskDeclaration{
 			Outputs: map[string]extension.DeclaredOutput{
@@ -201,7 +201,7 @@ func TestPlanKeyMovementFollowsWritersAndFoldedKeys(t *testing.T) {
 // selects can change the answer, so every write in the key's region counts
 // again.
 func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "planned-write-reach",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-write-that-reaches-no-selected-file-leaves-a-key-unmoved")
 	resolver := listedInputs(store.InputExpansion{
 		Files: []string{".gen/version.json", "version.go"},
@@ -630,7 +630,7 @@ func linkReadFixture(t *testing.T, write string, target bool, patterns ...string
 // the file yet or not. A write declared through the link moves a key that
 // reads the target the same way.
 func TestAWriteToALinkTargetMovesAKeyThatReadsThroughTheLink(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "planned-write-reach",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-write-to-a-link-target-moves-a-key-that-reads-through-the-link")
 	cases := []struct {
 		name     string

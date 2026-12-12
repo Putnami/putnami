@@ -12,7 +12,7 @@ import (
 // dependency may have changed, never share a key.
 func TestArtifactInput_AProducerThatPublishedNothingSharesNoKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
 	consumer := artifactConsumer()
 	first := artifactKey(t, consumer, map[string]string{})
 	second := artifactKey(t, consumer, map[string]string{})

@@ -388,7 +388,7 @@ func TestRunSkipsWhenNoPackageChannelIsSelected(t *testing.T) {
 }
 
 func TestRunDryRunDispatchesEveryExplicitChannelAndRecordsEachInsideItsOwnOutput(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "package-channel-index", "every-dispatched-channel-is-recorded-inside-the-output-that-produced-it")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "every-dispatched-channel-is-recorded-inside-the-output-that-produced-it")
 	workspaceRoot := t.TempDir()
 	projectRoot := filepath.Join(workspaceRoot, "project")
 	outputPath := filepath.Join(workspaceRoot, "job-output")
@@ -500,7 +500,7 @@ func TestRunDryRunDispatchesEveryExplicitChannelAndRecordsEachInsideItsOwnOutput
 // channel index this repository used to keep at the package root — is what
 // forced the whole command out of declared capture.
 func TestPackageWritesOnlyInsideDeclaredOutputs(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "package-channel-index", "packaging-writes-only-inside-the-outputs-its-tasks-declare")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "packaging-writes-only-inside-the-outputs-its-tasks-declare")
 	workspaceRoot := t.TempDir()
 	projectRoot := filepath.Join(workspaceRoot, "project")
 	outputPath := filepath.Join(workspaceRoot, ".putnami", "out", "project", "~package")
@@ -614,7 +614,7 @@ func TestBuildDockerImageRejectsFlatHostBinary(t *testing.T) {
 }
 
 func TestRunFallsBackToDeclaredPublishChannels(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "package-channel-index", "the-declared-publish-channels-are-the-fallback-selection")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "the-declared-publish-channels-are-the-fallback-selection")
 	workspaceRoot := t.TempDir()
 	projectRoot := filepath.Join(workspaceRoot, "project")
 	if err := os.MkdirAll(projectRoot, 0o755); err != nil {

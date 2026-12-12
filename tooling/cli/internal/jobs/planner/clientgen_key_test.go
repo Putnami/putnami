@@ -156,7 +156,7 @@ func (f *clientgenKeyFixture) key(t *testing.T, clientgen *extension.ExtensionDe
 // whose edits move the key.
 func TestClientgenKeyIgnoresTheDescribeOwnedTrees(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "clientgen-key-reads-no-run-written-tree", "clientgen-key-ignores-the-describe-owned-trees")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "clientgen-key-ignores-the-describe-owned-trees")
 	clientgen := loadShippedExtension(t, "tooling/clientgen-extension", "@putnami/clientgen")
 
 	for _, task := range clientgenTasks {
@@ -297,7 +297,7 @@ func (p *clientgenPlan) precomputedKeys(t *testing.T) map[string]string {
 // whichever of the two jobs the plan runs first.
 func TestClientgenStartKeyEqualsThePrecomputedKeyWhenDescribeWrites(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "clientgen-key-reads-no-run-written-tree", "clientgen-start-key-equals-the-precomputed-key-when-describe-writes")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "clientgen-start-key-equals-the-precomputed-key-when-describe-writes")
 	plan := planClientgenOnAGoProvider(t)
 	plan.job(t, "build~describe")
 	if _, err := os.Stat(filepath.Join(plan.dir, ".gen")); !os.IsNotExist(err) {

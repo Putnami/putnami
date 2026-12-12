@@ -94,7 +94,7 @@ func probeRuns(t *testing.T, root string) int {
 // usage error that runs nothing.
 func TestAJobShortAliasReachesTheTaskUnderItsLongName(t *testing.T) {
 	clitest.RequireShell(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-short-alias-reaches-the-task-under-its-long-name", "a-job-short-alias-binds-the-long-name")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-job-short-alias-binds-the-long-name")
 	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "store"))
 	t.Setenv("DO_NOT_TRACK", "1")
 	root := shortAliasFixture(t)
@@ -134,7 +134,7 @@ func TestAJobShortAliasReachesTheTaskUnderItsLongName(t *testing.T) {
 // flag both ways is refused.
 func TestAnExtensionSubcommandShortAliasReachesTheTaskUnderItsLongName(t *testing.T) {
 	clitest.RequireShell(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-short-alias-reaches-the-task-under-its-long-name", "an-extension-subcommand-short-alias-binds-the-long-name")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-extension-subcommand-short-alias-binds-the-long-name")
 	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "store"))
 	t.Setenv("DO_NOT_TRACK", "1")
 	root := shortAliasFixture(t)

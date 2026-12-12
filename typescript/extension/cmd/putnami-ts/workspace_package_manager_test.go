@@ -33,7 +33,7 @@ func sawBunVersion(calls [][]string) bool {
 }
 
 func TestWorkspaceInstallDeclaresTheBunItInstallsWith(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-bun-pin", "a-fresh-workspace-declares-the-bun-it-installs-with")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "a-fresh-workspace-declares-the-bun-it-installs-with")
 	mockBunResolution(t)
 	ctx, dir := makeTestCtx(t)
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
@@ -60,7 +60,7 @@ func TestWorkspaceInstallDeclaresTheBunItInstallsWith(t *testing.T) {
 }
 
 func TestWorkspaceInstallKeepsAnExistingPackageManager(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-bun-pin", "an-existing-package-manager-is-kept")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "an-existing-package-manager-is-kept")
 	ctx, dir := makeTestCtx(t)
 	original := []byte(`{"packageManager":"bun@1.2.0","private":true}`)
 	os.WriteFile(filepath.Join(dir, "package.json"), original, 0644)
@@ -80,7 +80,7 @@ func TestWorkspaceInstallKeepsAnExistingPackageManager(t *testing.T) {
 }
 
 func TestWorkspaceInstallDeclaresNoPrereleaseBun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-bun-pin", "a-bun-that-is-not-a-release-is-not-declared")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "a-bun-that-is-not-a-release-is-not-declared")
 	for _, version := range []string{"1.3.0-canary.12+abc", "1.3", "", "bun 1.3.14", "1..4"} {
 		t.Run(version, func(t *testing.T) {
 			ctx, dir := makeTestCtx(t)

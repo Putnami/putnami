@@ -36,7 +36,7 @@ const changedFilesManifest = `{
 // because a reader without the rung would plan the step on every run and key
 // it without the files.
 func TestLoadExtension_ChangeGateRequiresItsContract(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-reads-the-changed-files",
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan",
 		"a-manifest-with-a-change-gate-requires-contract-16")
 
 	dir := t.TempDir()

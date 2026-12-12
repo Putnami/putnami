@@ -154,7 +154,7 @@ func TestReleaseSetPlanIsTransportedToGoPackageAndPublishTasks(t *testing.T) {
 }
 
 func TestImagePackagePathSkipsCompilerAndOrdersGraphBase(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "image-input-producers", "image-packaging-requires-build-producers-without-go-compilation")
+	spectest.Proves(t, "go/go-project-toolchain", "image", "image-packaging-requires-build-producers-without-go-compilation")
 	m := loadExtensionManifest(t)
 	steps := map[string]proto.PipelineStep{}
 	for _, step := range m.Commands["package"].Run {
@@ -231,7 +231,7 @@ func TestTestExecDeclaresEveryRuntimeConsumedParam(t *testing.T) {
 // must never be restored for a run under the other. The declared default keeps
 // today's batch behavior until a later decision flips it.
 func TestCoverageScopeKeysTheTestTask(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "project-scoped-coverage", "the-coverage-scope-keys-the-test-task")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "the-coverage-scope-keys-the-test-task")
 	m := loadExtensionManifest(t)
 	flag, ok := m.Commands["test"].Flags["coverage-scope"]
 	if !ok {
@@ -304,9 +304,9 @@ func TestModuleAwareCachedTasksKeyWorkspaceGraphFiles(t *testing.T) {
 // tree does not pin is never recorded either. Declaring determinism here would
 // cache both.
 func TestTidyKeysOnTheProxyAndCachesNoFailedRun(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "offline-tidy-is-a-cacheable-no-op",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"goproxy-is-a-declared-cache-key-input")
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"build-tidy-keys-on-the-offline-signal")
 	m := loadExtensionManifest(t)
 	task, ok := m.Tasks["build-tidy"]
@@ -435,7 +435,7 @@ func (r ownerRow) String() string {
 // TestTheArchivePackagerOwnsTheArchivePublicationManifest pins the one that
 // stopped being one.
 func TestDeclaredOutputOwnerTable(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "committed-route-inventory-drift", "the-describe-http-routes-output-declares-fail-on-drift")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "the-describe-http-routes-output-declares-fail-on-drift")
 	m := loadExtensionManifest(t)
 
 	want := []ownerRow{
@@ -1598,7 +1598,7 @@ func TestTaskEffectTable(t *testing.T) {
 // fails every run of a project that declares it. A task missing from the table
 // serves no channel.
 func TestPublishChannelTable(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "publish-tasks-declare-their-channels", "the-go-extension-declares-its-publish-channels")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "the-go-extension-declares-its-publish-channels")
 	m := loadExtensionManifest(t)
 
 	want := map[string][]string{
@@ -1891,7 +1891,7 @@ func TestDeploymentDeclarationIsAGatedCachedPackageStep(t *testing.T) {
 // Every other step keeps its own gate. The planner half, which plans the real
 // manifest, is TestPlan_GoPackageYieldsTheImageToTheRoutedPackager in the CLI.
 func TestAnImageRoutedToAnotherPackagerLeavesGoNoImageStep(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "image-packager-route", "an-image-routed-to-another-packager-plans-no-go-image-step")
+	spectest.Proves(t, "go/go-project-toolchain", "image", "an-image-routed-to-another-packager-plans-no-go-image-step")
 	m := loadExtensionManifest(t)
 	steps := map[string]proto.PipelineStep{}
 	for _, step := range m.Commands["package"].Run {
@@ -2595,9 +2595,9 @@ const batchMaxProjectsParam = "batch-max-projects"
 func TestGoTestBatchCapIsAWorkspaceOptionThatNeverKeysATask(t *testing.T) {
 	m := loadExtensionManifest(t)
 
-	spectest.Proves(t, "go/go-project-toolchain", "test-batch-size",
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests",
 		"the-go-test-batch-policy-reads-its-cap-from-the-batch-max-projects-option")
-	spectest.Proves(t, "go/go-project-toolchain", "test-batch-size",
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests",
 		"an-unset-batch-max-projects-leaves-go-test-batches-unbounded")
 	policy := m.Tasks["test-exec"].Batchable
 	if policy == nil || policy.Tool != "go-test" {
@@ -2611,7 +2611,7 @@ func TestGoTestBatchCapIsAWorkspaceOptionThatNeverKeysATask(t *testing.T) {
 			policy.MaxProjects, batchMaxProjectsParam)
 	}
 
-	spectest.Proves(t, "go/go-project-toolchain", "test-batch-size",
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests",
 		"the-batch-max-projects-option-never-enters-a-task-cache-key")
 	same := func(name string) bool {
 		fold := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, "-", "")) }
@@ -2691,7 +2691,7 @@ func TestBuildTasksDoNotKeyOnTestFiles(t *testing.T) {
 // The paths are matched through the grammar the cache hasher applies, on the
 // DERIVED key the executor hashes.
 func TestTestExecKeysOnEveryTestdataFile(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "testdata-is-a-test-input", "test-exec-keys-on-every-testdata-file")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "test-exec-keys-on-every-testdata-file")
 	m := loadExtensionManifest(t)
 
 	derived := proto.DeriveTaskCacheKey(m.Tasks["test-exec"].Inputs)

@@ -119,7 +119,7 @@ func computed(t *testing.T, root string) int {
 // the request unanswerable through the witnesses of the held run. The checks
 // count tasks and reads, never time.
 func TestAnUnchangedValidateIsAnsweredFromMemory(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "an-unchanged-validate-is-answered-from-memory")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "an-unchanged-validate-is-answered-from-memory")
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	aHomeOfItsOwn(t)
@@ -251,7 +251,7 @@ func TestAnUnchangedValidateIsAnsweredFromMemory(t *testing.T) {
 // after the commit computes that step again, in its own process as through a
 // worker, and the run after it is served from the cache.
 func TestACommitReKeysTheHistoryStepUnderAFixedBaseline(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "candidate-cut-and-history-follow-the-key", "history-reaches-a-job-whose-key-holds-it")
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache", "history-reaches-a-job-whose-key-holds-it")
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	aHomeOfItsOwn(t)

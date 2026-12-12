@@ -249,19 +249,19 @@ func TestRunNestedModuleStaysOutOfTheProviderProfile(t *testing.T) {
 	fx := writeNestedModuleFixture(t)
 
 	t.Run("solo a", func(t *testing.T) {
-		spectest.Proves(t, "go/go-project-toolchain", "module-bounded-coverage", "a-nested-module-stays-out-of-the-solo-profile")
+		spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-nested-module-stays-out-of-the-solo-profile")
 		profile, summary := fx.runSolo(t, fx.a)
 		assertNestedProfileOfA(t, "solo a", profile, summary)
 	})
 
 	t.Run("batch default scope a alone", func(t *testing.T) {
-		spectest.Proves(t, "go/go-project-toolchain", "module-bounded-coverage", "a-nested-module-stays-out-of-a-one-member-batch")
+		spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-nested-module-stays-out-of-a-one-member-batch")
 		results := fx.runBatch(t, "", fx.a)
 		assertNestedProfileOfA(t, "batch a alone", fx.batchProfile(t, fx.a), coverageSummaryOf(t, results[fx.a.ID].Data))
 	})
 
 	t.Run("batch default scope a and sub", func(t *testing.T) {
-		spectest.Proves(t, "go/go-project-toolchain", "module-bounded-coverage", "a-nested-module-stays-out-of-a-union-batch")
+		spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-nested-module-stays-out-of-a-union-batch")
 		results := fx.runBatch(t, "", fx.a, fx.sub)
 		assertNestedProfileOfA(t, "batch a with sub", fx.batchProfile(t, fx.a), coverageSummaryOf(t, results[fx.a.ID].Data))
 		assertNestedProfile(t, "batch sub with a", fx.batchProfile(t, fx.sub), coverageSummaryOf(t, results[fx.sub.ID].Data),
@@ -269,7 +269,7 @@ func TestRunNestedModuleStaysOutOfTheProviderProfile(t *testing.T) {
 	})
 
 	t.Run("batch project scope a and sub", func(t *testing.T) {
-		spectest.Proves(t, "go/go-project-toolchain", "module-bounded-coverage", "a-nested-module-stays-out-of-a-project-scoped-batch")
+		spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-nested-module-stays-out-of-a-project-scoped-batch")
 		results := fx.runBatch(t, coverageScopeProject, fx.a, fx.sub)
 		assertNestedProfileOfA(t, "project-scope a with sub", fx.batchProfile(t, fx.a), coverageSummaryOf(t, results[fx.a.ID].Data))
 		assertNestedProfile(t, "project-scope sub with a", fx.batchProfile(t, fx.sub), coverageSummaryOf(t, results[fx.sub.ID].Data),
@@ -277,7 +277,7 @@ func TestRunNestedModuleStaysOutOfTheProviderProfile(t *testing.T) {
 	})
 
 	t.Run("solo sub", func(t *testing.T) {
-		spectest.Proves(t, "go/go-project-toolchain", "module-bounded-coverage", "a-nested-module-keeps-its-own-measurement")
+		spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-nested-module-keeps-its-own-measurement")
 		profile, summary := fx.runSolo(t, fx.sub)
 		assertNestedProfile(t, "solo sub", profile, summary,
 			nestedFixtureSubTotal, nestedFixtureXPrefix, nestedFixtureYPrefix)

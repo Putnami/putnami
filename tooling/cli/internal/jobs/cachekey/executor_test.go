@@ -1219,9 +1219,9 @@ func TestCacheKeyIncludesProjectDeclaredEnvInputs(t *testing.T) {
 // path-reference form — neither their filePatterns nor their envInputs, and
 // still keys on the extension layer. The same project's test step keys on all.
 func TestCacheKeyLeavesTheCommandLayersOutOfAStepThatDeclaresSo(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-may-read-no-command-option-layer",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-step-that-leaves-the-command-layer-keys-on-no-command-layer-input")
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-may-read-no-command-option-layer",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-step-that-leaves-the-command-layer-keeps-the-extension-layer")
 	ws := makeExecutorTestWorkspace(t)
 	extPath := filepath.Join(ws.Root, "typescript", "extension")

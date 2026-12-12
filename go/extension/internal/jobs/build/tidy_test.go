@@ -40,7 +40,7 @@ func readTidyFile(t *testing.T, dir, name string) string {
 }
 
 func TestRestoreModFiles_RestoresMutatedContent(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "modfile-restoration", "mutated-mod-file-content-is-restored")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "mutated-mod-file-content-is-restored")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/app\n\ngo 1.24\n")
 	writeTidyFile(t, dir, "go.sum", "example.com/dep v1.0.0 h1:abc\n")
@@ -67,7 +67,7 @@ func TestRestoreModFiles_RestoresMutatedContent(t *testing.T) {
 }
 
 func TestRestoreModFiles_DeletesFileCreatedAfterSnapshot(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "modfile-restoration", "a-go-sum-the-run-created-is-deleted")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "a-go-sum-the-run-created-is-deleted")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/app\n")
 	// No go.sum at snapshot time: must be handled without error and
@@ -93,7 +93,7 @@ func TestRestoreModFiles_DeletesFileCreatedAfterSnapshot(t *testing.T) {
 }
 
 func TestRestoreModFiles_DeletesGoModCreatedAfterSnapshot(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "modfile-restoration", "a-go-mod-the-run-created-is-deleted")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "a-go-mod-the-run-created-is-deleted")
 	dir := t.TempDir()
 	// Neither file exists at snapshot time.
 	snap := snapshotModFiles(dir)
@@ -120,7 +120,7 @@ func TestRestoreModFiles_DeletesGoModCreatedAfterSnapshot(t *testing.T) {
 // matches. These tests pin that the build names such additions.
 
 func TestTidyAddedWorkspaceRequirements_ReportsATestOnlyWorkspaceImport(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "tidy-drift-visibility", "a-test-only-workspace-import-is-reported")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "a-test-only-workspace-import-is-reported")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/openapi\n\ngo 1.25\n\nrequire example.com/app v0.0.1\n")
 	snap := snapshotModFiles(dir)
@@ -143,7 +143,7 @@ func TestTidyAddedWorkspaceRequirements_ReportsATestOnlyWorkspaceImport(t *testi
 }
 
 func TestTidyAddedWorkspaceRequirements_IgnoresExternalRequirements(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "tidy-drift-visibility", "an-external-requirement-is-not-reported")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "an-external-requirement-is-not-reported")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/openapi\n\ngo 1.25\n")
 	snap := snapshotModFiles(dir)
@@ -158,7 +158,7 @@ func TestTidyAddedWorkspaceRequirements_IgnoresExternalRequirements(t *testing.T
 }
 
 func TestTidyAddedWorkspaceRequirements_IsSilentWhenGoModIsUnchanged(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "tidy-drift-visibility", "an-unchanged-go-mod-is-silent")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "an-unchanged-go-mod-is-silent")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/openapi\n\ngo 1.25\n\nrequire example.com/security v0.0.1\n")
 	snap := snapshotModFiles(dir)
@@ -179,7 +179,7 @@ func TestTidyAddedWorkspaceRequirements_IsSilentWhenGoModIsUnchanged(t *testing.
 }
 
 func TestRestoreModFiles_RecreatesFileDeletedAfterSnapshot(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "modfile-restoration", "a-file-the-run-removed-is-recreated")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "a-file-the-run-removed-is-recreated")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/app\n")
 	writeTidyFile(t, dir, "go.sum", "example.com/dep v1.0.0 h1:abc\n")
@@ -203,7 +203,7 @@ func TestRestoreModFiles_RecreatesFileDeletedAfterSnapshot(t *testing.T) {
 }
 
 func TestRestoreModFiles_NoChangeIsNoOp(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "modfile-restoration", "an-untouched-tree-is-left-alone")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "an-untouched-tree-is-left-alone")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/app\n")
 	writeTidyFile(t, dir, "go.sum", "example.com/dep v1.0.0 h1:abc\n")
@@ -225,7 +225,7 @@ func TestRestoreModFiles_NoChangeIsNoOp(t *testing.T) {
 }
 
 func TestSnapshotModFiles_EmptyDistinctFromAbsent(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "modfile-restoration", "an-empty-file-is-distinguished-from-an-absent-one")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "an-empty-file-is-distinguished-from-an-absent-one")
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "module example.com/app\n")
 	writeTidyFile(t, dir, "go.sum", "") // present but empty
@@ -371,7 +371,7 @@ func TestUnresolvableWorkspaceModules_ExcludesSelf(t *testing.T) {
 // the transient shape — a proxy that answers nothing — and not the
 // configuration one.
 func TestRunTidyFailure_EmitsWarningDiagnostic(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "offline-tidy-is-a-cacheable-no-op",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"a-tidy-that-ran-and-failed-stays-a-skip")
 	if _, err := toolchain.ResolveGo(); err != nil {
 		t.Skipf("go toolchain unavailable: %v", err)
@@ -429,7 +429,7 @@ func TestRunTidyFailure_EmitsWarningDiagnostic(t *testing.T) {
 // was spawned, and the modfile comparison proves the phase left this task's own
 // cache-key inputs alone.
 func TestRunTidy_DisabledModuleDownloadsRunNoCommand(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "offline-tidy-is-a-cacheable-no-op",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"disabled-module-downloads-run-no-tidy-command")
 	if _, err := toolchain.ResolveGo(); err != nil {
 		t.Skipf("go toolchain unavailable: %v", err)
@@ -485,7 +485,7 @@ func TestRunTidy_DisabledModuleDownloadsRunNoCommand(t *testing.T) {
 // inherited GOPROXY names a reachable proxy, and the tidy phase still runs no
 // command. It is the no-op build-tidy keys on the signal for.
 func TestRunTidy_OfflineSignalRunsNoCommand(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"the-offline-signal-runs-no-tidy-command")
 	if _, err := toolchain.ResolveGo(); err != nil {
 		t.Skipf("go toolchain unavailable: %v", err)

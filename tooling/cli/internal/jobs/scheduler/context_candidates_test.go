@@ -42,7 +42,7 @@ func candidatePaths(files []protocoljob.CandidateFile) []string {
 // file or a candidate elsewhere does not; a task that declares nothing keeps
 // its key.
 func TestACandidateCutIsKeyedAndCarried(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n*.log\n")
 	writeFileAt(t, filepath.Join(root, "app", "run.sh"), "#!/bin/sh\n")
@@ -87,7 +87,7 @@ func TestACandidateCutIsKeyedAndCarried(t *testing.T) {
 // A task whose closure input holds a `git:` pattern receives the cut of each
 // member of its dependency closure; a workspace task receives the whole cut.
 func TestACandidateCutCoversTheKeyedClosure(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
 	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
@@ -123,7 +123,7 @@ func TestACandidateCutCoversTheKeyedClosure(t *testing.T) {
 // which reads back what the key's digest holds; a candidate anywhere in the
 // workspace moves that key.
 func TestTheWorkspaceCutIsOneFileOfTheRun(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "the-workspace-cut-is-one-file-of-the-run")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "the-workspace-cut-is-one-file-of-the-run")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	key := extension.TaskCacheKey{WorkspaceFiles: []string{"git:**"}, Runtime: []string{extproto.RuntimeInputWorkspaceCandidateFiles}}
@@ -160,7 +160,7 @@ func TestTheWorkspaceCutIsOneFileOfTheRun(t *testing.T) {
 // the history and its baseline, so a commit or another baseline moves it, and
 // a run without a baseline keys "none".
 func TestChangeHistoryReachesAJobWhoseKeyHoldsIt(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "history-reaches-a-job-whose-key-holds-it")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "history-reaches-a-job-whose-key-holds-it")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, "putnami.workspace.json"), `{"name": "ws"}`+"\n")
 	treeKeyedGit(t, root, "add", "putnami.workspace.json")
@@ -228,7 +228,7 @@ func TestChangeHistoryReachesAJobWhoseKeyHoldsIt(t *testing.T) {
 // the cut names it without a trailing slash, so the context it reaches
 // validates, and a job that opens the cut at it asks Git.
 func TestANestedRepositoryIsACleanCandidate(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, "app", "nested", "x.go"), "package x\n")
 	treeKeyedGit(t, filepath.Join(root, "app", "nested"), "init", "-q")
@@ -253,7 +253,7 @@ func TestANestedRepositoryIsACleanCandidate(t *testing.T) {
 // moves exactly when the plain key does, except when a file the cut already
 // lists is staged: its index mode joins the listing.
 func TestAWorkspaceCutDeclarationMovesTheKeyWithTheCut(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "the-workspace-cut-is-one-file-of-the-run")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "the-workspace-cut-is-one-file-of-the-run")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	app := ws.ProjectByID("/app")

@@ -230,7 +230,7 @@ func TestSerializeWriteResources_ReadOnlyTasksNotSerialized(t *testing.T) {
 
 func TestSerializeWriteResources_SourceReadersRunAfterTheSourceRewriter(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-source-reader-runs-after-a-rewriter-of-its-run")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-source-reader-runs-after-a-rewriter-of-its-run")
 	lintFix := resourceJob("/p", "lint~format", nil, proj("sources", "source-fixes"), nil)
 	build := resourceJob("/p", "build~compile", nil, nil, proj("sources"))
 	test := resourceJob("/p", "test~test", nil, nil, proj("sources"))
@@ -249,7 +249,7 @@ func TestSerializeWriteResources_SourceReadersRunAfterTheSourceRewriter(t *testi
 
 func TestSerializeWriteResources_SourceReadersRunAfterTheLastRewriter(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-source-reader-runs-after-a-rewriter-of-its-run")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-source-reader-runs-after-a-rewriter-of-its-run")
 	format := resourceJob("/p", "lint~format", nil, proj("sources", "source-fixes"), nil)
 	check := resourceJob("/p", "lint~check", []string{format.Key()}, proj("sources", "source-fixes"), nil)
 	types := resourceJob("/p", "test~types", nil, nil, proj("sources"))
@@ -269,7 +269,7 @@ func TestSerializeWriteResources_SourceReadersRunAfterTheLastRewriter(t *testing
 
 func TestSerializeWriteResources_ASourceReaderARewriterDerivesFromRunsFirst(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-source-reader-a-rewriter-waits-for-runs-before-it")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-source-reader-a-rewriter-waits-for-runs-before-it")
 	generate := resourceJob("/p", "client-generate~generate", nil, nil, proj("sources"))
 	format := resourceJob("/p", "lint~format", nil, proj("sources", "source-fixes"), nil)
 	check := resourceJob("/p", "lint~check", []string{format.Key(), generate.Key()}, proj("sources", "source-fixes"), nil)
@@ -298,7 +298,7 @@ func TestSerializeWriteResources_ASourceReaderARewriterDerivesFromRunsFirst(t *t
 // ordered after it through a fixer that follows it.
 func TestSerializeWriteResources_ASourceWriterThatDoesNotFixKeepsItsReadersFirst(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-writer-that-does-not-fix-sources-keeps-its-readers-first")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-writer-that-does-not-fix-sources-keeps-its-readers-first")
 	for _, name := range []string{"publish~cloud-publish-config", "validate-workspace~codeowners-sync"} {
 		writer := resourceJob("/p", name, nil, proj("sources"), nil)
 		test := resourceJob("/p", "test~test", nil, nil, proj("sources"))

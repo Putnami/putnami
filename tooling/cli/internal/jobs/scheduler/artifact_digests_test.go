@@ -91,7 +91,7 @@ func publishedArtifact(t *testing.T, s *Scheduler, job *ScheduledJob, entry *sto
 // no files is answered from the tree.
 func TestArtifactDigests_AHitPublishesTheDigestItsEntryRecorded(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
 	root := t.TempDir()
 	s, job := artifactProducer(root)
 	gen := filepath.Join(root, "app", ".gen")
@@ -148,7 +148,7 @@ func TestArtifactDigests_AHitPublishesTheDigestItsEntryRecorded(t *testing.T) {
 // binds publishes nothing.
 func TestArtifactDigests_AnEmptyOutputPublishesTheEmptyDigest(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
 	root := t.TempDir()
 	s, job := artifactProducer(root)
 	task := job.Extension.Tasks["generate"]
@@ -182,7 +182,7 @@ func TestArtifactDigests_AnEmptyOutputPublishesTheEmptyDigest(t *testing.T) {
 // consumer reads the files.
 func TestArtifactDigests_AStatusOnlyHitDoesNotServeAnArtifact(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
 	s, job := artifactProducer(t.TempDir())
 	recorded := &store.ResultOnlyTaskEntry{Result: &store.EntryResult{Status: "success"}}
 	if got := s.serveStatusOnlyHit(job, "key", recorded, ReuseLocalCache, &sync.Mutex{}, map[string]string{}); got != nil {

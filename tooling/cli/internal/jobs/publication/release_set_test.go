@@ -47,7 +47,7 @@ const testRevision = "8d5edb7513d93b9165ba2a7cb48466d022fc3f63"
 const testTree = "c0ffee5f1e2d3c4b5a69788796a5b4c3d2e1f0a9"
 
 func TestReleaseUsesDeclaredNamespaceIndependentlyOfWorkspaceName(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "every-listed-head-is-resolved-once")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "every-listed-head-is-resolved-once")
 	for _, existing := range []bool{false, true} {
 		t.Run(fmt.Sprintf("existing-head-%t", existing), func(t *testing.T) {
 			ws, _, _ := releaseSetWorkspace(t)
@@ -136,7 +136,7 @@ func TestAReleaseSetConsumerIsNotMeasuredAgainstTheHead(t *testing.T) {
 // release-set mode, its distribution policy read and the release node every
 // consumer waits for follow the trait.
 func TestARegistryPublisherOfAnyNameJoinsTheReleaseSet(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "publication-follows-declared-effects", "a-registry-publisher-of-any-name-joins-the-release-set")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-registry-publisher-of-any-name-joins-the-release-set")
 	ship := ReleaseSetOptions{Commands: []string{"ship"}, Publishes: true, All: true, Channels: []string{"canary"}}
 	if got := RequestedReleaseSetMode(ship); got != ReleaseSetAll {
 		t.Fatalf("a registry publisher named ship has mode %v, want all", got)
@@ -617,7 +617,7 @@ func TestReleaseSetScopePlanningKeepsOnlyMembersAndTheirPublishers(t *testing.T)
 }
 
 func TestReleaseSetScopePlanningRetainsVerificationProviders(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "mixed-publication-retains-verification-without-extra-writes")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "mixed-publication-retains-verification-without-extra-writes")
 	for _, changed := range []bool{true, false} {
 		t.Run(fmt.Sprintf("changed=%t", changed), func(t *testing.T) {
 			ws, upstream, downstream := releaseSetWorkspace(t)
@@ -756,7 +756,7 @@ func TestReleaseSetScopePlanningNilVerificationIsPublishOnly(t *testing.T) {
 // Without them the planner plans no generated client, and a fresh checkout
 // fails to compile the member.
 func TestReleaseSetScopePlanningKeepsTheProvidersOfCommandDependencies(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-keeps-command-dependency-providers", "command-dependency-providers-survive-final-scope")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "command-dependency-providers-survive-final-scope")
 	ws, upstream, downstream := releaseSetWorkspace(t)
 	downstream.Config = &wsproto.ProjectConfig{Commands: map[string]wsproto.ProjectCommand{
 		"package": {DependsOn: []string{"docs-generate"}},
@@ -1002,7 +1002,7 @@ func TestReleaseSetScopePlanningNarrowsEmptyChannelPlanToMembers(t *testing.T) {
 }
 
 func TestReleaseSetScopePlanningUsesTheMetadataPublisherForBuiltinOCI(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "member-plans-its-declaring-publisher")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "member-plans-its-declaring-publisher")
 
 	project := &workspace.Project{
 		ID: "/service", Name: "service", Version: "1.1.0", Type: "application",
@@ -1117,7 +1117,7 @@ func TestReleaseProjectsReadsOnlyDeclaredMembers(t *testing.T) {
 // provenance, so one project contributes several members — including two in
 // one ecosystem — and every one of them is selected independently.
 func TestOneProjectYieldsSeveralMembers(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "one-project-yields-several-members")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "one-project-yields-several-members")
 	project := &workspace.Project{
 		ID: "/service", Name: "@putnami/service", Version: "1.2.0", Type: "app",
 		Metadata: releaseSetProjectMembers(t,
@@ -1324,7 +1324,7 @@ func releaseSetRoute(name string, steps ...string) *modelextension.ExtensionDesc
 // other head is kept only as its own compare-and-swap expectation, so a release
 // advances two channels that were read at the same instant.
 func TestPrepareReleaseSetResolvesEveryListedChannel(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "every-listed-head-is-resolved-once")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "every-listed-head-is-resolved-once")
 	ws, _, downstream := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, map[string]string{downstream.ID: digestFor('9')})
 
@@ -1583,7 +1583,7 @@ func TestReleaseConflictFailsWithoutOutcome(t *testing.T) {
 }
 
 func TestPrepareReleaseSetOnExistingHeadReleasesFromResolvedRef(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "every-listed-head-is-resolved-once")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "every-listed-head-is-resolved-once")
 	ws, _, _ := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	head := releaseSetHead(t)
@@ -1728,7 +1728,7 @@ func TestAttachReleaseSetContextUsesOneSDKOwnedContextOnPackageAndPublish(t *tes
 }
 
 func TestReleaseSetAttachPlanRoutesOneProjectToExactSelectedArtifactSteps(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "selected-member-routes-exact-artifact-steps")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "selected-member-routes-exact-artifact-steps")
 	project := &workspace.Project{ID: "/service", Name: "@putnami/service"}
 	publisher := &modelextension.ExtensionDescription{Name: "@putnami/typescript"}
 	plan := &releaseset.Plan{Members: []releaseset.PlannedMember{
@@ -1884,7 +1884,7 @@ func TestReleaseSetAttachPlanSharesTheConfigPublishRouteAcrossEnvironments(t *te
 // needs, never a registry write. Only the unselected member's publication
 // goes, and the edges that pointed at it.
 func TestReleaseSetAttachPlanKeepsUnselectedPackageStepAKeptJobNeeds(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "selected-member-routes-exact-artifact-steps")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "selected-member-routes-exact-artifact-steps")
 	project := &workspace.Project{ID: "/service", Name: "@putnami/service"}
 	publisher := &modelextension.ExtensionDescription{Name: "@putnami/typescript"}
 	run := &ReleaseSetRun{
@@ -1978,7 +1978,7 @@ func TestReleaseSetAttachPlanKeepsUnselectedPackageStepAKeptJobNeeds(t *testing.
 }
 
 func TestReleaseSetAttachPlanRoutesPackageAndPublicationToDistinctProviders(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "distinct-package-provider-and-publication-owner-survive-final-scope")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "distinct-package-provider-and-publication-owner-survive-final-scope")
 	project := &workspace.Project{ID: "/cloud", Name: "@putnami/cloud"}
 	packager := &modelextension.ExtensionDescription{Name: "@putnami/go"}
 	publisher := &modelextension.ExtensionDescription{Name: "@putnami/cloud"}
@@ -3073,7 +3073,7 @@ func TestReleaseMemberProjectRecordsTheLogicalIdentity(t *testing.T) {
 // the branch changed instead of the whole workspace — and `canary`, which
 // belongs to main, is never moved by a pull request.
 func TestPrepareReleaseSetMeasuresAgainstBaselineChannel(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "an-empty-channel-measures-against-the-named-baseline")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "an-empty-channel-measures-against-the-named-baseline")
 	ws, upstream, downstream := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, map[string]string{downstream.ID: digestFor('9')})
 
@@ -3156,7 +3156,7 @@ func TestPrepareReleaseSetMeasuresAgainstBaselineChannel(t *testing.T) {
 // against it exactly as it did before a baseline could be named, so a member
 // the pull request already republished is not republished again.
 func TestPrepareReleaseSetPrefersTheAdvancedChannelsOwnHead(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "an-advanced-channel-with-a-head-ignores-the-baseline")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "an-advanced-channel-with-a-head-ignores-the-baseline")
 	ws, _, downstream := releaseSetWorkspace(t)
 
 	t.Run("own head wins", func(t *testing.T) {
@@ -3220,7 +3220,7 @@ func TestPrepareReleaseSetPrefersTheAdvancedChannelsOwnHead(t *testing.T) {
 // wherever nothing measures impact against a head, and wherever it could not be
 // read at all: the flag is answered before anything is packaged.
 func TestReleaseSetBaselineChannelIsRefusedWhereItCannotBeRead(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "a-baseline-channel-that-cannot-be-read-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-baseline-channel-that-cannot-be-read-is-refused")
 	if _, err := ParseReleaseSetBaselineChannel("  ", []string{"canary"}); err != nil {
 		t.Fatalf("an unset baseline = %v, want no error", err)
 	}
@@ -3316,7 +3316,7 @@ func staleReleaseSetHead(t *testing.T) *distribution.ChannelHead {
 // advanced channel holds, reads it without advancing it, and still advances
 // canary from canary's own head (D14).
 func TestPrepareReleaseSetInheritsFromTheInheritChannel(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "an-inherit-channel-is-the-baseline-whatever-the-channel-holds")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "an-inherit-channel-is-the-baseline-whatever-the-channel-holds")
 	ws, upstream, downstream := releaseSetWorkspace(t)
 
 	t.Run("over the advanced channel's own head", func(t *testing.T) {
@@ -3418,7 +3418,7 @@ func TestPrepareReleaseSetInheritsFromTheInheritChannel(t *testing.T) {
 // release a set that drops what the missing one was meant to carry: the
 // publication is refused as a usage error before anything is planned.
 func TestPrepareReleaseSetRefusesAnInheritChannelWithoutAHead(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "an-inherit-channel-without-a-head-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "an-inherit-channel-without-a-head-is-refused")
 	ws, _, _ := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	heads := releaseSetHead(t)
@@ -3444,7 +3444,7 @@ func TestPrepareReleaseSetRefusesAnInheritChannelWithoutAHead(t *testing.T) {
 // would be advanced: it is read and never moved. The flag is answered before
 // anything is packaged.
 func TestReleaseSetInheritChannelIsRefusedWhereItCannotApply(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "an-inherit-channel-that-cannot-apply-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "an-inherit-channel-that-cannot-apply-is-refused")
 	if got, err := ParseReleaseSetInheritChannel("  ", []string{"canary"}, ""); err != nil || got != "" {
 		t.Fatalf("an unset inherit channel = %q, %v; want none", got, err)
 	}
@@ -3586,8 +3586,8 @@ func pullRequestDownstream() distribution.ReleaseSetMember {
 // this commit, and plans nothing to build. canary is still the baseline and the
 // only channel the release advances.
 func TestPrepareReleaseSetReleasesWhatTheReuseChannelPublished(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-selected-member-is-released-from-the-reuse-channel")
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-source-revision", "a-record-the-final-head-built-is-reused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-selected-member-is-released-from-the-reuse-channel")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-record-the-final-head-built-is-reused")
 	ws, upstream, downstream := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, map[string]string{downstream.ID: digestFor('9')})
 	heads := releaseSetHead(t)
@@ -3664,7 +3664,7 @@ func TestPrepareReleaseSetReleasesWhatTheReuseChannelPublished(t *testing.T) {
 // the commit, its tree is dropped exactly like a built member's, and the
 // inherited member keeps its head's record.
 func TestReleaseSetReusedMemberCarriesTheRunTree(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-selected-member-is-released-from-the-reuse-channel")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-selected-member-is-released-from-the-reuse-channel")
 	ws, upstream, downstream := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, map[string]string{downstream.ID: digestFor('9')})
 	for _, moved := range []bool{false, true} {
@@ -3709,8 +3709,8 @@ func TestReleaseSetReusedMemberCarriesTheRunTree(t *testing.T) {
 // backwards, or differs from this run's version by more than the
 // commit-derived suffix is built as if no reuse channel were named.
 func TestReleaseSetReuseBuildsWhatTheReuseHeadCannotVouchFor(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-member-the-reuse-head-cannot-vouch-for-is-built")
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-source-revision", "a-record-inherited-from-an-earlier-push-is-built")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-member-the-reuse-head-cannot-vouch-for-is-built")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-record-inherited-from-an-earlier-push-is-built")
 	const (
 		mainSuffix        = "20261014120000-abc1234"
 		pullRequestSuffix = "20261013110000-def5678"
@@ -3877,7 +3877,7 @@ func TestReleaseSetReuseBuildsWhatTheReuseHeadCannotVouchFor(t *testing.T) {
 // carry, so the dependent is built too, and so is a dependent of that
 // dependent, until every reused record agrees with the final set.
 func TestReleaseSetReuseDemotesAMemberWhoseDependencyIsBuilt(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-reused-member-whose-dependency-is-built-is-built")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reused-member-whose-dependency-is-built-is-built")
 
 	t.Run("the dependency stays at the baseline's version", func(t *testing.T) {
 		ws, upstream, downstream := releaseSetWorkspace(t)
@@ -3948,7 +3948,7 @@ func TestReleaseSetReuseDemotesAMemberWhoseDependencyIsBuilt(t *testing.T) {
 // the option, byte for byte, so an extension built before reuse existed reads
 // the same plan it always did.
 func TestReleaseSetPlanThatReusesNothingKeepsItsBytes(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-plan-that-reuses-nothing-keeps-its-bytes")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-plan-that-reuses-nothing-keeps-its-bytes")
 	ws, upstream, downstream := releaseSetWorkspace(t)
 	useReleaseSetProvenance(t, map[string]string{downstream.ID: digestFor('9')})
 	without := buildTestPlan(t, releaseSetRequest(), ws, releaseSetHead(t))
@@ -3998,7 +3998,7 @@ func TestReleaseSetPlanThatReusesNothingKeepsItsBytes(t *testing.T) {
 // a tagged publish without --channel is not refused for it. The tagged case is
 // answered before any other.
 func TestReleaseSetTaggedPublicationIgnoresTheReuseChannel(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-tagged-publication-ignores-the-reuse-channel")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-tagged-publication-ignores-the-reuse-channel")
 	tagged := cachekey.RunVersions{"": &cachekey.JobContextVersion{Base: "1.0.0", Full: "1.0.0", Tagged: true, Tag: "v1.0.0"}}
 	for _, channel := range []string{"canary", ""} {
 		options, err := BuildReleaseSetOptions(ReleaseSetRequest{
@@ -4048,9 +4048,9 @@ func TestReleaseSetTaggedPublicationIgnoresTheReuseChannel(t *testing.T) {
 // like every other revision input. A plan that somehow reaches the planner
 // without a revision reuses nothing.
 func TestReleaseSetReuseSourceRevisionGoesWithItsChannel(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-source-revision", "a-reuse-channel-without-its-source-revision-is-refused")
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-source-revision", "a-reuse-source-revision-without-a-reuse-channel-is-refused")
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-source-revision", "a-reuse-source-revision-that-is-not-a-full-commit-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-channel-without-its-source-revision-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-source-revision-without-a-reuse-channel-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-source-revision-that-is-not-a-full-commit-is-refused")
 	if got, err := ParseReleaseSetReuseSourceRevision("  ", ""); err != nil || got != "" {
 		t.Fatalf("no reuse pair = %q, %v; want none", got, err)
 	}
@@ -4097,7 +4097,7 @@ func TestReleaseSetReuseSourceRevisionGoesWithItsChannel(t *testing.T) {
 // only to an --impacted publication that advances a channel. A tagged
 // publication ignores it instead (TestReleaseSetTaggedPublicationIgnoresTheReuseChannel).
 func TestReleaseSetReuseChannelIsRefusedWhereItCannotApply(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-reuse-channel-that-cannot-apply-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-channel-that-cannot-apply-is-refused")
 	if got, err := ParseReleaseSetReuseChannel("  ", []string{"canary"}, "", ""); err != nil || got != "" {
 		t.Fatalf("an unset reuse channel = %q, %v; want none", got, err)
 	}

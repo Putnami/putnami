@@ -404,7 +404,7 @@ func writeCommittedInfra(t *testing.T, projectPath string) {
 // is the canonical artifact with its digest, and the strict parser accepts the
 // committed copy and derives the artifact's digest.
 func TestDoGenerate_CommitsTheRouteInventoryWithoutItsDigest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "successful-hooks-commit-the-aggregate-without-its-digest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "successful-hooks-commit-the-aggregate-without-its-digest")
 	mockBunResolution(t)
 	ctx, projectPath := newInfraHookProject(t)
 	mockRouteHook(t, projectPath, map[string]string{"web": webRoutesFragment, "application": applicationRoutesFragment})
@@ -459,7 +459,7 @@ func TestDoGenerate_CommitsTheRouteInventoryWithoutItsDigest(t *testing.T) {
 // A warm build leaves an unchanged committed inventory untouched, a changed
 // one replaces it whole, and staging leaves nothing else in schema/.
 func TestDoGenerate_RewritesTheRouteInventoryOnlyWhenItChanges(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "an-unchanged-inventory-is-not-rewritten")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "an-unchanged-inventory-is-not-rewritten")
 	mockBunResolution(t)
 	ctx, projectPath := newInfraHookProject(t)
 	mockRouteHook(t, projectPath, map[string]string{"web": webRoutesFragment, "application": applicationRoutesFragment})
@@ -507,7 +507,7 @@ func TestDoGenerate_RewritesTheRouteInventoryOnlyWhenItChanges(t *testing.T) {
 // advertises it. The same complete hook without a fragment is an absence, and
 // the next run removes the copy.
 func TestDoGenerate_CommitsAKnownEmptyRouteInventory(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-complete-empty-fragment-commits-an-empty-inventory")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-complete-empty-fragment-commits-an-empty-inventory")
 	mockBunResolution(t)
 	ctx, projectPath := newInfraHookProject(t)
 	writeCommittedRoutes(t, projectPath, committedRouteInventory(t, webRoutesFragment))
@@ -545,7 +545,7 @@ func TestDoGenerate_CommitsAKnownEmptyRouteInventory(t *testing.T) {
 // plain package without an extension manifest, and a project whose route
 // producer was removed from its dependencies.
 func TestDoGenerate_RemovesTheRouteInventoryWithoutAProducer(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "complete-evaluations-without-a-fragment-remove-the-committed-copy")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "complete-evaluations-without-a-fragment-remove-the-committed-copy")
 
 	t.Run("a complete hook that writes no fragment", func(t *testing.T) {
 		mockBunResolution(t)
@@ -625,7 +625,7 @@ func TestDoGenerate_RemovesTheRouteInventoryWithoutAProducer(t *testing.T) {
 // requirements or commits: neither is evidence that the project serves no
 // route.
 func TestDoGenerate_FailsWhenARouteProducerIsUnavailable(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "unavailable-route-producers-fail-generate")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "unavailable-route-producers-fail-generate")
 	prior := committedRouteInventory(t, webRoutesFragment, applicationRoutesFragment)
 
 	t.Run("a hook reports its routes unavailable after writing a fragment and a requirement", func(t *testing.T) {
@@ -765,7 +765,7 @@ func writeBody(body string) func(t *testing.T, path string) {
 // fragment or runs beside a hook that reported complete: neither its fragment
 // nor its silence is evidence of the routes the project serves.
 func TestDoGenerate_FailsWithoutACompleteRouteEvaluation(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
 	prior := committedRouteInventory(t, webRoutesFragment, applicationRoutesFragment)
 
 	t.Run("a legacy hook that wrote no fragment", func(t *testing.T) {
@@ -834,10 +834,10 @@ func TestDoGenerate_FailsWithoutACompleteRouteEvaluation(t *testing.T) {
 // different roots. A sibling in the same batch whose hook reported complete
 // still commits its own facts.
 func TestDoGenerate_RouteProducerFailureIsBatchEqualToSolo(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "unavailable-route-producers-fail-generate")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-failed-generate-preserves-the-committed-route-and-infra-facts")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-batched-generate-commits-the-solo-bytes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "unavailable-route-producers-fail-generate")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-missing-or-malformed-route-evaluation-fails-naming-the-hook")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-failed-generate-preserves-the-committed-route-and-infra-facts")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-batched-generate-commits-the-solo-bytes")
 	prior := committedRouteInventory(t, webRoutesFragment, applicationRoutesFragment)
 
 	cases := []struct {
@@ -936,7 +936,7 @@ func TestDoGenerate_RouteProducerFailureIsBatchEqualToSolo(t *testing.T) {
 // exactly as they stand: an absent or broken producer is never evidence that
 // the project serves no route.
 func TestDoGenerate_PreservesTheRouteInventoryWhenHooksFailOrDoNotRun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-failed-generate-preserves-the-committed-route-and-infra-facts")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-failed-generate-preserves-the-committed-route-and-infra-facts")
 	prior := committedRouteInventory(t, webRoutesFragment, applicationRoutesFragment)
 
 	assertPreserved := func(t *testing.T, projectPath string) {
@@ -1044,7 +1044,7 @@ func TestBuiltInBiomeConfigKeepsTheCommittedRouteInventoryExpanded(t *testing.T)
 // The solo and batched generate entry points share doGenerate, so the
 // committed inventory is the same bytes whichever path wrote it.
 func TestDoGenerate_CommittedRouteInventoryIsBatchEqualToSolo(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "a-batched-generate-commits-the-solo-bytes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "a-batched-generate-commits-the-solo-bytes")
 	mockBunResolution(t)
 	fragments := map[string]string{"web": webRoutesFragment, "application": applicationRoutesFragment}
 

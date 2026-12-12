@@ -16,7 +16,7 @@ import (
 )
 
 func TestReleasePlanCallbackWithoutAfterIsRefusedAtCapture(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "private-selected-publication-handoff", "callback-without-after-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "callback-without-after-refused")
 	for _, after := range []string{"", " "} {
 		t.Run("after="+after, func(t *testing.T) {
 			t.Setenv(InternalReleasePlanCallbackEnv, "http://127.0.0.1:123/v1/release-plan")

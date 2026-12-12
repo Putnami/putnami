@@ -90,7 +90,7 @@ func planArtifacts(t *testing.T, ws *workspace.Workspace, ext *extension.Extensi
 // reads and the output ports each producer publishes.
 func TestPlan_AnArtifactBindingPlansItsProducers(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "an-artifact-binding-plans-its-producers")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
 	planned, err := planArtifacts(t, artifactWorkspace(), artifactExtension(t, nil), "/app")
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
@@ -139,7 +139,7 @@ func TestPlan_AnArtifactBindingPlansItsProducers(t *testing.T) {
 // direct dependency runs. An optional one plans, with no producer.
 func TestPlan_ARequiredArtifactProducerThatIsMissingFails(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "an-artifact-binding-plans-its-producers")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
 	pruned := artifactExtension(t, func(m *extension.Manifest) {
 		m.Commands["test"].Run[0].If = "params.emit"
 	})
@@ -170,7 +170,7 @@ func TestPlan_ARequiredArtifactProducerThatIsMissingFails(t *testing.T) {
 // planning, naming the consumer, the port and the producer.
 func TestPlan_AProducerWithoutTheArtifactFails(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "an-artifact-binding-plans-its-producers")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
 	ext := artifactExtension(t, func(m *extension.Manifest) {
 		compile := m.Tasks["compile"]
 		compile.Declares = nil

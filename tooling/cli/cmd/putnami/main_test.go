@@ -245,7 +245,7 @@ func TestRunMainRefusesInsideAHostedFetch(t *testing.T) {
 // While an interactive child runs, the shutdown bound outlasts the budget the
 // child has to exit on its own; once it is gone, the bound is the plain one.
 func TestShutdownTimeoutNow_CoversTheInteractiveBudget(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-waits-for-an-interactive-child-after-a-terminal-signal")
 	if got := shutdownTimeoutNow(); got != shutdownTimeout {
 		t.Fatalf("shutdownTimeoutNow() = %s without an interactive child, want %s", got, shutdownTimeout)
@@ -262,7 +262,7 @@ func TestShutdownTimeoutNow_CoversTheInteractiveBudget(t *testing.T) {
 // A forced exit, from a second signal or from the bound, kills the interactive
 // child before the CLI exits, so the child does not outlive it.
 func TestWaitForShutdown_ForcedExitKillsTheInteractiveChild(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"a-second-signal-kills-the-interactive-child-at-once")
 	for name, signals := range map[string]int{"second signal": 2, "timeout": 1} {
 		t.Run(name, func(t *testing.T) {

@@ -13,7 +13,7 @@ const (
 	testModule = "go.example.com/lib"
 
 	feature     = "go/go-project-toolchain"
-	requirement = "api-compatibility-marker"
+	requirement = "compatibility-markers"
 )
 
 func files(sources map[string]string) []File {

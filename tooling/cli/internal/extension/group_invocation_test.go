@@ -33,7 +33,7 @@ func loadGroupInvocationFixture(t *testing.T) []*ExtensionDescription {
 // as its first argument; without such a default it stays an unknown
 // subcommand.
 func TestResolveGroupInvocation(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-group-default-takes-positionals",
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"a-word-that-names-no-subcommand-runs-the-positional-default")
 	extensions := loadGroupInvocationFixture(t)
 	for _, tc := range []struct {
@@ -70,7 +70,7 @@ func TestResolveGroupInvocation(t *testing.T) {
 // Stamped below 15, a manifest whose group default takes positionals does not
 // load: discovery skips it with the reason and the remedy.
 func TestLoadExtension_PositionalDefaultBelowItsContractIsSkipped(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-group-default-takes-positionals",
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"a-manifest-with-a-positional-default-requires-contract-15")
 	data, err := os.ReadFile(filepath.Join(groupInvocationFixture, ManifestFilename))
 	if err != nil {

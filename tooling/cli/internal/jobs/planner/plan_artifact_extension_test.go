@@ -30,7 +30,7 @@ func otherTscExtension() *extension.ExtensionDescription {
 // the artifact, and plans no failure for a declaration it never made.
 func TestPlan_AnUpstreamProducerIsAStepOfTheConsumersExtension(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "an-artifact-binding-plans-its-producers")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
 	projects := []*workspace.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@test/ts"}, Dependencies: []string{"/lib", "/direct"}},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/ts"}},

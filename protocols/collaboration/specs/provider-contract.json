@@ -13,11 +13,7 @@
   "requirements": [
     {
       "id": "one-closed-catalog",
-      "text": "Each contract version names its operations, and creating mutations take an idempotency key."
-    },
-    {
-      "id": "well-formed-operations",
-      "text": "Every catalog operation is well formed."
+      "text": "Each contract version names its well-formed operations, and creating mutations take an idempotency key."
     },
     {
       "id": "strict-documents",
@@ -41,7 +37,7 @@
     },
     {
       "id": "no-credential-in-a-binding",
-      "text": "A binding setting with a credential-named member or a URL carrying a password or an http or https user is refused, and the CLI reports it without echoing it."
+      "text": "A binding setting with a credential-named member, or a URL carrying a password or an http(s) user, is refused and never echoed."
     },
     {
       "id": "truthful-provider-declarations",
@@ -53,23 +49,15 @@
     },
     {
       "id": "bounded-documents",
-      "text": "Maximal documents fit the size bound, and Serve shortens a page above it."
-    },
-    {
-      "id": "bounded-pages",
-      "text": "The CLI refuses a page above the requested size."
+      "text": "Maximal documents fit the size bound; Serve shortens a larger page and the CLI refuses it."
     },
     {
       "id": "absent-is-not-empty",
       "text": "An absent list and an empty list stay distinct through a re-encoding."
     },
     {
-      "id": "task-scenarios",
-      "text": "Every tasks provider passes the shared task scenarios."
-    },
-    {
-      "id": "proposal-scenarios",
-      "text": "Every proposals provider passes the shared proposal scenarios."
+      "id": "shared-scenarios",
+      "text": "Every tasks, proposals and memory provider passes its shared scenarios, which normalize each request's page and workspace."
     },
     {
       "id": "proposal-comments",
@@ -81,23 +69,11 @@
     },
     {
       "id": "task-context",
-      "text": "A task's context members survive a re-encoding, and invalid ones are refused."
-    },
-    {
-      "id": "declared-task-context",
-      "text": "Only tasks.get declares context members."
-    },
-    {
-      "id": "memory-scenarios",
-      "text": "Every memory provider passes the shared memory scenarios."
+      "text": "Only tasks.get declares context members; they survive a re-encoding, and invalid ones are refused."
     },
     {
       "id": "missions-provider-semantics",
-      "text": "A missions provider keeps one decision per key and one reply per message, an older sync never overwrites a newer one, and concurrent callers lose no write."
-    },
-    {
-      "id": "missions-session-report",
-      "text": "A missions provider keeps each session's last reported stage and usage."
+      "text": "A missions provider keeps one decision per key, one reply per message and each session's last stage and usage; an older sync never overwrites a newer one, and concurrent callers lose no write."
     },
     {
       "id": "missions-status",
@@ -108,24 +84,8 @@
       "text": "A mission nothing holds any more is retired."
     },
     {
-      "id": "declared-missed-syncs",
-      "text": "A provider gets missedSyncs only when it declares it, and keeps it."
-    },
-    {
-      "id": "declared-page-url",
-      "text": "A proposal's pageUrl is a validated link only declaring operations answer."
-    },
-    {
-      "id": "declared-session-url",
-      "text": "A sync's sessionUrl, an https address or empty, goes only to a declaring provider."
-    },
-    {
-      "id": "declared-last-prompt",
-      "text": "A sync's lastPrompt is bounded text sent only to a declaring provider."
-    },
-    {
-      "id": "scenarios-normalize-requests",
-      "text": "The scenarios normalize each request's page and workspace."
+      "id": "declared-members",
+      "text": "missedSyncs, sessionUrl and lastPrompt go only to a provider that declares them, pageUrl comes only from declaring operations, and all are validated."
     },
     {
       "id": "refused-before-the-provider",
@@ -133,15 +93,11 @@
     },
     {
       "id": "exact-identity",
-      "text": "An answer for another item makes a read unavailable and a mutation unresolved."
-    },
-    {
-      "id": "missions-identity-and-reconciliation",
-      "text": "A missions answer for another mission or message is unresolved."
+      "text": "An answer for another item, mission, message or run leaves a mutation unresolved and a read unavailable."
     },
     {
       "id": "uncertain-writes-are-unresolved",
-      "text": "A mutation whose provider started and gave no valid answer is unresolved."
+      "text": "A mutation whose provider started and gave no valid answer is unresolved, and change finalize never repeats it."
     },
     {
       "id": "invalid-answers-are-refused",
@@ -152,16 +108,12 @@
       "text": "No envelope carries provider stderr or a credential."
     },
     {
-      "id": "callers-never-repeat-an-unresolved-write",
-      "text": "The change finalize command never repeats an unresolved write."
-    },
-    {
       "id": "version-one-documents-never-change",
       "text": "The frozen version 1 documents keep parsing and keep their digests."
     },
     {
       "id": "missions-v2-includes-v1",
-      "text": "Missions version 2 includes version 1."
+      "text": "Missions version 2 includes version 1, and the local provider serves it and passes its scenarios."
     },
     {
       "id": "missions-typed-runs",
@@ -170,14 +122,6 @@
     {
       "id": "missions-run-semantics",
       "text": "Runs start idempotently, end once, and page latest first."
-    },
-    {
-      "id": "missions-run-identity",
-      "text": "A run answer for another run or mission leaves a write unresolved and a read unavailable."
-    },
-    {
-      "id": "local-provider-serves-missions-v2",
-      "text": "The local provider serves missions version 2 and passes its scenarios."
     }
   ],
   "decisions": [

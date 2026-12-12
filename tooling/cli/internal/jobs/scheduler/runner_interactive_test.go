@@ -218,7 +218,7 @@ func TestRunJobInteractive_PropagatesNonZeroExit(t *testing.T) {
 // A kill that lands before the child started ends it as soon as it started,
 // and counts as forced.
 func TestInteractiveHold_AKillBeforeTheStartEndsTheChildOnceStarted(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-holds-the-interactive-child-from-before-its-start")
 	kills := 0
 	h := holdInteractive(func() { kills++ })
@@ -240,7 +240,7 @@ func TestInteractiveHold_AKillBeforeTheStartEndsTheChildOnceStarted(t *testing.T
 
 // A kill that lands once the child runs ends it at once.
 func TestInteractiveHold_AKillAfterTheStartEndsTheChild(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-holds-the-interactive-child-from-before-its-start")
 	kills := 0
 	h := holdInteractive(func() { kills++ })
@@ -260,7 +260,7 @@ func TestInteractiveHold_AKillAfterTheStartEndsTheChild(t *testing.T) {
 // A child that failed to start is never killed, and its release leaves
 // nothing held.
 func TestInteractiveHold_AFailedStartReleasesTheHold(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-command-stops-on-its-own-terms",
+	spectest.Proves(t, "cli/job-planning-execution", "extension-command-host-rpc",
 		"the-cli-holds-the-interactive-child-from-before-its-start")
 	kills := 0
 	h := holdInteractive(func() { kills++ })

@@ -41,7 +41,7 @@ func gitListedKey(t *testing.T, f *captureFixture, job *ScheduledJob) string {
 // A task's declared output, a restore and a source rewriter each make the next
 // key of a job that keys the workspace's `git:**` the key Git's listing gives.
 func TestAWriteOfTheRunMovesTheWorkspaceCutKey(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	t.Run("a declared output", func(t *testing.T) {
 		producer, check := layersProducer(), workspaceCutCheck()
 		f := newCaptureFixture(t, producer, check)
@@ -95,7 +95,7 @@ func TestAWriteOfTheRunMovesTheWorkspaceCutKey(t *testing.T) {
 // outputs of a task (invalidateWritten) and after a source rewriter
 // (invalidateEverything) alike: either order reversed fails it.
 func TestAKeyBetweenTheInvalidationsKeepsNoStaleCut(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
 	for _, tc := range []struct {
 		name  string
@@ -145,7 +145,7 @@ func notesCheck() *ScheduledJob {
 // below it. Otherwise the next key lists the candidates again and holds what
 // Git's listing gives, the written file included.
 func TestAWriteUnderAnExcludedPutnamiKeepsTheCandidateDigests(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	for _, tc := range []struct {
 		name, gitignore string
 		// tracked is a file below .putnami the index tracks, or "".
@@ -531,7 +531,7 @@ func TestRestoreThatWroteNothingKeepsTheSourceBinding(t *testing.T) {
 // invalidation steps, so a key that reads the stamp reads it again: a refresh
 // that dropped the invalidation would run neither.
 func TestTheSourceBindingRefreshInvalidatesTheStamp(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	job := layersProducer()
 	f := newCaptureFixture(t, job)
 	cutRepository(t, f)

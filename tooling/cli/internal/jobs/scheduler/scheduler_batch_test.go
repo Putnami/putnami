@@ -403,7 +403,7 @@ func declareBatchKind(job *ScheduledJob, kind string) {
 // lint counters, progress, log and summary for diagnostics, the test and
 // coverage ones for verification, and neither without a kind.
 func TestBatchMemberTalliesByItsDeclaredBatchKind(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"a-batch-member-tallies-by-its-declared-batchable-kind")
 	wire := batchWireResult{
 		ProjectID: "/a",
@@ -492,7 +492,7 @@ func TestBatchMemberTalliesByItsDeclaredBatchKind(t *testing.T) {
 // its batch projection names the test command but reports neither test
 // progress nor a test summary, even when it fails.
 func TestABuildStepOfTheTestCommandProjectsNoTestLines(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"a-batch-member-tallies-by-its-declared-batchable-kind")
 	ws, planned := makeBuildBatchSchedulerFixture(t)
 	job := planned[0]
@@ -519,7 +519,7 @@ func TestABuildStepOfTheTestCommandProjectsNoTestLines(t *testing.T) {
 // A batch member's phase is the phase its task declares, else its step id,
 // else "batch": its arguments no longer name it.
 func TestBatchMemberPhaseIsItsDeclaredPhaseElseItsStepID(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"a-batch-member-phase-is-its-declared-phase-else-its-step-id")
 	_, lint := makeBatchSchedulerFixture(t, "")
 	_, build := makeBuildBatchSchedulerFixture(t)

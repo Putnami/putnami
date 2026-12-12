@@ -196,7 +196,7 @@ func hostName(p platform) string {
 // An isolated install links a platform package only next to the real directory
 // of @biomejs/biome, which node_modules/@biomejs/biome is a symbolic link to.
 func TestResolveInNodeModules_NativeBiomeOfAnIsolatedInstall(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "no-node-on-the-host", "lint-starts-the-native-biome-of-the-platform-package")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "lint-starts-the-native-biome-of-the-platform-package")
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

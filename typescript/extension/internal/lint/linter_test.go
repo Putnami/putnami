@@ -24,7 +24,7 @@ func writeProjectFile(t *testing.T, dir, name, content string) {
 }
 
 func TestChooseLinter_TheProjectOptionChooses(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-chooses-the-linter", "the-project-option-chooses-the-linter")
+	spectest.Proves(t, toolchainFeature, "lint", "the-project-option-chooses-the-linter")
 	project := t.TempDir()
 	writeProjectFile(t, project, "package.json", `{"scripts": {"lint": "biome check ."}}`)
 
@@ -43,7 +43,7 @@ func TestChooseLinter_TheProjectOptionChooses(t *testing.T) {
 }
 
 func TestChooseLinter_AnESLintLintScriptChoosesESLint(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-chooses-the-linter", "an-eslint-lint-script-chooses-eslint")
+	spectest.Proves(t, toolchainFeature, "lint", "an-eslint-lint-script-chooses-eslint")
 	for _, script := range []string{
 		"eslint .",
 		"eslint",
@@ -72,7 +72,7 @@ func TestChooseLinter_AnESLintLintScriptChoosesESLint(t *testing.T) {
 // A workspace install writes a root biome.json whatever the projects lint
 // with, so neither Biome's nor ESLint's configuration file chooses.
 func TestChooseLinter_AConfigurationFileAloneNeverChooses(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-chooses-the-linter", "a-configuration-file-alone-never-chooses")
+	spectest.Proves(t, toolchainFeature, "lint", "a-configuration-file-alone-never-chooses")
 	project := t.TempDir()
 	writeProjectFile(t, project, "eslint.config.mjs", "export default [];\n")
 	writeProjectFile(t, project, ".eslintrc.json", "{}\n")
@@ -89,7 +89,7 @@ func TestChooseLinter_AConfigurationFileAloneNeverChooses(t *testing.T) {
 }
 
 func TestChooseLinter_AnUnknownLinterFailsLint(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-chooses-the-linter", "an-unknown-linter-fails-lint")
+	spectest.Proves(t, toolchainFeature, "lint", "an-unknown-linter-fails-lint")
 	project := t.TempDir()
 	if _, err := ChooseLinter("oxlint", project); err == nil || !strings.Contains(err.Error(), CodeLinterUnknown) || !strings.Contains(err.Error(), "oxlint") {
 		t.Errorf("ChooseLinter(oxlint) error = %v, want %s naming the value", err, CodeLinterUnknown)
@@ -105,7 +105,7 @@ func TestChooseLinter_AnUnknownLinterFailsLint(t *testing.T) {
 }
 
 func TestIgnoredScriptPart_NamesWhatTheESLintLintDoesNotRun(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-runs-eslint", "ignored-lint-script-arguments-are-named")
+	spectest.Proves(t, toolchainFeature, "lint", "ignored-lint-script-arguments-are-named")
 	for script, want := range map[string]string{
 		"eslint .":   "",
 		"npx eslint": "",

@@ -104,7 +104,7 @@ func planContext(t *testing.T, root string, projects []*workspace.Project) map[s
 
 func TestAPlanHoldsOnlyTheStepsTheProjectContextGivesWork(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-plan-holds-only-the-steps-a-project-context-gives-work-to", "an-idle-step-is-not-planned")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "an-idle-step-is-not-planned")
 	t.Parallel()
 	root, projects := contextWorkspace(t)
 	keys := planContext(t, root, projects)
@@ -149,7 +149,7 @@ func TestAPlanHoldsOnlyTheStepsTheProjectContextGivesWork(t *testing.T) {
 // library that plans nothing else still moves every dependent key.
 func TestAnIdleLibraryStillCarriesItsSourcesToItsDependents(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-plan-holds-only-the-steps-a-project-context-gives-work-to", "an-idle-library-still-carries-its-sources-to-its-dependents")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "an-idle-library-still-carries-its-sources-to-its-dependents")
 	t.Parallel()
 	root, projects := contextWorkspace(t)
 	ws := workspace.NewWorkspace(root, nil, projects)
@@ -180,7 +180,7 @@ func settle() { time.Sleep(fileindex.Margin + 100*time.Millisecond) }
 // answer kept with its witnesses never outlives the file that changes it.
 func TestAStepThatGainsWorkIsPlannedInTheNextRun(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-plan-holds-only-the-steps-a-project-context-gives-work-to", "a-step-that-gains-work-is-planned-in-the-next-run")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "a-step-that-gains-work-is-planned-in-the-next-run")
 	t.Parallel()
 	cases := []struct {
 		name string

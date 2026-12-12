@@ -15,8 +15,8 @@ import (
 // handlers and redaction the runtime uses. The provider offers
 // proposals.comments, so the comment scenario runs rather than skips.
 func TestTheSharedContractScenarios(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "task-scenarios", "the-gitlab-provider-passes-the-task-scenarios")
-	spectest.Proves(t, "collaboration/provider-contract", "proposal-scenarios", "the-gitlab-provider-passes-the-proposal-scenarios")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-gitlab-provider-passes-the-task-scenarios")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-gitlab-provider-passes-the-proposal-scenarios")
 	spectest.Proves(t, "collaboration/provider-contract", "proposal-comments", "the-gitlab-provider-passes-the-comment-scenario")
 	if _, offered := (&Provider{}).Handlers()[collab.OperationKey{Contract: collab.ContractProposals, Version: 1, Operation: collab.OperationComments}]; !offered {
 		t.Fatal("the provider does not offer proposals.comments, so the comment scenario would skip")

@@ -9,7 +9,7 @@ import (
 )
 
 func TestDecideTurnsTheMachineProcessOffWhereARunMustBeItsOwn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "it-is-off-where-a-run-must-be-its-own")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "it-is-off-where-a-run-must-be-its-own")
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("no machine process on this platform")
 	}

@@ -20,7 +20,7 @@ func TestRunExitCode_CleanExit(t *testing.T) {
 }
 
 func TestRunExitCode_ChildExitCode(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-supervision", "the-child-exit-code-is-forwarded")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "the-child-exit-code-is-forwarded")
 	// A real ExitError carries the child's own exit code through.
 	cmd := exec.Command("sh", "-c", "exit 7")
 	err := cmd.Run()
@@ -64,7 +64,7 @@ func TestSuperviseRun_NaturalFailureExit(t *testing.T) {
 }
 
 func TestSuperviseRun_SignalTerminatesGroupAndReturns130(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-supervision", "an-interrupt-terminates-the-group-and-reports-130")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "an-interrupt-terminates-the-group-and-reports-130")
 	// On signal the supervisor must SIGTERM the process group, wait for the
 	// reap, and report 130 regardless of the child's wait error.
 	var gotSignals []syscall.Signal
@@ -92,7 +92,7 @@ func TestSuperviseRun_SignalTerminatesGroupAndReturns130(t *testing.T) {
 }
 
 func TestSuperviseRun_SignalEscalatesToSigkillAfterGrace(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-supervision", "a-group-that-outlives-the-grace-period-is-sigkilled")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "a-group-that-outlives-the-grace-period-is-sigkilled")
 	// A workload ignoring SIGTERM must be SIGKILLed after the grace period
 	// instead of wedging `putnami run` indefinitely.
 	var gotSignals []syscall.Signal

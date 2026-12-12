@@ -13,7 +13,7 @@ import (
 // --test-name-pattern reaches the test parameters under its flag and its
 // option name, beside -t (--test).
 func TestTestParamsFromContextReadsTestNamePattern(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "the-pattern-reaches-bun-test")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-pattern-reaches-bun-test")
 	for _, tc := range []struct {
 		params      pctx.Params
 		wantPattern string
@@ -46,7 +46,7 @@ func TestTestNamePatternIsAFlagOfTheTestCommand(t *testing.T) {
 // Two different filters fail the solo and the batched task before any suite
 // runs, naming both flags.
 func TestRunTestFailsOnConflictingNameFilters(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "conflicting-filters-fail-the-task")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "conflicting-filters-fail-the-task")
 	conflict := pctx.Params{
 		"test-name-pattern": json.RawMessage(`"login"`),
 		"test":              json.RawMessage(`"logout"`),

@@ -10,7 +10,7 @@ import (
 )
 
 func TestTypeScriptRuntimeManifestLocalAndPackagedParity(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "runtime-manifest-parity", "the-local-and-packaged-runtime-manifests-describe-the-same-runtime")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "extension-archives", "the-local-and-packaged-runtime-manifests-describe-the-same-runtime")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {
 		t.Fatal(err)

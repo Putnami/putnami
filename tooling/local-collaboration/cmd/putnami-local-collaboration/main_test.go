@@ -93,7 +93,7 @@ func TestTheManifestPassesBothGates(t *testing.T) {
 // TestTheManifestDeclaresMissionsV2: the local provider declares missions
 // version 2, every run operation with it, and so serves version 1 too.
 func TestTheManifestDeclaresMissionsV2(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "local-provider-serves-missions-v2", "the-local-provider-manifest-declares-missions-v2")
+	spectest.Proves(t, "collaboration/provider-contract", "missions-v2-includes-v1", "the-local-provider-manifest-declares-missions-v2")
 	manifest := readManifest(t)
 	if declared := manifest.Providers[collab.ContractMissions]; declared.Version != 2 {
 		t.Fatalf("the manifest declares missions version %d", declared.Version)

@@ -13,7 +13,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-const goEnvironmentRequirement = "the-go-environment-keys-every-task"
+const goEnvironmentRequirement = "task-inputs"
 
 // goEnvironmentSettings are the variables the go command reads that change
 // what it produces (go help environment): the build flags and target, the

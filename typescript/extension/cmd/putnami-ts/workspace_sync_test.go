@@ -514,7 +514,7 @@ func importedMembers(t *testing.T, root string) []pctx.ProjectRef {
 // member is added only when no entry names it: tools/gen is added, a member
 // under an exclusion is not, and neither is a template.
 func TestSyncTypeScriptWorkspace_KeepsThePNPMGlobsAndAddsOnlyAnUnlistedMember(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-member-globs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-repository-globs-and-exclusions-are-kept")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "package.json"), `{"name":"repo","private":true,"packageManager":"pnpm@10.0.0"}`)
@@ -533,7 +533,7 @@ func TestSyncTypeScriptWorkspace_KeepsThePNPMGlobsAndAddsOnlyAnUnlistedMember(t 
 // A pnpm-workspace.yaml without `packages` gains none: pnpm then takes every
 // package under the root, and a list would narrow that.
 func TestSyncTypeScriptWorkspace_AddsNoPackagesListWherePNPMHasNone(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-member-globs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-pnpm-workspace-without-packages-gains-no-list")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "package.json"), `{"name":"repo","private":true,"packageManager":"pnpm@10.0.0"}`)
@@ -555,7 +555,7 @@ func TestSyncTypeScriptWorkspace_AddsNoPackagesListWherePNPMHasNone(t *testing.T
 // The root package.json workspaces of a Yarn, npm or Bun repository keep their
 // globs: a member no entry names is added after them, the list being unsorted.
 func TestSyncTypeScriptWorkspace_KeepsTheWorkspacesGlobs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-member-globs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-repository-globs-and-exclusions-are-kept")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "package.json"),
@@ -584,7 +584,7 @@ func TestSyncTypeScriptWorkspace_KeepsTheWorkspacesGlobs(t *testing.T) {
 // so a member a brace, a negated class or a "**" covers is not listed again,
 // and one in a dot directory, which no wildcard reaches, is.
 func TestMatchMemberPattern_ReadsTheManagersGlobs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-member-globs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-repository-globs-and-exclusions-are-kept")
 	for _, tc := range []struct {
 		pattern, rel string
@@ -610,7 +610,7 @@ func TestMatchMemberPattern_ReadsTheManagersGlobs(t *testing.T) {
 // A listed path stays while its directory holds a manifest pnpm reads,
 // package.yaml included, and goes once it holds none.
 func TestPlanMemberList_DropsOnlyAPathWithNoManifest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-member-globs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-repository-globs-and-exclusions-are-kept")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "tools", "gen", "package.yaml"), "name: gen\n")
@@ -627,7 +627,7 @@ func TestPlanMemberList_DropsOnlyAPathWithNoManifest(t *testing.T) {
 // pnpm install has no pnpm-workspace.yaml, gets no member list: it keeps none.
 // A native workspace with the same files gets one.
 func TestSyncTypeScriptWorkspace_AddsNoListAnAdoptedRepositoryKeepsNone(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-keeps-the-member-globs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"an-adopted-repository-without-a-list-gains-none")
 	members := []pctx.ProjectRef{{Name: "web", Path: "web"}}
 	for _, tc := range []struct {

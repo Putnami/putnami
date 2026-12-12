@@ -11,7 +11,7 @@ import (
 // already restarts it after every change, so a second watcher would restart it
 // twice. Outside the loop the watch flag decides as before.
 func TestServeWatchesOnlyWhenTheWatchLoopDoesNotRestartIt(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-serve-the-watch-loop-restarts-runs-no-watcher", "the-serve-process-watches-only-outside-the-watch-loop")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "the-serve-process-watches-only-outside-the-watch-loop")
 	for _, tc := range []struct {
 		watch, restartedByWatch, want bool
 	}{

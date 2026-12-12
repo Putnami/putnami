@@ -26,7 +26,7 @@ import (
 )
 
 // hostRPCVersionLines is the requirement of the version.lines method.
-const hostRPCVersionLines = "host-rpc-version-lines"
+const hostRPCVersionLines = "host-rpc-methods"
 
 // hostRPCGit runs git in dir without the caller's git environment, and returns
 // its trimmed output. The commits take their identity from the repository's

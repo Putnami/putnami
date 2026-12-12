@@ -278,7 +278,7 @@ func TestCopyHookFiles_GatesMalformedContractSurface(t *testing.T) {
 // a conforming one, a hook-only one the strict validation never reaches, and a
 // hook-only dependent. The refusal leaves the staged manifest as staged.
 func TestGateAndStampManifestContract_RefusesANamelessManifest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "the-packager-refuses-a-nameless-manifest", "the-npm-packager-refuses-a-nameless-manifest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "the-npm-packager-refuses-a-nameless-manifest")
 	nameless := map[string]string{
 		"conforming":          strings.Replace(conformingCLIManifest, `"name": "@putnami/testext",`, "", 1),
 		"provider-only":       strings.Replace(conformingProviderOnlyManifest, `"name": "@putnami/testext",`, "", 1),

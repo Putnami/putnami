@@ -26,7 +26,7 @@ import (
 // name, and the byte-for-byte split of that profile into each member's
 // coverage.out.
 func TestRunBatchDefaultScopeKeepsTheUnionSplit(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "project-scoped-coverage", "the-default-batch-scope-keeps-the-union-invocation-and-its-split")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "the-default-batch-scope-keeps-the-union-invocation-and-its-split")
 	ctx := makeBatchTestContext(t, true)
 
 	var invocations [][]string
@@ -77,7 +77,7 @@ func TestRunBatchDefaultScopeKeepsTheUnionSplit(t *testing.T) {
 // only difference between two runs is the per-run scratch root. Batch scope is
 // the control: there a member's -coverpkg names its batch mates.
 func TestRunBatchProjectScopeArgumentsIgnoreBatchMates(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "project-scoped-coverage", "a-project-scoped-members-arguments-do-not-depend-on-its-batch-mates")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-project-scoped-members-arguments-do-not-depend-on-its-batch-mates")
 	ctx := makeScopedBatchContext(t, "a", "b", "c")
 	t.Setenv(envDatabaseTestBindings, "")
 
@@ -146,7 +146,7 @@ func TestRunBatchProjectScopeArgumentsIgnoreBatchMates(t *testing.T) {
 // control: there b's tests mark that function covered in a's profile, so the
 // fixture really exercises a cross-project hit.
 func TestRunBatchProjectScopeProfileIsIdenticalAloneAndInABatch(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "project-scoped-coverage", "a-project-scoped-profile-is-identical-alone-and-in-a-batch")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-project-scoped-profile-is-identical-alone-and-in-a-batch")
 	t.Setenv(envDatabaseTestBindings, "")
 	root := t.TempDir()
 	mustWrite(t, filepath.Join(root, "go.work"), "go 1.21\n\nuse (\n\t./a\n\t./b\n)\n")
@@ -235,7 +235,7 @@ func TestRunBatchProjectScopeProfileIsIdenticalAloneAndInABatch(t *testing.T) {
 // under the other scope: the batch path charges the error to every member
 // before any go invocation, and the solo path fails the same way.
 func TestUnknownCoverageScopeFailsClosed(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "project-scoped-coverage", "an-unknown-coverage-scope-fails-closed")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "an-unknown-coverage-scope-fails-closed")
 	ctx := makeBatchTestContext(t, true)
 	ctx.Params["coverage-scope"] = json.RawMessage(`"projects"`)
 	mockGoCommand(t, func(_ string, args []string, _ string, _ []string) ([]byte, error) {

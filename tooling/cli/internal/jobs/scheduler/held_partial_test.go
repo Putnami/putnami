@@ -115,7 +115,7 @@ func (f *fakeChangedTree) Partial(_ string, answered, keyed int, reason string) 
 // whose key folds a reached task's key: the run keys those, and answers the
 // others from the held record, with the entry each was served from.
 func TestAChangedTreeAnswersTheTasksItsChangeDoesNotReach(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-changed-tree-run-gives-the-same-keys-and-results")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-changed-tree-run-gives-the-same-keys-and-results")
 	p := newPartialFixture(t)
 	lint, docs := p.planned[0], p.planned[2]
 

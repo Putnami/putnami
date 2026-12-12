@@ -100,7 +100,9 @@
             "kind": "acceptance",
             "checks": [
               "enforce-blocks-on-every-unresolved-state-and-on-an-error-finding",
-              "an-unobserved-requirement-is-reported-and-never-blocks"
+              "an-unobserved-requirement-is-reported-and-never-blocks",
+              "an-enforce-finding-is-a-warning-in-report-and-an-error-in-enforce",
+              "report-says-nothing-about-an-unanchored-requirement"
             ]
           }
         },
@@ -353,20 +355,6 @@
           }
         },
         {
-          "id": "enforce-only-findings",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "an-enforce-finding-is-a-warning-in-report-and-an-error-in-enforce",
-              "report-says-nothing-about-an-unanchored-requirement"
-            ]
-          }
-        },
-        {
           "id": "speckit-projection",
           "stage": "coded",
           "evidenceKinds": [
@@ -382,19 +370,7 @@
               "comments-and-code-are-not-spec-text",
               "a-nested-item-stays-in-its-requirement",
               "a-speckit-spec-with-no-outcome-is-an-error-at-a-line",
-              "an-unclosed-comment-or-fence-is-an-error"
-            ]
-          }
-        },
-        {
-          "id": "speckit-requirement-identity",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "an-unclosed-comment-or-fence-is-an-error",
               "a-speckit-anchor-names-the-requirement",
               "an-unanchored-speckit-requirement-is-positional",
               "a-speckit-anchor-names-a-scenario-check",
@@ -403,7 +379,7 @@
           }
         },
         {
-          "id": "speckit-findings",
+          "id": "external-reader-findings",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -413,7 +389,23 @@
             "checks": [
               "each-clarification-marker-is-one-enforce-finding",
               "derived-facts-are-warnings",
-              "an-fr-label-that-projects-nothing-is-a-warning"
+              "an-fr-label-that-projects-nothing-is-a-warning",
+              "brownfield-openspec-specs-parse-with-positioned-findings",
+              "an-openspec-spec-with-no-purpose-is-an-error-at-a-line",
+              "a-placeholder-purpose-is-a-warning-and-stays-the-outcome",
+              "an-over-long-purpose-paragraph-names-a-split",
+              "a-derived-openspec-section-is-a-warning",
+              "the-same-openspec-bytes-give-the-same-result",
+              "every-ears-form-parses",
+              "a-malformed-criterion-is-a-positioned-warning",
+              "a-group-with-no-criterion-is-a-warning",
+              "kiro-derived-facts-are-warnings",
+              "a-kiro-spec-with-no-outcome-or-requirement-is-an-error-at-a-line",
+              "a-long-introduction-sentence-names-its-line",
+              "an-unclosed-kiro-comment-or-fence-is-an-error",
+              "a-file-with-no-feature-is-an-error",
+              "a-second-feature-in-one-file-is-an-error",
+              "an-unclosed-doc-string-is-an-error"
             ]
           }
         },
@@ -430,41 +422,11 @@
               "openspec-reads-only-its-spec-file",
               "an-openspec-change-is-not-read",
               "openspec-comments-and-code-are-not-spec-text",
-              "only-adr-links-become-openspec-decisions"
-            ]
-          }
-        },
-        {
-          "id": "openspec-requirement-identity",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "only-adr-links-become-openspec-decisions",
               "an-openspec-name-gives-the-id",
               "an-openspec-anchor-names-the-requirement",
               "two-openspec-names-with-one-id-fail-with-both-positions",
               "a-stray-openspec-anchor-is-an-error"
-            ]
-          }
-        },
-        {
-          "id": "openspec-findings",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "brownfield-openspec-specs-parse-with-positioned-findings",
-              "an-openspec-spec-with-no-purpose-is-an-error-at-a-line",
-              "a-placeholder-purpose-is-a-warning-and-stays-the-outcome",
-              "an-over-long-purpose-paragraph-names-a-split",
-              "a-derived-openspec-section-is-a-warning",
-              "the-same-openspec-bytes-give-the-same-result"
             ]
           }
         },
@@ -485,43 +447,12 @@
               "a-design-link-is-never-a-decision",
               "a-long-introduction-paragraph-splits-at-sentences",
               "a-dotted-criterion-number-opens-a-criterion",
-              "an-acceptance-heading-at-the-group-level-opens-its-criteria"
-            ]
-          }
-        },
-        {
-          "id": "kiro-requirement-identity",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "an-acceptance-heading-at-the-group-level-opens-its-criteria",
               "a-kiro-anchor-names-the-criterion",
               "an-unanchored-criterion-is-positional",
               "a-kiro-group-anchor-names-its-positional-criteria",
               "a-stray-kiro-anchor-is-an-error",
               "a-group-label-with-no-id-needs-an-anchor"
-            ]
-          }
-        },
-        {
-          "id": "kiro-findings",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "every-ears-form-parses",
-              "a-malformed-criterion-is-a-positioned-warning",
-              "a-group-with-no-criterion-is-a-warning",
-              "kiro-derived-facts-are-warnings",
-              "a-kiro-spec-with-no-outcome-or-requirement-is-an-error-at-a-line",
-              "a-long-introduction-sentence-names-its-line",
-              "an-unclosed-kiro-comment-or-fence-is-an-error"
             ]
           }
         },
@@ -540,19 +471,7 @@
               "a-rule-is-a-requirement-of-its-name-and-description",
               "a-feature-with-no-rule-is-its-own-requirement",
               "a-doc-string-hides-no-keyword-and-adds-no-text",
-              "the-reader-agrees-with-the-upstream-corpus"
-            ]
-          }
-        },
-        {
-          "id": "gherkin-identity",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-reader-agrees-with-the-upstream-corpus",
               "a-putnami-id-tag-names-the-requirement",
               "a-putnami-check-tag-names-the-scenario-check",
               "an-anchor-tag-may-share-its-line",
@@ -589,21 +508,6 @@
               "every-gherkin-language-parses",
               "a-french-feature-file-parses",
               "an-unknown-language-is-an-error"
-            ]
-          }
-        },
-        {
-          "id": "gherkin-malformed-files",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-file-with-no-feature-is-an-error",
-              "a-second-feature-in-one-file-is-an-error",
-              "an-unclosed-doc-string-is-an-error"
             ]
           }
         },

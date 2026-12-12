@@ -210,7 +210,7 @@ func withState(states map[string]string, want func(string) bool) []string {
 // a writer that misses is unknown, never a guessed miss or hit. The dry run
 // executes nothing and leaves the store as it found it.
 func TestDryRun_ReportsWhatTheCacheServes(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-dry-run-reports-what-the-cache-serves",
+	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects",
 		"dry-run-misses-are-the-executions")
 	storeRoot := filepath.Join(t.TempDir(), "store")
 	t.Setenv("PUTNAMI_STORE_DIR", storeRoot)
@@ -281,7 +281,7 @@ func TestDryRun_ReportsWhatTheCacheServes(t *testing.T) {
 // the task that run starts from, and resolves writers that form a cycle
 // when each is a hit that leaves the tree as it stands.
 func TestClassifyCacheStates(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-dry-run-reports-what-the-cache-serves",
+	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects",
 		"an-unknown-key-names-the-task-it-waits-for")
 	project := &workspace.Project{ID: "/p", Name: "p", Path: "p"}
 	provider := &extension.ExtensionDescription{Name: "@test/x", Tasks: map[string]extension.TaskDefinition{}}

@@ -113,7 +113,7 @@ func releasedMember(t *testing.T, set *distribution.ReleaseSet, ecosystem distri
 // `distribution.memberFrameworks`, the commit reads no module graph and the
 // released set carries no frameworks, whatever other provenance is declared.
 func TestReleaseSetFrameworksAreOffUntilTheRepositoryOptsIn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-frameworks-opt-in", "default-set-carries-no-frameworks")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "default-set-carries-no-frameworks")
 	for _, policy := range []*ciproto.Distribution{nil, {Namespace: "putnami"}, {Namespace: "putnami", MemberAttribution: true, MemberSourceTree: true}} {
 		ws := frameworkWorkspace(t)
 		useReleaseSetProvenance(t, nil)
@@ -151,7 +151,7 @@ func TestReleaseSetFrameworksAreOffUntilTheRepositoryOptsIn(t *testing.T) {
 // because it is not an image, and the plan itself carries no frameworks: the
 // commit records them.
 func TestReleaseSetRecordsTheGoFrameworksOfARepublishedImage(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-frameworks-opt-in", "opted-in-image-member-records-its-go-frameworks")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "opted-in-image-member-records-its-go-frameworks")
 	ws := frameworkWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	writeFrameworkFile(t, ws.Root, "apps/service/go.mod", `module example.com/service
@@ -209,7 +209,7 @@ replace go.putnami.dev/web => ../../web
 // the image holds two copies of one package, it records the lower version,
 // since a framework floor holds only when every copy meets it.
 func TestReleaseSetRecordsTheInstalledNPMFrameworksOfAnImage(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-frameworks-opt-in", "opted-in-image-member-records-its-installed-npm-frameworks")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "opted-in-image-member-records-its-installed-npm-frameworks")
 	ws := frameworkWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	root := ws.Root
@@ -268,7 +268,7 @@ func TestReleaseSetRecordsTheInstalledNPMFrameworksOfAnImage(t *testing.T) {
 // framework, an entry outside the protocol bounds, and more entries than the
 // protocol admits.
 func TestReleaseSetFrameworksBuiltFromSourceRecordNoVersion(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-frameworks-opt-in", "a-framework-built-from-source-records-no-version")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-framework-built-from-source-records-no-version")
 	root := t.TempDir()
 	dir := filepath.Join(root, "apps", "service")
 	writeFrameworkFile(t, root, "apps/service/go.mod", `module example.com/service
@@ -347,7 +347,7 @@ replace go.putnami.dev/fork => example.com/fork v0.6.0
 // whether or not the repository still opts in, its project is not read again,
 // and a member reused from another channel keeps that channel's record.
 func TestReleaseSetInheritedAndReusedMembersKeepTheirFrameworks(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-frameworks-opt-in", "inherited-and-reused-members-keep-their-frameworks")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "inherited-and-reused-members-keep-their-frameworks")
 	ws := frameworkWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	recorded := map[string]string{"go.putnami.dev/database": "v0.6.0"}

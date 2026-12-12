@@ -18,7 +18,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestHelpListsWhatTheWorkspaceExtensionsProvide(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "workspace-scoped-help", "help-lists-what-the-workspace-extensions-provide")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-lists-what-the-workspace-extensions-provide")
 	t.Setenv("PUTNAMI_NO_AUTO_INSTALL", "1")
 	for _, args := range [][]string{{"--help"}, {"help"}, {"help", "build"}} {
 		t.Run(strings.Join(args, " ")+" without a provider", func(t *testing.T) {

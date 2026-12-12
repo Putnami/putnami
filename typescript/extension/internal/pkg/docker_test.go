@@ -117,7 +117,7 @@ func TestAssetFiles_EmptyDir(t *testing.T) {
 // ---- public-asset expectation (fail-loud guard) ----
 
 func TestProjectExpectsPublicAssets(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "declared-assets-must-exist", "a-project-declaring-public-assets-is-recognized")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-project-declaring-public-assets-is-recognized")
 	withConfig := func(t *testing.T, body string) string {
 		t.Helper()
 		dir := t.TempDir()
@@ -155,7 +155,7 @@ func TestProjectExpectsPublicAssets(t *testing.T) {
 // asset-less image (the docs-less deploy that 404s). The error fires at the
 // asset check, before any OCI assembly, so no registry or base image is touched.
 func TestPackageDocker_FailsLoudWhenPublicAssetsDeclaredButMissing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "declared-assets-must-exist", "declared-but-absent-public-assets-fail-packaging")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "declared-but-absent-public-assets-fail-packaging")
 	ws := t.TempDir()
 	projPath := filepath.Join("sites", "site")
 	projDir := filepath.Join(ws, projPath)
@@ -189,7 +189,7 @@ func TestPackageDocker_FailsLoudWhenPublicAssetsDeclaredButMissing(t *testing.T)
 
 // ---- fresh workspace image ----
 
-const freshImageRequirement = "image-on-a-fresh-workspace"
+const freshImageRequirement = "images"
 
 func stageCompileOutput(t *testing.T, ws, projPath, command string, files ...string) string {
 	t.Helper()

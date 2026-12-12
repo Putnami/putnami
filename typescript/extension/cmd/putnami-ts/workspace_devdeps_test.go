@@ -45,9 +45,9 @@ func exists(t *testing.T, path string) bool {
 // a tool such as ultracite picks its linter from the first configuration it
 // finds, and the test reads its own configuration.
 func TestAnImportWhoseLintsStayOnTheToolWritesNoRootConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-workspace-whose-lints-stay-on-the-tool-gets-no-biome-config")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-writes-the-tsconfig-a-task-reads",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-workspace-whose-jobs-read-no-tsconfig-gets-no-root-tsconfig")
 	root, install := importedConfigsWorkspace(t, `{"extensions":["@putnami/turbo","@putnami/typescript"],`+
 		`"disable":{"jobs":["lint","@putnami/turbo:test","@putnami/typescript:build"]},`+
@@ -66,7 +66,7 @@ func TestAnImportWhoseLintsStayOnTheToolWritesNoRootConfig(t *testing.T) {
 // nor type-checks a test on this extension, and its package builds with the
 // build it does not run. A moved test with types false needs none either.
 func TestAMemberThatOnlyLintsNeedsNoBunTypes(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-adds-what-a-task-needs",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-member-that-only-lints-needs-no-bun-types")
 	for name, config := range map[string]string{
 		"lint moved": `{"extensions":["@putnami/turbo","@putnami/typescript"],` +
@@ -93,7 +93,7 @@ func TestAMemberThatOnlyLintsNeedsNoBunTypes(t *testing.T) {
 // writes it, reads the root tsconfig.json, so the install writes it. A member that lints with
 // Biome gets the root biome.json.
 func TestAJobThatReadsTheTSConfigGetsTheRootTSConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-writes-the-tsconfig-a-task-reads",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-job-that-reads-the-tsconfig-gets-the-root-tsconfig")
 	cases := []struct {
 		name, config, file, tsconfig string
@@ -144,7 +144,7 @@ func TestAJobThatReadsTheTSConfigGetsTheRootTSConfig(t *testing.T) {
 // own tsconfig.json, which extends no root configuration, reads no root
 // tsconfig.json, so the install writes none.
 func TestAProjectWithItsOwnTSConfigReadsNoRootTSConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-writes-the-tsconfig-a-task-reads",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-project-with-its-own-tsconfig-reads-no-root-tsconfig")
 	root, install := importedConfigsWorkspace(t, `{"extensions":["@putnami/turbo","@putnami/typescript"],"disable":{"jobs":["lint","@putnami/turbo:build","@putnami/turbo:test"]}}`)
 	writeProbeFile(t, filepath.Join(root, "web", "tsconfig.json"), `{"extends": "@acme/tsconfig/base.json", "compilerOptions": {"strict": true}}`)
@@ -159,7 +159,7 @@ func TestAProjectWithItsOwnTSConfigReadsNoRootTSConfig(t *testing.T) {
 // job, so it gets the root tsconfig.json it holds none of, and a root
 // biome.json only while its lint runs Biome.
 func TestARootOnlyWorkspaceReadsTheJobsOfItsRoot(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-writes-the-tsconfig-a-task-reads",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-root-only-workspace-reads-the-jobs-of-its-root")
 	for name, c := range map[string]struct {
 		scripts string

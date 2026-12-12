@@ -423,7 +423,7 @@ func TestRecoverReportsIgnoresAPrerequisiteWithoutAnEntry(t *testing.T) {
 // Its prerequisite steps still answer for nothing, and the same command
 // without the kind is not planned at all.
 func TestRecoverReportsPlansTheVerificationKindCommands(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"cache-recovery-plans-the-verification-kind-commands")
 	t.Parallel()
 	const reportTask = "/billing:check~test"
@@ -557,7 +557,7 @@ func (f *recoveryPlanFixture) stageRemote(t *testing.T, remote *remoteEntryFake,
 // report task is asked, nothing reaches the workspace, and a second lookup is
 // served locally.
 func TestRecoverReportsFetchesAnEntryOnlyTheRemoteCacheHolds(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-unplanned-attester-resolves-from-its-cache-entry")
 	t.Parallel()
 	fixture := newRecoveryPlanFixture(t, true)

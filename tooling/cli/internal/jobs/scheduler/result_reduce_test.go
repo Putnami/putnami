@@ -98,7 +98,7 @@ func tallyLegacyBuckets(results map[string]*JobResult) legacyBuckets {
 // is precisely the precondition for A2b deleting the fabrication. It fails the
 // moment the two paths are allowed to drift.
 func TestBatchWire_CanonicalMatchesSyntheticEvents(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "canonical-result", "machine-surfaces-reduce-through-the-canonical-model")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "machine-surfaces-reduce-through-the-canonical-model")
 	lintJob := canonicalTestJob("a", "lint~check", "lint")
 	lintJob.JobDef.Batchable = &extension.TaskBatchPolicy{Tool: "biome", Kind: extensionproto.CommandKindDiagnostics}
 	testJob := canonicalTestJob("b", "test~test", "test")
@@ -239,7 +239,7 @@ func TestTaskResultOf_MeasurementsAreAbsentNotZero(t *testing.T) {
 // task-owned entries that the first run published. Without this every other
 // reducer test could pass while the scheduler never attached a session.
 func TestSchedulerRun_PopulatesCanonicalSession(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "canonical-result", "the-scheduler-populates-the-canonical-session")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "the-scheduler-populates-the-canonical-session")
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable")
 	}

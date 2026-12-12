@@ -50,7 +50,7 @@ func inputResolveWorkspace(t *testing.T) wsproto.InputResolveRequest {
 // ordinary dispatch, and stdout carries one result that passes both of the
 // protocol's checks against the request.
 func TestRunEntrypointAnswersInputResolve(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-input-selectors",
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs",
 		"the-reserved-call-is-answered-before-command-dispatch")
 	request := inputResolveWorkspace(t)
 	stdin := filepath.Join(t.TempDir(), "request.json")
@@ -137,7 +137,7 @@ func TestHandleInputResolve_DeclinesOrdinarySubcommands(t *testing.T) {
 // asks this extension for both go-embed selectors and for nothing it would
 // refuse.
 func TestManifestListsBothInputSelectors(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-input-selectors",
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs",
 		"the-manifest-lists-both-selectors")
 	selectors := loadExtensionManifest(t).Runtime.InputSelectors
 	if want := []string{goembed.BuildSelector, goembed.TestSelector}; !reflect.DeepEqual(selectors, want) {

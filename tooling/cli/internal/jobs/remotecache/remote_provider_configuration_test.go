@@ -129,7 +129,7 @@ func TestEnsureProvider_NotReadyStopsSilently(t *testing.T) {
 // fails, says so once, names its extension, and leaves the run building
 // locally: no later operation starts it again or repeats the line.
 func TestEnsureProvider_ADeclaredProviderThatCannotServeSaysSoOnce(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-declared-provider-that-cannot-serve-says-so-once", "a-provider-that-fails-to-start-or-to-initialize-says-so-once")
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration", "a-provider-that-fails-to-start-or-to-initialize-says-so-once")
 	for _, tc := range []struct {
 		name   string
 		env    map[string]string

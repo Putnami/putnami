@@ -38,7 +38,7 @@ func newDuplicatedFixture(t *testing.T, mode string) *attestedFixture {
 
 func TestADuplicatedCheckNamesItsRequirementAndReportingProjects(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-names-a-duplicated-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-duplicated-check-names-its-requirement-and-reporting-projects")
 	group := soleGroup(t, newDuplicatedFixture(t, "enforce").collect(t, nil))
 
@@ -91,7 +91,7 @@ func TestARestoredDuplicateNamesTheProjectItsReportCameFrom(t *testing.T) {
 
 func TestTheFailureCountsADuplicateApartFromMissing(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-names-a-duplicated-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"the-failure-counts-a-duplicate-apart-from-missing")
 	record := newDuplicatedFixture(t, "enforce").collect(t, nil)
 	sanction, failed := Sanctions(record)["/billing"]
@@ -151,7 +151,7 @@ func TestTheFailureBoundsTheFindingsItSpellsOut(t *testing.T) {
 
 func TestADuplicateUnderReportIsPrintedAsAWarning(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-names-a-duplicated-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-duplicate-under-report-is-printed-as-a-warning")
 	record := newDuplicatedFixture(t, "report").collect(t, nil)
 	if soleGroup(t, record).Blocked {

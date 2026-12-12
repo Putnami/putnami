@@ -112,7 +112,7 @@ func filesUnder(t *testing.T, root string) []string {
 // job asks the lock's source for nothing and writes nothing under the Putnami
 // home.
 func TestWorkspaceInstall_RunsTheProvisionedBun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-under-the-putnami-home",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"workspace-install-runs-the-provisioned-bun")
 	home, putnamiHome := hostWithoutBun(t)
 	ctx, dir := makeTestCtx(t)
@@ -191,7 +191,7 @@ func TestWorkspaceInstall_RunsTheProvisionedBun(t *testing.T) {
 // pinned release and `putnami install`, request nothing, start no process, and
 // write nothing under the Putnami home.
 func TestWorkspaceJobs_InstallNoBun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-under-the-putnami-home",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"a-job-without-a-bun-fails-naming-putnami-install-and-downloads-nothing")
 	jobs := map[string]func(t *testing.T) (string, error){
 		"workspace-install": func(t *testing.T) (string, error) {

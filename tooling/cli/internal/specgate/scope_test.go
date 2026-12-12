@@ -43,7 +43,7 @@ func outOfScopeFindings(group features.SpecVerificationGroup) []diag.Diagnostic 
 // names what to change.
 func TestAnOutOfScopeObservationGrantsNoSupport(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-rejects-an-out-of-scope-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-out-of-scope-observation-grants-no-support-and-names-both-projects")
 	fixture := newAttestedFixture(t)
 	fixture.ws.Projects[1].Dependencies = nil
@@ -85,7 +85,7 @@ func TestAnOutOfScopeObservationGrantsNoSupport(t *testing.T) {
 // requirement into unobserved, which alone would only warn.
 func TestAnOutOfScopeObservationBlocksWhenACandidateIsUnconsulted(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-rejects-an-out-of-scope-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-out-of-scope-observation-blocks-even-when-a-candidate-is-unconsulted")
 	fixture := newAttestedFixture(t)
 	tax := &workspace.Project{ID: "/tax", Name: "@acme/tax", Path: "tax", Config: &wsproto.ProjectConfig{}}
@@ -115,7 +115,7 @@ func TestAnOutOfScopeObservationBlocksWhenACandidateIsUnconsulted(t *testing.T) 
 // the requirement in-session with no finding.
 func TestEveryInScopeReporterIsAdmitted(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-rejects-an-out-of-scope-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"every-in-scope-reporter-is-admitted")
 	cases := map[string]func(f *attestedFixture){
 		"dependency": func(*attestedFixture) {},
@@ -170,7 +170,7 @@ func assertAdmitted(t *testing.T, record *features.SpecVerificationRecord) {
 // of a rejected project.
 func TestTheFailureRepeatsAnOutOfScopeFinding(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-rejects-an-out-of-scope-proof",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"the-failure-repeats-the-finding-and-report-prints-it")
 	for _, mode := range []string{"enforce", "report"} {
 		t.Run(mode, func(t *testing.T) {

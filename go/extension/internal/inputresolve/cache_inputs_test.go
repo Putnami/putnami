@@ -72,7 +72,7 @@ func TestAnswerKeepsTheCoreKeyFixtureFiles(t *testing.T) {
 // go-embed:build reads no directive of a test source, and go-embed:test reads
 // it, so an edit to a file only a test embeds moves the test key alone.
 func TestATestOnlyEmbedIsATestInputAlone(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "embedded-source-cache-inputs", "a-test-only-embed-is-not-a-build-input")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "a-test-only-embed-is-not-a-build-input")
 	root := smallProject(t)
 	writeFile(t, root, "app/main_test.go", goSource("main", "testdata/fixture.txt"))
 	writeFile(t, root, "app/testdata/fixture.txt", "fixture")
@@ -91,7 +91,7 @@ func TestATestOnlyEmbedIsATestInputAlone(t *testing.T) {
 // source's //go:embed names is listed, and the core hashes a listed file's
 // bytes, so its edit moves the key.
 func TestAGeneratedTreeAddsOnlyWhatAnEmbedNames(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-generated-tree-sources", "an-embedded-file-under-the-generated-tree-is-listed")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "an-embedded-file-under-the-generated-tree-is-listed")
 	for _, tc := range []struct {
 		selector string
 		patterns []string

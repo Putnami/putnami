@@ -131,7 +131,7 @@ func TestHostBuns_FollowTheTaskRuntimeCandidates(t *testing.T) {
 // release the extension installs. BUN_INSTALL, derived from that executable,
 // is the release directory, the one ResolveBun finds the release in.
 func TestTaskRuntime_ListsTheProvisionedBunAsACandidate(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-under-the-putnami-home",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"the-provisioned-bun-is-a-task-runtime-candidate")
 
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
@@ -232,7 +232,7 @@ func TestHostBuns_WithoutAHomeDirectory(t *testing.T) {
 // else at bin/bun in the release directory, and points the
 // environment at it. It installs none.
 func TestResolveBun_FallsBackToTheReleaseUnderThePutnamiHome(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-under-the-putnami-home",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"a-job-without-a-bun-on-path-runs-the-release-under-the-putnami-home")
 	host := newFakeBunHost(t, "linux", "arm64")
 	workspace := t.TempDir()
@@ -326,7 +326,7 @@ func TestResolveBun_NamesTheDeclaredOrTheDefaultRelease(t *testing.T) {
 // cache, install/cache in that folder, and PATH stays as the CLI set it. A
 // Bun of the host keeps its own locations.
 func TestManagedBunEnv_KeepsTheCachesOfABunUnderThePutnamiHomeInItsFolder(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-under-the-putnami-home",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"a-bun-under-the-putnami-home-keeps-its-caches-in-its-folder")
 	for _, layout := range []string{"bun-linux-aarch64", "bin"} {
 		t.Run(layout, func(t *testing.T) {

@@ -20,7 +20,7 @@ import (
 
 // sourceBoundStampRequirement is the requirement the stamp and turn-taking
 // tests prove.
-const sourceBoundStampRequirement = "source-bound-stamp"
+const sourceBoundStampRequirement = "source-bound-cache"
 
 // A stamp write replaces the file whole. A reader that opened the stamp before
 // the write keeps reading the complete earlier document, the written document

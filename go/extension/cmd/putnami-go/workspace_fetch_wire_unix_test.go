@@ -32,7 +32,7 @@ func credentialDescriptor(t *testing.T, line string) *os.File {
 // declares no Go, so the job ends before any go command, and the bearer
 // appears in no event and no line of standard error either way.
 func TestWorkspaceFetchWire_ReadsTheCredentialDescriptor(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"workspace-fetch-reads-the-credential-descriptor")
 	cases := []struct {
 		name   string

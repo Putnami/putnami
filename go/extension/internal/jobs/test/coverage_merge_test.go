@@ -13,7 +13,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-const coverageMergeRequirement = "coverage-profile-lists-each-block-once"
+const coverageMergeRequirement = "batched-tests"
 
 // These tests pin that the coverage profile a test run leaves lists each
 // block once. `go test -coverpkg` writes the blocks of every instrumented

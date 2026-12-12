@@ -417,13 +417,13 @@ func TestTheExtensionCounts(t *testing.T) {
 	// toolchain probes and the workspace probe are read from what the runs
 	// before recorded. The proof needs a case that ran.
 	if held > 0 {
-		spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+		spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 			"planning-an-unchanged-workspace-starts-only-git")
 	}
 	// A settling case whose unchanged runs wrote nothing, before and after a
 	// commit, proves the rule.
 	if unwritten > 0 {
-		spectest.Proves(t, "cli/job-planning-execution", "unchanged-run-writes-nothing",
+		spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty",
 			"an-unchanged-run-writes-no-file-in-the-work-tree")
 	}
 }

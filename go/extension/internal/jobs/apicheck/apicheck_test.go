@@ -21,7 +21,7 @@ import (
 
 const (
 	feature     = "go/go-project-toolchain"
-	requirement = "api-compatibility-marker"
+	requirement = "compatibility-markers"
 
 	projectName = "go.example.com/lib"
 	firstTag    = "lib/v0.4.0"
@@ -252,7 +252,7 @@ func TestABreakingMarkerAllowsTheChange(t *testing.T) {
 // different commits. The check names no commit, so both runs give the same
 // status, data and events, and one cached verdict can serve both.
 func TestABranchAndItsSquashMergeGiveTheSameOutput(t *testing.T) {
-	spectest.Proves(t, feature, "api-verdict-names-no-commit", "a-branch-and-its-squash-merge-give-one-verdict")
+	spectest.Proves(t, feature, "compatibility-markers", "a-branch-and-its-squash-merge-give-one-verdict")
 	f := newFixture(t, catalog("package", "stable"))
 	f.git("checkout", "-q", "-b", "feature")
 	f.write("lib/greet/greet.go", waveOnlySource)

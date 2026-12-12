@@ -77,7 +77,7 @@ func noDevFixture(t *testing.T) string {
 // completion to what the workspace's extension declares: its inspect command,
 // and no development verb, alias or provider-bound flag.
 func TestAWorkspaceWithoutADevelopmentExtensionShowsNoVerb(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "no-core-development-verb", "a-workspace-without-a-development-extension-shows-no-verb-alias-or-flag")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-workspace-without-a-development-extension-shows-no-verb-alias-or-flag")
 	t.Setenv("PUTNAMI_NO_AUTO_INSTALL", "1")
 	root := noDevFixture(t)
 
@@ -123,7 +123,7 @@ func TestAWorkspaceWithoutADevelopmentExtensionShowsNoVerb(t *testing.T) {
 // exit 2 and the one usage error that says how to add an extension, and no
 // task runs.
 func TestAnUndeclaredJobCommandIsRefusedInEveryEntryPoint(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "no-core-development-verb", "an-undeclared-job-command-is-refused-once-in-every-entry-point")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "an-undeclared-job-command-is-refused-once-in-every-entry-point")
 	clitest.RequireShell(t)
 	t.Setenv("PUTNAMI_NO_AUTO_INSTALL", "1")
 	root := noDevFixture(t)

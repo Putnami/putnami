@@ -58,7 +58,7 @@ func countGitProcesses(t *testing.T) func() []string {
 // request unanswerable, and that run gives what a run in its own process
 // gives.
 func TestAnUnchangedRunAWarmWorkerAnswersStartsNoGitProcess(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "an-answered-unchanged-run-starts-no-git-process")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "an-answered-unchanged-run-starts-no-git-process")
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	aHomeOfItsOwn(t)

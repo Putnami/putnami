@@ -156,7 +156,7 @@ func TestSpecKitListItemsContinueAndSectionsEnd(t *testing.T) {
 
 func TestSpecKitAnchorNamesTheRequirement(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-requirement-identity", "a-speckit-anchor-names-the-requirement")
+	spectest.Proves(t, "features/feature-contracts", "speckit-projection", "a-speckit-anchor-names-the-requirement")
 	projection := readSpecKit(t, strings.Replace(specKitMinimal, "- **FR-001**", "<!-- putnami:id export-it -->\n- **FR-001**", 1))
 	if projection.Spec == nil || projection.Spec.Requirements[0].ID != "export-it" || projection.Requirements[0].Unanchored {
 		t.Fatalf("got %+v", projection)
@@ -165,7 +165,7 @@ func TestSpecKitAnchorNamesTheRequirement(t *testing.T) {
 
 func TestUnanchoredSpecKitRequirementIsPositional(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-requirement-identity", "an-unanchored-speckit-requirement-is-positional")
+	spectest.Proves(t, "features/feature-contracts", "speckit-projection", "an-unanchored-speckit-requirement-is-positional")
 	projection := readSpecKit(t, specKitMinimal)
 	if projection.Spec == nil || projection.Spec.Requirements[0].ID != "fr-001" || !projection.Requirements[0].Unanchored {
 		t.Fatalf("got %+v", projection)
@@ -177,7 +177,7 @@ func TestUnanchoredSpecKitRequirementIsPositional(t *testing.T) {
 
 func TestSpecKitAnchorNamesAScenarioCheck(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-requirement-identity", "a-speckit-anchor-names-a-scenario-check")
+	spectest.Proves(t, "features/feature-contracts", "speckit-projection", "a-speckit-anchor-names-a-scenario-check")
 	text := "### User Story 1 - Export (Priority: P1)\n\n<!-- putnami:id exports-a-month -->\n1. **Given** a month, **When** exported, **Then** a file\n" +
 		"2. **Given** nothing, **When** exported, **Then** an error\n3. Not a scenario.\n\n" + specKitMinimal
 	projection := readSpecKit(t, text)
@@ -193,7 +193,7 @@ func TestSpecKitAnchorNamesAScenarioCheck(t *testing.T) {
 
 func TestStraySpecKitAnchorIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-requirement-identity", "a-stray-speckit-anchor-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "speckit-projection", "a-stray-speckit-anchor-is-an-error")
 	file := "@" + specKitPath + "/spec.md#L"
 	cases := map[string]struct{ text, want string }{
 		"a blank line":      {"<!-- putnami:id a -->\n\n" + specKitMinimal, file + "1"},
@@ -212,7 +212,7 @@ func TestStraySpecKitAnchorIsAnError(t *testing.T) {
 
 func TestEachClarificationMarkerIsOneEnforceFinding(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-findings", "each-clarification-marker-is-one-enforce-finding")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "each-clarification-marker-is-one-enforce-finding")
 	text := strings.Replace(specKitMinimal, "export.", "export to [NEEDS CLARIFICATION: where?] as [NEEDS CLARIFICATION].", 1)
 	projection := readSpecKit(t, text)
 	if projection.Spec == nil || len(projection.Findings) != 0 {
@@ -226,7 +226,7 @@ func TestEachClarificationMarkerIsOneEnforceFinding(t *testing.T) {
 
 func TestDerivedFactsAreWarnings(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-findings", "derived-facts-are-warnings")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "derived-facts-are-warnings")
 	text := "# Feature\n\n**Feature Branch**: `001-x`\n**Created**: 2026-01-01\n**Status**: Draft\n**Input**: Words.\n\n" + specKitMinimal +
 		"\n### Key Entities\n\n- **Invoice**: A bill.\n\n**Status**: Below the header.\n"
 	projection := readSpecKit(t, text)
@@ -275,7 +275,7 @@ func TestFileScenariosAreComparedWithEveryDeclaredCheck(t *testing.T) {
 
 func TestAnEnforceFindingFollowsTheMode(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "enforce-only-findings", "an-enforce-finding-is-a-warning-in-report-and-an-error-in-enforce")
+	spectest.Proves(t, "features/feature-contracts", "only-enforce-blocks", "an-enforce-finding-is-a-warning-in-report-and-an-error-in-enforce")
 	text := strings.Replace(specKitMinimal, "- **FR-001**", "<!-- putnami:id export-it -->\n- **FR-001**", 1)
 	projection := readSpecKit(t, strings.Replace(text, "export.", "export [NEEDS CLARIFICATION].", 1))
 	report := projection.EnforceOnly(features.VerificationModeReport)
@@ -290,7 +290,7 @@ func TestAnEnforceFindingFollowsTheMode(t *testing.T) {
 
 func TestReportSaysNothingAboutAnUnanchoredRequirement(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "enforce-only-findings", "report-says-nothing-about-an-unanchored-requirement")
+	spectest.Proves(t, "features/feature-contracts", "only-enforce-blocks", "report-says-nothing-about-an-unanchored-requirement")
 	if findings := readSpecKit(t, specKitMinimal).EnforceOnly(features.VerificationModeReport); len(findings) != 0 {
 		t.Fatalf("got %v", findings)
 	}
@@ -350,7 +350,7 @@ func TestAnUnclosedCommentOrFenceIsAnError(t *testing.T) {
 
 func TestAnFRLabelThatProjectsNothingIsAWarning(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "speckit-findings", "an-fr-label-that-projects-nothing-is-a-warning")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "an-fr-label-that-projects-nothing-is-a-warning")
 	text := specKitMinimal + "\n## Notes\n\n- **FR-002**: Outside the section.\n- FR-003: Unbolded.\n- FR-001 is mentioned in prose.\n"
 	projection := readSpecKit(t, text)
 	code := features.WarningCodeSpecRequirementIgnored + "@" + specKitPath + "/spec.md#L"

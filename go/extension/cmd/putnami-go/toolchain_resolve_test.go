@@ -48,7 +48,7 @@ func toolchainResolveWorkspace(t *testing.T) wsproto.ToolchainResolveRequest {
 // ordinary dispatch, and stdout carries one result that passes both of the
 // protocol's checks against the request.
 func TestRunEntrypointAnswersToolchainResolve(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-toolchain-pin",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"the-reserved-call-is-answered-before-command-dispatch")
 	request := toolchainResolveWorkspace(t)
 	stdin := filepath.Join(t.TempDir(), "request.json")

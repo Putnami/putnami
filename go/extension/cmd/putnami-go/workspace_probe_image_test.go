@@ -12,7 +12,7 @@ import (
 )
 
 func TestProbeDeclaresOptedInImageWithoutGoModule(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-ecosystem-profile", "probe-declares-image-member-without-go-module")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "probe-declares-image-member-without-go-module")
 	for _, tc := range []struct {
 		name       string
 		workspace  string

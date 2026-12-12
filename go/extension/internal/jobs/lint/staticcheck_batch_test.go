@@ -101,7 +101,7 @@ func runStaticcheckBatchOn(t *testing.T, root string, members ...string) []batch
 // the go.work root reports "go/framework/api/handler.go" where the same solo run
 // from the project directory reports "handler.go".
 func TestRunStaticcheckBatchGroupsOneGoWorkRootAndAttributes(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "lint-batch-equivalence", "a-batched-staticcheck-run-groups-one-go-work-root-and-attributes-each-finding")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-batched-staticcheck-run-groups-one-go-work-root-and-attributes-each-finding")
 	root := t.TempDir()
 	staticcheckWorkspace(t, root, "go/framework/api", "go/framework/errors", "tooling/cli")
 
@@ -164,7 +164,7 @@ func TestRunStaticcheckBatchGroupsOneGoWorkRootAndAttributes(t *testing.T) {
 // (verified against the real tool): solo reports "wrap.go:5:6", the shared
 // process reports "go/framework/errors/wrap.go:5:6".
 func TestStaticcheckBatchDiagnosticsMatchSoloRun(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "lint-batch-equivalence", "batched-staticcheck-diagnostics-match-a-solo-run")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "batched-staticcheck-diagnostics-match-a-solo-run")
 	root := t.TempDir()
 	staticcheckWorkspace(t, root, "go/framework/errors")
 
@@ -249,7 +249,7 @@ func soloDiagnostics(t *testing.T, output, workspaceRoot, projectPath string) []
 // so a first-match walk would charge the parent; only the longest matching root
 // names the module that actually owns the file.
 func TestBatchProjectForFileChargesTheLongestRoot(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "lint-batch-equivalence", "a-finding-is-charged-to-the-longest-matching-project-root")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-finding-is-charged-to-the-longest-matching-project-root")
 	root := t.TempDir()
 	owners := []batchFileOwner{
 		{id: "/go/framework/migration", root: filepath.Join(root, "go/framework/migration")},
@@ -273,7 +273,7 @@ func TestBatchProjectForFileChargesTheLongestRoot(t *testing.T) {
 // go.work files cannot share a run directory, and a pattern reaching outside the
 // workspace file would not resolve at all.
 func TestRunStaticcheckBatchSplitsDistinctGoWorkRoots(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "lint-batch-equivalence", "projects-from-distinct-go-work-roots-are-never-grouped-together")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "projects-from-distinct-go-work-roots-are-never-grouped-together")
 	root := t.TempDir()
 	staticcheckWorkspace(t, root, "primary/a", "primary/b")
 	// A second, nested workspace: `other` governs itself.
@@ -509,7 +509,7 @@ func TestExecuteStaticcheckGroupAttributesPatternError(t *testing.T) {
 // whole group and carries the raw tail, rather than reporting every member green
 // from an answer nobody could read.
 func TestExecuteStaticcheckGroupUnattributedFailureFailsClosed(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "lint-batch-equivalence", "an-unattributable-batch-failure-fails-closed")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "an-unattributable-batch-failure-fails-closed")
 	root := t.TempDir()
 	staticcheckWorkspace(t, root, "a", "b")
 	stubStaticcheck(t, func(recordedStaticcheck) ([]byte, error) {

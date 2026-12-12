@@ -39,7 +39,7 @@ func noCacheProjectsFixture(t *testing.T) (*workspace.Workspace, *Request) {
 // named target.
 func TestResolveNoCacheProjects_ResolvesTheSameSelectorGrammarAsProjects(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"no-cache-projects-is-execution-policy-only")
 	ws, req := noCacheProjectsFixture(t)
 	req.Global.NoCacheProjects = "/app,@example/items"
@@ -77,7 +77,7 @@ func TestResolveNoCacheProjects_ResolvesTheSameSelectorGrammarAsProjects(t *test
 // caller asked to re-derive.
 func TestResolveNoCacheProjects_UnmatchedSelectorIsAUsageError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-selector-that-matches-nothing-fails-the-run")
 	ws, req := noCacheProjectsFixture(t)
 	req.Global.NoCacheProjects = "@scope/lbi"
@@ -99,7 +99,7 @@ func TestResolveNoCacheProjects_UnmatchedSelectorIsAUsageError(t *testing.T) {
 // beside it is not a reason to refuse the run.
 func TestResolveNoCacheProjects_NoCacheSubsumesTheScopedForm(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"no-cache-projects-is-execution-policy-only")
 	ws, req := noCacheProjectsFixture(t)
 	req.Global.NoCache = true

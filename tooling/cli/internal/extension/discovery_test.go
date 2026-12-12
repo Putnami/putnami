@@ -304,7 +304,7 @@ func TestDiscoverExtensions_NameFromPutnamiJSON(t *testing.T) {
 // package.json: with no name in the manifest and no putnami.json, the
 // reference names the extension and the version stays empty.
 func TestDiscoverExtensions_NameFromReferenceIgnoresPackageJSON(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-extension-manifest-names-its-extension", "discovery-reads-no-package-json")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "discovery-reads-no-package-json")
 	dir := t.TempDir()
 
 	extDir := filepath.Join(dir, "ext")
@@ -345,7 +345,7 @@ func TestDiscoverExtensions_NameFromReferenceIgnoresPackageJSON(t *testing.T) {
 // An installed manifest without a name, released before the manifest required
 // one, keeps loading under the reference that installed it.
 func TestTryLoadExtension_InstalledManifestWithoutANameLoadsUnderItsReference(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-extension-manifest-names-its-extension", "an-installed-manifest-without-a-name-keeps-loading")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-installed-manifest-without-a-name-keeps-loading")
 	dir := t.TempDir()
 	manifest := `{
 		"cliContract": 4,

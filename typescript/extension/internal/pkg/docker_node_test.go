@@ -29,7 +29,7 @@ func writeNodeTree(t *testing.T, root string, files map[string]string) {
 }
 
 func TestTheBaseFollowsTheDeclaredNodeMajor(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-docker-base", "the-base-follows-the-declared-node-major")
+	spectest.Proves(t, toolchainFeature, "images", "the-base-follows-the-declared-node-major")
 	cases := []struct {
 		name  string
 		files map[string]string
@@ -60,7 +60,7 @@ func TestTheBaseFollowsTheDeclaredNodeMajor(t *testing.T) {
 }
 
 func TestNoDeclaredMajorFailsNamingTheFields(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-docker-base", "no-declared-major-fails-naming-the-fields")
+	spectest.Proves(t, toolchainFeature, "images", "no-declared-major-fails-naming-the-fields")
 	root := t.TempDir()
 	writeNodeTree(t, root, map[string]string{"app/package.json": `{"engines":{}}`})
 	_, err := NodeBaseImage(filepath.Join(root, "app"), root)
@@ -78,7 +78,7 @@ func TestNoDeclaredMajorFailsNamingTheFields(t *testing.T) {
 }
 
 func TestAnUnpinnedMajorFailsNamingThePinnedMajors(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-docker-base", "an-unpinned-major-fails-naming-the-pinned-majors")
+	spectest.Proves(t, toolchainFeature, "images", "an-unpinned-major-fails-naming-the-pinned-majors")
 	root := t.TempDir()
 	writeNodeTree(t, root, map[string]string{"app/package.json": `{"engines":{"node":"^18"}}`})
 	_, err := NodeBaseImage(filepath.Join(root, "app"), root)
@@ -127,7 +127,7 @@ func nodeFixture(t *testing.T) string {
 }
 
 func TestTheImageShipsTheBundleAndTheProductionDependencies(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-docker-image", "the-image-ships-the-bundle-and-the-production-dependencies")
+	spectest.Proves(t, toolchainFeature, "images", "the-image-ships-the-bundle-and-the-production-dependencies")
 	root := nodeFixture(t)
 	closure, err := nodeDependencyClosure(filepath.Join(root, "app"))
 	if err != nil {
@@ -194,7 +194,7 @@ func TestTheImageShipsTheBundleAndTheProductionDependencies(t *testing.T) {
 }
 
 func TestAMissingDependencyFailsNamingPutnamiInstall(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-docker-image", "a-missing-dependency-fails-naming-putnami-install")
+	spectest.Proves(t, toolchainFeature, "images", "a-missing-dependency-fails-naming-putnami-install")
 	root := nodeFixture(t)
 	if err := os.RemoveAll(filepath.Join(root, "node_modules", "ms")); err != nil {
 		t.Fatal(err)

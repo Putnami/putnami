@@ -247,7 +247,7 @@ func upstreamOwner(line int, scenarios []int) string {
 
 func TestPutnamiIDTagNamesTheRequirement(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-identity", "a-putnami-id-tag-names-the-requirement")
+	spectest.Proves(t, "features/feature-contracts", "gherkin-projection", "a-putnami-id-tag-names-the-requirement")
 	text := "@putnami-id:export\nFeature: Exporting things\n  Scenario: One\n"
 	if got := gherkinRequirements(readGherkin(t, text)); got != "export@2:one@3" {
 		t.Fatalf("got %s", got)
@@ -260,7 +260,7 @@ func TestPutnamiIDTagNamesTheRequirement(t *testing.T) {
 
 func TestPutnamiCheckTagNamesTheScenarioCheck(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-identity", "a-putnami-check-tag-names-the-scenario-check")
+	spectest.Proves(t, "features/feature-contracts", "gherkin-projection", "a-putnami-check-tag-names-the-scenario-check")
 	text := "Feature: F\n  @putnami-check:exported\n  Scenario: The accountant exports March\n  Scenario: Une exportation échoue\n  Scenario: It runs\n"
 	projection := readGherkin(t, text)
 	if got := gherkinRequirements(projection); got != "f@1:exported@3,une-exportation-echoue@4,it-runs@5" {
@@ -270,7 +270,7 @@ func TestPutnamiCheckTagNamesTheScenarioCheck(t *testing.T) {
 
 func TestAnchorTagMayShareItsLine(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-identity", "an-anchor-tag-may-share-its-line")
+	spectest.Proves(t, "features/feature-contracts", "gherkin-projection", "an-anchor-tag-may-share-its-line")
 	text := "Feature: F\n  @slow @putnami-id:totals @wip # a comment\n  @owner:billing\n  Rule: R\n    @smoke @putnami-check:month-exported\n    Example: E\n"
 	projection := readGherkin(t, text)
 	if got := gherkinRequirements(projection); got != "totals@4:month-exported@6" || len(projection.Findings) != 0 {
@@ -280,7 +280,7 @@ func TestAnchorTagMayShareItsLine(t *testing.T) {
 
 func TestNameWithNoIDNeedsATag(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-identity", "a-name-with-no-id-needs-a-tag")
+	spectest.Proves(t, "features/feature-contracts", "gherkin-projection", "a-name-with-no-id-needs-a-tag")
 	projection := readGherkin(t, "Feature: F\n  Rule: 黄金律\n")
 	if got := gherkinRequirements(projection); got != "requirement-1@2:" || len(projection.Findings) != 0 {
 		t.Fatalf("got %s, findings = %v", got, projection.Findings)
@@ -295,7 +295,7 @@ func TestNameWithNoIDNeedsATag(t *testing.T) {
 
 func TestMisplacedAnchorTagIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-identity", "a-misplaced-anchor-tag-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "gherkin-projection", "a-misplaced-anchor-tag-is-an-error")
 	for name, test := range map[string]struct {
 		text string
 		line string
@@ -318,7 +318,7 @@ func TestMisplacedAnchorTagIsAnError(t *testing.T) {
 
 func TestRepeatedOrMalformedAnchorTagIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-identity", "a-repeated-or-malformed-anchor-tag-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "gherkin-projection", "a-repeated-or-malformed-anchor-tag-is-an-error")
 	for name, text := range map[string]string{
 		"repeated id":      "Feature: F\n  @putnami-id:a\n  @putnami-id:b\n  Rule: R\n",
 		"repeated check":   "Feature: F\n  @putnami-check:a @putnami-check:b\n  Scenario: S\n",
@@ -434,7 +434,7 @@ func TestUnknownLanguageIsAnError(t *testing.T) {
 
 func TestFileWithNoFeatureIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-malformed-files", "a-file-with-no-feature-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-file-with-no-feature-is-an-error")
 	for _, text := range []string{"", "# only a comment\n", "Scenario: S\n"} {
 		projection := readGherkin(t, text)
 		if projection.Spec != nil || codes(projection.Findings) != features.ErrorCodeSpecRead+"@"+gherkinPath+"#L1" {
@@ -445,7 +445,7 @@ func TestFileWithNoFeatureIsAnError(t *testing.T) {
 
 func TestSecondFeatureInOneFileIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-malformed-files", "a-second-feature-in-one-file-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-second-feature-in-one-file-is-an-error")
 	projection := readGherkin(t, "Feature: A\n  Scenario: S\n\nFeature: B\n  Scenario: T\n")
 	if projection.Spec != nil || codes(projection.Findings) != features.ErrorCodeSpecRead+"@"+gherkinPath+"#L4" {
 		t.Fatalf("findings = %s", codes(projection.Findings))
@@ -454,7 +454,7 @@ func TestSecondFeatureInOneFileIsAnError(t *testing.T) {
 
 func TestTextBeforeTheFeatureIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-malformed-files", "a-file-with-no-feature-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-file-with-no-feature-is-an-error")
 	projection := readGherkin(t, "# a comment\n@tag\nRule: Early\nFeature: F\n")
 	if projection.Spec != nil || codes(projection.Findings) != features.ErrorCodeSpecRead+"@"+gherkinPath+"#L3" {
 		t.Fatalf("findings = %s", codes(projection.Findings))
@@ -472,7 +472,7 @@ func TestADescriptionDocStringOpensNothing(t *testing.T) {
 
 func TestUnclosedDocStringIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "gherkin-malformed-files", "an-unclosed-doc-string-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "an-unclosed-doc-string-is-an-error")
 	projection := readGherkin(t, "Feature: F\n  Scenario: S\n    Given\n      \"\"\"\n  Rule: hidden\n")
 	if projection.Spec != nil || codes(projection.Findings) != features.ErrorCodeSpecRead+"@"+gherkinPath+"#L4" {
 		t.Fatalf("findings = %s", codes(projection.Findings))

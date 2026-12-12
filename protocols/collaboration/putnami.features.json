@@ -23,19 +23,7 @@
               "every-version-names-its-required-and-optional-operations",
               "every-creating-mutation-carries-an-idempotency-key",
               "only-missions-sync-is-host-only",
-              "missions-v2-pins-its-operations"
-            ]
-          }
-        },
-        {
-          "id": "well-formed-operations",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "missions-v2-pins-its-operations",
               "every-operation-is-well-formed"
             ]
           }
@@ -184,19 +172,7 @@
               "page-bounds-match-the-schema",
               "every-maximal-document-fits-the-bound",
               "serve-shortens-a-page-above-the-bound",
-              "serve-refuses-a-handler-that-ignores-the-page-size"
-            ]
-          }
-        },
-        {
-          "id": "bounded-pages",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "serve-refuses-a-handler-that-ignores-the-page-size",
               "the-cli-answers-empty-and-paginated-lists",
               "the-cli-refuses-a-page-above-the-requested-size",
               "the-cli-asks-for-a-smaller-page-size-above-the-bound"
@@ -217,7 +193,7 @@
           }
         },
         {
-          "id": "task-scenarios",
+          "id": "shared-scenarios",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -230,23 +206,15 @@
               "the-github-provider-passes-the-task-scenarios",
               "the-jira-provider-passes-the-task-scenarios",
               "the-linear-provider-passes-the-task-scenarios",
-              "the-gitlab-provider-passes-the-task-scenarios"
-            ]
-          }
-        },
-        {
-          "id": "proposal-scenarios",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-gitlab-provider-passes-the-task-scenarios",
               "the-proposal-scenarios-pass-against-a-correct-provider",
               "the-local-provider-passes-the-proposal-scenarios",
               "the-github-provider-passes-the-proposal-scenarios",
-              "the-gitlab-provider-passes-the-proposal-scenarios"
+              "the-gitlab-provider-passes-the-proposal-scenarios",
+              "the-memory-scenarios-pass-against-a-correct-provider",
+              "the-memory-store-passes-the-memory-scenarios-on-every-backend",
+              "a-list-request-gets-an-explicit-page",
+              "a-memory-request-names-the-served-workspace"
             ]
           }
         },
@@ -291,37 +259,11 @@
             "kind": "acceptance",
             "checks": [
               "a-task-keeps-its-context-members-through-a-re-encoding",
-              "invalid-context-members-are-refused"
-            ]
-          }
-        },
-        {
-          "id": "declared-task-context",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "invalid-context-members-are-refused",
               "only-tasks-get-declares-the-context-members",
               "an-undeclared-member-withdraws-the-contract-version",
               "capabilities-report-the-declared-members",
               "the-task-scenarios-check-the-declared-context-members"
-            ]
-          }
-        },
-        {
-          "id": "memory-scenarios",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-memory-scenarios-pass-against-a-correct-provider",
-              "the-memory-store-passes-the-memory-scenarios-on-every-backend"
             ]
           }
         },
@@ -337,19 +279,7 @@
               "the-missions-scenarios-pass-against-a-correct-provider",
               "the-local-provider-passes-the-missions-scenarios",
               "the-local-provider-takes-owner-answers-and-messages-from-files",
-              "the-local-provider-asks-and-replies-once-across-concurrent-processes"
-            ]
-          }
-        },
-        {
-          "id": "missions-session-report",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-local-provider-asks-and-replies-once-across-concurrent-processes",
               "the-local-provider-keeps-the-stage-and-usage-of-a-session"
             ]
           }
@@ -390,7 +320,7 @@
           }
         },
         {
-          "id": "declared-missed-syncs",
+          "id": "declared-members",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -403,69 +333,19 @@
               "the-cli-drops-an-undeclared-request-member",
               "the-cli-sends-a-declared-request-member",
               "the-missions-scenarios-check-missed-syncs",
-              "the-local-provider-keeps-the-missed-syncs-of-a-session"
-            ]
-          }
-        },
-        {
-          "id": "declared-page-url",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-local-provider-keeps-the-missed-syncs-of-a-session",
               "only-the-operations-that-answer-a-proposal-declare-page-url",
               "a-proposal-keeps-its-page-url-through-a-re-encoding",
               "an-invalid-page-url-is-refused",
-              "the-proposal-scenarios-check-the-declared-page-url"
-            ]
-          }
-        },
-        {
-          "id": "declared-session-url",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-proposal-scenarios-check-the-declared-page-url",
               "only-missions-sync-declares-session-url",
               "a-session-url-is-an-https-address",
               "the-cli-drops-an-undeclared-session-url",
-              "the-cli-sends-a-declared-session-url-even-empty"
-            ]
-          }
-        },
-        {
-          "id": "declared-last-prompt",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-cli-sends-a-declared-session-url-even-empty",
               "only-missions-sync-declares-last-prompt",
               "a-last-prompt-is-bounded-text",
               "the-cli-drops-an-undeclared-last-prompt",
               "the-cli-sends-a-declared-last-prompt"
-            ]
-          }
-        },
-        {
-          "id": "scenarios-normalize-requests",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-list-request-gets-an-explicit-page",
-              "a-memory-request-names-the-served-workspace"
             ]
           }
         },
@@ -493,21 +373,11 @@
             "kind": "acceptance",
             "checks": [
               "the-cli-refuses-a-read-that-answers-for-something-else",
-              "the-cli-makes-a-mutation-that-answers-for-something-else-unresolved"
-            ]
-          }
-        },
-        {
-          "id": "missions-identity-and-reconciliation",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-cli-makes-a-mutation-that-answers-for-something-else-unresolved",
               "the-cli-makes-a-missions-answer-for-another-mission-or-message-unresolved",
-              "the-cli-names-the-repeat-of-an-unresolved-missions-write"
+              "the-cli-names-the-repeat-of-an-unresolved-missions-write",
+              "the-cli-makes-a-run-answer-for-another-run-or-mission-unresolved",
+              "the-cli-makes-a-runs-page-of-another-mission-unavailable"
             ]
           }
         },
@@ -523,7 +393,8 @@
               "the-cli-makes-a-provider-that-cannot-start-unavailable",
               "the-cli-makes-a-timed-out-read-unavailable-and-retryable",
               "the-cli-makes-a-timed-out-or-canceled-mutation-unresolved",
-              "the-cli-makes-a-crashed-mutation-unresolved-with-a-reconcile"
+              "the-cli-makes-a-crashed-mutation-unresolved-with-a-reconcile",
+              "the-contributor-stops-an-unresolved-write-without-a-retry"
             ]
           }
         },
@@ -556,19 +427,6 @@
           }
         },
         {
-          "id": "callers-never-repeat-an-unresolved-write",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-contributor-stops-an-unresolved-write-without-a-retry"
-            ]
-          }
-        },
-        {
           "id": "version-one-documents-never-change",
           "stage": "coded",
           "evidenceKinds": [
@@ -593,7 +451,10 @@
             "checks": [
               "missions-v2-repeats-every-v1-operation-and-document",
               "a-v2-declaration-is-offered-v1",
-              "the-cli-calls-a-v2-provider-with-the-bound-version"
+              "the-cli-calls-a-v2-provider-with-the-bound-version",
+              "the-local-provider-passes-the-run-scenarios",
+              "the-local-provider-passes-the-missions-scenarios-on-both-versions",
+              "the-local-provider-manifest-declares-missions-v2"
             ]
           }
         },
@@ -623,35 +484,6 @@
             "checks": [
               "the-run-scenarios-pass-against-a-correct-provider",
               "the-run-scenarios-catch-a-provider-that-reports-twice"
-            ]
-          }
-        },
-        {
-          "id": "missions-run-identity",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-cli-makes-a-run-answer-for-another-run-or-mission-unresolved",
-              "the-cli-makes-a-runs-page-of-another-mission-unavailable"
-            ]
-          }
-        },
-        {
-          "id": "local-provider-serves-missions-v2",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-local-provider-passes-the-run-scenarios",
-              "the-local-provider-passes-the-missions-scenarios-on-both-versions",
-              "the-local-provider-manifest-declares-missions-v2"
             ]
           }
         }

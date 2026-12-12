@@ -74,7 +74,7 @@ func (p relayPlan) producerOnly() *jobmodel.ScheduledJob {
 // the invocation producer it folds, and changed bytes move it.
 func TestKeylessRelay_AnArtifactBindingRelaysTheDigestNotTheProducerKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	plan := newRelayPlan("manifest")
 	digest := ArtifactDigestKey(emitKey, "manifest")
 	first := map[string]string{emitKey: "key-1", digest: "artifact-a"}
@@ -113,7 +113,7 @@ func TestKeylessRelay_AnArtifactBindingRelaysTheDigestNotTheProducerKey(t *testi
 // moves with its dependency's key and never folds nothing for it.
 func TestKeylessRelay_AnEdgeWithoutAPublishedDigestRelaysTheProducerKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-reads-a-dependency-that-publishes-none", "a-keyless-dependency-moves-the-key-of-its-dependent")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-keyless-dependency-moves-the-key-of-its-dependent")
 	manifest := ArtifactDigestKey(emitKey, "manifest")
 	for _, tc := range []struct {
 		name    string
@@ -154,7 +154,7 @@ func TestKeylessRelay_AnEdgeWithoutAPublishedDigestRelaysTheProducerKey(t *testi
 // no store, it folds the dependency's key on that edge. The job stays moving.
 func TestKeylessRelay_PrecomputedKeysReadTheRelayAsExecutionDoes(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	plan := newRelayPlan("manifest")

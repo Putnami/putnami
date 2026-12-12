@@ -77,7 +77,7 @@ func installRecordingWorkspaces(t *testing.T, ctx *pctx.Context) installRun {
 // install starts. Membership decides, not the directory scan: a package.json
 // outside the membership is not listed.
 func TestWorkspaceInstallListsEveryMemberBeforeBunInstall(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-lists-the-members",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-members-are-listed-before-bun-install")
 	ctx, _ := membershipTree(t)
 	ctx.WorkspaceProjects = membership()
@@ -97,7 +97,7 @@ func TestWorkspaceInstallListsEveryMemberBeforeBunInstall(t *testing.T) {
 // The install writes the bytes `projects sync` writes for the same
 // membership, so the two commands never rewrite each other's list.
 func TestWorkspaceInstallWritesTheListProjectsSyncWrites(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-lists-the-members",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-list-is-the-one-projects-sync-writes")
 	installCtx, installRoot := membershipTree(t)
 	installCtx.WorkspaceProjects = membership()
@@ -132,7 +132,7 @@ func TestWorkspaceInstallWritesTheListProjectsSyncWrites(t *testing.T) {
 // A context without the membership, from a CLI that does not send it, leaves
 // the list as it is: an unknown membership never rewrites it.
 func TestWorkspaceInstallWithoutTheMembershipLeavesWorkspacesAlone(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-lists-the-members",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-context-without-the-membership-changes-nothing")
 	ctx, dir := membershipTree(t)
 	original := "{\n  \"name\": \"fresh\",\n  \"private\": true,\n  \"workspaces\": [\n    \"stale\"\n  ],\n  \"packageManager\": \"bun@1.3.14\"\n}\n"
@@ -155,7 +155,7 @@ func TestWorkspaceInstallWithoutTheMembershipLeavesWorkspacesAlone(t *testing.T)
 // manifest declares no devDependencies, so no other step creates the file. A
 // second install rewrites nothing.
 func TestWorkspaceInstallCreatesTheMissingRootManifest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-creates-the-root-manifest",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"a-missing-root-manifest-is-created-with-the-members")
 	ctx, dir := membershipTree(t)
 	ctx.WorkspaceProjects = membership()
@@ -190,7 +190,7 @@ func TestWorkspaceInstallCreatesTheMissingRootManifest(t *testing.T) {
 // The created manifest takes the workspace name core sends in the job context,
 // else the name of the workspace root directory.
 func TestWorkspaceInstallNamesTheRootManifestAfterTheWorkspace(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-creates-the-root-manifest",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"the-name-is-the-workspace-name-else-the-directory-name")
 	for _, workspaceName := range []string{"acme", ""} {
 		ctx, dir := membershipTree(t)
@@ -217,7 +217,7 @@ func TestWorkspaceInstallNamesTheRootManifestAfterTheWorkspace(t *testing.T) {
 // A root workspaces member the install cannot read fails the install before
 // bun runs, naming the file, rather than installing without the members.
 func TestWorkspaceInstallFailsOnAnUnreadableWorkspacesMember(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install-lists-the-members",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
 		"an-unreadable-workspaces-member-fails-the-install")
 	ctx, dir := membershipTree(t)
 	ctx.WorkspaceProjects = membership()

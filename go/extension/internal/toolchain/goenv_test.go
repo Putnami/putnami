@@ -591,7 +591,7 @@ func TestGoCommandEnvPrefersTheEnvironmentDeclaration(t *testing.T) {
 // Go asks only the first proxy whether it relays the checksum database, so an
 // origin in that position pins a dead sumdb base for the whole run.
 func TestGoCommandEnvTakesOriginAndProxyFromTheRegistriesEntry(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "registries-drive-go-origin", "origin-comes-from-registries")
+	spectest.Proves(t, "go/go-project-toolchain", "registries", "origin-comes-from-registries")
 
 	root := t.TempDir()
 	config := `{"registries":{"go":{` +
@@ -688,7 +688,7 @@ func useContextRegistriesForTest(t *testing.T, registries []byte) {
 // list, so only a list that LEADS with it forbids every download; anything else
 // can still reach a proxy or a direct origin and must be attempted.
 func TestModuleDownloadsDisabledReadsTheLeadingProxyEntry(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "offline-tidy-is-a-cacheable-no-op",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"only-a-proxy-list-leading-with-off-disables-downloads")
 	tests := []struct {
 		proxy string
@@ -723,7 +723,7 @@ func TestModuleDownloadsDisabledReadsTheLeadingProxyEntry(t *testing.T) {
 // resolution, whether or not the workspace declares a module origin, or the key
 // and the behavior it describes are computed from two different strings.
 func TestGoCommandEnvPreservesDisabledModuleDownloads(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "offline-tidy-is-a-cacheable-no-op",
+	spectest.Proves(t, "go/go-project-toolchain", "tidy",
 		"an-inherited-off-survives-environment-resolution")
 	for _, env := range [][]string{
 		{"GOPROXY=off"},

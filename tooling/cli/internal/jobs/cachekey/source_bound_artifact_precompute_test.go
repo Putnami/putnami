@@ -18,7 +18,7 @@ import (
 // no binding, or no resolver leaves the consumer folding the producer's key.
 func TestArtifactInput_APrecomputedKeyReadsASourceBoundProducerAtItsBinding(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-consumer-of-an-artifact-is-keyed-when-it-starts")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	producer := emitProducer()

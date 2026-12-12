@@ -26,7 +26,7 @@ func webExtension(command string) *extension.ExtensionDescription {
 // use the extension serving it fails with the usual line, then one line that
 // names the extension, the project and the fix.
 func TestAnEmptyPlanNamesTheExtensionItsProjectsDoNotUse(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "no-core-development-verb", "an-empty-plan-names-the-extension-its-projects-do-not-use")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "an-empty-plan-names-the-extension-its-projects-do-not-use")
 
 	root := t.TempDir()
 	write := func(rel, content string) {

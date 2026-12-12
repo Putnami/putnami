@@ -61,11 +61,11 @@ func TestTaskOutputLockReadyKeys(t *testing.T) {
 // serve's subprocess never receives the key as held.
 func TestTaskOutputLockServeStepReleasesItsReaderKeyOnceReady(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-reader-locks-once-ready",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-keeps-its-reader-key-until-its-ready-claim")
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-reader-locks-once-ready",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-writer-runs-beside-a-ready-serve-step")
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-reader-locks-once-ready",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"the-serve-process-never-sees-its-reader-key-held")
 	root := t.TempDir()
 	serving := genServe("serve~serve")
@@ -113,7 +113,7 @@ func TestTaskOutputLockServeStepReleasesItsReaderKeyOnceReady(t *testing.T) {
 // serveReadyGrace after its process started.
 func TestTaskOutputLockServeStepReleasesItsReaderKeyAfterTheGrace(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-reader-locks-once-ready",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-without-a-ready-claim-releases-its-reader-key-after-the-grace")
 	root := t.TempDir()
 	serving := genServe("serve~serve")
@@ -143,7 +143,7 @@ func TestTaskOutputLockServeStepReleasesItsReaderKeyAfterTheGrace(t *testing.T) 
 // reader need goes on, and no longer, since nothing else needs it.
 func TestTaskOutputLockServeStepPreparationKeyEndsAtReadiness(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-reader-locks-once-ready",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-whose-preparation-writes-keeps-its-project-key-until-ready")
 	root := t.TempDir()
 	serving := genServe("serve~serve")

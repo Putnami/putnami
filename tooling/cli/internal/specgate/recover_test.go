@@ -175,7 +175,7 @@ func (f *attestedFixture) writeCachedReport(t *testing.T, body string) Recovered
 // selection did not plan, and the dependency's cached report resolves it.
 func TestRecoveredObservationResolvesAnUnplannedAttester(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-unplanned-attester-resolves-from-its-cache-entry")
 	fixture := newAttestedFixture(t)
 
@@ -226,7 +226,7 @@ func TestRecoveredObservationResolvesAnUnplannedAttester(t *testing.T) {
 // the dependency's tests, so neither may drop it from the candidate set.
 func TestPlannedPrerequisitesDoNotHideADependencyAttester(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-unplanned-attester-resolves-from-its-cache-entry")
 	fixture := newAttestedFixture(t)
 	ledger := fixture.ws.ProjectByID("/ledger")
@@ -259,7 +259,7 @@ func TestPlannedPrerequisitesDoNotHideADependencyAttester(t *testing.T) {
 // dependency closure alone resolves nothing at all.
 func TestRecoveredObservationResolvesADirectDependentAttester(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-direct-dependent-attester-resolves-from-its-cache-entry")
 	fixture := newAttestedFixture(t)
 	// Flip the edge: the contract project (billing) is now depended UPON by the
@@ -290,7 +290,7 @@ func TestRecoveredObservationResolvesADirectDependentAttester(t *testing.T) {
 // set would key very nearly the whole workspace on a gate-recovery path.
 func TestTransitiveDependentsStayOutOfScope(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"transitive-dependents-stay-out-of-the-candidate-set")
 	fixture := newAttestedFixture(t)
 	fixture.ws.Projects[1].Dependencies = nil
@@ -318,7 +318,7 @@ func TestTransitiveDependentsStayOutOfScope(t *testing.T) {
 // only its own inputs key it.
 func TestRecoveredObservationResolvesAFeatureAuthorityAttester(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-feature-authority-attester-resolves-from-its-cache-entry")
 	fixture := newAttestedFixture(t)
 	fixture.ws.Projects[1].Dependencies = nil
@@ -344,7 +344,7 @@ func TestRecoveredObservationResolvesAFeatureAuthorityAttester(t *testing.T) {
 // admits a project only for an owner that declares the named feature.
 func TestAFeatureAuthorityOfAnotherFeatureStaysOutOfScope(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-feature-authority-of-another-feature-stays-out-of-the-candidate-set")
 	fixture := newAttestedFixture(t)
 	fixture.ws.Projects[1].Dependencies = nil
@@ -368,7 +368,7 @@ func TestAFeatureAuthorityOfAnotherFeatureStaysOutOfScope(t *testing.T) {
 // gate looked everywhere instead of being left with a bare check-not-observed.
 func TestExhaustedScopeNamesItselfAndStillBlocks(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-exhausted-evidence-scope-blocks-and-says-so")
 	fixture := newAttestedFixture(t)
 	// The one candidate answers with an entry that reports nothing.
@@ -403,7 +403,7 @@ func TestExhaustedScopeNamesItselfAndStillBlocks(t *testing.T) {
 // resolved everything.
 func TestGreenGroupNeverConsultsTheCache(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-resolved-session-consults-no-cache")
 	fixture := newAttestedFixture(t)
 	// billing's own test reports the check this time, so the in-session join
@@ -429,7 +429,7 @@ func TestGreenGroupNeverConsultsTheCache(t *testing.T) {
 // NOT sanctioned.
 func TestUnresolvableEvidenceWarnsAndDoesNotBlock(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"unresolvable-evidence-warns-with-the-attesting-projects-named")
 	fixture := newAttestedFixture(t)
 	stub := &stubRecovery{answer: Recovery{Unconsulted: []UnconsultedProject{
@@ -469,7 +469,7 @@ func TestUnresolvableEvidenceWarnsAndDoesNotBlock(t *testing.T) {
 // every candidate answered, a still-missing check is a real gap again.
 func TestConsultedSourcesKeepTheGateBlocking(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-consulted-source-that-did-not-support-the-check-still-blocks")
 	fixture := newAttestedFixture(t)
 	// The dependency's entry was found and read; it simply reports nothing for
@@ -499,7 +499,7 @@ func TestRestoredFailureAndSkipStillBlock(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			spectest.Proves(t, "cli/job-planning-execution", "spec-gate-evidence-scope",
+			spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 				"a-consulted-source-that-did-not-support-the-check-still-blocks")
 			fixture := newAttestedFixture(t)
 			report := fixture.writeCachedReport(t, attestingReport(status, "ledger_test.go"))

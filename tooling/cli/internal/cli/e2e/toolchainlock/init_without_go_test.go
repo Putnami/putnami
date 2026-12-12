@@ -71,7 +71,7 @@ var errNoGo = errors.New("no go command is available")
 // release go.work declares and nothing without go.work, and the install runs
 // the go the CLI resolved and installs none.
 func TestInit_SetsAGoProjectUpOnAHostWithoutGo(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"a-bare-host-create-sets-the-project-up-with-no-failed-task")
 	spectest.Proves(t, "cli/toolchain-lock", "init-records-pins", "init-pins-what-the-extensions-answer")
 	clitest.RequireShell(t)

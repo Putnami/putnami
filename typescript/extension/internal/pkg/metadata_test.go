@@ -24,7 +24,7 @@ func readChannelRecord(t *testing.T, outputDir string) map[string]any {
 }
 
 func TestWritePackageMetadata_WritesInsideTheOwnedDirectory(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "package-channel-index", "a-channel-is-recorded-inside-the-directory-its-packager-owns")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "a-channel-is-recorded-inside-the-directory-its-packager-owns")
 	dir := t.TempDir()
 	npmDir := pkgmeta.PackageOutputDir(dir, "test-project", "npm")
 
@@ -62,7 +62,7 @@ func TestWritePackageMetadata_WritesInsideTheOwnedDirectory(t *testing.T) {
 // the other's record, so the derived index reports both whichever order they
 // ran in — no merge, and nothing for a cache hit to skip.
 func TestWritePackageMetadata_SiblingPackagersRecordIndependently(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "package-channel-index", "sibling-packagers-record-independently-and-the-index-reports-both")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "sibling-packagers-record-independently-and-the-index-reports-both")
 	dir := t.TempDir()
 
 	if err := WritePackageMetadata(pkgmeta.PackageOutputDir(dir, "test-project", "npm"), "npm", "1.0.0", false); err != nil {
@@ -82,7 +82,7 @@ func TestWritePackageMetadata_SiblingPackagersRecordIndependently(t *testing.T) 
 }
 
 func TestWritePackageMetadata_ARepackagedChannelIsNotRecordedTwice(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "package-channel-index", "a-channel-is-never-recorded-twice")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "a-channel-is-never-recorded-twice")
 	dir := t.TempDir()
 	npmDir := pkgmeta.PackageOutputDir(dir, "test-project", "npm")
 

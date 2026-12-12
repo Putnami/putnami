@@ -500,7 +500,7 @@ func TestCollectSeparatesNotAskedFromFoundNothing(t *testing.T) {
 	// its project, so the session cannot claim that no selected project states
 	// a requirement.
 	t.Run("an unanswered selected project records nothing", func(t *testing.T) {
-		spectest.Proves(t, "cli/job-planning-execution", "spec-gate-records-an-empty-evaluation",
+		spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 			"an-unanswered-selected-project-records-nothing")
 		cases := map[string]*jobs.JobResult{
 			"failed":   {Status: "failed"},

@@ -107,7 +107,7 @@ func envNames(env []string) []string {
 // application code reads it as the production signal and refuses test-only
 // behavior, failing deterministically there and nowhere else.
 func TestBuildTestEnv_ScrubsHostPlatformIdentity(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-host-identity-scrub", "the-host-platform-identity-is-scrubbed-from-the-test-subprocess")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "the-host-platform-identity-is-scrubbed-from-the-test-subprocess")
 	proj := filepath.Join(t.TempDir(), "svc")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestBuildTestEnv_ScrubsHostPlatformIdentity(t *testing.T) {
 // that forbid a download and see neither variable that describes the job: a
 // repository's tests are not jobs of the run.
 func TestBuildTestEnv_HostedRunKeepsDownloadsOffAndScrubsTheJobVariables(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-host-identity-scrub",
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment",
 		"a-test-process-runs-offline-and-sees-no-job-variable")
 	proj := filepath.Join(t.TempDir(), "svc")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
@@ -169,7 +169,7 @@ func TestBuildTestEnv_HostedRunKeepsDownloadsOffAndScrubsTheJobVariables(t *test
 // wiring, the toolchain env, credentials, and the capability-bearing GCP
 // project selector all survive.
 func TestBuildTestEnv_ScrubPreservesEverythingElse(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-host-identity-scrub", "every-other-inherited-variable-is-preserved")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "every-other-inherited-variable-is-preserved")
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.work"), []byte("go 1.24\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestBuildTestEnv_ScrubPreservesEverythingElse(t *testing.T) {
 // A host with no platform identity — every developer machine — must see exactly
 // the environment it saw before the scrub existed.
 func TestBuildTestEnv_ScrubIsNoopWithoutPlatformIdentity(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-host-identity-scrub", "the-scrub-is-a-noop-when-there-is-no-platform-identity")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "the-scrub-is-a-noop-when-there-is-no-platform-identity")
 	proj := filepath.Join(t.TempDir(), "svc")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)
@@ -384,7 +384,7 @@ func bindingMode(t *testing.T, env []string) string {
 // states none: require under --require-test-db or on CI, auto on a developer
 // run, the --infra mode when one is given. A mode the conf states is kept.
 func TestBuildTestEnv_TheConfBindingCarriesTheResolvedMode(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-database-binding", "the-conf-binding-carries-the-resolved-mode")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "the-conf-binding-carries-the-resolved-mode")
 	t.Setenv(dbtestenv.EnvBindings, "")
 	for _, tc := range []struct {
 		name   string
@@ -436,7 +436,7 @@ database:
 // empty one in the require mode, so a suite that asks for a test database
 // fails. Without the flag it receives none, as before.
 func TestBuildTestEnv_RequireTestDBWithoutABindingHandsAnEmptyRequireBinding(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-database-binding", "require-test-db-without-a-binding-hands-an-empty-require-binding")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "require-test-db-without-a-binding-hands-an-empty-require-binding")
 	t.Setenv(dbtestenv.EnvBindings, "")
 	t.Setenv(dbtestenv.EnvCI, "")
 	proj := filepath.Join(t.TempDir(), "svc")

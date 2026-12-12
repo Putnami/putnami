@@ -82,7 +82,7 @@ func keyOf(t *testing.T, ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 // A run reads each fact once, whatever the number of tasks that declare it,
 // and the key and the context of each task answer from that read.
 func TestARunReadsEachTreeFactOnce(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-run-reads-each-tree-fact-once")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-run-reads-each-tree-fact-once")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	var trackedReads, ignoredReads atomic.Int32
@@ -113,7 +113,7 @@ func TestARunReadsEachTreeFactOnce(t *testing.T) {
 // every project of the line that declares releaseBaseline, and each project's
 // context names its directory as the tag holds it.
 func TestAReleaseBaselineIsExtractedOncePerTagCommit(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	root := treeFactsRepo(t)
 	// A change after the tag that the baseline must not show.
 	writeFileAt(t, filepath.Join(root, "app", "main.go"), "package main\n\nconst Changed = true\n")
@@ -181,7 +181,7 @@ func TestAReleaseBaselineIsExtractedOncePerTagCommit(t *testing.T) {
 // A Git failure is not a fact: the key of a task that declares the fact fails,
 // so the task runs uncached, and the fact is not answered.
 func TestAGitFailureIsNotATreeFact(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-declared-tree-fact-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-declared-tree-fact-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	failure := errors.New("git cannot run")
@@ -210,7 +210,7 @@ func TestAGitFailureIsNotATreeFact(t *testing.T) {
 // it by, so its release baseline directory holds the tagged files; a project
 // whose directory the tag holds as a link names no directory and fails.
 func TestAReleaseBaselineThroughALinkIsExtracted(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	if runtime.GOOS == "windows" {
 		t.Skip("the fixture needs a symbolic link")
 	}
@@ -255,7 +255,7 @@ func TestAReleaseBaselineThroughALinkIsExtracted(t *testing.T) {
 // run asks for no fact and no key before the task writes, so only Prime can
 // have read them first.
 func TestPrimeReadsTheTreeFactsBeforeTheFirstTask(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-run-reads-each-tree-fact-once")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-run-reads-each-tree-fact-once")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	job := treeFactsJob(ws.ProjectByID("/app"), extproto.RuntimeInputIgnoredDirectories, extproto.RuntimeInputTrackedFiles)
@@ -287,7 +287,7 @@ func TestPrimeReadsTheTreeFactsBeforeTheFirstTask(t *testing.T) {
 // baseline names the same tag commit: a project whose baseline names another
 // commit extracts its own directory alone.
 func TestAReleaseBaselineExtractsOnlySiblingsOfTheSameCommit(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	root := treeFactsRepo(t)
 	first := treeKeyedGit(t, root, "rev-parse", "v1.0.0^{commit}")
 	writeFileAt(t, filepath.Join(root, "lib", "lib.go"), "package lib\n\nconst Next = true\n")
@@ -331,7 +331,7 @@ func TestAReleaseBaselineExtractsOnlySiblingsOfTheSameCommit(t *testing.T) {
 // project of the line is still given its directory, and the extraction holds
 // the same projects whichever of them asks first.
 func TestASiblingsFailedBaselineReadFailsNoOtherProject(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	inputs := []string{extproto.RuntimeInputReleaseBaseline, extproto.RuntimeInputReleaseBaselineFiles}
@@ -391,7 +391,7 @@ func TestASiblingsFailedBaselineReadFailsNoOtherProject(t *testing.T) {
 // A tagged baseline of a workspace outside every work tree names no
 // directory: the extraction has no repository to read, and says so.
 func TestAReleaseBaselineOutsideAWorkTreeIsAnError(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	root := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(root))
 	facts := RunTreeFacts(newRunCache(t), root)
@@ -407,7 +407,7 @@ func TestAReleaseBaselineOutsideAWorkTreeIsAnError(t *testing.T) {
 // derived from the baseline the key already holds, so a task that asks for the
 // files keys as the task that reads only the baseline.
 func TestReleaseBaselineFilesMovesNoKey(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	baseline := treeFactsJob(ws.ProjectByID("/app"), extproto.RuntimeInputReleaseBaseline)
@@ -498,7 +498,7 @@ func TestABuildOutputDirectoryDoesNotMoveALintKey(t *testing.T) {
 // time: the cut lists every path of the index. Without a cut, the index is
 // read.
 func TestTheTrackedPathsComeFromTheCutTheRunRead(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	treeKeyedGit(t, root, "rm", "-q", "--cached", "other/other.go")
 	writeFileAt(t, filepath.Join(root, "lib", "new.go"), "package lib\n")

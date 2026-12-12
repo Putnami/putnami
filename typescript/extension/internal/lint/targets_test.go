@@ -86,7 +86,7 @@ var appOwnTargets = []string{
 }
 
 func TestBiomeTargets_SkipNestedProjectRoots(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "a-nested-project-is-never-linted-by-its-parent")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-nested-project-is-never-linted-by-its-parent")
 	root := nestedProjectWorkspace(t)
 
 	runDir, targets, err := biomeTargets("", []string{filepath.Join(root, "app")}, filepath.Join(root, "biome.json"), false)
@@ -162,7 +162,7 @@ func TestBiomeTargets_BatchCoversEachProject(t *testing.T) {
 }
 
 func TestBiomeTargets_ACheckOnlyLintLeavesOutWhatPutnamiWrites(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-check-only-lint-skips-what-putnami-writes", "a-check-only-lint-names-no-file-putnami-writes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-check-only-lint-names-no-file-putnami-writes")
 	root := t.TempDir()
 	imported := "{\n  \"extends\": \"../../tsconfig.json\"\n}\n"
 	writeFixtureFile(t, root, "apps/web/putnami.json", "{}\n")
@@ -324,7 +324,7 @@ echo '{"diagnostics":[],"command":"","summary":{"errors":0,"warnings":0,"infos":
 }
 
 func TestBiomeCommands_NeverRewriteANestedProject(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "a-nested-project-is-never-linted-by-its-parent")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-nested-project-is-never-linted-by-its-parent")
 	appOwnFiles := []string{"app/.tools/run.ts", "app/src/index.ts", "app/test/index.test.ts", "app/clients/ts/src/client.ts", "app/package.json"}
 	batchOwnFiles := append(append([]string(nil), appOwnFiles...), "lib/src/index.ts")
 	commands := []struct {

@@ -91,7 +91,7 @@ func checkStoppedHookReported(t *testing.T, code int, out string) {
 // the CLI's terminal, like a job that is not interactive.
 
 func TestAHookThatSetsTheTerminalAttributesEndsInItsOwnProcess(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
+	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-hook-that-sets-the-terminal-ends-before-its-timeout")
 	code, out, root := runInItsOwnProcess(t, hookTerminalUseFixture, "set")
 	if code != 0 {
@@ -101,7 +101,7 @@ func TestAHookThatSetsTheTerminalAttributesEndsInItsOwnProcess(t *testing.T) {
 }
 
 func TestAHookThatSetsTheTerminalAttributesEndsInAWorker(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
+	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-hook-that-sets-the-terminal-ends-before-its-timeout")
 	code, out, root := runInAWorker(t, hookTerminalUseFixture, "set")
 	if code != 0 {
@@ -111,7 +111,7 @@ func TestAHookThatSetsTheTerminalAttributesEndsInAWorker(t *testing.T) {
 }
 
 func TestAHookThatReadsTheTerminalFailsToReadItInsteadOfStopping(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
+	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-hook-that-reads-the-terminal-gets-eio")
 	code, out, root := runInItsOwnProcess(t, hookTerminalUseFixture, "read")
 	if code != 0 {
@@ -121,14 +121,14 @@ func TestAHookThatReadsTheTerminalFailsToReadItInsteadOfStopping(t *testing.T) {
 }
 
 func TestAHookWhoseProcessRestoresTheStopSignalsIsReportedAsStopped(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
+	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-hook-stopped-by-job-control-is-reported-as-stopped")
 	code, out, _ := runInItsOwnProcess(t, hookTerminalUseFixture, "set-default", stoppedHookReport...)
 	checkStoppedHookReported(t, code, out)
 }
 
 func TestAHookWhoseProcessRestoresTheStopSignalsIsReportedAsStoppedInAWorker(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
+	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-hook-stopped-by-job-control-is-reported-as-stopped")
 	code, out, _ := runInAWorker(t, hookTerminalUseFixture, "set-default", stoppedHookReport...)
 	checkStoppedHookReported(t, code, out)

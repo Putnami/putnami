@@ -488,7 +488,7 @@ func TestPlan_ChildProjectNamedAfterAVerbOwnsDisjointCommandOutputs(t *testing.T
 // naming the task.
 func TestPlan_RejectsAnInvalidSourceFixer(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "an-invalid-source-fixer-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "an-invalid-source-fixer-is-refused")
 	sources := extension.ResourceRef{ID: extension.ResourceIDSources}
 	fixes := extension.ResourceRef{ID: extension.ResourceIDSourceFixes}
 	disabled := false

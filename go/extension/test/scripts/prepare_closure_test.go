@@ -140,11 +140,11 @@ func outputEntries(t *testing.T, output string) []string {
 func TestPrepareBuildsAModuleTheReplaceClosureProvides(t *testing.T) {
 	t.Parallel()
 	requirePrepareTools(t)
-	spectest.Proves(t, "go/go-project-toolchain", "prepare-completes-the-replace-closure",
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure",
 		"a-module-the-closure-provides-builds-without-its-replace")
-	spectest.Proves(t, "go/go-project-toolchain", "prepare-completes-the-replace-closure",
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure",
 		"prepare-writes-neither-go-mod-nor-go-sum")
-	spectest.Proves(t, "go/go-project-toolchain", "prepare-completes-the-replace-closure",
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure",
 		"two-runs-build-the-same-bytes")
 
 	for _, test := range preparedRuntimes {
@@ -207,7 +207,7 @@ func TestPrepareBuildsAModuleTheReplaceClosureProvides(t *testing.T) {
 func TestPrepareKeepsTheReplaceTheModuleDeclares(t *testing.T) {
 	t.Parallel()
 	requirePrepareTools(t)
-	spectest.Proves(t, "go/go-project-toolchain", "prepare-completes-the-replace-closure",
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure",
 		"the-module-own-replace-wins")
 
 	for _, test := range preparedRuntimes {
@@ -244,7 +244,7 @@ func TestPrepareKeepsTheReplaceTheModuleDeclares(t *testing.T) {
 func TestPrepareRefusesTwoProvidersOfOneModule(t *testing.T) {
 	t.Parallel()
 	requirePrepareTools(t)
-	spectest.Proves(t, "go/go-project-toolchain", "prepare-completes-the-replace-closure",
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure",
 		"two-providers-of-one-module-stop-the-build")
 
 	for _, test := range preparedRuntimes {
@@ -288,7 +288,7 @@ func TestPrepareRefusesTwoProvidersOfOneModule(t *testing.T) {
 func TestPrepareAddsNoRequirement(t *testing.T) {
 	t.Parallel()
 	requirePrepareTools(t)
-	spectest.Proves(t, "go/go-project-toolchain", "prepare-completes-the-replace-closure",
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure",
 		"the-build-adds-no-requirement")
 
 	for _, test := range preparedRuntimes {

@@ -82,7 +82,7 @@ var providerFlags = []string{"--where", "--providers", "--cache-trust"}
 // extension.
 func TestHelpOutsideAWorkspaceListsNoExtension(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "workspace-scoped-help", "help-outside-a-workspace-says-no-extension-is-loaded")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-outside-a-workspace-says-no-extension-is-loaded")
 	if newHelpScope("", nil) != nil {
 		t.Fatal("outside a workspace the scope must be nil")
 	}
@@ -114,7 +114,7 @@ func TestHelpOutsideAWorkspaceListsNoExtension(t *testing.T) {
 
 func TestHelpInAWorkspaceListsWhatItsExtensionsDeclare(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "workspace-scoped-help", "help-lists-what-the-workspace-extensions-provide")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-lists-what-the-workspace-extensions-provide")
 	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
 		{Name: "@acme/go", Commands: map[string]string{"validate": "", "build": "", "test": "", "lint": ""}},
 	}}, nil)
@@ -225,7 +225,7 @@ func vocabularyDiscovery() *extension.DiscoveryResult {
 
 func TestHelpReadsTheLoadedVocabularyFirst(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "help-lists-the-loaded-vocabulary-first")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "help-lists-the-loaded-vocabulary-first")
 	scope := helpScopeOf(vocabularyDiscovery(), nil)
 	if got, want := jobNames(scope), []string{"bundle", "build", "test"}; !slices.Equal(got, want) {
 		t.Errorf("job commands = %v, want the vocabulary's declared verbs, then the other commands by name: %v", got, want)
@@ -294,7 +294,7 @@ func TestHelpWithoutAVocabularyListsNoAlias(t *testing.T) {
 // The Markdown and man references list the global flags help lists.
 func TestReferencesListTheFlagsHelpLists(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "job-flags-follow-job-commands", "the-references-and-completion-list-the-flags-help-lists")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "the-references-and-completion-list-the-flags-help-lists")
 	for _, c := range []struct {
 		name      string
 		scope     *helpScope
@@ -369,7 +369,7 @@ func jobOnlyFlags() []string {
 
 func TestHelpListsTheJobFlagsOnlyWithAJobCommand(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "job-flags-follow-job-commands", "help-and-completion-hide-the-job-flags-where-no-job-command-is-loaded")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-and-completion-hide-the-job-flags-where-no-job-command-is-loaded")
 	jobFlags := jobOnlyFlags()
 	for _, flag := range []string{"--retry", "--max-parallel", "--impacted-strict", "--plan", "--dry-run", "--continue-on-error"} {
 		if !slices.Contains(jobFlags, flag) {

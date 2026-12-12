@@ -93,7 +93,7 @@ func TestReleaseSetE2EEmptyChannelReleaseAndCloudlessCompatibility(t *testing.T)
 // packager, Put authorization, and Put persistence remain separate integration
 // boundaries.
 func TestReleaseSetE2EArchiveRoutesItsPackageProviderBeforeCoordinatorCommit(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-members-by-ecosystem", "selected-member-routes-exact-artifact-steps")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "selected-member-routes-exact-artifact-steps")
 	ctx := context.Background()
 	root := t.TempDir()
 	packageMarker := filepath.Join(root, "archive-packaged")
@@ -1327,7 +1327,7 @@ func releaseSetErrorMessage(result *jobmodel.JobResult) string {
 // `canary` packages and uploads exactly the members whose recipe changed, and
 // leaves `canary` where main put it.
 func TestReleaseSetE2EFirstPullRequestPublishUploadsOnlyWhatChanged(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-channel-advance", "a-first-publish-against-a-baseline-uploads-only-what-changed")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-first-publish-against-a-baseline-uploads-only-what-changed")
 	ctx := context.Background()
 	ledger := newReleaseSetE2ELedger()
 	useReleaseSetE2EProvider(t, ledger)
@@ -1401,7 +1401,7 @@ func useReleaseSetRevision(t *testing.T, revision string) {
 // merge leaves the pull request's commit out of main's history, and the
 // rebinding is what keeps canary's head an ancestor of the next main commit.
 func TestReleaseSetE2EMainReleasesWhatItsPullRequestPublished(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-channel", "a-main-publish-releases-what-its-pull-request-published")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-main-publish-releases-what-its-pull-request-published")
 	const (
 		bootstrapRevision   = "1f0d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d5"
 		pullRequestRevision = "2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f"
@@ -1500,7 +1500,7 @@ func TestReleaseSetE2EMainReleasesWhatItsPullRequestPublished(t *testing.T) {
 // it as the reuse source revision builds downstream instead of releasing push
 // 1's artifact: only what the run of the final head built is reused.
 func TestReleaseSetE2EMainBuildsWhatAnEarlierPushPublished(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-reuse-source-revision", "a-record-inherited-from-an-earlier-push-is-built")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-record-inherited-from-an-earlier-push-is-built")
 	const (
 		bootstrapRevision = "1f0d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d5"
 		firstPushRevision = "2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f"

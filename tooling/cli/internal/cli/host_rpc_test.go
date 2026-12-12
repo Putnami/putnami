@@ -40,8 +40,8 @@ const (
 	hostRPCNestedRootEnv = "PUTNAMI_CLI_HOSTRPC_NESTED_ROOT"
 	hostRPCFeature       = "cli/job-planning-execution"
 	hostRPCLifecycle     = "extension-command-host-rpc"
-	hostRPCCalls         = "host-rpc-core-calls"
-	hostRPCOwners        = "host-rpc-workspace-owners"
+	hostRPCCalls         = "extension-command-host-rpc"
+	hostRPCOwners        = "host-rpc-methods"
 )
 
 // TestHostRPCExtensionHelperProcess is the fixture subcommand. It prints the

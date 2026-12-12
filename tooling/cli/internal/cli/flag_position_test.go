@@ -15,7 +15,7 @@ import (
 // tell the value of a flag it does not know from a command word.
 func TestParseArgs_FlagBeforeTheCommandIsRefused(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "flags-follow-the-command", "a-flag-before-the-command-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-flag-before-the-command-is-refused")
 
 	refused := []struct {
 		args []string
@@ -72,7 +72,7 @@ func TestParseArgs_FlagBeforeTheCommandIsRefused(t *testing.T) {
 // installed an extension named list.
 func TestParseArgs_FlagBeforeASubcommandIsRefused(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "flags-follow-the-command", "a-flag-before-a-subcommand-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-flag-before-a-subcommand-is-refused")
 
 	groups := map[string]bool{"cloud": true}
 	aliases := commandAliases{groupSubcommand: func(group, word string) bool {
@@ -123,7 +123,7 @@ func TestParseArgs_FlagBeforeASubcommandIsRefused(t *testing.T) {
 // top-level help with exit 0.
 func TestParseArgs_FlagBeforeTheCommandHelpNamesIsRefused(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "flags-follow-the-command", "a-flag-before-the-command-help-names-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-flag-before-the-command-help-names-is-refused")
 
 	aliases := commandAliases{user: map[string]string{"h": "help"}}
 	refused := []struct {

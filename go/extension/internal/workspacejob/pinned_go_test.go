@@ -21,7 +21,7 @@ import (
 // with a pin older than the workspace requires, the workspace's Go version
 // stays a minimum.
 func TestFindGoBinaryAcceptsOnlyTheLockedGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "locked-go-is-exact", "a-go-on-path-that-is-not-the-pin-is-passed-over")
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin", "a-go-on-path-that-is-not-the-pin-is-passed-over")
 	for _, tc := range []struct {
 		name     string
 		lock     string // the pinned release, or "" for no lock
@@ -80,7 +80,7 @@ func TestFindGoBinaryAcceptsOnlyTheLockedGo(t *testing.T) {
 // the Putnami home or into the workspace, and leaves no diagnostic, so a
 // caller decides whether a missing Go is an error.
 func TestFindGoBinaryInstallsNothing(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-go-is-shared",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"the-job-downloads-no-go-and-writes-nothing")
 	ws := lockedWorkspace(t)
 	putnamiHome := jobtest.RealTempDir(t)
@@ -115,7 +115,7 @@ func TestFindGoBinaryInstallsNothing(t *testing.T) {
 // hide one later on PATH that qualifies, such as /usr/local/go/bin/go. Neither
 // directory is /usr/local/bin, and the Putnami home holds no Go.
 func TestFindGoBinaryFindsAQualifyingGoLaterOnPath(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "locked-go-is-exact", "a-qualifying-go-later-on-path-is-found")
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin", "a-qualifying-go-later-on-path-is-found")
 	for _, tc := range []struct {
 		name    string
 		lock    string // the pinned release, or "" for no lock

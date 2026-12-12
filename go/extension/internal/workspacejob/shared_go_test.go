@@ -19,7 +19,7 @@ import (
 // it, from its own GOROOT and ahead of any other go. It writes nothing there
 // and nothing into the workspace, and starts no shell.
 func TestTheJobRunsTheGoProvisionedUnderThePutnamiHome(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-go-is-shared",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"the-job-runs-the-pinned-go-provisioned-under-the-putnami-home")
 	ws := lockedWorkspace(t)
 	putnamiHome := jobtest.RealTempDir(t)
@@ -62,7 +62,7 @@ func TestTheJobRunsTheGoProvisionedUnderThePutnamiHome(t *testing.T) {
 // Every workspace of the machine that pins one release runs the one copy the
 // CLI provisioned in the Putnami home, and holds no Go of its own.
 func TestASecondWorkspaceRunsTheSameProvisionedGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-go-is-shared",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-second-workspace-runs-the-same-provisioned-go")
 	putnamiHome := jobtest.RealTempDir(t)
 
@@ -94,7 +94,7 @@ func TestASecondWorkspaceRunsTheSameProvisionedGo(t *testing.T) {
 // root, runs that copy while the Putnami home holds none, and the release
 // provisioned in the Putnami home once it holds one.
 func TestAGoInsideTheWorkspaceRunsWithoutADownload(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-go-is-shared",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"a-go-inside-the-workspace-runs-without-a-download")
 	ws := lockedWorkspace(t)
 	putnamiHome := jobtest.RealTempDir(t)
@@ -142,7 +142,7 @@ func TestAGoInsideTheWorkspaceRunsWithoutADownload(t *testing.T) {
 // Putnami home outside it, and none from a Putnami home that falls back to
 // the workspace's own .putnami directory.
 func TestAManagedGoInsideTheWorkspaceIsNotRunByWorkspaceFetch(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-go-is-shared",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"workspace-fetch-runs-no-managed-go-inside-the-workspace")
 	homeVariable := "HOME"
 	if runtime.GOOS == "windows" {

@@ -308,7 +308,7 @@ func TestFirstPartyManifestsSurviveTheGateAndLoad(t *testing.T) {
 // is a declared test input of this project, so editing one moves the test
 // task's cache key instead of replaying a verdict recorded on other bytes.
 func TestFirstPartyReadsAreDeclaredTestInputs(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "repository-reads-are-declared-inputs", "every-first-party-manifest-and-content-source-the-tests-read-is-a-declared-test-input")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "every-first-party-manifest-and-content-source-the-tests-read-is-a-declared-test-input")
 	repoRoot := findRepoRoot(t)
 	projectRoot := filepath.Join(repoRoot, "go", "extension")
 

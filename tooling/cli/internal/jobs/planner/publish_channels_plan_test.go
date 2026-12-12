@@ -19,7 +19,7 @@ import (
 func TestPlan_APublishJobExposesItsTasksPublishChannels(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publish-tasks-declare-their-channels", "a-planned-job-exposes-its-tasks-publish-channels")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-planned-job-exposes-its-tasks-publish-channels")
 	ext := loadGoPlannerExtension(t)
 	root := t.TempDir()
 	writeProjectFile(t, root, "subject", "go.mod", "module example.com/subject\n\ngo 1.25\n")

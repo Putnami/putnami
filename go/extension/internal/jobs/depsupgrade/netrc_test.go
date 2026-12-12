@@ -88,7 +88,7 @@ func writeNetrc(t *testing.T, content string) string {
 // A private origin serves its channel to the credential the go command would
 // send it, and hides it from an anonymous request.
 func TestChannelQuerySendsTheNetrcCredential(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "channel-query-credentials", "a-channel-behind-basic-auth-resolves-with-a-netrc-entry")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "a-channel-behind-basic-auth-resolves-with-a-netrc-entry")
 	origin := newPrivateOrigin(t, http.StatusNotFound)
 
 	netrc := writeNetrc(t, "machine other.example login x password y\nmachine "+origin.host+"\n  login ci\n  password secret\n")
@@ -120,7 +120,7 @@ func TestChannelQuerySendsTheNetrcCredential(t *testing.T) {
 
 // Without a credential the refusal names what is missing, not the channel.
 func TestAnonymousRefusalNamesTheMissingCredential(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "channel-query-credentials", "an-anonymous-refusal-names-the-missing-credential")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "an-anonymous-refusal-names-the-missing-credential")
 	home := t.TempDir()
 	withoutHost := writeNetrc(t, "machine other.example login x password y\n")
 	unreadable := t.TempDir()

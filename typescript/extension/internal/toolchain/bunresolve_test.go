@@ -186,7 +186,7 @@ func TestReadDeclaredBunVersion_NormalizesLikeTheCLI(t *testing.T) {
 // A committed version 5 pin of the declared release is the answer as it is,
 // with no lookup, even online.
 func TestResolveBun_KeepsACommittedVersion5PinAsItIs(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"a-committed-version-5-pin-of-the-release-is-kept-as-committed")
 	noBunReleaseLookup(t)
 	committed := vendorPin("1.3.0", digestsFor("1.3.0"))
@@ -243,7 +243,7 @@ func TestResolveBun_ConvertsACommittedVersion4PinOffline(t *testing.T) {
 // A declared default release the lock does not pin is pinned from the digests
 // the extension ships, offline, at the vendor's release downloads.
 func TestResolveBun_PinsTheDeclaredDefaultReleaseOffline(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"the-default-release-is-pinned-offline-from-the-shipped-digests")
 	noBunReleaseLookup(t)
 	committed := wsproto.LockToolchainEntry{Version: "1.2.9", Integrities: digestsFor("1.2.9"), Source: bunReleaseSource("1.2.9")}
@@ -261,9 +261,9 @@ func TestResolveBun_PinsTheDeclaredDefaultReleaseOffline(t *testing.T) {
 // pin, is pinned from the SHA-256 digests its GitHub release lists for the six
 // archives; the other assets are ignored.
 func TestResolveBun_LooksUpADeclaredRelease(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"the-release-is-the-package-manager-declaration")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"a-declared-release-is-pinned-from-its-github-release-digests")
 	digests := digestsFor("1.3.2")
 	var mu sync.Mutex
@@ -308,7 +308,7 @@ func TestBunReleaseAPIURL_IsTheVendorRelease(t *testing.T) {
 // Offline, a declared release that is neither pinned nor the default one has
 // no digests to pin, and the remedy is an install with network access.
 func TestResolveBun_OfflineCannotPinAnUnpinnedRelease(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"offline-an-unpinned-declared-release-is-a-problem-naming-putnami-install")
 	noBunReleaseLookup(t)
 	committed := vendorPin("1.2.9", digestsFor("1.2.9"))
@@ -356,9 +356,9 @@ func TestResolveBun_ADeclarationThatIsNoReleaseIsAProblem(t *testing.T) {
 // Nothing declared and nothing pinned pins the default release offline: the
 // release workspace-install declares for such a workspace.
 func TestResolveBun_PinsTheDefaultReleaseWhenNothingIsDeclared(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"nothing-declared-pins-the-default-release")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-answers-its-toolchain-pin",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain",
 		"the-default-release-is-pinned-offline-from-the-shipped-digests")
 	noBunReleaseLookup(t)
 	for _, manifest := range []string{"", `{"name":"repo"}`, `{"packageManager":"npm@10.0.0"}`} {

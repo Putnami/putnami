@@ -150,7 +150,7 @@ func assertOffersEach(t *testing.T, shell, position string, offered, names []str
 // The bash script holds each name as one word of an array, and offers it
 // quoted, so the command line reads it back as the same word.
 func TestBashCompletionReadsEveryNameAsOneLiteralWord(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-reads-names-literally", "bash-offers-each-name-as-one-literal-word")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "bash-offers-each-name-as-one-literal-word")
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash unavailable on this platform")
 	}
@@ -381,7 +381,7 @@ CURRENT=` + strconv.Itoa(len(words)) + `
 // is how a completed reply reaches the command line: $'...' with a letter,
 // octal or hex escape for a byte that is not printable ASCII.
 func TestCompletionReadsAQuotedCommandAliasAsItsName(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-reads-names-literally", "a-quoted-command-alias-takes-its-command-flags")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-quoted-command-alias-takes-its-command-flags")
 	ws := writeHostileWorkspace(t)
 	jobAliases := make([]string, 0, len(hostileNames)+3)
 	coreAliases := make([]string, 0, len(hostileNames))
@@ -467,7 +467,7 @@ func bashPrintfQ(t *testing.T, name string) string {
 // holds one completes in place: the command line replaces only the text after
 // that colon, and the reply holds only that text.
 func TestBashCompletionKeepsAColonInsideItsWord(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-keeps-a-colon-in-its-word", "bash-reads-a-colon-word-as-one-word")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "bash-reads-a-colon-word-as-one-word")
 	// The pieces GNU bash 5.3 puts in COMP_WORDS for each typed word.
 	for typed, want := range map[string][]string{
 		"build:prod": {"build", ":", "prod"},
@@ -576,7 +576,7 @@ func typedForms(name string) []string {
 // _describe, as the name. This reads the generated text, so it runs where zsh
 // is not installed.
 func TestZshDescribeEntriesReadBackEveryNameLiterally(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-reads-names-literally", "zsh-describe-entries-read-each-name-literally")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "zsh-describe-entries-read-each-name-literally")
 	for _, name := range hostileNames {
 		for _, word := range []string{zshDescribeEntry(name, "Description."), zshDescribeNames([]string{name})} {
 			if got := zshReadName(shellUnquote(word), ":"); got != name {
@@ -600,7 +600,7 @@ func shellUnquote(word string) string {
 // the flag's name, and its description ends where the spec says. This reads
 // the generated text, so it runs where zsh is not installed.
 func TestZshFlagSpecReadsBackEveryNameLiterally(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-reads-names-literally", "zsh-flag-specs-read-each-name-literally")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "zsh-flag-specs-read-each-name-literally")
 	for _, name := range hostileNames {
 		flag := "--f" + name
 		for _, valueName := range []string{"", "<value>"} {
@@ -773,7 +773,7 @@ func fishCompletions(t *testing.T, script string) (conditions, arguments [][]str
 // its flags. This reads the generated text as fish does, so it runs where fish
 // is not installed.
 func TestFishCompletionTextQuotesEveryNameForBothReads(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-reads-names-literally", "fish-quotes-each-name-for-both-reads")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "fish-quotes-each-name-for-both-reads")
 	ws := writeHostileWorkspace(t)
 	var script bytes.Buffer
 	CompletionFish(&script, ws.root, ws.cfg, nil)

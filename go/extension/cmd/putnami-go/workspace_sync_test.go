@@ -436,7 +436,7 @@ func TestRepoGoModReplaceClosureComplete(t *testing.T) {
 // moves the test task's cache key: a fixed go.mod re-runs the suite instead of
 // replaying the verdict recorded before the fix.
 func TestRepositoryGoModulesAreDeclaredTestInputs(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "repository-reads-are-declared-inputs", "every-go-mod-the-repository-tests-read-is-a-declared-test-input")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "every-go-mod-the-repository-tests-read-is-a-declared-test-input")
 	root, ok := repoRootFromTest()
 	if !ok {
 		t.Skip("repo root (go.work) not found walking up from test dir; out-of-repo test run")

@@ -4,405 +4,97 @@
   "feature": "typescript/typescript-project-toolchain",
   "outcomes": [
     "A TypeScript project builds, tests, lints, serves and packages without per-project tool configuration.",
-    "Batched builds produce what solo builds produce, and one failure leaves the others intact.",
-    "Packages and images load under the workspace's rules, on Bun or Node."
+    "Batches match solo builds.",
+    "Packages and images load on Bun or Node."
   ],
   "nonGoals": [
-    "Exposing Bun, Biome, ESLint, Vitest or Jest configuration as Putnami configuration.",
+    "Exposing tool configuration through Putnami.",
     "Publishing at package time."
   ],
   "requirements": [
     {
-      "id": "phase-isolation",
-      "text": "Each project in a batched phase writes only its own outputs."
+      "id": "batched-phases",
+      "text": "A batched phase member writes only its own outputs, as solo, even when a sibling fails."
     },
     {
-      "id": "batch-equals-solo",
-      "text": "A batched phase produces what the solo phase produces."
+      "id": "build-output",
+      "text": "Modules compile with Bun or tsc under their nearest tsconfig, where dependents read; library output depends on source alone, loading no chunk lazily; Node targets refuse unguarded Bun APIs."
     },
     {
-      "id": "batch-failure-isolation",
-      "text": "A failing batch member does not stop its siblings' outputs."
+      "id": "workspace-install",
+      "text": "Install runs the declared manager, offline after a hosted fetch; it creates a missing root manifest, keeps member globs, seeds missing @putnami/* catalog entries from the install's channel, never falling back to latest, writes a missing default Biome config and only what members need outside .putnami, reporting at most 4 KiB of a failure."
     },
     {
-      "id": "deterministic-content-identity",
-      "text": "A build content hash depends on source content alone."
+      "id": "serve",
+      "text": "Serve and run read the generated tree; serve starts its entrypoint with its database, forwards exit codes, reports 130 on interrupt, runs no watcher under the watch loop."
     },
     {
-      "id": "catalog-seeding",
-      "text": "Install seeds missing @putnami/* catalog entries."
-    },
-    {
-      "id": "serve-entrypoint",
-      "text": "Serve runs the given entrypoint or the ./serve export."
-    },
-    {
-      "id": "serve-supervision",
-      "text": "A served child forwards its exit code, and an interrupt stops its process group and reports 130."
-    },
-    {
-      "id": "serve-and-run-read-the-generated-tree",
-      "text": "Serve and run read the generated tree."
-    },
-    {
-      "id": "environment-independent-library-output",
-      "text": "Library output does not depend on the builder's environment."
-    },
-    {
-      "id": "packaged-loadability",
-      "text": "A staged npm package loads under the loader contract it claims."
-    },
-    {
-      "id": "node-target-refuses-bun-apis",
-      "text": "A Node-target build fails on unguarded Bun APIs."
-    },
-    {
-      "id": "tsconfig-is-configuration-not-an-entry",
-      "text": "Each module transpiles under its nearest tsconfig."
-    },
-    {
-      "id": "library-output-has-no-lazy-chunk-loads",
-      "text": "Library output loads no relative chunks lazily."
-    },
-    {
-      "id": "npm-agent-content",
-      "text": "An npm package carries its manifest's agent content."
-    },
-    {
-      "id": "npm-user-documentation",
-      "text": "An npm package carries its user documentation with working links."
+      "id": "npm-packages",
+      "text": "A staged npm package loads under its loader contract with agent content and user docs; packaging refuses missing assets, nameless manifests and tsc projects."
     },
     {
       "id": "extension-archives",
-      "text": "An extension archive is the same self-contained bundle on every platform."
+      "text": "An extension archive is the same self-contained bundle under every platform key, resolving entries as Bun does and matching its local runtime."
     },
     {
-      "id": "extension-archive-entry-points",
-      "text": "Archive entry points resolve as Bun resolves them."
+      "id": "npm-publication",
+      "text": "Members are npm and declared OCI, registries write .npmrc, publish tasks declare their channels, publications report digests, managed ones only pack, uploads retry transient failures, and dry runs are read-only."
     },
     {
-      "id": "package-channel-index",
-      "text": "Packaging records each channel once, in its own output."
+      "id": "lint",
+      "text": "Lint, by option or script, covers the project but not nested ones, reports ESLint messages, fixes safely by default; check-only writes nothing, skipping Putnami's files."
     },
     {
-      "id": "declared-assets-must-exist",
-      "text": "Packaging fails when declared public assets are absent."
-    },
-    {
-      "id": "lint-covers-the-project",
-      "text": "Lint covers every project file and no nested project."
-    },
-    {
-      "id": "a-check-only-lint-skips-what-putnami-writes",
-      "text": "A check-only lint skips files Putnami writes."
-    },
-    {
-      "id": "lint-chooses-the-linter",
-      "text": "A project's linter comes from its option or lint script."
-    },
-    {
-      "id": "lint-runs-eslint",
-      "text": "ESLint lint reports each message as a diagnostic."
-    },
-    {
-      "id": "lint-fixes-are-safe-by-default",
-      "text": "A fixing lint applies only safe fixes by default."
-    },
-    {
-      "id": "a-check-run-writes-no-source",
-      "text": "A check-only lint writes no source."
-    },
-    {
-      "id": "no-node-on-the-host",
-      "text": "Build, serve, test and lint run without node."
-    },
-    {
-      "id": "workspace-biome-default",
-      "text": "Install writes a default Biome configuration when none exists."
-    },
-    {
-      "id": "workspace-bun-pin",
-      "text": "Install pins the Bun it uses as packageManager."
-    },
-    {
-      "id": "bun-under-the-putnami-home",
-      "text": "Jobs run the pinned Bun from the Putnami home."
-    },
-    {
-      "id": "bun-answers-its-toolchain-pin",
-      "text": "The extension answers the Bun toolchain pin."
+      "id": "bun-toolchain",
+      "text": "Jobs run without node on the extension's Bun pin under the Putnami home, recorded as packageManager."
     },
     {
       "id": "generated-client-runtime-edge",
       "text": "A generated client package depends on @putnami/client."
     },
     {
-      "id": "workspace-install-lists-the-members",
-      "text": "Install writes the membership where the manager reads it."
+      "id": "task-keys",
+      "text": "Tasks key on the lockfile, tests on dependencies' emitted JavaScript, tsc on what it reads, generate on sources, hooks and the closure's public folders."
     },
     {
-      "id": "workspace-install-keeps-the-member-globs",
-      "text": "Install keeps the repository's member globs."
+      "id": "dependency-edits",
+      "text": "Added @putnami/* packages join the release; edits keep the catalog, rolling back on failure; upgrade reinstalls, keeps unpublished packages, stops on failed lookups, shows revisions."
     },
     {
-      "id": "workspace-install-adds-what-a-task-needs",
-      "text": "Install adds only the tools a member's tasks need."
+      "id": "hooks",
+      "text": "Build hooks run in fixed order through the framework runner, log to the task output, and fail on missing dependencies."
     },
     {
-      "id": "workspace-install-writes-the-tsconfig-a-task-reads",
-      "text": "Install writes a root tsconfig only when a member reads it."
+      "id": "test-runners",
+      "text": "Bun, Vitest or Jest tests type-check every file with tsc or Bun, run within the CPU budget, honor reruns and name filters, and report JUnit, coverage, counts and databases in a bounded summary."
     },
     {
-      "id": "workspace-tsconfig-needs-no-putnami-directory",
-      "text": "The root tsconfig extends nothing under .putnami."
+      "id": "committed-contracts",
+      "text": "Generate commits the complete OpenAPI contract and route inventory, and fails on drift."
     },
     {
-      "id": "workspace-install-keeps-the-package-manager",
-      "text": "Install runs the package manager the repository declares."
-    },
-    {
-      "id": "workspace-install-runs-rush-install",
-      "text": "A Rush workspace installs with rush install."
-    },
-    {
-      "id": "workspace-install-reports-the-managers-error",
-      "text": "A failed install reports at most 4 KiB of the manager's output."
-    },
-    {
-      "id": "the-lockfile-in-use-keys-the-cache",
-      "text": "The lockfile in use keys the TypeScript tasks."
-    },
-    {
-      "id": "deps-add-joins-the-release-set",
-      "text": "Adding a @putnami/* package aligns it with the workspace's release."
-    },
-    {
-      "id": "deps-edit-keeps-the-catalog",
-      "text": "Dependency edits keep the catalog and restore files on failure."
-    },
-    {
-      "id": "upgrade-installs-with-the-package-manager",
-      "text": "Upgrade reinstalls with the workspace's package manager."
-    },
-    {
-      "id": "workspace-install-creates-the-root-manifest",
-      "text": "Install creates a missing root package.json."
-    },
-    {
-      "id": "hosted-install-fetches-first",
-      "text": "A hosted install fetches from the lockfile, then installs offline."
-    },
-    {
-      "id": "hook-order-determinism",
-      "text": "Build hooks run in a deterministic order."
-    },
-    {
-      "id": "hook-discovery-fails-closed",
-      "text": "Hook discovery fails when a dependency is not installed."
-    },
-    {
-      "id": "hook-logs-reach-the-task-output",
-      "text": "Hook logs reach the task output."
-    },
-    {
-      "id": "test-rerun-each",
-      "text": "A rerun count runs each test file that many times."
-    },
-    {
-      "id": "test-name-filter",
-      "text": "A test name pattern filters tests on every runner."
-    },
-    {
-      "id": "test-runner-choice",
-      "text": "A project's test runner is Bun, Vitest or Jest."
-    },
-    {
-      "id": "test-runner-reports",
-      "text": "Vitest and Jest produce JUnit and coverage reports."
-    },
-    {
-      "id": "structured-reports",
-      "text": "Test and coverage results parse into structured reports."
-    },
-    {
-      "id": "bounded-test-output",
-      "text": "Test output is a deterministic, bounded summary."
-    },
-    {
-      "id": "test-files-are-type-checked",
-      "text": "Test type-checks every project file."
-    },
-    {
-      "id": "test-type-checker-choice",
-      "text": "The test type-checker is tsc or Bun."
-    },
-    {
-      "id": "runtime-manifest-parity",
-      "text": "Local and packaged extensions describe the same runtime."
-    },
-    {
-      "id": "npm-ecosystem-profile",
-      "text": "A project yields npm and declared OCI members."
-    },
-    {
-      "id": "registries-drive-npmrc",
-      "text": "Declared registries write the .npmrc scopes."
-    },
-    {
-      "id": "member-event-per-publication",
-      "text": "Each npm publication reports one member with its digest."
-    },
-    {
-      "id": "managed-publication-retries-transient-failures",
-      "text": "A managed npm upload retries transient failures."
-    },
-    {
-      "id": "managed-publication-packs-only",
-      "text": "A managed publication packs into its outbox and uploads nothing."
-    },
-    {
-      "id": "dry-run-registry-probe",
-      "text": "A dry-run publication probes the registry read-only."
-    },
-    {
-      "id": "upgrade-reports-unresolved-packages",
-      "text": "Upgrade keeps unpublished packages and stops on lookup failure."
-    },
-    {
-      "id": "upgrade-table-shows-source-revision",
-      "text": "The upgrade table shows each version's source revision."
-    },
-    {
-      "id": "committed-openapi-drift",
-      "text": "A committed OpenAPI contract that drifts fails generate."
-    },
-    {
-      "id": "committed-route-inventory",
-      "text": "Generate commits the complete route inventory and fails on drift."
-    },
-    {
-      "id": "compiled-service-config",
-      "text": "A compiled executable embeds its service configuration."
-    },
-    {
-      "id": "source-bound-generate",
-      "text": "Generate is source-bound and keys on hook implementations."
-    },
-    {
-      "id": "generate-keys-closure-public",
-      "text": "Generate keys the public folders of its dependency closure."
+      "id": "compile",
+      "text": "Local compiles target the host and embed service config: a bundle on Node, bytecode on Bun, reading React exports like bun run."
     },
     {
       "id": "api-compatibility-marker",
       "text": "Validate fails an unmarked removed export since the last release."
     },
     {
-      "id": "publish-tasks-declare-their-channels",
-      "text": "Each publish task declares its own channel."
+      "id": "node-runtime",
+      "text": "Workloads run on Bun or Node; on Node, serve restarts on edits and run forwards the exit code."
     },
     {
-      "id": "the-packager-refuses-a-nameless-manifest",
-      "text": "The npm packager refuses a nameless manifest."
+      "id": "images",
+      "text": "An image packages before the first commit with one writable cache layer; a Node image ships its bundle and production dependencies on a pinned base."
     },
     {
-      "id": "node-workload-runtime",
-      "text": "A project's workload runtime is Bun or Node."
-    },
-    {
-      "id": "node-compile-bundle",
-      "text": "On Node, compile writes an ES module bundle."
-    },
-    {
-      "id": "bun-compile-bytecode",
-      "text": "On Bun, compile carries bytecode when supported."
-    },
-    {
-      "id": "compiled-react-values",
-      "text": "A Bun executable reads React exports as bun run does."
-    },
-    {
-      "id": "node-serve",
-      "text": "On Node, serve answers and restarts on edits."
-    },
-    {
-      "id": "node-run",
-      "text": "On Node, run forwards the program's exit code."
-    },
-    {
-      "id": "node-docker-image",
-      "text": "A Node image ships the bundle and production dependencies."
-    },
-    {
-      "id": "node-docker-base",
-      "text": "A Node image uses the pinned base of the declared major."
-    },
-    {
-      "id": "image-on-a-fresh-workspace",
-      "text": "An image packages before the first commit."
-    },
-    {
-      "id": "image-cache-folder",
-      "text": "Every image holds the same writable cache folder layer."
-    },
-    {
-      "id": "tsc-compiler-choice",
-      "text": "A project's compiler is Bun or tsc."
-    },
-    {
-      "id": "tsc-build-runs-the-installed-tsc",
-      "text": "A tsc build runs the installed compiler with Bun."
-    },
-    {
-      "id": "tsc-output-restores-at-outdir",
-      "text": "tsc output restores where dependents read it."
-    },
-    {
-      "id": "tsc-key-follows-what-tsc-reads",
-      "text": "A tsc build keys on what tsc reads."
-    },
-    {
-      "id": "tsc-project-does-not-package",
-      "text": "The npm packager refuses a tsc project."
-    },
-    {
-      "id": "tools-take-the-cpu-budget",
-      "text": "Test runners use the job's CPU budget."
-    },
-    {
-      "id": "test-infra-flags",
-      "text": "Test declares the infrastructure flags its environment reads."
-    },
-    {
-      "id": "test-env-follows-the-generated-declaration",
-      "text": "A project using a database gets a test database."
-    },
-    {
-      "id": "a-passing-test-reports-its-counts",
-      "text": "A test summary reports counts and provisioned databases."
-    },
-    {
-      "id": "serve-starts-the-declared-database",
-      "text": "Serve hands the process its development database binding."
-    },
-    {
-      "id": "a-test-run-keys-on-the-javascript-its-dependencies-emit",
-      "text": "A test run keys on the JavaScript its dependencies emit."
-    },
-    {
-      "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
-      "text": "Under the watch loop, serve runs no watcher of its own."
+      "id": "test-environment",
+      "text": "A test gets its project's database and declares its infrastructure flags."
     },
     {
       "id": "app-skills",
-      "text": "The extension ships one skill per common app step, each body at most 4096 bytes."
-    },
-    {
-      "id": "a-local-compile-targets-the-host",
-      "text": "A local compile targets the host platform."
-    },
-    {
-      "id": "pre-build-hooks-run-through-the-framework-runner",
-      "text": "Generate runs hooks through the framework runner when available."
+      "text": "The extension ships one skill per common app step, each at most 4096 bytes."
     }
   ],
   "decisions": [

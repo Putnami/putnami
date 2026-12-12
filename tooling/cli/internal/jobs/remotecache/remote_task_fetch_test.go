@@ -291,7 +291,7 @@ func TestFetchTaskEntryTellsAnUnconfiguredProviderFromAFailure(t *testing.T) {
 // reason session.json states, and that the run's own cancellation counts no
 // lookup.
 func TestLookupFailureIsAClosedReason(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-records-whether-the-remote-cache-answered", "a-lookup-failure-is-a-closed-reason")
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration", "a-lookup-failure-is-a-closed-reason")
 	for _, testCase := range []struct {
 		err  error
 		want string

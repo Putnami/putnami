@@ -34,7 +34,7 @@ func writeProgram(t *testing.T, dir, marker string) string {
 // and not when another lookup hands the job its path. A go outside the tree is
 // still found.
 func TestOnlyProgramsOutsideTheWorkspace(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"workspace-fetch-runs-no-program-from-the-workspace")
 	t.Parallel()
 	workspace := t.TempDir()

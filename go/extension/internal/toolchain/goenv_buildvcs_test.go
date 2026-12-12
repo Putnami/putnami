@@ -9,7 +9,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-const worktreeVCSRequirement = "worktree-vcs-stamp"
+const worktreeVCSRequirement = "declared-compile-matrix"
 
 // writeCheckout lays out a module at root/checkout. gitFile makes the
 // checkout's `.git` a file, as `git worktree add` writes it; otherwise it is a

@@ -14,7 +14,7 @@ import (
 const toolchainFeature = "typescript/typescript-project-toolchain"
 
 func TestTheRuntimeDefaultsToBun(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-workload-runtime", "the-runtime-defaults-to-bun")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "the-runtime-defaults-to-bun")
 	for value, want := range map[string]string{"": RuntimeBun, "bun": RuntimeBun, "node": RuntimeNode} {
 		got, err := ResolveRuntime(value)
 		if err != nil || got != want {
@@ -24,7 +24,7 @@ func TestTheRuntimeDefaultsToBun(t *testing.T) {
 }
 
 func TestAnUnknownRuntimeFailsNamingBunAndNode(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-workload-runtime", "an-unknown-runtime-fails-naming-bun-and-node")
+	spectest.Proves(t, toolchainFeature, "node-runtime", "an-unknown-runtime-fails-naming-bun-and-node")
 	_, err := ResolveRuntime("deno")
 	if err == nil {
 		t.Fatal("ResolveRuntime(deno) succeeded")

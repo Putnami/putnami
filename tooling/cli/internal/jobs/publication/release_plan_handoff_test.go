@@ -73,7 +73,7 @@ func callbackContext(t *testing.T, endpoint string) context.Context {
 }
 
 func TestReleaseCapabilityHandoffCanonicalSelection(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "private-selected-publication-handoff", "canonical-selected-plan-without-credentials")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "canonical-selected-plan-without-credentials")
 	run := capabilityReleasePlan()
 	plan, err := run.capabilityPlan()
 	if err != nil {
@@ -104,7 +104,7 @@ func TestReleaseCapabilityHandoffCanonicalSelection(t *testing.T) {
 // empty member list under the run's own source revision, and a member the run
 // did not select never appears in it.
 func TestReleaseCapabilityHandoffArmsAPlanThatSelectsNothing(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "private-selected-publication-handoff", "member-less-plan-arms-the-head-confirming-release")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "member-less-plan-arms-the-head-confirming-release")
 	run := capabilityNoImpactPlan(t)
 	if !run.NoImpact() {
 		t.Fatal("fixture must select nothing")
@@ -154,7 +154,7 @@ func TestReleaseCapabilityHandoffArmsAPlanThatSelectsNothing(t *testing.T) {
 }
 
 func TestReleaseCapabilityHandoffPrivateIdempotentACK(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "private-selected-publication-handoff", "private-callback-and-exact-ack")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "private-callback-and-exact-ack")
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -237,7 +237,7 @@ func TestReleaseCapabilityHandoffRefusesInvalidACKAndRedirects(t *testing.T) {
 }
 
 func TestReleaseCapabilityHandoffSkipsNonexecutingPlans(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "private-selected-publication-handoff", "no-handoff-for-preview-or-dry-run")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "no-handoff-for-preview-or-dry-run")
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }))
 	defer server.Close()

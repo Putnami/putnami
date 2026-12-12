@@ -29,11 +29,11 @@
     },
     {
       "id": "objective-verdicts",
-      "text": "A threshold check is verified only by recomputing its authored objective, inclusive at the target, from a measurement of the same metric, aggregation and unit; a rolling objective outside its declared window, environment or freshness bound is stale."
+      "text": "A threshold check is verified only by recomputing its authored objective, inclusive at the target, from a measurement of the same metric, aggregation and unit; a stale rolling measurement is not."
     },
     {
       "id": "only-enforce-blocks",
-      "text": "Only enforce mode blocks, and an unobservable requirement never blocks."
+      "text": "Only enforce mode blocks or raises enforce findings to errors, and an unobservable requirement never blocks."
     },
     {
       "id": "unsupported-host-checks",
@@ -85,7 +85,7 @@
     },
     {
       "id": "requirement-identity-mapping",
-      "text": "A requirement name maps to an ID by NFKD decomposition without marks, lowercase ASCII, hyphen runs and trimmed ends; a name left empty or over 128 bytes takes a positional unanchored ID."
+      "text": "A requirement name maps to a lowercase ASCII ID with accents folded; a name left empty or over 128 bytes takes a positional ID."
     },
     {
       "id": "spec-format-policy",
@@ -96,52 +96,24 @@
       "text": "Scenarios are compared with declared checks and never change them."
     },
     {
-      "id": "enforce-only-findings",
-      "text": "Only enforce mode raises enforce findings to errors."
-    },
-    {
       "id": "speckit-projection",
-      "text": "The Spec Kit reader projects spec.md into outcomes, non-goals and requirements."
+      "text": "The Spec Kit reader projects spec.md into outcomes, non-goals and requirements, each named by its anchor, else its label."
     },
     {
-      "id": "speckit-requirement-identity",
-      "text": "A Spec Kit requirement takes its anchor's ID, else its label."
-    },
-    {
-      "id": "speckit-findings",
-      "text": "Spec Kit clarification markers and derived facts are findings at their lines."
+      "id": "external-reader-findings",
+      "text": "External readers parse real specs and report clarification markers, derived facts, non-EARS criteria and malformed files as findings at their lines."
     },
     {
       "id": "openspec-projection",
-      "text": "The OpenSpec reader projects spec.md into outcomes, requirements and decisions."
-    },
-    {
-      "id": "openspec-requirement-identity",
-      "text": "An OpenSpec requirement takes its anchor's ID, else its normalized name."
-    },
-    {
-      "id": "openspec-findings",
-      "text": "Real OpenSpec specs parse, with findings at file and line."
+      "text": "The OpenSpec reader projects spec.md into outcomes, requirements and decisions, each named by its anchor, else its name."
     },
     {
       "id": "kiro-projection",
-      "text": "The Kiro reader projects requirements.md into outcomes and one requirement per criterion."
-    },
-    {
-      "id": "kiro-requirement-identity",
-      "text": "A Kiro criterion takes its anchor's ID, else its group's ID and ordinal."
-    },
-    {
-      "id": "kiro-findings",
-      "text": "A Kiro criterion in neither an EARS form nor a property is projected with a warning."
+      "text": "The Kiro reader projects requirements.md into outcomes and one requirement per criterion, named by its anchor, else its group and ordinal."
     },
     {
       "id": "gherkin-projection",
-      "text": "The Gherkin reader projects features into outcomes and rules into requirements."
-    },
-    {
-      "id": "gherkin-identity",
-      "text": "Gherkin tags give requirement IDs and checks, else normalized names."
+      "text": "The Gherkin reader projects features into outcomes and rules into requirements, whose tags give IDs and checks."
     },
     {
       "id": "gherkin-scenarios",
@@ -150,10 +122,6 @@
     {
       "id": "gherkin-languages",
       "text": "A language header selects the Gherkin keywords of its file."
-    },
-    {
-      "id": "gherkin-malformed-files",
-      "text": "A malformed Gherkin file is an error at a line."
     },
     {
       "id": "native-gaps",

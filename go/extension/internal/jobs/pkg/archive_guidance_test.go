@@ -65,7 +65,7 @@ func packageTestExtension(t *testing.T, workspaceRoot, projectRoot string, emit 
 // its guidance links: the doc and specs trees travel beside README.md and
 // AI.md, byte for byte, so the links resolve where an agent reads them.
 func TestCreateExtensionArchivesShipsDocAndSpecs(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-guidance-is-self-contained", "an-extension-archive-ships-its-doc-and-specs-trees")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "an-extension-archive-ships-its-doc-and-specs-trees")
 	workspaceRoot := t.TempDir()
 	projectRoot := filepath.Join(workspaceRoot, "ext", "testext")
 	guide := "# Guide\n\n## Install\n\nRun it.\n"
@@ -105,7 +105,7 @@ func TestCreateExtensionArchivesShipsDocAndSpecs(t *testing.T) {
 // the target, while a putnami.dev page is not checked. Packaging still
 // succeeds.
 func TestCreateExtensionArchivesWarnsOnALinkLeavingTheArchive(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-guidance-is-self-contained", "a-shipped-link-that-leaves-the-archive-warns")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "a-shipped-link-that-leaves-the-archive-warns")
 	workspaceRoot := t.TempDir()
 	projectRoot := filepath.Join(workspaceRoot, "ext", "testext")
 
@@ -138,7 +138,7 @@ func TestCreateExtensionArchivesWarnsOnALinkLeavingTheArchive(t *testing.T) {
 // framework guidance in the Go extension's archive: another extension the Go
 // packager archives, such as the TypeScript one, carries only its own.
 func TestCreateExtensionArchivesBundlesFrameworkGuidanceOnlyForGo(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-guidance-is-self-contained", "only-the-go-extension-bundles-go-framework-guidance")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "only-the-go-extension-bundles-go-framework-guidance")
 	for _, tc := range []struct {
 		name      string
 		framework bool
@@ -169,7 +169,7 @@ func TestCreateExtensionArchivesBundlesFrameworkGuidanceOnlyForGo(t *testing.T) 
 // their README.md and AI.md to resolve inside the stage: a link a fresh agent
 // follows in the installed archive is never a dead end.
 func TestShippedExtensionGuidanceResolvesInsideTheArchive(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-guidance-is-self-contained", "the-go-and-typescript-extension-guidance-resolves-inside-their-archives")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "the-go-and-typescript-extension-guidance-resolves-inside-their-archives")
 	workspaceRoot, err := filepath.Abs(filepath.Join("..", "..", "..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)

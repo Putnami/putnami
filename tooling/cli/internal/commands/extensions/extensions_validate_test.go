@@ -192,7 +192,7 @@ func TestExtensionsValidate_AStepSeparatorInANameIsRefused(t *testing.T) {
 // phase outside its closed vocabulary, and names each offending field, so a
 // manifest that uses one never earns a contract 11 stamp.
 func TestExtensionsValidate_AnUnknownKindWorkloadOrPhaseIsRefused(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "command-kinds-and-traits", "an-unknown-kind-workload-or-phase-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-unknown-kind-workload-or-phase-is-refused")
 	manifest := `{
   "name": "@putnami/test-ext",
   "cliContract": 11,
@@ -234,7 +234,7 @@ func TestExtensionsValidate_AnUnknownKindWorkloadOrPhaseIsRefused(t *testing.T) 
 // `putnami extensions validate` refuses a manifest that names no extension, as
 // a required-field error on name, and accepts the same manifest once it has one.
 func TestExtensionsValidate_AManifestWithoutANameIsRefused(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "an-extension-manifest-names-its-extension", "a-manifest-without-a-name-is-refused-by-validation")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-manifest-without-a-name-is-refused-by-validation")
 	manifest := `{
   "commands": {"build": {"run": [{"id": "build", "task": "build-exec"}]}},
   "tasks": {"build-exec": {"kind": "command", "command": "echo"}}
@@ -267,7 +267,7 @@ func TestExtensionsValidate_AManifestWithoutANameIsRefused(t *testing.T) {
 // names a channel twice, or sits on a task that does not publish to a
 // registry, and names each offending task.
 func TestExtensionsValidate_AnInvalidPublishChannelDeclarationIsRefused(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "publish-tasks-declare-their-channels", "an-invalid-publish-channel-declaration-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "an-invalid-publish-channel-declaration-is-refused")
 	manifest := `{
   "name": "@putnami/test-ext",
   "cliContract": 12,
@@ -313,7 +313,7 @@ func TestExtensionsValidate_AnInvalidPublishChannelDeclarationIsRefused(t *testi
 // in the invocation scratch. It names each offending output, and the same
 // outputs under the project root validate.
 func TestExtensionsValidate_AReadByDependentsOutputOutsideTheProjectIsRefused(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "dependents-wait-for-an-output-they-read",
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan",
 		"a-read-by-dependents-output-outside-the-project-is-refused")
 	manifest := `{
   "name": "@putnami/test-ext",
@@ -461,7 +461,7 @@ func flagShadowManifest(estimate, serve, group, report, show string) string {
 // invocation that receives the flag never gets it, and names each field and
 // the global flag that takes it.
 func TestExtensionsValidate_RefusesAFlagACoreGlobalFlagTakes(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-flags-reach-their-command", "validation-refuses-a-flag-a-core-global-flag-takes")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "validation-refuses-a-flag-a-core-global-flag-takes")
 	dir := t.TempDir()
 	manifest := flagShadowManifest(
 		`"plan": {"type": "string"}, "workspace": {"type": "string", "short": "w"}, "watch": {"type": "boolean"}, "projects": {"type": "string"}, "w": {"type": "string"}, "cache-projects": {"type": "boolean"}`,
@@ -506,7 +506,7 @@ func TestExtensionsValidate_RefusesAFlagACoreGlobalFlagTakes(t *testing.T) {
 // workload, interactive when its flag defaults to true, and --projects, --all
 // and --baseline on an interactive subcommand, nested ones included.
 func TestExtensionsValidate_AcceptsAFlagTheCoreHandsToTheCommand(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-flags-reach-their-command", "validation-accepts-a-flag-the-core-hands-to-the-command")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "validation-accepts-a-flag-the-core-hands-to-the-command")
 	dir := t.TempDir()
 	manifest := flagShadowManifest(
 		`"dry-run": {"type": "boolean"}, "max-parallel": {"type": "string"}, "no-cache": {"type": "boolean"}, "cache": {"type": "boolean"}, "plan-file": {"type": "string"}`,
@@ -530,7 +530,7 @@ func TestExtensionsValidate_AcceptsAFlagTheCoreHandsToTheCommand(t *testing.T) {
 // Every extension manifest under this project's test data declares only flags
 // its commands receive: the shapes the CLI's own tests run stay valid.
 func TestExtensionsValidate_TestDataManifestsDeclareNoTakenFlag(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-flags-reach-their-command", "validation-accepts-a-flag-the-core-hands-to-the-command")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "validation-accepts-a-flag-the-core-hands-to-the-command")
 	root := filepath.Join("..", "..", "..")
 	var checked int
 	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, entry os.DirEntry, err error) error {

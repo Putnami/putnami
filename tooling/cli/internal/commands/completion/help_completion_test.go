@@ -28,7 +28,7 @@ type helpCompletion struct {
 // subcommands of that command, after a flag before those words nothing, and
 // never a project target, which help does not take.
 func TestCompletionAfterHelpOffersTheCommandItDescribes(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "flags-follow-the-command",
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"completion-after-help-offers-the-command-it-describes")
 	groups := copyGroupDefaultPositionalsFixture(t)
 	jobs := writeExtensionWorkspace(t, "lint-docs")

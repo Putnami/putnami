@@ -17,7 +17,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-const changedFilesRequirement = "a-step-reads-the-changed-files"
+const changedFilesRequirement = "selection-before-plan"
 
 // raceExtension mirrors the Go extension's test pipeline: `test` runs every
 // package, and `test-race` runs after it only where the change touched a Go

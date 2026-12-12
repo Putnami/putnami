@@ -92,9 +92,9 @@ func TestAnnouncesReadiness(t *testing.T) {
 // the only one that restarts it. Outside the loop the serve restarts the
 // program after an edit, as before.
 func TestRunWithWatch_HandsRestartsToTheWatchLoopOnceReady(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "a-serve-the-watch-loop-restarts-runs-no-watcher", "the-serve-hands-restarts-to-the-watch-loop-once-the-server-is-ready")
-	spectest.Proves(t, "go/go-project-toolchain", "a-serve-the-watch-loop-restarts-runs-no-watcher", "an-edit-after-readiness-under-the-watch-loop-starts-no-second-server")
-	spectest.Proves(t, "go/go-project-toolchain", "a-serve-the-watch-loop-restarts-runs-no-watcher", "a-server-that-announces-no-readiness-still-restarts-under-the-watch-loop")
+	spectest.Proves(t, "go/go-project-toolchain", "explicit-entrypoint", "the-serve-hands-restarts-to-the-watch-loop-once-the-server-is-ready")
+	spectest.Proves(t, "go/go-project-toolchain", "explicit-entrypoint", "an-edit-after-readiness-under-the-watch-loop-starts-no-second-server")
+	spectest.Proves(t, "go/go-project-toolchain", "explicit-entrypoint", "a-server-that-announces-no-readiness-still-restarts-under-the-watch-loop")
 	if testing.Short() {
 		t.Skip("runs the served program for several seconds")
 	}

@@ -27,7 +27,7 @@ func testSteps(t *testing.T, m *proto.Manifest) map[string]proto.PipelineStep {
 }
 
 func TestTestStepFoldsTheIdentityAndTheArtifactsOfItsProducers(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "a-test-run-keys-on-the-identity-of-its-test-binaries", "the-test-step-folds-the-identity-not-its-producers-keys")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "the-test-step-folds-the-identity-not-its-producers-keys")
 	m := loadExtensionManifest(t)
 	if m.CLIContract < protocolcli.ArtifactInputsContract {
 		t.Fatalf("cliContract = %d, want at least %d: test-exec declares artifact inputs", m.CLIContract, protocolcli.ArtifactInputsContract)

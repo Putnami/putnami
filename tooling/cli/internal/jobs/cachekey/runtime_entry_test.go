@@ -87,7 +87,7 @@ func (r *entryRuntime) digest(t *testing.T, entry string) string {
 // The guard: a change to the executable an entry's tasks run re-keys them,
 // and only them.
 func TestRuntimeEntry_AChangedExecutableReKeysItsTasks(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-changed-entry-executable-re-keys-its-tasks")
 	r := newEntryRuntime(t)
 	main, codegen := r.digest(t, ""), r.digest(t, "codegen")
@@ -112,7 +112,7 @@ func TestRuntimeEntry_AChangedExecutableReKeysItsTasks(t *testing.T) {
 // A compiled input that rebuilds the same executables re-keys nothing: the
 // task runs the same bytes.
 func TestRuntimeEntry_ACompiledEditThatBuildsTheSameBytesKeepsTheKeys(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"an-entry-another-edit-leaves-unchanged-keeps-its-keys")
 	r := newEntryRuntime(t)
 	main, codegen := r.digest(t, ""), r.digest(t, "codegen")
@@ -125,7 +125,7 @@ func TestRuntimeEntry_ACompiledEditThatBuildsTheSameBytesKeepsTheKeys(t *testing
 // A prepare input that is not compiled reaches every task at run time, so it
 // re-keys them all, whatever entry they run.
 func TestRuntimeEntry_AnUncompiledInputReKeysEveryTask(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"an-uncompiled-runtime-input-re-keys-every-task")
 	r := newEntryRuntime(t)
 	main, codegen := r.digest(t, ""), r.digest(t, "codegen")
@@ -138,7 +138,7 @@ func TestRuntimeEntry_AnUncompiledInputReKeysEveryTask(t *testing.T) {
 // A hook that runs the main executable can affect any task, so a task of
 // another entry folds the main executable too.
 func TestRuntimeEntry_AHookThatRunsTheRuntimeKeysEveryEntryOnIt(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-changed-entry-executable-re-keys-its-tasks")
 	r := newEntryRuntime(t)
 	job := r.job("codegen", true)
@@ -161,7 +161,7 @@ func TestRuntimeEntry_AHookThatRunsTheRuntimeKeysEveryEntryOnIt(t *testing.T) {
 // Without compiled inputs the runtime keeps its one identity, the synchronized
 // digest, and a task keyed before synchronization keys on the whole runtime.
 func TestRuntimeEntry_WithoutCompiledInputsOrSynchronizationTheRuntimeDigestStays(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-digest-replaces-the-version-in-the-key")
 	r := newEntryRuntime(t)
 	cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
@@ -177,7 +177,7 @@ func TestRuntimeEntry_WithoutCompiledInputsOrSynchronizationTheRuntimeDigestStay
 
 // A missing entry executable is an error, never a key that leaves it out.
 func TestRuntimeEntry_AMissingEntryExecutableFailsTheKey(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-changed-entry-executable-re-keys-its-tasks")
 	r := newEntryRuntime(t)
 	if err := os.Remove(filepath.Join(r.runtime, "compiled", "putnami-go-codegen")); err != nil {
@@ -196,7 +196,7 @@ func TestRuntimeEntry_AMissingEntryExecutableFailsTheKey(t *testing.T) {
 // On a platform that names executables with a suffix, the main executable's
 // resolved path carries it, and an entry takes the same suffix.
 func TestRuntimeEntry_AnEntryTakesTheMainExecutablesSuffix(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-task-runs-its-runtime-entry")
 	ext := &extension.ExtensionDescription{
 		Name: "@putnami/go",

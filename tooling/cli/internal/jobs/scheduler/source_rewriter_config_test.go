@@ -192,7 +192,7 @@ func TestProjectConfigKeyFollowsHowTheTaskReadsIt(t *testing.T) {
 // memoized before it ran are dropped all the same, so a reader the run orders
 // after it keys the bytes it left, not the tree before it.
 func TestAFailedSourceRewriterInvalidatesTheMemoizedDigests(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-failed-rewriter-drops-the-digests-it-may-have-moved")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-failed-rewriter-drops-the-digests-it-may-have-moved")
 	rewriter := formatterJob()
 	f := newCaptureFixture(t, rewriter)
 	source := filepath.Join(f.ws.Root, captureTestProject, wsproto.ConfigFilename)

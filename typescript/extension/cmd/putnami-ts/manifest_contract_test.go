@@ -247,8 +247,8 @@ func (r ownerRow) String() string {
 //     because the finalizer's whole job is to read a record that cannot carry
 //     one.
 func TestDeclaredOutputOwnerTable(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-openapi-drift", "the-generate-openapi-output-declares-fail-on-drift")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-route-inventory", "the-generate-http-routes-output-declares-fail-on-drift")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "the-generate-openapi-output-declares-fail-on-drift")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "committed-contracts", "the-generate-http-routes-output-declares-fail-on-drift")
 	m := loadExtensionManifest(t)
 
 	want := []ownerRow{
@@ -358,7 +358,7 @@ func rowsString(rows []ownerRow) string {
 // package root is the archive publication manifest, metadata.json, which
 // package-archives alone owns and states whole, as every archive packager does.
 func TestPackageTasksWriteOnlyInsideTheDirectoriesTheyOwn(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "package-channel-index", "no-package-task-claims-a-path-outside-the-directory-it-owns")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "no-package-task-claims-a-path-outside-the-directory-it-owns")
 	m := loadExtensionManifest(t)
 	commands := commandsByTask(m)
 
@@ -482,7 +482,7 @@ func TestTaskEffectTable(t *testing.T) {
 // fails every run of a project that declares it. A task missing from the table
 // serves no channel.
 func TestPublishChannelTable(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "publish-tasks-declare-their-channels", "the-typescript-extension-declares-its-publish-channels")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "the-typescript-extension-declares-its-publish-channels")
 	m := loadExtensionManifest(t)
 
 	want := map[string][]string{
@@ -589,7 +589,7 @@ const typeScriptFeatureEvidencePath = ".gen/schema/feature-evidence/typescript-f
 // does not cede, so a hit restores the evidence of the binding it was stored
 // at.
 func TestGenerateIsSourceBound(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "source-bound-generate", "the-generate-cache-policy-is-source-bound")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-generate-cache-policy-is-source-bound")
 	m := loadExtensionManifest(t)
 	generate, ok := m.Tasks["build-generate"]
 	if !ok {
@@ -616,7 +616,7 @@ func TestGenerateIsSourceBound(t *testing.T) {
 }
 
 func TestGenerateKeysHookImplementationAndPropagatesIt(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "source-bound-generate", "the-generate-key-covers-hook-implementation")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-generate-key-covers-hook-implementation")
 	m := loadExtensionManifest(t)
 	generate, ok := m.Tasks["build-generate"]
 	if !ok {
@@ -654,7 +654,7 @@ func TestGenerateKeysHookImplementationAndPropagatesIt(t *testing.T) {
 // carries its code, not its folders, so a scan root elsewhere is refused by
 // the plugin instead (typescript/http-services#static-scan-root).
 func TestGenerateKeysPublicAcrossTheDependencyClosure(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "generate-keys-closure-public", "the-generate-key-reads-public-across-the-dependency-closure")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-generate-key-reads-public-across-the-dependency-closure")
 	m := loadExtensionManifest(t)
 	generate, ok := m.Tasks["build-generate"]
 	if !ok {
@@ -678,7 +678,7 @@ func TestGenerateKeysPublicAcrossTheDependencyClosure(t *testing.T) {
 // conf/.env.<env>.yaml of the project, so an edit to one moves the generate
 // key and the compile key that folds it.
 func TestGenerateKeysTheConfFiles(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-generate-key-reads-the-conf-files")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-generate-key-reads-the-conf-files")
 	m := loadExtensionManifest(t)
 	generate, ok := m.Tasks["build-generate"]
 	if !ok {
@@ -1031,7 +1031,7 @@ func TestTestEnvironmentIsGatedAndKeyedOnTheDependencyClosure(t *testing.T) {
 // executable for the wrong architecture — a failure that only appears when the
 // container runs.
 func TestPackageDockerBindsTheCompileTarget(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-local-compile-targets-the-host", "the-host-platform-keys-the-compile")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-host-platform-keys-the-compile")
 	m := loadExtensionManifest(t)
 
 	pkg, ok := m.Commands["package"]
@@ -1151,7 +1151,7 @@ func TestWorkspaceAdapterDeclaresEdgeAttribution(t *testing.T) {
 // change what a project resolves to and install nothing, so they stay out.
 // The adapter claims TypeScript projects, under the language id "typescript".
 func TestWorkspaceAdapterDeclaresInstallInputsAndLanguage(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "the-lockfile-in-use-keys-the-cache", "every-lockfile-is-an-install-input")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "every-lockfile-is-an-install-input")
 	manifest := loadExtensionManifest(t)
 	if manifest.Workspace == nil {
 		t.Fatal("manifest declares no workspace adapter")
@@ -1177,7 +1177,7 @@ func TestWorkspaceAdapterDeclaresInstallInputsAndLanguage(t *testing.T) {
 // adapter's inputs and each batch's configuration candidates: the key follows
 // the lockfile in use, whichever manager installs.
 func TestEveryLockfileKeysTheTasksThatReadTheBunLock(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "the-lockfile-in-use-keys-the-cache", "every-lockfile-is-a-workspace-input")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "every-lockfile-is-a-workspace-input")
 	manifest := loadExtensionManifest(t)
 	lockfiles := []string{"npm-shrinkwrap.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock"}
 	for _, file := range lockfiles {
@@ -1341,7 +1341,7 @@ func TestArchivesStepActivatesOnlyOnATypeScriptProject(t *testing.T) {
 // list on package-docker would replace that tree hash for the image step of an
 // image project and make every git-ignored file it selects a required input.
 func TestThePortConfigKeysTheImageThroughTheCompileStep(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "the-image-port-is-the-project-port")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "images", "the-image-port-is-the-project-port")
 	m := loadExtensionManifest(t)
 	docker := m.Tasks["package-docker"]
 	if docker.Cache != nil && docker.Cache.Key != nil && len(docker.Cache.Key.Files) > 0 {
@@ -1418,7 +1418,7 @@ func TestTasksDeclareTheTreeFactsTheyRead(t *testing.T) {
 // --fix=false picks the read-only step there too. The flag keys only the tasks
 // that read it, so CI and local runs share the entries of the others.
 func TestWithCISetLintSchedulesNoStepThatWritesSources(t *testing.T) {
-	spectest.Proves(t, lintFeature, "a-check-run-writes-no-source", "with-ci-set-lint-schedules-no-step-that-writes-sources")
+	spectest.Proves(t, lintFeature, "lint", "with-ci-set-lint-schedules-no-step-that-writes-sources")
 	m := loadExtensionManifest(t)
 	command := m.Commands["lint"]
 	if flag := command.Flags["fix"]; flag.DefaultFor(false) != true || flag.DefaultFor(true) != false {

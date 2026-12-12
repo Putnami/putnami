@@ -73,7 +73,7 @@ func TestMergeKeepsPathsFromBothDocuments(t *testing.T) {
 }
 
 func TestCanonicalizePreservesProviderDeclaredValues(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "contract-canonicalization-preserves-declared-order", "a-provider-declared-value-survives-canonicalization")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-provider-declared-value-survives-canonicalization")
 	body := []byte(`{
   "openapi": "3.0.3",
   "info": {"title":"T","version":"1"},
@@ -159,7 +159,7 @@ func TestCanonicalizePreservesProviderDeclaredValues(t *testing.T) {
 }
 
 func TestCanonicalizePreservesPutnamiExtensionPayloads(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "contract-canonicalization-preserves-declared-order", "a-putnami-extension-payload-survives-canonicalization")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-putnami-extension-payload-survives-canonicalization")
 	body := []byte(`{
   "openapi": "3.0.3",
   "info": {"title":"T","version":"1"},
@@ -199,7 +199,7 @@ func TestCanonicalizePreservesPutnamiExtensionPayloads(t *testing.T) {
 }
 
 func TestMergePreservesDeclaredServerAndAlternativeOrder(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "contract-canonicalization-preserves-declared-order", "declared-server-and-alternative-order-survives-a-merge")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "declared-server-and-alternative-order-survives-a-merge")
 	prev := []byte(`{
   "openapi":"3.0.3",
   "info":{"title":"T","version":"1"},
@@ -261,7 +261,7 @@ func TestMergePreservesDeclaredServerAndAlternativeOrder(t *testing.T) {
 }
 
 func TestMergeTakesTheDescribedValueWholeAndCanonicalizeIsIdempotent(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "contract-canonicalization-preserves-declared-order", "a-canonical-contract-is-stable-under-a-second-pass")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-canonical-contract-is-stable-under-a-second-pass")
 	prev := []byte(`{
   "openapi":"3.0.3",
   "info":{"title":"T","version":"1"},
@@ -303,7 +303,7 @@ func TestMergeTakesTheDescribedValueWholeAndCanonicalizeIsIdempotent(t *testing.
 // bytes of the described document exactly: same route set, same operations, no
 // residue from the previously published surface.
 func TestMergeDropsRoutesTheFirstPartyProviderNoLongerDeclares(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "contract-canonicalization-preserves-declared-order", "a-route-a-first-party-provider-removed-does-not-survive-publication")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-route-a-first-party-provider-removed-does-not-survive-publication")
 
 	contract := `"x-putnami-client":{"protocolVersion":1,"service":{"id":"widgets","audience":"urn:widgets"},"credentials":{}}`
 	operation := `{"operationId":"getWidgets","responses":{"200":{"description":"OK"}},"x-putnami-client":{"stream":"unary","transports":[{"protocol":"rest-json","path":"/widgets","encoding":"json"}],"security":{"alternatives":[{"allOf":[]}]},"idempotency":{"kind":"safe"}}}`

@@ -91,7 +91,7 @@ const guardID, guardName = "/tooling/cli", "@putnami/cli"
 
 func TestUnpublishedProjects(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publish-run-checks-declared-channels", "a-declared-channel-no-publish-step-serves-fails-the-run")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-declared-channel-no-publish-step-serves-fails-the-run")
 	cli := publishingProject(guardID, guardName, "archives")
 	multi := publishingProject(guardID, guardName, "archives", "npm")
 	plain := publishingProject(guardID, guardName)
@@ -130,7 +130,7 @@ func TestUnpublishedProjects(t *testing.T) {
 // task declares no channel serves nothing.
 func TestUnpublishedProjects_AJobServesOnlyTheChannelsItsTaskDeclares(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publish-run-checks-declared-channels", "a-job-serves-only-the-channels-its-task-declares")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-job-serves-only-the-channels-its-task-declares")
 	cli := publishingProject(guardID, guardName, "archives")
 	mixed := publishingProject(guardID, guardName, "archives", "docker")
 	untraced := channelPublisher(guardID, "archives")
@@ -161,7 +161,7 @@ func TestUnpublishedProjects_AJobServesOnlyTheChannelsItsTaskDeclares(t *testing
 // depends on a third project serves only that one.
 func TestUnpublishedProjects_ADependentJobServesTheChannelsItsTaskDeclares(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publish-run-checks-declared-channels", "a-dependent-job-of-another-project-serves-the-channels-its-task-declares")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-dependent-job-of-another-project-serves-the-channels-its-task-declares")
 	const publisher = "/tooling/publisher"
 	cli := publishingProject(guardID, guardName, "archives")
 	multi := publishingProject(guardID, guardName, "archives", "npm")
@@ -211,7 +211,7 @@ func cloudPublishPlan(t *testing.T, withCloud bool, channels ...string) (*worksp
 func TestUnpublishedProjects_CloudArchivePublishIsTheProjectsOwnJob(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publish-run-checks-declared-channels", "cloud-archive-publication-serves-the-declaring-project")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "cloud-archive-publication-serves-the-declaring-project")
 
 	cli, planned := cloudPublishPlan(t, true, "archives")
 	var upload *jobs.ScheduledJob

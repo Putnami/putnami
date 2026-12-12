@@ -18,7 +18,7 @@ import (
 )
 
 func TestGoBuildAndTestTaskInputsDeclareRespectiveEmbedSelectors(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "embedded-source-cache-inputs", "go-build-and-test-task-inputs-declare-respective-embed-selectors")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "go-build-and-test-task-inputs-declare-respective-embed-selectors")
 	manifest, err := extproto.LoadManifest(filepath.Join(findRepoRoot(t), "go", "extension", "putnami.extension.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestGoBuildAndTestTaskInputsDeclareRespectiveEmbedSelectors(t *testing.T) {
 // .gen, which another task writes during the run and no Go source task
 // compiles.
 func TestGoSourceInputsExcludeTheGeneratedTree(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-generated-tree-sources", "go-source-inputs-exclude-the-generated-tree")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "go-source-inputs-exclude-the-generated-tree")
 	manifest, err := extproto.LoadManifest(filepath.Join(findRepoRoot(t), "go", "extension", "putnami.extension.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestGoSourceInputsExcludeTheGeneratedTree(t *testing.T) {
 }
 
 func TestGoModulePackagerSharesEmbedTargetResolutionWithTaskInputs(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "embedded-source-cache-inputs", "go-module-packager-shares-embed-target-resolution-with-task-inputs")
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs", "go-module-packager-shares-embed-target-resolution-with-task-inputs")
 	project := t.TempDir()
 	stage := t.TempDir()
 	source := "package example\nimport _ \"embed\"\n//go:embed \"assets/report one.json\"\nvar data []byte\n"

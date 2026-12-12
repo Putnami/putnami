@@ -62,7 +62,7 @@ func writeValueFlagWorkspace(t *testing.T) string {
 // Help takes no project target. The word after the value completes as the word
 // before the flag.
 func TestCompletionOffersOnlyTheValuesOfTheFlagBeforeTheCursor(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-offers-a-flag-value-in-its-slot",
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"completion-offers-only-the-values-of-the-flag-before-the-cursor")
 	jobs := writeExtensionWorkspace(t, "lint-docs")
 	targets := []string{"/flow", "@acme/flow", "flow"}
@@ -193,7 +193,7 @@ func TestCompletionOffersOnlyTheValuesOfTheFlagBeforeTheCursor(t *testing.T) {
 // Fish completes the files of the current directory after a flag whose value
 // is a path, and no project target; after any other flag it offers no file.
 func TestFishCompletionOffersFilesAfterAPathFlag(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "completion-offers-a-flag-value-in-its-slot",
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"completion-offers-only-the-values-of-the-flag-before-the-cursor")
 	if _, err := exec.LookPath("fish"); err != nil {
 		t.Skip("fish unavailable on this platform")

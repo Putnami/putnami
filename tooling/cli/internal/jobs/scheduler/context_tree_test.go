@@ -77,7 +77,7 @@ func treeFactKeyOf(t *testing.T, ws *workspace.Workspace, job *jobmodel.Schedule
 // project moves the key, while the same change elsewhere does not. A task
 // that declares nothing gets no tree and keeps its key.
 func TestADeclaredTreeFactIsKeyedAndCarried(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-declared-tree-fact-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-declared-tree-fact-is-keyed-and-carried")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	app := ws.ProjectByID("/app")
@@ -138,7 +138,7 @@ func TestADeclaredTreeFactIsKeyedAndCarried(t *testing.T) {
 // Outside a work tree the facts are answers: the repository is unmanaged and
 // the listings are empty, so the task keeps a key.
 func TestTreeFactsOutsideAWorkTreeAreEmptyAnswers(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-declared-tree-fact-is-keyed-and-carried")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-declared-tree-fact-is-keyed-and-carried")
 	root := t.TempDir()
 	writeFileAt(t, filepath.Join(root, "app", "main.go"), "package main\n")
 	ws := treeFactsWorkspace(root)
@@ -184,7 +184,7 @@ func assertTree(t *testing.T, got, want *protocoljob.Tree) {
 // index after the key was computed reaches neither the key of that run nor the
 // context the job receives.
 func TestAJobsKeyAndContextComeFromOneRead(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-run-reads-each-tree-fact-once")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-run-reads-each-tree-fact-once")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	job := treeFactsJob(ws.ProjectByID("/app"), extproto.RuntimeInputTrackedFiles)
@@ -210,7 +210,7 @@ func TestAJobsKeyAndContextComeFromOneRead(t *testing.T) {
 // tag's files are extracted only for a task that also declares
 // releaseBaselineFiles.
 func TestTheBaselineFilesAreExtractedOnlyWhenAskedFor(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-release-baseline-is-extracted-once-per-tag-commit")
 	root := treeFactsRepo(t)
 	treeKeyedGit(t, root, "tag", "-a", "v1.0.0", "-m", "release 1.0.0")
 	ws := treeFactsWorkspace(root)
@@ -240,7 +240,7 @@ func TestTheBaselineFilesAreExtractedOnlyWhenAskedFor(t *testing.T) {
 // holds the baseline and not the files: the failure is logged, the context
 // carries no release baseline, and the job reads Git.
 func TestAFailedExtractionKeepsTheKeyAndIsLogged(t *testing.T) {
-	spectest.Proves(t, treeFactsFeature, "release-baseline-files-follow-the-tag-commit", "a-failed-extraction-keeps-the-key-and-is-logged")
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-failed-extraction-keeps-the-key-and-is-logged")
 	root := treeFactsRepo(t)
 	treeKeyedGit(t, root, "tag", "-a", "v1.0.0", "-m", "release 1.0.0")
 	ws := treeFactsWorkspace(root)

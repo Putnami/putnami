@@ -13,7 +13,7 @@ import (
 )
 
 func TestFormatTestSummaryOutcomes(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "bounded-test-output", "the-default-outcome-summary-is-deterministic")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "the-default-outcome-summary-is-deterministic")
 	t.Parallel()
 	for _, test := range []struct {
 		name       string
@@ -38,7 +38,7 @@ func TestFormatTestSummaryOutcomes(t *testing.T) {
 }
 
 func TestEmitTestTranscriptVerboseChangesVisibilityOnly(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "bounded-test-output", "test-verbose-changes-visibility-without-changing-result-data")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "test-verbose-changes-visibility-without-changing-result-data")
 	output := strings.Join([]string{
 		`{"Action":"output","Package":"example","Test":"TestA","Output":"=== RUN   TestA\n"}`,
 		`{"Action":"output","Package":"example","Test":"TestA","Output":"--- PASS: TestA (0.00s)\n"}`,
@@ -76,7 +76,7 @@ func TestEmitTestTranscriptVerboseChangesVisibilityOnly(t *testing.T) {
 }
 
 func TestBoundFailureDiagnosticsKeepsRuneSafeAccounting(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "bounded-test-output", "failure-diagnostics-are-bounded-with-explicit-omission-accounting")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "failure-diagnostics-are-bounded-with-explicit-omission-accounting")
 	t.Parallel()
 	const tailSentinel = "\nTAIL_VERDICT_SENTINEL"
 	diagnostics := make([]parse.ToolDiagnostic, 18)
@@ -126,7 +126,7 @@ func TestBoundFailureDiagnosticsKeepsRuneSafeAccounting(t *testing.T) {
 }
 
 func TestTestTranscriptLinesKeepsBuildOutput(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "bounded-test-output", "the-complete-transcript-is-retained-as-session-detail")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "the-complete-transcript-is-retained-as-session-detail")
 	output := strings.Join([]string{
 		`{"Action":"build-output","Package":"example","Output":"# example [example.test]\n"}`,
 		`{"Action":"build-output","Package":"example","Output":"example_test.go:3:39: cannot use string as int\n"}`,
@@ -142,7 +142,7 @@ func TestTestTranscriptLinesKeepsBuildOutput(t *testing.T) {
 }
 
 func TestBoundFailureDiagnosticsKeepsSelectedEarlyFailureBlock(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "bounded-test-output", "bounding-keeps-the-selected-early-failure-block")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "bounding-keeps-the-selected-early-failure-block")
 	message := "panic: early failure\n" + strings.Repeat("stack frame\n", 200) + strings.Repeat("ok\tlate/package\n", 200)
 	diagnostics := []parse.ToolDiagnostic{{
 		Severity:    "error",

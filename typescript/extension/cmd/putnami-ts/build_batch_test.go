@@ -23,7 +23,7 @@ import (
 // possible; (c) different projects never collide; and (d) an empty CacheRoot
 // yields "" so RunTypes falls back to cold, non-incremental compilation.
 func TestTypesBuildInfoDir_Isolation(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "phase-isolation", "incremental-build-info-state-is-per-project")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "incremental-build-info-state-is-per-project")
 	// The root is in the host's form, as the CLI hands it over.
 	cacheRoot := filepath.FromSlash("/ws/.putnami/cache")
 	const proj = "typescript/framework/utils"
@@ -118,7 +118,7 @@ func metricValue(res buildBatchProjectResult, name string) (float64, bool) {
 }
 
 func TestRunBuildTranspileBatch_WritesEachProjectToItsOwnLibDir(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "phase-isolation", "each-project-writes-only-into-its-own-output-directory")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "each-project-writes-only-into-its-own-output-directory")
 	mockBunResolution(t)
 	ctx, root := makeBuildBatchContext(t)
 
@@ -168,7 +168,7 @@ func TestRunBuildTranspileBatch_WritesEachProjectToItsOwnLibDir(t *testing.T) {
 }
 
 func TestRunBuildTranspileBatch_IsolatesPerProjectFailure(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "batch-failure-isolation", "one-project-failing-still-produces-sibling-outputs")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "one-project-failing-still-produces-sibling-outputs")
 	mockBunResolution(t)
 	ctx, _ := makeBuildBatchContext(t)
 
@@ -207,7 +207,7 @@ func TestRunBuildTranspileBatch_IsolatesPerProjectFailure(t *testing.T) {
 }
 
 func TestRunBuildTypesBatch_ProducesPerProjectDeclarations(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "phase-isolation", "the-types-phase-emits-per-project-declarations")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "the-types-phase-emits-per-project-declarations")
 	mockBunResolution(t)
 	ctx, root := makeBuildBatchContext(t)
 
@@ -253,7 +253,7 @@ func TestRunBuildTypesBatch_ProducesPerProjectDeclarations(t *testing.T) {
 }
 
 func TestRunBuildGenerateBatch_ProducesPerProjectDataAndGen(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "phase-isolation", "the-generate-phase-emits-per-project-data")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "the-generate-phase-emits-per-project-data")
 	mockBunResolution(t)
 	mockAllExec(t, successExec)
 	ctx, root := makeBuildBatchContext(t)
@@ -295,7 +295,7 @@ func TestRunBuildGenerateBatch_ProducesPerProjectDataAndGen(t *testing.T) {
 // the solo handler returns for the same project (the scheduler reads this Data
 // to locate clients/ and to cache the result).
 func TestRunBuildGenerateBatch_EqualsSolo(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "batch-equals-solo", "a-batched-phase-matches-the-solo-artifacts")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "batched-phases", "a-batched-phase-matches-the-solo-artifacts")
 	mockBunResolution(t)
 	mockAllExec(t, successExec)
 

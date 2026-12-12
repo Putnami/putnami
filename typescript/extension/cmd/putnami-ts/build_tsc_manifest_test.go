@@ -80,7 +80,7 @@ func steps(m tscManifest, command string) map[string]tscManifestStep {
 // package.json never names tsc, under auto. The Bun transpile and types steps
 // of build are not planned for an explicit tsc.
 func TestTscStepsArePlannedOnlyForATscProject(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-compiler-choice", "a-tsc-project-plans-no-bun-transpile-or-types")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-tsc-project-plans-no-bun-transpile-or-types")
 	m := readTscManifest(t)
 	for _, command := range []string{"build", "test", "serve", "run", "package"} {
 		flag, ok := m.Commands[command].Flags["compiler"]
@@ -122,8 +122,8 @@ func TestTscStepsArePlannedOnlyForATscProject(t *testing.T) {
 // reports, which the engine captures and restores at the reported path, and
 // the outDir and declarationDir its dependents read.
 func TestTscOutputsRestoreWhereDependentsReadThem(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-output-restores-at-outdir", "a-cache-hit-restores-a-deleted-outdir")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-output-restores-at-outdir", "a-dependent-builds-after-its-tsc-library")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-cache-hit-restores-a-deleted-outdir")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-dependent-builds-after-its-tsc-library")
 	task := readTscManifest(t).Tasks["build-tsc"]
 	// build~tsc and test~tsc of one project write the same outDir: the write
 	// resource runs them one after the other.
@@ -165,7 +165,7 @@ func TestTscOutputsRestoreWhereDependentsReadThem(t *testing.T) {
 // dependencies: a package resolves a tsc library through its outDir, which
 // only tsc writes or restores.
 func TestWorkloadStepsRunAfterTheTscSteps(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-output-restores-at-outdir", "serve-run-and-package-run-after-the-tsc-steps")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "serve-run-and-package-run-after-the-tsc-steps")
 	m := readTscManifest(t)
 	for command, id := range map[string]string{"build": "compile", "serve": "serve", "run": "run", "package": "compile"} {
 		step := steps(m, command)[id]
@@ -180,9 +180,9 @@ func TestWorkloadStepsRunAfterTheTscSteps(t *testing.T) {
 // TestTscKeyReadsWhatTscReads pins the key of build-tsc and of the test
 // steps that read a library's compiled output.
 func TestTscKeyReadsWhatTscReads(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-key-follows-what-tsc-reads", "an-ignored-output-does-not-move-the-key")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-key-follows-what-tsc-reads", "a-dependency-tsconfig-change-moves-the-dependent-key")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-key-follows-what-tsc-reads", "a-dependent-test-runs-after-its-library-tsc")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "an-ignored-output-does-not-move-the-key")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "a-dependency-tsconfig-change-moves-the-dependent-key")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "a-dependent-test-runs-after-its-library-tsc")
 	m := readTscManifest(t)
 	inputs := m.Tasks["build-tsc"].Inputs
 	// Only Git candidates: an ordinary pattern would also select the ignored
@@ -220,7 +220,7 @@ func TestTscKeyReadsWhatTscReads(t *testing.T) {
 }
 
 func TestPackageNpmRefusesATscProject(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "tsc-project-does-not-package", "package-refuses-a-tsc-project")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "package-refuses-a-tsc-project")
 	root := t.TempDir()
 	project := filepath.Join(root, "lib")
 	if err := os.MkdirAll(project, 0o755); err != nil {

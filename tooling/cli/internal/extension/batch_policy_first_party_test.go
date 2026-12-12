@@ -62,7 +62,7 @@ var firstPartyStepPhases = map[string]string{
 func TestTheFirstPartyBatchableTasksKeepTheirTallyAndPhase(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"the-first-party-batchable-tasks-keep-their-tally-and-phase")
 	repoRoot := findRepoRoot(t)
 	for _, rel := range slices.Sorted(maps.Keys(firstPartyBatchPolicies)) {

@@ -540,7 +540,7 @@ func TestAppRun_ExtensionHelpAlias(t *testing.T) {
 // A flag between the help alias and the subcommand used to hide the
 // subcommand: `demo help --x login` printed the group's help with exit 0.
 func TestAppRun_FlagBeforeTheSubcommandGroupHelpNamesIsRefused(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "flags-follow-the-command", "a-flag-before-the-command-help-names-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-flag-before-the-command-help-names-is-refused")
 	wsRoot := t.TempDir()
 	writeWorkspaceFixture(t, wsRoot)
 
@@ -834,7 +834,7 @@ func TestAppRun_ExtensionStructuredCommand_UndeclaredDryRunPreviewsThePlan(t *te
           "preview": { "command": "deploy", "flags": { "dry-run": { "type": "boolean" } } }
         } }`,
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "extension-flags-reach-their-command", "an-undeclared-dry-run-previews-the-plan")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-undeclared-dry-run-previews-the-plan")
 	for name, deploySubcommand := range cases {
 		t.Run(name, func(t *testing.T) {
 			wsRoot := t.TempDir()
@@ -886,7 +886,7 @@ func TestAppRun_ExtensionStructuredCommand_InteractiveRefusesAnUnhonoredPreview(
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable on this platform")
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-subcommand-refuses-a-preview-it-cannot-honor", "an-undeclared-interactive-preview-is-refused")
+	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "an-undeclared-interactive-preview-is-refused")
 	cases := map[string]struct {
 		argv []string
 		want string
@@ -932,7 +932,7 @@ func TestAppRun_ExtensionStructuredCommand_InteractiveDeclaredDryRunReachesTheCo
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable on this platform")
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "an-interactive-subcommand-refuses-a-preview-it-cannot-honor", "a-declaring-interactive-subcommand-gets-dry-run")
+	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "a-declaring-interactive-subcommand-gets-dry-run")
 	wsRoot := t.TempDir()
 	writeWorkspaceFixture(t, wsRoot)
 	manifestPath := filepath.Join(wsRoot, "demo-extension", "putnami.extension.json")

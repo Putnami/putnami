@@ -428,7 +428,7 @@ func reportCommandExtension() *extension.ExtensionDescription {
 // under enforce. A session naming a `test` command whose manifest declared
 // traits without that kind carries none.
 func TestSpecGateFinalizer_AVerificationKindCommandCarriesTheGate(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-verification-kind-command-carries-the-gate")
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -502,7 +502,7 @@ func TestSpecGateFinalizer_AVerificationKindCommandCarriesTheGate(t *testing.T) 
 // criteria kind is no producer command, even when its task declares the
 // projection.
 func TestProjectionProducerPlanFollowsTheDeclaringCommand(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"projection-applicability-plans-the-declaring-commands")
 	t.Parallel()
 	root := t.TempDir()

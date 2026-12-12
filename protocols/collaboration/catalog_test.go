@@ -60,7 +60,7 @@ func TestCatalog_RequiredOperationsAreTheContract(t *testing.T) {
 // TestCatalog_OperationsAreWellFormed checks the invariants every entry must
 // hold for the orchestrator's rules to be sound.
 func TestCatalog_OperationsAreWellFormed(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "well-formed-operations", "every-operation-is-well-formed")
+	spectest.Proves(t, "collaboration/provider-contract", "one-closed-catalog", "every-operation-is-well-formed")
 	catalog := Catalog()
 	if !slices.IsSortedFunc(catalog, func(a, b ContractSpec) int {
 		if a.Name != b.Name {

@@ -210,7 +210,7 @@ func TestPackageExtensionArchives_EveryPlatformKeyGetsTheSameArchive(t *testing.
 }
 
 func TestPackageExtensionArchives_ExtensionlessEntryPointRunsFromItsBundle(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "extension-archive-entry-points", "an-extensionless-entry-point-runs-from-its-bundle")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "extension-archives", "an-extensionless-entry-point-runs-from-its-bundle")
 	bun := archiveTestBun(t)
 	result, _ := packageFixture(t, bun, writeArchiveFixture(t, archiveFixtureManifest))
 	installed := extractArchive(t, result.Archives[0])
@@ -237,7 +237,7 @@ func TestPackageExtensionArchives_ExtensionlessEntryPointRunsFromItsBundle(t *te
 }
 
 func TestPackageExtensionArchives_MissingNamedFileFailsPackaging(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "extension-archive-entry-points", "a-task-or-hook-naming-a-missing-file-fails-packaging")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "extension-archives", "a-task-or-hook-naming-a-missing-file-fails-packaging")
 	bun := archiveTestBun(t)
 	for _, tc := range []struct {
 		name, from, to, want string

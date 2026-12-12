@@ -235,7 +235,7 @@ func TestGateAndStampManifestContract_SkipsHookOnlyManifest(t *testing.T) {
 // shape: a conforming one, a hook-only one the strict validation never reaches,
 // and a hook-only dependent. The refusal leaves the staged manifest as staged.
 func TestGateAndStampManifestContract_RefusesANamelessManifest(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "the-packager-refuses-a-nameless-manifest", "the-go-packager-refuses-a-nameless-manifest")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "the-go-packager-refuses-a-nameless-manifest")
 	nameless := map[string]string{
 		"conforming":          strings.Replace(conformingManifest, `"name": "@putnami/testext",`, "", 1),
 		"provider-only":       strings.Replace(conformingProviderOnlyManifest, `"name": "@putnami/testext",`, "", 1),

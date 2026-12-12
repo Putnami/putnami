@@ -87,7 +87,7 @@ func contentEntries(entries map[string][]byte) map[string]string {
 }
 
 func TestCreateExtensionArchivesShipsTheSameBoundAgentContentOnEveryPlatform(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-agent-content", "every-platform-archive-carries-the-same-bound-content")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "every-platform-archive-carries-the-same-bound-content")
 	ctx, outputRoot := agentContentExtensionFixture(t, "Guide.\n")
 	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/testext", "1.2.3", outputRoot, false); !ok {
 		t.Fatal("createExtensionArchives failed")
@@ -147,7 +147,7 @@ func TestCreateExtensionArchivesShipsTheSameBoundAgentContentOnEveryPlatform(t *
 }
 
 func TestCreateExtensionArchivesRefusesAgentContentThePolicyForbids(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-agent-content", "content-the-archive-cannot-bind-fails-packaging")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "content-the-archive-cannot-bind-fails-packaging")
 	ctx, outputRoot := agentContentExtensionFixture(t, "Paste the password here.\n")
 	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/testext", "1.2.3", outputRoot, false); ok {
 		t.Fatal("an extension whose agent content violates its declared policy must not package")
@@ -159,7 +159,7 @@ func TestCreateExtensionArchivesRefusesAgentContentThePolicyForbids(t *testing.T
 }
 
 func TestCreateExtensionArchivesRefusesContentUnderAnotherName(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-agent-content", "content-the-archive-cannot-bind-fails-packaging")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "content-the-archive-cannot-bind-fails-packaging")
 	ctx, outputRoot := agentContentExtensionFixture(t, "Guide.\n")
 	mustWrite(t, filepath.Join(ctx.Project.FullPath, "package.json"), `{"name":"@putnami/renamed","version":"1.2.3"}`)
 	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/renamed", "1.2.3", outputRoot, false); ok {
@@ -171,7 +171,7 @@ func TestCreateExtensionArchivesRefusesContentUnderAnotherName(t *testing.T) {
 // the content of a project whose workspace name differs from its manifest's:
 // the archive publishes under the manifest's name, as @putnami/cloud does.
 func TestCreateExtensionArchivesPublishesContentUnderTheManifestName(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-agent-content", "every-platform-archive-carries-the-same-bound-content")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "every-platform-archive-carries-the-same-bound-content")
 	ctx, outputRoot := agentContentExtensionFixture(t, "Guide.\n")
 	ctx.Project.Name = "@putnami/testext-extension"
 	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/testext-extension", "1.2.3", outputRoot, false); !ok {
@@ -180,7 +180,7 @@ func TestCreateExtensionArchivesPublishesContentUnderTheManifestName(t *testing.
 }
 
 func TestGateAndStampManifestContract_StampsTheAdditiveContractOnlyForAgentContent(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-agent-content", "only-a-manifest-with-agent-content-is-stamped-the-additive-contract")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "only-a-manifest-with-agent-content-is-stamped-the-additive-contract")
 
 	// A manifest without agent content earns the base contract, even when its
 	// author claimed the additive one: the stamp is what the vocabulary needs.
@@ -214,7 +214,7 @@ func TestGateAndStampManifestContract_StampsTheAdditiveContractOnlyForAgentConte
 }
 
 func TestGateAndStampManifestContract_RefusesAgentContentItCannotVerify(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "archive-agent-content", "content-the-archive-cannot-bind-fails-packaging")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "content-the-archive-cannot-bind-fails-packaging")
 	ctx, _ := agentContentExtensionFixture(t, "Guide.\n")
 
 	// The authored form never ships: a packager that skipped the content step

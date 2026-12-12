@@ -15,7 +15,7 @@ import (
 // the tests keep reading `options.test`.
 func TestRealTestPipelinesLeaveTheCommandLayerOutOfTheirBuildSteps(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-may-read-no-command-option-layer",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"the-typescript-and-go-test-steps-shared-with-build-read-no-command-layer")
 	repoRoot := findJobsRepoRoot(t)
 	cases := []struct {

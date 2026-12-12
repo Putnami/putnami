@@ -168,7 +168,7 @@ func assertLeftToTheEnvironment(t *testing.T, group features.SpecVerificationGro
 
 func TestAnEnvironmentThresholdNoRunObservedIsLeftToItsEnvironment(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-leaves-an-environment-threshold-to-its-environment",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-unobserved-environment-threshold-warns-and-does-not-block")
 
 	t.Run("a session that consults no cache", func(t *testing.T) {
@@ -247,7 +247,7 @@ func TestAnEnvironmentThresholdNoRunObservedIsLeftToItsEnvironment(t *testing.T)
 
 func TestAnObservedEnvironmentThresholdIsEvaluatedLikeAnyOther(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-leaves-an-environment-threshold-to-its-environment",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-observed-environment-threshold-is-evaluated-like-any-other")
 	fresh := gateInstant.Add(-10 * time.Minute)
 	for name, tc := range map[string]struct {
@@ -300,7 +300,7 @@ func TestAnObservedEnvironmentThresholdIsEvaluatedLikeAnyOther(t *testing.T) {
 // as a missed objective would, rather than being left to its environment.
 func TestAnEnvironmentThresholdWithAnUnreadObservationStillBlocks(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-leaves-an-environment-threshold-to-its-environment",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-observation-the-gate-could-not-read-keeps-it-blocking")
 	missed := latencyMeasured("invoice_test.go", 2500, gateInstant.Add(-10*time.Minute), "prod")
 	assertHeldBack := func(t *testing.T, group features.SpecVerificationGroup) {
@@ -394,7 +394,7 @@ func TestTheFailureStatesARequirementLeftToItsEnvironmentApart(t *testing.T) {
 
 func TestARequirementARunMeasuresStillBlocksWhenMissing(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-leaves-an-environment-threshold-to-its-environment",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"an-acceptance-or-invocation-requirement-still-blocks")
 
 	t.Run("an acceptance requirement", func(t *testing.T) {

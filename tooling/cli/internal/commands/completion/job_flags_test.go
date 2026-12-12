@@ -96,7 +96,7 @@ func scriptNamesFlag(script, flag string) bool {
 
 func TestCompletionOffersTheJobFlagsOnlyWithAJobCommand(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "job-flags-follow-job-commands", "help-and-completion-hide-the-job-flags-where-no-job-command-is-loaded")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-and-completion-hide-the-job-flags-where-no-job-command-is-loaded")
 	jobFlags := jobOnlyFlagNames()
 	if len(jobFlags) == 0 {
 		t.Fatal("the catalog marks no flag that only extension commands read")
@@ -164,7 +164,7 @@ func TestCompletionOffersTheJobFlagsOnlyWithAJobCommand(t *testing.T) {
 
 func TestCompletionOffersAProviderFlagOnlyWithItsProvider(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "job-flags-follow-job-commands", "the-references-and-completion-list-the-flags-help-lists")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "the-references-and-completion-list-the-flags-help-lists")
 	cases := []struct {
 		name    string
 		wsRoot  string
@@ -191,7 +191,7 @@ func TestCompletionOffersAProviderFlagOnlyWithItsProvider(t *testing.T) {
 // after a job command, but not after `projects list`.
 func TestCompletionOffersAJobFlagOnlyAfterACommandThatTakesIt(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "job-flags-follow-job-commands", "a-core-command-refuses-a-job-flag-it-does-not-read")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-core-command-refuses-a-job-flag-it-does-not-read")
 	wsRoot := writeExtensionWorkspace(t, "lint-docs")
 
 	for _, command := range [][]string{{"projects", "list"}, {"cache", "clean"}} {
@@ -272,7 +272,7 @@ func TestCompletionOffersAJobFlagOnlyAfterACommandThatTakesIt(t *testing.T) {
 // the command and offer the job-only flags `projects list` refuses.
 func TestCompletionOffersNothingAfterALeadingFlag(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "flags-follow-the-command", "completion-offers-nothing-after-a-leading-flag")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "completion-offers-nothing-after-a-leading-flag")
 	wsRoot := writeExtensionWorkspace(t, "lint-docs")
 	var bash, zsh, fish bytes.Buffer
 	CompletionBash(&bash, wsRoot, &wsproto.Config{}, nil)

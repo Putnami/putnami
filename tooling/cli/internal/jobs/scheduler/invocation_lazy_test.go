@@ -20,7 +20,7 @@ import (
 
 const (
 	lazySetupFeature     = "cli/job-planning-execution"
-	lazySetupRequirement = "lazy-invocation-setup"
+	lazySetupRequirement = "failure-replay-cache"
 )
 
 // lazyProject is one project's finalizes relation in a lazyFixture: the

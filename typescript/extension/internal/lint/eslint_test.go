@@ -33,7 +33,7 @@ func eslintViolationJSON(file string) string {
 }
 
 func TestESLint_AViolationFailsWithFileLineAndRule(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-runs-eslint", "an-eslint-violation-fails-with-file-line-and-rule")
+	spectest.Proves(t, toolchainFeature, "lint", "an-eslint-violation-fails-with-file-line-and-rule")
 	root := t.TempDir()
 	project := filepath.Join(root, "packages", "app")
 	writeProjectFile(t, project, "src/a.js", "let x = 1;\n")
@@ -71,7 +71,7 @@ func TestESLint_AViolationFailsWithFileLineAndRule(t *testing.T) {
 }
 
 func TestESLint_FixAppliesFixesAndFixFalseOnlyReports(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-runs-eslint", "fix-applies-eslint-fixes-and-fix-false-only-reports")
+	spectest.Proves(t, toolchainFeature, "lint", "fix-applies-eslint-fixes-and-fix-false-only-reports")
 	project := t.TempDir()
 	runs := fakeESLint(t, &exec.Result{Success: true, Stdout: "[]"})
 
@@ -96,7 +96,7 @@ func TestESLint_FixAppliesFixesAndFixFalseOnlyReports(t *testing.T) {
 }
 
 func TestESLint_SkipsNestedProjects(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "lint-runs-eslint", "eslint-skips-nested-projects")
+	spectest.Proves(t, toolchainFeature, "lint", "eslint-skips-nested-projects")
 	project := t.TempDir()
 	writeProjectFile(t, project, "src/a.ts", "export {};\n")
 	writeProjectFile(t, project, "packages/inner/putnami.json", "{}\n")

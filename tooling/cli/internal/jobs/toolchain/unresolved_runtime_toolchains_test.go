@@ -17,7 +17,7 @@ import (
 // one never is, and the description create discovered records no resolution.
 func TestUnresolvedRuntimeToolchainLocksResolveAsTheSetupJob(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"create-reads-the-toolchains-the-setup-job-resolves")
 	cases := []struct {
 		name, pin, release string

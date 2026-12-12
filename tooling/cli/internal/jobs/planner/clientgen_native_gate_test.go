@@ -111,7 +111,7 @@ func clientgenNodes(planned []*jobmodel.ScheduledJob) []*jobmodel.ScheduledJob {
 // selected project lists the extension.
 func TestNativeValidatePlansOneClientgenGuardForAnySelection(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-once-command-plans-one-job", "a-workspace-once-command-plans-one-job-for-any-selection")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "a-workspace-once-command-plans-one-job-for-any-selection")
 	command := loadClientgenExtension(t).Jobs["validate"]
 	if command == nil {
 		t.Fatal("the clientgen manifest contributes no validate command; `putnami validate` runs no guard at all")
@@ -142,7 +142,7 @@ func TestNativeValidatePlansOneClientgenGuardForAnySelection(t *testing.T) {
 // names its provider in generatedFrom.
 func TestNativeValidatePlansNoGeneration(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-once-command-plans-one-job", "a-workspace-once-command-that-depends-on-nothing-plans-nothing-else")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "a-workspace-once-command-that-depends-on-nothing-plans-nothing-else")
 	description := loadClientgenExtension(t)
 	command := description.Jobs["validate"]
 	if command == nil || len(command.CommandDependsOn) != 0 {
@@ -207,7 +207,7 @@ func TestNativeValidatePlansNoGeneration(t *testing.T) {
 // behind them.
 func TestNativeValidateGuardIsNotPlannedForAnotherCommand(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-once-command-plans-one-job", "another-command-plans-no-workspace-once-job")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "another-command-plans-no-workspace-once-job")
 	description := loadClientgenExtension(t)
 	ws, selected := clientgenConsumerWorkspace(t, 3)
 	for _, command := range []string{"build", "lint", "test"} {
@@ -227,7 +227,7 @@ func TestNativeValidateGuardIsNotPlannedForAnotherCommand(t *testing.T) {
 // undocumented environment variable.
 func TestNativeValidateGuardIsDisableable(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-once-command-plans-one-job", "a-disabled-extension-plans-no-workspace-once-job")
+	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "a-disabled-extension-plans-no-workspace-once-job")
 	description := loadClientgenExtension(t)
 	ws, selected := clientgenConsumerWorkspace(t, 3)
 	planned, err := Plan(ws, []string{"validate"}, selected,

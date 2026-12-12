@@ -47,7 +47,7 @@ func newUnsupportedHostFixture(t *testing.T, hosts string) *attestedFixture {
 
 func TestACheckOnlyOtherHostsRunWarnsAndDoesNotBlock(t *testing.T) {
 	withHostPolicy(t, hostPolicy{host: runtimeHost, honored: true})
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-sets-apart-a-check-only-another-host-runs",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-check-only-other-hosts-run-warns-and-does-not-block")
 	other := otherSystem()
 	record := newUnsupportedHostFixture(t, `"`+other+`/amd64", "`+other+`/arm64"`).collect(t, nil)
@@ -84,7 +84,7 @@ func TestACheckOnlyOtherHostsRunWarnsAndDoesNotBlock(t *testing.T) {
 
 func TestACheckThisHostCanRunStillBlocks(t *testing.T) {
 	withHostPolicy(t, hostPolicy{host: runtimeHost, honored: true})
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-sets-apart-a-check-only-another-host-runs",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-check-this-host-can-run-still-blocks")
 	for name, hosts := range map[string]string{
 		"its system":      `"` + runtime.GOOS + `"`,
@@ -111,7 +111,7 @@ func TestACheckThisHostCanRunStillBlocks(t *testing.T) {
 }
 
 func TestACIOrHostedRunSetsNoCheckApart(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate-sets-apart-a-check-only-another-host-runs",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-ci-or-hosted-run-sets-no-check-apart")
 	// The process's own policy reads the CI variables and the hosted credential.
 	t.Setenv("CI", "true")

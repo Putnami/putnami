@@ -66,7 +66,7 @@ func packagingWorkspace(t *testing.T, root, apiConfig string) *workspacepb.Confi
 // project an --all selection reached, keeping its exit code. A project with a
 // channel on is never named.
 func TestPackage_WithNoChannelOnFailsWhenNamedAndWarnsOtherwise(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-package-run-with-no-channel-on-says-which-option-to-set", "fail-when-named-warn-otherwise")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "fail-when-named-warn-otherwise")
 	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "store"))
 	const hint = `Turn one on under options.package in the project's putnami.json, such as "options": {"package": {"docker": true}}, or pass its flag: --docker`
 

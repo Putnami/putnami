@@ -54,7 +54,7 @@ func stageSourceManifest(t *testing.T, manifest string) string {
 // manifest is a statement about the document; this is the statement about the
 // npm PACKAGE, made through the very function a consumer's CLI calls.
 func TestCopyHookFiles_StagedOutputLoadsUnderTheCurrentLoader(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "packaged-loadability", "a-staged-package-loads-under-the-claimed-contract")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-staged-package-loads-under-the-claimed-contract")
 	projDir := stageSourceManifest(t, conformingCLIManifest)
 	outDir := t.TempDir()
 
@@ -75,7 +75,7 @@ func TestCopyHookFiles_StagedOutputLoadsUnderTheCurrentLoader(t *testing.T) {
 // turn: an author's checked-in `2` is replaced by the `3` the packaging build
 // just earned, rather than failing a package job over a field the packager owns.
 func TestCopyHookFiles_RatchetsAStaleLowerClaim(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "packaged-loadability", "a-stale-lower-claim-is-ratcheted-to-the-earned-one")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-stale-lower-claim-is-ratcheted-to-the-earned-one")
 	if protocolcli.CurrentContract < 2 {
 		t.Fatalf("the ratchet needs a contract below the current one, and CurrentContract is %d", protocolcli.CurrentContract)
 	}

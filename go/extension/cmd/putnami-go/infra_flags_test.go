@@ -14,7 +14,7 @@ import (
 // does not read it; the tests that consume the test environment fold the
 // inputs of test-env-up, which reads it, into their own keys.
 func TestTestDeclaresTheInfraFlags(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-infra-flags", "test-declares-the-infra-flags")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "test-declares-the-infra-flags")
 	command, ok := loadExtensionManifest(t).Commands["test"]
 	if !ok {
 		t.Fatal("the manifest declares no test command")
@@ -34,7 +34,7 @@ func TestTestDeclaresTheInfraFlags(t *testing.T) {
 // --infra-down is off: under it, test-env-up runs and sweeps (dbtestenv.Up)
 // and test-env-down finalizes the sweeping lease it wrote.
 func TestInfraDownReachesTestEnvUpAndItsTeardown(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-infra-flags", "infra-down-reaches-test-env-up-and-its-teardown")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "infra-down-reaches-test-env-up-and-its-teardown")
 	manifest := loadExtensionManifest(t)
 	for _, param := range []string{"infra", "infra-down"} {
 		if input := manifest.Tasks["test-env-up"].Inputs[param]; input.From != "params" {

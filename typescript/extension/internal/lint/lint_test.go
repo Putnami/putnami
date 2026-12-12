@@ -27,7 +27,7 @@ func containsArg(args []string, value string) bool {
 }
 
 func TestBiomeRunContext_UsesConfigRootForWorkspaceConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "the-workspace-configuration-resolves-from-the-config-root")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "the-workspace-configuration-resolves-from-the-config-root")
 	workspaceDir := t.TempDir()
 	projectDir := filepath.Join(workspaceDir, "sites", "putnami.dev")
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
@@ -44,7 +44,7 @@ func TestBiomeRunContext_UsesConfigRootForWorkspaceConfig(t *testing.T) {
 }
 
 func TestBiomeRunContext_KeepsProjectRootForExternalConfig(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "an-external-configuration-stays-anchored-at-the-project-root")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "an-external-configuration-stays-anchored-at-the-project-root")
 	projectDir := t.TempDir()
 	configDir := t.TempDir()
 
@@ -171,7 +171,7 @@ func readRecordedRayon(t *testing.T, path string) string {
 }
 
 func TestBiomeCommandsBindPutnamiCPUBudgetToRayon(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "the-scheduler-cpu-budget-is-bound-to-the-linter")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "the-scheduler-cpu-budget-is-bound-to-the-linter")
 	commands := []struct {
 		name string
 		run  func(string, string) error
@@ -205,7 +205,7 @@ func TestBiomeCommandsBindPutnamiCPUBudgetToRayon(t *testing.T) {
 }
 
 func TestBiomeCommandsPreserveExplicitRayonOverride(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-covers-the-project", "an-explicit-thread-setting-is-never-overridden")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "an-explicit-thread-setting-is-never-overridden")
 	t.Setenv("PUTNAMI_CPU_BUDGET", "3")
 	t.Setenv("RAYON_NUM_THREADS", "7")
 	bin, output := mockBiomeRecordingRayon(t)
@@ -294,7 +294,7 @@ func checkArgs(t *testing.T, fix, unsafe bool) []string {
 // fix turns `x!` into `x?.`, and a test that type-checked no longer does. The
 // default lint writes the safe fixes alone.
 func TestCheck_FixWritesOnlySafeFixesByDefault(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-writes-only-safe-fixes")
 	args := checkArgs(t, true, false)
 	if !containsArg(args, "--write") {
 		t.Errorf("a fixing lint should write its safe fixes, args = %v", args)
@@ -305,7 +305,7 @@ func TestCheck_FixWritesOnlySafeFixesByDefault(t *testing.T) {
 }
 
 func TestCheck_UnsafeFixesApplyOnlyWhenAsked(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "unsafe-fixes-apply-only-when-asked")
 	if args := checkArgs(t, true, true); !containsArg(args, "--write") || !containsArg(args, "--unsafe") {
 		t.Errorf("a lint asked for unsafe fixes should write them, args = %v", args)
 	}
@@ -563,7 +563,7 @@ func TestBiomeRunsPassTheShimArgumentCheck(t *testing.T) {
 // program and the arguments biomeCommand returns, and that a biome with no
 // command starts nothing.
 func TestBiomeRunsStartTheLauncherCommand(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "no-node-on-the-host", "a-missing-platform-package-starts-the-launcher-with-bun")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "a-missing-platform-package-starts-the-launcher-with-bun")
 	originalCommand := biomeCommand
 	t.Cleanup(func() { biomeCommand = originalCommand })
 	noBun := errors.New("bun not found")

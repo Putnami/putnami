@@ -25,7 +25,7 @@ func grant(
 
 func TestCPUAllocator_ColdTaskGetsWholeMachine(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
 	a := newCPUAllocator(10, "")
 	if got := grant(a, "p:lint", 1, 0, 0, 0, 0); got.budget != 10 || got.fromHistory {
 		t.Fatalf("recommendation = %+v, want the whole machine, not from history", got)
@@ -256,7 +256,7 @@ func TestCPUAllocator_CriticalityNeverLowersMeasuredDemand(t *testing.T) {
 
 func TestCPUAllocator_WeightScalesOccupancyNotTheLift(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	a := newCPUAllocator(10, cpuBudgetPolicyCriticalPath)
 	if got := a.recommend(4, 1_000, 1_000, 0, 2).budget; got != 4 {
 		t.Fatalf("weighted ceiling = %d, want occupancy 1 x weight 4 over the lift 2", got)

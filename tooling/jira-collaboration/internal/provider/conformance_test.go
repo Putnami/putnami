@@ -14,7 +14,7 @@ import (
 // redaction the runtime uses. Like Jira, the fake's search shows a new issue
 // only some time after its create was answered.
 func TestTheSharedContractScenarios(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "task-scenarios", "the-jira-provider-passes-the-task-scenarios")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-jira-provider-passes-the-task-scenarios")
 	providertest.RunTasks(t, func(t *testing.T) providertest.Target {
 		h := newHarness(t)
 		h.fake.searchLag = time.Second

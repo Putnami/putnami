@@ -73,7 +73,7 @@ end_of_record
 }
 
 func TestParseLCOVFile_SkipsExternalDeps(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "external-dependencies-are-excluded")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "external-dependencies-are-excluded")
 	// External deps have paths starting with ".."
 	content := `SF:../node_modules/some-lib/index.js
 FNF:10
@@ -171,7 +171,7 @@ end_of_record
 }
 
 func TestParseLCOVFileForProject_IncludesUncoveredFiles(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "uncovered-project-sources-are-counted")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "uncovered-project-sources-are-counted")
 	// Set up a fake project with src/ containing 3 files,
 	// but only 1 file appears in the LCOV.
 	projectDir := t.TempDir()
@@ -385,7 +385,7 @@ func TestParseLCOVFileForProject_EmptyProjectPath(t *testing.T) {
 }
 
 func TestParseLCOV_PerFileCoverage(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "coverage-parses-into-a-per-file-report")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "coverage-parses-into-a-per-file-report")
 	content := `SF:src/full.ts
 LF:10
 LH:10

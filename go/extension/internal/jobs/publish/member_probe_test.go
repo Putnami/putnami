@@ -118,7 +118,7 @@ func assertOneZipRead(t *testing.T, server *recorded.Server, wantAuthorization s
 // registry sent.
 func TestGoModuleDryRunProbesTheRegistry(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-go-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "go/go-project-toolchain", "dry-run-registry-probe", "go-module-probe-is-read-only")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "go-module-probe-is-read-only")
 	cases := []struct {
 		name      string
 		recording string
@@ -231,7 +231,7 @@ func TestGoModuleDryRunProbesTheRegistry(t *testing.T) {
 // bytes, the same served version is a conflict.
 func TestGoModuleDryRunComparesTheStagedZip(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-go-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "go/go-project-toolchain", "dry-run-registry-probe", "identical-names-the-staged-zip")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "identical-names-the-staged-zip")
 	ctx, zipBytes, _, stagedDigest := managedGoPublishTestContext(t)
 	ctx.Params = managedGoBootstrapParams(t)
 	server := recorded.NewServer(t, servedZip(zipBytes))
@@ -270,7 +270,7 @@ func TestGoModuleDryRunComparesTheStagedZip(t *testing.T) {
 // unverified with the read error, and the registry is asked nothing.
 func TestGoModuleDryRunReportsAnUnreadableStagedZip(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-go-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "go/go-project-toolchain", "dry-run-registry-probe", "unreadable-staged-zip-is-unverified")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "unreadable-staged-zip-is-unverified")
 	for name, planned := range map[string]bool{"outside a release set": false, "under a plan": true} {
 		t.Run(name, func(t *testing.T) {
 			ctx, _, _, _ := managedGoPublishTestContext(t)
@@ -367,7 +367,7 @@ func writeGoChannelRecord(t *testing.T, workspace string) {
 // module staged by an earlier run at another version is not compared.
 func TestUnplannedGoDryRunProbesWithoutAStagedModule(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-go-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "go/go-project-toolchain", "dry-run-registry-probe", "unplanned-dry-run-probes-without-a-staged-module")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "unplanned-dry-run-probes-without-a-staged-module")
 	t.Setenv("PUTNAMI_REGISTRY_TOKEN", "test-token")
 
 	t.Run("no staged module", func(t *testing.T) {

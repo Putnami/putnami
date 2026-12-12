@@ -55,7 +55,7 @@ func gitInputPhysicalRoot(t *testing.T) string {
 }
 
 func TestGitInputsTrackCandidateBytesAndMembership(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "git-candidate-inputs", "candidate-bytes-and-membership-determine-the-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "candidate-bytes-and-membership-determine-the-key")
 	root := gitInputPhysicalRoot(t)
 	gitInputWrite(t, root, ".gitignore", ".context/\nworktrees/\n.putnami/\nignored.txt\n")
 	gitInputWrite(t, root, "ignored.txt", "tracked despite ignore")
@@ -110,7 +110,7 @@ func TestGitInputsTrackCandidateBytesAndMembership(t *testing.T) {
 }
 
 func TestGitInputsUseRawBytesAndSymlinkTargets(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "git-candidate-inputs", "candidate-bytes-and-membership-determine-the-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "candidate-bytes-and-membership-determine-the-key")
 	root := gitInputPhysicalRoot(t)
 	gitInputWrite(t, root, "putnami.json", `{"tasks":{"test":{"timeout":"1s"}}}`)
 	gitInputWrite(t, root, ".gen/version.json", `{"buildTime":"first"}`)
@@ -168,7 +168,7 @@ func TestGitInputsUseRawBytesAndSymlinkTargets(t *testing.T) {
 }
 
 func TestGitInputsFilterProjectRelativePathsAndFailClosed(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "git-candidate-inputs", "candidate-enumeration-failure-never-produces-a-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "candidate-enumeration-failure-never-produces-a-key")
 	root := gitInputPhysicalRoot(t)
 	gitInputWrite(t, root, "tools/gate/own.txt", "own")
 	gitInputWrite(t, root, "tools/other/doc/a.md", "included")
@@ -267,7 +267,7 @@ func TestGitInputsBatchGuardUsesTheCandidateSet(t *testing.T) {
 // compares one reads the bit, and the key must move with it: chmod +x of a
 // candidate is a change, on the host's own reading of the bit.
 func TestGitInputsHoldTheExecutableBit(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "git-candidate-inputs", "candidate-bytes-and-membership-determine-the-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "candidate-bytes-and-membership-determine-the-key")
 	root := gitInputPhysicalRoot(t)
 	gitInputWrite(t, root, "tool.sh", "#!/bin/sh\n")
 	gitInputWrite(t, root, "untracked.sh", "#!/bin/sh\n")
@@ -318,7 +318,7 @@ func (info fixedModeInfo) Mode() os.FileMode { return info.mode }
 // over a regular candidate cannot land on an entry written before the bit was
 // keyed.
 func TestGitCandidateDigestReadsTheBitWhereTheBindingDoes(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "git-candidate-inputs", "candidate-bytes-and-membership-determine-the-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "candidate-bytes-and-membership-determine-the-key")
 	dir := t.TempDir()
 	gitInputWrite(t, dir, "tool.sh", "#!/bin/sh\n")
 	path := filepath.Join(dir, "tool.sh")
@@ -361,7 +361,7 @@ func TestGitCandidateDigestReadsTheBitWhereTheBindingDoes(t *testing.T) {
 // and a task keyed on the cut runs uncached instead of replaying a verdict
 // about another commit.
 func TestGitInputsRefuseUnmergedAndSubmoduleCandidates(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "git-candidate-inputs", "candidate-enumeration-failure-never-produces-a-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "candidate-enumeration-failure-never-produces-a-key")
 	root := gitInputPhysicalRoot(t)
 	gitInputWrite(t, root, "conflict.txt", "base\n")
 	gitInputRun(t, root, "add", "conflict.txt")

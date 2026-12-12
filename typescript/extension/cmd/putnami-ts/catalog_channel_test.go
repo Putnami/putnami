@@ -104,7 +104,7 @@ func starterWorkspace(t *testing.T) string {
 // channel's dist-tag names for that package: never the channel name, and never
 // the version latest names, whether latest names an older release or nothing.
 func TestEnsureWorkspaceCatalog_SeedsTheExactVersionOfTheChannel(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-channel-seeds-its-exact-dist-tag-version")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-channel-seeds-its-exact-dist-tag-version")
 	dir := starterWorkspace(t)
 	registry := newChannelRegistry(t, map[string]map[string]string{
 		// latest names an older release of one package and nothing for the other.
@@ -138,7 +138,7 @@ func TestEnsureWorkspaceCatalog_SeedsTheExactVersionOfTheChannel(t *testing.T) {
 // channel and the registry, and leaves the manifest as it was: the seed never
 // reads latest in place of the channel.
 func TestEnsureWorkspaceCatalog_AChannelThatNamesNoVersionFailsAndWritesNothing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-channel-never-falls-back-to-latest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-channel-never-falls-back-to-latest")
 	dir := starterWorkspace(t)
 	before, err := os.ReadFile(filepath.Join(dir, "package.json"))
 	if err != nil {
@@ -171,7 +171,7 @@ func TestEnsureWorkspaceCatalog_AChannelThatNamesNoVersionFailsAndWritesNothing(
 // No option, latest and stable all seed the "latest" dist-tag and ask the
 // registry nothing, as an install without a channel does.
 func TestEnsureWorkspaceCatalog_LatestSeedsTheDistTagWithoutARequest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "latest-seeds-the-latest-dist-tag-without-a-request")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "latest-seeds-the-latest-dist-tag-without-a-request")
 	for _, channel := range []string{"", "latest", "stable"} {
 		t.Run("channel="+channel, func(t *testing.T) {
 			dir := starterWorkspace(t)
@@ -192,7 +192,7 @@ func TestEnsureWorkspaceCatalog_LatestSeedsTheDistTagWithoutARequest(t *testing.
 // An entry the workspace already pins is kept on a channel too, and costs no
 // request: the channel seeds what is missing and moves nothing.
 func TestEnsureWorkspaceCatalog_AChannelKeepsExistingEntries(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "an-existing-entry-is-left-alone")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "an-existing-entry-is-left-alone")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "package.json"),
 		[]byte(`{"private":true,"workspaces":["webapp"],"catalog":{"@putnami/web":"0.2.0","@putnami/ui":"0.2.0"}}`), 0o644); err != nil {
@@ -215,7 +215,7 @@ func TestEnsureWorkspaceCatalog_AChannelKeepsExistingEntries(t *testing.T) {
 // stops before bun when the channel resolves nothing: bun never installs the
 // starter on another channel.
 func TestWorkspaceInstall_StopsBeforeBunWhenTheChannelSeedFails(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-channel-never-falls-back-to-latest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-channel-never-falls-back-to-latest")
 	ctx, dir := membershipTree(t)
 	ctx.WorkspaceProjects = membership()
 	writeProbeFile(t, filepath.Join(dir, "web", "package.json"), `{"name":"web","dependencies":{"@putnami/web":"catalog:"}}`)
@@ -240,7 +240,7 @@ func TestWorkspaceInstall_StopsBeforeBunWhenTheChannelSeedFails(t *testing.T) {
 // With the channel's dist-tag published, the install seeds the exact version
 // before bun reads the manifest.
 func TestWorkspaceInstall_SeedsTheChannelBeforeBunInstall(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "catalog-seeding", "a-channel-seeds-its-exact-dist-tag-version")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-channel-seeds-its-exact-dist-tag-version")
 	ctx, dir := membershipTree(t)
 	ctx.WorkspaceProjects = membership()
 	writeProbeFile(t, filepath.Join(dir, "web", "package.json"), `{"name":"web","dependencies":{"@putnami/web":"catalog:"}}`)

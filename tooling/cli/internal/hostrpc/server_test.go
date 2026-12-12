@@ -28,8 +28,8 @@ import (
 const (
 	feature   = "cli/job-planning-execution"
 	lifecycle = "extension-command-host-rpc"
-	calls     = "host-rpc-core-calls"
-	owners    = "host-rpc-workspace-owners"
+	calls     = "extension-command-host-rpc"
+	owners    = "host-rpc-methods"
 )
 
 // startServer opens a channel that Stop closes when the test ends.

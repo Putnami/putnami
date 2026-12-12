@@ -446,7 +446,7 @@ func TestApplyTaskTuning_LearnedBoostAgainstPeers(t *testing.T) {
 
 func TestApplyTaskTuning_LearnedWeightLiftsOnlyToMeasuredUse(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	store := loadTaskStats(t.TempDir())
 	for _, id := range []string{"/a", "/b", "/c"} {
 		store.record(statJob(id, "test"), successResult(time.Second, time.Second))
@@ -832,7 +832,7 @@ func TestTaskStats_AnEarlierStoreIsIgnored(t *testing.T) {
 // although 7 × 29/7 is a hair above 29 in floating point.
 func TestApplyTaskTuning_LearnedWeightAddsNoCPUByRounding(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	store := loadTaskStats(t.TempDir())
 	for _, id := range []string{"/a", "/b", "/c"} {
 		store.record(statJob(id, "test"), successResult(time.Second, time.Second))

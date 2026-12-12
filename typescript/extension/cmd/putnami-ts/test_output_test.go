@@ -17,7 +17,7 @@ import (
 )
 
 func TestFormatTestSummaryOutcomes(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "one-deterministic-structured-outcome-summary-by-default")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "one-deterministic-structured-outcome-summary-by-default")
 	t.Parallel()
 	for _, test := range []struct {
 		name    string
@@ -40,7 +40,7 @@ func TestFormatTestSummaryOutcomes(t *testing.T) {
 }
 
 func TestRunTestZeroCountFailureKeepsRecapAndDebugTranscript(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "the-complete-transcript-is-retained-as-session-detail")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-complete-transcript-is-retained-as-session-detail")
 	// The recap names the databases of an external DATABASE_TEST_BINDINGS; a CI
 	// that binds this suite to its own databases must not change the recap.
 	t.Setenv("DATABASE_TEST_BINDINGS", "")
@@ -97,7 +97,7 @@ func TestRunTestZeroCountFailureKeepsRecapAndDebugTranscript(t *testing.T) {
 }
 
 func TestEmitTestTranscriptVerboseChangesVisibilityOnly(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "test-verbose-changes-visibility-only")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "test-verbose-changes-visibility-only")
 	output := "bun test v1\n✓ first test\n✓ second test\n"
 	emit := func(verbose bool) []map[string]any {
 		return captureEvents(t, func() {
@@ -132,7 +132,7 @@ func TestEmitTestTranscriptVerboseChangesVisibilityOnly(t *testing.T) {
 // A batched generate tags each hook log with its member project, so the CLI's
 // batch split records it under that project.
 func TestBatchMemberLogsNameTheMember(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "hook-logs-reach-the-task-output", "a-batched-hook-log-names-its-member")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-batched-hook-log-names-its-member")
 	events := captureEvents(t, func() {
 		batchMemberLogs(jsonl.New(), "/a")("warn", "no React app directory")
 	})
@@ -146,7 +146,7 @@ func TestBatchMemberLogsNameTheMember(t *testing.T) {
 }
 
 func TestBoundTestFailureDiagnosticsKeepsRuneSafeAccounting(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "failure-diagnostics-are-bounded-with-omission-accounting")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "failure-diagnostics-are-bounded-with-omission-accounting")
 	t.Parallel()
 	const tailSentinel = "\nTAIL_VERDICT_SENTINEL"
 	diagnostics := make([]testBatchDiagnostic, 18)
@@ -196,7 +196,7 @@ func TestBoundTestFailureDiagnosticsKeepsRuneSafeAccounting(t *testing.T) {
 }
 
 func TestBoundTestFailureMessageKeepsTestNameAndTail(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "a-bounded-failure-message-keeps-the-test-name-and-tail")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-bounded-failure-message-keeps-the-test-name-and-tail")
 	const testName = "Test failed: object diff preserves its name"
 	const tail = "FINAL_DIFF_SENTINEL"
 	message := testName + "\n" + strings.Repeat("é", protocolcli.ReportMaxMessageBytes) + tail
@@ -214,7 +214,7 @@ func TestBoundTestFailureMessageKeepsTestNameAndTail(t *testing.T) {
 }
 
 func TestFormatTestSummaryGivesTheCountsOfAPassingRun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-passing-test-reports-its-counts", "the-summary-gives-the-counts-of-a-passing-run")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-summary-gives-the-counts-of-a-passing-run")
 	t.Parallel()
 	summary := &parse.TestSummary{Passed: 4, Skipped: 1, Total: 5}
 	if got, want := formatTestSummary(summary, false, nil, 0, ""), "4/5 passed, 1 skipped"; got != want {
@@ -223,7 +223,7 @@ func TestFormatTestSummaryGivesTheCountsOfAPassingRun(t *testing.T) {
 }
 
 func TestFormatTestSummaryNamesTheDatabaseTheRunProvisioned(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-passing-test-reports-its-counts", "the-summary-names-the-database-the-run-provisioned")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-summary-names-the-database-the-run-provisioned")
 	binding := `{"protocolVersion":1,"mode":"auto","databases":{` +
 		`"orders":{"engine":"postgres","schema":"public","connection":{"dsn":"postgres://u:secret-pw@localhost:5432/orders"}},` +
 		`"default":{"engine":"postgres","connection":{"host":"localhost","password":"secret-pw"}}}}`

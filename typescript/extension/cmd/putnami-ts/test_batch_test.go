@@ -342,7 +342,7 @@ func TestRunTestBatchSurfacesUnhandledErrors(t *testing.T) {
 // --rerun-each reaches the test parameters under its flag and its option name,
 // and is 0, one run, when absent.
 func TestTestParamsFromContextReadsRerunEach(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-rerun-each", "the-flag-reaches-the-test-parameters")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-flag-reaches-the-test-parameters")
 	for _, tc := range []struct {
 		params pctx.Params
 		want   int

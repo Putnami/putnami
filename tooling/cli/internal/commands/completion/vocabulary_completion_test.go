@@ -36,7 +36,7 @@ func writeVocabularyCompletionWorkspace(t *testing.T) string {
 }
 
 func TestGatherCompletionContext_OffersTheLoadedVocabulary(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "completion-offers-the-loaded-vocabulary")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "completion-offers-the-loaded-vocabulary")
 	ctx := gatherCompletionContext(writeVocabularyCompletionWorkspace(t), &wsproto.Config{}, nil)
 
 	if !sharedtest.Contains(ctx.commands, "bundle") || ctx.commandDesc["bundle"] != "Bundle the project." {

@@ -31,7 +31,7 @@ func fetchWireEnv(t *testing.T, extra ...string) []string {
 // runs anything: a hosted run whose credential hand-off broke must not fetch
 // with whatever other credential the machine holds.
 func TestWorkspaceFetchWire_FailsClosedOnAnUnreadableDescriptor(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"workspace-fetch-fails-closed-on-an-unreadable-credential")
 	ws := jobtest.RealTempDir(t)
 	context := writeLifecycleContext(t, ws, "workspace-fetch", `{}`)

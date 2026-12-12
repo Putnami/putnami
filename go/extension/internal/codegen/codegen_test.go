@@ -194,7 +194,7 @@ func TestRunDispatchesVisitorsAndWritesSchemas(t *testing.T) {
 // `putnami cache verify` reported as double-run-artifact plus a hit-live tree
 // difference on .gen/generate-result.json.
 func TestRunManifestIsCheckoutRelocatable(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "relocatable-generation-manifest", "every-serialized-manifest-path-is-checkout-relocatable")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "every-serialized-manifest-path-is-checkout-relocatable")
 	withVisitors(t, &stubVisitor{
 		name: "stub",
 		result: &sdkcodegen.Result{
@@ -259,7 +259,7 @@ func TestRunManifestIsCheckoutRelocatable(t *testing.T) {
 }
 
 func TestRunExportPointsAtGenCopyEvenWhenCommitOptOut(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "generation-opt-out", "a-project-that-opts-out-still-gets-the-build-only-gen-copy")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-project-that-opts-out-still-gets-the-build-only-gen-copy")
 	// With generate.schema=false, only the .gen/ copy exists. The runner's
 	// <visitorName>-spec export must still point at a file on disk.
 	//
@@ -419,7 +419,7 @@ func TestRunPassesTheProjectsOwnDeclaredVersion(t *testing.T) {
 // Refusing names the option, the project and the reason; the alternative is a
 // build that silently stops producing a contract it produced yesterday.
 func TestRunRefusesCommitOptOutWithoutADescribePhase(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "generation-opt-out", "opting-out-without-a-describe-phase-is-refused")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "opting-out-without-a-describe-phase-is-refused")
 	// newTestContext writes a main package and a go.mod that does NOT require
 	// go.putnami.dev/app, which is exactly the CLI/library shape describe skips.
 	ctx := newTestContext(t)
@@ -605,7 +605,7 @@ func (r *recordingVisitor) Visit(g *sdkcodegen.Generation) (*sdkcodegen.Result, 
 }
 
 func TestRunRespectsCommitOptOut(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "generation-opt-out", "opting-out-suppresses-the-committed-copy")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "opting-out-suppresses-the-committed-copy")
 	ctx := newTestContext(t)
 	// generate.schema=false → write under .gen/ only, no committed copy. The
 	// fixture is an APP for the reason above: the opt-out is only legal where a
@@ -664,7 +664,7 @@ func TestRunSurfacesVisitorErrors(t *testing.T) {
 // Writing straight to writeSchemaFile makes the check independent of test order
 // and of what the registry happens to hold.
 func TestWriteSchemaFileRejectsEscapingPaths(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "generation-path-safety", "a-generator-writing-outside-the-project-root-is-rejected")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-generator-writing-outside-the-project-root-is-rejected")
 
 	root := t.TempDir()
 	genDir := filepath.Join(root, ".gen")
@@ -916,7 +916,7 @@ func TestRunSyncsCommittedInfraRequirements(t *testing.T) {
 // Contrast with TestRunSyncsCommittedInfraRequirements, whose non-app context
 // has no describe phase and so commits requirements.json directly.
 func TestRunDefersCommittedSidecarsWhenDescribeWillRun(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "generate-defers-the-committed-sidecar-when-describe-will-run")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "generate-defers-the-committed-sidecar-when-describe-will-run")
 	ctx := newTestContext(t)
 	// Promote the fixture to a framework app with an authored import.
 	promoteToApp(t, ctx)
@@ -1034,7 +1034,7 @@ func configPaths(m protocfg.SchemaManifest) map[string]bool {
 //  3. A LATE test~generate runs again: asserts the committed schema is UNCHANGED
 //     (still own+events) — generate never reverts describe's merge.
 func TestConfigSchemaDescribeIsSoleCommitter_LateGenerateCannotClobberMerge(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "single-schema-committer", "a-late-generate-cannot-clobber-the-describe-merge")
+	spectest.Proves(t, "go/go-project-toolchain", "generated-contracts", "a-late-generate-cannot-clobber-the-describe-merge")
 	ctx := newAppContext(t)
 	projectPath := ctx.Project.FullPath
 	committed := filepath.Join(projectPath, "schema", "config.json")

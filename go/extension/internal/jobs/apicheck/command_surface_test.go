@@ -17,7 +17,7 @@ import (
 
 const (
 	// cliRequirement is the requirement the command-surface checks prove.
-	cliRequirement = "cli-compatibility-marker"
+	cliRequirement = "compatibility-markers"
 	// surfaceFile is where the fixture CLI commits its command surface.
 	surfaceFile = "command-surface.json"
 	// surfaceTag is the line tag that holds the fixture's released surface.

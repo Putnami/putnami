@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 // The requirement these tests prove.
 const (
 	invocationDirFeature     = "cli/job-planning-execution"
-	invocationDirRequirement = "an-interactive-launch-names-the-directory-it-was-typed-in"
+	invocationDirRequirement = "extension-command-host-rpc"
 )
 
 // demoManifest declares a "demo" group with an interactive "login" subcommand

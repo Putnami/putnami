@@ -15,7 +15,7 @@ import (
 )
 
 func TestArchiveRetryIgnoresStagingMetadata(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "reproducible-archives", "independent-staging-produces-identical-archive-bytes")
+	spectest.Proves(t, "go/go-project-toolchain", "extension-archives", "independent-staging-produces-identical-archive-bytes")
 	produce := func(timestamp int64, content string) []byte {
 		t.Helper()
 		root := t.TempDir()

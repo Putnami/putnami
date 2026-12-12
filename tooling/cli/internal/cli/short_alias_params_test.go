@@ -12,7 +12,7 @@ import (
 )
 
 const shortAliasSpec = "cli/job-planning-execution"
-const shortAliasRequirement = "a-short-alias-reaches-the-task-under-its-long-name"
+const shortAliasRequirement = "extension-manifests"
 
 func testFlagWithShort(short string) extension.FlagDefinition {
 	return extension.FlagDefinition{Type: "string", Short: short}

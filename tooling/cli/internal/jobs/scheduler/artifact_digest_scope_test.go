@@ -18,7 +18,7 @@ import (
 // keep both digests, and the two stay one.
 func TestArtifactDigests_APermissionBitOtherThanExecuteMovesNoDigest(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
 	root := t.TempDir()
 	s, job := artifactProducer(root)
 	client := filepath.Join(root, "app", ".gen", "client.ts")
@@ -52,7 +52,7 @@ func TestArtifactDigests_APermissionBitOtherThanExecuteMovesNoDigest(t *testing.
 // evidence is still captured with the output.
 func TestArtifactDigests_AnExcludedSubpathMovesNoDigest(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
 	root := t.TempDir()
 	s, job := artifactProducer(root)
 	task := job.Extension.Tasks["generate"]

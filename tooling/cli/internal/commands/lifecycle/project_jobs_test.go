@@ -100,7 +100,7 @@ func projectIDAt(t *testing.T, root, path string) string {
 // chose a channel, that channel.
 func TestCreateRunsProjectSetupWithThePathAndTheChannel(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"create-runs-project-setup-with-the-path-and-the-channel")
 	spectest.Proves(t, "cli/init-channel", "every-resolution-reads-the-channel", "project-setup-receives-the-channel")
 
@@ -136,7 +136,7 @@ func TestCreateRunsProjectSetupWithThePathAndTheChannel(t *testing.T) {
 // names the create to run again with --force.
 func TestCreateKeepsTheProjectWhenTheSetupFails(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"a-failed-setup-keeps-the-project-and-names-the-create-to-run-again")
 	root := starterWorkspace(t)
 	recorder := &jobRecorder{outcome: WorkspaceJobFailed}
@@ -276,7 +276,7 @@ func jobsAsked(t *testing.T, recorder *jobRecorder) []string {
 // job, create runs the job once, with no stage, and pins and installs nothing.
 func TestCreateRunsTheSetupOnceWhenItsToolchainsResolve(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"create-runs-the-setup-once-when-its-toolchains-resolve")
 	root := setupToolchainWorkspace(t, true)
 	recorder := &jobRecorder{outcome: WorkspaceJobOK}
@@ -302,7 +302,7 @@ func TestCreateRunsTheSetupOnceWhenItsToolchainsResolve(t *testing.T) {
 // the extension's runtime locks.
 func TestCreatePreparesPinsAndInstallsOnlyAToolchainTheExtensionLocks(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "project-setup-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"create-prepares-pins-and-installs-only-a-toolchain-the-extension-locks")
 	const (
 		prepare = `project-setup {"path":"api","stage":"prepare"}`
@@ -372,7 +372,7 @@ func editorWorkspace(t *testing.T) string {
 // its path and the modules. A failed job fails the command.
 func TestDepsAddAndRemoveRunTheDepsEditJobOfTheProject(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "deps-edit-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"deps-add-and-remove-run-the-deps-edit-job-of-the-project")
 	root := editorWorkspace(t)
 	apiID := projectIDAt(t, root, "api")
@@ -413,7 +413,7 @@ func TestDepsAddAndRemoveRunTheDepsEditJobOfTheProject(t *testing.T) {
 // dry-run, true, beside the action and the edit, so the job writes no file.
 func TestDepsAddAndRemoveForwardDryRunToTheDepsEditJob(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "deps-edit-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"deps-add-and-remove-forward-dry-run-to-the-deps-edit-job")
 	root := editorWorkspace(t)
 	recorder := &jobRecorder{outcome: WorkspaceJobOK}
@@ -443,7 +443,7 @@ func TestDepsAddAndRemoveForwardDryRunToTheDepsEditJob(t *testing.T) {
 // selector it was given.
 func TestDepsAddRefusesTheVersionNoneBeforeAnyJob(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "deps-add-refuses-the-version-none",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"deps-add-refuses-the-version-none-before-any-job")
 	root := editorWorkspace(t)
 	for selector, want := range map[string]string{
@@ -473,7 +473,7 @@ func TestDepsAddRefusesTheVersionNoneBeforeAnyJob(t *testing.T) {
 // which has no version, is not refused.
 func TestDepsAddSplitsAScopedSpecAtItsLastAt(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "deps-add-refuses-the-version-none",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"deps-add-splits-a-scoped-spec-at-its-last-at")
 	err := refuseDropOnAdd([]string{"@scope/pkg@none", "@scope/other", "@scope/third@1.0.0", "plain@none"}, "api")
 	if code := protocolcli.ExitCodeForError(err); code != protocolcli.ExitUsage {

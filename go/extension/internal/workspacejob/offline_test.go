@@ -29,7 +29,7 @@ func setupEnv(t *testing.T, cache string, setup func(*workspacejob.Job), environ
 // lifecycle job the engine does not run offline: the one it exported before
 // the offline signal existed, entry for entry and in order.
 func TestSetupGoEnvIsUnchangedWithoutTheOfflineSignal(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"without-the-offline-signal-go-commands-are-unchanged")
 	cache := t.TempDir()
 	want := []string{
@@ -62,7 +62,7 @@ func TestSetupGoEnvIsUnchangedWithoutTheOfflineSignal(t *testing.T) {
 // on the signal, and SetupFetchGoEnv, the environment of the job that does
 // the downloading, never does.
 func TestSetupGoEnvForbidsModuleDownloadsOffline(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"offline-go-commands-forbid-every-module-download")
 	cache := t.TempDir()
 	offline := workspacejob.NewEnv(setupEnv(t, cache, func(j *workspacejob.Job) {
@@ -102,7 +102,7 @@ func TestSetupGoEnvForbidsModuleDownloadsOffline(t *testing.T) {
 // first, then exits. A released cleanup does not run, and a replaced action
 // does not replace a cleanup.
 func TestTrapRunsTheCleanupsAfterTheActionOnASignal(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"a-signal-still-removes-the-fetch-credential")
 	_, cancel := context.WithCancel(context.Background())
 	defer cancel()

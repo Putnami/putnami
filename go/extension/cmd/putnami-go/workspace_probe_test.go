@@ -63,7 +63,7 @@ func TestProbeSeparatesPublishedRequiresFromReplaceOnlyImpactEdges(t *testing.T)
 // requires are test-only. Such an import committed without its require line
 // makes `package~go` refuse the required module at publish time.
 func TestProbe_TestOnlyWorkspaceRequireIsAReleaseSetDependency(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "tidy-drift-visibility", "a-test-only-workspace-require-is-a-release-set-dependency")
+	spectest.Proves(t, "go/go-project-toolchain", "tidy", "a-test-only-workspace-require-is-a-release-set-dependency")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "openapi", "go.mod"),
 		"module example.com/openapi\n\ngo 1.25\n\n"+
@@ -150,7 +150,7 @@ func projectAt(t *testing.T, result wsproto.ProbeResult, path string) wsproto.Pr
 }
 
 func TestProbe_ReportsModuleIdentityAndMarker(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "a-project-is-identified-by-its-module-path")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "a-project-is-identified-by-its-module-path")
 	root := probeFixture(t)
 	result := probeAll(t, root, ".", "apps/svc", "libs/core", "web")
 
@@ -176,7 +176,7 @@ func TestProbe_ReportsModuleIdentityAndMarker(t *testing.T) {
 // merged view assert a module identity that does not exist — and, for a
 // directory that a DIFFERENT provider owns, would turn a merge into a conflict.
 func TestProbe_SkipsDirectoriesWithoutTheMarker(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "a-directory-without-the-marker-is-not-a-project")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "a-directory-without-the-marker-is-not-a-project")
 	root := probeFixture(t)
 	result := probeAll(t, root, ".", "apps/svc", "web", "does/not/exist")
 	for _, project := range result.Projects {
@@ -190,7 +190,7 @@ func TestProbe_SkipsDirectoriesWithoutTheMarker(t *testing.T) {
 // graph is the part only this side can do, and keying the wire on paths is what
 // lets core own canonical identity without learning Go's module rules.
 func TestProbe_ResolvesModuleGraphToPaths(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "dependency-edges-are-repo-relative-paths-from-require-and-replace")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "dependency-edges-are-repo-relative-paths-from-require-and-replace")
 	root := probeFixture(t)
 	svc := projectAt(t, probeAll(t, root, "apps/svc", "libs/core"), "apps/svc")
 
@@ -256,7 +256,7 @@ func TestProbe_AttributesAnUnimportedRequireAsADeclaration(t *testing.T) {
 // without counting as an import, so neither visibility nor the architecture
 // contract judges it. The edge set is unchanged, and neither warns.
 func TestProbe_AttributesAnIndirectOrReplaceOnlyEdgeToTheModuleGraph(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "an-indirect-or-replace-only-edge-is-attributed-to-the-module-graph")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "an-indirect-or-replace-only-edge-is-attributed-to-the-module-graph")
 	for _, test := range []struct {
 		name  string
 		goMod string
@@ -301,7 +301,7 @@ func TestProbe_AttributesAnIndirectOrReplaceOnlyEdgeToTheModuleGraph(t *testing.
 // warning: go.work builds it, so a change to the nested module must select the
 // importer, and a module-mode build cannot resolve it until go.mod states it.
 func TestProbe_AnUnrequiredImportOfAWorkspaceModuleIsAnEdgeAndAWarning(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "an-unrequired-import-of-a-workspace-module-is-an-edge-and-a-warning")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "an-unrequired-import-of-a-workspace-module-is-an-edge-and-a-warning")
 	root := probeFixture(t)
 	writeProbeFile(t, filepath.Join(root, "libs", "core", "client", "go.mod"), "module example.com/core/client\n\ngo 1.25\n")
 	writeProbeFile(t, filepath.Join(root, "libs", "core", "client", "client.go"), "package client\n")
@@ -337,7 +337,7 @@ func TestProbe_AnUnrequiredImportOfAWorkspaceModuleIsAnEdgeAndAWarning(t *testin
 // there is no edge and no warning, because the require the warning would ask
 // for is one tidy removes again.
 func TestProbe_AnImportInADirectoryTheGoModIgnoresIsNoEdge(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "an-import-in-a-directory-the-go-mod-ignores-is-no-edge")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "an-import-in-a-directory-the-go-mod-ignores-is-no-edge")
 	root := probeFixture(t)
 	writeProbeFile(t, filepath.Join(root, "apps", "svc", "go.mod"), "module example.com/svc\n\ngo 1.25\n\nignore ./tools\n")
 	writeProbeFile(t, filepath.Join(root, "apps", "svc", "main.go"), "package main\n\nfunc main() {}\n")
@@ -596,7 +596,7 @@ func TestProbe_AttributesARequireATestFileAloneImports(t *testing.T) {
 // skipped: guessing would invent identity, and dropping it silently would make
 // a project vanish with no diagnostic.
 func TestProbe_ModuleLessManifestWarnsAndSkips(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "a-manifest-with-no-module-warns-and-is-skipped")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "a-manifest-with-no-module-warns-and-is-skipped")
 	root := probeFixture(t)
 	writeProbeFile(t, filepath.Join(root, "libs", "broken", "go.mod"), "go 1.25\n\nrequire example.com/core v0.0.0\n")
 
@@ -624,7 +624,7 @@ func TestProbe_ModuleLessManifestWarnsAndSkips(t *testing.T) {
 // runs over one tree is a cache-correctness bug. Authoring order of the
 // candidate list must not move it either.
 func TestProbe_IsDeterministicAcrossRunsAndRequestOrder(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-purity", "the-answer-is-identical-across-repeated-runs-and-request-orderings")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "the-answer-is-identical-across-repeated-runs-and-request-orderings")
 	root := probeFixture(t)
 	// Two importers each import two workspace modules their go.mod does not
 	// require, so the warnings' order is part of the compared answer.
@@ -682,7 +682,7 @@ func TestProbe_IsDeterministicAcrossRunsAndRequestOrder(t *testing.T) {
 // it must return the same facts for the same tree regardless, and it is never
 // part of the digest.
 func TestProbe_AnswersIdenticallyForEveryReason(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-purity", "the-answer-is-identical-whatever-reason-it-was-asked-for")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "the-answer-is-identical-whatever-reason-it-was-asked-for")
 	root := probeFixture(t)
 	paths := []string{".", "apps/svc", "libs/core", "web"}
 
@@ -713,7 +713,7 @@ func TestProbe_AnswersIdenticallyForEveryReason(t *testing.T) {
 // winner never depends on map iteration or on the order core happened to list
 // the directories in.
 func TestProbe_DuplicateModulePathsResolveDeterministically(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-purity", "duplicate-module-paths-resolve-deterministically")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "duplicate-module-paths-resolve-deterministically")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "a", "go.mod"), "module example.com/dup\n\ngo 1.25\n")
 	writeProbeFile(t, filepath.Join(root, "b", "go.mod"), "module example.com/dup\n\ngo 1.25\n")
@@ -760,7 +760,7 @@ func classificationFixture(t *testing.T) string {
 // unclassified as "application", so every Go library planned serve and run it
 // has no entrypoint for and joined infra aggregation it contributes nothing to.
 func TestProbe_ClassifiesModulesByTheirMainPackage(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "a-project-is-classified-by-its-main-package")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "a-project-is-classified-by-its-main-package")
 	root := classificationFixture(t)
 	result := probeAll(t, root, "libs/core", "apps/cli", "apps/svc")
 
@@ -782,7 +782,7 @@ func TestProbe_ClassifiesModulesByTheirMainPackage(t *testing.T) {
 // of these would turn a library into an application that plans serve, run, and
 // a platform compile it can never satisfy.
 func TestProbe_ClassificationIgnoresMainTheBuildNeverLinks(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "a-main-the-build-never-links-does-not-classify-the-project")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "a-main-the-build-never-links-does-not-classify-the-project")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "libs", "core", "go.mod"), "module example.com/core\n\ngo 1.25\n")
 	writeProbeFile(t, filepath.Join(root, "libs", "core", "core.go"), "package core\n")
@@ -808,7 +808,7 @@ func TestProbe_ClassificationIgnoresMainTheBuildNeverLinks(t *testing.T) {
 // every host, because the answer's digest keys core's workspace snapshot.
 // A windows-only command is still a command.
 func TestProbe_ClassificationDoesNotDependOnTheProbingHost(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-purity", "the-answer-does-not-depend-on-the-probing-host")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "the-answer-does-not-depend-on-the-probing-host")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "apps", "cli", "go.mod"), "module example.com/cli\n\ngo 1.25\n")
 	writeProbeFile(t, filepath.Join(root, "apps", "cli", "main_windows.go"),
@@ -823,7 +823,7 @@ func TestProbe_ClassificationDoesNotDependOnTheProbingHost(t *testing.T) {
 // file, and classification must hold the same line: the scan starts at the
 // go.mod's own directory.
 func TestProbe_ClassificationIsDeterministic(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-purity", "classification-is-deterministic")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "classification-is-deterministic")
 	root := classificationFixture(t)
 	forward := probeAll(t, root, "apps/cli", "apps/svc", "libs/core")
 	reversed := probeAll(t, root, "libs/core", "apps/svc", "apps/cli")
@@ -922,7 +922,7 @@ func TestProbe_DerivesTheCorpusEdges(t *testing.T) {
 // would also read every member's Go sources and project documents, which
 // classify a project and attribute an edge but never create or remove one.
 func TestProbe_RepositoryEdgesAreBackedByTheModuleGraph(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "probe-graph-fidelity", "repository-edges-are-backed-by-the-module-graph")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "repository-edges-are-backed-by-the-module-graph")
 	repoRoot, ok := repoRootFromTest()
 	if !ok {
 		t.Skip("repo root (go.work) not found walking up from the test dir; out-of-repo test run")
@@ -1069,7 +1069,7 @@ func repoGoWorkMembers(root string) ([]string, error) {
 // as the publisher computes it: the namespace declared in
 // `registries.oci.publish`, then the image name derived from the project name.
 func TestProbeDeclaresGoAndOCIMembers(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-ecosystem-profile", "probe-declares-go-and-oci-members")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "probe-declares-go-and-oci-members")
 
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "putnami.workspace.json"),
@@ -1192,7 +1192,7 @@ func TestProbe_ReportsNoAttributionWithoutAFullSourceScan(t *testing.T) {
 // edges. A require the generator does not write is still a declaration, and a
 // module that is no generated client is still judged by its sources alone.
 func TestProbe_CreditsTheRuntimeOfAGeneratedClient(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "generated-client-runtime-edges", "a-generated-client-imports-the-runtime-its-generator-writes")
+	spectest.Proves(t, "go/go-project-toolchain", "probe", "a-generated-client-imports-the-runtime-its-generator-writes")
 	root := t.TempDir()
 	modules := []string{"app", "client", "inject", "extra"}
 	clients := []string{"from", "module", "plain", "other", "null"}

@@ -25,7 +25,7 @@ func newUploadTestCache() *RemoteCache {
 
 func TestPrepareTaskUpload_SkipsAJobWithExternalEffectsByTrait(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publication-follows-declared-effects",
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels",
 		"a-side-effecting-job-is-never-shared-by-trait")
 	ws := makeExecutorTestWorkspace(t)
 	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))

@@ -1175,7 +1175,7 @@ func packumentServer(t *testing.T, answer func(name string) (int, string)) strin
 }
 
 func TestResolvePutnamiNPMVersion_ReadsAPackumentLargerThanTwoMiB(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "upgrade-reports-unresolved-packages", "a-large-packument-resolves")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "a-large-packument-resolves")
 
 	var gotAccept string
 	originalClient := npmMetadataClient
@@ -1220,7 +1220,7 @@ func TestResolvePutnamiNPMVersion_NamesAnOversizedPackument(t *testing.T) {
 }
 
 func TestResolvePutnamiNPMVersions_WarnsAboutAnUnpublishedPackage(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "upgrade-reports-unresolved-packages", "an-unpublished-package-is-warned-and-kept")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "an-unpublished-package-is-warned-and-kept")
 
 	registry := packumentServer(t, func(name string) (int, string) {
 		switch name {
@@ -1257,7 +1257,7 @@ func TestResolvePutnamiNPMVersions_WarnsAboutAnUnpublishedPackage(t *testing.T) 
 }
 
 func TestResolvePutnamiNPMVersions_FailsWhenAPublishedPackageCannotResolve(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "upgrade-reports-unresolved-packages", "any-other-lookup-failure-stops-the-upgrade")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "any-other-lookup-failure-stops-the-upgrade")
 
 	for _, tc := range []struct {
 		name   string
@@ -1325,7 +1325,7 @@ func TestResolveUpgradeNPMVersions_AcceptsAForeignReleaseSetNamespace(t *testing
 // that tells two builds of one base version apart, and a stable version has
 // none.
 func TestUpgradeTableShowsTheSourceRevision(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "upgrade-table-shows-source-revision", "revision-column-follows-the-version-suffix")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "revision-column-follows-the-version-suffix")
 
 	for _, tc := range []struct{ version, want string }{
 		{"1.2.3", "-"},

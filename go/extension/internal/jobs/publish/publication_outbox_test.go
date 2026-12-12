@@ -126,7 +126,7 @@ func assertNoGoPublicationEvents(t *testing.T, output string) {
 // credential, sends no request and runs no `go mod download`.
 func TestGoModulePublishWritesTheOutboxAndUploadsNothing(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-go-extension-packs-an-outbox-the-strict-reader-accepts")
-	spectest.Proves(t, "go/go-project-toolchain", "managed-publication-packs-only", "the-managed-route-packs-into-the-outbox-and-uploads-nothing")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "the-managed-route-packs-into-the-outbox-and-uploads-nothing")
 	module := newGoOutboxModule(t)
 	outboxRoot := filepath.Join(t.TempDir(), "outbox")
 	t.Setenv(extproto.PublicationOutboxEnv, outboxRoot)
@@ -210,7 +210,7 @@ func goRegistry(t *testing.T, zip, mod []byte, digest string) (string, *atomic.I
 // An explicit token names the user's own credential: the job uploads with it
 // as before and writes no outbox.
 func TestGoModulePublishWithAnExplicitTokenIgnoresTheOutbox(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-publication-packs-only", "a-native-route-ignores-the-outbox")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "a-native-route-ignores-the-outbox")
 	ctx, zip, mod, digest := managedGoPublishTestContext(t)
 	origin, uploads := goRegistry(t, zip, mod, digest)
 	declareGoOrigin(t, ctx.WorkspaceRoot, origin)
@@ -344,7 +344,7 @@ func writeFakeImageLayout(t *testing.T, workspaceRoot, projectPath string) strin
 // workspace, its build outputs included, is unchanged and no temporary file
 // survives the job.
 func TestPublishJobWritesNothingOutsideTheOutbox(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-publication-packs-only", "the-job-writes-nothing-outside-the-outbox")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "the-job-writes-nothing-outside-the-outbox")
 
 	t.Run("go module", func(t *testing.T) {
 		module := newGoOutboxModule(t)
@@ -416,7 +416,7 @@ func TestPublishJobWritesNothingOutsideTheOutbox(t *testing.T) {
 // Without the outbox, a Go module publication uploads, verifies, runs the
 // consumer smoke and reports its member exactly as before.
 func TestPublishWithoutTheOutboxIsUnchanged(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-publication-packs-only", "without-the-outbox-publication-is-unchanged")
+	spectest.Proves(t, "go/go-project-toolchain", "publication", "without-the-outbox-publication-is-unchanged")
 	ctx, zip, mod, digest := managedGoPublishTestContext(t)
 	t.Setenv("PUTNAMI_REGISTRY_TOKEN", "")
 	ctx.Params = managedGoSparseParams(t)

@@ -55,9 +55,9 @@ const libConfig = `{
 }`
 
 func TestResolveCompilerFollowsTheBuildScriptUnderAuto(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-compiler-choice", "auto-compiles-a-tsc-alone-build-script-with-tsc")
-	spectest.Proves(t, tscFeature, "tsc-compiler-choice", "auto-keeps-bun-for-any-other-build-script")
-	spectest.Proves(t, tscFeature, "tsc-compiler-choice", "an-explicit-compiler-overrides-the-script")
+	spectest.Proves(t, tscFeature, "build-output", "auto-compiles-a-tsc-alone-build-script-with-tsc")
+	spectest.Proves(t, tscFeature, "build-output", "auto-keeps-bun-for-any-other-build-script")
+	spectest.Proves(t, tscFeature, "build-output", "an-explicit-compiler-overrides-the-script")
 	cases := []struct {
 		param, script, want string
 	}{
@@ -84,7 +84,7 @@ func TestResolveCompilerFollowsTheBuildScriptUnderAuto(t *testing.T) {
 }
 
 func TestPlanTscRunsTheScriptArguments(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-build-runs-the-installed-tsc", "the-build-script-arguments-reach-tsc")
+	spectest.Proves(t, tscFeature, "build-output", "the-build-script-arguments-reach-tsc")
 	root, project := tscWorkspace(t, map[string]string{
 		"libs/lib/package.json":      libPackage("tsc --build tsconfig.lib.json --verbose"),
 		"libs/lib/tsconfig.json":     `{"files": []}`,
@@ -106,7 +106,7 @@ func TestPlanTscRunsTheScriptArguments(t *testing.T) {
 }
 
 func TestPlanTscRunsABuildWithReferencesAsAProgram(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-build-runs-the-installed-tsc", "tsc-b-with-references-runs-as-tsc-p")
+	spectest.Proves(t, tscFeature, "build-output", "tsc-b-with-references-runs-as-tsc-p")
 	root, project := tscWorkspace(t, map[string]string{
 		"libs/lib/package.json":  libPackage("tsc -b --verbose --pretty"),
 		"libs/lib/tsconfig.json": `{"compilerOptions": {"composite": true, "outDir": "dist"}, "references": [{"path": "../dep"}]}`,
@@ -126,7 +126,7 @@ func TestPlanTscRunsABuildWithReferencesAsAProgram(t *testing.T) {
 }
 
 func TestPlanTscWithoutABuildScriptCompilesTheDefaultConfig(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-build-runs-the-installed-tsc", "no-build-script-runs-tsc-p-on-the-default-config")
+	spectest.Proves(t, tscFeature, "build-output", "no-build-script-runs-tsc-p-on-the-default-config")
 	for _, c := range []struct {
 		configs map[string]string
 		want    []string
@@ -164,8 +164,8 @@ func TestPlanTscWithoutABuildScriptCompilesTheDefaultConfig(t *testing.T) {
 }
 
 func TestPlanTscRefusesAnotherBuildScriptAndAMissingTsc(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-compiler-choice", "an-explicit-tsc-with-another-build-script-fails")
-	spectest.Proves(t, tscFeature, "tsc-build-runs-the-installed-tsc", "a-missing-tsc-fails-naming-typescript")
+	spectest.Proves(t, tscFeature, "build-output", "an-explicit-tsc-with-another-build-script-fails")
+	spectest.Proves(t, tscFeature, "build-output", "a-missing-tsc-fails-naming-typescript")
 	root, project := tscWorkspace(t, map[string]string{
 		"libs/lib/package.json":  libPackage("tsc && cp README.md dist"),
 		"libs/lib/tsconfig.json": `{"compilerOptions": {"outDir": "dist"}}`,
@@ -187,7 +187,7 @@ func TestPlanTscRefusesAnotherBuildScriptAndAMissingTsc(t *testing.T) {
 }
 
 func TestPlanTscDeclaresTheBuildInfoOutsideTheOutDir(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "the-tsbuildinfo-outside-the-outdir-is-declared")
+	spectest.Proves(t, tscFeature, "build-output", "the-tsbuildinfo-outside-the-outdir-is-declared")
 	cases := []struct {
 		config, script, buildInfo, declarationDir string
 	}{
@@ -233,7 +233,7 @@ func TestPlanTscInheritsTheOutDirThroughExtends(t *testing.T) {
 }
 
 func TestPlanTscRefusesAnOutDirItCannotOwn(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "an-unusable-outdir-fails-before-tsc-runs")
+	spectest.Proves(t, tscFeature, "build-output", "an-unusable-outdir-fails-before-tsc-runs")
 	for _, config := range []string{
 		`{"compilerOptions": {}}`,
 		`{"compilerOptions": {"outDir": "."}}`,
@@ -257,7 +257,7 @@ func TestPlanTscRefusesAnOutDirItCannotOwn(t *testing.T) {
 }
 
 func TestCheckTscOutputsRefusesAnUnignoredOrTrackedOutput(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "an-unusable-outdir-fails-before-tsc-runs")
+	spectest.Proves(t, tscFeature, "build-output", "an-unusable-outdir-fails-before-tsc-runs")
 	if _, err := osexec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
@@ -491,7 +491,7 @@ func TestFoldsCaseComparesTheSwappedName(t *testing.T) {
 // untracked one, which Git does not ignore, refuses it too, and an output that
 // holds nothing yet passes.
 func TestCheckTscOutputsReadsTheCandidateCutOfItsContext(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "an-unusable-outdir-fails-before-tsc-runs")
+	spectest.Proves(t, tscFeature, "build-output", "an-unusable-outdir-fails-before-tsc-runs")
 	root, project := tscWorkspace(t, map[string]string{
 		"libs/lib/package.json":  libPackage("tsc -b"),
 		"libs/lib/tsconfig.json": libConfig,
@@ -560,7 +560,7 @@ func TestCheckTscOutputsReadsTheCandidateCutOfItsContext(t *testing.T) {
 // context's listing does not read: the check asks Git there and refuses the
 // tracked output.
 func TestCheckTscOutputsAsksGitInANestedRepository(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "an-unusable-outdir-fails-before-tsc-runs")
+	spectest.Proves(t, tscFeature, "build-output", "an-unusable-outdir-fails-before-tsc-runs")
 	if _, err := osexec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
@@ -603,7 +603,7 @@ func TestCheckTscOutputsAsksGitInANestedRepository(t *testing.T) {
 }
 
 func TestCleanTscOutputsRemovesWhatTscNoLongerEmits(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "a-file-tsc-stops-emitting-is-gone-after-a-rebuild")
+	spectest.Proves(t, tscFeature, "build-output", "a-file-tsc-stops-emitting-is-gone-after-a-rebuild")
 	root, project := tscWorkspace(t, map[string]string{
 		"libs/lib/package.json":         libPackage("tsc -b"),
 		"libs/lib/tsconfig.json":        libConfig,
@@ -625,7 +625,7 @@ func TestCleanTscOutputsRemovesWhatTscNoLongerEmits(t *testing.T) {
 }
 
 func TestRunTscStartsTheCompilerWithBun(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-build-runs-the-installed-tsc", "tsc-runs-with-bun-and-no-node")
+	spectest.Proves(t, tscFeature, "build-output", "tsc-runs-with-bun-and-no-node")
 	var name string
 	var args []string
 	t.Cleanup(SetExecRunForTesting(func(n string, a []string, _ ...exec.Option) (*exec.Result, error) {
@@ -663,7 +663,7 @@ func relOrEmpty(base, path string) string {
 // would delete what Git tracks through the link or in the inner repository:
 // the check refuses it.
 func TestCheckTscOutputsRefusesAnOutputBelowAOneEntryPath(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "an-unusable-outdir-fails-before-tsc-runs")
+	spectest.Proves(t, tscFeature, "build-output", "an-unusable-outdir-fails-before-tsc-runs")
 	for _, tc := range []struct {
 		name  string
 		entry job.CandidateFile
@@ -702,7 +702,7 @@ func TestCheckTscOutputsRefusesAnOutputBelowAOneEntryPath(t *testing.T) {
 // directory of the project whose tracked files the cut lists under another
 // path.
 func TestCheckTscOutputsRefusesAnOutputBelowASymbolicLink(t *testing.T) {
-	spectest.Proves(t, tscFeature, "tsc-output-restores-at-outdir", "an-unusable-outdir-fails-before-tsc-runs")
+	spectest.Proves(t, tscFeature, "build-output", "an-unusable-outdir-fails-before-tsc-runs")
 	for _, tc := range []struct {
 		name   string
 		target func(root, project string) string

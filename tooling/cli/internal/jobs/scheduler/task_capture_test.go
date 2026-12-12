@@ -474,7 +474,7 @@ func TestCededSubpathIsNeverAdoptedByTheCedingTask(t *testing.T) {
 // and its command's kind decide, whatever the command is called: a test or
 // validate command without the kind restores no artifact record.
 func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-warm-hit-restores-the-declared-artifact-by-kind")
 	verification, criteria := extensionproto.CommandKindVerification, extensionproto.CommandKindCriteria
 	tests := []struct {
@@ -983,7 +983,7 @@ func TestDeclaredCaptureOfASkipNeverAdoptsAnEarlierRunsBytes(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestUsesDeclaredCaptureEligibility(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-output-cache-boundary", "local-docker-candidate-is-task-owned-cache-eligible")
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "local-docker-candidate-is-task-owned-cache-eligible")
 	cases := []struct {
 		name string
 		job  *ScheduledJob
@@ -1046,7 +1046,7 @@ func TestDeclaredCaptureStoresStatusOnlyForNoOutputTasks(t *testing.T) {
 // outside its declaration, so the command was refused declared capture
 // altogether and every packaging task executed on every run.
 func TestPackageDeclaredCaptureRoundTrip(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-output-cache-boundary", "a-restored-package-output-carries-the-channel-it-recorded")
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "a-restored-package-output-carries-the-channel-it-recorded")
 	declaration := &extension.TaskDeclaration{
 		Outputs: map[string]extension.DeclaredOutput{
 			"owned": dirDeclaration(extension.OutputRootCommandOutput, "owned", true),
@@ -1107,7 +1107,7 @@ func TestPackageDeclaredCaptureRoundTrip(t *testing.T) {
 }
 
 func TestRestoredDockerCandidateFeedsSelectedPublishAlongsideSiblingMetadata(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-output-cache-boundary", "restored-docker-candidate-feeds-selected-publish")
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "restored-docker-candidate-feeds-selected-publish")
 	job := declaredJob("package~docker", "docker", &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
 		"docker": dirDeclaration(extension.OutputRootCommandOutput, "docker", false),
 	}})

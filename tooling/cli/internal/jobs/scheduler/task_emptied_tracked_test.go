@@ -83,7 +83,7 @@ func (f *emptyingFixture) refused(t *testing.T, leg string, result *SchedulerRes
 // a kept subpath is never removed, so it does not count. Once the index no
 // longer tracks the file, the execution empties the output as before.
 func TestAnEmptiedOutputThatHoldsATrackedFileIsNeverEmptied(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	f, clientgen := newTrackedEmptiedFixture(t, true)
 	emptyings := recordEmptyings(t)
 	committed := filepath.Join(clientgen, "config.json")
@@ -129,7 +129,7 @@ func TestAnEmptiedOutputThatHoldsATrackedFileIsNeverEmptied(t *testing.T) {
 // tracked file under the kept subpath spelled in another case is never
 // removed, so it does not count, and the execution empties the rest.
 func TestATrackedFileUnderAKeptSubpathSpelledInAnotherCaseDoesNotCount(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	f, clientgen := newTrackedEmptiedFixture(t, true)
 	writeFileAt(t, filepath.Join(clientgen, "KEPT", "note.txt"), "kept\n")
 	writeFileAt(t, filepath.Join(clientgen, "built.json"), "{}\n")
@@ -143,7 +143,7 @@ func TestATrackedFileUnderAKeptSubpathSpelledInAnotherCaseDoesNotCount(t *testin
 // is not served: the restore refuses it before it writes anything, the task
 // executes, and the execution fails as above. The file stays.
 func TestAHitOverATrackedFileInAnEmptiedOutputIsNotServed(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "a-hit-over-a-tracked-file-in-an-emptied-output-is-not-served")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "a-hit-over-a-tracked-file-in-an-emptied-output-is-not-served")
 	f, clientgen := newTrackedEmptiedFixture(t, true)
 	first := f.executed(t, "execution of an empty output", f.run(t, SchedulerConfig{}))[0]
 	if got := f.storedOutput(t, first.CacheKey, "clientgen"); len(got) != 0 {
@@ -167,7 +167,7 @@ func TestAHitOverATrackedFileInAnEmptiedOutputIsNotServed(t *testing.T) {
 // as before: the run reads the index once and the answer is that Git does
 // not manage the workspace.
 func TestOutsideAGitWorkTreeAnEmptiedOutputIsEmptied(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "outside-a-git-work-tree-an-emptied-output-is-emptied")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "outside-a-git-work-tree-an-emptied-output-is-emptied")
 	f, clientgen := newTrackedEmptiedFixture(t, false)
 	if err := gitread.Unmanaged(f.ws.Root); err == nil {
 		t.Fatalf("the fixture workspace %s is inside a Git work tree", f.ws.Root)
@@ -198,7 +198,7 @@ func TestOutsideAGitWorkTreeAnEmptiedOutputIsEmptied(t *testing.T) {
 // the missing program. Without a Git entry the workspace is no work tree, and
 // the output is emptied as before.
 func TestAGitWorkTreeWithoutAGitProgramFailsClosed(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "a-git-work-tree-without-a-git-program-fails-closed")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "a-git-work-tree-without-a-git-program-fails-closed")
 	f, clientgen := newTrackedEmptiedFixture(t, true)
 	mkdir, err := exec.LookPath("mkdir")
 	if err != nil {
@@ -238,7 +238,7 @@ func TestAGitWorkTreeWithoutAGitProgramFailsClosed(t *testing.T) {
 // it once, and so does a run that refuses the second output for the file the
 // index tracks there.
 func TestARunReadsTheIndexOnceForItsEmptiedOutputs(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	f, clientgen := newTrackedEmptiedFixture(t, true)
 	task := f.planned[0].Extension.Tasks[emptyingTask]
 	task.Declares.Outputs["schema"] = extension.DeclaredOutput{
@@ -285,7 +285,7 @@ func TestARunReadsTheIndexOnceForItsEmptiedOutputs(t *testing.T) {
 // one, is never emptied: the index file changed, so the next emptied output
 // that asks reads it again and is refused for the file.
 func TestAFileStagedAfterTheRunReadTheIndexIsNeverEmptied(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	f, _ := newTrackedEmptiedFixture(t, true)
 	task := f.planned[0].Extension.Tasks[emptyingTask]
 	task.Declares.Outputs["schema"] = extension.DeclaredOutput{

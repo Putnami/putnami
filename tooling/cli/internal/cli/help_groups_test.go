@@ -52,7 +52,7 @@ func groupsScope() *helpScope {
 
 func TestHelpListsTheCommandGroupsOfTheLoadedExtensions(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "help-lists-command-groups", "help-lists-the-command-groups-of-the-loaded-extensions")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-lists-the-command-groups-of-the-loaded-extensions")
 	t.Run("section", helpGroupsSection)
 	t.Run("once", helpListsAGroupOnce)
 	t.Run("core", helpKeepsTheCoreRowsOfAStructuredRoot)

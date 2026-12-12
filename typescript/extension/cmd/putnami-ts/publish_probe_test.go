@@ -174,7 +174,7 @@ func assertOneTarballRead(t *testing.T, server *recorded.Server, wantAuthorizati
 // registry sent.
 func TestManagedNPMDryRunProbesTheRegistry(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "dry-run-registry-probe", "managed-npm-probe-is-read-only")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "managed-npm-probe-is-read-only")
 	stagedDigest := fmt.Sprintf("sha256:%x", sha256.Sum256(stagedTarball))
 	otherDigest := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("another tarball")))
 	cases := []struct {
@@ -312,7 +312,7 @@ func TestManagedNPMDryRunProbesThroughThePrivateBroker(t *testing.T) {
 // to sign in. The refusal is the one npm.putnami.dev sends.
 func TestManagedNPMProbeReportsARefusedAnonymousRead(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "dry-run-registry-probe", "npm-refusal-is-unverified")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "npm-refusal-is-unverified")
 	managedProbeSeams(t, "", nil)
 	server := recorded.NewServer(t, nil, recordedNPMResponse(t, "anonymous-request.401.http"))
 	registry := server.URL + "/npm"
@@ -424,7 +424,7 @@ func unmanagedDryRunCtx(t *testing.T) *pctx.Context {
 // that writes. Every refusal is what npm printed against a real registry.
 func TestUnmanagedNPMDryRunAsksThroughNPM(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-probes-pass-the-strict-reader")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "dry-run-registry-probe", "unmanaged-npm-probe-asks-through-npm")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "unmanaged-npm-probe-asks-through-npm")
 	stagedDigest := fmt.Sprintf("sha256:%x", sha256.Sum256(stagedTarball))
 	staged512 := sha512.Sum512(stagedTarball)
 	staged256 := sha256.Sum256(stagedTarball)

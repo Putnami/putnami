@@ -389,7 +389,7 @@ func jobWithFlag(ext, name, flag string, def extension.FlagDefinition) *extensio
 
 func TestConflictingTaskFlags_NamesTheConflictingTasks(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-supplied-flag-token-carries-one-value-to-every-command", "a-token-two-commands-read-differently-is-a-usage-error")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-token-two-commands-read-differently-is-a-usage-error")
 	jobMap := map[string][]*extension.JobDefinition{
 		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
@@ -408,7 +408,7 @@ func TestConflictingTaskFlags_NamesTheConflictingTasks(t *testing.T) {
 
 func TestConflictingTaskFlags_ADifferentDefaultIsNoConflict(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-supplied-flag-token-carries-one-value-to-every-command", "a-different-default-is-no-conflict")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-different-default-is-no-conflict")
 	off := boolFlagDef()
 	off.Default, off.Description = false, "Generate TypeScript type declarations"
 	on := boolFlagDef()
@@ -424,7 +424,7 @@ func TestConflictingTaskFlags_ADifferentDefaultIsNoConflict(t *testing.T) {
 
 func TestConflictingTaskFlags_SilentWhenCompatibleOrUnused(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-supplied-flag-token-carries-one-value-to-every-command", "an-identical-or-unsupplied-flag-is-no-conflict")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-identical-or-unsupplied-flag-is-no-conflict")
 	compatible := map[string][]*extension.JobDefinition{
 		"build": {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"test":  {jobWithFlag("@putnami/ts", "test", "stable", boolFlagDef())},
@@ -928,7 +928,7 @@ func TestPromoteProjectSelector_NeverMovesParams(t *testing.T) {
 // names the flag, and keeps accepting the ones it declares.
 func TestStructuredCommandRefusesAJobFlagItDoesNotRead(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "job-flags-follow-job-commands", "a-core-command-refuses-a-job-flag-it-does-not-read")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-core-command-refuses-a-job-flag-it-does-not-read")
 
 	refused := []struct {
 		args []string

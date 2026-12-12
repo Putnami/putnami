@@ -61,7 +61,7 @@ func mustTreeDigest(t *testing.T, root string) string {
 // extension manifest and the agent-content manifest (and so in the digest that
 // binds the latter), and in nothing else. They have one identity.
 func TestInstalledTreeDigestIgnoresVersionMetadata(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"an-installed-tree-digest-ignores-version-metadata")
 	canary := t.TempDir()
 	next := t.TempDir()
@@ -78,7 +78,7 @@ func TestInstalledTreeDigestIgnoresVersionMetadata(t *testing.T) {
 // protocol does not define, any other manifest member, the agent content, a
 // symbolic link's target, and the tree's membership.
 func TestInstalledTreeDigestFollowsTheImplementation(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"an-installed-tree-digest-follows-the-implementation")
 	base := t.TempDir()
 	writeInstalledExtension(t, base, canaryVersion, "  ")
@@ -202,7 +202,7 @@ func installedJobKey(t *testing.T, ws *workspace.Workspace, job *jobmodel.Schedu
 // A task of an installed extension keeps its key across builds that differ in
 // their version alone, and moves when the installed implementation does.
 func TestInstalledExtensionTreeKeysItsTasks(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-version-only-build-keeps-the-key")
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	ws := makeExecutorTestWorkspace(t)
@@ -264,7 +264,7 @@ func TestLocalExtensionImplementationDigestIsTheRuntimeDigest(t *testing.T) {
 // one is derived again. Outside the store a file of the same name is payload,
 // never a record.
 func TestInstalledExtensionDigestRecordIsTrustedOnlyInsideTheStore(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-store-record-is-trusted-only-inside-the-store")
 	storeRoot := t.TempDir()
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", storeRoot)
@@ -410,7 +410,7 @@ func TestAnotherStoresEntryIsDigestedWithoutItsBookkeeping(t *testing.T) {
 // A runtime toolchain pin keys the task through the toolchain field, whatever
 // the implementation digest: the same installed tree under a new pin misses.
 func TestInstalledExtensionKeyMovesWithAToolchainPin(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-toolchain-pin-still-moves-the-key")
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	ws := makeExecutorTestWorkspace(t)
@@ -456,7 +456,7 @@ func installedEntryJob(extRoot, version, entry string) *jobmodel.ScheduledJob {
 // Without compiledInputs, nothing states that a task runs no other entry's
 // executable, so a task of the main executable keys on the codegen entry too.
 func TestInstalledTaskWithoutCompiledInputsKeysOnEveryExecutable(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"an-installed-task-keys-on-the-entry-it-runs")
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	ws := makeExecutorTestWorkspace(t)
@@ -481,7 +481,7 @@ func TestInstalledTaskWithoutCompiledInputsKeysOnEveryExecutable(t *testing.T) {
 // change to any other file of the tree, which it can read, moves every key. A
 // task whose entry is missing from the tree keys on every executable.
 func TestInstalledTaskKeysOnTheEntryItRuns(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"an-installed-task-keys-on-the-entry-it-runs")
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	ws := makeExecutorTestWorkspace(t)
@@ -549,7 +549,7 @@ func TestInstalledTaskKeysOnTheEntryItRuns(t *testing.T) {
 // keys of the tasks that run the other entry, and moves the keys of the tasks
 // that run the changed one.
 func TestAReleaseThatLeavesAnInstalledEntryUnchangedKeepsItsKeys(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-release-that-leaves-an-installed-entry-unchanged-keeps-its-keys")
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	ws := makeExecutorTestWorkspace(t)

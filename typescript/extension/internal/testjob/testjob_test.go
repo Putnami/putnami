@@ -288,7 +288,7 @@ func TestExtractUnhandledErrors_WithANSI(t *testing.T) {
 // ---- ParseResults ----
 
 func TestParseResults_WithJUnit(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "test-results-parse-into-a-structured-report")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "test-results-parse-into-a-structured-report")
 	dir := t.TempDir()
 
 	// Write JUnit XML — tests/failures/assertions are on the <testsuites> root
@@ -323,7 +323,7 @@ func TestParseResults_WithJUnit(t *testing.T) {
 }
 
 func TestParseResults_WithCoverage(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "coverage-parses-into-a-per-project-report")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "coverage-parses-into-a-per-project-report")
 	dir := t.TempDir()
 	projectDir := t.TempDir()
 
@@ -359,7 +359,7 @@ func TestParseResults_WithCoverage(t *testing.T) {
 }
 
 func TestParseResults_NoLCOVFile(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "a-missing-coverage-file-yields-an-empty-result")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-missing-coverage-file-yields-an-empty-result")
 	dir := t.TempDir()
 
 	junitXML := `<?xml version="1.0" encoding="UTF-8"?>
@@ -384,7 +384,7 @@ func TestParseResults_NoLCOVFile(t *testing.T) {
 }
 
 func TestParseResults_MissingJUnitFile(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "structured-reports", "a-missing-test-report-yields-an-empty-result")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-missing-test-report-yields-an-empty-result")
 	dir := t.TempDir()
 
 	// ParseJUnitFile returns empty summary for non-existent file (not an error)
@@ -496,7 +496,7 @@ func TestBuildTestArgs_Parallel(t *testing.T) {
 // A suite that opts into bun's workers runs as many as a budget of 2 grants,
 // and each bun process marks with two garbage-collector threads.
 func TestBunTestTakesTheCPUBudget(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "tools-take-the-cpu-budget", "bun-and-the-node-runners-take-a-budget-of-2")
+	spectest.Proves(t, toolchainFeature, "test-runners", "bun-and-the-node-runners-take-a-budget-of-2")
 	t.Setenv(cpubudget.Env, "2")
 	t.Setenv("BUN_JSC_numberOfGCMarkers", "")
 	_ = os.Unsetenv("BUN_JSC_numberOfGCMarkers")
@@ -557,7 +557,7 @@ func TestBuildTestArgs_WithBail(t *testing.T) {
 }
 
 func TestBuildTestArgs_WithRerunEach(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-rerun-each", "the-parameter-reaches-bun-test")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-parameter-reaches-bun-test")
 	if args := buildTestArgs("/out", TestParams{RerunEach: 20}); !slices.Contains(args, "--rerun-each=20") {
 		t.Errorf("args = %v, want --rerun-each=20", args)
 	}
@@ -1003,7 +1003,7 @@ func TestManifestDeclaresDatabaseTestBindingsInput(t *testing.T) {
 // A Vitest or Jest suite runs as many workers as a budget of 2 grants, unless
 // its own configuration sets its worker count.
 func TestNodeRunnersTakeTheCPUBudget(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "tools-take-the-cpu-budget", "bun-and-the-node-runners-take-a-budget-of-2")
+	spectest.Proves(t, toolchainFeature, "test-runners", "bun-and-the-node-runners-take-a-budget-of-2")
 	dir := t.TempDir()
 	if got := nodeWorkers(dir); got != "" {
 		t.Fatalf("without a budget: %q", got)
@@ -1022,7 +1022,7 @@ func TestNodeRunnersTakeTheCPUBudget(t *testing.T) {
 
 // --test-name-pattern names the filter -t names: bun test receives it as -t.
 func TestBuildTestArgs_TestNamePatternReachesBun(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "the-pattern-reaches-bun-test")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-pattern-reaches-bun-test")
 	for _, params := range []TestParams{
 		{TestNamePattern: "auth.*login"},
 		{Test: "auth.*login"},
@@ -1043,7 +1043,7 @@ func TestBuildTestArgs_TestNamePatternReachesBun(t *testing.T) {
 
 // --test-name-pattern reaches Vitest and Jest as --testNamePattern, as -t does.
 func TestNodeRunnerArgs_TestNamePatternReachesVitestAndJest(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "the-pattern-reaches-vitest-and-jest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-pattern-reaches-vitest-and-jest")
 	for _, params := range []TestParams{
 		{TestNamePattern: "auth.*login"},
 		{Test: "auth.*login"},
@@ -1066,7 +1066,7 @@ func TestNodeRunnerArgs_TestNamePatternReachesVitestAndJest(t *testing.T) {
 // Two different filters fail the run, naming both flags, before any runner
 // starts; no filter and one filter resolve.
 func TestNameFilter_ConflictingFiltersFail(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "conflicting-filters-fail-the-task")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "conflicting-filters-fail-the-task")
 	params := TestParams{TestNamePattern: "login", Test: "logout"}
 	_, err := params.NameFilter()
 	if err == nil || !strings.Contains(err.Error(), "--test-name-pattern") || !strings.Contains(err.Error(), "--test ") {

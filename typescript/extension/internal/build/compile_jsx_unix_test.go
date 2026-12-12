@@ -72,7 +72,7 @@ echo binary > "$out"
 // a builder that runs in development, as `putnami serve` and most shells do,
 // still compiles with NODE_ENV=production.
 func TestRunCompileRunsBunWithProductionNodeEnv(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
 	bunBin := filepath.Join(t.TempDir(), "bun")
 	if err := os.WriteFile(bunBin, []byte(fakeNodeEnvBun), 0o755); err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestRunCompileRunsBunWithProductionNodeEnv(t *testing.T) {
 // no jsxDEV under production, so an executable compiled to jsxDEV calls exits
 // at its first element.
 func TestCompiledExecutableRendersJSXUnderProductionNodeEnv(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
 	if testing.Short() {
 		t.Skip("compiles an executable")
 	}

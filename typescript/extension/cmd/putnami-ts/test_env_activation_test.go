@@ -81,7 +81,7 @@ func testEnvSteps(t *testing.T) []proto.PipelineStep {
 // the database package dependency, and test-env provisions the database the
 // suite needs in that first run.
 func TestTestEnvironmentFollowsTheGeneratedDeclaration(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-env-follows-the-generated-declaration",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-environment",
 		"test-env-is-planned-for-a-project-that-depends-on-the-database-package")
 
 	dependent := map[string]string{
@@ -105,7 +105,7 @@ func TestTestEnvironmentFollowsTheGeneratedDeclaration(t *testing.T) {
 }
 
 func TestTestEnvironmentStaysOutOfAProjectWithoutADatabase(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-env-follows-the-generated-declaration",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-environment",
 		"test-env-stays-out-of-a-project-without-a-database")
 
 	for _, files := range []map[string]string{

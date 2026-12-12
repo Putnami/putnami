@@ -58,7 +58,7 @@ func TestDepsEditTarget_SelectorPicksTheNamedProject(t *testing.T) {
 
 func TestDepsEditTarget_RefusesAProjectWithoutAnEditor(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "deps-edit-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"deps-refuses-a-project-whose-extensions-declare-no-deps-edit")
 	ws, editors := editableWorkspace()
 	_, err := depsEditTarget(ws, editors, "add", "web")

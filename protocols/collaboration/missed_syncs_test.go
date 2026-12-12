@@ -15,11 +15,11 @@ import (
 // operations that answer a proposal list pageUrl, each in canonical order,
 // and no other operation of any contract lists a member.
 func TestOnlyDeclaredOperationsListMembers(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-task-context", "only-tasks-get-declares-the-context-members")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-missed-syncs", "only-missions-sync-and-status-declare-missed-syncs")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-page-url", "only-the-operations-that-answer-a-proposal-declare-page-url")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-session-url", "only-missions-sync-declares-session-url")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-last-prompt", "only-missions-sync-declares-last-prompt")
+	spectest.Proves(t, "collaboration/provider-contract", "task-context", "only-tasks-get-declares-the-context-members")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-missions-sync-and-status-declare-missed-syncs")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-the-operations-that-answer-a-proposal-declare-page-url")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-missions-sync-declares-session-url")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-missions-sync-declares-last-prompt")
 	for _, vocabulary := range [][]string{TaskContextMembers, MissionMembers, MissionStatusMembers, ProposalMembers} {
 		if !slices.IsSorted(vocabulary) {
 			t.Errorf("member vocabulary %v is not in canonical order", vocabulary)
@@ -82,7 +82,7 @@ func TestReadProviderOffer_DeclaredMissedSyncs(t *testing.T) {
 // the last reason on one line within its bound, and the UTC time of the last
 // one, in a sync and in a status session alike.
 func TestMissedSyncs_Bounds(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-missed-syncs", "missed-syncs-bounds-are-validated")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "missed-syncs-bounds-are-validated")
 	valid := MissedSyncs{Count: 3, Reason: "auth.unavailable", LastAt: "2026-11-18T09:00:00Z"}
 	cases := []struct {
 		name  string

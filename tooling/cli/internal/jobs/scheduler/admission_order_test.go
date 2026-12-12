@@ -19,7 +19,7 @@ import (
 // block another session that runs the same task, such as one the running task
 // started: that session claims the lease and the locks at once.
 func TestScheduler_ATaskWaitingForCPUHoldsNoLeaseAndNoLock(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	for _, tc := range []struct {
 		name      string
 		cacheable bool
@@ -80,7 +80,7 @@ func TestScheduler_ATaskWaitingForCPUHoldsNoLeaseAndNoLock(t *testing.T) {
 // node took CPU before its lease claim, and gives it back before it waits for
 // its leader.
 func TestAFollowerHoldsNoCPUWhileItsLeaderRuns(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	f := newOutputRaceFixture(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.root, "store")))
 	job := f.job(f.noopScript(t), true)

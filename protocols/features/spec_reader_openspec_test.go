@@ -60,7 +60,7 @@ func requirementIDs(spec *features.Spec) string {
 func TestRealOpenSpecSpecsReproduceTheirGoldens(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "features/feature-contracts", "openspec-projection", "real-openspec-specs-reproduce-their-goldens")
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "the-same-openspec-bytes-give-the-same-result")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "the-same-openspec-bytes-give-the-same-result")
 	for _, name := range []string{"fission-cli-feedback", "nita-projects", "undatum-distribution", "runtime-env-ci-cd", "editorjs-bundle", "nano-brain-embed-queue"} {
 		conformance.RunSpecSource(t, openSpecReader(t), openSpecFixture(t, name), filepath.Join(openSpecFixtures, name, "spec.golden.json"))
 	}
@@ -68,7 +68,7 @@ func TestRealOpenSpecSpecsReproduceTheirGoldens(t *testing.T) {
 
 func TestBrownfieldOpenSpecSpecsParseWithPositionedFindings(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "brownfield-openspec-specs-parse-with-positioned-findings")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "brownfield-openspec-specs-parse-with-positioned-findings")
 	cases := []struct{ name, want string }{
 		{"runtime-env-ci-cd", features.WarningCodeSpecPlaceholderOutcome + "@" + openSpecFile + "#L5"},
 		{"editorjs-bundle", ""},
@@ -87,7 +87,7 @@ func TestBrownfieldOpenSpecSpecsParseWithPositionedFindings(t *testing.T) {
 // finding that names the line and the split.
 func TestSampledSpecsOverABoundBlockOnlyInEnforce(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "brownfield-openspec-specs-parse-with-positioned-findings")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "brownfield-openspec-specs-parse-with-positioned-findings")
 	for name, want := range map[string]string{
 		"editorjs-bundle":        features.FindingCodeSpecTextTooLong + "@" + openSpecFile + "#L4",
 		"nano-brain-embed-queue": features.FindingCodeSpecTextTooLong + "@" + openSpecFile + "#L6",
@@ -186,7 +186,7 @@ func TestOnlyADRLinksBecomeOpenSpecDecisions(t *testing.T) {
 
 func TestOpenSpecNameGivesTheID(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-requirement-identity", "an-openspec-name-gives-the-id")
+	spectest.Proves(t, "features/feature-contracts", "openspec-projection", "an-openspec-name-gives-the-id")
 	projection := readOpenSpec(t, "## Purpose\nO.\n## Requirements\n### Requirement: Export, as PDF ###\nThe text.\n### requirement: lower\nThe text.\n")
 	if requirementIDs(projection.Spec) != "export-as-pdf,lower" || projection.Requirements[0].Unanchored {
 		t.Fatalf("got %+v", projection)
@@ -200,7 +200,7 @@ func TestOpenSpecNameGivesTheID(t *testing.T) {
 
 func TestOpenSpecAnchorNamesTheRequirement(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-requirement-identity", "an-openspec-anchor-names-the-requirement")
+	spectest.Proves(t, "features/feature-contracts", "openspec-projection", "an-openspec-anchor-names-the-requirement")
 	projection := readOpenSpec(t, "## Purpose\nO.\n## Requirements\n<!-- putnami:id export -->\n### Requirement: Über\nThe text.\n<!-- putnami:id kept -->\n### Requirement: Renamed\nThe text.\n")
 	if requirementIDs(projection.Spec) != "export,kept" || len(projection.Findings) != 0 {
 		t.Fatalf("got %+v", projection)
@@ -209,7 +209,7 @@ func TestOpenSpecAnchorNamesTheRequirement(t *testing.T) {
 
 func TestTwoOpenSpecNamesWithOneIDFailWithBothPositions(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-requirement-identity", "two-openspec-names-with-one-id-fail-with-both-positions")
+	spectest.Proves(t, "features/feature-contracts", "openspec-projection", "two-openspec-names-with-one-id-fail-with-both-positions")
 	projection := readOpenSpec(t, "## Purpose\nO.\n## Requirements\n### Requirement: Export PDF\nThe text.\n### Requirement: export-pdf\nThe text.\n")
 	if projection.Spec != nil || len(projection.Findings) != 1 || projection.Findings[0].Field != openSpecFile+"#L6" ||
 		!strings.Contains(projection.Findings[0].Message, openSpecFile+":4") {
@@ -219,7 +219,7 @@ func TestTwoOpenSpecNamesWithOneIDFailWithBothPositions(t *testing.T) {
 
 func TestStrayOpenSpecAnchorIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-requirement-identity", "a-stray-openspec-anchor-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "openspec-projection", "a-stray-openspec-anchor-is-an-error")
 	at := func(line string) string { return features.ErrorCodeSpecRead + "@" + openSpecFile + "#L" + line }
 	cases := map[string]string{
 		"## Purpose\nO.\n<!-- putnami:id a -->\n## Requirements\n":                                     at("3"),
@@ -236,7 +236,7 @@ func TestStrayOpenSpecAnchorIsAnError(t *testing.T) {
 
 func TestOpenSpecWithNoPurposeIsAnErrorAtALine(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "an-openspec-spec-with-no-purpose-is-an-error-at-a-line")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "an-openspec-spec-with-no-purpose-is-an-error-at-a-line")
 	projection := readOpenSpec(t, "# Title\n\n## Requirements\n")
 	if projection.Spec != nil || codes(projection.Findings) != features.ErrorCodeSpecRead+"@"+openSpecFile+"#L1" {
 		t.Fatalf("got %s", codes(projection.Findings))
@@ -257,7 +257,7 @@ func TestOpenSpecWithNoPurposeIsAnErrorAtALine(t *testing.T) {
 
 func TestPlaceholderPurposeIsAWarningAndStaysTheOutcome(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "a-placeholder-purpose-is-a-warning-and-stays-the-outcome")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-placeholder-purpose-is-a-warning-and-stays-the-outcome")
 	for _, text := range []string{"TBD - created by archiving change add-x. Update Purpose after archive.", "TODO write this", "tbd.", "todo: later"} {
 		projection := readOpenSpec(t, "## Purpose\n"+text+"\n")
 		if projection.Spec == nil || projection.Spec.Outcomes[0] != text ||
@@ -274,7 +274,7 @@ func TestPlaceholderPurposeIsAWarningAndStaysTheOutcome(t *testing.T) {
 
 func TestOverLongPurposeParagraphNamesASplit(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "an-over-long-purpose-paragraph-names-a-split")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "an-over-long-purpose-paragraph-names-a-split")
 	projection := readOpenSpec(t, "## Purpose\nShort.\n\n"+strings.Repeat("a", 513)+"\n")
 	if projection.Spec == nil || len(projection.Findings) != 0 || len(projection.Spec.Outcomes) != 2 {
 		t.Fatalf("a long Purpose paragraph must stay an outcome: %+v", projection.Findings)
@@ -287,7 +287,7 @@ func TestOverLongPurposeParagraphNamesASplit(t *testing.T) {
 
 func TestOpenSpecNameWithNoIDIsUnanchored(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-requirement-identity", "an-openspec-name-gives-the-id")
+	spectest.Proves(t, "features/feature-contracts", "openspec-projection", "an-openspec-name-gives-the-id")
 	projection := readOpenSpec(t, "## Purpose\nO.\n## Requirements\n### Requirement: Überprüfung\nThe text.\n### Requirement: 日本語\nThe text.\n")
 	if projection.Spec == nil || requirementIDs(projection.Spec) != "uberprufung,requirement-2" || len(projection.Findings) != 0 {
 		t.Fatalf("got %+v", projection)
@@ -313,7 +313,7 @@ func TestManyShortPurposeLinesReadInLinearTime(t *testing.T) {
 
 func TestDerivedOpenSpecSectionIsAWarning(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "openspec-findings", "a-derived-openspec-section-is-a-warning")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-derived-openspec-section-is-a-warning")
 	projection := readOpenSpec(t, "## Purpose\nO.\n### Status\nDraft.\n## Requirements\n### Requirement: A\nThe text.\n## Routes\n- GET /x\n## Layout\n")
 	want := features.WarningCodeSpecDerivedFact + "@" + openSpecFile + "#L3," + features.WarningCodeSpecDerivedFact + "@" + openSpecFile + "#L8"
 	if projection.Spec == nil || codes(projection.Findings) != want || len(projection.Spec.Outcomes) != 1 {

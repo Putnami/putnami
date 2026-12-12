@@ -83,7 +83,7 @@ func diagnosticsWithCode(events []map[string]any, code string) []map[string]any 
 }
 
 func TestANodeBuildThatImportsTheRuntimeFailsAndNamesTheChain(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-target-refuses-bun-apis", "a-node-build-fails-on-a-bun-api-and-names-the-chain")
+	spectest.Proves(t, toolchainFeature, "build-output", "a-node-build-fails-on-a-bun-api-and-names-the-chain")
 	ctx := nodeProjectCtx(t, "runtime", "export { loadConfig } from '@putnami/runtime';\n")
 
 	var status string
@@ -109,7 +109,7 @@ func TestANodeBuildThatImportsTheRuntimeFailsAndNamesTheChain(t *testing.T) {
 }
 
 func TestANodeBuildThatImportsOnlyTheCLIProtocolPasses(t *testing.T) {
-	spectest.Proves(t, toolchainFeature, "node-target-refuses-bun-apis", "a-node-build-passes-without-a-bun-api")
+	spectest.Proves(t, toolchainFeature, "build-output", "a-node-build-passes-without-a-bun-api")
 	ctx := nodeProjectCtx(t, "cli-protocol", "export * from '@putnami/cli-protocol';\n")
 
 	var status string

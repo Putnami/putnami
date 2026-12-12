@@ -438,7 +438,7 @@ func TestCacheKey_ComputeHash_ExtensionVersionVariesHash(t *testing.T) {
 // material beside it: two builds of an unchanged extension that differ in
 // version alone share their entries, and a different digest still misses.
 func TestCacheKey_ComputeHash_ImplementationDigestReplacesTheVersion(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-digest-replaces-the-version-in-the-key")
 	cm := NewCacheManager(nil)
 	hash := func(version, digest string) string {

@@ -18,8 +18,8 @@ import (
 // TestTheSharedContractScenarios runs the scenarios every tasks and proposals
 // provider passes against a fresh local store.
 func TestTheSharedContractScenarios(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "proposal-scenarios", "the-local-provider-passes-the-proposal-scenarios")
-	spectest.Proves(t, "collaboration/provider-contract", "task-scenarios", "the-local-provider-passes-the-task-scenarios")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-local-provider-passes-the-proposal-scenarios")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-local-provider-passes-the-task-scenarios")
 	newTarget := func(t *testing.T) providertest.Target {
 		clock := time.Date(2026, 9, 24, 8, 0, 0, 0, time.UTC)
 		return providertest.Target{
@@ -41,7 +41,7 @@ func TestTheMissionsScenarios(t *testing.T) {
 	spectest.Proves(t, "collaboration/provider-contract", "missions-provider-semantics", "the-local-provider-passes-the-missions-scenarios")
 	spectest.Proves(t, "collaboration/provider-contract", "missions-status", "the-local-provider-passes-the-missions-status-scenario")
 	spectest.Proves(t, "collaboration/provider-contract", "missions-left-mission-retired", "the-local-provider-passes-the-left-mission-scenarios")
-	spectest.Proves(t, "collaboration/provider-contract", "local-provider-serves-missions-v2", "the-local-provider-passes-the-missions-scenarios-on-both-versions")
+	spectest.Proves(t, "collaboration/provider-contract", "missions-v2-includes-v1", "the-local-provider-passes-the-missions-scenarios-on-both-versions")
 	for _, version := range []int{1, 2} {
 		t.Run("v"+strconv.Itoa(version), func(t *testing.T) {
 			statusRan := false
@@ -63,7 +63,7 @@ func TestTheMissionsScenarios(t *testing.T) {
 // TestTheRunScenarios runs the missions v2 run scenarios against a fresh
 // local store on disk.
 func TestTheRunScenarios(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "local-provider-serves-missions-v2", "the-local-provider-passes-the-run-scenarios")
+	spectest.Proves(t, "collaboration/provider-contract", "missions-v2-includes-v1", "the-local-provider-passes-the-run-scenarios")
 	t.Run("one clock instant", func(t *testing.T) { providertest.RunMissionRuns(t, localMissionsTarget) })
 	t.Run("a clock that moves", func(t *testing.T) {
 		providertest.RunMissionRuns(t, func(t *testing.T) providertest.Target {

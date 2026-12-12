@@ -18,7 +18,7 @@ func event(action, pkg, test, output string) string {
 // once each, across the transcripts of a batch, in one line; other skips and
 // passing suites are not.
 func TestSkippedSuitesWithoutATestDatabaseAreSummarized(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-database-binding", "suites-skipped-without-a-test-database-are-summarized")
+	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "suites-skipped-without-a-test-database-are-summarized")
 	first := strings.Join([]string{
 		event("run", "example.com/a", "TestRepo", ""),
 		event("output", "example.com/a", "TestRepo", "    repo_test.go:12: "+noTestDatabaseMarker+" default=svc@127.0.0.1:5432/svc did not answer\n"),

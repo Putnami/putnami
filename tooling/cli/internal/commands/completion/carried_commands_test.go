@@ -40,7 +40,7 @@ func writeCarriedCommandsWorkspace(t *testing.T) string {
 
 func TestGatherCompletionContext_OffersTheGroupNotTheCommandsItCarries(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "completion-skips-carried-commands", "completion-offers-groups-not-the-commands-they-carry")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "completion-offers-groups-not-the-commands-they-carry")
 	ctx := gatherCompletionContext(writeCarriedCommandsWorkspace(t), &wsproto.Config{}, nil)
 
 	for _, carried := range []string{"change-verify", "ship-check"} {

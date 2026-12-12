@@ -134,7 +134,7 @@ func goWithoutClosureDependencies(goExtension *extension.ExtensionDescription) *
 // fixture strips that dependency to keep the race.
 func TestPlan_DependentsWaitForTheGeneratedClientWriter(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "dependents-wait-for-an-output-they-read",
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan",
 		"every-dependent-job-waits-for-the-generated-client-writer")
 	goExtension := goWithoutClosureDependencies(loadGoPlannerExtension(t))
 	for _, commands := range [][]string{{"client-generate", "lint"}, {"lint", "test", "build", "validate"}} {
@@ -245,7 +245,7 @@ func dependentsJob(project *workspace.Project, ext *extension.ExtensionDescripti
 // nor one that already depends on the writer. An output outside the project
 // root orders nothing. No DependsOn edge moves, and the plan stays a DAG.
 func TestPlan_DependentsRuleOrdersOnlyDependentsAndKeepsThePlanADAG(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "dependents-wait-for-an-output-they-read",
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan",
 		"the-dependents-rule-orders-only-dependents-and-keeps-the-plan-a-dag")
 	ext := &extension.ExtensionDescription{
 		Name: "@test/gen",

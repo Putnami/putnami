@@ -19,7 +19,7 @@ import (
 )
 
 func TestRunBatchUsesOneGoInvocationAndSplitsFailure(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-failure-attribution", "a-batched-failure-is-charged-to-the-project-that-produced-it")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "a-batched-failure-is-charged-to-the-project-that-produced-it")
 	ctx := makeBatchTestContext(t, false)
 	t.Setenv("GOWORK", "off")
 	mustWrite(t, filepath.Join(ctx.WorkspaceRoot, "b", "b_test.go"), "package b\n")
@@ -115,7 +115,7 @@ func TestRunBatchUsesOneGoInvocationAndSplitsFailure(t *testing.T) {
 }
 
 func TestRunBatchEmitsUnattributedFailureOnceForAllMembers(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-failure-attribution", "an-unattributable-batch-failure-is-reported-once-for-every-member")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "an-unattributable-batch-failure-is-reported-once-for-every-member")
 	ctx := makeBatchTestContext(t, false)
 	output := strings.Join([]string{
 		testEvent("output", "example.com/a", "", "a transcript\n"),
@@ -169,7 +169,7 @@ func TestRunBatchEmitsUnattributedFailureOnceForAllMembers(t *testing.T) {
 }
 
 func TestRunBatchSplitsCoverageAndAppliesPerProjectGate(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "test-failure-attribution", "each-coverage-verdict-is-charged-to-its-own-project")
+	spectest.Proves(t, "go/go-project-toolchain", "batched-tests", "each-coverage-verdict-is-charged-to-its-own-project")
 	ctx := makeBatchTestContext(t, true)
 	ctx.Params["coverage-threshold"] = json.RawMessage(`60`)
 

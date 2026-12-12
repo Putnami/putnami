@@ -77,7 +77,7 @@ func TestARecordedInputAnswerIsReadAgain(t *testing.T) {
 	if got := requests(t, log); len(got) != 1 {
 		t.Fatalf("a run after an edit asked %d times, want 1", len(got))
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-recorded-input-answer-is-read-again")
 }
 
@@ -130,7 +130,7 @@ func TestAChangedExtensionOrRequestAsksAgain(t *testing.T) {
 	if got := len(requests(t, log)) + len(requests(t, againLog)); got != 2 {
 		t.Fatalf("an extension with no identity was asked %d times over two runs, want 2", got)
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-changed-extension-or-request-asks-again")
 }
 

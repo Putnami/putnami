@@ -111,7 +111,7 @@ func TestInvalidTaskContextIsRefused(t *testing.T) {
 // catalog lists for the operation, and any other member withdraws the
 // contract version.
 func TestReadProviderOffer_DeclaredMembers(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-task-context", "an-undeclared-member-withdraws-the-contract-version")
+	spectest.Proves(t, "collaboration/provider-contract", "task-context", "an-undeclared-member-withdraws-the-contract-version")
 	spectest.Proves(t, "collaboration/provider-contract", "truthful-provider-declarations", "any-declaration-error-withdraws-the-contract-version")
 	declare := func(operation string, members ...string) map[string]extension.ProviderDeclaration {
 		tasks := fullProvider(ContractTasks)

@@ -25,7 +25,7 @@ func TestResolveMaxWorkers_ExplicitNumericWins(t *testing.T) {
 }
 
 func TestResolveMaxWorkers_DefaultAutoRunsOneWorkerPerCPU(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "the-worker-count-follows-the-cpu-capacity")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "the-worker-count-follows-the-cpu-capacity")
 	planned := makePlannedJobs(100, "build~generate")
 	got := workersFor(SchedulerConfig{}, planned, 10, 0)
 	if got != 10 {
@@ -34,7 +34,7 @@ func TestResolveMaxWorkers_DefaultAutoRunsOneWorkerPerCPU(t *testing.T) {
 }
 
 func TestResolveMaxWorkers_QuotaSetsTheCapacity(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "the-worker-count-follows-the-cpu-capacity")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "the-worker-count-follows-the-cpu-capacity")
 	planned := makePlannedJobs(100, "build~generate")
 	d := resolveParallelDecisionWithHardware(SchedulerConfig{}, planned, 10, 4, 0)
 	if d.Workers != 4 || d.CPUCapacity != 4 || d.LogicalCPU != 10 {
@@ -43,7 +43,7 @@ func TestResolveMaxWorkers_QuotaSetsTheCapacity(t *testing.T) {
 }
 
 func TestResolveMaxWorkers_EachServeStepAddsAWorker(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "the-worker-count-follows-the-cpu-capacity")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "the-worker-count-follows-the-cpu-capacity")
 	var planned []*ScheduledJob
 	serves := map[string]bool{}
 	for i := range 10 {
@@ -89,7 +89,7 @@ func TestResolveMaxWorkers_Modes(t *testing.T) {
 }
 
 func TestResolveMaxWorkers_PlanMixKeepsOneWorkerPerCPU(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "the-worker-count-follows-the-cpu-capacity")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "the-worker-count-follows-the-cpu-capacity")
 	plans := map[string][]*ScheduledJob{
 		"heavy": makePlannedJobs(100, "test~test"),
 		"mixed": append(makePlannedJobs(30, "test~test"), makePlannedJobs(70, "build~generate")...),

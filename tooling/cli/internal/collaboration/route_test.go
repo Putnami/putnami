@@ -372,7 +372,7 @@ func TestInterpret_RefusesWhatTheContractRefuses(t *testing.T) {
 // refuses it as before, and tells the caller of a list how to get the items:
 // a smaller page.size. No other operation gets that advice.
 func TestInterpret_APageAboveTheDocumentBoundAsksForASmallerPageSize(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "bounded-pages", "the-cli-asks-for-a-smaller-page-size-above-the-bound")
+	spectest.Proves(t, "collaboration/provider-contract", "bounded-documents", "the-cli-asks-for-a-smaller-page-size-above-the-bound")
 	items := make([]collab.Task, collab.DefaultPageSize)
 	for i := range items {
 		items[i] = collab.Task{Ref: collab.Ref{Source: "local:x", ID: fmt.Sprintf("T-%d", i)}, Revision: "r1", Title: "t",
@@ -424,7 +424,7 @@ func TestInterpret_APageAboveTheDocumentBoundAsksForASmallerPageSize(t *testing.
 // Every list request carries the page the advice names, and no other
 // request does.
 func TestRequestedPage_CoversEveryListOperationOfTheCatalog(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "bounded-pages", "the-cli-asks-for-a-smaller-page-size-above-the-bound")
+	spectest.Proves(t, "collaboration/provider-contract", "bounded-documents", "the-cli-asks-for-a-smaller-page-size-above-the-bound")
 	pageType := reflect.TypeOf((*collab.PageRequest)(nil))
 	lists := 0
 	for _, spec := range collab.Catalog() {
@@ -489,7 +489,7 @@ func TestInterpret_MemoryIdentity(t *testing.T) {
 }
 
 func TestInterpret_MissionsIdentity(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "missions-identity-and-reconciliation", "the-cli-makes-a-missions-answer-for-another-mission-or-message-unresolved")
+	spectest.Proves(t, "collaboration/provider-contract", "exact-identity", "the-cli-makes-a-missions-answer-for-another-mission-or-message-unresolved")
 	syncResult := func(edit func(*collab.MissionsSyncResult)) *collab.MissionsSyncResult {
 		result := &collab.MissionsSyncResult{
 			Session:       collab.SessionStatus{State: collab.SessionStateWorking},
@@ -619,7 +619,7 @@ func TestPrepare_RefusesMissionsStatusAProviderDoesNotOffer(t *testing.T) {
 // reconciled by repeating it, and the hint names that operation, so a valid
 // envelope carries it.
 func TestReconcileHint_AMissionsWriteNamesItsRepeat(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "missions-identity-and-reconciliation", "the-cli-names-the-repeat-of-an-unresolved-missions-write")
+	spectest.Proves(t, "collaboration/provider-contract", "exact-identity", "the-cli-names-the-repeat-of-an-unresolved-missions-write")
 	spec, _ := collab.Lookup(collab.ContractMissions, 2)
 	for _, op := range spec.Operations {
 		if op.Access != collab.AccessMutating {
@@ -695,7 +695,7 @@ func runAnswer(id string, kind collab.RunKind, state collab.RunState) collab.Run
 // TestInterpret_MissionsRunIdentity: a start or report answered for another
 // run, mission, kind or state is unresolved, since the write may have landed.
 func TestInterpret_MissionsRunIdentity(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "missions-run-identity", "the-cli-makes-a-run-answer-for-another-run-or-mission-unresolved")
+	spectest.Proves(t, "collaboration/provider-contract", "exact-identity", "the-cli-makes-a-run-answer-for-another-run-or-mission-unresolved")
 	start := collabBoundCallAt(t, collab.ContractMissions, 2, 2, collab.OperationStart,
 		`{"mission":{"repository":"putnami/putnami","key":"issue-596"},"kind":"triage","input":{"triage":{"task":{"source":"github:putnami/putnami","id":"7"}}},"idempotencyKey":"k"}`)
 	report := collabBoundCallAt(t, collab.ContractMissions, 2, 2, collab.OperationReport, `{"run":"R-1","state":"failed","failure":"gate"}`)
@@ -733,7 +733,7 @@ func TestInterpret_MissionsRunIdentity(t *testing.T) {
 // mission or kind, or more runs than asked, is unavailable, since a read
 // changed nothing; a runs request without a page gets the default one.
 func TestInterpret_MissionsRunsIdentity(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "missions-run-identity", "the-cli-makes-a-runs-page-of-another-mission-unavailable")
+	spectest.Proves(t, "collaboration/provider-contract", "exact-identity", "the-cli-makes-a-runs-page-of-another-mission-unavailable")
 	runs := collabBoundCallAt(t, collab.ContractMissions, 2, 2, collab.OperationRuns, `{"mission":{"repository":"putnami/putnami","key":"issue-596"},"kind":"triage"}`)
 	if !strings.Contains(string(runs.Arguments), `"size":20`) {
 		t.Errorf("a runs request without a page was routed as %s", runs.Arguments)
@@ -1014,7 +1014,7 @@ func TestInterpret_AScreenshotsAnswerForAnotherProposalOrCommitIsUnresolved(t *t
 // provider's operation declares, and none for an operation that declares
 // none.
 func TestCapabilities_ReportTheDeclaredMembers(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-task-context", "capabilities-report-the-declared-members")
+	spectest.Proves(t, "collaboration/provider-contract", "task-context", "capabilities-report-the-declared-members")
 	read := readCollabFixture(t, `{"options":{"collaboration":{"tasks":{"provider":"@a/one","version":1}}}}`)
 	providers := collabProviders(t, "tasks")
 	get := providers["tasks"].Operations[collab.OperationGet]
@@ -1039,8 +1039,8 @@ func TestCapabilities_ReportTheDeclaredMembers(t *testing.T) {
 // provider whose sync operation declares it, and the CLI removes it from a
 // request to any other, sending the rest unchanged.
 func TestPrepare_DropsAnUndeclaredRequestMember(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-missed-syncs", "the-cli-drops-an-undeclared-request-member")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-missed-syncs", "the-cli-sends-a-declared-request-member")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-cli-drops-an-undeclared-request-member")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-cli-sends-a-declared-request-member")
 	sync := `{"session":{"engine":"claude-code","id":"s1"},"mission":{"repository":"putnami/putnami","key":"issue-1250"},` +
 		`"event":"stop","state":"handed_back","observedAt":"2026-11-18T09:00:00Z",` +
 		`"missedSyncs":{"count":3,"reason":"auth.unavailable","lastAt":"2026-11-18T08:59:00Z"},` +
@@ -1097,8 +1097,8 @@ func routeSync(t *testing.T, sync string, members ...string) *providerCall {
 // included, reaches a provider whose sync operation declares it, and the CLI
 // removes it from a request to a provider that declares only missedSyncs.
 func TestPrepare_SendsADeclaredSessionURL(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-session-url", "the-cli-drops-an-undeclared-session-url")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-session-url", "the-cli-sends-a-declared-session-url-even-empty")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-cli-drops-an-undeclared-session-url")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-cli-sends-a-declared-session-url-even-empty")
 	sync := func(address string) string {
 		return `{"session":{"engine":"claude-code","id":"s1"},"mission":{"repository":"putnami/putnami","key":"issue-1411"},` +
 			`"event":"post_tool_use","state":"working","observedAt":"2026-11-23T09:00:00Z","sessionUrl":"` + address + `"}`
@@ -1124,8 +1124,8 @@ func TestPrepare_SendsADeclaredSessionURL(t *testing.T) {
 // request to a provider that declares only the other members, leaving the
 // rest of the sync as it was.
 func TestPrepare_SendsADeclaredLastPrompt(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-last-prompt", "the-cli-drops-an-undeclared-last-prompt")
-	spectest.Proves(t, "collaboration/provider-contract", "declared-last-prompt", "the-cli-sends-a-declared-last-prompt")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-cli-drops-an-undeclared-last-prompt")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-cli-sends-a-declared-last-prompt")
 	sync := `{"session":{"engine":"claude-code","id":"s1"},"mission":{"repository":"putnami/putnami","key":"issue-1412"},` +
 		`"event":"stop","state":"handed_back","observedAt":"2026-11-24T09:00:00Z","lastMessage":"Done.","lastPrompt":"Fix the build.\nThen push."}`
 	declared := routeSync(t, sync, collab.MissionMembers...)

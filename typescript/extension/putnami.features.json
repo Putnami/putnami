@@ -12,7 +12,7 @@
       "target": "coded",
       "requirements": [
         {
-          "id": "phase-isolation",
+          "id": "batched-phases",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -24,32 +24,8 @@
               "incremental-build-info-state-is-per-project",
               "the-types-phase-emits-per-project-declarations",
               "the-generate-phase-emits-per-project-data",
-              "a-tsc-build-writes-nothing-in-a-referenced-project"
-            ]
-          }
-        },
-        {
-          "id": "batch-equals-solo",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-batched-phase-matches-the-solo-artifacts"
-            ]
-          }
-        },
-        {
-          "id": "batch-failure-isolation",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-tsc-build-writes-nothing-in-a-referenced-project",
+              "a-batched-phase-matches-the-solo-artifacts",
               "one-project-failing-still-produces-sibling-outputs",
               "a-solo-generate-failure-emits-a-diagnostic",
               "a-batched-generate-failure-emits-a-diagnostic"
@@ -57,7 +33,7 @@
           }
         },
         {
-          "id": "deterministic-content-identity",
+          "id": "build-output",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -68,12 +44,37 @@
               "identical-inputs-yield-an-identical-hash",
               "changed-content-changes-the-hash",
               "file-discovery-order-does-not-affect-the-hash",
-              "non-source-files-do-not-affect-the-hash"
+              "non-source-files-do-not-affect-the-hash",
+              "a-tsx-library-built-under-a-development-environment-imports-the-production-jsx-runtime",
+              "the-transpile-step-never-inlines-the-builder-environment",
+              "a-transpiled-library-holds-no-module-built-from-its-tsconfig",
+              "each-transpiled-module-builds-under-its-nearest-tsconfig",
+              "a-lazy-chunk-load-fails-the-transpile-and-names-its-source",
+              "output-without-a-lazy-chunk-load-passes",
+              "a-node-build-fails-on-a-bun-api-and-names-the-chain",
+              "a-node-build-passes-without-a-bun-api",
+              "the-node-loadable-package-list-matches-the-check",
+              "auto-compiles-a-tsc-alone-build-script-with-tsc",
+              "auto-keeps-bun-for-any-other-build-script",
+              "an-explicit-compiler-overrides-the-script",
+              "an-explicit-tsc-with-another-build-script-fails",
+              "a-tsc-project-plans-no-bun-transpile-or-types",
+              "the-build-script-arguments-reach-tsc",
+              "tsc-b-with-references-runs-as-tsc-p",
+              "no-build-script-runs-tsc-p-on-the-default-config",
+              "a-missing-tsc-fails-naming-typescript",
+              "tsc-runs-with-bun-and-no-node",
+              "a-cache-hit-restores-a-deleted-outdir",
+              "a-dependent-builds-after-its-tsc-library",
+              "a-file-tsc-stops-emitting-is-gone-after-a-rebuild",
+              "the-tsbuildinfo-outside-the-outdir-is-declared",
+              "an-unusable-outdir-fails-before-tsc-runs",
+              "serve-run-and-package-run-after-the-tsc-steps"
             ]
           }
         },
         {
-          "id": "catalog-seeding",
+          "id": "workspace-install",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -90,12 +91,63 @@
               "a-channel-never-falls-back-to-latest",
               "latest-seeds-the-latest-dist-tag-without-a-request",
               "a-pnpm-catalog-entry-is-seeded-in-pnpm-workspace-yaml",
-              "npm-and-yarn-seed-no-catalog"
+              "npm-and-yarn-seed-no-catalog",
+              "a-missing-workspace-biome-config-materializes-extension-rules-as-a-root-config",
+              "the-materialized-workspace-biome-config-keeps-the-shipped-layout",
+              "an-existing-workspace-biome-config-is-preserved",
+              "a-missing-extension-biome-default-fails-install",
+              "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config",
+              "the-added-biome-is-the-release-the-rules-target",
+              "the-installed-biome-is-the-release-the-shipped-rules-name",
+              "the-shipped-rules-keep-a-specs-baseline-expanded",
+              "a-workspace-whose-lints-stay-on-the-tool-gets-no-biome-config",
+              "the-members-are-listed-before-bun-install",
+              "the-list-is-the-one-projects-sync-writes",
+              "a-context-without-the-membership-changes-nothing",
+              "an-unreadable-workspaces-member-fails-the-install",
+              "a-pnpm-workspace-lists-its-members-in-pnpm-workspace-yaml",
+              "projects-sync-writes-the-pnpm-members-too",
+              "the-repository-globs-and-exclusions-are-kept",
+              "a-pnpm-workspace-without-packages-gains-no-list",
+              "an-adopted-repository-without-a-list-gains-none",
+              "a-workspace-whose-tasks-need-no-package-keeps-its-manifest",
+              "a-devdependency-is-added-for-a-moved-task-only",
+              "a-member-that-only-lints-needs-no-bun-types",
+              "a-workspace-whose-jobs-read-no-tsconfig-gets-no-root-tsconfig",
+              "a-job-that-reads-the-tsconfig-gets-the-root-tsconfig",
+              "a-project-with-its-own-tsconfig-reads-no-root-tsconfig",
+              "a-root-only-workspace-reads-the-jobs-of-its-root",
+              "the-root-tsconfig-holds-the-shipped-compiler-options",
+              "a-root-tsconfig-that-only-extends-the-putnami-directory-is-rewritten",
+              "the-package-manager-field-names-the-installer",
+              "a-root-lockfile-names-the-installer",
+              "a-workspace-with-neither-installs-with-bun",
+              "a-manager-missing-from-path-fails-naming-it",
+              "an-unknown-package-manager-fails-the-install",
+              "a-pnpm-install-keeps-its-lockfile-and-writes-no-bun-lock",
+              "a-pnpm-workspace-file-names-pnpm",
+              "a-rush-repository-installs-with-rush-install",
+              "a-failed-install-reports-the-managers-error",
+              "a-missing-root-manifest-is-created-with-the-members",
+              "the-name-is-the-workspace-name-else-the-directory-name",
+              "a-pnpm-root-manifest-gets-no-workspaces",
+              "the-credential-is-read-before-any-process-and-its-files-are-removed",
+              "a-workspace-without-a-committed-lock-fails",
+              "workspace-fetch-runs-no-bun-from-the-workspace",
+              "a-fetch-never-rewrites-the-committed-lock",
+              "the-hosted-install-is-frozen-and-materializes-no-credential",
+              "fetch-and-install-shape-the-same-manifests",
+              "a-hosted-run-installs-from-the-fetched-cache-and-no-process-reads-the-bearer",
+              "each-manager-fetches-its-committed-lockfile-into-its-cache",
+              "a-manager-inside-the-workspace-a-yarn-path-or-plugin-is-refused",
+              "each-manager-installs-frozen-and-offline",
+              "pnpm-config-dependencies-and-pnpmfile-settings-are-refused",
+              "no-fetch-process-loads-a-pnpmfile-or-a-yarn-path"
             ]
           }
         },
         {
-          "id": "serve-entrypoint",
+          "id": "serve",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -106,55 +158,19 @@
               "an-explicit-entrypoint-is-used-as-given",
               "the-entrypoint-resolves-from-the-serve-export",
               "a-missing-package-manifest-is-a-user-facing-error",
-              "a-missing-serve-export-is-a-user-facing-error"
-            ]
-          }
-        },
-        {
-          "id": "serve-supervision",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-missing-serve-export-is-a-user-facing-error",
               "the-child-exit-code-is-forwarded",
               "an-interrupt-terminates-the-group-and-reports-130",
               "a-group-that-outlives-the-grace-period-is-sigkilled",
-              "the-whole-child-process-group-is-terminated"
+              "the-whole-child-process-group-is-terminated",
+              "the-serve-and-run-steps-read-gen",
+              "serve-hands-the-served-process-the-binding-of-its-development-database",
+              "the-serve-process-watches-only-outside-the-watch-loop"
             ]
           }
         },
         {
-          "id": "serve-and-run-read-the-generated-tree",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-serve-and-run-steps-read-gen"
-            ]
-          }
-        },
-        {
-          "id": "environment-independent-library-output",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-tsx-library-built-under-a-development-environment-imports-the-production-jsx-runtime",
-              "the-transpile-step-never-inlines-the-builder-environment"
-            ]
-          }
-        },
-        {
-          "id": "packaged-loadability",
+          "id": "npm-packages",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -163,81 +179,18 @@
             "kind": "acceptance",
             "checks": [
               "a-staged-package-loads-under-the-claimed-contract",
-              "a-stale-lower-claim-is-ratcheted-to-the-earned-one"
-            ]
-          }
-        },
-        {
-          "id": "node-target-refuses-bun-apis",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-node-build-fails-on-a-bun-api-and-names-the-chain",
-              "a-node-build-passes-without-a-bun-api",
-              "the-node-loadable-package-list-matches-the-check"
-            ]
-          }
-        },
-        {
-          "id": "tsconfig-is-configuration-not-an-entry",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-transpiled-library-holds-no-module-built-from-its-tsconfig",
-              "each-transpiled-module-builds-under-its-nearest-tsconfig"
-            ]
-          }
-        },
-        {
-          "id": "library-output-has-no-lazy-chunk-loads",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-lazy-chunk-load-fails-the-transpile-and-names-its-source",
-              "output-without-a-lazy-chunk-load-passes"
-            ]
-          }
-        },
-        {
-          "id": "npm-agent-content",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-stale-lower-claim-is-ratcheted-to-the-earned-one",
               "an-npm-package-carries-its-bound-agent-content",
               "a-files-allowlist-must-carry-the-content",
-              "content-the-package-cannot-bind-fails-packaging"
-            ]
-          }
-        },
-        {
-          "id": "npm-user-documentation",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "content-the-package-cannot-bind-fails-packaging",
               "contributor-records-stay-in-the-repository",
               "a-repository-only-link-points-at-the-repository",
               "without-a-repository-the-link-keeps-its-text",
-              "framework-packages-ship-only-user-documentation"
+              "framework-packages-ship-only-user-documentation",
+              "declared-but-absent-public-assets-fail-packaging",
+              "a-project-declaring-public-assets-is-recognized",
+              "the-npm-packager-refuses-a-nameless-manifest",
+              "package-refuses-a-tsc-project"
             ]
           }
         },
@@ -252,26 +205,15 @@
             "checks": [
               "an-extension-archive-runs-its-entry-points-without-node-modules",
               "every-registry-platform-key-gets-the-same-archive",
-              "the-archive-leaves-out-the-hooks-the-typescript-extension-runs-from-node-modules"
-            ]
-          }
-        },
-        {
-          "id": "extension-archive-entry-points",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-archive-leaves-out-the-hooks-the-typescript-extension-runs-from-node-modules",
               "an-extensionless-entry-point-runs-from-its-bundle",
-              "a-task-or-hook-naming-a-missing-file-fails-packaging"
+              "a-task-or-hook-naming-a-missing-file-fails-packaging",
+              "the-local-and-packaged-runtime-manifests-describe-the-same-runtime"
             ]
           }
         },
         {
-          "id": "package-channel-index",
+          "id": "npm-publication",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -279,29 +221,29 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "probe-declares-npm-and-oci-members",
+              "npmrc-lines-come-from-registries",
+              "reuse-reports-the-existing-digest",
+              "no-dist-tag-is-written",
+              "private-loopback-broker-carries-the-publication",
+              "a-transient-put-is-sent-again-after-a-probe",
+              "the-managed-route-packs-into-the-outbox-and-uploads-nothing",
+              "a-native-route-ignores-the-outbox",
+              "the-job-writes-nothing-outside-the-outbox",
+              "without-the-outbox-publication-is-unchanged",
+              "managed-npm-probe-is-read-only",
+              "unmanaged-npm-probe-asks-through-npm",
+              "npm-refusal-is-unverified",
               "a-channel-is-recorded-inside-the-directory-its-packager-owns",
               "sibling-packagers-record-independently-and-the-index-reports-both",
               "a-channel-is-never-recorded-twice",
-              "no-package-task-claims-a-path-outside-the-directory-it-owns"
+              "no-package-task-claims-a-path-outside-the-directory-it-owns",
+              "the-typescript-extension-declares-its-publish-channels"
             ]
           }
         },
         {
-          "id": "declared-assets-must-exist",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "declared-but-absent-public-assets-fail-packaging",
-              "a-project-declaring-public-assets-is-recognized"
-            ]
-          }
-        },
-        {
-          "id": "lint-covers-the-project",
+          "id": "lint",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -314,84 +256,24 @@
               "the-workspace-configuration-resolves-from-the-config-root",
               "an-external-configuration-stays-anchored-at-the-project-root",
               "the-scheduler-cpu-budget-is-bound-to-the-linter",
-              "an-explicit-thread-setting-is-never-overridden"
-            ]
-          }
-        },
-        {
-          "id": "a-check-only-lint-skips-what-putnami-writes",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-check-only-lint-names-no-file-putnami-writes"
-            ]
-          }
-        },
-        {
-          "id": "lint-chooses-the-linter",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "an-explicit-thread-setting-is-never-overridden",
+              "a-check-only-lint-names-no-file-putnami-writes",
               "the-project-option-chooses-the-linter",
               "an-eslint-lint-script-chooses-eslint",
               "a-configuration-file-alone-never-chooses",
               "an-unknown-linter-fails-lint",
               "an-eslint-project-runs-no-biome-formatter",
               "a-batch-lints-each-project-with-its-own-linter",
-              "a-batch-runs-its-eslint-members-in-parallel"
-            ]
-          }
-        },
-        {
-          "id": "lint-runs-eslint",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-batch-runs-its-eslint-members-in-parallel",
               "eslint-runs-from-node-modules-bin-with-the-node-on-path",
               "an-eslint-violation-fails-with-file-line-and-rule",
               "fix-applies-eslint-fixes-and-fix-false-only-reports",
               "eslint-skips-nested-projects",
               "eslint-configuration-ignore-and-plugin-files-are-cache-inputs",
               "a-missing-eslint-or-node-is-named",
-              "ignored-lint-script-arguments-are-named"
-            ]
-          }
-        },
-        {
-          "id": "lint-fixes-are-safe-by-default",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "ignored-lint-script-arguments-are-named",
               "a-default-lint-writes-only-safe-fixes",
-              "unsafe-fixes-apply-only-when-asked"
-            ]
-          }
-        },
-        {
-          "id": "a-check-run-writes-no-source",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "unsafe-fixes-apply-only-when-asked",
               "with-ci-set-lint-schedules-no-step-that-writes-sources",
               "a-read-only-lint-failure-names-the-command-that-applies-the-fixes",
               "a-failure-with-nothing-to-fix-names-no-command"
@@ -399,7 +281,7 @@
           }
         },
         {
-          "id": "no-node-on-the-host",
+          "id": "bun-toolchain",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -410,73 +292,16 @@
               "lint-starts-the-native-biome-of-the-platform-package",
               "a-musl-host-starts-the-musl-biome",
               "a-missing-platform-package-starts-the-launcher-with-bun",
-              "lint-test-build-and-serve-run-with-no-node-on-path"
-            ]
-          }
-        },
-        {
-          "id": "workspace-biome-default",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-missing-workspace-biome-config-materializes-extension-rules-as-a-root-config",
-              "the-materialized-workspace-biome-config-keeps-the-shipped-layout",
-              "an-existing-workspace-biome-config-is-preserved",
-              "a-missing-extension-biome-default-fails-install",
-              "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config",
-              "the-added-biome-is-the-release-the-rules-target",
-              "the-installed-biome-is-the-release-the-shipped-rules-name",
-              "the-shipped-rules-keep-a-specs-baseline-expanded",
-              "a-workspace-whose-lints-stay-on-the-tool-gets-no-biome-config"
-            ]
-          }
-        },
-        {
-          "id": "workspace-bun-pin",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "lint-test-build-and-serve-run-with-no-node-on-path",
               "a-fresh-workspace-declares-the-bun-it-installs-with",
               "an-existing-package-manager-is-kept",
               "a-bun-that-is-not-a-release-is-not-declared",
-              "a-workspace-on-another-manager-declares-no-bun"
-            ]
-          }
-        },
-        {
-          "id": "bun-under-the-putnami-home",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-workspace-on-another-manager-declares-no-bun",
               "the-provisioned-bun-is-a-task-runtime-candidate",
               "a-job-without-a-bun-on-path-runs-the-release-under-the-putnami-home",
               "a-bun-under-the-putnami-home-keeps-its-caches-in-its-folder",
               "workspace-install-runs-the-provisioned-bun",
-              "a-job-without-a-bun-fails-naming-putnami-install-and-downloads-nothing"
-            ]
-          }
-        },
-        {
-          "id": "bun-answers-its-toolchain-pin",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-job-without-a-bun-fails-naming-putnami-install-and-downloads-nothing",
               "the-reserved-call-reads-one-request-and-writes-one-answer",
               "the-release-is-the-package-manager-declaration",
               "nothing-declared-pins-the-default-release",
@@ -501,130 +326,7 @@
           }
         },
         {
-          "id": "workspace-install-lists-the-members",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-members-are-listed-before-bun-install",
-              "the-list-is-the-one-projects-sync-writes",
-              "a-context-without-the-membership-changes-nothing",
-              "an-unreadable-workspaces-member-fails-the-install",
-              "a-pnpm-workspace-lists-its-members-in-pnpm-workspace-yaml",
-              "projects-sync-writes-the-pnpm-members-too"
-            ]
-          }
-        },
-        {
-          "id": "workspace-install-keeps-the-member-globs",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-repository-globs-and-exclusions-are-kept",
-              "a-pnpm-workspace-without-packages-gains-no-list",
-              "an-adopted-repository-without-a-list-gains-none"
-            ]
-          }
-        },
-        {
-          "id": "workspace-install-runs-rush-install",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-rush-repository-installs-with-rush-install"
-            ]
-          }
-        },
-        {
-          "id": "workspace-install-reports-the-managers-error",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-failed-install-reports-the-managers-error"
-            ]
-          }
-        },
-        {
-          "id": "workspace-install-adds-what-a-task-needs",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-workspace-whose-tasks-need-no-package-keeps-its-manifest",
-              "a-devdependency-is-added-for-a-moved-task-only",
-              "a-member-that-only-lints-needs-no-bun-types"
-            ]
-          }
-        },
-        {
-          "id": "workspace-install-writes-the-tsconfig-a-task-reads",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-workspace-whose-jobs-read-no-tsconfig-gets-no-root-tsconfig",
-              "a-job-that-reads-the-tsconfig-gets-the-root-tsconfig",
-              "a-project-with-its-own-tsconfig-reads-no-root-tsconfig",
-              "a-root-only-workspace-reads-the-jobs-of-its-root"
-            ]
-          }
-        },
-        {
-          "id": "workspace-tsconfig-needs-no-putnami-directory",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-root-tsconfig-holds-the-shipped-compiler-options",
-              "a-root-tsconfig-that-only-extends-the-putnami-directory-is-rewritten"
-            ]
-          }
-        },
-        {
-          "id": "workspace-install-keeps-the-package-manager",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-package-manager-field-names-the-installer",
-              "a-root-lockfile-names-the-installer",
-              "a-workspace-with-neither-installs-with-bun",
-              "a-manager-missing-from-path-fails-naming-it",
-              "an-unknown-package-manager-fails-the-install",
-              "a-pnpm-install-keeps-its-lockfile-and-writes-no-bun-lock",
-              "a-pnpm-workspace-file-names-pnpm"
-            ]
-          }
-        },
-        {
-          "id": "the-lockfile-in-use-keys-the-cache",
+          "id": "task-keys",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -633,12 +335,22 @@
             "kind": "acceptance",
             "checks": [
               "every-lockfile-is-a-workspace-input",
-              "every-lockfile-is-an-install-input"
+              "every-lockfile-is-an-install-input",
+              "a-type-or-comment-change-keeps-the-emit-manifest",
+              "what-runs-moves-the-emit-manifest",
+              "a-transforming-hook-keys-every-module-on-its-bytes",
+              "the-test-environment-relays-what-generate-wrote",
+              "an-ignored-output-does-not-move-the-key",
+              "a-dependency-tsconfig-change-moves-the-dependent-key",
+              "a-dependent-test-runs-after-its-library-tsc",
+              "the-generate-cache-policy-is-source-bound",
+              "the-generate-key-covers-hook-implementation",
+              "the-generate-key-reads-public-across-the-dependency-closure"
             ]
           }
         },
         {
-          "id": "deps-add-joins-the-release-set",
+          "id": "dependency-edits",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -652,19 +364,7 @@
               "an-unreadable-registry-warns-and-resolves-latest",
               "an-add-with-no-putnami-entry-resolves-latest",
               "a-mixed-release-set-names-both-versions",
-              "a-stale-store-entry-is-no-skew"
-            ]
-          }
-        },
-        {
-          "id": "deps-edit-keeps-the-catalog",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-stale-store-entry-is-no-skew",
               "a-bun-add-writes-the-catalog-and-references-it",
               "a-pnpm-add-writes-the-pnpm-workspace-catalog",
               "an-npm-add-writes-the-version-in-the-project",
@@ -672,65 +372,18 @@
               "a-remove-drops-an-entry-no-member-references",
               "a-prune-drops-the-target-package",
               "a-failed-install-restores-the-edited-files",
-              "a-dry-run-writes-no-file"
-            ]
-          }
-        },
-        {
-          "id": "upgrade-installs-with-the-package-manager",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-dry-run-writes-no-file",
               "a-pnpm-upgrade-pins-the-pnpm-workspace-catalog-and-installs-with-pnpm",
-              "a-failed-upgrade-restores-the-managers-files"
+              "a-failed-upgrade-restores-the-managers-files",
+              "a-large-packument-resolves",
+              "an-unpublished-package-is-warned-and-kept",
+              "any-other-lookup-failure-stops-the-upgrade",
+              "revision-column-follows-the-version-suffix"
             ]
           }
         },
         {
-          "id": "workspace-install-creates-the-root-manifest",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-missing-root-manifest-is-created-with-the-members",
-              "the-name-is-the-workspace-name-else-the-directory-name",
-              "a-pnpm-root-manifest-gets-no-workspaces"
-            ]
-          }
-        },
-        {
-          "id": "hosted-install-fetches-first",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-credential-is-read-before-any-process-and-its-files-are-removed",
-              "a-workspace-without-a-committed-lock-fails",
-              "workspace-fetch-runs-no-bun-from-the-workspace",
-              "a-fetch-never-rewrites-the-committed-lock",
-              "the-hosted-install-is-frozen-and-materializes-no-credential",
-              "fetch-and-install-shape-the-same-manifests",
-              "a-hosted-run-installs-from-the-fetched-cache-and-no-process-reads-the-bearer",
-              "each-manager-fetches-its-committed-lockfile-into-its-cache",
-              "a-manager-inside-the-workspace-a-yarn-path-or-plugin-is-refused",
-              "each-manager-installs-frozen-and-offline",
-              "pnpm-config-dependencies-and-pnpmfile-settings-are-refused",
-              "no-fetch-process-loads-a-pnpmfile-or-a-yarn-path"
-            ]
-          }
-        },
-        {
-          "id": "hook-order-determinism",
+          "id": "hooks",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -740,41 +393,19 @@
             "checks": [
               "ranked-manifests-are-discovered-first",
               "unranked-manifests-keep-a-stable-order",
-              "invocation-follows-discovery-order"
-            ]
-          }
-        },
-        {
-          "id": "hook-discovery-fails-closed",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "invocation-follows-discovery-order",
               "an-uninstalled-dependency-fails-discovery",
               "a-hoisted-dependency-is-installed",
-              "a-generate-with-an-uninstalled-dependency-fails"
-            ]
-          }
-        },
-        {
-          "id": "hook-logs-reach-the-task-output",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-generate-with-an-uninstalled-dependency-fails",
               "a-hook-log-reaches-the-task-in-order-even-when-the-hook-fails",
-              "a-batched-hook-log-names-its-member"
+              "a-batched-hook-log-names-its-member",
+              "hooks-run-through-the-framework-runner",
+              "an-unread-runner-protocol-runs-each-hook"
             ]
           }
         },
         {
-          "id": "test-rerun-each",
+          "id": "test-runners",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -783,118 +414,37 @@
             "kind": "acceptance",
             "checks": [
               "the-flag-reaches-the-test-parameters",
-              "the-parameter-reaches-bun-test"
-            ]
-          }
-        },
-        {
-          "id": "test-name-filter",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-parameter-reaches-bun-test",
               "the-pattern-reaches-bun-test",
               "the-pattern-reaches-vitest-and-jest",
-              "conflicting-filters-fail-the-task"
-            ]
-          }
-        },
-        {
-          "id": "test-runner-choice",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "conflicting-filters-fail-the-task",
               "the-runner-is-the-option-else-the-test-script-else-bun",
               "vitest-and-jest-run-from-node-modules-bin-with-node",
               "a-missing-node-fails-the-task-and-names-node",
-              "a-vitest-or-jest-project-type-checks-with-its-own-compiler-options"
-            ]
-          }
-        },
-        {
-          "id": "test-runner-reports",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-vitest-or-jest-project-type-checks-with-its-own-compiler-options",
               "vitest-writes-junit-and-lcov-into-the-task-output",
               "jest-json-results-convert-to-junit",
-              "runner-configuration-files-are-cache-inputs"
-            ]
-          }
-        },
-        {
-          "id": "structured-reports",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "runner-configuration-files-are-cache-inputs",
               "test-results-parse-into-a-structured-report",
               "coverage-parses-into-a-per-file-report",
               "coverage-parses-into-a-per-project-report",
               "uncovered-project-sources-are-counted",
               "external-dependencies-are-excluded",
               "a-missing-coverage-file-yields-an-empty-result",
-              "a-missing-test-report-yields-an-empty-result"
-            ]
-          }
-        },
-        {
-          "id": "bounded-test-output",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-missing-test-report-yields-an-empty-result",
               "one-deterministic-structured-outcome-summary-by-default",
               "the-complete-transcript-is-retained-as-session-detail",
               "failure-diagnostics-are-bounded-with-omission-accounting",
               "a-bounded-failure-message-keeps-the-test-name-and-tail",
               "test-verbose-changes-visibility-only",
-              "test-verbose-never-changes-the-bun-invocation-or-verdicts"
-            ]
-          }
-        },
-        {
-          "id": "test-files-are-type-checked",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "test-verbose-never-changes-the-bun-invocation-or-verdicts",
+              "bun-and-the-node-runners-take-a-budget-of-2",
+              "the-summary-names-the-database-the-run-provisioned",
+              "the-summary-gives-the-counts-of-a-passing-run",
               "a-type-error-in-a-test-file-fails-the-test-command",
               "an-unused-ts-expect-error-in-a-test-file-fails-the-test-command",
               "the-type-check-emits-nothing",
-              "a-nested-project-is-never-type-checked-by-its-parent"
-            ]
-          }
-        },
-        {
-          "id": "test-type-checker-choice",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-nested-project-is-never-type-checked-by-its-parent",
               "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it",
               "bun-check-reports-the-findings-tsc-reports",
               "an-unknown-type-checker-fails-the-task-naming-the-choices",
@@ -903,7 +453,7 @@
           }
         },
         {
-          "id": "runtime-manifest-parity",
+          "id": "committed-contracts",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -911,145 +461,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-local-and-packaged-runtime-manifests-describe-the-same-runtime"
-            ]
-          }
-        },
-        {
-          "id": "npm-ecosystem-profile",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "probe-declares-npm-and-oci-members"
-            ]
-          }
-        },
-        {
-          "id": "registries-drive-npmrc",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "npmrc-lines-come-from-registries"
-            ]
-          }
-        },
-        {
-          "id": "member-event-per-publication",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "reuse-reports-the-existing-digest",
-              "no-dist-tag-is-written",
-              "private-loopback-broker-carries-the-publication"
-            ]
-          }
-        },
-        {
-          "id": "dry-run-registry-probe",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "managed-npm-probe-is-read-only",
-              "unmanaged-npm-probe-asks-through-npm",
-              "npm-refusal-is-unverified"
-            ]
-          }
-        },
-        {
-          "id": "managed-publication-retries-transient-failures",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-transient-put-is-sent-again-after-a-probe"
-            ]
-          }
-        },
-        {
-          "id": "managed-publication-packs-only",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-managed-route-packs-into-the-outbox-and-uploads-nothing",
-              "a-native-route-ignores-the-outbox",
-              "the-job-writes-nothing-outside-the-outbox",
-              "without-the-outbox-publication-is-unchanged"
-            ]
-          }
-        },
-        {
-          "id": "upgrade-reports-unresolved-packages",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-large-packument-resolves",
-              "an-unpublished-package-is-warned-and-kept",
-              "any-other-lookup-failure-stops-the-upgrade"
-            ]
-          }
-        },
-        {
-          "id": "upgrade-table-shows-source-revision",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "revision-column-follows-the-version-suffix"
-            ]
-          }
-        },
-        {
-          "id": "committed-openapi-drift",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-generate-openapi-output-declares-fail-on-drift"
-            ]
-          }
-        },
-        {
-          "id": "committed-route-inventory",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-generate-openapi-output-declares-fail-on-drift",
               "the-generate-http-routes-output-declares-fail-on-drift",
               "successful-hooks-commit-the-aggregate-without-its-digest",
               "an-unchanged-inventory-is-not-rewritten",
@@ -1063,7 +475,7 @@
           }
         },
         {
-          "id": "compiled-service-config",
+          "id": "compile",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -1071,38 +483,19 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-node-compile-writes-a-node-bundle",
+              "a-compile-on-bun-1-4-5-or-later-carries-bytecode-and-an-earlier-bun-compiles-without",
+              "a-bun-whose-version-cannot-be-read-fails-the-compile",
+              "putnami-build-runs-the-application-compile-script",
+              "the-compile-applies-the-project-bunfig",
+              "the-executable-reads-react-exports-as-bun-run-does",
               "the-compiled-entry-runs-the-project-serve-entry",
               "the-compiled-entry-embeds-the-project-conf-files",
               "the-compile-reads-node-env-at-run-time",
               "the-generate-key-reads-the-conf-files",
-              "the-compiled-executable-listens-on-the-configured-port"
-            ]
-          }
-        },
-        {
-          "id": "source-bound-generate",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-generate-cache-policy-is-source-bound",
-              "the-generate-key-covers-hook-implementation"
-            ]
-          }
-        },
-        {
-          "id": "generate-keys-closure-public",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-generate-key-reads-public-across-the-dependency-closure"
+              "the-compiled-executable-listens-on-the-configured-port",
+              "an-unbound-compile-targets-the-host",
+              "the-host-platform-keys-the-compile"
             ]
           }
         },
@@ -1127,33 +520,7 @@
           }
         },
         {
-          "id": "publish-tasks-declare-their-channels",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-typescript-extension-declares-its-publish-channels"
-            ]
-          }
-        },
-        {
-          "id": "the-packager-refuses-a-nameless-manifest",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-npm-packager-refuses-a-nameless-manifest"
-            ]
-          }
-        },
-        {
-          "id": "node-workload-runtime",
+          "id": "node-runtime",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -1164,82 +531,16 @@
               "the-runtime-defaults-to-bun",
               "an-unknown-runtime-fails-naming-bun-and-node",
               "a-node-project-transpiles-for-node-unless-the-command-names-a-target",
-              "a-tsc-build-on-node-runs-the-node-target-check"
-            ]
-          }
-        },
-        {
-          "id": "node-compile-bundle",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-node-compile-writes-a-node-bundle"
-            ]
-          }
-        },
-        {
-          "id": "bun-compile-bytecode",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-compile-on-bun-1-4-5-or-later-carries-bytecode-and-an-earlier-bun-compiles-without",
-              "a-bun-whose-version-cannot-be-read-fails-the-compile"
-            ]
-          }
-        },
-        {
-          "id": "compiled-react-values",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "putnami-build-runs-the-application-compile-script",
-              "the-compile-applies-the-project-bunfig",
-              "the-executable-reads-react-exports-as-bun-run-does"
-            ]
-          }
-        },
-        {
-          "id": "node-serve",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-tsc-build-on-node-runs-the-node-target-check",
               "node-serve-answers-on-the-port-and-restarts-after-an-edit",
-              "a-failed-rebuild-keeps-the-running-process"
-            ]
-          }
-        },
-        {
-          "id": "node-run",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-failed-rebuild-keeps-the-running-process",
               "node-run-forwards-the-exit-code",
               "serve-and-run-without-node-fail-naming-node"
             ]
           }
         },
         {
-          "id": "node-docker-image",
+          "id": "images",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -1248,150 +549,21 @@
             "kind": "acceptance",
             "checks": [
               "the-image-ships-the-bundle-and-the-production-dependencies",
-              "a-missing-dependency-fails-naming-putnami-install"
-            ]
-          }
-        },
-        {
-          "id": "image-on-a-fresh-workspace",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "a-missing-dependency-fails-naming-putnami-install",
+              "the-base-follows-the-declared-node-major",
+              "no-declared-major-fails-naming-the-fields",
+              "an-unpinned-major-fails-naming-the-pinned-majors",
               "an-image-packages-before-the-first-commit",
               "an-image-packages-outside-a-repository",
               "the-image-runs-the-executable-compiled-for-the-platform",
               "a-docker-tag-with-a-repository-is-the-whole-reference",
-              "the-image-port-is-the-project-port"
-            ]
-          }
-        },
-        {
-          "id": "image-cache-folder",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "the-image-port-is-the-project-port",
               "the-image-user-owns-the-cache-folder"
             ]
           }
         },
         {
-          "id": "node-docker-base",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-base-follows-the-declared-node-major",
-              "no-declared-major-fails-naming-the-fields",
-              "an-unpinned-major-fails-naming-the-pinned-majors"
-            ]
-          }
-        },
-        {
-          "id": "tsc-compiler-choice",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "auto-compiles-a-tsc-alone-build-script-with-tsc",
-              "auto-keeps-bun-for-any-other-build-script",
-              "an-explicit-compiler-overrides-the-script",
-              "an-explicit-tsc-with-another-build-script-fails",
-              "a-tsc-project-plans-no-bun-transpile-or-types"
-            ]
-          }
-        },
-        {
-          "id": "tsc-build-runs-the-installed-tsc",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-build-script-arguments-reach-tsc",
-              "tsc-b-with-references-runs-as-tsc-p",
-              "no-build-script-runs-tsc-p-on-the-default-config",
-              "a-missing-tsc-fails-naming-typescript",
-              "tsc-runs-with-bun-and-no-node"
-            ]
-          }
-        },
-        {
-          "id": "tsc-output-restores-at-outdir",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-cache-hit-restores-a-deleted-outdir",
-              "a-dependent-builds-after-its-tsc-library",
-              "a-file-tsc-stops-emitting-is-gone-after-a-rebuild",
-              "the-tsbuildinfo-outside-the-outdir-is-declared",
-              "an-unusable-outdir-fails-before-tsc-runs",
-              "serve-run-and-package-run-after-the-tsc-steps"
-            ]
-          }
-        },
-        {
-          "id": "tsc-key-follows-what-tsc-reads",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "an-ignored-output-does-not-move-the-key",
-              "a-dependency-tsconfig-change-moves-the-dependent-key",
-              "a-dependent-test-runs-after-its-library-tsc"
-            ]
-          }
-        },
-        {
-          "id": "tsc-project-does-not-package",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "package-refuses-a-tsc-project"
-            ]
-          }
-        },
-        {
-          "id": "tools-take-the-cpu-budget",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "bun-and-the-node-runners-take-a-budget-of-2"
-            ]
-          }
-        },
-        {
-          "id": "test-infra-flags",
+          "id": "test-environment",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -1400,77 +572,9 @@
             "kind": "acceptance",
             "checks": [
               "test-declares-the-infra-flags",
-              "infra-down-reaches-test-env-up-and-its-teardown"
-            ]
-          }
-        },
-        {
-          "id": "test-env-follows-the-generated-declaration",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
+              "infra-down-reaches-test-env-up-and-its-teardown",
               "test-env-is-planned-for-a-project-that-depends-on-the-database-package",
               "test-env-stays-out-of-a-project-without-a-database"
-            ]
-          }
-        },
-        {
-          "id": "a-passing-test-reports-its-counts",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-summary-names-the-database-the-run-provisioned",
-              "the-summary-gives-the-counts-of-a-passing-run"
-            ]
-          }
-        },
-        {
-          "id": "serve-starts-the-declared-database",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "serve-hands-the-served-process-the-binding-of-its-development-database"
-            ]
-          }
-        },
-        {
-          "id": "a-test-run-keys-on-the-javascript-its-dependencies-emit",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-type-or-comment-change-keeps-the-emit-manifest",
-              "what-runs-moves-the-emit-manifest",
-              "a-transforming-hook-keys-every-module-on-its-bytes",
-              "the-test-environment-relays-what-generate-wrote"
-            ]
-          }
-        },
-        {
-          "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-serve-process-watches-only-outside-the-watch-loop"
             ]
           }
         },
@@ -1484,34 +588,6 @@
             "kind": "acceptance",
             "checks": [
               "each-app-skill-names-its-task-and-fits-its-bound"
-            ]
-          }
-        },
-        {
-          "id": "a-local-compile-targets-the-host",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "an-unbound-compile-targets-the-host",
-              "the-host-platform-keys-the-compile"
-            ]
-          }
-        },
-        {
-          "id": "pre-build-hooks-run-through-the-framework-runner",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "hooks-run-through-the-framework-runner",
-              "an-unread-runner-protocol-runs-each-hook"
             ]
           }
         }

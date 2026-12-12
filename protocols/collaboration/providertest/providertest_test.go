@@ -314,8 +314,8 @@ func memoryTarget(t *testing.T, creates bool) Target {
 }
 
 func TestTheScenariosPassAgainstACorrectProvider(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "proposal-scenarios", "the-proposal-scenarios-pass-against-a-correct-provider")
-	spectest.Proves(t, "collaboration/provider-contract", "task-scenarios", "the-task-scenarios-pass-against-a-correct-provider")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-proposal-scenarios-pass-against-a-correct-provider")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "the-task-scenarios-pass-against-a-correct-provider")
 	createsNothing := func(name string) bool {
 		return strings.Contains(name, "empty_page") || strings.Contains(name, "finds_nothing") || strings.Contains(name, "another_source")
 	}
@@ -354,7 +354,7 @@ func TestTheCommentScenarioPassesAgainstACorrectProvider(t *testing.T) {
 }
 
 func TestNormalizeGivesListsAnExplicitPage(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "scenarios-normalize-requests", "a-list-request-gets-an-explicit-page")
+	spectest.Proves(t, "collaboration/provider-contract", "shared-scenarios", "a-list-request-gets-an-explicit-page")
 	if got := string(normalize("tasks", 1, "find", `{}`, "")); got != `{"page":{"size":20}}` {
 		t.Errorf("tasks.find normalized to %s", got)
 	}
@@ -378,7 +378,7 @@ func TestUniqueTokensDiffer(t *testing.T) {
 // one that declares none, and PageURLProblem names a declared pageUrl that is
 // missing and an undeclared one that is present.
 func TestTheProposalScenariosCheckTheDeclaredPageURL(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-page-url", "the-proposal-scenarios-check-the-declared-page-url")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "the-proposal-scenarios-check-the-declared-page-url")
 	creates := func(name string) bool {
 		return !strings.Contains(name, "finds_nothing") && !strings.Contains(name, "another_source")
 	}
@@ -415,7 +415,7 @@ func TestTheProposalScenariosCheckTheDeclaredPageURL(t *testing.T) {
 // ContextProblem names a declared member that is missing, an undeclared one
 // that is present, and a parent progress on a task without a parent.
 func TestTheTaskScenariosCheckTheDeclaredContextMembers(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-task-context", "the-task-scenarios-check-the-declared-context-members")
+	spectest.Proves(t, "collaboration/provider-contract", "task-context", "the-task-scenarios-check-the-declared-context-members")
 	declared := []string{collab.TaskMemberBlockedBy, collab.TaskMemberBlocking, collab.TaskMemberComments}
 	RunTasks(t, func(t *testing.T) Target {
 		m := newMemory()

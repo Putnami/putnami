@@ -92,7 +92,7 @@ func packageTree(t *testing.T, root string) map[string]string {
 }
 
 func TestCopyHookFiles_PackagesBoundAgentContentUnderThePackageName(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-agent-content", "an-npm-package-carries-its-bound-agent-content")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "an-npm-package-carries-its-bound-agent-content")
 	projDir, outDir := npmAgentContentProject(t, "Guide.\n", "")
 	source, err := os.ReadFile(filepath.Join(projDir, proto.ManifestFilename))
 	if err != nil {
@@ -145,7 +145,7 @@ func TestCopyHookFiles_PackagesBoundAgentContentUnderThePackageName(t *testing.T
 }
 
 func TestCopyHookFiles_AFilesAllowlistMustCarryTheAgentContent(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-agent-content", "a-files-allowlist-must-carry-the-content")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-files-allowlist-must-carry-the-content")
 	for _, tc := range []struct {
 		files string
 		want  string
@@ -175,7 +175,7 @@ func TestCopyHookFiles_AFilesAllowlistMustCarryTheAgentContent(t *testing.T) {
 }
 
 func TestCopyHookFiles_RefusesAgentContentItCannotBind(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-agent-content", "content-the-package-cannot-bind-fails-packaging")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "content-the-package-cannot-bind-fails-packaging")
 	t.Run("content the declared policy forbids", func(t *testing.T) {
 		projDir, outDir := npmAgentContentProject(t, "Paste the password here.\n", "")
 		err := copyHookFiles(projDir, outDir, "1.4.0")

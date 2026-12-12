@@ -191,7 +191,7 @@ func TestIsTypeCheckFile(t *testing.T) {
 }
 
 func TestRunTypeCheck_ProjectTypesKeepTheProjectsCompilerOptions(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runner-choice", "a-vitest-or-jest-project-type-checks-with-its-own-compiler-options")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-vitest-or-jest-project-type-checks-with-its-own-compiler-options")
 	dir := t.TempDir()
 	writeProjectFiles(t, dir, "tsconfig.json", "src/sum.test.ts")
 	var args []string
@@ -217,7 +217,7 @@ func TestRunTypeCheck_ProjectTypesKeepTheProjectsCompilerOptions(t *testing.T) {
 }
 
 func TestResolveTypeChecker(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-type-checker-choice", "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it")
 	for param, want := range map[string]string{"tsc": TypeCheckerTsc, "bun": TypeCheckerBun} {
 		got, err := ResolveTypeChecker(param, "bun", t.TempDir())
 		if err != nil || got != want {
@@ -227,7 +227,7 @@ func TestResolveTypeChecker(t *testing.T) {
 }
 
 func TestResolveTypeChecker_RefusesAnUnknownValue(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-type-checker-choice", "an-unknown-type-checker-fails-the-task-naming-the-choices")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "an-unknown-type-checker-fails-the-task-naming-the-choices")
 	_, err := ResolveTypeChecker("tsgo", "bun", t.TempDir())
 	if err == nil {
 		t.Fatal("an unknown type-checker resolved")
@@ -304,7 +304,7 @@ func TestRunTypeCheck_BunKeepsTheProjectsCompilerOptions(t *testing.T) {
 }
 
 func TestRunTypeCheck_BunRefusesABunWithoutBunCheck(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-type-checker-choice", "a-bun-without-bun-check-fails-the-task-naming-the-version")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-bun-without-bun-check-fails-the-task-naming-the-version")
 	dir := t.TempDir()
 	writeProjectFiles(t, dir, "tsconfig.json", "src/index.ts")
 	withMockExec(t, func(_ string, a []string, _ ...exec.Option) (*exec.Result, error) {
@@ -327,7 +327,7 @@ func TestRunTypeCheck_BunRefusesABunWithoutBunCheck(t *testing.T) {
 }
 
 func TestRunTypeCheck_ACheckScriptNeverChoosesBunCheck(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-type-checker-choice", "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it")
 	dir := t.TempDir()
 	writeProjectFiles(t, dir, "tsconfig.json", "src/index.ts")
 	manifest := `{"name":"app","scripts":{"check":"bun check","typecheck":"bun check","test":"bun check && bun test"}}`

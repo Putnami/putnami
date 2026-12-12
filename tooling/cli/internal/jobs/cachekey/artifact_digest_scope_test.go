@@ -12,7 +12,7 @@ import (
 // output folds no mode at all.
 func TestArtifactDigest_ADirectoryFoldsTheExecutableBitAlone(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	tree := func(mode uint32) string {
 		return ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{
 			{Path: "a.js", Mode: 0o644, Digest: "sha256:aa"},
@@ -42,7 +42,7 @@ func TestArtifactDigest_ADirectoryFoldsTheExecutableBitAlone(t *testing.T) {
 // excludes nothing, or a file artifact, digests every file.
 func TestPortArtifactDigest_LeavesTheExcludedSubpathsOut(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-folds-the-artifact-it-binds", "the-same-artifact-bytes-keep-the-consumer-key")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	task := extension.TaskDefinition{
 		Outputs: map[string]extension.TaskOutputPort{
 			"schema": {Kind: extension.OutputKindDirectory, ArtifactExcludes: []string{"feature-evidence"}},

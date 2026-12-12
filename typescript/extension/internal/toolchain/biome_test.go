@@ -71,7 +71,7 @@ func TestResolveBiome_NativeProgramOfTheHostPlatformPackage(t *testing.T) {
 			if c.host.musl {
 				check = "a-musl-host-starts-the-musl-biome"
 			}
-			spectest.Proves(t, "typescript/typescript-project-toolchain", "no-node-on-the-host", check)
+			spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", check)
 
 			got, err := resolveBiomeOn(c.host, project, root)
 			if err != nil {
@@ -94,7 +94,7 @@ func TestResolveBiome_NativeProgramOfTheHostPlatformPackage(t *testing.T) {
 // Without the platform package of the host, biome is the JavaScript launcher,
 // and bun starts it.
 func TestResolveBiome_LauncherStartsThroughBunWithoutThePlatformPackage(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "no-node-on-the-host", "a-missing-platform-package-starts-the-launcher-with-bun")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "a-missing-platform-package-starts-the-launcher-with-bun")
 	root := t.TempDir()
 	launcher := writeShim(t, root, "biome")
 	if err := os.WriteFile(launcher, []byte("#!/usr/bin/env node\nrequire('child_process');\n"), 0o755); err != nil {

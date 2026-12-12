@@ -30,7 +30,7 @@ const commandLayerManifest = `{
 // the expanded step job carries the opt-out; stamped 22, discovery skips it
 // with the reason and the remedy.
 func TestLoadExtension_CommandLayerInputsRequiresItsContract(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-step-may-read-no-command-option-layer",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-manifest-with-command-layer-inputs-requires-contract-23")
 
 	dir := t.TempDir()

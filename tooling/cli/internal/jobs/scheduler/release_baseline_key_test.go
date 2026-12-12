@@ -114,7 +114,7 @@ func headOf(t *testing.T, root string) string {
 // and each input of the verdict moves it.
 func TestTheAPICheckKeysOnTheReleaseBaselineNotTheCommit(t *testing.T) {
 	repotest.Require(t)
-	spectest.Proves(t, "cli/job-planning-execution", "release-baseline-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-release-baseline-keys-on-the-line-tag-and-the-breaking-marker")
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")

@@ -228,7 +228,7 @@ func TestTruncate(t *testing.T) {
 // the renderer orders those commands alphabetically: without a vocabulary,
 // every column is in alphabetical order.
 func TestColumnsNoVocabularyNamesRankAfterItAlphabetically(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"columns-no-vocabulary-names-rank-after-it-alphabetically")
 	initial := ColorsEnabled()
 	SetColorsEnabled(false)
@@ -283,7 +283,7 @@ func TestColumnsNoVocabularyNamesRankAfterItAlphabetically(t *testing.T) {
 // TestLiveColumnsFollowTheVocabulary: the renderer orders each row's commands
 // and the summary columns by the vocabulary it was given.
 func TestLiveColumnsFollowTheVocabulary(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-verb-vocabulary", "the-live-view-orders-columns-by-the-loaded-vocabulary")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "the-live-view-orders-columns-by-the-loaded-vocabulary")
 	initial := ColorsEnabled()
 	SetColorsEnabled(false)
 	t.Cleanup(func() { SetColorsEnabled(initial) })
@@ -1271,7 +1271,7 @@ func TestFinalSummaryBlocks(t *testing.T) {
 // A cell reads the metrics its command's kind names, whatever the command is
 // called, and a command without a kind shows its status only.
 func TestLiveCellValuesFollowTheDeclaredKind(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"a-live-cell-values-by-the-declared-kind")
 	none := extensionproto.CommandTraits{}
 	warnings := []jobs.RawJobEvent{metricEvent("lint-warnings", 2, "count")}
@@ -1316,7 +1316,7 @@ func TestLiveCellValuesFollowTheDeclaredKind(t *testing.T) {
 // commands with a kind aggregate and explain like the first-party verbs, and
 // a lint or test without a kind reports its status only.
 func TestTasksLineAndFailureCauseFollowTheKind(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"the-tasks-line-and-failure-cause-follow-the-kind")
 	none := extensionproto.CommandTraits{}
 	check := makeLiveTestJobWithTraits("app", "check", devVerbTraits["lint"])
@@ -1459,7 +1459,7 @@ func TestFinalSummaryVisibleSummary(t *testing.T) {
 // A lifecycle run prints a summary the job marks always visible, such as the
 // plan of deps add --dry-run, and no session summary.
 func TestLifecycleFinishPrintsAVisibleSummary(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "deps-edit-runs-in-the-project-extension",
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
 		"a-lifecycle-run-prints-an-always-visible-summary")
 	edit := makeLiveTestJob("api", "deps-edit")
 	r, errOut := newTestRenderer(t, 140, edit)
@@ -1676,7 +1676,7 @@ func TestNarrowTerminalDropsColumns(t *testing.T) {
 // diagnostics tally, the verification counts, the produced files, a registry
 // publication, and last a cloud effect.
 func TestNarrowTerminalHidesColumnsByAchievementPriority(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"cell-width-and-hide-priority-derive-from-traits")
 	traits := []extensionproto.CommandTraits{
 		devVerbTraits["lint"],

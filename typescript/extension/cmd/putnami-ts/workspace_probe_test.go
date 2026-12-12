@@ -465,7 +465,7 @@ func npmMemberDeclaration(t *testing.T, raw json.RawMessage) (releaseset.MemberD
 // to the SDK; this extension declares `uses: ["oci"]` and contributes members
 // to it.
 func TestProbe_DeclaresNpmAndOciMembers(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-ecosystem-profile", "probe-declares-npm-and-oci-members")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "probe-declares-npm-and-oci-members")
 
 	root := probeFixture(t)
 	writeProbeFile(t, filepath.Join(root, "apps", "web", "putnami.json"),

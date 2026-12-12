@@ -7,7 +7,7 @@ import (
 )
 
 func TestAdmissionChargesTheMeasuredOccupancyNotItsRoundedCeiling(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	t.Parallel()
 	alloc := newCPUAllocator(4, "")
 	job := statJob("/measured", "test")
@@ -52,7 +52,7 @@ func TestAdmissionChargesTheMeasuredOccupancyNotItsRoundedCeiling(t *testing.T) 
 }
 
 func TestAdmissionChargesALiftedCeilingWhole(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	t.Parallel()
 	alloc := newCPUAllocator(4, "")
 	job := statJob("/long-pole", "test")
@@ -71,7 +71,7 @@ func TestAdmissionChargesALiftedCeilingWhole(t *testing.T) {
 }
 
 func TestAdmissionChargesTheOccupancyMeasuredAtTheGrantedCeiling(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	t.Parallel()
 	job := statJob("/batched", "lint")
 	job.ResourceProfile = taskResourceProfile{Observations: []taskResourceObservation{
@@ -92,7 +92,7 @@ func TestAdmissionChargesTheOccupancyMeasuredAtTheGrantedCeiling(t *testing.T) {
 }
 
 func TestColdTaskKeepsTheWholeMachine(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-cold-task-is-granted-the-machine-and-charged-one-cpu")
 	t.Parallel()
 	pool := newResourcePool(4, 0, nil)
 	if first := pool.grantCeiling(4, true); first != 4 {
@@ -111,7 +111,7 @@ func TestColdTaskKeepsTheWholeMachine(t *testing.T) {
 }
 
 func TestATaskWithHistoryIsGrantedTheCPUsLeftFreeAboveItsCeiling(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "a-task-with-history-is-granted-at-least-the-cpus-left-free")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-task-with-history-is-granted-at-least-the-cpus-left-free")
 	t.Parallel()
 	pool := newResourcePool(4, 0, nil)
 	// The last task of a run, measured at one CPU while it shared the machine,
@@ -132,7 +132,7 @@ func TestATaskWithHistoryIsGrantedTheCPUsLeftFreeAboveItsCeiling(t *testing.T) {
 }
 
 func TestAcquireGroupCPUBudgetGrantsTheCPUsLeftFree(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "a-task-with-history-is-granted-at-least-the-cpus-left-free")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-task-with-history-is-granted-at-least-the-cpus-left-free")
 	t.Parallel()
 	scheduler := &Scheduler{cpuAlloc: newCPUAllocator(4, ""), resources: newResourcePool(4, 0, nil)}
 	known := statJob("/known", "test")
@@ -167,7 +167,7 @@ func TestAcquireGroupCPUBudgetGrantsTheCPUsLeftFree(t *testing.T) {
 }
 
 func TestAWaitingExecutionStartsWhileAnyCPUIsFree(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	pool := newResourcePool(4, 0, nil)
 	occupied, _ := pool.tryAcquire(resourceRequest{cpuMilli: 4 * milliCPU})
 	admitted := make(chan resourceReservation, 2)
@@ -202,7 +202,7 @@ func TestAWaitingExecutionStartsWhileAnyCPUIsFree(t *testing.T) {
 }
 
 func TestARequestChargingNoCPUIsAdmittedWhileTheChargesExceedTheCapacity(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-scheduler-admits-the-cpu-it-grants", "admission-charges-the-measured-occupancy")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	t.Parallel()
 	pool := newResourcePool(2, 0, nil)
 	first, _ := pool.tryAcquire(resourceRequest{cpuMilli: 1_500})

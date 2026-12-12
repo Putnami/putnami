@@ -325,7 +325,7 @@ var developmentSpellings = []string{
 // and the command surface lists none of them.
 func TestCatalog_DeclaresNoJobCommand(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "no-core-development-verb", "the-catalog-declares-no-job-command")
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "the-catalog-declares-no-job-command")
 	for _, command := range catalog {
 		if command.Kind != KindStructured {
 			t.Errorf("%q has kind %d, want every catalog entry structured", command.Path, command.Kind)

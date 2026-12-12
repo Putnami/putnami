@@ -8,7 +8,7 @@ import (
 )
 
 func TestVerboseOnlyControlsProducerVisibility(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "test-verbose-never-changes-the-bun-invocation-or-verdicts")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "test-verbose-never-changes-the-bun-invocation-or-verdicts")
 	t.Parallel()
 	quiet := buildTestArgs("/out", TestParams{Coverage: true, Timeout: 5000})
 	verbose := buildTestArgs("/out", TestParams{Coverage: true, Timeout: 5000, Verbose: true})

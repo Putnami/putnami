@@ -86,7 +86,7 @@ func assertNoMatrixOutputs(t *testing.T, f *captureFixture) {
 // recorded in a local result-only entry, and the next run that does not read
 // the files is served from it without asking the provider.
 func TestResultOnlyHitPlacesNoBlobAndWritesNothing(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-hit-no-job-waits-for-moves-no-bytes")
 	server := newFakeCacheServer()
 	server.echoResultOnly()
@@ -231,7 +231,7 @@ func TestResultOnlyHintIsAQuietMiss(t *testing.T) {
 // and its key reads a file the task writes or the task declares an output its
 // dependents read.
 func TestResultOnlyRestoresTheFilesOfATaskALaterJobWaitsFor(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-hit-a-planned-job-waits-for-keeps-its-files")
 	cases := map[string]func(later, task *ScheduledJob){
 		"depends on": func(later, task *ScheduledJob) { later.DependsOn = []string{task.Key()} },
@@ -284,7 +284,7 @@ func TestResultOnlyRestoresTheFilesOfATaskALaterJobWaitsFor(t *testing.T) {
 // rule: a job serialized after a task, whose key reads no file the task writes,
 // only orders the two jobs. The task stays result-only, as a leaf does.
 func TestAnOrderOnlyWaiterLeavesATaskResultOnly(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"an-order-only-waiter-whose-key-reads-nothing-the-task-writes-leaves-it-result-only")
 	server := newFakeCacheServer()
 	server.echoResultOnly()
@@ -319,7 +319,7 @@ func TestAnOrderOnlyWaiterLeavesATaskResultOnly(t *testing.T) {
 // files restores the full entry from the provider, and executes the task when
 // that restore fails. The result-only entry serves neither.
 func TestRunThatReadsTheFilesNeverServesAResultOnlyEntry(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-run-that-reads-the-files-restores-them-or-executes")
 	cases := []struct {
 		name         string
@@ -386,7 +386,7 @@ func TestRunThatReadsTheFilesNeverServesAResultOnlyEntry(t *testing.T) {
 // rewrites every output; it never reports the status alone over a half-written
 // tree.
 func TestAFailedFullRestoreNeverFallsBackToTheResultOnlyEntry(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-run-that-reads-the-files-restores-them-or-executes")
 	server := newFakeCacheServer()
 	server.echoResultOnly()
@@ -618,7 +618,7 @@ func TestMinimalRunServesEveryHitWithoutItsFiles(t *testing.T) {
 		"a-hit-no-job-waits-for-moves-no-bytes",
 		"a-hit-a-planned-job-waits-for-keeps-its-files",
 	} {
-		spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore", check)
+		spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", check)
 	}
 	server := newFakeCacheServer()
 	server.echoResultOnly()

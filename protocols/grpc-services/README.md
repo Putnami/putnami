@@ -172,7 +172,7 @@ user change.
   the module boundary before describe promotes any schema. Its tests in
   `go/extension/internal/codegen/describe_test.go` refuse a malformed,
   unsupported-version, wrong-digest and non-canonical inventory, and prove the
-  `go/go-project-toolchain#grpc-inventory-checked-before-promotion` requirement.
+  `go/go-project-toolchain#generated-contracts` requirement.
 - `conformance_test.go` runs the corpus under `fixtures/`.
 - `canonical_test.go` pins the golden bytes and digest, order independence, and
   input purity.

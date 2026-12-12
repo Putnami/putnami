@@ -304,7 +304,7 @@ func rootCorpus() propertyCorpus {
 // exactly when the core's selection is, except where the mutation makes a
 // read the digest cannot see.
 func TestAnUnchangedBasisDigestKeepsTheAnswerExact(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "go-answers-its-input-selectors",
+	spectest.Proves(t, "go/go-project-toolchain", "task-inputs",
 		"an-unchanged-basis-digest-keeps-the-answer-exact")
 	insensitive := caseInsensitive(t, t.TempDir())
 	checked, changed := 0, 0

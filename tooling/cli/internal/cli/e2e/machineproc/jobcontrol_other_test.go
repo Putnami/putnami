@@ -22,9 +22,9 @@ func TestJobControlChecksRunOnlyOnLinux(t *testing.T) {
 		{"a-background-job-is-never-held-by-its-terminal", "a-job-that-sets-the-terminal-ends-in-a-worker-and-in-its-own-process"},
 		{"a-background-job-is-never-held-by-its-terminal", "a-job-that-reads-the-terminal-gets-eio"},
 		{"a-background-job-is-never-held-by-its-terminal", "a-process-stopped-by-job-control-is-reported-and-ended"},
-		{"a-workspace-hook-is-never-held-by-its-terminal", "a-hook-that-sets-the-terminal-ends-before-its-timeout"},
-		{"a-workspace-hook-is-never-held-by-its-terminal", "a-hook-that-reads-the-terminal-gets-eio"},
-		{"a-workspace-hook-is-never-held-by-its-terminal", "a-hook-stopped-by-job-control-is-reported-as-stopped"},
+		{"a-background-job-is-never-held-by-its-terminal", "a-hook-that-sets-the-terminal-ends-before-its-timeout"},
+		{"a-background-job-is-never-held-by-its-terminal", "a-hook-that-reads-the-terminal-gets-eio"},
+		{"a-background-job-is-never-held-by-its-terminal", "a-hook-stopped-by-job-control-is-reported-as-stopped"},
 	} {
 		spectest.ProvenOnlyOn(t, jobControlHosts, "cli/job-planning-execution", binding.requirement, binding.check)
 	}

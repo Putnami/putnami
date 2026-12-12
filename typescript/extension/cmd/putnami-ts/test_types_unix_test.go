@@ -66,7 +66,7 @@ func typeCheckDiagnostics(t *testing.T, ctx *pctx.Context, checker string) []str
 }
 
 func TestTestTypesFailsOnATypeErrorInATestFile(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-files-are-type-checked", "a-type-error-in-a-test-file-fails-the-test-command")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-type-error-in-a-test-file-fails-the-test-command")
 	ctx := typeCheckStarter(t, map[string]string{
 		"test/wrong.test.ts": "import { handle } from '../src/main';\n\nexport const status: string = handle(new Request('http://localhost/')).status;\n",
 	})
@@ -84,7 +84,7 @@ func TestTestTypesFailsOnATypeErrorInATestFile(t *testing.T) {
 }
 
 func TestTestTypesFailsOnAnUnusedExpectErrorInATestFile(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-files-are-type-checked", "an-unused-ts-expect-error-in-a-test-file-fails-the-test-command")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "an-unused-ts-expect-error-in-a-test-file-fails-the-test-command")
 	ctx := typeCheckStarter(t, map[string]string{
 		"test/unused.test.ts": "// @ts-expect-error unused\nexport const ok: number = 1;\n",
 	})
@@ -166,7 +166,7 @@ func typeCheckFindings(t *testing.T, ctx *pctx.Context, checker string) []string
 }
 
 func TestTestTypesBunCheckReportsTheFindingsTscReports(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-type-checker-choice", "bun-check-reports-the-findings-tsc-reports")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "bun-check-reports-the-findings-tsc-reports")
 	ctx := typeCheckStarter(t, map[string]string{
 		"package.json":        `{"name":"webapp","private":true,"main":"src/main.ts","scripts":{"check":"exit 0"}}` + "\n",
 		"test/wrong.test.ts":  "import { handle } from '../src/main';\n\nexport const status: string = handle(new Request('http://localhost/')).status;\n",
@@ -215,7 +215,7 @@ func TestTestTypesFailsOnAnUnknownTypeChecker(t *testing.T) {
 }
 
 func TestTestTypesEmitsNothing(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-files-are-type-checked", "the-type-check-emits-nothing")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-type-check-emits-nothing")
 	ctx := typeCheckStarter(t, map[string]string{
 		"bench/bench.ts": "import { handle } from '../src/main';\n\nexport const response: Response = handle(new Request('http://localhost/'));\n",
 	})
@@ -230,7 +230,7 @@ func TestTestTypesEmitsNothing(t *testing.T) {
 }
 
 func TestTestTypesLeavesANestedProjectToItsOwner(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-files-are-type-checked", "a-nested-project-is-never-type-checked-by-its-parent")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-nested-project-is-never-type-checked-by-its-parent")
 	ctx := typeCheckStarter(t, map[string]string{
 		"clients/ts/putnami.json":       "{}\n",
 		"clients/ts/test/wrong.test.ts": "export const n: number = 'not a number';\n",

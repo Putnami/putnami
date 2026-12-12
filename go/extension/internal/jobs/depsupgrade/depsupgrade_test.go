@@ -664,7 +664,7 @@ func TestDepsUpgrade_ReconcilesIntroducedFrameworkClosure(t *testing.T) {
 // upgraded like one the legacy "projects" member names: `go get` moves its
 // go.putnami.dev requirement to the release.
 func TestDepsUpgrade_UpgradesAStandaloneProjectDeclaredThroughIncludes(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "included-members-are-go-projects", "included-standalone-members-are-upgraded")
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "included-standalone-members-are-upgraded")
 	t.Parallel()
 	const previous = "v0.1.0-aaaa1111"
 	const target = "v0.1.0-bbbb4444"
@@ -1004,7 +1004,7 @@ func TestDepsUpgrade_PropagatesWithoutDeclaredGoProjects(t *testing.T) {
 // together, and one the origin may not even serve.
 func TestDepsUpgrade_ChannelResolvesEachModuleIndependently(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "go/go-project-toolchain", "per-module-channel-resolution", "modules-pin-independently")
+	spectest.Proves(t, "go/go-project-toolchain", "channels", "modules-pin-independently")
 	ws := sandboxWorkspace(t)
 	const inherited = "v0.1.0-aaaa1111"
 	const moved = "v0.1.0-bbbb2222"
@@ -1517,7 +1517,7 @@ func TestFetcher(t *testing.T) {
 // a hosted run: it would reach the network outside GOPROXY and rewrite the
 // locked files.
 func TestDepsUpgrade_RefusesOfflineDependencies(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"deps-upgrade-refuses-offline-dependencies")
 	t.Parallel()
 	ws := sandboxWorkspace(t)

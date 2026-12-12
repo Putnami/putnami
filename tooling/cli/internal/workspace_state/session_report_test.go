@@ -299,7 +299,7 @@ func coverageEntry(projectID, projectName string, percentage float64, granularit
 // serves it only to a session naming `check`. A job without a summary records
 // no row, and neither does a job of a command of another kind.
 func TestSessionCoverageIsRecordedAndReplayedUnderItsCommand(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"coverage-is-recorded-and-replayed-under-the-command-that-measured-it")
 	t.Parallel()
 	store := NewSessionStore(t.TempDir())

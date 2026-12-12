@@ -17,7 +17,7 @@ import (
 // cacheable job folds computes no identity for them.
 func TestPrecomputeKeys_AKeylessDependencyMovesTheKeyOfItsDependent(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-reads-a-dependency-that-publishes-none", "a-keyless-dependency-moves-the-key-of-its-dependent")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-keyless-dependency-moves-the-key-of-its-dependent")
 	ws := makeExecutorTestWorkspace(t)
 	graph := cacheableJob("graph", "/proj", "proj", "proj")
 	graph.JobDef.Cache = false
@@ -80,7 +80,7 @@ func TestPrecomputeKeys_AKeylessDependencyMovesTheKeyOfItsDependent(t *testing.T
 // contributes nothing.
 func TestPrecomputeKeys_AnUpstreamEditBehindAKeylessOwnBuildMovesTheKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-reads-a-dependency-that-publishes-none", "a-keyless-dependency-moves-the-key-of-its-dependent")
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-keyless-dependency-moves-the-key-of-its-dependent")
 	ws := makeExecutorTestWorkspace(t)
 	upstream := cacheableJob("graph", "/proj", "proj", "proj")
 	upstream.JobDef.Cache = false

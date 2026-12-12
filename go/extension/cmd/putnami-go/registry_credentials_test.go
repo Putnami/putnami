@@ -245,7 +245,7 @@ func TestRefreshModuleOriginCredential_RefreshesACallerPinnedNetrc(t *testing.T)
 // the offline signal no job asks for a credential or writes one into the home,
 // even for a workspace that declares an origin and pins no NETRC.
 func TestRefreshModuleOriginCredential_SkipsOffline(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "hosted-run-dependencies",
+	spectest.Proves(t, "go/go-project-toolchain", "registries",
 		"an-offline-job-refreshes-no-credential")
 	root := declaringWorkspace(t)
 	hosts := stubGoCredential(t, registrycred.Outcome{Kind: registrycred.KindMaterialized})

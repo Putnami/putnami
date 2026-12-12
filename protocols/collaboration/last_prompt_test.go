@@ -15,7 +15,7 @@ import (
 // lastPrompt on sync, and the member on status withdraws the contract
 // version, because status does not declare it.
 func TestReadProviderOffer_DeclaredLastPrompt(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-last-prompt", "only-missions-sync-declares-last-prompt")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-missions-sync-declares-last-prompt")
 	declare := func(operation string, members []string) map[string]extension.ProviderDeclaration {
 		missions := fullProvider(ContractMissions)
 		missions.Operations[OperationStatus] = providerOperation(ContractMissions, OperationStatus)
@@ -45,7 +45,7 @@ func TestReadProviderOffer_DeclaredLastPrompt(t *testing.T) {
 // most MaxLastPromptLength characters, on several lines and in any script;
 // it refuses a longer one and a NUL character.
 func TestLastPrompt_Bounds(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-last-prompt", "a-last-prompt-is-bounded-text")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "a-last-prompt-is-bounded-text")
 	cases := []struct {
 		name  string
 		value string

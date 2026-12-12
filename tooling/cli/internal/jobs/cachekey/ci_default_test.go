@@ -9,7 +9,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-const ciDefaultRequirement = "a-flag-takes-its-ci-default-when-ci-is-set"
+const ciDefaultRequirement = "extension-manifests"
 
 // fixFlagJob is a lint job whose fix flag defaults on and off in CI.
 func fixFlagJob() *extension.JobDefinition {

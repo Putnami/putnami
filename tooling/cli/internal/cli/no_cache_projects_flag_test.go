@@ -18,7 +18,7 @@ import (
 // and therefore never moves a cache key.
 func TestNoCacheProjectsIsAnExecutionPolicyFlag(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"no-cache-projects-is-execution-policy-only")
 
 	parsed := ParseArgs([]string{"build", "--no-cache-projects", "/go/samples/service-to-service"}, nil, nil)
@@ -98,7 +98,7 @@ func TestNoCacheProjectsIsAnExecutionPolicyFlag(t *testing.T) {
 // receive a parameter — and therefore a cache-key input — nobody wrote.
 func TestNoCacheProjectsIsNotReadAsANegatedBooleanFlag(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "scoped-cache-bypass",
+	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"no-cache-projects-is-execution-policy-only")
 
 	declared := map[string]extension.FlagDefinition{

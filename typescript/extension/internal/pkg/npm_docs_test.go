@@ -26,7 +26,7 @@ func writeDocFile(t *testing.T, root, rel, content string) {
 }
 
 func TestCopyDocFiles_LeavesDecisionRecordsAndContributorPagesOut(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-user-documentation", "contributor-records-stay-in-the-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "contributor-records-stay-in-the-repository")
 	projectRoot, outputPath := t.TempDir(), t.TempDir()
 	writeDocFile(t, projectRoot, "doc/guide.md", "Guide.\n")
 	writeDocFile(t, projectRoot, "doc/nested/page.md", "Page.\n")
@@ -81,7 +81,7 @@ func TestRepositoryDocLinks(t *testing.T) {
 }
 
 func TestRewriteDocLinks_PointsLinksThePackageDoesNotHoldAtTheRepository(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-user-documentation", "a-repository-only-link-points-at-the-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-repository-only-link-points-at-the-repository")
 	packageDir := t.TempDir()
 	writeDocFile(t, packageDir, "doc/guide.md", "Guide.\n")
 	writeDocFile(t, packageDir, "AI.md", strings.Join([]string{
@@ -127,7 +127,7 @@ func TestRewriteDocLinks_PointsLinksThePackageDoesNotHoldAtTheRepository(t *test
 }
 
 func TestRewriteDocLinks_ReducesALinkToItsTextWithoutARepository(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-user-documentation", "without-a-repository-the-link-keeps-its-text")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "without-a-repository-the-link-keeps-its-text")
 	packageDir := t.TempDir()
 	writeDocFile(t, packageDir, "README.md", "The [spec](specs/api.json) and ![diagram](doc/a.png).\n[release]: ../RELEASE.md\nEnd.\n")
 
@@ -142,7 +142,7 @@ func TestRewriteDocLinks_ReducesALinkToItsTextWithoutARepository(t *testing.T) {
 }
 
 func TestRewriteDocLinks_ReadsFootnotesBadgesAndAngleDestinations(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-user-documentation", "a-repository-only-link-points-at-the-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-repository-only-link-points-at-the-repository")
 	source := strings.Join([]string{
 		"A note[^1] and a [badge](<specs/a b.json>).",
 		"[![Build](doc/badge.svg)](specs/ci.json) and [license](../../../LICENSE.md#terms).",
@@ -207,7 +207,7 @@ func npmDocsWorkspace(t *testing.T, projectPath, rootPackageJSON, packageJSON st
 }
 
 func TestPackageNpm_ShipsUserDocumentationWithLinksThatResolve(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-user-documentation", "a-repository-only-link-points-at-the-repository")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "a-repository-only-link-points-at-the-repository")
 	// The project names no repository: it inherits the workspace root's, which
 	// has no directory, so the links locate the project at its project path.
 	wsDir, projRoot := npmDocsWorkspace(t, "packages/web",
@@ -242,7 +242,7 @@ func TestPackageNpm_ShipsUserDocumentationWithLinksThatResolve(t *testing.T) {
 // packed file list: no decision record, no contributor page, and no relative
 // link the package does not resolve.
 func TestFrameworkPackagesShipOnlyUserDocumentation(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-user-documentation", "framework-packages-ship-only-user-documentation")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-packages", "framework-packages-ship-only-user-documentation")
 	frameworkRoot := filepath.Join("..", "..", "..", "framework")
 	entries, err := os.ReadDir(frameworkRoot)
 	if err != nil {

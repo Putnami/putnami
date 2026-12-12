@@ -15,7 +15,7 @@ import (
 // executable. An entry whose executable is missing fails the task's runtime
 // instead of running the main executable in its place.
 func TestRuntimeEntry_ATaskRunsItsEntry(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-task-runs-its-runtime-entry")
 	runtimeRoot := t.TempDir()
 	for _, name := range []string{"putnami-go", "putnami-go-codegen"} {

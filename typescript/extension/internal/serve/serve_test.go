@@ -71,7 +71,7 @@ func TestResolvePort_InvalidEnvVar(t *testing.T) {
 // ---- ResolveEntrypoint ----
 
 func TestResolveEntrypoint_ExplicitEntrypoint(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-entrypoint", "an-explicit-entrypoint-is-used-as-given")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "an-explicit-entrypoint-is-used-as-given")
 	ep, err := ResolveEntrypoint("/any/path", "src/server.ts")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -82,7 +82,7 @@ func TestResolveEntrypoint_ExplicitEntrypoint(t *testing.T) {
 }
 
 func TestResolveEntrypoint_NoPackageJSON(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-entrypoint", "a-missing-package-manifest-is-a-user-facing-error")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "a-missing-package-manifest-is-a-user-facing-error")
 	dir := t.TempDir()
 	_, err := ResolveEntrypoint(dir, "")
 	if err == nil {
@@ -91,7 +91,7 @@ func TestResolveEntrypoint_NoPackageJSON(t *testing.T) {
 }
 
 func TestResolveEntrypoint_PackageJSONNoServeExport(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-entrypoint", "a-missing-serve-export-is-a-user-facing-error")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "a-missing-serve-export-is-a-user-facing-error")
 	dir := t.TempDir()
 	content := `{"name": "@test/pkg", "exports": {"./index": "./dist/index.js"}}`
 	os.WriteFile(dir+"/package.json", []byte(content), 0644)
@@ -103,7 +103,7 @@ func TestResolveEntrypoint_PackageJSONNoServeExport(t *testing.T) {
 }
 
 func TestResolveEntrypoint_PackageJSONWithServeExport(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-entrypoint", "the-entrypoint-resolves-from-the-serve-export")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "the-entrypoint-resolves-from-the-serve-export")
 	dir := t.TempDir()
 	content := `{"name": "@test/pkg", "exports": {"./serve": "./dist/serve.js"}}`
 	os.WriteFile(dir+"/package.json", []byte(content), 0644)
@@ -680,7 +680,7 @@ func TestTerminate_FailedSIGTERMKillsAtOnce(t *testing.T) {
 // receives SIGTERM. Signaling the *group* (negative PGID) must reach that
 // grandchild, not just the group leader.
 func TestTerminateProcessGroup_ReapsRealGrandchild(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-supervision", "the-whole-child-process-group-is-terminated")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve", "the-whole-child-process-group-is-terminated")
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
@@ -776,7 +776,7 @@ func TestTerminateGrace_EndsBeforeTheRunnerKillsTheJob(t *testing.T) {
 // The served process reads the development database's binding from
 // DATABASE_BINDINGS; one the environment sets wins.
 func TestBuildServeEnvHandsTheDevelopmentDatabaseBinding(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-starts-the-declared-database",
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve",
 		"serve-hands-the-served-process-the-binding-of-its-development-database")
 	binding := `{"protocolVersion":1,"databases":{"default":{"engine":"postgres"}}}`
 	t.Setenv(EnvDatabaseBindings, "")

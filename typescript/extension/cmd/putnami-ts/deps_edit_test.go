@@ -16,7 +16,7 @@ import (
 )
 
 const depsEditFeature = "typescript/typescript-project-toolchain"
-const depsEditRequirement = "deps-edit-keeps-the-catalog"
+const depsEditRequirement = "dependency-edits"
 
 // depsEditWorkspace writes the given files under a fresh workspace root and
 // returns a context whose params ask for action on the edits.

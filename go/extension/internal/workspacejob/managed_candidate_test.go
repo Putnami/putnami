@@ -25,7 +25,7 @@ import (
 // go command of a release inside the workspace, so the provisioned release
 // wins when a workspace holds both.
 func TestTheProvisionedGoIsARuntimeCompilerCandidate(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-go-is-shared",
+	spectest.Proves(t, "go/go-project-toolchain", "go-toolchain-pin",
 		"the-provisioned-go-is-a-runtime-compiler-candidate")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {

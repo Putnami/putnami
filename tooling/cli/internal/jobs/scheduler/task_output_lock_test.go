@@ -186,7 +186,7 @@ func TestTaskOutputLockKeysAreSortedDedupedAndWorkspaceBound(t *testing.T) {
 // still free.
 func TestTaskOutputLockAcquiresInOneGlobalOrder(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"locks-are-taken-in-one-global-order")
 	root := t.TempDir()
 	jobs := []*ScheduledJob{
@@ -251,7 +251,7 @@ func TestTaskOutputLockAcquiresInOneGlobalOrder(t *testing.T) {
 // execution it does not share.
 func TestTaskOutputLockWaiterHoldsNoWiderKey(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"locks-are-taken-in-one-global-order")
 	root := t.TempDir()
 	running := outputLockJob("proj", "test~exec", nil)
@@ -291,7 +291,7 @@ func TestTaskOutputLockWaiterHoldsNoWiderKey(t *testing.T) {
 // for the whole wait.
 func TestTaskOutputLockWaitLineNamesTheHolder(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"the-wait-names-the-holder-and-ends-on-cancellation")
 	root := t.TempDir()
 	job := outputLockJob("tooling/cli", "test~test", nil)
@@ -524,7 +524,7 @@ func TestTaskOutputLockPreparationKeys(t *testing.T) {
 // still holds the others.
 func TestTaskOutputLockServeKeys(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-command-output-once-it-started",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-keeps-every-other-key-until-capture")
 	root := t.TempDir()
 	clients := extension.ResourceRef{ID: "workspace-clients", Scope: extension.ResourceScopeWorkspace}
@@ -607,7 +607,7 @@ func TestTaskOutputLockServeKeys(t *testing.T) {
 // as held, and the process start releases nothing.
 func TestTaskOutputLockServeKeysKeepADeclaredCommandOutput(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-command-output-once-it-started",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-that-declares-a-command-output-keeps-it-until-capture")
 	root := t.TempDir()
 	serving := outputLockJob("proj", "serve~serve", map[string]extension.DeclaredOutput{
@@ -673,7 +673,7 @@ func TestPreparationWritesProjectTree(t *testing.T) {
 // and leaves nothing behind that could take the lock later.
 func TestTaskOutputLockWaitHonorsCancellation(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"the-wait-names-the-holder-and-ends-on-cancellation")
 	root := t.TempDir()
 	job := outputLockJob("proj", "test~exec", nil)
@@ -748,7 +748,7 @@ func TestTaskOutputLockIsSharedWithinASession(t *testing.T) {
 // the spawning task holds is held for its descendants, and only that key.
 func TestTaskOutputLockReentersAncestorLocks(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-nested-session-reenters-only-its-ancestors-locks")
 	root := t.TempDir()
 	spawner := outputLockJob("proj", "clientgen-sync~sync", nil)
@@ -1062,7 +1062,7 @@ func TestTaskOutputLockReaderKeyModes(t *testing.T) {
 // writes. The reader keeps the hold exclusive until it releases.
 func TestTaskOutputLockRecordSaysReadingOnceOnlyReadersHoldIt(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-reader-and-another-sessions-writer-exclude-each-other")
 	root := t.TempDir()
 	writer := genWriter("build~generate")
@@ -1115,7 +1115,7 @@ func TestTaskOutputLockRecordSaysReadingOnceOnlyReadersHoldIt(t *testing.T) {
 // released.
 func TestTaskOutputLockReadersShareAcrossSessions(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"readers-in-several-sessions-share-their-lock")
 	root := t.TempDir()
 	first := newTestOutputLocks(t, root, "first", "", noWaitLine(t))
@@ -1169,9 +1169,9 @@ func TestTaskOutputLockReadersShareAcrossSessions(t *testing.T) {
 // one, not even a holder record a gone writer left in the lock file.
 func TestTaskOutputLockReaderAndWriterExcludeEachOther(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-reader-and-another-sessions-writer-exclude-each-other")
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-wait-behind-readers-names-no-holder")
 	root := t.TempDir()
 	writer := genWriter("build~generate")
@@ -1338,7 +1338,7 @@ func TestTaskOutputLockCanceledExclusiveNeedReopensTheSharedHold(t *testing.T) {
 // ancestor's shared hold.
 func TestTaskOutputLockInheritedReaderKeyCountsAsHeld(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-output-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-nested-session-reenters-only-its-ancestors-locks")
 	root := t.TempDir()
 	reader := genReader("clientgen-sync~sync")

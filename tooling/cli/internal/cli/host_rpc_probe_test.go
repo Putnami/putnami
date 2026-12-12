@@ -18,7 +18,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-const hostRPCWorkspaceProbe = "host-rpc-workspace-probe"
+const hostRPCWorkspaceProbe = "host-rpc-methods"
 
 // writeProbeExecutable writes content as an executable at path while this
 // process holds off its forks: a child that a parallel test forks meanwhile

@@ -104,7 +104,7 @@ func assertNoPublishedEvents(t *testing.T, events []map[string]any) {
 // spawns nothing but the pack and sends no request to the registry.
 func TestManagedNPMPublishWritesTheOutboxAndUploadsNothing(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-packs-an-outbox-the-strict-reader-accepts")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "managed-publication-packs-only", "the-managed-route-packs-into-the-outbox-and-uploads-nothing")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "the-managed-route-packs-into-the-outbox-and-uploads-nothing")
 	ctx, dir, outboxRoot, requests := managedOutboxNPMContext(t)
 	stubOutboxNPMPack(t)
 
@@ -163,7 +163,7 @@ func TestManagedNPMPublishWritesTheOutboxAndUploadsNothing(t *testing.T) {
 // registry. The engine uploads there and nowhere else.
 func TestManagedNPMOutboxNamesTheResolvedRegistry(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-packs-an-outbox-the-strict-reader-accepts")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "managed-publication-packs-only", "the-managed-route-packs-into-the-outbox-and-uploads-nothing")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "the-managed-route-packs-into-the-outbox-and-uploads-nothing")
 	for name, tc := range map[string]struct {
 		registry   string
 		registries string
@@ -203,7 +203,7 @@ func TestManagedNPMOutboxNamesTheResolvedRegistry(t *testing.T) {
 // Publication without a release-set member is the user's own registry and
 // credentials: it publishes with npm as before and writes no outbox.
 func TestNativeNPMPublishIgnoresTheOutbox(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "managed-publication-packs-only", "a-native-route-ignores-the-outbox")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "a-native-route-ignores-the-outbox")
 	originalRun, originalToken, originalGOOS := npmExecRun, npmResolveRegistryToken, npmGOOS
 	t.Cleanup(func() { npmExecRun, npmResolveRegistryToken, npmGOOS = originalRun, originalToken, originalGOOS })
 	npmGOOS = "linux"
@@ -388,7 +388,7 @@ func fileContents(t *testing.T, root string) map[string]string {
 // workspace, its build outputs included, is unchanged and no temporary file
 // survives the job.
 func TestPublishJobWritesNothingOutsideTheOutbox(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "managed-publication-packs-only", "the-job-writes-nothing-outside-the-outbox")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "the-job-writes-nothing-outside-the-outbox")
 
 	t.Run("npm", func(t *testing.T) {
 		ctx, dir, outboxRoot, _ := managedOutboxNPMContext(t)
@@ -464,7 +464,7 @@ func TestPublishJobWritesNothingOutsideTheOutbox(t *testing.T) {
 // Without the outbox, a managed publication uploads, verifies and reports its
 // member exactly as before, and nothing names an outbox.
 func TestPublishWithoutTheOutboxIsUnchanged(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "managed-publication-packs-only", "without-the-outbox-publication-is-unchanged")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "without-the-outbox-publication-is-unchanged")
 	ctx, dir := makeTestCtx(t)
 	ctx.Params = pctx.Params{"releaseSetPlan": oneMemberNPMPlan(t, "@test/pkg")}
 	stageNPMFixture(t, dir)

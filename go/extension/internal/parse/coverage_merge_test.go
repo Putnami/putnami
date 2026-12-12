@@ -11,7 +11,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-const coverageMergeRequirement = "coverage-profile-lists-each-block-once"
+const coverageMergeRequirement = "batched-tests"
 
 // TestMergeCoverageBlocksMergesRepeatsLikeGoToolCover pins the merge rule of
 // `go tool cover`: a repeated block keeps its first place, its counts are

@@ -26,7 +26,7 @@ const readyEventLine = `{"v":2,"type":"ready","time":"2026-11-19T16:00:00.000Z",
 // capture, so it never finds .gen empty, and the generate loop goes on once
 // the run ended.
 func TestScheduler_ARunNeverSeesAnotherSessionsGenerateEmptyWhatItReads(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "concurrent-session-read-exclusion",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-run-step-never-sees-another-sessions-generate-empty-what-it-reads")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -106,7 +106,7 @@ func TestScheduler_ARunNeverSeesAnotherSessionsGenerateEmptyWhatItReads(t *testi
 // lock: another session's generate of the project runs to completion while
 // the serve step still serves.
 func TestScheduler_AWriterRunsBesideAReadyServeStep(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-serve-step-releases-its-reader-locks-once-ready",
+	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-writer-runs-beside-a-ready-serve-step")
 	f := newOutputRaceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())

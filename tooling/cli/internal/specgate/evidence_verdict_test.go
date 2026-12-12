@@ -77,7 +77,7 @@ func selected(ids ...string) *protocoljob.Selection {
 }
 
 func TestEvidenceVerdictFailsOnTheSelectedProjectsErrors(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings", "an-error-finding-of-a-selected-project-fails-the-run")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "an-error-finding-of-a-selected-project-fails-the-run")
 	fixture := newEvidenceFixture(t,
 		finding("billing/putnami.features.json", "error", "features.duplicate_identity"),
 		finding("ledger/putnami.features.json", "error", "features.parse_error"),
@@ -101,7 +101,7 @@ func TestEvidenceVerdictFailsOnTheSelectedProjectsErrors(t *testing.T) {
 }
 
 func TestEvidenceVerdictLeavesAnUnselectedProjectAlone(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings", "a-finding-of-an-unselected-project-does-not-fail-the-run")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-finding-of-an-unselected-project-does-not-fail-the-run")
 	fixture := newEvidenceFixture(t,
 		finding("ledger/putnami.features.json", "error", "features.parse_error"),
 		finding("ledger/putnami.features.json", "warning", "features.missing_evidence"),
@@ -117,7 +117,7 @@ func TestEvidenceVerdictLeavesAnUnselectedProjectAlone(t *testing.T) {
 }
 
 func TestEvidenceVerdictCountsUnownedFindingsUnderEverySelection(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings", "a-finding-no-project-owns-fails-every-selection")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-finding-no-project-owns-fails-every-selection")
 	fixture := newEvidenceFixture(t, finding("README.md", "error", "docs-links"))
 	sanctions, _ := fixture.verdict(t, selected("/billing"))
 	if len(sanctions) != 1 || sanctions[""].Diagnostics[0].File != "README.md" {
@@ -178,7 +178,7 @@ func TestEvidenceVerdictReadsWhatTheTaskDeclares(t *testing.T) {
 // restore puts the same file back, and the reserved artifact it adds changes
 // nothing the verdict reads.
 func TestEvidenceVerdictReadsACachedTaskAsOneThatRan(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings", "a-cached-task-contributes-its-findings")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-cached-task-contributes-its-findings")
 	fixture := newEvidenceFixture(t, finding("billing/a.md", "error", "docs-links"), finding("ledger/b.md", "warning", "docs-links"))
 	job := fixture.planned[0]
 	ran, ranRefusals := CollectFindings(fixture.ws, fixture.planned, fixture.results)
@@ -202,7 +202,7 @@ func TestEvidenceVerdictReadsACachedTaskAsOneThatRan(t *testing.T) {
 // failed <project>:evidence~verdict result, its diagnostics, the warning count
 // on warn, and a run that the shared reduction then reports as failed.
 func TestEvidenceVerdictFinalizerFailsTheRun(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings", "an-error-finding-of-a-selected-project-fails-the-run")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "an-error-finding-of-a-selected-project-fails-the-run")
 	fixture := newEvidenceFixture(t,
 		finding("billing/a.md", "error", "docs-links"),
 		finding("billing/b.md", "warning", "docs-links"),
@@ -239,7 +239,7 @@ func TestEvidenceVerdictFinalizerFailsTheRun(t *testing.T) {
 // order, and the session record carries every warning as a session record,
 // which adds no task and leaves the run's verdict alone.
 func TestEvidenceWarningsPrintOneLinePerProjectAndRule(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-run-fails-on-its-selected-projects-findings", "warnings-print-one-line-per-project-and-rule")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "warnings-print-one-line-per-project-and-rule")
 	fixture := newEvidenceFixture(t,
 		finding("billing/c.md", "warning", "features.stale_evidence"),
 		finding("billing/b.md", "warning", "features.missing_evidence"),

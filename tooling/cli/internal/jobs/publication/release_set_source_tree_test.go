@@ -30,7 +30,7 @@ func sourceTreePolicy() *ciproto.Distribution {
 // plan a publishing extension receives nor the set the provider releases
 // carries the field, so a reader built before it decodes both strictly.
 func TestReleaseSetSourceTreeIsOffUntilTheRepositoryOptsIn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-source-tree-opt-in", "default-plan-and-set-carry-no-source-tree")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "default-plan-and-set-carry-no-source-tree")
 	for _, policy := range []*ciproto.Distribution{nil, {Namespace: "putnami"}, {Namespace: "putnami", MemberAttribution: true}} {
 		ws := attributionWorkspace(t)
 		useReleaseSetProvenance(t, nil)
@@ -68,7 +68,7 @@ func TestReleaseSetSourceTreeIsOffUntilTheRepositoryOptsIn(t *testing.T) {
 // the repository declares memberSourceTree, every republished member records
 // the tree the provenance read, and the released set carries it.
 func TestReleaseSetSourceTreeFollowsTheRepositoryOptIn(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-source-tree-opt-in", "opted-in-plan-records-the-head-tree-on-republished-members")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "opted-in-plan-records-the-head-tree-on-republished-members")
 	ws := attributionWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	options := releaseSetAllOptions()
@@ -98,7 +98,7 @@ func TestReleaseSetSourceTreeFollowsTheRepositoryOptIn(t *testing.T) {
 // tree whether or not the repository still opts in, and only a republished
 // member records the tree of this checkout.
 func TestReleaseSetSourceTreeIsInheritedVerbatim(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-source-tree-opt-in", "inherited-member-keeps-head-source-tree")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "inherited-member-keeps-head-source-tree")
 	ws := attributionWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	first := releaseSetAllOptions()
@@ -145,7 +145,7 @@ func TestReleaseSetSourceTreeIsInheritedVerbatim(t *testing.T) {
 // the tree again and, when it moved, releases the republished members without
 // one, while an inherited member keeps its head's tree.
 func TestReleaseSetCommitDropsATreeTheCheckoutNoLongerHolds(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-source-tree-opt-in", "commit-drops-a-tree-the-checkout-no-longer-holds")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "commit-drops-a-tree-the-checkout-no-longer-holds")
 	ws := attributionWorkspace(t)
 	useReleaseSetProvenance(t, nil)
 	first := releaseSetAllOptions()
@@ -231,7 +231,7 @@ func TestReleaseSetRepoIsTheSameOnAForeignMachine(t *testing.T) {
 // none on a dirty checkout or outside git, without failing. It sets the
 // environment, so it is not parallel.
 func TestReleaseSetProvenanceReadsTheHeadTree(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "release-set-source-tree-opt-in", "clean-checkout-records-head-tree-whatever-the-bound-revision")
+	spectest.Proves(t, "cli/job-planning-execution", "release-set", "clean-checkout-records-head-tree-whatever-the-bound-revision")
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}

@@ -15,7 +15,7 @@ import (
 // sessionUrl on sync, and the member on status withdraws the contract
 // version, because status does not declare it.
 func TestReadProviderOffer_DeclaredSessionURL(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-session-url", "only-missions-sync-declares-session-url")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "only-missions-sync-declares-session-url")
 	declare := func(operation string, members []string) map[string]extension.ProviderDeclaration {
 		missions := fullProvider(ContractMissions)
 		missions.Operations[OperationStatus] = providerOperation(ContractMissions, OperationStatus)
@@ -42,7 +42,7 @@ func TestReadProviderOffer_DeclaredSessionURL(t *testing.T) {
 // clears the address, and an absolute https address of at most
 // MaxSessionURLLength characters; it refuses any other address.
 func TestSessionURL_Bounds(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-session-url", "a-session-url-is-an-https-address")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "a-session-url-is-an-https-address")
 	longest := "https://claude.ai/code/" + strings.Repeat("a", MaxSessionURLLength-len("https://claude.ai/code/"))
 	cases := []struct {
 		name  string
@@ -76,7 +76,7 @@ func TestSessionURL_Bounds(t *testing.T) {
 // TestSessionURL_EmptyIsNotAbsent: an empty sessionUrl survives a parse and
 // an encoding, because it clears the address while an absent one keeps it.
 func TestSessionURL_EmptyIsNotAbsent(t *testing.T) {
-	spectest.Proves(t, "collaboration/provider-contract", "declared-session-url", "a-session-url-is-an-https-address")
+	spectest.Proves(t, "collaboration/provider-contract", "declared-members", "a-session-url-is-an-https-address")
 	in := syncInput()
 	in.SessionURL = ptr("")
 	encoded, err := json.Marshal(in)

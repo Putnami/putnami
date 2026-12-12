@@ -40,7 +40,7 @@ func writeLintScript(t *testing.T, dir, script string) {
 // An ESLint project's format phase starts no Biome, and its check phase runs
 // ESLint with its fixes.
 func TestRunLint_AnESLintProjectRunsNoBiomeFormatter(t *testing.T) {
-	spectest.Proves(t, lintFeature, "lint-chooses-the-linter", "an-eslint-project-runs-no-biome-formatter")
+	spectest.Proves(t, lintFeature, "lint", "an-eslint-project-runs-no-biome-formatter")
 	mockBiomeResolution(t)
 	mockESLintResolution(t)
 	ctx, root := makeTestCtx(t)
@@ -100,7 +100,7 @@ func TestRunLint_AnUnknownLinterFails(t *testing.T) {
 // In one batch, the Biome members share one Biome run and each ESLint member
 // runs its own ESLint; each result belongs to its project.
 func TestRunLintBatch_EachProjectLintsWithItsOwnLinter(t *testing.T) {
-	spectest.Proves(t, lintFeature, "lint-chooses-the-linter", "a-batch-lints-each-project-with-its-own-linter")
+	spectest.Proves(t, lintFeature, "lint", "a-batch-lints-each-project-with-its-own-linter")
 	mockBiomeResolution(t)
 	mockESLintResolution(t)
 	ctx, root := makeLintBatchContext(t)
@@ -174,7 +174,7 @@ func TestRunLintBatch_EachProjectLintsWithItsOwnLinter(t *testing.T) {
 // The ESLint members of a batch run at once, up to the CPU budget, and each
 // result stays with its project.
 func TestRunLintBatch_RunsItsESLintMembersInParallel(t *testing.T) {
-	spectest.Proves(t, lintFeature, "lint-chooses-the-linter", "a-batch-runs-its-eslint-members-in-parallel")
+	spectest.Proves(t, lintFeature, "lint", "a-batch-runs-its-eslint-members-in-parallel")
 	mockESLintResolution(t)
 	ctx, root := makeTestCtx(t)
 	ctx.Params = pctx.Params{"lint": []byte(`{"linter":"eslint"}`)}

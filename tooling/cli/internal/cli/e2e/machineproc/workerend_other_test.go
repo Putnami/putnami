@@ -16,5 +16,5 @@ import (
 // still proves it. This file carries the negation of that file's build
 // constraint, so every host compiles one side.
 func TestAWorkerThatEndsIsProvenOnlyOnLinux(t *testing.T) {
-	spectest.ProvenOnlyOn(t, []string{"linux"}, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-whose-worker-ends-runs-in-its-own-process")
+	spectest.ProvenOnlyOn(t, []string{"linux"}, "cli/job-planning-execution", "single-engine", "a-run-whose-worker-ends-runs-in-its-own-process")
 }

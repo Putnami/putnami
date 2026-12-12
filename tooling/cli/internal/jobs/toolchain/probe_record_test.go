@@ -67,7 +67,7 @@ func TestAProbeRunsOncePerBinaryIdentity(t *testing.T) {
 	if runs := fixtureproc.Runs(t, record); len(runs) != 2 {
 		t.Fatalf("a probe with other variables left %d runs, want 2", len(runs))
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-probe-runs-once-per-binary-identity")
 }
 
@@ -251,7 +251,7 @@ func TestADispatcherOutsideThePutnamiHomeAnswersItsConfigurationOnEachRun(t *tes
 	if runs := fixtureproc.Runs(t, record); len(runs) != 2 {
 		t.Fatalf("two runs probed the dispatcher %d times, want 2", len(runs))
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-changed-binary-is-probed-again")
 }
 
@@ -391,7 +391,7 @@ func TestAToolchainThatNamesItselfIsRecorded(t *testing.T) {
 	if runs := fixtureproc.Runs(t, directRecord); len(runs) != 3 {
 		t.Fatalf("two runs of a binary that names its own path started %d processes, want 3: the check of the first run", len(runs))
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-toolchain-that-names-itself-is-recorded")
 }
 
@@ -431,7 +431,7 @@ func TestADispatcherWhoseTargetChangesIsProbedAgain(t *testing.T) {
 	if strings.Join(args, ",") != "version,root,version,version" {
 		t.Fatalf("three runs started %v, want the version probe on each and the self check once", args)
 	}
-	spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration",
 		"a-dispatcher-whose-target-changes-is-probed-again")
 }
 

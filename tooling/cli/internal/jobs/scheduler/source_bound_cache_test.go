@@ -24,7 +24,7 @@ import (
 const sourceBoundFeature = "cli/job-planning-execution"
 const sourceBoundRequirement = "source-bound-cache"
 
-const sourceBoundSettleRequirement = "source-bound-settle"
+const sourceBoundSettleRequirement = "source-bound-cache"
 
 // sourceBoundJob is a declared-capture task that declares cache.sourceBound,
 // with one required project-rooted output directory.

@@ -127,7 +127,7 @@ func bazelCyclePackages(extension string) []cyclePackage {
 }
 
 func TestLoad_ACycleAmongDelegatedProjectsLoads(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "a-delegated-cycle-loads")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-delegated-cycle-loads")
 	for _, tc := range []struct {
 		name     string
 		marker   string
@@ -159,7 +159,7 @@ func TestLoad_ACycleAmongDelegatedProjectsLoads(t *testing.T) {
 }
 
 func TestLoad_ACycleWithATaskPutnamiOrdersStillFails(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "any-other-cycle-fails-the-load")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "any-other-cycle-fails-the-load")
 	packages := bazelCyclePackages("@fixture/delegated")
 	packages[1].extensions = []string{"@fixture/delegated", "@fixture/ordered"}
 	root := cycleFixture(t, "MODULE.bazel", packages)
@@ -176,7 +176,7 @@ func TestLoad_ACycleWithATaskPutnamiOrdersStillFails(t *testing.T) {
 }
 
 func TestLoad_ACycleAmongProjectsThatNameNoExtensionStillFails(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "any-other-cycle-fails-the-load")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "any-other-cycle-fails-the-load")
 	packages := bazelCyclePackages("@fixture/delegated")
 	packages[0].extensions = nil
 	root := cycleFixture(t, "MODULE.bazel", packages)
@@ -191,7 +191,7 @@ func TestLoad_ACycleAmongProjectsThatNameNoExtensionStillFails(t *testing.T) {
 // that closes a delegated cycle is adopted, so `projects sync` and every later
 // load keep the tool's edges instead of degrading to the authored config.
 func TestLoad_ARecordedViewWithADelegatedCycleIsAdopted(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "a-cycle-among-delegated-projects-loads", "a-recorded-delegated-cycle-is-adopted")
+	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-recorded-delegated-cycle-is-adopted")
 	packages := bazelCyclePackages("@fixture/delegated")
 	for i := range packages {
 		packages[i].deps = nil

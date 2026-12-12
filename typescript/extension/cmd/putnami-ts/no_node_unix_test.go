@@ -211,7 +211,7 @@ func freePort(t *testing.T) int {
 // project with the real bun, Biome and TypeScript, on a PATH that holds bun
 // and nothing else.
 func TestJobsRunWithNoNodeOnPath(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "no-node-on-the-host", "lint-test-build-and-serve-run-with-no-node-on-path")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "lint-test-build-and-serve-run-with-no-node-on-path")
 	bun := requireBun(t)
 	installed := installedNodeModules(t)
 
@@ -274,7 +274,7 @@ func TestJobsRunWithNoNodeOnPath(t *testing.T) {
 // package is installed where only the launcher finds it. PATH holds a node
 // that records each start: lint succeeds and node never starts.
 func TestLintStartsTheLauncherWithBunNotNode(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "no-node-on-the-host", "a-missing-platform-package-starts-the-launcher-with-bun")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "bun-toolchain", "a-missing-platform-package-starts-the-launcher-with-bun")
 	bun := requireBun(t)
 	installed := installedNodeModules(t)
 	realLauncherPackage, err := filepath.EvalSymlinks(filepath.Join(installed, "@biomejs", "biome"))

@@ -357,7 +357,7 @@ func nodeLoadableList(t *testing.T) []string {
 // server exports of every framework package and compares the packages that
 // pass with the list the build documentation publishes.
 func TestTheNodeLoadableListMatchesTheCheck(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "node-target-refuses-bun-apis", "the-node-loadable-package-list-matches-the-check")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "the-node-loadable-package-list-matches-the-check")
 	bun := bunAndTypeScript(t)
 	framework := filepath.Join(repositoryRoot(t), "typescript", "framework")
 	entries, err := os.ReadDir(framework)

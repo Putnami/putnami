@@ -35,7 +35,7 @@ func commandKindManifest(contract int, traits, batchable string) string {
 // floor alone, and traits that declare none of them do not.
 func TestDiscovery_AManifestDeclaringACommandKindRequiresContract11(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "command-kinds-and-traits", "a-manifest-declaring-a-kind-or-new-trait-requires-contract-11")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-manifest-declaring-a-kind-or-new-trait-requires-contract-11")
 	for name, fields := range map[string][2]string{
 		"kind":               {`{"kind": "verification"}`, ""},
 		"workload":           {`{"requiresRunnable": true, "workload": "serve"}`, ""},

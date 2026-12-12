@@ -36,7 +36,7 @@ const vocabularyLanguageManifest = `{
 
 func TestDiscovery_AJobWithoutTraitsTakesItsVerbsDefaultTraits(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "vocabulary-default-traits", "an-undeclared-job-takes-its-verbs-default-traits")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-undeclared-job-takes-its-verbs-default-traits")
 	dir := t.TempDir()
 	writeExtensionManifest(t, filepath.Join(dir, "dev"), vocabularyManifest(protocolcli.VerbVocabularyContract))
 	writeExtensionManifest(t, filepath.Join(dir, "lang"), vocabularyLanguageManifest)
@@ -64,7 +64,7 @@ func TestDiscovery_AJobWithoutTraitsTakesItsVerbsDefaultTraits(t *testing.T) {
 
 func TestDiscovery_AVocabularyStampedBelowContract9DoesNotLoad(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "vocabulary-default-traits", "a-vocabulary-requires-contract-9")
+	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-vocabulary-requires-contract-9")
 	dir := t.TempDir()
 	writeExtensionManifest(t, filepath.Join(dir, "dev"), vocabularyManifest(protocolcli.ExtensionDependenciesContract))
 	writeExtensionManifest(t, filepath.Join(dir, "lang"), vocabularyLanguageManifest)

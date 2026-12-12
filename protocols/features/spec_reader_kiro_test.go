@@ -83,7 +83,7 @@ func TestRealKiroSpecsReproduceTheirGoldens(t *testing.T) {
 
 func TestRealKiroSpecOutsideTheLayoutIsRefusedAtALine(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "a-kiro-spec-with-no-outcome-or-requirement-is-an-error-at-a-line")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-kiro-spec-with-no-outcome-or-requirement-is-an-error-at-a-line")
 	data, err := os.ReadFile(filepath.Join("conformance", "spec-source", "kiro", "localcut-captions", "requirements.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestTabInACriterionFoldsToASpace(t *testing.T) {
 
 func TestUnmappableGroupLabelNeedsAnAnchor(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-requirement-identity", "a-group-label-with-no-id-needs-an-anchor")
+	spectest.Proves(t, "features/feature-contracts", "kiro-projection", "a-group-label-with-no-id-needs-an-anchor")
 	heading := "### Requirement " + strings.Repeat("1", 129) + "\n\n#### Acceptance Criteria\n\n1. THE system SHALL run\n"
 	projection := readKiro(t, "## Introduction\n\nWhy.\n\n"+heading)
 	if projection.Spec == nil || diag.HasErrors(projection.Findings) || kiroIDs(t, projection) != "requirement-1-1" {
@@ -225,7 +225,7 @@ func TestDesignLinkIsNeverADecision(t *testing.T) {
 
 func TestKiroAnchorNamesTheCriterion(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-requirement-identity", "a-kiro-anchor-names-the-criterion")
+	spectest.Proves(t, "features/feature-contracts", "kiro-projection", "a-kiro-anchor-names-the-criterion")
 	projection := readKiro(t, "## Introduction\n\nWhy.\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n"+
 		"<!-- putnami:id issue-an-invoice -->\n1. THE system SHALL issue\n2. THE system SHALL retry\n")
 	if got := kiroIDs(t, projection); got != "issue-an-invoice requirement-1-2" {
@@ -241,7 +241,7 @@ func TestKiroAnchorNamesTheCriterion(t *testing.T) {
 
 func TestUnanchoredCriterionIsPositional(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-requirement-identity", "an-unanchored-criterion-is-positional")
+	spectest.Proves(t, "features/feature-contracts", "kiro-projection", "an-unanchored-criterion-is-positional")
 	projection := readKiro(t, kiroMinimal+"\n### Requirement 2: Refunds\n\n#### Acceptance Criteria\n\n1. THE system SHALL refund\n")
 	if got := kiroIDs(t, projection); got != "requirement-1-1 requirement-1-2 requirement-2-1" {
 		t.Fatalf("ids = %s", got)
@@ -258,7 +258,7 @@ func TestUnanchoredCriterionIsPositional(t *testing.T) {
 
 func TestKiroGroupAnchorNamesItsPositionalCriteria(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-requirement-identity", "a-kiro-group-anchor-names-its-positional-criteria")
+	spectest.Proves(t, "features/feature-contracts", "kiro-projection", "a-kiro-group-anchor-names-its-positional-criteria")
 	projection := readKiro(t, "## Introduction\n\nWhy.\n\n<!-- putnami:id export -->\n### Requirement 1\n\n#### Acceptance Criteria\n\n1. THE system SHALL run\n")
 	if got := kiroIDs(t, projection); got != "export-1" {
 		t.Fatalf("ids = %s", got)
@@ -270,7 +270,7 @@ func TestKiroGroupAnchorNamesItsPositionalCriteria(t *testing.T) {
 
 func TestStrayKiroAnchorIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-requirement-identity", "a-stray-kiro-anchor-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "kiro-projection", "a-stray-kiro-anchor-is-an-error")
 	for name, text := range map[string]string{
 		"blank line": "## Introduction\n\nWhy.\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n<!-- putnami:id a -->\n\n1. THE system SHALL run\n",
 		"last line":  kiroMinimal + "\n<!-- putnami:id a -->\n",
@@ -286,7 +286,7 @@ func TestStrayKiroAnchorIsAnError(t *testing.T) {
 
 func TestEveryEARSFormParses(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "every-ears-form-parses")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "every-ears-form-parses")
 	for name, criterion := range map[string]string{
 		"ubiquitous":            "THE system SHALL log each export",
 		"ubiquitous lower case": "The export service shall log each export",
@@ -308,7 +308,7 @@ func TestEveryEARSFormParses(t *testing.T) {
 
 func TestMalformedCriterionIsAPositionedWarning(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "a-malformed-criterion-is-a-positioned-warning")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-malformed-criterion-is-a-positioned-warning")
 	for _, criterion := range []string{"Invoices are numbered", "WHEN an order closes", "IF the store is down, THE system SHALL retry", "SHALL nothing"} {
 		projection := readKiro(t, "## Introduction\n\nWhy.\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n1. "+criterion+"\n2. THE system SHALL run\n")
 		if got := kiroIDs(t, projection); got != "requirement-1-1 requirement-1-2" {
@@ -323,7 +323,7 @@ func TestMalformedCriterionIsAPositionedWarning(t *testing.T) {
 
 func TestGroupWithNoCriterionIsAWarning(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "a-group-with-no-criterion-is-a-warning")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-group-with-no-criterion-is-a-warning")
 	projection := readKiro(t, kiroMinimal+"\n### Requirement 2\n\nA story with no criteria.\n\n1. A list outside the criteria\n")
 	if got := kiroIDs(t, projection); got != "requirement-1-1 requirement-1-2" {
 		t.Fatalf("ids = %s", got)
@@ -335,7 +335,7 @@ func TestGroupWithNoCriterionIsAWarning(t *testing.T) {
 
 func TestKiroDerivedFactsAreWarnings(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "kiro-derived-facts-are-warnings")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "kiro-derived-facts-are-warnings")
 	projection := readKiro(t, "## Status\n\nDraft\n\n"+kiroMinimal+"\n## Glossary\n\n- **Order**: a purchase\n\n## Entities\n\n- Invoice\n")
 	if got := kiroFindings(projection, features.WarningCodeSpecDerivedFact); projection.Spec == nil || len(got) != 2 || got[0] != kiroFile+"#L1" {
 		t.Fatalf("findings = %v", projection.Findings)
@@ -363,7 +363,7 @@ func TestLongIntroductionParagraphSplitsAtSentences(t *testing.T) {
 
 func TestLongIntroductionSentenceNamesItsLine(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "a-long-introduction-sentence-names-its-line")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "a-long-introduction-sentence-names-its-line")
 	projection := readKiro(t, "## Introduction\n\n"+strings.Repeat("word ", 120)+"\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n1. THE system SHALL run\n")
 	if projection.Spec == nil || diag.HasErrors(projection.Findings) {
 		t.Fatalf("a long Introduction sentence must stay an outcome: %v", projection.Findings)
@@ -381,7 +381,7 @@ func TestLongIntroductionSentenceNamesItsLine(t *testing.T) {
 
 func TestUnclosedKiroCommentOrFenceIsAnError(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "features/feature-contracts", "kiro-findings", "an-unclosed-kiro-comment-or-fence-is-an-error")
+	spectest.Proves(t, "features/feature-contracts", "external-reader-findings", "an-unclosed-kiro-comment-or-fence-is-an-error")
 	for _, tail := range []string{"\n<!-- never closed\n", "\n```\nnever closed\n"} {
 		projection := readKiro(t, kiroMinimal+tail)
 		if got := kiroFindings(projection, features.ErrorCodeSpecRead); projection.Spec != nil || len(got) != 1 || got[0] != kiroFile+"#L16" {

@@ -11,7 +11,7 @@ import (
 )
 
 func TestLocalAliasUsesAFullReferenceAsGiven(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "image-tag-and-port", "a-docker-tag-with-a-repository-is-the-whole-reference")
+	spectest.Proves(t, "go/go-project-toolchain", "image", "a-docker-tag-with-a-repository-is-the-whole-reference")
 	cases := []struct {
 		tag  string
 		want string
@@ -31,7 +31,7 @@ func TestLocalAliasUsesAFullReferenceAsGiven(t *testing.T) {
 }
 
 func TestImagePortOrder(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "image-tag-and-port", "the-image-port-is-the-project-port")
+	spectest.Proves(t, "go/go-project-toolchain", "image", "the-image-port-is-the-project-port")
 	serve := func(raw string) map[string]json.RawMessage {
 		return map[string]json.RawMessage{"serve": json.RawMessage(raw)}
 	}
@@ -72,7 +72,7 @@ func TestImagePortOrder(t *testing.T) {
 }
 
 func TestTheImageSetsAndExposesItsPort(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "image-tag-and-port", "the-image-port-is-the-project-port")
+	spectest.Proves(t, "go/go-project-toolchain", "image", "the-image-port-is-the-project-port")
 	spec := dockerSpec("base@sha256:"+strings.Repeat("0", 64), "linux/amd64", "/bin/app", "8081")
 	if !slices.Equal(spec.Env, []string{"PORT=8081"}) || !slices.Equal(spec.ExposedPorts, []string{"8081/tcp"}) {
 		t.Fatalf("spec env %q, exposed %q; want PORT=8081 and 8081/tcp", spec.Env, spec.ExposedPorts)
@@ -86,7 +86,7 @@ func TestTheImageSetsAndExposesItsPort(t *testing.T) {
 }
 
 func TestASkippedImagePortIsWarned(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "image-tag-and-port", "the-image-port-is-the-project-port")
+	spectest.Proves(t, "go/go-project-toolchain", "image", "the-image-port-is-the-project-port")
 	var port string
 	events := captureEvents(t, func(emit *jsonl.Emitter) {
 		port = resolveImagePort(emit, "abc", map[string]json.RawMessage{"serve": json.RawMessage(`{"port": 9001}`)})

@@ -371,7 +371,7 @@ func TestMatcherSelectsTheAnswerAndItsBasis(t *testing.T) {
 // basis selects is added after the first path: the matcher keeps its first
 // expansion, the resolver asks again.
 func TestMatcherResolvesEachQueryOnce(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "selection-resolves-each-selector-once",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-selection-resolves-each-input-selector-query-once")
 	root, app := selectorWorkspace(t)
 	resolver, log := helperResolver(t, root, "list", 30*time.Second)
@@ -411,7 +411,7 @@ func TestMatcherResolvesEachQueryOnce(t *testing.T) {
 // A resolution that fails is not kept: the matcher asks again for the next
 // path, as the resolver does.
 func TestMatcherAsksAgainAfterAFailedResolution(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "selection-resolves-each-selector-once",
+	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 		"a-selection-resolves-each-input-selector-query-once")
 	root, app := selectorWorkspace(t)
 	failing, log := helperResolver(t, root, "error", 30*time.Second)

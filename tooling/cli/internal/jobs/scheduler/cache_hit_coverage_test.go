@@ -27,7 +27,7 @@ import (
 // Each first-party producer's shape is checked: Go's statement summary with
 // its per-file detail, and TypeScript's line summary.
 func TestCacheHitReportsTheCoverageItsProducingRunMeasured(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "declared-verification-producers",
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate",
 		"a-cache-hit-reports-the-coverage-its-producing-run-measured")
 	producers := []struct {
 		name     string

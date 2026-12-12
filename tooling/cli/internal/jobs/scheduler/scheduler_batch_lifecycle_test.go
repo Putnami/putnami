@@ -527,7 +527,7 @@ func metaLinesOf(events []RawJobEvent) []metaLine {
 // member's meta event names its command as the solo subprocess does.
 func TestSoloAndBatchDispatchProduceEqualCanonicalResults(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "batch-parity-and-live-cells-follow-declared-kinds",
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"a-batch-member-meta-names-its-command-as-a-solo-run-does")
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable")

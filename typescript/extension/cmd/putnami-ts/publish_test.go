@@ -466,7 +466,7 @@ func TestRunPublishNpm_ManagedAlreadyPublishedRetryVerifiesWithoutUpload(t *test
 // registry under a verified digest, not from what this session uploaded.
 func TestRunPublishNpm_ManagedEmitsAPublishedMemberOnBothPaths(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-emits-a-published-member-the-protocol-parses")
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "member-event-per-publication", "reuse-reports-the-existing-digest")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "reuse-reports-the-existing-digest")
 
 	for _, alreadyPublished := range []bool{false, true} {
 		ctx, dir := makeTestCtx(t)
@@ -524,7 +524,7 @@ func publishedMemberJSON(t *testing.T, event map[string]any) []byte {
 // an empty dist-tags map, and the unmanaged path passes no --tag, so npm is
 // never told which channel this version answers to.
 func TestRunPublishNpm_WritesNoDistTagOnEitherPath(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "member-event-per-publication", "no-dist-tag-is-written")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "no-dist-tag-is-written")
 
 	ctx, dir := makeTestCtx(t)
 	ctx.Params = pctx.Params{"releaseSetPlan": oneMemberNPMPlan(t, "@test/pkg")}
@@ -573,7 +573,7 @@ func TestRunPublishNpm_ManagedRejectsAuthenticated404WithoutEvidence(t *testing.
 // absent. tooling/extension-sdk/npmpublish covers the probe retries, without
 // the real waits this test takes.
 func TestRunPublishNpm_ManagedRetriesATransientRegistryFailure(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "managed-publication-retries-transient-failures", "a-transient-put-is-sent-again-after-a-probe")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "a-transient-put-is-sent-again-after-a-probe")
 
 	ctx, dir := makeTestCtx(t)
 	ctx.Params = pctx.Params{"releaseSetPlan": oneMemberNPMPlan(t, "@test/pkg")}
@@ -1028,7 +1028,7 @@ func flagValue(args []string, flag string) string {
 // session the runner does not have. The declared registry stays the logical
 // coordinate and the unmanaged path never sees the variable.
 func TestRunPublishNpm_ManagedRoutesThroughThePrivateBroker(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "member-event-per-publication", "private-loopback-broker-carries-the-publication")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "npm-publication", "private-loopback-broker-carries-the-publication")
 	ctx, dir := makeTestCtx(t)
 	ctx.Params = pctx.Params{"releaseSetPlan": oneMemberNPMPlan(t, "@test/pkg")}
 	stageNPMFixture(t, dir)

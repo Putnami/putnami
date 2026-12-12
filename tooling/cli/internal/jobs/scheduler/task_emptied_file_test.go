@@ -192,7 +192,7 @@ func assertNoFile(t *testing.T, leg, path string) {
 // index for an emptied file only while a file is at its path: an absent file
 // has nothing to remove, so a run whose skip writes none starts no git.
 func TestEmptiedFileOutputKeepsATrackedFileAndReadsNoIndexWhenAbsent(t *testing.T) {
-	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
+	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	isolateTreeKeyedGit(t)
 	f, index := emptiedFileFixture(t)
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(f.ws.Root))

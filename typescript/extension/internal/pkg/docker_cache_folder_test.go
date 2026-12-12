@@ -14,7 +14,7 @@ import (
 	"go.putnami.dev/sdk/extension/oci"
 )
 
-const cacheFolderRequirement = "image-cache-folder"
+const cacheFolderRequirement = "images"
 
 // cacheFolderEntries answers the tar entries of each prebuilt layer of the
 // spec, and the index of the first such layer.

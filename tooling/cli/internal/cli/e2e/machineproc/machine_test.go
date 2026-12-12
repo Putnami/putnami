@@ -182,7 +182,7 @@ func startSupervisor(t *testing.T) {
 // command through a worker and in its own process after each round of writes,
 // and compares every task's identity, input digest, status and exit code.
 func TestARunThroughTheMachineProcessGivesTheSameKeysAndResults(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-through-it-gives-the-same-keys-and-results")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-run-through-it-gives-the-same-keys-and-results")
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the machine process runs on Linux and macOS only")
 	}
@@ -1020,7 +1020,7 @@ func worktreeState(t *testing.T, root string) string {
 // the same tree. A commit, which the worktree's journal does not see, makes
 // the next request unanswerable: the witnesses of the held run catch it.
 func TestARunTheWorkerCouldNotHoldIsSettledAndTheNextIsAnsweredFromMemory(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-settled-run-gives-the-same-keys-and-results")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-settled-run-gives-the-same-keys-and-results")
 	if runtime.GOOS != "linux" {
 		t.Skip("a run is answered from memory only where the platform has a watcher")
 	}
@@ -1196,7 +1196,7 @@ func TestASettlingRunThatWouldExecuteHoldsNothingAndWritesNothing(t *testing.T) 
 // which the worktree's journal does not see: the held run's witnesses catch
 // it, and that run is computed whole, with the same keys again.
 func TestAChangedTreeIsAnsweredFromMemoryForTheTasksTheChangeDoesNotReach(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-changed-tree-run-gives-the-same-keys-and-results")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-changed-tree-run-gives-the-same-keys-and-results")
 	if runtime.GOOS != "linux" {
 		t.Skip("a run is answered from memory only where the platform has a watcher")
 	}

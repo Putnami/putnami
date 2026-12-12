@@ -29,7 +29,7 @@ func publishChannelsManifest(name string, contract int) string {
 // declares.
 func TestDiscovery_AManifestDeclaringPublishChannelsRequiresContract12(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "publish-tasks-declare-their-channels", "a-manifest-declaring-publish-channels-requires-contract-12")
+	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-manifest-declaring-publish-channels-requires-contract-12")
 	dir := t.TempDir()
 	writeExtensionManifest(t, filepath.Join(dir, "below"), publishChannelsManifest("@acme/below", protocolcli.CommandKindContract))
 	writeExtensionManifest(t, filepath.Join(dir, "at"), publishChannelsManifest("@acme/at", protocolcli.PublishChannelsContract))

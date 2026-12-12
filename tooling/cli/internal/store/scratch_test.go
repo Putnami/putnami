@@ -100,7 +100,7 @@ func captureScratchLogs(t *testing.T) *bytes.Buffer {
 }
 
 func TestScratchGenerationReclaimsOrphansWithoutInventory(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "scratch-generation-retention", "expired-generations-reclaim-arbitrary-orphans")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "expired-generations-reclaim-arbitrary-orphans")
 	ws := t.TempDir()
 	orphan := scratchFile(t, ws, "any-extension/renamed-project/binary")
 	visitScratch(t, ws) // Legacy roots get a full initial retention window.
@@ -121,7 +121,7 @@ func TestScratchGenerationReclaimsOrphansWithoutInventory(t *testing.T) {
 }
 
 func TestScratchActiveAndNestedConsumersPreventReaping(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "scratch-generation-retention", "active-and-nested-consumers-retain-the-generation")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "active-and-nested-consumers-retain-the-generation")
 	ws := t.TempDir()
 	parent, err := AcquireScratch(ws)
 	if err != nil {
@@ -157,7 +157,7 @@ func TestScratchActiveAndNestedConsumersPreventReaping(t *testing.T) {
 }
 
 func TestScratchChildLeaseSurvivesParentClose(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "scratch-generation-retention", "a-detached-child-retains-its-lease")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-detached-child-retains-its-lease")
 	ws := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -197,7 +197,7 @@ func TestScratchChildLeaseSurvivesParentClose(t *testing.T) {
 }
 
 func TestScratchOnlyAnActiveConsumerSkipsReclamationSilently(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "scratch-generation-retention", "only-an-active-consumer-skips-reclamation-silently")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "only-an-active-consumer-skips-reclamation-silently")
 	for _, probe := range []struct {
 		name     string
 		err      error
@@ -231,7 +231,7 @@ func TestScratchOnlyAnActiveConsumerSkipsReclamationSilently(t *testing.T) {
 }
 
 func TestScratchReapingDoesNotFollowSymlinks(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "scratch-generation-retention", "reaping-never-follows-symlinks")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "reaping-never-follows-symlinks")
 	for _, name := range []string{"nested", "cache-root", "parent", "stamp"} {
 		t.Run(name, func(t *testing.T) {
 			ws := t.TempDir()
@@ -277,7 +277,7 @@ func TestScratchReapingDoesNotFollowSymlinks(t *testing.T) {
 }
 
 func TestScratchReapingFailureDoesNotAdvanceGeneration(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "scratch-generation-retention", "failed-reclamation-is-retried")
+	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "failed-reclamation-is-retried")
 	ws := t.TempDir()
 	visitScratch(t, ws)
 	file := scratchFile(t, ws, "blocked/file")

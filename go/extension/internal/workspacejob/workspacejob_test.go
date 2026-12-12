@@ -638,7 +638,7 @@ func TestGoMembersKeepTheGoProjectsOfTheMembership(t *testing.T) {
 // resolved membership, members reached through includes among them, are the
 // Go projects.
 func TestWorkspaceGoProjectsPrefersALegacyProjectsMemberThenTheMembership(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "included-members-are-go-projects", "a-legacy-projects-member-wins-over-the-membership")
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "a-legacy-projects-member-wins-over-the-membership")
 	ws := t.TempDir()
 	for _, project := range []string{"api", "legacy", "svc/lib"} {
 		jobtest.WriteFile(t, ws, project+"/go.mod", "module example.com/x\n")

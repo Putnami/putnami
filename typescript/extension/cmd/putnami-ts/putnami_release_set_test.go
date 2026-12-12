@@ -13,7 +13,7 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 )
 
-const releaseSetRequirement = "deps-add-joins-the-release-set"
+const releaseSetRequirement = "dependency-edits"
 
 const (
 	canaryVersion = "0.6.0-20261202135414-f27a0099"

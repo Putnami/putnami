@@ -112,7 +112,7 @@ func writeWorkspace(t *testing.T, root string) {
 // the test's PATH either. The keys of these facts are pinned by the
 // scheduler's and cachekey's tests.
 func TestAJobReadsTheTreeFactsWithoutGit(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "tree-facts-follow-the-key", "a-job-reads-the-tree-facts-without-git")
+	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache", "a-job-reads-the-tree-facts-without-git")
 	root := t.TempDir()
 	writeWorkspace(t, root)
 	dump := filepath.Join(t.TempDir(), "context.json")

@@ -879,7 +879,7 @@ func writeSingleEntryProject(t *testing.T) string {
 }
 
 func TestRunTranspile_FailsOnImportMetaRequireOfALocalChunk(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "library-output-has-no-lazy-chunk-loads", "a-lazy-chunk-load-fails-the-transpile-and-names-its-source")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-lazy-chunk-load-fails-the-transpile-and-names-its-source")
 	dir := writeSingleEntryProject(t)
 	outDir := filepath.Join(dir, "lib")
 	mockTranspileOutput(t, map[string]string{
@@ -913,7 +913,7 @@ func TestRunTranspile_FailsOnImportMetaRequireOfALocalChunk(t *testing.T) {
 }
 
 func TestRunTranspile_AcceptsOutputWithoutLocalChunkRequire(t *testing.T) {
-	spectest.Proves(t, "typescript/typescript-project-toolchain", "library-output-has-no-lazy-chunk-loads", "output-without-a-lazy-chunk-load-passes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "output-without-a-lazy-chunk-load-passes")
 	dir := writeSingleEntryProject(t)
 	outDir := filepath.Join(dir, "lib")
 	mockTranspileOutput(t, map[string]string{
