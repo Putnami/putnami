@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '99df968a918f4642';
+export const fingerprint = 'a964ab885beb3c0c';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -41,6 +41,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R0, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R0, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -70,6 +71,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R1, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R1, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -99,6 +101,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R2, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R2, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -128,6 +131,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R3, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R3, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -157,6 +161,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R4, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R4, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -186,6 +191,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R5, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R5, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -215,6 +221,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R6, value); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R6, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -227,11 +234,12 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R7, { // api(): the input checks, compiled at build
     query: {
-      digest: '6d0e589c69a55eaa306',
+      digest: 'a277beec19cbea9636d',
       create: (values: readonly any[]) => {
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["limit"];
           if (f1 !== undefined && f1 !== null) {
             let s2 = f1;
@@ -279,6 +287,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R7, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R7, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -291,12 +300,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R8, { // api(): the input checks, compiled at build
     params: {
-      digest: '997dae0226f9a890170',
+      digest: '2ecc2a72387486bc1d7',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["id"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -331,6 +341,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R8, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R8, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -363,6 +374,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R9, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R9, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -375,11 +387,12 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R10, { // api(): the input checks, compiled at build
     params: {
-      digest: 'a5c2775b535f2f29136',
+      digest: '91260a2b41bf6f4d19d',
       create: (values: readonly any[]) => {
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["word"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -414,6 +427,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R10, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R10, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -443,6 +457,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R11, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R11, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -472,6 +487,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R12, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R12, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -501,6 +517,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R13, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R13, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -513,13 +530,14 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R14, { // api(): the input checks, compiled at build
     body: {
-      digest: 'be7856ac876b52de2e8',
+      digest: '10dc6170f02c1cce34f',
       create: (values: readonly any[]) => {
         const k0 = values[0];
         const k1 = values[1];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["email"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -562,6 +580,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R14, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R14, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -574,12 +593,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R15, { // api(): the input checks, compiled at build
     params: {
-      digest: '997dae0226f9a890170',
+      digest: '2ecc2a72387486bc1d7',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["id"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -591,12 +611,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
       },
     },
     body: {
-      digest: 'a8caa3a2b6e37d541f1',
+      digest: 'fca7bb1268892508258',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["name"];
           if (f1 !== undefined && f1 !== null) {
             if (typeof f1 !== "string") return undefined;
@@ -636,6 +657,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R15, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R15, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -648,12 +670,13 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R16, { // api(): the input checks, compiled at build
     params: {
-      digest: '997dae0226f9a890170',
+      digest: '2ecc2a72387486bc1d7',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["id"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -687,6 +710,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     if (!rt.isThenable(value)) {
       return rt.answer(ctx, R16, value); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => rt.answer(ctx, R16, settled),
       (error: unknown) => rt.failed(ctx, error),
@@ -716,7 +740,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: 'c4ce4353d00c3e26',
+  fingerprint: '962a0c43eff45578',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 
@@ -754,6 +778,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_plain(ctx, 1, rt.respond(ctx, R0, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_plain(ctx, 1, rt.respond(ctx, R0, settled), s0),
       (error: unknown) => settle_GET_plain(ctx, 1, rt.failure(ctx, error), s0),
@@ -761,6 +786,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_plain(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_plain(ctx, depth, response, s0),
         (error: unknown) => fail_GET_plain(ctx, depth, error, s0),
@@ -825,6 +851,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_answers_query(ctx, 1, rt.respond(ctx, R1, settled), s0),
       (error: unknown) => settle_GET_answers_query(ctx, 1, rt.failure(ctx, error), s0),
@@ -832,6 +859,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_answers_query(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_answers_query(ctx, depth, response, s0),
         (error: unknown) => fail_GET_answers_query(ctx, depth, error, s0),
@@ -901,6 +929,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_page(ctx, 1, rt.respond(ctx, R2, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_page(ctx, 1, rt.respond(ctx, R2, settled), s0),
       (error: unknown) => settle_GET_page(ctx, 1, rt.failure(ctx, error), s0),
@@ -908,6 +937,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_page(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_page(ctx, depth, response, s0),
         (error: unknown) => fail_GET_page(ctx, depth, error, s0),
@@ -972,6 +1002,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_livez(ctx, 1, rt.respond(ctx, R3, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_livez(ctx, 1, rt.respond(ctx, R3, settled), s0),
       (error: unknown) => settle_GET_livez(ctx, 1, rt.failure(ctx, error), s0),
@@ -979,6 +1010,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_livez(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_livez(ctx, depth, response, s0),
         (error: unknown) => fail_GET_livez(ctx, depth, error, s0),
@@ -1043,6 +1075,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_healthz(ctx, 1, rt.respond(ctx, R4, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_healthz(ctx, 1, rt.respond(ctx, R4, settled), s0),
       (error: unknown) => settle_GET_healthz(ctx, 1, rt.failure(ctx, error), s0),
@@ -1050,6 +1083,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_healthz(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_healthz(ctx, depth, response, s0),
         (error: unknown) => fail_GET_healthz(ctx, depth, error, s0),
@@ -1114,6 +1148,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_readyz(ctx, 1, rt.respond(ctx, R5, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_readyz(ctx, 1, rt.respond(ctx, R5, settled), s0),
       (error: unknown) => settle_GET_readyz(ctx, 1, rt.failure(ctx, error), s0),
@@ -1121,6 +1156,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_readyz(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_readyz(ctx, depth, response, s0),
         (error: unknown) => fail_GET_readyz(ctx, depth, error, s0),
@@ -1185,6 +1221,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_version(ctx, 1, rt.respond(ctx, R6, value), s0); // JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_version(ctx, 1, rt.respond(ctx, R6, settled), s0),
       (error: unknown) => settle_GET_version(ctx, 1, rt.failure(ctx, error), s0),
@@ -1192,6 +1229,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_version(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_version(ctx, depth, response, s0),
         (error: unknown) => fail_GET_version(ctx, depth, error, s0),
@@ -1229,11 +1267,12 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R7, { // api(): the input checks, compiled at build
     query: {
-      digest: '6d0e589c69a55eaa306',
+      digest: 'a277beec19cbea9636d',
       create: (values: readonly any[]) => {
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["limit"];
           if (f1 !== undefined && f1 !== null) {
             let s2 = f1;
@@ -1291,6 +1330,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_users(ctx, 1, rt.respond(ctx, R7, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_users(ctx, 1, rt.respond(ctx, R7, settled), s0),
       (error: unknown) => settle_GET_users(ctx, 1, rt.failure(ctx, error), s0),
@@ -1298,6 +1338,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_users(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_users(ctx, depth, response, s0),
         (error: unknown) => fail_GET_users(ctx, depth, error, s0),
@@ -1335,12 +1376,13 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R8, { // api(): the input checks, compiled at build
     params: {
-      digest: '997dae0226f9a890170',
+      digest: '2ecc2a72387486bc1d7',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["id"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -1385,6 +1427,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_users_id(ctx, 1, rt.respond(ctx, R8, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_users_id(ctx, 1, rt.respond(ctx, R8, settled), s0),
       (error: unknown) => settle_GET_users_id(ctx, 1, rt.failure(ctx, error), s0),
@@ -1392,6 +1435,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_users_id(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_users_id(ctx, depth, response, s0),
         (error: unknown) => fail_GET_users_id(ctx, depth, error, s0),
@@ -1456,6 +1500,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R9, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_answers_sync(ctx, 1, rt.respond(ctx, R9, settled), s0),
       (error: unknown) => settle_GET_answers_sync(ctx, 1, rt.failure(ctx, error), s0),
@@ -1463,6 +1508,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_answers_sync(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_answers_sync(ctx, depth, response, s0),
         (error: unknown) => fail_GET_answers_sync(ctx, depth, error, s0),
@@ -1500,11 +1546,12 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R10, { // api(): the input checks, compiled at build
     params: {
-      digest: 'a5c2775b535f2f29136',
+      digest: '91260a2b41bf6f4d19d',
       create: (values: readonly any[]) => {
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["word"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -1549,6 +1596,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R10, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_answers_fields_word(ctx, 1, rt.respond(ctx, R10, settled), s0),
       (error: unknown) => settle_GET_answers_fields_word(ctx, 1, rt.failure(ctx, error), s0),
@@ -1561,6 +1609,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     s0: unknown,
   ): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_answers_fields_word(ctx, depth, response, s0),
         (error: unknown) => fail_GET_answers_fields_word(ctx, depth, error, s0),
@@ -1630,6 +1679,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R11, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_answers_empty(ctx, 1, rt.respond(ctx, R11, settled), s0),
       (error: unknown) => settle_GET_answers_empty(ctx, 1, rt.failure(ctx, error), s0),
@@ -1637,6 +1687,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_answers_empty(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_answers_empty(ctx, depth, response, s0),
         (error: unknown) => fail_GET_answers_empty(ctx, depth, error, s0),
@@ -1706,6 +1757,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R12, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_answers_throws(ctx, 1, rt.respond(ctx, R12, settled), s0),
       (error: unknown) => settle_GET_answers_throws(ctx, 1, rt.failure(ctx, error), s0),
@@ -1713,6 +1765,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_GET_answers_throws(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_answers_throws(ctx, depth, response, s0),
         (error: unknown) => fail_GET_answers_throws(ctx, depth, error, s0),
@@ -1782,6 +1835,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R13, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_GET_answers_thenable(ctx, 1, rt.respond(ctx, R13, settled), s0),
       (error: unknown) => settle_GET_answers_thenable(ctx, 1, rt.failure(ctx, error), s0),
@@ -1794,6 +1848,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     s0: unknown,
   ): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_GET_answers_thenable(ctx, depth, response, s0),
         (error: unknown) => fail_GET_answers_thenable(ctx, depth, error, s0),
@@ -1836,13 +1891,14 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R14, { // api(): the input checks, compiled at build
     body: {
-      digest: 'be7856ac876b52de2e8',
+      digest: '10dc6170f02c1cce34f',
       create: (values: readonly any[]) => {
         const k0 = values[0];
         const k1 = values[1];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["email"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -1895,6 +1951,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_POST_users(ctx, 1, rt.respond(ctx, R14, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_POST_users(ctx, 1, rt.respond(ctx, R14, settled), s0),
       (error: unknown) => settle_POST_users(ctx, 1, rt.failure(ctx, error), s0),
@@ -1902,6 +1959,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_POST_users(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_POST_users(ctx, depth, response, s0),
         (error: unknown) => fail_POST_users(ctx, depth, error, s0),
@@ -1939,12 +1997,13 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R15, { // api(): the input checks, compiled at build
     params: {
-      digest: '997dae0226f9a890170',
+      digest: '2ecc2a72387486bc1d7',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["id"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -1956,12 +2015,13 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       },
     },
     body: {
-      digest: 'a8caa3a2b6e37d541f1',
+      digest: 'fca7bb1268892508258',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["name"];
           if (f1 !== undefined && f1 !== null) {
             if (typeof f1 !== "string") return undefined;
@@ -2011,6 +2071,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_PATCH_users_id(ctx, 1, rt.respond(ctx, R15, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_PATCH_users_id(ctx, 1, rt.respond(ctx, R15, settled), s0),
       (error: unknown) => settle_PATCH_users_id(ctx, 1, rt.failure(ctx, error), s0),
@@ -2018,6 +2079,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_PATCH_users_id(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_PATCH_users_id(ctx, depth, response, s0),
         (error: unknown) => fail_PATCH_users_id(ctx, depth, error, s0),
@@ -2055,12 +2117,13 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   // biome-ignore format: the input checks, written by the schema compiler
   rt.checks(R16, { // api(): the input checks, compiled at build
     params: {
-      digest: '997dae0226f9a890170',
+      digest: '2ecc2a72387486bc1d7',
       create: (values: readonly any[]) => {
         const k0 = values[0];
+        const none = Object.freeze({});
         return function acceptedInput(value: any): Record<string, unknown> | undefined {
-          const input = typeof value === "object" && value !== null ? value : {};
-          const o0: Record<string, unknown> = {};
+          const input = typeof value === "object" && value !== null ? value : none;
+          const o0: Record<string, unknown> = {}; // exception: the checked value the handler reads, built per request
           let f1 = input["id"];
           if (f1 === undefined || f1 === null) return undefined;
           let s2 = f1;
@@ -2104,6 +2167,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_DELETE_users_id(ctx, 1, rt.respond(ctx, R16, value), s0); // endpoint: undefined answers 204; JSON: Response.json
     }
+    // exception: http({ asyncContext }): off: the continuations carry the request, built per request
     return Promise.resolve(value).then(
       (settled) => settle_DELETE_users_id(ctx, 1, rt.respond(ctx, R16, settled), s0),
       (error: unknown) => settle_DELETE_users_id(ctx, 1, rt.failure(ctx, error), s0),
@@ -2111,6 +2175,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   }
   function settle_DELETE_users_id(ctx: RouteContext, depth: number, answer: RouteResult, s0: unknown): RouteResult {
     if (answer instanceof Promise) {
+      // exception: an error or a form's asynchronous answer waits: its continuations carry the request
       return answer.then(
         (response) => leave_DELETE_users_id(ctx, depth, response, s0),
         (error: unknown) => fail_DELETE_users_id(ctx, depth, error, s0),

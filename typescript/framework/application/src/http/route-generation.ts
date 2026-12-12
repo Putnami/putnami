@@ -380,6 +380,26 @@ function functionName(route: GeneratedRouteShape, taken: Set<string>): string {
 /** A string literal of `value`. */
 const literal = (value: string): string => JSON.stringify(value).replace(/'/g, "\\'").replace(/^"|"$/g, "'");
 
+/*
+ * The reasons a generated route names beside the lines that break a rule for
+ * the request path: each such line is preceded by a comment that starts with
+ * `exception:` and gives one of them.
+ */
+
+/** Without the async context, an asynchronous handler's continuations carry the request. */
+const CARRIES_THE_REQUEST = 'http({ asyncContext }): off: the continuations carry the request, built per request';
+
+/** A form that keeps a state per request: the continuations carry it. */
+const CARRIES_A_STATE = 'a form keeps a state per request: the continuations carry it, built per request';
+
+/** Why an asynchronous handler's continuations are built per request on a route of `shape`. */
+function carriedWhy(shape: ServerRouteShape): string {
+  return shape.asyncContext ? CARRIES_A_STATE : CARRIES_THE_REQUEST;
+}
+
+/** An answer that waits past the handler's: an error, or a form's asynchronous answer. */
+const WAITING_ANSWER = "an error or a form's asynchronous answer waits: its continuations carry the request";
+
 /** `code` followed by its comment, aligned. */
 function line(indent: number, code: string, comment?: string): string {
   const text = `${' '.repeat(indent)}${code}`;
@@ -687,6 +707,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
       out.push(line(2, '}'));
       return out;
     }
+    out.push(line(4, `// exception: ${CARRIES_THE_REQUEST}`));
     out.push(line(4, 'return Promise.resolve(value).then('));
     out.push(line(6, `(settled) => rt.answer(ctx, ${record}, settled),`));
     out.push(line(6, '(error: unknown) => rt.failed(ctx, error),'));
@@ -773,6 +794,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     // The continuations answer the held request themselves: its answer takes no promise of its own.
     // Without the async context to read it from, each carries the request, and the forms' states, as arguments.
     const carried = args('ctx', forms.states);
+    out.push(line(4, `// exception: ${carriedWhy(shape)}`));
     out.push(line(4, 'Promise.resolve(value).then('));
     out.push(line(6, `(settled) => answered_${name}(${args(carried, 'settled')}),`));
     out.push(line(6, `(error: unknown) => failed_${name}(${args(carried, 'error')}),`));
@@ -796,6 +818,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(...emitHelpers(route, name, forms));
     return out;
   }
+  out.push(line(4, `// exception: ${carriedWhy(shape)}`));
   out.push(line(4, 'return Promise.resolve(value).then('));
   out.push(line(6, `(settled) => ${settle(n, `rt.respond(ctx, ${record}, settled)`)},`));
   out.push(line(6, `(error: unknown) => ${settle(n, 'rt.failure(ctx, error)')},`));
@@ -912,6 +935,7 @@ function emitHelpers(route: GeneratedRouteShape, name: string, forms: FormsOfRou
     ),
   );
   out.push(line(4, 'if (answer instanceof Promise) {'));
+  out.push(line(6, `// exception: ${WAITING_ANSWER}`));
   if (forms.leaves) {
     out.push(line(6, 'return answer.then('));
     out.push(line(8, `(response) => leave_${name}(${args('ctx', depthArg, 'response', forms.states)}),`));

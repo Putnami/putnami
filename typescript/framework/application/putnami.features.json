@@ -1879,6 +1879,15 @@
               "a-packaged-start-reads-no-routes-module-from-disk"
             ]
           }
+        },
+        {
+          "id": "path-rules",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-emitted-code-follows-the-rules-for-the-path"]
+          }
         }
       ]
     },

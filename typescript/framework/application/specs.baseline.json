@@ -86,6 +86,7 @@
     "typescript/generated-routes-default#environment-telemetry",
     "typescript/generated-routes-default#literal-answer",
     "typescript/generated-routes-default#packaged-routes",
+    "typescript/generated-routes-default#path-rules",
     "typescript/generated-routes-default#routes-by-default",
     "typescript/grpc-services#binary-codec",
     "typescript/grpc-services#duplex-stream-budgets",

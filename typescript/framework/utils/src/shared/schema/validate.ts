@@ -345,6 +345,13 @@ export function bindAcceptedInput(
   return accepted;
 }
 
+/**
+ * Why a check builds its checked value per request, named beside the line
+ * that builds it: the rules of a generated route's request path allow no
+ * literal per request without a named exception.
+ */
+const CHECKED_VALUE = 'the checked value the handler reads, built per request';
+
 /** The source of a schema's check, plain or typed. */
 function emitCheck(schema: SchemaDefinition, coerceStrings: boolean, typed: boolean): AcceptedInputSource | undefined {
   const source = new CheckSource(typed);
@@ -354,10 +361,12 @@ function emitCheck(schema: SchemaDefinition, coerceStrings: boolean, typed: bool
   const lines = [
     typed ? '(values: readonly any[]) => {' : '(values) => {',
     ...constants,
+    // Built once, with the check: an input that is not an object reads as this one.
+    'const none = Object.freeze({});',
     typed
       ? 'return function acceptedInput(value: any): Record<string, unknown> | undefined {'
       : 'return function acceptedInput(value) {',
-    'const input = typeof value === "object" && value !== null ? value : {};',
+    'const input = typeof value === "object" && value !== null ? value : none;',
     ...source.lines,
     `return ${data};`,
     '};',
@@ -400,7 +409,9 @@ function emitFields(
   if (open.has(schema)) return undefined;
   open.add(schema);
   const data = source.name('o');
-  source.lines.push(source.typed ? `const ${data}: Record<string, unknown> = {};` : `const ${data} = {};`);
+  source.lines.push(
+    `${source.typed ? `const ${data}: Record<string, unknown> = {};` : `const ${data} = {};`} // exception: ${CHECKED_VALUE}`,
+  );
   for (const [key, prop] of Object.entries(schema)) {
     const descriptor = getDescriptor(prop);
     const name = JSON.stringify(key);
@@ -442,7 +453,7 @@ function emitValue(
     const item = source.name('e');
     source.lines.push(
       `if (!Array.isArray(${input})) return undefined;`,
-      source.typed ? `const ${items}: unknown[] = [];` : `const ${items} = [];`,
+      `${source.typed ? `const ${items}: unknown[] = [];` : `const ${items} = [];`} // exception: ${CHECKED_VALUE}`,
       `for (let ${index} = 0; ${index} < ${input}.length; ${index}++) {`,
       `const ${item} = ${input}[${index}];`,
     );
@@ -453,14 +464,20 @@ function emitValue(
   }
   if (descriptor?.map && descriptor.mapValue) {
     const map = source.name('m');
+    const keys = source.name('y');
+    const index = source.name('j');
     const key = source.name('n');
     const entry = source.name('e');
     source.lines.push(
       `if (typeof ${input} !== "object" || ${input} === null || Array.isArray(${input})) return undefined;`,
-      source.typed
-        ? `const ${map}: Record<string, unknown> = Object.create(null);`
-        : `const ${map} = Object.create(null);`,
-      `for (const ${key} of Object.keys(${input})) {`,
+      `${
+        source.typed
+          ? `const ${map}: Record<string, unknown> = Object.create(null);`
+          : `const ${map} = Object.create(null);`
+      } // exception: ${CHECKED_VALUE}`,
+      `const ${keys} = Object.keys(${input}); // exception: the keys of a map the input carries, read once per map`,
+      `for (let ${index} = 0; ${index} < ${keys}.length; ${index}++) {`,
+      `const ${key} = ${keys}[${index}];`,
       `const ${entry} = ${input}[${key}];`,
     );
     const checked = emitValue(source, descriptor.mapValue as SchemaPrimitive, entry, coerceStrings, open);

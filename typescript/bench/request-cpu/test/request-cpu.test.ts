@@ -13,7 +13,9 @@ import {
   BUDGET_CONFIGS,
   BUDGET_SHAPES,
   type BudgetRun,
+  budgetRoutes,
   budgetsDigest,
+  budgetsRefusal,
   type Baseline,
   type BudgetRow,
   type Budgets,
@@ -397,6 +399,9 @@ describe('request CPU bench', () => {
       const missing = valid();
       delete (missing.budgets.matched as Partial<Record<BudgetShape, number>>).check;
       expect(readBudgets(JSON.stringify(missing))).toBe('the budgets file has no matched check budget');
+      expect(readBudgets(JSON.stringify({ ...valid(), routes: 'native' }))).toBe(
+        'the budgets file records routes native, not compiled or generated',
+      );
     });
 
     it('fails a shape over its budget with the measured value and the budget, and passes one at it', () => {
@@ -419,6 +424,8 @@ describe('request CPU bench', () => {
       expect(BUDGET_BAND_PERCENT).toBe(8);
       expect(committed.runs).toHaveLength(5);
       expect(committed.budgetsDigest).toBe(budgetsDigest(committed.budgets));
+      // The budgets hold the routes a built application serves by default.
+      expect(budgetRoutes(committed)).toBe('generated');
       const decision = JSON.parse(
         readFileSync(
           join(import.meta.dir, '..', '..', '..', '..', 'decisions', 'request-allocation-budgets.json'),
@@ -447,6 +454,23 @@ describe('request CPU bench', () => {
           );
         }
       }
+    });
+
+    it('compares a run with budgets measured in its allocation mode, on its Bun and on its routes only', () => {
+      const run = { allocMode: 'pinned-1-cpu', bun: '1.4.5', routes: 'generated' } as const;
+      const budgets = { allocMode: 'pinned-1-cpu', bun: '1.4.5', routes: 'generated' } as const;
+      expect(budgetsRefusal(budgets, run)).toBeUndefined();
+      expect(budgetsRefusal({ ...budgets, allocMode: 'unpinned-4-cpus' }, run)).toBe(
+        'the budgets were measured unpinned-4-cpus, this host runs pinned-1-cpu',
+      );
+      expect(budgetsRefusal({ ...budgets, bun: '1.4.4' }, run)).toBe(
+        'the budgets were measured on Bun 1.4.4, this is Bun 1.4.5',
+      );
+      // Budgets that name no routes were measured on the compiled routes.
+      expect(budgetRoutes({})).toBe('compiled');
+      expect(budgetsRefusal({ allocMode: 'pinned-1-cpu', bun: '1.4.5' }, run)).toBe(
+        'the budgets were measured on the compiled routes, this run serves the generated routes',
+      );
     });
 
     it('measures a window again when too many of its collections logged no bytes, a bounded number of times', async () => {
@@ -505,11 +529,12 @@ describe('request CPU bench', () => {
       expect(parseOptions(['--budget-runs', '2']).budgetRuns).toBe(2);
       expect(parseOptions([]).maxUnloggedShare).toBe(0.05);
       expect(() => parseOptions(['--check-budgets', '--write-budgets'])).toThrow(/pass one/);
-      expect(() => parseOptions(['--check-budgets', '--routes', 'generated'])).toThrow(/compiled routes/);
-      expect(() => parseOptions(['--routes', 'generated', '--write-budgets'])).toThrow(/compiled routes/);
-      // The budgets were measured on the compiled routes: a budget run measures them unless told otherwise.
-      expect(parseOptions(['--check-budgets']).routes).toBe('compiled');
-      expect(parseOptions(['--write-budgets']).routes).toBe('compiled');
+      // A budget run serves the generated routes, as a built application does, unless --routes says otherwise.
+      expect(parseOptions(['--write-budgets'])).toMatchObject({ routes: 'generated', routesGiven: false });
+      expect(parseOptions(['--check-budgets', '--routes', 'compiled'])).toMatchObject({
+        routes: 'compiled',
+        routesGiven: true,
+      });
       expect(parseOptions(['--max-unlogged-share', '0.2']).maxUnloggedShare).toBe(0.2);
       expect(() => parseOptions(['--max-unlogged-share', '1'])).toThrow(/under 1/);
       expect(parseOptions(['--check-budgets']).checkBudgets).toBe(true);

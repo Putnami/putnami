@@ -849,6 +849,7 @@ class HttpContext implements AbortHookProtocol {
       return this.closeScope();
     }
     if (deferred instanceof DeferredTasks) {
+      // exception: a request that deferred work: its run, and the function that closes its scope, are built for it
       work.start(deferred, (first) =>
         first
           ? { context: this.deferredContext(false) as unknown as Context, after: () => this.closeScope() }
@@ -1249,19 +1250,21 @@ class DeadlinedHttpContext extends FollowedHttpContext implements RequestDeadlin
 
   private static respond(ctx: DeadlinedHttpContext, response: Response | Promise<Response>): void {
     if (response instanceof Promise) {
+      // exception: a Response that waits (a request that deferred work, an error): its continuations carry the request
       response.then(
         (answered) => DeadlinedHttpContext.respond(ctx, answered),
         (error: unknown) => DeadlinedHttpContext.fail(ctx, error),
       );
       return;
     }
-    ctx[SERVED]?.deadlines?.remove(ctx);
+    // A request is held on its deadline only when its server has deadlines: the queue exists.
+    ((ctx[SERVED] as ServedBy).deadlines as RequestDeadlines).remove(ctx);
     HttpContext.release(ctx);
     ctx[RESOLVE]?.(response);
   }
 
   private static fail(ctx: DeadlinedHttpContext, error: unknown): void {
-    ctx[SERVED]?.deadlines?.remove(ctx);
+    ((ctx[SERVED] as ServedBy).deadlines as RequestDeadlines).remove(ctx);
     ctx[REJECT]?.(error);
   }
 }
