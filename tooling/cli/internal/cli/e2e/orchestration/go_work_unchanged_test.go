@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -122,10 +123,10 @@ const (
 // second run executes. The module proxy is an http proxy that answers 404 to
 // every lookup, so the tidy check of core cannot resolve the framework version
 // its go.mod requires: that skip follows from its inputs and is recorded,
-// where it used to run again on every run. The cold run takes one worker, so
-// its order is the same from one run to the next, and it must key a task of
-// the workload that reads its Go sources before the nested client is
-// generated: the order in which B2 re-keyed that task on the next run.
+// where it used to run again on every run. The cold run starts with app
+// alone, so the tasks of the workload that read its Go sources key before the
+// nested client is generated: the order in which B2 re-keyed them once the
+// client was written.
 func TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
@@ -155,7 +156,8 @@ func TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask(t *testing.T) {
 	t.Setenv("GOFLAGS", "")
 	root := prepareExtensionCase(t, t.TempDir(), tc)
 
-	first := runGateRecords(t, root, tc.command)
+	holdWorkloadKeyedBeforeTheNestedClient(t, root)
+	first := runGateRecords(t, root, everyWorker(tc.command))
 	var ended []string
 	skipped := false
 	for _, record := range first {
@@ -167,7 +169,7 @@ func TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask(t *testing.T) {
 	if !skipped {
 		t.Fatalf("the tidy check of core did not skip on the first run; the case no longer holds a module tidy cannot resolve: %v", ended)
 	}
-	holdNestedClientGeneratedAfterAWorkloadReader(t, root, first, ended)
+	holdNestedClientWriteKeepsTheWorkloadKeys(t, root, first, ended)
 	clitest.ForgetTaskHistory(t, root)
 
 	var executed []string
@@ -186,42 +188,66 @@ func TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask(t *testing.T) {
 }
 
 // workloadSourceReaders are tasks of app whose keys read its Go sources: the
-// tasks B2 re-keyed when the cold run ran them before the nested client's
-// generation.
+// tasks B2 re-keyed once the client nested in app was generated.
 var workloadSourceReaders = []string{
 	"/app:build~@putnami/go~generate",
 	"/app:build~@putnami/go~compile",
 	"/app:build~@putnami/go~tidy-check",
 }
 
-// holdNestedClientGeneratedAfterAWorkloadReader holds that the cold run
-// generated the nested client into the workload's module, and ran a task of the
-// workload that reads its Go sources before that generation. ended is every
-// task the run ended, for the failure message.
-func holdNestedClientGeneratedAfterAWorkloadReader(t *testing.T, root string, first []protocolcli.SessionStreamRecord, ended []string) {
+// holdWorkloadKeyedBeforeTheNestedClient runs the gate of app alone, which
+// plans no task of the client nested in it, and holds that it executed every
+// workload source reader while the client was not generated yet.
+func holdWorkloadKeyedBeforeTheNestedClient(t *testing.T, root string) {
 	t.Helper()
-	reader, generation := -1, -1
-	for i, record := range first {
+	client := filepath.Join(root, "app", "clients", "go", "client.gen.go")
+	executed := map[string]bool{}
+	for _, record := range runGateRecords(t, root, []string{"test,build,validate", "--projects", "app", "--max-parallel", "1"}) {
 		key := record.Task.Identity.Key
-		if reader < 0 && slices.Contains(workloadSourceReaders, key) && record.Task.ExecutionID != "" {
-			reader = i
+		if strings.HasPrefix(key, "/app/clients/go:") {
+			t.Fatalf("a run of app alone planned %s of the client nested in it", key)
 		}
-		if strings.HasPrefix(key, "/app/clients/go:client-generate~") && strings.HasSuffix(key, "~go") {
-			if record.Task.Status != protocolcli.TaskStatusSuccess || record.Task.ExecutionID == "" {
-				t.Fatalf("the cold run did not execute the nested client's generation: %v", ended)
-			}
-			generation = i
+		if record.Task.Reuse == protocolcli.TaskReuseNone && record.Task.ExecutionID != "" {
+			executed[key] = true
 		}
 	}
-	if generation < 0 {
-		t.Fatalf("the cold run planned no generation of the nested client: %v", ended)
+	for _, reader := range workloadSourceReaders {
+		if !executed[reader] {
+			t.Fatalf("a cold run of app alone did not execute %s; executed %v", reader, slices.Sorted(maps.Keys(executed)))
+		}
+	}
+	if _, err := os.Stat(client); !os.IsNotExist(err) {
+		t.Fatalf("a run of app alone left the nested client generated (%v); its readers no longer key before it", err)
+	}
+}
+
+// holdNestedClientWriteKeepsTheWorkloadKeys holds that the cold run of the
+// whole workspace generated the nested client into the workload's module and
+// served every workload source reader the run of app alone keyed: a write into
+// the nested project moves no key of the enclosing workload. ended is every
+// task the run ended, for the failure message.
+func holdNestedClientWriteKeepsTheWorkloadKeys(t *testing.T, root string, first []protocolcli.SessionStreamRecord, ended []string) {
+	t.Helper()
+	generated := false
+	var rekeyed []string
+	for _, record := range first {
+		key := record.Task.Identity.Key
+		executed := record.Task.Reuse == protocolcli.TaskReuseNone && record.Task.ExecutionID != ""
+		if key == "/app/clients/go:client-generate~go" {
+			generated = executed && record.Task.Status == protocolcli.TaskStatusSuccess
+		}
+		if executed && slices.Contains(workloadSourceReaders, key) {
+			rekeyed = append(rekeyed, key)
+		}
+	}
+	if !generated {
+		t.Fatalf("the cold run did not execute the nested client's generation: %v", ended)
 	}
 	if info, err := os.Stat(filepath.Join(root, "app", "clients", "go", "client.gen.go")); err != nil || info.Size() == 0 {
 		t.Fatalf("the nested client's generation wrote no client.gen.go (%v); the case no longer writes Go files into the workload's module", err)
 	}
-	if reader < 0 || reader > generation {
-		t.Fatalf("the cold run ran no task of app that reads its Go sources before the nested client's generation; "+
-			"the case no longer holds the order B2 re-keyed: %v", ended)
+	if len(rekeyed) > 0 {
+		t.Errorf("after the nested client's generation, the cold run executed %v again, want each served from the run of app alone", rekeyed)
 	}
 }
 
