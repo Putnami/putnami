@@ -71,10 +71,108 @@ follows the run that took the held plan: a request that arrives first drops
 the fingerprint unchecked. The comparison of each counted run with a run in
 its own process holds the table in the tests.
 
-A changed configuration file loads and plans the whole run again. Planning
-only what such a change reaches is not delivered here: the plan of one
-project reads the configuration of the scopes above it and of the projects it
-depends on, which no record names yet.
+## A changed project configuration plans only what it reaches
+
+A changed `putnami.json` of a project loads that project again and plans
+again only the projects the change reaches; the rest of the held plan is
+spliced in, and the result is the plan a cold run computes of the same tree,
+byte for byte: the same jobs in the same order, with the same dependencies,
+ordering edges, shared executions, artifact relations, invocation producers,
+selections and identities.
+
+### The plan as units and assembly
+
+`planner.Plan` is two layers today, interleaved:
+
+- **Units.** For one project, one command and one job definition: matching
+  (`matchJobs`: the project's type, disabled jobs, publish channel, extension
+  membership and activation probes), parameters (`mergeCommandParams`: the
+  workspace's command defaults, the project's options, the manifest's flag
+  defaults) and expansion (`expandJob`: the pipeline's steps after their
+  conditions and activation gates, with the project's closure roots for a
+  `closureFiles` gate). A unit reads the project, its configuration, its
+  transitive dependencies' paths, the workspace's project roots, the changed
+  files a selection owns, and the tree through activation probes; nothing of
+  any other project's configuration.
+- **Assembly.** Everything that orders, joins or numbers units across the
+  plan: the order jobs are appended in (commands, then projects in selection
+  order, then the fixpoint's emitters in rounds), the upstream, command and
+  session emitters, session prerequisites and their bound parameters, edge
+  resolution (`^`, `/`, `*`, `!`), artifact producers and consumers, shared
+  executions and their global `shared-N` numbering by sorted identity, write
+  serialization in a global topological order, the validators, and the
+  identities.
+
+Units hold the planner's reads of the tree and almost all of its per-project
+work. Assembly reads no file: its inputs are the units, the workspace graph
+and the selection.
+
+### What the incremental plan recomputes
+
+The held run keeps, with its plan, the units it computed, keyed by what each
+read: the project's identity and configuration digest, the extension and job
+definition, the command parameters, the closure roots, the root set's digest,
+the owned changed files, the selection membership, and the witnesses of the
+activation answers the unit read (`ActivationReads`). On a changed project
+configuration:
+
+1. **Load.** The project's configuration is read again into a new `*Project`
+   (`workspace.ReloadProjects`); the held projects are never mutated, since
+   held jobs point at them. The workspace is rebuilt from the held projects
+   and the new ones: indexes, graph, contract bindings, the global checks
+   (identifiers, names, cycles) and the scope index, all in memory, with no
+   other file read.
+2. **Probe.** A project configuration is not a metadata input any provider
+   declares, and a cold run probes every provider again when one changes: a
+   provider, such as Go's, reads a project's `putnami.json` itself. The probe
+   is asked again (`reprobed`), and the merged view is adopted into the new
+   workspace. A provider answer that moved for another project widens the
+   reach to it.
+3. **Reach.** The reached projects are the changed ones, and, when a reached
+   project's identity moved (name, type, tags, extensions, dependencies,
+   publish, runs-with: what other projects' units and the graph read of it),
+   its dependents and every project whose configuration names it by name or
+   tag. A unit is recomputed when its project is reached or when any of its
+   keys moved; every other unit is the held one.
+4. **Assembly.** Assembly runs again over the units, the held ones and the
+   recomputed ones, in the cold order. It is linear in the plan's jobs, reads
+   no file, and is what makes the result the cold plan: the append order, the
+   global `shared-N` numbering and the write serialization's topological
+   order are functions of the whole plan, and computing them again from the
+   same units gives the same plan by construction.
+
+Assembly is not made incremental pass by pass. Each of its global passes
+(append order, shared-execution numbering, serialization order, `*` and `!`
+references, session prerequisites) depends on every job, so an incremental
+version of each would recompute the same function with more state to keep
+sound. Its cost is measured against the units' on this repository and on a
+large fixture, and reported with each slice.
+
+### What plans the whole run again
+
+| Change | Why the held units cannot answer |
+|---|---|
+| `putnami.workspace.json`, the lock, an extension manifest, `putnami.support.json`, `putnami.ci.json` | they define the extension set, the job definitions, the command defaults and the membership every unit reads |
+| A scope's `putnami.json`, or a project's that other projects inherit as a scope | every inheriting project's identity and the scope index move |
+| A change of `includes`, `activate` or `line` | the membership, the project roots' digest and every activation key move |
+| A provider answer that moves the graph | the graph every unit's closure and every upstream emission read moves |
+| A held run whose activation answers were not witnessed | a unit's reads are unknown |
+
+The fallback is the cold plan itself, and the run records why
+(`MemoryDecision.Replanned`).
+
+### What holds it
+
+- A differential test plans a corpus of configuration edits, each both
+  incrementally from the held plan and cold, and compares a canonical render
+  of the two plans that holds every field assembly and units set, in plan
+  order: task options, dependencies added and removed, projects added and
+  removed, a nested project, shared executions, a cycle introduced and
+  removed. A randomized version applies random sequences of such edits. A
+  difference fails the test.
+- The settling run's plan fingerprint stays the guard in a worker.
+- The incremental plan is measured, time and file reads, against a cold
+  plan of the same tree.
 
 ## Why
 
