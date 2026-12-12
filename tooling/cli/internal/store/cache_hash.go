@@ -1137,6 +1137,22 @@ func (r InputRegion) Overlaps(other InputRegion) bool {
 	return false
 }
 
+// Within reports whether every file the region holds lies at or under dir,
+// through any link on its roots: it is bounded, and each root and link target
+// is dir or below it.
+func (r InputRegion) Within(dir string) bool {
+	if r.unbounded {
+		return false
+	}
+	d := regionPath(dir)
+	for _, root := range r.roots {
+		if !strings.HasPrefix(root, d) || (len(root) != len(d) && !strings.HasSuffix(d, "/") && root[len(d)] != '/') {
+			return false
+		}
+	}
+	return true
+}
+
 // OverlapsAsSpelled is Overlaps between the roots as written, before any link
 // on them is followed. Where Overlaps holds and OverlapsAsSpelled does not, a
 // file lies in both regions only under two names, one of them through a link.

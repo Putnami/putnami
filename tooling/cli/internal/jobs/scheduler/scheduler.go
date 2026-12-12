@@ -346,6 +346,9 @@ type Scheduler struct {
 	// since the run it holds: that run's record of the plan and the paths
 	// changed since (held_partial.go). nil for every other run.
 	changedTree *changedTreeOffer
+	// keptState is what a run in its own process keeps between runs: the
+	// keys the run before computed, and the tree they read (kept_keys.go).
+	keptState
 	// partial holds, by job key, the held result of each task the change does
 	// not reach, which the run answers without keying it; nil unless
 	// changedTree answered some.
@@ -600,8 +603,14 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 			} else {
 				s.changedTree = changed
 			}
+		} else {
+			// A run in its own process keys only what changed since the
+			// run before it (kept_keys.go).
+			s.openKept(req)
 		}
-		return s.Run(ctx)
+		result := s.Run(ctx)
+		s.saveKept(result)
+		return result
 	})
 }
 
@@ -687,7 +696,7 @@ func (s *Scheduler) prepareRun() {
 		}
 	}
 	var onWrite func(string, bool, bool)
-	if s.changedTree != nil {
+	if s.changedTree != nil || s.keptRun != nil {
 		onWrite = func(path string, treeMoved, assetMoved bool) {
 			if assetMoved {
 				s.writtenStamps = append(s.writtenStamps, path)
@@ -855,6 +864,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 	start := time.Now()
 	decision := s.beginRun()
 	s.answerUnreached()
+	s.decideKept()
 	maxWorkers := decision.Workers
 	s.capacity = newCapacitySampler(decision.CPUCapacity, decision.Workers)
 	s.capacity.start()

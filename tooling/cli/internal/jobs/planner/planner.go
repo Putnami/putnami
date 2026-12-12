@@ -33,6 +33,7 @@ func Plan(
 	disabledExtensions []string,
 	changedFiles []string,
 ) ([]*jobmodel.ScheduledJob, error) {
+	plansComputed.Add(1)
 	jobMap := extension.BuildJobMap(extensions)
 	commands = extension.ExpandAlsoRunCommands(commands, jobMap)
 	explicitCommands := toSet(commands)

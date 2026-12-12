@@ -775,6 +775,15 @@ func (idx *Index) Save() error {
 	return writeAtomic(idx.file, encode(file{identity: idx.identity, stamp: stamp, generation: generation, entries: merged}))
 }
 
+// Clock is the filesystem's own clock in dir, in nanoseconds, read as an
+// index reads it when it opens: the modification time the filesystem gives a
+// file it creates there. A stat whose times are older than it by Margin is
+// one a write after it moves.
+func Clock(dir string) (int64, error) {
+	_, clock, err := readClock(dir)
+	return clock, err
+}
+
 // readClock creates a file in dir and returns the device and modification time
 // the filesystem gave it: the filesystem's own clock, on its own tick.
 func readClock(dir string) (uint64, int64, error) {
@@ -1044,6 +1053,10 @@ func StatAny(path string) (Stat, bool) {
 	}
 	return statFile(info)
 }
+
+// StatOf decodes the stat of info, of any kind of file; ok is false on a
+// platform whose stat this package does not decode.
+func StatOf(info os.FileInfo) (Stat, bool) { return statFile(info) }
 
 // TrustsStats reports whether a stat answers for what lies below dir: dir is
 // on a listed local file system and this platform's stat is decoded.

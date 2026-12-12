@@ -191,6 +191,21 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 // can touch. It returns why the run answers nothing when a changed path is
 // one no key reads, which may move what the run loaded and planned instead.
 func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachekey.ChangeReach, string) {
+	reached, reach, claimed := s.reachedByPaths(offer.changed, nil, offer.skipped)
+	for i, path := range offer.changed {
+		if !claimed[i] {
+			return nil, nil, "a changed path no key reads: " + path
+		}
+	}
+	return reached, reach, ""
+}
+
+// reachedByPaths returns, by job key, the tasks a change of changed, absolute
+// paths, or of links, symbolic links that may have changed with everything
+// they lead to and are weighed as trees whatever stands at their path now,
+// paths, reaches, with skipped the directories no journal or snapshot saw
+// below; and, for each changed path, whether a key reads it.
+func (s *Scheduler) reachedByPaths(changed, links, skipped []string) (map[string]bool, *cachekey.ChangeReach, []bool) {
 	inputs := cachekey.KeyInputs{Workspace: s.ws, CommandParams: s.commandParams, Resolver: s.cache.InputResolver()}
 	// Every path the run weighs: the changed ones, each a tree when it is a
 	// directory or no longer exists, and the build stamps whose tree fields
@@ -198,15 +213,19 @@ func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachek
 	// the watcher does not enter, which no journal names a write below and a
 	// key reads only through a pattern that enters it. A generate asset reads
 	// more of a stamp, so it weighs writtenStamps.
-	weighed := append(slices.Clone(offer.changed), s.movedStamps...)
+	weighed := slices.Concat(changed, links, s.movedStamps)
 	trees := make([]bool, len(weighed))
 	for i, path := range weighed {
+		if i >= len(changed) && i < len(changed)+len(links) {
+			trees[i] = true
+			continue
+		}
 		info, err := os.Lstat(path)
-		trees[i] = err != nil || info.IsDir()
+		trees[i] = err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0
 	}
-	reach := cachekey.NewChangeReach(inputs, weighed, trees, offer.skipped)
+	reach := cachekey.NewChangeReach(inputs, weighed, trees, skipped)
 	roots := s.outputRoots()
-	claimed := make([]bool, len(offer.changed))
+	claimed := make([]bool, len(changed))
 	reached := make(map[string]bool, len(s.planned))
 	for _, job := range s.planned {
 		if job == nil || job.JobDef == nil || job.Project == nil {
@@ -218,17 +237,12 @@ func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachek
 				claimed[i] = true
 			}
 		}
-		if len(indexes) > 0 || cachekey.OutputsReachedBy(roots, job, offer.changed) || s.assetsRead(job, s.writtenStamps) ||
-			s.treeFactReached(job, append(slices.Clone(weighed), offer.skipped...)) {
+		if len(indexes) > 0 || cachekey.OutputsReachedBy(roots, job, changed) || s.assetsRead(job, s.writtenStamps) ||
+			s.treeFactReached(job, append(slices.Clone(weighed), skipped...)) {
 			reached[job.Key()] = true
 		}
 	}
-	for i, path := range offer.changed {
-		if !claimed[i] {
-			return nil, nil, "a changed path no key reads: " + path
-		}
-	}
-	return reached, reach, ""
+	return reached, reach, claimed
 }
 
 // computeDependents removes from answers, until none is left to remove, each

@@ -88,6 +88,22 @@ func (k KeyInputs) ReadsAny(job *jobmodel.ScheduledJob, paths []string) bool {
 	return reachedBy(widenedFor(k.reads(job, &scanner), []plannedWrites{writes}), writes)
 }
 
+// ReadsWithin reports whether every file job's key reads lies at or under
+// root, through any link on the roots of its selections: a key that reads
+// elsewhere reads files no snapshot of the worktree witnesses.
+func (k KeyInputs) ReadsWithin(job *jobmodel.ScheduledJob, root string) bool {
+	if k.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
+		return false
+	}
+	var scanner selectionScanner
+	for _, read := range k.reads(job, &scanner) {
+		if !read.Region().Within(root) {
+			return false
+		}
+	}
+	return true
+}
+
 // ChangeReach weighs paths changed before a run against the keys of its plan,
 // as ReadsAny does for each, with one scanner for every job it weighs, and
 // directories no journal names a write below.

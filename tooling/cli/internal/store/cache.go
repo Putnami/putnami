@@ -800,6 +800,13 @@ type CacheKey struct {
 	// UpstreamHashes are hashes from upstream task outputs that this
 	// task depends on.
 	UpstreamHashes []string
+
+	// ContextOnly computes the key's context instead of the key: every field
+	// above but the contents of the files the patterns, the extra files and
+	// the input selectors name, which are folded as the names that select
+	// them. It reads no file. A run that witnesses those files otherwise keeps
+	// a task's key while its context holds (scheduler kept keys).
+	ContextOnly bool
 }
 
 // cacheKeyVersion prefixes every computed key, so an entry written under one
@@ -882,8 +889,31 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 	paramsHash := hashParams(k.Params)
 	writeField(h, paramsHash)
 
+	// A context folds what selects the key's files instead of what they hold:
+	// the roots, the patterns, the extra files and the configuration scope.
+	if k.ContextOnly {
+		writeField(h, "contextOnly")
+		writeField(h, k.ProjectRoot)
+		for _, pattern := range k.FilePatterns {
+			writeField(h, pattern)
+		}
+		writeField(h, "workspaceFiles")
+		writeField(h, k.WorkspaceRoot)
+		for _, pattern := range k.WorkspaceFilePatterns {
+			writeField(h, pattern)
+		}
+		writeField(h, "extraFiles")
+		extra := append([]string(nil), k.ExtraFiles...)
+		sort.Strings(extra)
+		for _, path := range extra {
+			writeField(h, path)
+		}
+		writeField(h, "configScope")
+		writeField(h, fmt.Sprintf("%v", k.ConfigScope))
+	}
+
 	// File content hash
-	if k.ProjectRoot != "" {
+	if k.ProjectRoot != "" && !k.ContextOnly {
 		fileHash, err := cm.lookupFileHash(k.ProjectRoot, k.FilePatterns, k.InputExpander, k.ConfigScope)
 		if err != nil {
 			return "", fmt.Errorf("hash files: %w", err)
@@ -891,7 +921,7 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 		writeField(h, fileHash)
 	}
 
-	if k.WorkspaceRoot != "" && len(k.WorkspaceFilePatterns) > 0 {
+	if k.WorkspaceRoot != "" && len(k.WorkspaceFilePatterns) > 0 && !k.ContextOnly {
 		// Every project config under the workspace root belongs to some other
 		// project, so a workspace-scoped pattern reads it whole.
 		workspaceHash, err := cm.lookupFileHash(k.WorkspaceRoot, k.WorkspaceFilePatterns, k.InputExpander,
@@ -907,7 +937,7 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 	// assets) — memoized through the CacheManager like the project file hash,
 	// so each asset tree is walked and read once per CLI invocation instead of
 	// once per (job × precompute/execute) key computation.
-	if len(k.ExtraFiles) > 0 {
+	if len(k.ExtraFiles) > 0 && !k.ContextOnly {
 		extraHash := cm.lookupExtraFilesHash(k.WorkspaceRoot, k.ExtraFiles)
 		writeField(h, extraHash)
 	}

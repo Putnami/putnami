@@ -44,6 +44,7 @@ var keyInputWitnesses = map[string]string{
 	"EnvVars":                       "computed: the run's environment",
 	"ExtraFiles":                    "computed: collected every run, with no witness",
 	"UpstreamHashes":                "computed: the dependencies' keys, composed by the run",
+	"ContextOnly":                   "computed: the caller, which derives a key's context apart from the key",
 }
 
 func TestEveryKeyInputHasAWitness(t *testing.T) {

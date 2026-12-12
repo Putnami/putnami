@@ -884,7 +884,7 @@ func (s *Scheduler) lookupDeclaredEntry(
 	noop := func() {}
 
 	keyStarted := time.Now()
-	hash, err := cachekey.ComputeJobCacheHash(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache, hashCopy)
+	hash, err := s.keyOf(job, hashCopy)
 	s.cacheStats.RecordLocalKeys(keyStarted, time.Now())
 	s.waits.key(job, keyStarted)
 	if err != nil || hash == "" {

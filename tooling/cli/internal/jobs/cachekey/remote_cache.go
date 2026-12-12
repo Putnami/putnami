@@ -48,6 +48,9 @@ type RemoteCache interface {
 	// project's current source binding (SourceBoundEntryKey). The second
 	// result is false when that binding cannot be computed.
 	SetSourceBoundEntryKey(resolve func(job *jobmodel.ScheduledJob, key string) (string, bool))
+	// SetKeptKeys gives negotiation the keys the run may keep for the tasks
+	// a change does not reach (WithKeptKeys), so it keys only the others.
+	SetKeptKeys(kept map[string]KeptKey)
 	// DrainUploads waits for the background uploads at the end of the run.
 	DrainUploads()
 	// Stop is the scheduler's end-of-run hook.

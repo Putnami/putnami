@@ -812,6 +812,42 @@ func ComputeJobCacheHashWith(
 	hashes map[string]string,
 	selection bool,
 ) (string, error) {
+	keysComputed.Add(1)
+	return computeJobKey(ws, job, commandParams, versions, cache, hashes, selection, false)
+}
+
+// ComputeJobContextKey is the context of job's execution key: the same
+// derivation as ComputeJobCacheHash, with the contents of the files its key
+// reads (its patterns, its closure, its generate assets) folded as the names
+// that select them, so it reads none of them. Two runs whose job has the same
+// context and reads the same files have the same key. It is "" for a job that
+// consumes an invocation-scoped resource, whose key folds its producer's
+// files.
+func ComputeJobContextKey(
+	ws *workspace.Workspace,
+	job *jobmodel.ScheduledJob,
+	commandParams extension.ParamMap,
+	versions RunVersions,
+	cache *store.CacheManager,
+	hashes map[string]string,
+) (string, error) {
+	if job == nil || job.InvocationProducer != nil {
+		return "", nil
+	}
+	return computeJobKey(ws, job, commandParams, versions, cache, hashes, false, true)
+}
+
+// computeJobKey is the derivation of ComputeJobCacheHashWith, and of the
+// context ComputeJobContextKey returns when contextOnly is set.
+func computeJobKey(
+	ws *workspace.Workspace,
+	job *jobmodel.ScheduledJob,
+	commandParams extension.ParamMap,
+	versions RunVersions,
+	cache *store.CacheManager,
+	hashes map[string]string,
+	selection, contextOnly bool,
+) (string, error) {
 	cacheParams := TaskCacheParamsWith(ws, job, commandParams, selection)
 
 	// Build cache key policy from task cache config
@@ -927,7 +963,12 @@ func ComputeJobCacheHashWith(
 	// runtime walks the closure's infra/requirements.json — kept one key while
 	// the environment it provisions changed, and the consumer that folds its
 	// action digest served a stored verdict against a different world.
-	digest, err := closureInputsDigest(ws, job, cache, policy.InputExpander)
+	var digest string
+	if contextOnly {
+		digest = closureInputsContext(ws, job)
+	} else {
+		digest, err = closureInputsDigest(ws, job, cache, policy.InputExpander)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -1027,6 +1068,7 @@ func ComputeJobCacheHashWith(
 		// publication, which a root without a repository never reaches.
 		cacheKey.SourceState = WorkspaceSourceState(cache, ws.Root)
 	}
+	cacheKey.ContextOnly = contextOnly
 
 	hash, err := cacheKey.ComputeHashUsing(cache)
 	if err != nil {
@@ -1151,6 +1193,28 @@ func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 	sort.Strings(parts)
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x01")))
 	return "closureFiles:" + hex.EncodeToString(sum[:]), nil
+}
+
+// closureInputsContext is what closureInputsDigest folds, but the contents of
+// the files it reads: the closure's patterns and the directories of its
+// members.
+func closureInputsContext(ws *workspace.Workspace, job *jobmodel.ScheduledJob) string {
+	patterns := closureKeyPatterns(job)
+	if len(patterns) == 0 || ws == nil || job == nil || job.Project == nil {
+		return ""
+	}
+	members := ProjectDependencyClosure(ws, job.Project)
+	if len(members) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(members)+len(patterns))
+	for _, member := range members {
+		parts = append(parts, member.Path)
+	}
+	sort.Strings(parts)
+	parts = append(parts, patterns...)
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x01")))
+	return "closureContext:" + hex.EncodeToString(sum[:])
 }
 
 // invocationProducerDigest returns the action digest of the producer whose

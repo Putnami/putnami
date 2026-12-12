@@ -353,6 +353,24 @@ reads through a symbolic link, the empty pattern set, a glob before the last
 segment, a cut Git listed, a selector whose extension names no answer
 identity) is collected every run.
 
+A run without the machine process keeps the keys themselves for the run
+after it, in `.putnami/kept-keys/` (one file per plan, the eight written
+last), with each key's context and the stats of the worktree it took before
+it keyed anything. The next run of the same plan keys only the tasks the
+paths that moved since reach, as a machine worker's run on a changed tree
+does, and looks every other task up at its kept key once its context, the
+key's derivation with no file read, holds: the dependencies' keys, the
+parameters, the environment variables, the versions, the toolchain and the
+extension's implementation. A stat within the two-second margin or on
+another device, a directory the snapshot does not enter (`node_modules`,
+`out`, `dist`, `vendor`, `.git`), a symbolic link, a key that reads outside
+the worktree, a Putnami configuration or Git rules file, a changed path no
+key reads, a change of more than 256 paths and a key on the Git candidate
+cut key every task they concern; a build stamp is weighed by the digests its
+readers take of it, kept with the plan. A remote cache's negotiation
+takes the same kept keys
+(`doc/adr/a-run-without-the-machine-process-keys-only-what-changed.md`).
+
 When no patterns are specified, all non-hidden, non-ignored files in the project are hashed (excluding `node_modules/`, `.putnami/`, `out/`, and dotfiles).
 
 A `putnami.verdict-policy.json` file, wherever it sits, is read by the CI
