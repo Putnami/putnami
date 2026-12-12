@@ -75,13 +75,9 @@ never adds a dependency to `putnami.workspace.json`. Discovery then loads each
 dependency the lock pins. A workspace project with a dependency's name does
 not replace that dependency's build.
 
-A key of `extensions` that names a project's `name` and is not that project's path pins the published build, and every project runs that build, though the project still builds, tests, packages and publishes itself. List the project's path (`"/tools/acme": ""`) to run the source instead. A project can name the extension either way in its own `extensions`; a path entry also keeps it an extension consumer for `--impacted`, so a change to the extension's source re-runs that project's jobs of the extension, and a name entry adds no such edge.
+An `extensions` key that names a project's `name` rather than its path pins the published build: every project runs that build, though the project still builds and publishes itself. List the project's path (`"/tools/acme": ""`) to run the source instead; a path entry also re-runs the consumers' jobs when the extension's source changes under `--impacted`.
 
-```json
-"extensions": { "@acme/tool": "1.4.0" }
-```
-
-`putnami extensions install` is lock-first: it installs the exact versions `putnami.lock.json` records, so a channel moving ahead never changes what a bare install fetches. `putnami extensions update` and `install --latest` move the pins, and a pin that `putnami.workspace.json` holds at one exact release moves with them. A channel never moves a pin back: when the channel serves an older build than the pin, or one that does not compare with it, the command downloads nothing and reports `kept: channel latest serves the older build <version>`. Name an exact version to go back. Downloads time out after 60 seconds, set by `PUTNAMI_HTTP_TIMEOUT` (`90s`, `2m`, or bare seconds), and an archive with no SHA-256 digest is refused unless `PUTNAMI_UNSAFE_INSTALL=1`.
+`putnami extensions install` is lock-first: it installs the versions `putnami.lock.json` records. `putnami extensions update` and `install --latest` move the pins, never back: an older channel build is reported as `kept: channel latest serves the older build <version>`, and an exact version goes back. An archive with no SHA-256 digest is refused unless `PUTNAMI_UNSAFE_INSTALL=1`.
 
 ## Extension caching
 
@@ -174,7 +170,7 @@ A command is a user-facing operation invoked via `putnami <command>`. It defines
 
 Commands only activate for projects that match `activationFiles` patterns. If no patterns are specified, the command activates for all projects that use the extension.
 
-A flag reaches the job under its long name, whichever spelling the command line used: with `"short": "-t"` on `test`, `putnami test -t Unit` and `putnami test --test Unit` give the job the same param and the same cache key. Spelling one flag both ways, as in `-t a --test b`, is a usage error.
+A flag reaches the job under its long name whichever spelling the command line used, and spelling one flag both ways (`-t a --test b`) is a usage error.
 
 **Flag properties:**
 
@@ -277,89 +273,7 @@ Each step in a command's `run` array references a task and declares its position
 | `cache` | no | Per-step cache override |
 | `timeoutMs` | no | Per-step timeout override |
 
-**Dependency references** in `dependsOn`:
-
-| Pattern | Meaning |
-|---------|---------|
-| `"transpile"` | Wait for step `transpile` in the same command |
-| `"^generate"` | Wait for each upstream project's `generate` step of the same command |
-| `"/workspace-install"` | Wait for the workspace-once command's `workspace-install` step |
-| `"*generate"` | Wait for every other job that is the `generate` step, or belongs to the `generate` command |
-
-The `^` prefix is the most common — it creates cross-project dependency chains so downstream projects wait for their dependencies to complete the same phase.
-
-References resolve by **exact identity**: the step id a job *is*, within the
-command the reference is written in (`*` additionally matches a command name).
-Display names, internal plan names (`build~generate`) and synthesized
-`project:name` keys are not addressable. A reference that matches no job by its
-exact identity binds nothing: an upstream project that does not run the step
-contributes no edge.
-
-Command-level `dependsOn` also supports release gates. Bare command names are
-same-project prerequisites; `!command` is a session barrier across the current
-project selection:
-
-```json
-{
-  "publish": { "dependsOn": ["!lint", "!test", "!build", "!package"] },
-  "deploy": { "dependsOn": ["!publish"] }
-}
-```
-
-`!command` dependencies are functional: if a barrier job fails, downstream
-side-effecting jobs are skipped unless `--continue-on-error` is set.
-
-**Conditional execution:**
-
-- `if` (plan-time): evaluated before the pipeline runs, removes the step entirely from the graph
-- `runOn` (execution): `success` (default) runs only after successful dependencies; `finally` marks the containing step as the finalizer and requires `finalizes.producer` plus `finalizes.consumers`, every downstream step that uses the resource
-
-```json
-{ "id": "types", "task": "build-types", "if": "params.emitTypes == true" }
-{
-  "id": "teardown",
-  "task": "database-down",
-  "runOn": "finally",
-  "finalizes": { "producer": "setup", "consumers": ["test"] }
-}
-```
-
-Producer start arms the finalizer exactly once; cleanup waits until every listed
-consumer the plan holds is terminal. The producer task must declare an invocation-scoped
-output, and the finalizer has no ordinary `dependsOn` or result exports.
-
-**Input bindings** via `with`:
-
-```json
-{
-  "id": "transpile",
-  "task": "build-transpile",
-  "with": {
-    "target": { "value": "production" },
-    "schemas": { "fromStep": "generate", "output": "schemas" }
-  }
-}
-```
-
-A step that reads the run's changed files gates on them and binds them from
-the planner's context. This needs CLI contract 16:
-
-```json
-{
-  "id": "test-race",
-  "task": "test-race-exec",
-  "dependsOn": ["test"],
-  "activation": { "changedFiles": ["**/*.go", "!**/.gen/**"] },
-  "with": { "changed-files": { "from": "context", "path": "selection.changedFiles" } }
-}
-```
-
-The step is planned only for a project that owns a changed file its globs
-select. The binding holds those files, project-relative and sorted, and they
-key the step. A run that measured no diff (`--all`, `--projects`) plans the
-step nowhere. `context` is the only `from` source and `selection.changedFiles`
-its only path: packaging refuses any other, and so does loading a manifest
-stamped 16.
+Dependency references (`^generate`, `/workspace-install`, `*generate`), `!command` barriers, `if` and `runOn` conditions and `with` input bindings are specified in [Jobs & caching](03-jobs-&-caching.md#pipeline-steps).
 
 ### Command traits
 
@@ -399,9 +313,7 @@ A collaboration provider declares its contract under `providers`, with one comma
 }
 ```
 
-The shipped providers are [`@putnami/github-collaboration`](../github-collaboration/README.md), [`@putnami/gitlab-collaboration`](../gitlab-collaboration/README.md), [`@putnami/jira-collaboration`](../jira-collaboration/README.md), [`@putnami/linear-collaboration`](../linear-collaboration/README.md), [`@putnami/local-collaboration`](../local-collaboration/README.md) and [`@putnami/memory-store`](../memory-store/README.md). `putnami tasks` and `putnami proposals` call them.
-
-Bind each contract in `options.collaboration` of `putnami.workspace.json`, and nowhere else: a project's `putnami.json` and the global configuration never bind a provider.
+The shipped providers are [`@putnami/github-collaboration`](../github-collaboration/README.md), [`@putnami/gitlab-collaboration`](../gitlab-collaboration/README.md), [`@putnami/jira-collaboration`](../jira-collaboration/README.md), [`@putnami/linear-collaboration`](../linear-collaboration/README.md), [`@putnami/local-collaboration`](../local-collaboration/README.md) and [`@putnami/memory-store`](../memory-store/README.md). `putnami tasks` and `putnami proposals` call them. Bind each contract in `options.collaboration` of `putnami.workspace.json`, and nowhere else:
 
 ```json
 {
@@ -420,11 +332,11 @@ Bind each contract in `options.collaboration` of `putnami.workspace.json`, and n
 }
 ```
 
-`provider` names exactly one installed extension, `version` is the contract version the workspace speaks, `require` lists operations the binding depends on (a provider that lacks one makes the binding invalid instead of failing the first call that needs it), and `settings` is the provider's own configuration. A setting named like a credential (`token`, `secret`, `password`, `apiKey`) invalidates the binding: the provider resolves its own credentials. Contracts are independent, so `tasks` and `proposals` can name two providers. Putnami never picks a provider the workspace did not name and never falls back to another when the bound one fails, and a workspace with no binding reserves none of the command names. The operations and their outcomes are in [the collaboration protocol](../../protocols/collaboration/doc/01-operations.md).
+`provider` names one installed extension, `version` is the contract version the workspace speaks, `require` lists operations a provider must support, and `settings` is the provider's own configuration; a setting named like a credential (`token`, `secret`, `password`, `apiKey`) invalidates the binding. `tasks` and `proposals` can name two providers, and Putnami never falls back to another when the bound one fails. The operations are in [the collaboration protocol](../../protocols/collaboration/doc/01-operations.md).
 
 ## The JSONL event protocol
 
-Extensions communicate with the CLI via JSON Lines on stdout. Each line is a JSON object with protocol version `v: 2` and a `type` field. The CLI advertises v2 in `PUTNAMI_RUNTIME_EVENTS`, and an extension that emits v1 does not load. A script that emits JSONL by hand must stamp `"v": 2` on every line. Stderr is reserved for human-readable diagnostic output.
+Extensions communicate with the CLI via JSON Lines on stdout. Each line is a JSON object with protocol version `v: 2` and a `type` field. An extension that emits v1 does not load: a script that emits JSONL by hand must stamp `"v": 2` on every line. Stderr is reserved for human-readable diagnostic output.
 
 ### Invocation
 
@@ -514,17 +426,9 @@ before any job is scheduled; it resolves dependencies from the extension's own
 module alone, so a locally prepared runtime and one shipped inside a published
 archive are the same artifact. The prepared artifact's digest is part of every
 cache key for tasks that run on it. `prepare` is optional — omit it when each
-platform archive already carries the binary. A preparation failure is reported
-and stops the run; there is no fallback to a wrapper script. On Windows the CLI
-runs the declared `executable` with an `.exe` suffix, so ship `bin/putnami-ts.exe`
-for `bin/putnami-ts`, not a POSIX launcher script.
-
-The remote-cache provider, the runner provider and the session reporter accept
-`{extensionRuntime}` too. When their runtime cannot be prepared, the cache
-provider falls back to the local cache with one notice that names the failure,
-the runner provider stops the remote run before it submits anything, and the
-session reporter says it is unavailable and keeps the session for
-`putnami sessions replay`.
+platform archive already carries the binary. A preparation failure stops the
+run. On Windows the CLI runs the declared `executable` with an `.exe` suffix, so
+ship `bin/putnami-ts.exe` for `bin/putnami-ts`, not a launcher script.
 
 ### Workspace adapter
 
@@ -551,20 +455,7 @@ Provider-specific metadata is namespaced under your extension's name, and
 `syncTask` is where you make your own manifest edits (`putnami projects sync`
 runs it). An extension that declares no `workspace` block is never probed.
 
-Two optional members describe your ecosystem rather than one project.
-`installInputs` lists the files at the workspace root whose content change makes
-the installed tree stale, such as `bun.lock` or `uv.lock`. Each entry is a
-literal file name, never a path or a glob. `language` is the lowercase id of the
-language your projects are written in, such as `go`, `typescript` or `python`.
-The CLI records both per extension in `.putnami/workspace-index.json`.
-`putnami context pack` lists your `language` among the languages of each project
-your extension claims, and lists none for a project that no extension declaring a
-`language` claims.
-
-The first-use auto-install follows `installInputs`: when a declared file
-changes, the next command runs `putnami install`. The CLI knows no lockfile of
-its own besides `putnami.lock.json`, so a lockfile you do not declare never
-triggers the install.
+Two optional members describe your ecosystem. `installInputs` lists the root files (literal names, no globs, such as `bun.lock`) whose change makes the installed tree stale and triggers the next command's auto-install; a lockfile you do not declare never does. `language` is the lowercase id of your projects' language, such as `go`, `typescript` or `python`, and `putnami context pack` lists it.
 
 ### Machine caches
 
@@ -624,13 +515,7 @@ a throwaway database, a temporary credential, a socket:
 - A task with an invocation-scoped output must set `cache: false`: a cache hit
   would report success without ever creating the resource.
 
-**Crash recovery.** A `SIGKILL` cannot run a finalizer, so cleanup is
-contractual. The CLI holds a non-secret lease (invocation ID, PID, provider,
-action digest, creation time); stamp the matching non-secret identity onto any
-external resource you create, and reap resources whose lease has no live owner
-before provisioning or reusing anything. The next invocation after a kill is
-then the one that recovers the orphan, with no GC interval to wait for.
-Credentials never belong in a lease, label, name, filter, log or error.
+**Crash recovery.** A `SIGKILL` cannot run a finalizer, so stamp a non-secret identity onto any external resource you create and reap resources whose lease has no live owner before provisioning anything. Credentials never belong in a lease, label, name or log.
 
 The full contract — every field, merge rule, lifecycle state and failure code —
 is in `protocols/extension/doc/07-lifecycles.md`.
@@ -730,30 +615,7 @@ fi
 
 ### Example: Python extension
 
-**`putnami.extension.json`:**
-
-```json
-{
-  "$schema": "https://putnami.dev/schemas/putnami-extension.json",
-  "name": "@acme/example",
-  "commands": {
-    "test": {
-      "run": [{ "id": "test", "task": "test-exec" }]
-    }
-  },
-  "tasks": {
-    "test-exec": {
-      "kind": "command",
-      "command": "{extensionRoot}/bin/test",
-      "cwd": "{projectRoot}",
-      "inputs": {
-        "source": { "from": "project", "files": ["**/*.py"] }
-      },
-      "cache": { "enabled": true }
-    }
-  }
-}
-```
+The manifest has the shape of the shell example, with a `test` command and a `test-exec` task over `**/*.py`.
 
 **`bin/test`:**
 
@@ -835,7 +697,7 @@ hook that only writes generated sources, and raise it for a hook that must
 observe what the others generated — for example one that imports the workload
 entry point.
 
-A `preBuild` hook runs once per extension and project before the first job, with a context file for the workspace, project and extension, and a timeout of 120 seconds by default. It returns exports and assets in a JSONL `summary` event, which stays at `"v": 1` (the hook channel is not part of the runtime-event versions). A task starts from an empty owned output directory, so a file a hook writes inside a task's declared directory output is gone once that task executes or is restored: write outside every declared output, or under a subpath the task cedes (`excludes`) or preserves (`preserves`). `onInstall` hooks run when the extension is installed.
+A `preBuild` hook runs once per extension and project before the first job, with a 120-second default timeout, and returns exports and assets in a JSONL `summary` event that stays at `"v": 1`. A file a hook writes inside a task's declared directory output is gone once that task executes or is restored: write outside declared outputs, or under a subpath the task cedes (`excludes`) or preserves (`preserves`). `onInstall` hooks run when the extension is installed.
 
 ## Registering local extensions
 
@@ -854,7 +716,7 @@ Paths can be relative (resolved from workspace root) or absolute. Each path must
 
 ## Command priority
 
-When several extensions provide the same command name, every one that matches a project contributes to one plan, so a canonical command such as `publish` or `deploy` composes the work of each extension. `priority` only orders the contributors: a higher value runs earlier (default 0), ties broken by extension name.
+When several extensions provide the same command name, every one that matches a project contributes to one plan. `priority` only orders the contributors: a higher value runs earlier (default 0), ties broken by extension name.
 
 ```json
 {
@@ -867,7 +729,7 @@ When several extensions provide the same command name, every one that matches a 
 }
 ```
 
-A contributor joins a project's plan only where its activation files, channel and disable filters match. Flags with the same name across contributors must have identical definitions, or validation fails. With a single match the job names are unchanged, such as `deploy~apply`; when several match, the plan output names each job with its extension, as in `deploy~apply (@putnami/pulumi)`.
+A contributor joins a project's plan only where its activation files match. Flags with the same name across contributors must have identical definitions, or validation fails.
 
 ## Managing extensions
 

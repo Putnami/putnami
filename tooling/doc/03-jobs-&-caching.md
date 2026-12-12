@@ -138,20 +138,11 @@ A project adds `command` and `^command` dependencies of its own under
 adopted monorepo keeps there the build order its tool declared.
 
 ```json
-{
-  "commands": {
-    "build": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["build", "^build"] }
-  }
-}
+{ "commands": { "test": { "dependsOn": ["build", "^build"] } } }
 ```
 
-`build` waits for the project's own build and `^build` for the build of every
-project it depends on, directly or transitively. Any other form, such as
-`!build` or `build~tsc`, is refused when the file loads. `putnami test` on such
-a project plans its build too, a change that reaches an upstream build selects
-the project's test, and the order reaches the cache key: a change to the inputs
-of an upstream build moves the key of the test that waits for it.
+`build` waits for the project's own build, `^build` for the builds of the
+projects it depends on. Any other form is refused when the file loads.
 
 ### Embedded flags
 
@@ -287,28 +278,15 @@ mode-dependent tasks when needed: fix-mode lint can declare
 
 ## Resource budgets
 
-`writes` and `reads` keep two tasks from touching a resource at the same time.
-`resources` is different: it states how many units of a **divisible** scarce
-thing, such as database connections or ports, one execution of the task holds
-while it runs.
+`writes` and `reads` keep two tasks from touching a resource at the same time. `resources` states how many units of a **divisible** scarce thing, such as database connections, one execution of the task holds. The caller declares the budget with the repeatable `--resource` flag: a task starts only when every resource it claims has budget left, and a resource with no budget is unlimited.
 
 ```json
 "test-exec": { "kind": "command", "command": "...", "resources": { "db-connections": 230 } }
 ```
 
-The caller declares what exists, once per resource, with the repeatable
-`--resource` flag:
-
 ```bash
 putnami lint,test,build --impacted --max-parallel 8 --resource db-connections=400
 ```
-
-A task starts when the worker count allows it and every resource it claims still
-has budget. A task that claims nothing is never held back by another's claim,
-and a resource with no budget on the run is unlimited. A single task claiming
-more than the whole budget is refused at plan time, naming the resource and both
-amounts. Claims add up across a batch, because a batched tool runs its members
-concurrently in one subprocess. A claim never enters a cache key.
 
 ## Orchestration
 
@@ -329,11 +307,7 @@ Job orchestration happens in two phases:
 
 Parallelism is automatic — tasks without mutual dependencies run at the same time. Use `--max-parallel auto`, `eco`, `max`, or an explicit number to tune concurrency.
 
-Each task's CPU ceiling follows `--cpu-policy`: `critical-path` (the default) sizes it by the task's share of the plan's makespan, floored by the parallelism its history shows, and suits a plan bounded by one long chain; `measured` uses that measured occupancy alone, for a plan of many comparable tasks or a shared machine. The policy is an execution hint and never enters a cache key. History lives in `.putnami/stats/tasks.json`.
-
-A task whose manifest declares a `batchable` policy can run for several projects in one extension process: when at least two compatible peers are ready, the scheduler groups them, and it never waits for peers to appear. Each project keeps its own result, outputs, cache entry and pass or fail; a failing or crashing project does not fail its batch-mates, except that a timeout or crash of the whole process fails every member. `maxProjects` bounds a group, and `1` keeps one process per project.
-
-A project plans the jobs of an extension only when it uses that extension: its `putnami.json` lists it in `extensions` or `dependencies`, or the job is workspace-wide. When an explicit selection plans nothing because its projects use no extension that serves the command, the run exits 2 and names the fix, such as adding the extension to the project's `extensions`; an `--impacted` run exits 0.
+A project plans an extension's jobs only when its `putnami.json` lists the extension in `extensions` or `dependencies`. An explicit selection that plans nothing for that reason exits 2; an `--impacted` run exits 0.
 
 If a dependency is already in the scheduling stack, the edge is skipped to avoid cycles. Planning continues, but the cycle indicates a configuration problem.
 
@@ -343,11 +317,9 @@ Use `--plan` to preview the execution tree without running:
 putnami build --impacted --plan
 ```
 
-`--dry-run` prints the same table with a cache column: `HIT` when the local store would serve the task, `MISS` when the run would execute it, `NO-CACHE` for a task that never caches, and `UNKNOWN: depends on <task>` when its key depends on a planned task that runs first. It computes the run's own keys, writes nothing to the store and does not ask the remote cache. With `--output=json` or `--output=jsonl`, both modes emit one plan document and run nothing.
+`--dry-run` prints the same table with a cache column (`HIT`, `MISS`, `NO-CACHE`, or `UNKNOWN: depends on <task>`), writes nothing to the store and does not ask the remote cache.
 
-A task that rewrites a committed generated file, such as a client or a schema sidecar, can fail with `generated-output-drift` when its output differs from the bytes the tree holds. On a terminal, outside CI, a command with no side effects that failed only on drift prints the files it refreshed and runs once more; commit the refreshed files. In CI, in a hosted run, in machine-readable output, or with `--fail-on-drift`, the run fails on the drift.
-
-`putnami package` plans a step for each channel that is on: its flag (`--docker`, `--npm`, `--go` and so on), `options.package.<channel>` in the project's `putnami.json`, or the project's `publish` list. With every channel off it packages nothing: a project named directly (`--projects`, or the positional target) fails with exit 2, and a project reached by a broad selection (`--all`, `--impacted`) gets a `plan.package_channels_off` warning and leaves the exit code alone.
+A task that rewrites a committed generated file fails with `generated-output-drift` when its output differs from the committed bytes. On a terminal, a side-effect-free command refreshes the files and runs once more, and you commit them; in CI, in machine-readable output or with `--fail-on-drift` the run fails.
 
 ## Caching
 
@@ -355,70 +327,36 @@ Caching avoids re-executing tasks whose inputs have not changed. A hit restores 
 
 ### What the key holds
 
-A task's key is a SHA-256 over:
+A task's key is a SHA-256 over its identity (extension, task, project), the extension's implementation and toolchain, its parameters and the command's flags, the content of the files its `inputs` declare, the environment variables it declares, and the keys of the tasks it depends on. No input names the commit or the checkout directory, so two checkouts of one commit share their entries.
 
-- the task's identity: the extension, the task name and its declaration, and the project;
-- the extension's implementation, as the digest of what it runs, or its version when it has none, and the toolchain it runs on;
-- the task's parameters and the owning command's flags;
-- the content of the files its `inputs` declare, and the values of the environment variables it declares;
-- the keys of the tasks it depends on.
-
-No input names the commit, the branch, the checkout directory or the selection, so two checkouts of one commit, and a pull request and its squash merge, share their entries. The one exception is a task that stamps the publish version into its output and declares `versionAware`. A CLI upgrade that changes the key format needs no `putnami cache clean`: entries of the old format are never read and are collected.
-
-### Store
-
-The store is machine-global and per repository: every worktree of one repository shares `~/.putnami/store/<repo-id>`, so the first build in any worktree warms the others. `PUTNAMI_STORE_DIR` points the store elsewhere. `putnami cache clean` clears the repository's entries for all its worktrees, `--all` clears every repository's, and `putnami cache gc` collects down to the budget. `putnami cache` alone only lists the subcommands.
+The store is machine-global and per repository: every worktree shares `~/.putnami/store/<repo-id>` (`PUTNAMI_STORE_DIR` moves it). `putnami cache clean` clears the repository's entries and `putnami cache gc` collects down to the budget (`PUTNAMI_STORE_MAX_BYTES`, default 10 GiB; `PUTNAMI_STORE_MAX_IDLE_BUILDS`, default 100; `PUTNAMI_STORE_GC_GRACE`, default `1h`, which should exceed your longest build).
 
 ### Declared outputs
 
-A task caches what its manifest declares as outputs, and a restore writes exactly that set. Before a task executes, the engine empties each directory output the task owns, except subpaths the declaration cedes (`excludes`) or preserves (`preserves`); a file a hook writes inside such an output is gone after the task executes or is restored, so write it outside every declared directory output. The project's build stamp `.gen/version.json` belongs to the scheduler: it is never emptied, and a restore re-stamps it.
+A task caches what its manifest declares as outputs, and a restore writes exactly that set. Before a task executes, the engine empties each directory output it owns, except subpaths the declaration cedes (`excludes`) or preserves (`preserves`), so write a hook's files outside declared directory outputs.
 
 ### Source-bound tasks
 
-A task whose outputs embed the project's source binding, such as the feature evidence of Go `build-describe` and TypeScript `build-generate`, declares `cache.sourceBound`. The binding stays out of its key, so no dependent's key moves when only the binding does; the entry is stored and looked up at a digest of the key and the binding instead. A test-only edit therefore stores a second entry beside the first, and a tree that returns to an earlier binding hits the earlier entry. The manifest requires CLI contract 10.
-
-### Failed tasks
-
-A task that fails is recorded in the local store under the key that would have served its success, and a later run with the same key replays the verdict, marked `replayed`, instead of executing it. A replayed failure is a failure in every respect and is not counted as a cache hit. `--retry-failed` runs the task again, any change to a keyed input moves the key, and a success at the same key deletes the record, under any selection and under `--no-cache`. A timeout, a cancellation, a host-unsupported failure, a failure of a source-bound task and a job stopped by job control are never recorded. A failure record is never sent to a remote cache.
+A task whose outputs embed the project's source binding, such as the feature evidence of Go `build-describe` and TypeScript `build-generate`, declares `cache.sourceBound`: the binding stays out of its key, so a dependent's key does not move when only the binding does. The manifest requires CLI contract 10.
 
 ### Controlling the cache
 
 ```bash
 putnami build --no-cache                      # skip reads and writes for this run
-putnami build --no-cache-projects /services/catalog   # skip them for these projects and their planned dependents
+putnami build --no-cache-projects /services/catalog   # same, for these projects and their planned dependents
 putnami test --retry-failed                   # run tasks whose identical failure is cached
 putnami build --cache-trust=none              # ignore the remote cache, keep the local one
 ```
 
-`--no-cache` never replaces the entry stored at a key. An `options.<command>.cache-trust` entry sets the default trust per command; the resolution order is `--cache-trust`, `PUTNAMI_CACHE_TRUST`, the option, then `ci` in CI or `any` locally. For a run of several commands the strictest configured value applies.
+A failed task is recorded under its key, and a later run with the same key replays the failure, marked `replayed`, until `--retry-failed`, an input change or a success clears it.
 
-To see why a task missed, run `--no-cache` to rule out a stale entry, `--output=jsonl` to read hit or miss per job, or `--dry-run` to preview. A miss comes from a changed file, parameter, upstream task, declared environment variable, extension implementation or publish version for a `versionAware` task; a glob that does not select a file the task reads leaves that file out of the key.
+`--cache-trust` falls back to `PUTNAMI_CACHE_TRUST`, then `options.<command>.cache-trust`, then `ci` in CI or `any` locally. To see why a task missed, use `--dry-run` or `--output=jsonl`.
 
 ### Remote cache
 
-The remote cache shares results across machines and CI runs. It is used only when an installed extension declares the `cache-provider` command, such as `@putnami/cloud`, and that provider serves the run; the provider owns the configuration and the credentials. A provider with no remote cache to serve is silent, and a failing one prints one line: every remote failure falls back to the local cache, so the remote cache can speed a build up and never break it. A read-only credential prints `putnami: the remote cache is read-only for this credential; the tasks built here stay in the local cache`. Local caching must be on for the remote cache to apply. [Remote cache trust](/docs/concepts/remote-cache-trust) explains which entries a run may read.
+The remote cache shares results across machines and CI runs. It applies only when an installed extension declares the `cache-provider` command, such as `@putnami/cloud`; the provider owns the configuration, and a remote failure falls back to the local cache. [Remote cache trust](/docs/concepts/remote-cache-trust) explains which entries a run may read, and [the cache protocol](../../protocols/cache/README.md#provider-rpc-out-of-process-cache-provider) the provider contract.
 
-A remote hit's files are fetched when something needs them. The materialization mode the provider returns tunes that:
-
-| Mode | A remote hit is restored with its files when |
-|---|---|
-| `minimal` | a planned job reads the task's files, or the task declares a post-run report or polices output drift. Every other hit is status only. |
-| `toplevel` | the same, or the task belongs to a project the run selected. |
-| `full` | always. The default for local development. |
-
-A status-only hit leaves the task's output files in the workspace as they are, so they can be absent or stale. When a step outside Putnami reads a task's outputs after the run, such as a CI step that ships a binary or uploads a coverage report, run in `full` mode, or in `toplevel` mode with that task's project selected. Tasks with a registry or cloud effect are never shared through the remote cache. See [the cache protocol](../../protocols/cache/README.md#provider-rpc-out-of-process-cache-provider) for the provider contract.
-
-### Garbage collection
-
-The collector keeps the store within a byte budget and drops entries not hit in a number of builds. Three settings tune it, as environment variables or as the `store` section of `~/.putnami/config.json` or `putnami.workspace.json` (environment wins, then workspace, then global):
-
-| Environment variable | `store` key | Default |
-|---|---|---|
-| `PUTNAMI_STORE_MAX_BYTES` | `maxBytes` | 10 GiB |
-| `PUTNAMI_STORE_GC_GRACE` | `gcGrace` | `1h` |
-| `PUTNAMI_STORE_MAX_IDLE_BUILDS` | `maxIdleBuilds` | `100` (`0` disables) |
-
-Entries used within the grace window are spared, so keep the grace longer than your longest build. A pass runs after a build at most once an hour, and in the background when a run's own writes pass the budget.
+The provider's materialization mode decides when a remote hit's files are fetched: `full` (the local default) always, `toplevel` for the projects the run selected, `minimal` only when a planned job reads them. A status-only hit leaves the task's output files as they are, possibly absent or stale: when a step outside Putnami reads them after the run, such as a CI step that ships a binary, run in `full` mode, or in `toplevel` mode with that task's project selected.
 
 ## Watch mode
 
@@ -432,13 +370,12 @@ putnami serve my-app
 
 **Behavior:**
 
-- Putnami polls the workspace every 500 ms and coalesces edits within 150 ms into one batch.
-- `.git/`, `node_modules/`, `.putnami/`, `__pycache__/` and `.venv/` are never watched. A `dist/` or `build/` directory is skipped when Git ignores it or the workspace is outside a Git repository; a tracked one holds sources and is watched.
-- A change to a path Git ignores re-runs nothing, so a log or a browser snapshot is harmless, but a dotenv file (any name starting with `.env`) still counts. A tracked file always counts.
-- Changed files are mapped to projects and tasks through the tasks' declared inputs. Dependencies propagate transitively: if a library changes, dependent apps re-run. A change to a workspace-level input, such as a lockfile or a root compiler config, re-runs every selected project. Each iteration prints `[watch] affected: <projects>`.
-- Outside `serve`, every iteration runs with `--no-cache` so results are fresh. `serve` keeps the local cache, so a restart can skip generate steps. Watch never uses the remote cache.
+- Putnami polls the workspace and coalesces edits within 150 ms.
+- `.git/`, `node_modules/`, `.putnami/`, `__pycache__/` and `.venv/` are never watched; `dist/` and `build/` are skipped when Git ignores them. A change to any Git-ignored path re-runs nothing, except dotenv files (`.env*`).
+- Changed files are mapped to projects and tasks through declared inputs, and dependencies propagate transitively. A change to a workspace-level input, such as a lockfile, re-runs every selected project.
+- Outside `serve`, every iteration runs with `--no-cache`. Watch never uses the remote cache.
 
-`serve` watches by default, whatever the extension: any command whose traits declare the `serve` workload does. `--no-watch` (or `--watch=false`) runs the server once, with no restarts. A restart prints `[watch] restarting server...` and the changed files, then `[watch] server restarted — open pages reload` once the new server is ready; under `putnami serve`, the member's address reloads each page a browser holds open on it. The watcher arms on the server's first `ready` event, and between restarts waits up to 2 seconds for the stopped server's port to free.
+`serve` watches by default: `--no-watch` runs the server once, with no restarts.
 
 ### Multi-service sessions
 
@@ -453,33 +390,17 @@ The projects you select watch: a change to one of them restarts that service beh
 
 ## Options
 
-`options` in `putnami.workspace.json`, a scope or a project's `putnami.json` gives jobs default parameter values. A key names where a value applies, and values merge from the least to the most specific key, the more specific winning:
+`options` in `putnami.workspace.json`, a scope or a project's `putnami.json` gives jobs default parameter values under a key that names where they apply: `"*"` (every command), `"build"` (that command of any extension), `"@putnami/typescript"` (any command of that extension) or `"@putnami/typescript:build"`. Values merge from the least to the most specific key. Two reserved options set run-wide policy: `cache-trust` (see [Controlling the cache](#controlling-the-cache)) and `cpu-policy`. `options.generate.schema=false` keeps a project's generated config schema in the git-ignored `.gen/config-schema.json`; set it for apps.
 
-| Key | Applies to |
-|---|---|
-| `"*"` | Every command of every extension |
-| `"build"` | The `build` command of any extension |
-| `"@putnami/typescript"` | Any command of that extension |
-| `"@putnami/typescript:build"` | Only that extension's `build` |
-
-Two reserved options set run-wide policy: `cache-trust` (see [Controlling the cache](#controlling-the-cache)) and `cpu-policy`, as in `{"options": {"*": {"cpu-policy": "critical-path"}}}`. The `cpu-policy` order is `--cpu-policy`, `PUTNAMI_CPU_POLICY`, the option, then `critical-path`; two commands of one invocation configuring different policies is an error. `options.generate.schema=false` keeps a project's generated config schema in the git-ignored `.gen/config-schema.json` instead of the committed `schema/config.json`; set it for apps.
-
-A project can tune the scheduler for an expensive task without changing a cache key. A key is a pipeline step (`build~transpile`) or a command (`lint`, applying to every step of the command unless a step entry exists), and each field resolves on its own:
+A project can tune the scheduler for an expensive task, keyed by pipeline step or command, without changing a cache key: `cpuWeight` multiplies its CPU budget and `timeoutMs` is a positive deadline in milliseconds.
 
 ```json
-{
-  "tasks": {
-    "lint": { "cpuWeight": 4 },
-    "lint~golangci-lint": { "timeoutMs": 900000 }
-  }
-}
+{ "tasks": { "lint": { "cpuWeight": 4 }, "lint~golangci-lint": { "timeoutMs": 900000 } } }
 ```
-
-`cpuWeight` is a relative multiplier on the CPU budget the task's history would earn, and `timeoutMs` is a positive deadline in milliseconds; zero and negative values are refused, so a project cannot switch off hang protection. Neither enters a cache key, except for a task that reads the project config as text, such as a formatter or a linter globbing `**/*.json`.
 
 ## Workspace hooks
 
-`hooks` in `putnami.workspace.json` or `~/.putnami/config.json` runs shell commands around a whole `putnami` invocation. `hooks.cli` brackets every run, `hooks.commands.<name>` brackets the runs that include that command, and `hooks.commands."*"` brackets all of them. The CLI hook is the outermost within a phase:
+`hooks` in `putnami.workspace.json` or `~/.putnami/config.json` runs shell commands around a whole `putnami` invocation: `hooks.cli` brackets every run, `hooks.commands.<name>` the runs that include that command (`"*"` for all).
 
 ```json
 {
@@ -490,7 +411,7 @@ A project can tune the scheduler for an expensive task without changing a cache 
 }
 ```
 
-Each hook runs under `sh -c`, not a login shell, from the workspace root, with the CLI's environment plus `PUTNAMI_WORKSPACE_ROOT` and `PUTNAMI_HOOK`, the config path that declared it (`hooks.commands.build.after`). It is killed and fails the run after `timeoutMs`, 120 000 by default. Set `loginShell` only when a hook needs a binary a version manager puts on `PATH` from your profile; it makes the same repository behave differently per developer. A failing `before` hook aborts the run before any workspace state is touched, and a failing `after` hook can turn a success into a failure but never masks a code the run already produced. `after` hooks still run on Ctrl-C or SIGTERM, with a shared 5-second budget. Across config scopes the `before` and `after` lists accumulate, while `timeoutMs` and `loginShell` are replaced by the later scope.
+Each hook runs under `sh -c` from the workspace root and fails the run after `timeoutMs` (120 000 by default). Set `loginShell` only for a binary a version manager puts on `PATH`: it makes the repository behave differently per developer. A failing `before` hook aborts the run, and `after` hooks also run on Ctrl-C. Across config scopes the `before` and `after` lists accumulate; `timeoutMs` and `loginShell` come from the later scope.
 
 ## Disabling jobs
 
