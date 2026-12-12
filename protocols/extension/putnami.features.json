@@ -554,6 +554,22 @@
               "nested-projects-on-a-port-that-reads-no-project-file-is-invalid"
             ]
           }
+        },
+        {
+          "id": "a-task-declares-its-dependencies-and-gated-mutation",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "declared-dependencies-keep-the-stamp",
+              "a-dependency-whose-lockfile-no-input-keys-is-refused",
+              "the-contract-digest-holds-the-declared-dependencies",
+              "a-mutation-under-a-parameter-names-a-parameter-input"
+            ]
+          }
         }
       ]
     }

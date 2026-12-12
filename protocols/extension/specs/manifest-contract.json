@@ -117,7 +117,7 @@
     },
     {
       "id": "a-task-may-read-no-extension-pin",
-      "text": "A task declaring extensionPins none keys the root workspace config and lock without the extension pins, with no contract floor."
+      "text": "A task declaring extensionPins none keys the root workspace config and lock without extension pins, with no contract floor."
     },
     {
       "id": "a-subcommand-declares-the-workspace-state-it-reads",
@@ -145,7 +145,11 @@
     },
     {
       "id": "a-task-may-read-below-nested-projects",
-      "text": "Only a project or closure port may declare nestedProjects, to read below nested project roots; contract 38 names it and raises no floor."
+      "text": "Only project or closure ports may declare nestedProjects; contract 38 raises no floor."
+    },
+    {
+      "id": "a-task-declares-its-dependencies-and-gated-mutation",
+      "text": "Contract 39 adds lockfile-verified dependencies and a parameter-gated mutation, raising no floor."
     }
   ],
   "decisions": [
