@@ -45,6 +45,10 @@
       "text": "Deferred work runs after the response."
     },
     {
+      "id": "graceful-stop",
+      "text": "A graceful stop closes every connection once no request and no WebSocket has been in flight for 40 ms, then awaits deferred work within the drain deadline; a kept-alive upload answered unread holds no stop. An idle connection closes as the stop begins; on a connection the stop still holds, a request whose head completes within the window is served, a later one is closed before its handler runs."
+    },
+    {
       "id": "error-answers",
       "text": "Errors answer their status without a stack in production."
     },

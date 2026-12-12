@@ -435,6 +435,7 @@ function drawn(seed: number, count: number): Probe[] {
     ['GET', '/healthz'],
     ['GET', '/readyz'],
     ['GET', '/version'],
+    ['HEAD', '/livez'],
   ];
   const paths = [
     '/users',
@@ -468,6 +469,8 @@ function drawn(seed: number, count: number): Probe[] {
     '/healthz',
     '/readyz',
     '/version',
+    '/livez/',
+    '//livez',
     '/nowhere',
     '/users/a%20b',
     '/users/%E2%82%AC',

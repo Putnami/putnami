@@ -1406,6 +1406,19 @@
           }
         },
         {
+          "id": "graceful-stop",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-graceful-stop-returns-once-no-request-is-in-flight",
+              "a-request-whose-head-completes-as-the-stop-begins-is-served",
+              "a-request-past-the-quiet-window-is-closed-before-its-handler-runs"
+            ]
+          }
+        },
+        {
           "id": "wildcard-accept",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

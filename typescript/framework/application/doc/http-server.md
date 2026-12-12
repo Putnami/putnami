@@ -372,6 +372,15 @@ shutdown` once per abandoned run, in that run's context (its request's log
 context and trace). A request that defers nothing
 pays nothing for it.
 
+The wait for in-flight requests ends once no request and no WebSocket has been
+in flight for 40 ms: the server then closes every connection still open, before
+it waits for deferred work. A kept-alive connection holds no stop, even one
+whose upload the server answered without reading it. An idle connection closes
+as the stop begins. On a connection the stop still holds, such as one with a
+request head partly received or an upload answered unread, a request whose head
+completes within those 40 ms is served; one that completes later is closed
+before its handler runs, with no answer.
+
 ### Async context
 
 Each request runs inside an async context (`AsyncLocalStorage`): `useContext()`

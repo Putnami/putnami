@@ -104,6 +104,7 @@
     "typescript/http-services#deferred-work",
     "typescript/http-services#endpoint-middleware",
     "typescript/http-services#error-answers",
+    "typescript/http-services#graceful-stop",
     "typescript/http-services#malformed-json-body",
     "typescript/http-services#method-fallbacks",
     "typescript/http-services#native-method-answers",

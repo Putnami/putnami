@@ -330,6 +330,45 @@ export function listeningRecord(port: number | undefined, durationMs: number): R
  */
 const DRAIN_TIMEOUT_MS = 8000;
 
+/** How often a graceful stop reads whether the server still has a request or a WebSocket in flight. */
+const IN_FLIGHT_POLL_MS = 10;
+
+/**
+ * How long nothing must stay in flight before a graceful stop closes the open
+ * connections: a request whose head completes within this window is served.
+ */
+const IN_FLIGHT_QUIET_MS = 40;
+
+/**
+ * Closes every connection of `server` once it has had no request and no
+ * WebSocket in flight for {@link IN_FLIGHT_QUIET_MS}, then settles; never
+ * settles once `cancelled` aborts. The close happens in the tick that reads
+ * the counts, so no request is dispatched between the read and the close.
+ * Bun's `server.stop(false)` also waits for a kept-alive connection whose last
+ * request carried a body the server answered without reading, although
+ * nothing is in flight on it: a graceful stop reads the counts as well.
+ */
+function closeOnceQuiet(server: Server<WsDataType>, cancelled: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let quietSince: number | undefined;
+    const check = () => {
+      if (server.pendingRequests > 0 || server.pendingWebSockets > 0) {
+        quietSince = undefined;
+        return;
+      }
+      quietSince ??= performance.now();
+      if (performance.now() - quietSince < IN_FLIGHT_QUIET_MS) return;
+      clearInterval(poll);
+      void server.stop(true);
+      resolve();
+    };
+    const poll = setInterval(check, IN_FLIGHT_POLL_MS);
+    (poll as unknown as { unref?: () => void }).unref?.();
+    cancelled.addEventListener('abort', () => clearInterval(poll), { once: true });
+    check();
+  });
+}
+
 /** HTTP methods representable by v1 for a Bun native route without a method map. */
 const METHODLESS_NATIVE_HTTP_METHODS = ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'] as const;
 
@@ -1418,11 +1457,13 @@ export class HttpPlugin implements Plugin {
   /**
    * Gracefully drains the HTTP server during shutdown:
    * 1. Stop accepting new connections and let in-flight requests finish
-   *    (`server.stop(false)`), then the work they deferred with `ctx.defer`,
+   *    (`server.stop(false)`, or, once no request and no WebSocket has been in
+   *    flight for a moment, by closing every connection: see
+   *    {@link closeOnceQuiet}), then the work they deferred with `ctx.defer`,
    *    both bounded by {@link DRAIN_TIMEOUT_MS}; deferred work still pending
    *    then is abandoned and logged.
-   * 2. Force-close any stragglers still active past the deadline
-   *    (`server.stop(true)`).
+   * 2. Force-close the connections still open, idle ones and stragglers
+   *    past the deadline (`server.stop(true)`).
    *
    * Owns server teardown in one place and is idempotent, so it is safe to call
    * from both the `onStop` hook and {@link stop}. Skipping this step aborts
@@ -1440,13 +1481,14 @@ export class HttpPlugin implements Plugin {
     this._drain.abort();
 
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const quiet = new AbortController();
     const deadline = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, this.drainTimeoutMs);
       (timer as unknown as { unref?: () => void }).unref?.();
     });
 
     try {
-      await Promise.race([Promise.resolve(server.stop(false)), deadline]);
+      await Promise.race([Promise.resolve(server.stop(false)), closeOnceQuiet(server, quiet.signal), deadline]);
       // The work the answered requests deferred, within the same deadline.
       // Each abandoned run is logged in its own context: its request's route and trace.
       const abandoned = await this._deferredWork.settle(deadline);
@@ -1457,7 +1499,8 @@ export class HttpPlugin implements Plugin {
       }
     } finally {
       if (timer) clearTimeout(timer);
-      // Force-close anything still active past the drain deadline.
+      quiet.abort();
+      // Force-close what is still open: idle connections, and stragglers past the drain deadline.
       await server.stop(true);
     }
   }
