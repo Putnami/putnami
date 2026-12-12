@@ -393,23 +393,24 @@ describe('Router params of routes that share a position under different names', 
     const router = new Router<string>().add('/users/[id]/*', 'rest').add('/users/[uid]/[name]', 'pair');
     // The same matches, in the same order, as on `/users/1/7`: each value under its own name.
     expect(paramsOf(router, '/users//7')).toEqual([
-      ['rest', { id: '' }],
       ['pair', { uid: '', name: '7' }],
+      ['rest', { id: '', '*': '7' }],
       ['rest', { id: '', '*': '7' }],
     ]);
     expect(paramsOf(router, '/users/1/7')).toEqual([
-      ['rest', { id: '1' }],
       ['pair', { uid: '1', name: '7' }],
+      ['rest', { id: '1', '*': '7' }],
       ['rest', { id: '1', '*': '7' }],
     ]);
   });
 
   it('keeps the match of a catch-all route whose pattern goes on past its `*`', () => {
     const router = new Router<string>().add('/docs/*.json', 'json').add('/docs/[slug]', 'doc');
-    // As on the base, `/docs/*.json` answers first; it now reads no name of `/docs/[slug]`.
+    // Decision: the plain handler of `/docs/*.json` still matches `/docs/x`, and ranks last,
+    // after the param route and after its own match through `*`; both carry the value.
     expect(paramsOf(router, '/docs/x')).toEqual([
-      ['json', {}],
       ['doc', { slug: 'x' }],
+      ['json', { '*': 'x' }],
       ['json', { '*': 'x' }],
     ]);
   });
@@ -482,5 +483,150 @@ describe('Router params read at the segments their route places them in', () => 
       .merge(new Router<string>().add('/users/[uid]/likes/*', 'likes'));
     expect(paramsOf(router, '/users/1/posts')).toEqual([['posts', { id: '1' }]]);
     expect(paramsOf(router, '/users/2/likes/a')).toContainEqual(['likes', { uid: '2', '*': 'a' }]);
+  });
+});
+
+describe("Router catch-all routes that end at another route's param", () => {
+  const answers = (router: Router<string>, path: string) =>
+    router.find(path).map((match) => [match.route, match.params]);
+
+  specTest(
+    'answers a catch-all route with its `*` value before its plain handler, whichever route is added first',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'routing',
+      check: 'a-catch-all-route-answers-with-the-rest-of-the-path-before-its-plain-match',
+    },
+    () => {
+      for (const order of [
+        ['/docs/*', '/docs/[slug]'],
+        ['/docs/[slug]', '/docs/*'],
+      ]) {
+        const router = new Router<string>();
+        for (const route of order) router.add(route, route);
+        expect(answers(router, '/docs/x')).toEqual([
+          ['/docs/[slug]', { slug: 'x' }],
+          ['/docs/*', { '*': 'x' }],
+          ['/docs/*', { '*': 'x' }],
+        ]);
+      }
+
+      const router = new Router<string>().add('/[p]/*', 'rest').add('/[p].json/*', 'json').add('/[p]/[q]', 'pair');
+      expect(answers(router, '/x/y')).toEqual([
+        ['/[p]/[q]', { p: 'x', q: 'y' }],
+        ['/[p]/*', { p: 'x', '*': 'y' }],
+        ['/[p]/*', { p: 'x', '*': 'y' }],
+      ]);
+      // No catch-all answers without `*`: the suffixed catch-all reads its own value and ranks
+      // above the plain catch-all. `/[p]/[q]`, which matches a suffixed first segment
+      // whole, ranks first by the same score as on `/x/y`.
+      expect(answers(router, '/x.json/y')).toEqual([
+        ['/[p]/[q]', { p: 'x.json', q: 'y' }],
+        ['/[p].json/*', { p: 'x', '*': 'y' }],
+        ['/[p]/*', { p: 'x.json', '*': 'y' }],
+        ['/[p]/*', { p: 'x.json', '*': 'y' }],
+      ]);
+      // Every match of a catch-all route that reads a rest carries it as `*`.
+      for (const path of ['/x/y', '/x.json/y', '/x/y/z']) {
+        for (const match of router.find(path)) {
+          if (match.route.endsWith('*')) expect(match.params?.['*']).toBeDefined();
+        }
+      }
+    },
+  );
+});
+
+describe('Router merge', () => {
+  /** mulberry32: a seeded generator, so a failing route set names itself and runs again. */
+  const generator = (seed: number) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d_2b_79_f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+  };
+  const SEGMENTS = ['a', 'b', '[p]', '[q]', '[p].json', '[q].xml'];
+  const routeSet = (next: () => number): string[] => {
+    const routes = new Set<string>();
+    const count = 2 + Math.floor(next() * 8);
+    while (routes.size < count) {
+      const length = 1 + Math.floor(next() * 3);
+      const segments: string[] = [];
+      for (let i = 0; i < length; i++) {
+        if (i === length - 1 && next() < 0.3) segments.push('*');
+        else segments.push(SEGMENTS[Math.floor(next() * SEGMENTS.length)] as string);
+      }
+      routes.add(`/${segments.join('/')}`);
+    }
+    return [...routes];
+  };
+  const PATHS: string[] = (() => {
+    const paths: string[] = ['/'];
+    let level = [''];
+    for (let depth = 0; depth < 3; depth++) {
+      level = level.flatMap((prefix) => ['a', 'b', 'c', 'c.json', 'c.xml'].map((s) => `${prefix}/${s}`));
+      paths.push(...level);
+    }
+    return paths;
+  })();
+  const answers = (router: Router<string>, path: string) =>
+    router.find(path).map((match) => [match.handler, match.route, match.params, match.score]);
+
+  specTest(
+    'answers as the single router built from the same routes',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'routing',
+      check: 'a-merged-router-answers-as-one-router-of-the-same-routes',
+    },
+    () => {
+      for (let seed = 1; seed <= 200; seed++) {
+        const next = generator(seed);
+        const routes = routeSet(next);
+        const split = Math.floor(next() * (routes.length + 1));
+        const single = new Router<string>();
+        const left = new Router<string>();
+        const right = new Router<string>();
+        routes.forEach((route, k) => {
+          single.add(route, route);
+          (k < split ? left : right).add(route, route);
+        });
+        const merged = left.merge(right);
+        for (const path of PATHS) {
+          expect(`seed ${seed} ${path} ${JSON.stringify(answers(merged, path))}`).toBe(
+            `seed ${seed} ${path} ${JSON.stringify(answers(single, path))}`,
+          );
+        }
+      }
+    },
+  );
+
+  it('keeps a suffixed param and a catch-all of each router at a shared node', () => {
+    const merged = new Router<string>()
+      .add('/f/[id].json', 'json')
+      .add('/f/*', 'rest')
+      .merge(new Router<string>().add('/f/[id].xml', 'xml').add('/f/*', 'other'));
+    expect(merged.find('/f/a.json').map((m) => m.handler)).toContain('json');
+    expect(merged.find('/f/a.xml').map((m) => m.handler)).toContain('xml');
+    expect(merged.find('/f/a/b').map((m) => m.handler)).toEqual(['rest', 'other']);
+  });
+
+  it('leaves the merged routers unchanged when routes are added to the merged one', () => {
+    const left = new Router<string>().add('/f/[id].json', 'json').add('/f/*', 'rest');
+    const right = new Router<string>().add('/f/[id].xml', 'xml').add('/f/*', 'other');
+    const merged = left.merge(right);
+    merged.add('/f/[id].yaml', 'yaml').add('/f/*', 'late').add('/f/[id]/[tab]', 'tab');
+    expect(merged.find('/f/a.yaml').map((m) => m.handler)).toContain('yaml');
+    for (const source of [left, right]) {
+      expect(source.find('/f/a.yaml').map((m) => m.handler)).not.toContain('yaml');
+      expect(source.find('/f/a/b').map((m) => m.handler)).not.toContain('late');
+      expect(source.find('/f/a/b').map((m) => m.handler)).not.toContain('tab');
+    }
+    expect(left.find('/f/a.xml').map((m) => m.handler)).not.toContain('xml');
+    expect(left.find('/f/a/b').map((m) => m.handler)).toEqual(['rest']);
+    expect(right.find('/f/a/b').map((m) => m.handler)).toEqual(['other']);
   });
 });

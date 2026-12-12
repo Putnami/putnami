@@ -33,7 +33,8 @@ type Handler<T> = {
   /**
    * Whether this is the plain handler a catch-all route also leaves at its `*`
    * node: when that node is another route's param, the walk through it reads
-   * one value more than the route names.
+   * one value more than the route names: it carries that segment, as written,
+   * as `params['*']`, and the route's own match through its `*` ranks first.
    */
   atStar?: boolean;
   handler: T;
@@ -169,9 +170,14 @@ export class Router<T = undefined> {
 
     const visit = (target: Node<T>, toVisit: Node<T>) => {
       target.route ||= toVisit.route;
-      target.wildcard ||= toVisit.wildcard;
+      if (toVisit.wildcard) {
+        target.wildcard = target.wildcard ? [...target.wildcard, ...toVisit.wildcard] : [...toVisit.wildcard];
+      }
       target.paramName ||= toVisit.paramName;
-      target.paramNode ||= toVisit.paramNode;
+      if (toVisit.paramNode) {
+        target.paramNode ||= {};
+        visit(target.paramNode, toVisit.paramNode);
+      }
       if (toVisit.paramNext) {
         target.paramNext ||= {};
         visit(target.paramNext, toVisit.paramNext);
@@ -470,9 +476,17 @@ function countSlashes(route: string): number {
 }
 
 /**
+ * Score coefficient of the plain handler a catch-all route leaves at its `*`
+ * node, when that node is another route's param: below the 0.1 of the
+ * route's match through its `*` at the same node and slash count, so that
+ * match answers first and the plain one stays for fallthrough.
+ */
+const AT_STAR_COEF = 0.05;
+
+/**
  * Accept score of a handler that matches only through its own `*​/*`: low
  * enough that the match ranks after every other match of the request, of any
- * specificity (the lowest other score is 1 slash x 0.1 x 0.5), yet above zero.
+ * specificity (the lowest other score is 1 slash x 0.05 x 0.5), yet above zero.
  */
 const DECLARED_WILDCARD_SCORE = 1e-6;
 
@@ -772,7 +786,16 @@ function visitParamNode<T>(ctx: Context<T>, startIndex: number, slashesCounter: 
 
   if (n.handlers && i === path.length) {
     for (const handler of n.handlers) {
-      pushMatch(ctx, 0.3, slashesCounter, handler, currentValues, undefined, true);
+      // The plain handler of a catch-all route at this node ranks below the
+      // match through its `*`, which the walk found here with the same value,
+      // and carries that value, as written, as its `*` too: a dispatch that
+      // falls through to it still reads the rest of the path.
+      if (handler.atStar) {
+        const rest = path.slice(startIndex, i);
+        pushMatch(ctx, AT_STAR_COEF, slashesCounter, handler, currentValues, rest, true);
+      } else {
+        pushMatch(ctx, 0.3, slashesCounter, handler, currentValues, undefined, true);
+      }
     }
   }
 
