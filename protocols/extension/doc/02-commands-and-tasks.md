@@ -744,6 +744,14 @@ would skip them entirely, so a task declaring one must set `"cache": false`.
 `network` and `toolchain-cache` are not — a cache hit legitimately skips them,
 and the declaration documents the dependency.
 
+A task with `"cache": {"deterministic": true}` has its skips cached under its
+key. A task that also declares `"recordsSkips": true` marks a skip its key does
+not explain, one the network or the host caused, with the result error code
+`host-unsupported` (the Go SDK's `MarkHostUnsupported`), and the CLI never
+caches that skip. Such a manifest requires contract 37, since an older reader
+would cache the marked skip. A deterministic task that does not declare it
+keeps its stamp.
+
 #### Publish Channels
 
 `declares.publishChannels` names the publish channels a publish task

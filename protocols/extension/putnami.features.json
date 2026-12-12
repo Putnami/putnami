@@ -526,6 +526,20 @@
               "no-toolchain-settings-keep-the-stamp"
             ]
           }
+        },
+        {
+          "id": "a-task-that-records-its-skips-requires-rung-37",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-task-that-records-its-skips-below-contract-37-does-not-load",
+              "a-deterministic-network-task-that-records-no-skip-keeps-its-stamp"
+            ]
+          }
         }
       ]
     }

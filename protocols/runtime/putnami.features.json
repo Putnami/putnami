@@ -144,6 +144,20 @@
           }
         },
         {
+          "id": "a-host-unsupported-result-is-never-recorded",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-sdk-marks-a-skip-host-unsupported",
+              "a-host-unsupported-skip-is-not-recorded"
+            ]
+          }
+        },
+        {
           "id": "a-release-set-outcome-is-one-opaque-payload",
           "stage": "coded",
           "evidenceKinds": [

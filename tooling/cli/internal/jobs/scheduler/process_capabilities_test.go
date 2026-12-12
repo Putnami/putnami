@@ -1235,6 +1235,19 @@ printf '%s\n' '{"v":2,"type":"result","data":{"status":"success"}}'
 	if !runtime.authorizeReady(effect, settled(&JobResult{Status: "skipped"}), &mu, nil) {
 		t.Fatal("protected job was denied its grant behind an in-job skipped ancestor")
 	}
+	// A task marks a skip its key does not explain host-unsupported, such as a
+	// tidy check whose module proxy refused it: the task completed, so the
+	// skip satisfies the gate, and the code only keeps it out of the cache.
+	hostSkip := &JobResult{Status: "skipped", Error: &JobError{Code: extensionproto.HostUnsupportedFailureCode, Message: "module proxy unreachable"}}
+	if !runtime.authorizeReady(effect, settled(hostSkip), &mu, nil) {
+		t.Fatal("protected job was denied its grant behind a host-unsupported in-job skip")
+	}
+	if !CapabilityAncestorSatisfied(hostSkip) {
+		t.Fatal("CapabilityAncestorSatisfied = false for a host-unsupported in-job skip")
+	}
+	if CapabilityAncestorSatisfied(&JobResult{Status: "failed", Error: &JobError{Code: extensionproto.HostUnsupportedFailureCode}}) {
+		t.Fatal("CapabilityAncestorSatisfied = true for a host-unsupported failure")
+	}
 }
 
 func TestCapturedCloudCapabilityStaysOutOfAmbientPlanContextAndCacheKey(t *testing.T) {

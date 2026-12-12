@@ -234,7 +234,8 @@ func TestEmitter_MarkTimedOut(t *testing.T) {
 // TestEmitter_MarkHostUnsupported pins the host-unsupported result on the
 // wire: a FAILED result after MarkHostUnsupported carries error.code
 // host-unsupported, beside error.timedOut when both marks are set, and parses
-// as a valid runtime protocol event; OK and SKIP carry no error. The
+// as a valid runtime protocol event; a SKIP carries the code alone, so the CLI
+// never records a skip the host caused, and OK carries no error. The
 // TypeScript emitter writes the same member through result's error argument.
 func TestEmitter_MarkHostUnsupported(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -272,11 +273,47 @@ func TestEmitter_MarkHostUnsupported(t *testing.T) {
 		if data.Status != runtime.ResultFailed || data.Error == nil || *data.Error != tc.want {
 			t.Errorf("%s: result = %+v (error %+v), want FAILED with %+v", name, data, data.Error, tc.want)
 		}
-		for _, line := range lines[1:] {
-			if strings.Contains(line, `"error"`) {
-				t.Errorf("%s: an OK or SKIP result carries an error: %s", name, line)
-			}
+		if strings.Contains(lines[1], `"error"`) {
+			t.Errorf("%s: an OK result carries an error: %s", name, lines[1])
 		}
+		skip, err := runtime.ParseEvent([]byte(lines[2]))
+		if err != nil {
+			t.Fatalf("%s: skip does not parse: %v\n%s", name, err, lines[2])
+		}
+		if diags := runtime.ValidateEvent(skip); diag.HasErrors(diags) {
+			t.Fatalf("%s: skip violates the runtime protocol: %v\n%s", name, diags, lines[2])
+		}
+		var skipped runtime.ResultData
+		if err := json.Unmarshal(skip.Data, &skipped); err != nil {
+			t.Fatal(err)
+		}
+		if want := (runtime.JobError{Code: proto.HostUnsupportedFailureCode}); skipped.Status != runtime.ResultSkip ||
+			skipped.Error == nil || *skipped.Error != want {
+			t.Errorf("%s: skip = %+v (error %+v), want SKIP with %+v alone", name, skipped, skipped.Error, want)
+		}
+	}
+}
+
+// TestEmitter_AHostUnsupportedSkipCarriesTheCode proves the SDK side of the
+// runtime rule that a skip the host caused is marked, and so never recorded.
+func TestEmitter_AHostUnsupportedSkipCarriesTheCode(t *testing.T) {
+	spectest.Proves(t, "runtime/event-stream", "a-host-unsupported-result-is-never-recorded",
+		"the-sdk-marks-a-skip-host-unsupported")
+	out := captureStdout(t, func() {
+		e := NewForVersion(runtime.ProtocolVersion)
+		e.Result("SKIP", nil)
+		e.MarkHostUnsupported()
+		e.Result("SKIP", nil)
+	})
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("emitted %d lines, want 2:\n%s", len(lines), out)
+	}
+	if strings.Contains(lines[0], `"error"`) {
+		t.Errorf("an unmarked skip carries an error: %s", lines[0])
+	}
+	if !strings.Contains(lines[1], `"code":"`+proto.HostUnsupportedFailureCode+`"`) {
+		t.Errorf("a marked skip lacks the host-unsupported code: %s", lines[1])
 	}
 }
 

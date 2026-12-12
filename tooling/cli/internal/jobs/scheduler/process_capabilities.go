@@ -578,7 +578,11 @@ func (runtime *processCapabilityRuntime) authorizeReady(
 // result, or a skip the scheduler synthesized on the task's behalf denies the
 // grant: skipJob and the not-needed row of a lazy invocation producer always
 // record their cause as the result's error, so a skip that carries one never
-// came from the task.
+// came from the task. The one error a task's own skip carries is the
+// host-unsupported code it marks a skip its key does not explain with, such as
+// a tidy check that could not reach a module proxy: the task was consulted and
+// completed, so that skip satisfies the gate as any other in-job skip does
+// (inJobSkip). The code only keeps the skip out of the cache.
 func CapabilityAncestorSatisfied(result *JobResult) bool {
 	if result == nil {
 		return false
@@ -587,7 +591,7 @@ func CapabilityAncestorSatisfied(result *JobResult) bool {
 	case "success":
 		return true
 	case "skipped":
-		return result.Error == nil
+		return inJobSkip(result)
 	default:
 		return false
 	}

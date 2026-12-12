@@ -1215,6 +1215,11 @@ func validatePublishChannels(base string, channels []string) []diag.Diagnostic {
 func validateDeclarationConflicts(base string, task TaskDefinition, declaration *TaskDeclaration) []diag.Diagnostic {
 	var diags []diag.Diagnostic
 
+	if task.Cache != nil && task.Cache.RecordsSkips && !task.Cache.Deterministic {
+		diags = append(diags, diag.Errorf("effect-conflict", base,
+			"task declares cache.recordsSkips without cache.deterministic, the only policy under which a skip is recorded"))
+	}
+
 	if task.Cache != nil && task.Cache.NoOutput && len(declaration.Outputs) > 0 {
 		diags = append(diags, diag.Errorf("effect-conflict", base+".outputs",
 			"task declares %d output(s) but cache.noOutput says it never writes output files",

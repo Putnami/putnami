@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/go",
-  "cliContract": 34,
+  "cliContract": 37,
   "extensionDependencies": {"@putnami/dev": ""},
   "runtime": {
     "executable": "compiled/putnami-go",
@@ -67,7 +67,7 @@
   },
   "commands": {
     "build": {
-      "dependsOn": ["client-generate"],
+      "dependsOn": ["client-generate", "^client-generate"],
       "description": "Build Go project: refresh dependencies and compile for the host platform. Cross-compilation is opt-in via `platforms` / `--target`; the full release matrix belongs to `package`.",
       "activationFiles": ["**/*.go", "go.mod"],
       "flags": {
@@ -1054,7 +1054,7 @@
       }
     },
     "build-tidy-check": {
-      "description": "Check that the project's go.mod and go.sum are tidy with `go mod tidy -diff`, the read-only counterpart of build-tidy that build runs with --tidy=false. It writes no file, so it declares no source mutation and orders no reader of the project after it. A diff fails the task and names the command that applies it. GOPROXY and PUTNAMI_OFFLINE_DEPENDENCIES are cache-key inputs for the reason build-tidy states: with module downloads disabled, the check is the same no-op. A check that could not resolve the module graph is an uncacheable skip, so a network failure is never recorded.",
+      "description": "Check that the project's go.mod and go.sum are tidy with `go mod tidy -diff`, the read-only counterpart of build-tidy that build runs with --tidy=false. It writes no file, so it declares no source mutation and orders no reader of the project after it. A diff fails the task and names the command that applies it. GOPROXY and PUTNAMI_OFFLINE_DEPENDENCIES are cache-key inputs for the reason build-tidy states: with module downloads disabled, the check is the same no-op. A check that could not resolve the module graph skips with a warning. The task is deterministic and declares recordsSkips, so that skip is recorded only when the key explains it: every failed lookup is a 404 or 410 answer of an http(s) proxy for a module go.work uses or replaces, the version the workspace's build takes from go.work. Any other failure, a refused or unauthorized lookup, a server error, a file:// proxy or an absent version of a module go.work does not provide, which a publication or another host's module cache may resolve, marks the skip host-unsupported, which a CLI at contract 37 never records. Tidy reads the module's imports and its workspace dependencies' modules and imports, so the key holds the module's Go sources and its dependency closure's Go sources, go.mod and go.sum, and the go command's lookup variables: an import change re-keys a recorded skip, as it re-keys a recorded success.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": ["build", "--phase", "tidy-check"],
@@ -1063,8 +1063,17 @@
       "timeoutMs": 300000,
       "inputs": {
         "modules": { "from": "project", "files": ["go.mod", "go.sum"] },
+        "imports": { "from": "project", "files": ["**/*.go", "go-embed:test", "!**/.gen/**"] },
+        "dependencies": { "from": "closure", "files": ["**/*.go", "!**/*_test.go", "!**/.gen/**", "go.mod", "go.sum"] },
         "workspaceModules": { "from": "workspace", "files": ["go.work", "go.work.sum"] },
         "GOPROXY": { "from": "env" },
+        "GOPRIVATE": { "from": "env" },
+        "GONOPROXY": { "from": "env" },
+        "GONOSUMDB": { "from": "env" },
+        "GOSUMDB": { "from": "env" },
+        "GOINSECURE": { "from": "env" },
+        "GOAUTH": { "from": "env" },
+        "GOFLAGS": { "from": "env" },
         "PUTNAMI_OFFLINE_DEPENDENCIES": { "from": "env" },
         "extensionVersion": { "from": "runtime" }
       },
@@ -1073,7 +1082,9 @@
       },
       "cache": {
         "noOutput": true,
-        "enabled": true
+        "enabled": true,
+        "deterministic": true,
+        "recordsSkips": true
       },
       "declares": {
         "effects": [

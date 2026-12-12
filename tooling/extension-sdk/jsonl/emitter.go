@@ -227,20 +227,32 @@ func (e *Emitter) SummaryWithData(message string, data map[string]any) {
 // SKIP result. It is safe to call from any goroutine.
 func (e *Emitter) MarkTimedOut() { e.timedOut.Store(true) }
 
-// MarkHostUnsupported records that this host cannot run the job at all, such
-// as a race detector run without the C compiler it needs. A FAILED result
-// emitted afterwards carries error.code proto.HostUnsupportedFailureCode, and
-// the CLI never records that failure for replay. It never changes an OK or
-// SKIP result. It is safe to call from any goroutine.
+// MarkHostUnsupported records that the result describes the host, not the
+// job's inputs: this host cannot run the job at all, such as a race detector
+// run without the C compiler it needs, or a skip the host's network caused. A
+// FAILED or SKIP result emitted afterwards carries error.code
+// proto.HostUnsupportedFailureCode, and the CLI never records that failure for
+// replay, nor that skip as a cache entry. It never changes an OK result. It is
+// safe to call from any goroutine.
 func (e *Emitter) MarkHostUnsupported() { e.hostUnsupported.Store(true) }
 
 // Result emits a result event. Status: OK, FAILED, SKIP.
 func (e *Emitter) Result(status string, data map[string]any) {
 	var jobErr *runtime.JobError
-	if runtime.ResultStatus(status) == runtime.ResultFailed && (e.timedOut.Load() || e.hostUnsupported.Load()) {
-		jobErr = &runtime.JobError{TimedOut: e.timedOut.Load()}
+	switch runtime.ResultStatus(status) {
+	case runtime.ResultFailed:
+		if e.timedOut.Load() || e.hostUnsupported.Load() {
+			jobErr = &runtime.JobError{TimedOut: e.timedOut.Load()}
+			if e.hostUnsupported.Load() {
+				jobErr.Code = proto.HostUnsupportedFailureCode
+			}
+		}
+	case runtime.ResultSkip:
+		// A skip the host caused, such as a network failure, is no verdict of
+		// the task's inputs: a CLI at protocolcli.RecordedSkipContract never
+		// records it.
 		if e.hostUnsupported.Load() {
-			jobErr.Code = proto.HostUnsupportedFailureCode
+			jobErr = &runtime.JobError{Code: proto.HostUnsupportedFailureCode}
 		}
 	}
 	_ = e.rt().Result(runtime.ResultStatus(status), data, jobErr)

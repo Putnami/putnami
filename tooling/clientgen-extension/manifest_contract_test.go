@@ -346,7 +346,10 @@ func TestClientGenerateReadsCommittedFilesAndBuildsNoProvider(t *testing.T) {
 // it. The dependency is a plain command name, not a session barrier: it plans
 // the project's own client-generate, which plans nothing where no step
 // activates. Build and package reach a dependency's client through that
-// dependency's own build, which depends on its client-generate. Test, lint,
+// dependency's own build, which depends on its client-generate; Go's build
+// also depends on the closure's generation, because its tidy check keys the
+// Go sources of its dependency closure, generated clients included, and must
+// read them once written. Test, lint,
 // validate and serve can plan no step in a dependency, as a TypeScript client
 // with no test file under test or a library under serve, so they also depend
 // on client-generate across the dependency closure (`^client-generate`): a
@@ -372,9 +375,9 @@ func TestLanguageCommandsWaitForClientGenerate(t *testing.T) {
 			if !slices.Contains(command.DependsOn, "client-generate") {
 				t.Errorf("%s %s dependsOn = %v, want client-generate", manifestPath, name, command.DependsOn)
 			}
-			buildsItsDependencies := name == "build" || name == "package"
+			buildsItsDependencies := name == "package" || (name == "build" && !strings.Contains(manifestPath, "/go/"))
 			if buildsItsDependencies == slices.Contains(command.DependsOn, "^client-generate") {
-				t.Errorf("%s %s dependsOn = %v; test, lint, validate and serve alone depend on ^client-generate",
+				t.Errorf("%s %s dependsOn = %v; test, lint, validate, serve and Go's build alone depend on ^client-generate",
 					manifestPath, name, command.DependsOn)
 			}
 			for _, dependency := range command.DependsOn {

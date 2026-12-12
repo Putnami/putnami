@@ -436,6 +436,13 @@ context, so a commit, a moved baseline or a fetched history moves the key. A
 reader below 36 would key the task without it and replay a verdict on a range
 it never read, so the floor binds a manifest wherever it loads from. Only a
 manifest with such a task is stamped 36.
+Contract `37` (`RecordedSkipContract`) is additive for a task that declares
+`cache.recordsSkips`. Such a task marks a skip its key does not explain with
+the error code `host-unsupported`. From 37 on, the CLI never records a skip that carries it, while it records the
+task's other skips under their key. A reader below 37 would record the marked
+skip and serve it until the task's inputs move, so the floor binds a manifest
+wherever it loads from. Only a manifest with such a task is stamped 37; a
+deterministic task that does not declare it keeps its stamp.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

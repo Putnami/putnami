@@ -122,6 +122,7 @@
     "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md",
     "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md",
     "tooling/cli/doc/adr/an-unreachable-machine-supervisor-stops.md",
-    "tooling/cli/doc/adr/a-cached-task-keys-the-change-history-it-reads.md"
+    "tooling/cli/doc/adr/a-cached-task-keys-the-change-history-it-reads.md",
+    "tooling/cli/doc/adr/an-unchanged-run-of-a-go-work-workspace-executes-no-task.md"
   ]
 }

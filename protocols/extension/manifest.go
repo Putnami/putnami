@@ -143,6 +143,8 @@ func NegotiateManifest(path string, data []byte) (*Manifest, error) {
 		switch {
 		case required == protocolcli.KeyedChangeHistoryContract:
 			reason = " for a cached task that reads the change history"
+		case required == protocolcli.RecordedSkipContract:
+			reason = " for a task that declares cache.recordsSkips"
 		case required == protocolcli.RuntimeToolchainSettingsContract:
 			reason = " for a runtime toolchain that declares its settings"
 		case required == protocolcli.VerbSupervisorContract:

@@ -60,6 +60,7 @@
     "cloud/config-member-per-environment#each-member-reads-its-environment-values",
     "cloud/config-member-per-environment#each-selecting-environment-has-a-member",
     "cloud/config-member-per-environment#production-is-prod",
+    "cloud/config-member-per-environment#validation-follows-the-build-it-reads",
     "cloud/deploy-rotate-database-password#rotation-set-on-named-projects",
     "cloud/deploy-rotate-database-password#tagged-run-refused",
     "cloud/env-definition-drift#doctor-reads-a-degraded-definition",

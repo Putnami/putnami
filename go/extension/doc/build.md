@@ -412,7 +412,21 @@ the project's files, and kept until one of them changes.
    the default when the `CI` environment variable is set, build runs
    `go mod tidy -diff` instead and
    writes neither file: an untidy module fails with the diff and names
-   `putnami build --tidy --fix --projects <project>`. Otherwise:
+   `putnami build --tidy --fix --projects <project>`. A check that cannot
+   resolve the module graph skips with a warning. That skip is cached under
+   the check's key only when every failed lookup is a 404 or 410 answer of an
+   http(s) proxy for a module `go.work` uses or replaces, as when a `go.mod`
+   requires a framework version only a `go.work` replace provides. Any other
+   failure, such as a refused connection, a `file://` proxy, or an absent
+   version of a module `go.work` does not provide, marks the skip
+   `host-unsupported`, and it is never cached. The check's key holds
+   `go.work`, the module's Go sources, and its dependency closure's Go
+   sources, `go.mod` and `go.sum`, so an import change re-keys a cached skip.
+   The workspace's `registries` and the module cache are in no key: a cached
+   skip covers only modules the build takes from `go.work`, and stands, until
+   an input moves, after a registry change or a module cache that would let
+   tidy resolve the version.
+   Otherwise:
    - Scans Go imports for matches against workspace modules
    - Adds `replace` directives to `go.mod` for workspace dependencies
    - Runs `go mod tidy`, unless the environment disables module downloads

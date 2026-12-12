@@ -1262,6 +1262,13 @@ func ResultEmittedMeta(result *jobmodel.JobResult) bool {
 	return false
 }
 
+// ResultIsHostUnsupported reports whether the task marked its result as
+// describing the host rather than its inputs: the error code
+// host-unsupported, on a failure or a skip.
+func ResultIsHostUnsupported(result *jobmodel.JobResult) bool {
+	return result != nil && result.Error != nil && result.Error.Code == extproto.HostUnsupportedFailureCode
+}
+
 // TaskIsDeterministic reports whether the job's task declares that its result is
 // fully determined by its cache key (cache.deterministic). Tasks whose outcome
 // depends on host or runtime state outside the key leave this false. Tasks
@@ -1286,12 +1293,16 @@ func TaskIsDeterministic(job *jobmodel.ScheduledJob) bool {
 // state outside the cache key; the second excludes env-dependent pre-job skips.
 // Caching either would let one environment poison a later run that should do
 // real work.
+//
+// A deterministic task's skip that carries the host-unsupported error code is
+// never cached either: the task says the skip describes the host, such as a
+// network failure, and not its inputs (protocolcli.RecordedSkipContract).
 func IsCacheableResult(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) bool {
 	switch result.Status {
 	case "success":
 		return true
 	case "skipped":
-		return TaskIsDeterministic(job) && ResultEmittedMeta(result)
+		return TaskIsDeterministic(job) && ResultEmittedMeta(result) && !ResultIsHostUnsupported(result)
 	default:
 		return false
 	}

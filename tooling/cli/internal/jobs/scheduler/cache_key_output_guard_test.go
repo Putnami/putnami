@@ -89,6 +89,9 @@ type keyOutputConflict struct {
 const (
 	generatedClientSourceReason = "client-generate writes the client project's own source, which this task compiles or reads after it: " +
 		"the language commands depend on client-generate, and the plan marks this key movable, since the run that precomputes it has not generated the client yet."
+	tidyCheckClientReason = "The tidy check keys the Go sources of its closure, which hold the clients client-generate writes: " +
+		"@putnami/go build depends on ^client-generate, so the client a closure project generates is written before the check keys it. " +
+		"A client nested in a module of the checked project is not ordered before it, and re-keys the check after a cold run (ADR an-unchanged-run-of-a-go-work-workspace-executes-no-task, B2)."
 	generatedClientGitReason = "Only a file a project commits is a Git candidate there, and a generated client is built, not committed " +
 		"(clientgen ADR a-generated-client-is-built-not-committed): the workspace ignores it, and the clientgen guard reports a tracked one."
 )
@@ -107,6 +110,7 @@ var keyOutputAllowlist = map[keyOutputConflict]string{
 	{"@putnami/go build-cross-compile", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                generatedClientSourceReason,
 	{"@putnami/go build-describe", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                     generatedClientSourceReason,
 	{"@putnami/go build-generate", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                     generatedClientSourceReason,
+	{"@putnami/go build-tidy-check", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                   tidyCheckClientReason,
 	{"@putnami/go config-extract-exec", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                generatedClientSourceReason,
 	{"@putnami/go lint-golangci-fix", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                  generatedClientSourceReason,
 	{"@putnami/go lint-golangci-readonly", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                             generatedClientSourceReason,

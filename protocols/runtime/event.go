@@ -197,9 +197,10 @@ type JobError struct {
 	// Message is the human-readable failure text.
 	Message string `json:"message,omitempty"`
 	// Code is the producer's machine-readable failure identifier, when it has
-	// one. The code host-unsupported reports that this host cannot run the job
-	// at all: the failure describes the host, not the job's inputs, and a
-	// consumer that caches failures by input never records one. This protocol
+	// one. The code host-unsupported reports that the result describes the
+	// host, not the job's inputs: on a failure, that this host cannot run the
+	// job at all; on a skip, that the host, such as its network, caused it. A
+	// consumer that records results by input never records one. This protocol
 	// defines no other code.
 	Code string `json:"code,omitempty"`
 	// TimedOut reports that the failure is a deadline the producer's own tool

@@ -47,6 +47,10 @@
       "text": "Result payloads are typed and bounded."
     },
     {
+      "id": "a-host-unsupported-result-is-never-recorded",
+      "text": "A failed or skipped result may be marked host-unsupported: it describes the host, and a consumer that records results by input never records it."
+    },
+    {
       "id": "a-release-set-outcome-is-one-opaque-payload",
       "text": "A successful publication carries exactly one opaque release-set outcome."
     },

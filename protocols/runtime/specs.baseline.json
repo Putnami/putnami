@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "runtime/event-stream#a-fixture-corpus-holds-both-versions",
+    "runtime/event-stream#a-host-unsupported-result-is-never-recorded",
     "runtime/event-stream#a-release-set-outcome-is-one-opaque-payload",
     "runtime/event-stream#a-stream-ends-with-one-result",
     "runtime/event-stream#a-workload-announces-readiness-in-a-log-line",

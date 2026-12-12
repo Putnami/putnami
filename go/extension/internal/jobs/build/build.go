@@ -797,8 +797,11 @@ const tidyOfflineMessage = "module downloads are disabled (GOPROXY=off): go mod 
 // runTidyCheck runs `go mod tidy -diff`, which prints the changes tidy would
 // make and writes nothing. A diff fails the task and names the command that
 // applies it. A check that could not resolve the module graph is a warning and
-// an uncacheable SKIP, like a failed tidy, so a network failure is never
-// recorded. With module downloads disabled, the check is the same no-op as tidy.
+// a SKIP. The task is deterministic, so the skip is recorded when every failed
+// lookup is an absent version of a module go.work provides
+// (tidyFailureFromInputs); any other failure marks the skip host-unsupported,
+// and it is never recorded. With module downloads
+// disabled, the check is the same no-op as tidy.
 func runTidyCheck(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string) (string, map[string]any, error) {
 	env := toolchain.WorkspaceBuildEnv(os.Environ(), moduleRoot(ctx), goBinary)
 	if toolchain.ModuleDownloadsDisabled(env) {
@@ -823,6 +826,9 @@ func runTidyCheck(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string) (stri
 		return "FAILED", nil, nil
 	default:
 		emit.Diagnostic("warning", tidyFailureMessage(ctx.WorkspaceRoot, ctx.Project.FullPath, stderr.String()), "", 0)
+		if !tidyFailureFromInputs(stderr.String(), goWorkProvidedModules(toolchain.FindGoWork(ctx.Project.FullPath))) {
+			emit.MarkHostUnsupported()
+		}
 		emit.PhaseEnd("setup", "skipped")
 		return "SKIP", nil, nil
 	}

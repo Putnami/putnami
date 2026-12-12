@@ -812,6 +812,32 @@
           }
         }
       ]
+    },
+    {
+      "id": "go/unchanged-run-keys",
+      "type": "feature",
+      "name": "Go keys of an unchanged run",
+      "outcome": "A second unchanged run executes no Go tidy check when its modules resolve through go.work, no generated client is nested in a module it keys, and every lookup tidy cannot resolve is a version go.work provides that the proxy answers as absent",
+      "owner": "go",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "a-tidy-check-records-a-skip-its-inputs-explain",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-not-found-version-skips-without-host-unsupported",
+              "any-other-lookup-failure-is-host-unsupported",
+              "a-transient-failure-skips-host-unsupported",
+              "the-tidy-check-keys-its-sources-and-closure"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

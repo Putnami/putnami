@@ -202,7 +202,9 @@ func artifactFile(path string, info os.FileInfo) (cachekey.ArtifactFile, error) 
 
 // inJobSkip reports whether result is a skip the task itself reported. A skip
 // the scheduler synthesizes on a task's behalf always carries its cause as the
-// result's error (CapabilityAncestorSatisfied).
+// result's error (CapabilityAncestorSatisfied); a task's own skip carries none,
+// or the host-unsupported code it marks a skip the host caused with.
 func inJobSkip(result *JobResult) bool {
-	return result != nil && result.Status == "skipped" && result.Error == nil
+	return result != nil && result.Status == "skipped" &&
+		(result.Error == nil || cachekey.ResultIsHostUnsupported(result))
 }

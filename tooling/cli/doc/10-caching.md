@@ -1943,6 +1943,14 @@ Setting `"enabled": false` disables caching for that task entirely. Use this for
 side-effecting tasks (e.g. `publish-*`) so a local cache hit can never skip an
 external effect such as a registry upload.
 
+A success is always cached. A skip is cached only for a task that declares
+`"deterministic": true`, so its skip follows from its key, and only when the
+task started before it skipped. A skip whose result carries the error code
+`host-unsupported` describes the host, and it is never cached. A task that
+declares `"recordsSkips": true` marks every skip its key does not explain that
+way. Such a task, `@putnami/go`'s tidy check among them, needs CLI contract 37
+(`RecordedSkipContract`), since an older CLI would cache the marked skip.
+
 ### Tasks a cache key cannot describe
 
 `"enabled": false` also covers a second family: a task whose verdict depends on

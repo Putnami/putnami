@@ -1580,8 +1580,11 @@ func entrySig(path string) string {
 }
 
 // sessionDisqualifies reads the session the run recorded and names why it
-// cannot be held: a task that did not end served from the cache, skipped, or
-// executed in a step whose inputs the answer's witnesses cover.
+// cannot be held: a task that executed, whatever its status, or that ended
+// neither served from the cache nor skipped. A skip the scheduler decided
+// without starting the task carries no execution; a skip the task reported
+// itself ran, and one the cache does not record, such as a skip marked
+// host-unsupported, must run again on the next run.
 func sessionDisqualifies(root string, started time.Time) string {
 	sessions := filepath.Join(root, ".putnami", "sessions")
 	entries, err := os.ReadDir(sessions)
@@ -1610,8 +1613,9 @@ func sessionDisqualifies(root string, started time.Time) string {
 			Identity struct {
 				Key string `json:"key"`
 			} `json:"identity"`
-			Status string `json:"status"`
-			Reuse  string `json:"reuse"`
+			Status      string `json:"status"`
+			Reuse       string `json:"reuse"`
+			ExecutionID string `json:"executionId"`
 		} `json:"tasks"`
 	}
 	if json.Unmarshal(data, &session) != nil {
@@ -1620,7 +1624,7 @@ func sessionDisqualifies(root string, started time.Time) string {
 	executed := 0
 	first := ""
 	for _, t := range session.Tasks {
-		if t.Status == "skipped" || t.Reuse == "local-cache" {
+		if t.Reuse == "local-cache" || (t.Status == "skipped" && t.ExecutionID == "") {
 			continue
 		}
 		executed++

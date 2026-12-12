@@ -32,14 +32,14 @@ func TestOrdinaryValidateSiteContentPlanHasOnlySourceChecks(t *testing.T) {
 	if got, want := string(traits), `{"injectPublishChannels":true,"kind":"criteria"}`; got != want {
 		t.Fatalf("validate traits = %s, want %s", got, want)
 	}
-	for _, field := range []string{"dependsOn", "alsoRuns"} {
-		if value, found := command[field]; found {
-			t.Fatalf("validate must not schedule prerequisites: %s=%v", field, value)
-		}
+	// Validate runs after the build steps that write what the Config
+	// member's key reads (TestValidateDependsOnTheBuildStepsItsKeyReads), and
+	// runs no other command.
+	if value, found := command["alsoRuns"]; found {
+		t.Fatalf("validate must run no other command: alsoRuns=%v", value)
 	}
-	// A site project alone plans build first: its declared generated
+	// A site project also plans build first: its declared generated
 	// sections exist only once build's cloud-site-content-generate step ran.
-	// Any other project plans no prerequisite.
 	if prerequisites := command["sessionPrerequisites"]; !reflect.DeepEqual(prerequisites, []any{
 		map[string]any{"command": "build", "if": "params.site-content"},
 	}) {

@@ -9,6 +9,7 @@ import (
 
 	"go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
+	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -249,6 +250,29 @@ func TestTaskRecord_KeepsStatusAndReuseOrthogonal(t *testing.T) {
 	if record.SpawnToFirstEventMs != 0 {
 		t.Errorf("spawnToFirstEventMs = %d, want it absent for a task that never spawned",
 			record.SpawnToFirstEventMs)
+	}
+}
+
+// TestTaskRecord_AHostUnsupportedSkipCarriesNoError: a task marks a skip its
+// key does not explain host-unsupported, which keeps it out of the cache; the
+// skip is not a failure, so the record names none.
+func TestTaskRecord_AHostUnsupportedSkipCarriesNoError(t *testing.T) {
+	record := TaskRecord(Task{
+		Identity: identityOfKey("/a:build"),
+		Result: jobs.TaskResult{
+			Status: jobs.TaskStatusSkipped,
+			Error:  &jobs.JobError{Code: extensionproto.HostUnsupportedFailureCode},
+		},
+	})
+	if record.Status != protocolcli.TaskStatusSkipped || record.Error != nil {
+		t.Fatalf("record = status %q error %+v, want a skip with no error", record.Status, record.Error)
+	}
+	synthesized := TaskRecord(Task{
+		Identity: identityOfKey("/a:build"),
+		Result:   jobs.TaskResult{Status: jobs.TaskStatusSkipped, Error: &jobs.JobError{Message: "dependency failed"}},
+	})
+	if synthesized.Error == nil || synthesized.Error.Message != "dependency failed" {
+		t.Fatalf("a skip the scheduler synthesized lost its cause: %+v", synthesized.Error)
 	}
 }
 

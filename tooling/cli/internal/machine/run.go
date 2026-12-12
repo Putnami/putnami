@@ -7,6 +7,7 @@ import (
 
 	"go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
+	extensionproto "go.putnami.dev/protocol/extension"
 )
 
 // Task is one task as v2 reports it: the typed identity plus the canonical
@@ -705,7 +706,11 @@ func TaskRecord(task Task) protocolcli.TaskRecord {
 		record.SpawnToFirstEventMs = millis(task.Result.Timing.SpawnToFirstEvent)
 	}
 	record.Orchestration = taskOrchestration(task.Result.Timing.Waits)
-	if record.Status != protocolcli.TaskStatusSuccess &&
+	// A skip the task marked host-unsupported is not a failure: the code only
+	// keeps the skip out of the cache, so the record carries no error.
+	hostSkip := record.Status == protocolcli.TaskStatusSkipped && task.Result.Error != nil &&
+		task.Result.Error.Code == extensionproto.HostUnsupportedFailureCode
+	if record.Status != protocolcli.TaskStatusSuccess && !hostSkip &&
 		(task.Result.Error != nil || record.Status == protocolcli.TaskStatusFailed) {
 		err := taskError(task.Result.Error)
 		record.Error = &err

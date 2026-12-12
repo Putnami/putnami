@@ -45,6 +45,12 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
+//	37: ADDITIVE — a task that declares `cache.recordsSkips`. From 37 on,
+//	   the CLI records no skip whose result carries the error code
+//	   host-unsupported, which such a task gives a skip its key does not
+//	   explain. A reader below 37 would record that skip until the task's
+//	   inputs move, so such a manifest is stamped 37 from every origin. A
+//	   deterministic task that does not declare it keeps its stamp.
 //	36: ADDITIVE — a cached task that declares the `changeHistory` runtime
 //	   input. From 36 on, the CLI keys such a task on the history it reads
 //	   since the run's impacted baseline, and writes the same history to its
@@ -500,7 +506,15 @@ const ExtensionPinsContract = 35
 // on a range it never read, so it refuses the stamp instead.
 const KeyedChangeHistoryContract = 36
 
+// RecordedSkipContract is required by a manifest whose task declares
+// cache.recordsSkips. A reader at this contract records a deterministic task's
+// skip only when its result carries no host-unsupported error code: such a
+// task marks a skip the network or the host caused, which its key does not
+// explain. An older reader would record it until the task's
+// inputs move, so it refuses the stamp instead.
+const RecordedSkipContract = 37
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = KeyedChangeHistoryContract
+const LatestContract = RecordedSkipContract

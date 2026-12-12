@@ -1692,6 +1692,19 @@
               "alias-values-files-give-a-warning"
             ]
           }
+        },
+        {
+          "id": "validation-follows-the-build-it-reads",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "validate-depends-on-build-generate"
+            ]
+          }
         }
       ]
     },

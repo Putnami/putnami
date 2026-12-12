@@ -138,6 +138,10 @@
     {
       "id": "a-toolchain-declares-its-settings",
       "text": "A toolchain may declare a settings command, which requires contract 34."
+    },
+    {
+      "id": "a-task-that-records-its-skips-requires-rung-37",
+      "text": "A task that declares cache.recordsSkips requires contract 37, whose reader never records a skip marked host-unsupported."
     }
   ],
   "decisions": [

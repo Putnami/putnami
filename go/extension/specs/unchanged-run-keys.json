@@ -1,0 +1,23 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "go/unchanged-run-keys",
+  "outcomes": [
+    "A second unchanged run executes no Go tidy check when its modules resolve through go.work, no generated client is nested in a module it keys, and every lookup tidy cannot resolve is a version go.work provides that the proxy answers as absent"
+  ],
+  "nonGoals": [
+    "Making a module tidy, which build --tidy --fix and deps edit do"
+  ],
+  "requirements": [
+    {
+      "id": "a-tidy-check-records-a-skip-its-inputs-explain",
+      "text": [
+        "A tidy check that cannot resolve the module graph records its skip with its warning only when every failed lookup is a 404 or 410 answer of an http(s) proxy for a module go.work uses or replaces; any other failure is marked host-unsupported and never recorded.",
+        "The check's key holds go.work, the module's Go sources, and its dependency closure's Go sources, go.mod and go.sum, so an import change re-keys it."
+      ]
+    }
+  ],
+  "decisions": [
+    "tooling/cli/doc/adr/an-unchanged-run-of-a-go-work-workspace-executes-no-task.md"
+  ]
+}

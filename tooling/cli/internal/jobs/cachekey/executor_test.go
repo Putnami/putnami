@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -783,6 +784,35 @@ func TestIsCacheableResult(t *testing.T) {
 				t.Errorf("IsCacheableResult() = %v, want %v", got, tt.expected)
 			}
 		})
+	}
+}
+
+// TestAHostUnsupportedSkipIsNotRecorded holds the CLI side of the runtime rule
+// that a result marked host-unsupported describes the host: a deterministic
+// task's skip that carries the code is not cached, while the same skip without
+// it is, under the key that explains it.
+func TestAHostUnsupportedSkipIsNotRecorded(t *testing.T) {
+	spectest.Proves(t, "runtime/event-stream", "a-host-unsupported-result-is-never-recorded",
+		"a-host-unsupported-skip-is-not-recorded")
+	deterministic := &jobmodel.ScheduledJob{
+		JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true}},
+	}
+	events := []jobmodel.RawJobEvent{{Version: 1, Type: jobmodel.EventTypeMeta}}
+	marked := &jobmodel.JobResult{Status: "skipped", Events: events,
+		Error: &jobmodel.JobError{Code: extproto.HostUnsupportedFailureCode}}
+	if IsCacheableResult(deterministic, marked) {
+		t.Error("a deterministic skip marked host-unsupported is cacheable; the network caused it, not the key")
+	}
+	if !ResultIsHostUnsupported(marked) {
+		t.Error("ResultIsHostUnsupported = false for a skip that carries the code")
+	}
+	unmarked := &jobmodel.JobResult{Status: "skipped", Events: events}
+	if !IsCacheableResult(deterministic, unmarked) {
+		t.Error("a deterministic skip without the code is not cacheable; its key explains it")
+	}
+	other := &jobmodel.JobResult{Status: "skipped", Events: events, Error: &jobmodel.JobError{Code: "something-else"}}
+	if ResultIsHostUnsupported(other) {
+		t.Error("ResultIsHostUnsupported = true for another code")
 	}
 }
 

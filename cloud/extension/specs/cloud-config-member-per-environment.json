@@ -32,6 +32,10 @@
         "The publish command and drift read --env production as prod, so they read conf/env.prod.yaml.",
         "A conf/env.production.yaml or conf/.env.production.yaml file gives a warning that it is not published and that names the prod file."
       ]
+    },
+    {
+      "id": "validation-follows-the-build-it-reads",
+      "text": "The validate step of a member waits for its project's build generate and describe steps and runs after the other build steps, so its key reads the schema and values the run leaves, and a run after an unchanged run serves it."
     }
   ]
 }

@@ -99,7 +99,8 @@ func (c AgentContentContribution) Packaged() bool {
 }
 
 // RequiredCLIContract returns the lowest CLI contract whose vocabulary covers
-// the manifest: RuntimeToolchainSettingsContract for a runtime toolchain that
+// the manifest: RecordedSkipContract for a task that declares
+// cache.recordsSkips, RuntimeToolchainSettingsContract for a runtime toolchain that
 // declares settings, KeyedChangeHistoryContract for a cached task that declares
 // the changeHistory runtime input, VerbSupervisorContract for a verb that names its supervisor,
 // ArtifactInputsContract for a task input port that declares
@@ -295,7 +296,29 @@ func RequiredLoadContract(m *Manifest) int {
 	if DeclaresKeyedChangeHistory(m) {
 		required = max(required, protocolcli.KeyedChangeHistoryContract)
 	}
+	// A task that records its skips marks the ones its key does not explain,
+	// and only a reader that leaves them unrecorded keeps its recorded skips
+	// explained by its key, whatever origin the manifest loads from.
+	if DeclaresRecordedSkips(m) {
+		required = max(required, protocolcli.RecordedSkipContract)
+	}
 	return required
+}
+
+// DeclaresRecordedSkips reports whether the manifest uses the vocabulary of
+// protocolcli.RecordedSkipContract: a task that declares cache.recordsSkips. A
+// deterministic task that reaches the network without it keeps its stamp, so a
+// manifest published before the contract still loads.
+func DeclaresRecordedSkips(m *Manifest) bool {
+	if m == nil {
+		return false
+	}
+	for _, task := range m.Tasks {
+		if task.Cache != nil && task.Cache.RecordsSkips {
+			return true
+		}
+	}
+	return false
 }
 
 // DeclaresRuntimeEntries reports whether the manifest uses the vocabulary of

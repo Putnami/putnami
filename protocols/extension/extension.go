@@ -900,6 +900,14 @@ type TaskCachePolicy struct {
 	// task executes. A task that declares it requires CLI contract
 	// protocolcli.SourceBoundCacheContract.
 	SourceBound bool `json:"sourceBound,omitempty"`
+	// RecordsSkips declares that a deterministic task's skips are recorded
+	// under its key only when the key explains them: the task marks every
+	// other skip, one a host or the network caused, with the result error code
+	// host-unsupported, which the CLI never records. A task that declares it
+	// requires CLI contract protocolcli.RecordedSkipContract, since an older
+	// reader would record the marked skip; it requires deterministic, the only
+	// policy under which the CLI records a skip.
+	RecordsSkips bool `json:"recordsSkips,omitempty"`
 }
 
 // IsEnabled returns whether caching is enabled for this task.

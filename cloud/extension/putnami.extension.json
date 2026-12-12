@@ -1734,7 +1734,8 @@
           "if": "params.site-content"
         }
       ],
-      "description": "Validate existing authored production Config inputs and declared site-content source metadata without packaging. A site project plans build first, so its declared generated sections exist when validation reads them.",
+      "dependsOn": ["build~generate", "build~describe"],
+      "description": "Validate existing authored production Config inputs and declared site-content source metadata without packaging. Validation waits for the project's build generate and describe steps, and runs after the other build steps, because the Config member's key reads the config schema they write, schema/config.json and .gen/config-schema.json, and the values build merges under .gen: read before them, a cold run would key the member on files the same run then writes, and the next unchanged run would execute it again. A build step that fails skips the Config validation that waits for it. A site project plans build first, so its declared generated sections exist when validation reads them.",
       "run": [
         {
           "id": "cloud-config-member",
