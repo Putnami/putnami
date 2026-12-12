@@ -428,3 +428,59 @@ describe('Router params of routes that share a position under different names', 
     expect(paramsOf(router, '/x/2')).toContainEqual(['one', { id: '2' }]);
   });
 });
+
+describe('Router params read at the segments their route places them in', () => {
+  const paramsOf = (router: Router<string>, path: string) =>
+    router.find(path).map((match) => [match.handler, match.params]);
+
+  specTest(
+    'matches no route where a prefixed param and the static segment of its prefix would pair one value too many with one too few',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'routing',
+      check: 'a-parameter-matches-only-the-segment-its-route-places-it-in',
+    },
+    () => {
+      const router = new Router<string>().add('/a-[r]', 'prefixed').add('/a-/[q]/*', 'static');
+      // `a-5` is not `a-`, and `/a-[r]` names one segment: no route matches.
+      expect(paramsOf(router, '/a-5//7')).toEqual([]);
+      // Each route still matches the paths it describes.
+      expect(paramsOf(router, '/a-5')).toEqual([['prefixed', { r: '5' }]]);
+      expect(paramsOf(router, '/a-/5/7')).toContainEqual(['static', { q: '5', '*': '7' }]);
+      expect(paramsOf(router, '/a-//7')).toEqual([['static', { q: '', '*': '7' }]]);
+    },
+  );
+
+  it('matches no route where a prefixed param and the static segment of its prefix both go on to a param', () => {
+    const router = new Router<string>().add('/a-[r]/[s]', 'prefixed').add('/a-/[q]/[t]', 'static');
+    expect(paramsOf(router, '/a-5//7')).toEqual([]);
+    expect(paramsOf(router, '/a-5/6')).toEqual([['prefixed', { r: '5', s: '6' }]]);
+    expect(paramsOf(router, '/a-/5/7')).toContainEqual(['static', { q: '5', t: '7' }]);
+  });
+
+  it('reads a suffixed param segment whole where the walk goes on past its slash', () => {
+    const router = new Router<string>().add('/users/[id].json', 'json').add('/users/[id]/[tab]/*', 'tab');
+    // The same matches as on a plain segment, `/users/1/b`, with the whole segment as `id`.
+    expect(paramsOf(router, '/users/a.json/b')).toEqual([
+      ['tab', { id: 'a.json', tab: 'b' }],
+      ['tab', { id: 'a.json', tab: 'b' }],
+    ]);
+    expect(paramsOf(router, '/users/a.json')).toEqual([['json', { id: 'a' }]]);
+  });
+
+  it('matches a suffixed param route alone where a static segment after the param spells the suffix', () => {
+    const router = new Router<string>().add('/users/[id].json', 'suffix').add('/users/[id]/json', 'static');
+    const accepted = (path: string) =>
+      router.find(path, ['application/json']).map((match) => [match.handler, match.params]);
+    expect(accepted('/users/a.json')).toEqual([['suffix', { id: 'a' }]]);
+    expect(accepted('/users/a/json')).toEqual([['static', { id: 'a' }]]);
+  });
+
+  it('keeps the routes past a param of each merged router', () => {
+    const router = new Router<string>()
+      .add('/users/[id]/posts', 'posts')
+      .merge(new Router<string>().add('/users/[uid]/likes/*', 'likes'));
+    expect(paramsOf(router, '/users/1/posts')).toEqual([['posts', { id: '1' }]]);
+    expect(paramsOf(router, '/users/2/likes/a')).toContainEqual(['likes', { uid: '2', '*': 'a' }]);
+  });
+});

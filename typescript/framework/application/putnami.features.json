@@ -1290,6 +1290,7 @@
             "kind": "acceptance",
             "checks": [
               "a-parameter-matches-exactly-one-segment",
+              "a-parameter-matches-only-the-segment-its-route-places-it-in",
               "a-parameter-arrives-percent-decoded",
               "a-route-without-parameters-hands-an-empty-params-object",
               "a-websocket-stream-endpoint-reads-its-route-params",

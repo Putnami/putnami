@@ -53,7 +53,16 @@ type Node<T> = {
   handlers?: Handler<T>[];
   /** The param name of the first route registered through this node; any route reaching it marks a param segment. */
   paramName?: string;
+  /** Where a param goes on with a literal suffix in its own segment, such as `[id].json`. */
   paramNode?: Node<T>;
+  /**
+   * Where a param goes on past the `/` that ends its segment. It stays apart
+   * from the node's static `/` child, which goes on from the node's own
+   * prefix: a walk through the param never enters a route that holds that
+   * segment static, so each value it reads sits at a param of every route
+   * past this node.
+   */
+  paramNext?: Node<T>;
   wildcard?: Handler<T>[];
 };
 
@@ -146,6 +155,9 @@ export class Router<T = undefined> {
           printVisitor(next, path + String.fromCharCode(k as unknown as number));
         }
       }
+      if (n.paramNext) {
+        printVisitor(n.paramNext, `${path}[${n.paramName}]/`);
+      }
     };
 
     printVisitor(this.tree);
@@ -160,6 +172,10 @@ export class Router<T = undefined> {
       target.wildcard ||= toVisit.wildcard;
       target.paramName ||= toVisit.paramName;
       target.paramNode ||= toVisit.paramNode;
+      if (toVisit.paramNext) {
+        target.paramNext ||= {};
+        visit(target.paramNext, toVisit.paramNext);
+      }
       if (toVisit.handlers) {
         target.handlers ||= [];
         for (const h of toVisit.handlers) {
@@ -287,8 +303,9 @@ export class Router<T = undefined> {
         if (i + 1 < route.length) {
           const nextChar = route.charCodeAt(i + 1);
           if (nextChar === CODE_SLASH) {
-            // Slash after param - use normal children navigation
-            n = nextChild(CODE_SLASH);
+            // Slash after param - the param's own continuation, apart from the static `/` child
+            n.paramNext ||= {};
+            n = n.paramNext;
             i += 1;
             prevChar = CODE_SLASH;
           } else {
@@ -587,8 +604,9 @@ function findSuffixStart<T>(paramNode: Node<T>, path: string, startIndex: number
       continue;
     }
 
-    // Check if this node has handlers or can continue with a slash
-    if (node.handlers || node.children?.[CODE_SLASH]) {
+    // Check if this node has handlers or can continue with a slash, its own
+    // or, when the suffix ends at another param, that param's
+    if (node.handlers || node.children?.[CODE_SLASH] || node.paramNext) {
       return j;
     }
   }
@@ -647,12 +665,14 @@ function pushMatch<T>(
   if (slashesCounter === 0) {
     return;
   }
-  // A walk reads one value per param its route names. A catch-all route also
-  // sits as a plain handler at its `*` node: when that node is another route's
-  // param, the walk through it reads one value more. Any other count is a walk
-  // that took a param node's own `/` child past an empty segment, whose values
-  // stand out of place: the walk through the param, which reads that segment
-  // empty, names them in their places.
+  // Every route past a node shares its path from the root: its static
+  // characters and its params, whose continuations (`paramNode`, `paramNext`)
+  // stay apart from the static children. So a walk that reaches a handler
+  // read its values at that route's params, in order, and the count check only
+  // tells a walk that read a value at the handler's own node apart from one
+  // that did not: a static route that ends on another route's param node, or
+  // the plain handler a catch-all route leaves at its `*` node, which reads
+  // one value more when that node is another route's param.
   const extra = atParam && handler.atStar ? 1 : 0;
   if ((values?.length ?? 0) !== handler.paramNames.length + extra) {
     return;
@@ -756,9 +776,21 @@ function visitParamNode<T>(ctx: Context<T>, startIndex: number, slashesCounter: 
     }
   }
 
-  const next = n.children?.[CODE_SLASH];
+  // Past the `/` that ends the segment, the param holds the whole segment,
+  // never a value cut at a suffix the path does not end the segment with.
+  const next = n.paramNext;
   if (next) {
-    visitNode({ path, n: next, i: i + 1, matches, slashesCounter, values: currentValues, requestAccept });
+    let end = i;
+    while (end < path.length && path.charCodeAt(end) !== CODE_SLASH) {
+      end++;
+    }
+    const nextValues =
+      end === i
+        ? currentValues
+        : values === undefined
+          ? [decodeParam(path.slice(startIndex, end))]
+          : [...values, decodeParam(path.slice(startIndex, end))];
+    visitNode({ path, n: next, i: end + 1, matches, slashesCounter, values: nextValues, requestAccept });
   }
 }
 
