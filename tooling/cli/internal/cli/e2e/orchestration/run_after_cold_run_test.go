@@ -118,6 +118,7 @@ var afterColdRunLedger = struct {
 // no task: it looks each up at the key the run before kept.
 func TestTheRunAfterAColdRunDoesTheWorkOfARunInARow(t *testing.T) {
 	repotest.Require(t)
+	proves := keepFragmentDir(t)
 	clitest.RequireShell(t)
 	tc := extensionCaseNamed(t, "go")
 	// The case's lint tools are not what this test counts: test and build
@@ -166,8 +167,26 @@ func TestTheRunAfterAColdRunDoesTheWorkOfARunInARow(t *testing.T) {
 		}
 	}
 	if !t.Failed() {
-		spectest.Proves(t, "cli/job-planning-execution", "single-engine",
+		proves("cli/job-planning-execution", "single-engine",
 			"without-it-the-run-after-a-cold-run-does-the-work-of-a-run-in-a-row")
+	}
+
+}
+
+// keepFragmentDir returns what publishes a proof of t once the test cleared
+// the host's run environment (clitest.UnsetHostRunEnvironment), which clears
+// the directory the Putnami test adapter gave this process for its proofs
+// too: the proof is published there, as budgetsPrelude publishes its
+// measurements.
+func keepFragmentDir(t *testing.T) func(feature, requirement, check string) {
+	t.Helper()
+	fragments := os.Getenv(spectest.FragmentDirEnv)
+	return func(feature, requirement, check string) {
+		t.Helper()
+		if fragments != "" {
+			t.Setenv(spectest.FragmentDirEnv, fragments)
+		}
+		spectest.Proves(t, feature, requirement, check)
 	}
 }
 

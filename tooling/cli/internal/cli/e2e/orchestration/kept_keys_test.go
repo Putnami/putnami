@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/hometest"
@@ -21,6 +20,7 @@ import (
 // computes in full: each job starts at the key the run's precompute derives
 // from the tree as it stands. It holds the same after a run that executed.
 func TestWithoutTheMachineProcessAChangeKeysOnlyWhatItReaches(t *testing.T) {
+	proves := keepFragmentDir(t)
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	hometest.Temp(t)
@@ -85,7 +85,7 @@ func TestWithoutTheMachineProcessAChangeKeysOnlyWhatItReaches(t *testing.T) {
 		t.Errorf("the unchanged run after them executed %v and keyed %d tasks, want none", executed, keyed)
 	}
 	if !t.Failed() {
-		spectest.Proves(t, "cli/job-planning-execution", "single-engine",
+		proves("cli/job-planning-execution", "single-engine",
 			"without-it-a-changed-tree-run-keys-only-what-the-change-reaches")
 	}
 }
