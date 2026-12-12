@@ -73,6 +73,7 @@ workspace whose CLI predates 35 still loads a later `@putnami/sdd` or
 | `@putnami/sdd` `specs-ratchet-validate`, `specs-validate`, `recipes-validate`, `project-decisions-validate`, `codeowners-sync`, `docs-links-validate`, `feature-coverage-validate` | no | yes: a `git:` input they already declared | yes |
 | `@putnami/sdd` `agent-attribution-validate` | no | no: it reads the squash message and the workspace options | yes |
 | `@putnami/sdd` `features-validate` | yes: an evidence source bound at the workspace root records the bytes of every file it covers, these two included | yes | no |
+| `@putnami/sdd` `version-pins-validate` | yes: it compares the pins themselves | no: it reads the files that hold a pin and the candidate cut's listing | no |
 | `@putnami/cloud` `cloud-validate-config-project` | no | no: it reads its own project's files, the workspace name and the `@putnami/cloud` options | yes |
 | `@putnami/cloud` `cloud-image-layers-check` | yes: the warm store layer it verifies holds the extensions the lock pins | no | no |
 | `lint-docs` of every language extension (`docslinks.ExtensionPins` of the SDK) | no: it reads links and their targets | yes: `git:**` | yes |
@@ -90,8 +91,8 @@ a decision about a pin re-keys the task.
 
 Measured by the same test over every first-party manifest, on a probe
 workspace that pins `@putnami/sdd` and `@putnami/cloud`: moving the pin of
-either moves the file-input digest of 2 of the 106 cached tasks, the two that
-read a pin, against 25 when both files are keyed whole. The 23 that keep their
+either moves the file-input digest of 3 of the 109 cached tasks, the three that
+read a pin, against 28 when both files are keyed whole. The 25 that keep their
 digest are the sdd and cloud tasks above, the `lint-docs` task each language
 extension shares from the SDK, and `clientgen-workspace-check`; each declares
 `none`. The test composes each key from the task's declared file inputs only.
