@@ -1276,7 +1276,7 @@ putnami cloud secrets delete <app> <key>
 putnami cloud db status [<db>]                     # databases against the workloads putnami.ci.json selects
 putnami cloud db list|info|grant|connect
 putnami cloud db migrations publish [<app>]
-putnami cloud env status [<env>] [--strict] [--output=json]  # each declared environment against what it runs: its channel and each workload
+putnami cloud env status [<env>] [--strict] [--output=json]  # each declared environment against what it runs: its channel, each workload and its platform host, and the DNS record of each custom domain
 putnami cloud env status [<env>] --health|--provenance  # the deployment table: CD header, then per-workload revision/health; --health adds errors (10m), top error, and on-main; --provenance shows commit → release → revision → config version
 putnami cloud env doctor [<env>] [--strict]       # CD prerequisites as a status node; exits 1 when one is missing
 putnami cloud env enable [<env>]

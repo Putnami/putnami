@@ -404,6 +404,59 @@
       ]
     },
     {
+      "id": "cloud/env-status-hosts",
+      "type": "feature",
+      "name": "Platform hosts and custom domain records in the Cloud CLI",
+      "outcome": "putnami cloud env status prints each workload's platform host and, for each custom domain, the DNS record to set, so a person reads the CNAME of a custom domain without opening the console",
+      "owner": "cloud",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "status-prints-the-platform-host",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "env-status-platform-host",
+              "env-status-no-platform-host"
+            ]
+          }
+        },
+        {
+          "id": "status-prints-the-custom-domain-records",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "env-status-subdomain-cname",
+              "env-status-apex-records",
+              "env-status-domain-without-target"
+            ]
+          }
+        },
+        {
+          "id": "structured-output-carries-the-hosts",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "env-status-summary-decodes-hosts",
+              "env-status-node-facts-carry-hosts"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "cloud/cache-provider-configuration",
       "type": "feature",
       "name": "Remote cache configuration resolved by the Cloud cache provider",

@@ -10,7 +10,8 @@ package runtimecli
 // node and its workloads are the children. Every environment also has a
 // channel child: the newest move of the channel it follows, with the full id
 // of each release the move opened, so the reader can pass one to
-// `putnami cloud deploy status`.
+// `putnami cloud deploy status`. A workload names its platform host, and
+// each of its custom domains is a check with the DNS record to set.
 //
 // It reads the deployments summary once and each declared environment's
 // channel-follow answer once, at most envStatusParallelism at a time, and
@@ -394,7 +395,7 @@ func envNode(facts EnvStatusFacts, name string, declared map[string]EnvDeclarati
 		if unaccepted[workload.Path] {
 			child = envUnacceptedWorkload(child, name, facts.Follow[name].DefinitionRevision)
 		}
-		node.Children = append(node.Children, child)
+		node.Children = append(node.Children, envWorkloadHosts(child, deployment))
 	}
 	for _, project := range order {
 		if !used[project] {
@@ -477,6 +478,51 @@ func envWorkloadNode(environment, name string, deployment deploymentSummaryEntry
 	return node
 }
 
+// envWorkloadHosts adds what a workload is reached by: its platform host, at
+// the end of the detail and in the facts, and one check per custom domain,
+// with the record to set. A domain never changes the workload's state.
+func envWorkloadHosts(node clicore.StatusNode, deployment deploymentSummaryEntry) clicore.StatusNode {
+	host := strings.TrimSpace(deployment.PlatformHost)
+	if host != "" {
+		node.Detail += ", host " + host
+		if node.Facts == nil {
+			node.Facts = map[string]string{}
+		}
+		node.Facts["platform_host"] = host
+	}
+	for _, domain := range deployment.CustomDomains {
+		node.Children = append(node.Children, envCustomDomainNode(node.ID, domain, host))
+	}
+	return node
+}
+
+// envCustomDomainNode is the DNS record one custom domain needs: a CNAME to
+// Control's cname_target, else to the platform host, which is that target,
+// for a subdomain; A and AAAA records to the Putnami gateway for an apex.
+// Control's summary does not answer the gateway addresses, so the check names
+// the gateway and no address. The CLI never resolves the domain, so the check
+// is unknown: it says the record to set, not that it is set.
+func envCustomDomainNode(parent string, domain customDomainTarget, platformHost string) clicore.StatusNode {
+	name := strings.TrimSpace(domain.Domain)
+	node := clicore.StatusNode{ID: parent + ".domain." + name, Title: "domain " + name, State: clicore.StatusUnknown}
+	node.Facts = map[string]string{"domain": name}
+	if domain.Apex {
+		node.Detail = "set A and AAAA to the Putnami gateway"
+		node.Facts["apex"] = "true"
+		node.Facts["record"] = "A,AAAA"
+		return node
+	}
+	node.Facts["record"] = "CNAME"
+	target := clicore.FirstString(strings.TrimSpace(domain.CNAMETarget), platformHost)
+	if target == "" {
+		node.Detail = "CNAME target not known yet: no platform host"
+		return node
+	}
+	node.Detail = "set CNAME to " + target
+	node.Facts["target"] = target
+	return node
+}
+
 // envUnaccepted is the declared workloads the accepted environment
 // definition does not select, by path. It is empty when the channel-follow
 // answer was not read, does not report the definition's workloads, or the
@@ -536,10 +582,10 @@ func envUndeclaredWorkload(environment string, deployment deploymentSummaryEntry
 	if deployment.Revision != "" {
 		detail += ", revision " + shortRevision(deployment.Revision)
 	}
-	return clicore.StatusNode{
+	return envWorkloadHosts(clicore.StatusNode{
 		ID: "env." + environment + "." + deployment.Project, Title: deployment.Project, State: clicore.StatusDegraded,
 		Detail: detail,
-	}
+	}, deployment)
 }
 
 // shortRevision is the revision name without its resource path:

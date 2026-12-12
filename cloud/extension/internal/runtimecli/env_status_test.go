@@ -1,6 +1,8 @@
 package runtimecli
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -219,14 +221,21 @@ func envStatusServer(t *testing.T, readinessCalls *int) *httptest.Server {
 // the extra members in follow, such as `"workloads":[...],`.
 func envStatusServerWith(t *testing.T, readinessCalls *int, follow string) *httptest.Server {
 	t.Helper()
+	return envStatusServerDeployments(t, readinessCalls, follow, `
+				{"project":"shop/workloads/api","environment":"prod","revision":"api-00042","state":"Ready","last_release_id":"cm_310"},
+				{"project":"shop-web","environment":"prod","revision":"web-00007","state":"Ready","last_release_id":"cm_310"}`)
+}
+
+// envStatusServerDeployments is envStatusServerWith whose deployments summary
+// lists the deployments entries, a JSON array body without its brackets.
+func envStatusServerDeployments(t *testing.T, readinessCalls *int, follow, deployments string) *httptest.Server {
+	t.Helper()
 	base := "/v1/workspaces/" + doctorWorkspaceID
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case base + "/deployments":
-			_, _ = w.Write([]byte(`{"workspace_id":"` + doctorWorkspaceID + `","deployments":[
-				{"project":"shop/workloads/api","environment":"prod","revision":"api-00042","state":"Ready","last_release_id":"cm_310"},
-				{"project":"shop-web","environment":"prod","revision":"web-00007","state":"Ready","last_release_id":"cm_310"}]}`))
+			_, _ = w.Write([]byte(`{"workspace_id":"` + doctorWorkspaceID + `","deployments":[` + deployments + `]}`))
 		case base + "/environments/prod/channel-follow":
 			_, _ = w.Write([]byte(`{"workspace_id":"` + doctorWorkspaceID + `","environment":"prod","definition_revision":3,` + follow + `"channels":[
 				{"channel":"canary","receipt":{"namespace":"acme","channel":"canary","generation":310,"release_set_id":"rs_ab12cd34ef567890","moved_at":"2026-10-04T10:02:30Z","received_at":"2026-10-04T10:02:31Z","disposition":"opened","release_ids":["cm_310"],"settled":true}}]}`))
@@ -440,5 +449,214 @@ func TestEnvStatusReadsTheDefinitionWorkloadsFromChannelFollow(t *testing.T) {
 	if node.State != clicore.StatusDegraded || node.Fix != "putnami cloud env enable prod" ||
 		!strings.Contains(node.Detail, "1 not in the accepted definition") {
 		t.Fatalf("node = %+v, want degraded naming env enable", node)
+	}
+}
+
+// envStatusHostsFacts is envStatusFacts whose ready api has a platform host
+// and two subdomains, one Control answers a CNAME target for and one it does
+// not, and whose undeclared workload has a platform host too.
+func envStatusHostsFacts() EnvStatusFacts {
+	facts := envStatusFacts()
+	facts.Named = "prod"
+	facts.Deployments[0].PlatformHost = "api--prod.acme.putnami.io"
+	facts.Deployments[0].CustomDomains = []customDomainTarget{
+		{Domain: "api.acme.com", CNAMETarget: "api--prod.acme.putnami.io"},
+		{Domain: "shop.acme.com"},
+	}
+	facts.Deployments[2].PlatformHost = "old--prod.acme.putnami.io"
+	return facts
+}
+
+func envStatusChild(t *testing.T, node clicore.StatusNode, id string) clicore.StatusNode {
+	t.Helper()
+	child, ok := node.Child(id)
+	if !ok {
+		t.Fatalf("no child %s in %+v", id, node.Children)
+	}
+	return child
+}
+
+// TestEnvStatusPrintsThePlatformHost: a workload's platform host follows its
+// state in the detail and is a fact of its node, declared or not.
+func TestEnvStatusPrintsThePlatformHost(t *testing.T) {
+	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-platform-host", "env-status-platform-host")
+	node := EnvStatusNodeFrom(envStatusHostsFacts())
+	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
+	if api.State != clicore.StatusOK || api.Detail != "ready, revision api-00042, host api--prod.acme.putnami.io" {
+		t.Fatalf("api = %+v", api)
+	}
+	old := envStatusChild(t, node, "env.prod.shop/workloads/old")
+	if old.Detail != "deployed, not declared in putnami.ci.json, revision old-00001, host old--prod.acme.putnami.io" {
+		t.Fatalf("old = %+v", old)
+	}
+	text := strings.Join(clicore.RenderStatusReport(node), "\n")
+	if !strings.Contains(text, "host api--prod.acme.putnami.io") {
+		t.Fatalf("report lacks the platform host:\n%s", text)
+	}
+}
+
+// TestEnvStatusPrintsTheCNAMEOfASubdomain: a subdomain prints the CNAME to
+// set, to Control's target, else to the platform host, as an unknown check,
+// since the CLI does not resolve it, and leaves the workload ok.
+func TestEnvStatusPrintsTheCNAMEOfASubdomain(t *testing.T) {
+	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-custom-domain-records", "env-status-subdomain-cname")
+	node := EnvStatusNodeFrom(envStatusHostsFacts())
+	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
+	if len(api.Children) != 2 {
+		t.Fatalf("api children = %+v", api.Children)
+	}
+	for index, want := range []struct{ id, title, detail string }{
+		{"env.prod.shop/workloads/api.domain.api.acme.com", "domain api.acme.com", "set CNAME to api--prod.acme.putnami.io"},
+		{"env.prod.shop/workloads/api.domain.shop.acme.com", "domain shop.acme.com", "set CNAME to api--prod.acme.putnami.io"},
+	} {
+		got := api.Children[index]
+		if got.ID != want.id || got.Title != want.title || got.Detail != want.detail || got.State != clicore.StatusUnknown || got.Fix != "" {
+			t.Errorf("domain %d = %+v, want %+v", index, got, want)
+		}
+	}
+	if api.State != clicore.StatusOK {
+		t.Fatalf("api state = %s, want ok", api.State)
+	}
+	text := strings.Join(clicore.RenderStatusReport(node), "\n")
+	if !strings.Contains(text, "domain api.acme.com") || !strings.Contains(text, "set CNAME to api--prod.acme.putnami.io") {
+		t.Fatalf("report lacks the CNAME:\n%s", text)
+	}
+}
+
+// TestEnvStatusPrintsTheRecordsOfAnApex: an apex prints A and AAAA records to
+// the gateway, with no address, which Control does not answer.
+func TestEnvStatusPrintsTheRecordsOfAnApex(t *testing.T) {
+	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-custom-domain-records", "env-status-apex-records")
+	facts := envStatusHostsFacts()
+	facts.Deployments[0].CustomDomains = []customDomainTarget{{Domain: "acme.com", Apex: true}}
+	api := envStatusChild(t, EnvStatusNodeFrom(facts), "env.prod.shop/workloads/api")
+	if len(api.Children) != 1 {
+		t.Fatalf("api children = %+v", api.Children)
+	}
+	apex := api.Children[0]
+	if apex.ID != "env.prod.shop/workloads/api.domain.acme.com" || apex.State != clicore.StatusUnknown ||
+		apex.Detail != "set A and AAAA to the Putnami gateway" {
+		t.Fatalf("apex = %+v", apex)
+	}
+	want := map[string]string{"domain": "acme.com", "apex": "true", "record": "A,AAAA"}
+	if len(apex.Facts) != len(want) {
+		t.Fatalf("apex facts = %v, want %v", apex.Facts, want)
+	}
+	for key, value := range want {
+		if apex.Facts[key] != value {
+			t.Fatalf("apex facts = %v, want %v", apex.Facts, want)
+		}
+	}
+}
+
+// TestEnvStatusWithoutAPlatformHost: an entry Control gives no platform host
+// yet prints no host, and its subdomain without a target is unknown, without
+// changing the workload or an environment that is ok.
+func TestEnvStatusWithoutAPlatformHost(t *testing.T) {
+	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-platform-host", "env-status-no-platform-host")
+	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-custom-domain-records", "env-status-domain-without-target")
+	facts := envStatusOKFacts()
+	baseline := EnvStatusNodeFrom(facts)
+	if baseline.State != clicore.StatusOK {
+		t.Fatalf("baseline = %+v, want an ok environment", baseline)
+	}
+	facts.Deployments[0].CustomDomains = []customDomainTarget{{Domain: "api.acme.com"}}
+	node := EnvStatusNodeFrom(facts)
+	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
+	if api.State != clicore.StatusOK || api.Detail != "ready, revision api-00042" || api.Facts != nil {
+		t.Fatalf("api = %+v, want ok with no host", api)
+	}
+	domain := api.Children[0]
+	if _, hasTarget := domain.Facts["target"]; domain.State != clicore.StatusUnknown || domain.Detail != "CNAME target not known yet: no platform host" || hasTarget || domain.Facts["record"] != "CNAME" {
+		t.Fatalf("domain = %+v", domain)
+	}
+	if node.State != clicore.StatusOK || node.Detail != baseline.Detail || node.Fix != "" {
+		t.Fatalf("node = %s %q %q, want the ok node without domains", node.State, node.Detail, node.Fix)
+	}
+}
+
+// envStatusOKFacts is a prod environment whose one declared workload is
+// ready: the environment is ok.
+func envStatusOKFacts() EnvStatusFacts {
+	facts := envStatusFacts()
+	facts.Named = "prod"
+	facts.Declared[0].Workloads = facts.Declared[0].Workloads[:1]
+	facts.Deployments = facts.Deployments[:1]
+	return facts
+}
+
+// TestEnvStatusPrintsTheHostAfterTheUnacceptedDefinition: the platform host
+// ends the detail of a workload the accepted definition omits too.
+func TestEnvStatusPrintsTheHostAfterTheUnacceptedDefinition(t *testing.T) {
+	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-platform-host", "env-status-platform-host")
+	facts := envStatusHostsFacts()
+	follow := facts.Follow["prod"]
+	follow.DefinitionRevision = 1
+	follow.Workloads = []string{"shop/workloads/web"}
+	facts.Follow["prod"] = follow
+	api := envStatusChild(t, EnvStatusNodeFrom(facts), "env.prod.shop/workloads/api")
+	if want := "ready, revision api-00042, not in accepted environment definition revision 1, host api--prod.acme.putnami.io"; api.Detail != want {
+		t.Fatalf("detail = %q, want %q", api.Detail, want)
+	}
+}
+
+// TestEnvStatusDecodesTheHostsOfTheSummary runs the command against a control
+// plane whose summary carries platform_host and custom_domains: the summary
+// entry decodes both, and the printed node carries them in its facts.
+func TestEnvStatusDecodesTheHostsOfTheSummary(t *testing.T) {
+	spectest.Proves(t, "cloud/env-status-hosts", "structured-output-carries-the-hosts", "env-status-summary-decodes-hosts")
+	spectest.Proves(t, "cloud/env-status-hosts", "structured-output-carries-the-hosts", "env-status-node-facts-carry-hosts")
+	readiness := 0
+	srv := envStatusServerDeployments(t, &readiness, "", `
+		{"project":"shop/workloads/api","environment":"prod","revision":"api-00042","state":"Ready",
+		 "platform_host":"api--prod.acme.putnami.io",
+		 "custom_domains":[{"domain":"api.acme.com","cname_target":"api--prod.acme.putnami.io"},{"domain":"acme.com","apex":true}]},
+		{"project":"shop-web","environment":"prod","revision":"web-00007","state":"Ready"}`)
+	defer srv.Close()
+	env := envStatusEnv(t, srv)
+	root := doctorWorkspace(t)
+
+	ctx, err := clicore.ResolveWorkspaceContext(map[string]any{}, root, env, (&captureIO{}).io(srv.Client()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := statusFetch(ctx, context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := summary.Deployments[0]
+	if entry.PlatformHost != "api--prod.acme.putnami.io" || len(entry.CustomDomains) != 2 ||
+		entry.CustomDomains[0] != (customDomainTarget{Domain: "api.acme.com", CNAMETarget: "api--prod.acme.putnami.io"}) ||
+		entry.CustomDomains[1] != (customDomainTarget{Domain: "acme.com", Apex: true}) {
+		t.Fatalf("entry = %+v", entry)
+	}
+	encoded, err := json.Marshal(summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"platform_host":"api--prod.acme.putnami.io","custom_domains":[{"domain":"api.acme.com","cname_target":"api--prod.acme.putnami.io"},{"domain":"acme.com","apex":true}]`; !strings.Contains(string(encoded), want) {
+		t.Fatalf("structured summary = %s, want %s", encoded, want)
+	}
+	if strings.Contains(string(encoded), `"shop-web","environment":"prod","revision":"web-00007","platform_host"`) {
+		t.Fatalf("an entry with no platform host must omit it: %s", encoded)
+	}
+
+	cap := &captureIO{}
+	if err := EnvStatus(map[string]any{"output": "json"}, []string{"prod"}, root, env, cap.io(srv.Client())); err != nil {
+		t.Fatalf("EnvStatus: %v", err)
+	}
+	var node clicore.StatusNode
+	if err := decodeResultData([]byte(strings.Join(cap.stdout, "\n")), &node); err != nil {
+		t.Fatal(err)
+	}
+	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
+	if api.Facts["platform_host"] != "api--prod.acme.putnami.io" || len(api.Children) != 2 {
+		t.Fatalf("api = %+v", api)
+	}
+	if facts := api.Children[0].Facts; facts["domain"] != "api.acme.com" || facts["record"] != "CNAME" || facts["target"] != "api--prod.acme.putnami.io" {
+		t.Fatalf("subdomain facts = %v", facts)
+	}
+	if facts := api.Children[1].Facts; facts["domain"] != "acme.com" || facts["record"] != "A,AAAA" || facts["apex"] != "true" || facts["target"] != "" {
+		t.Fatalf("apex facts = %v", facts)
 	}
 }

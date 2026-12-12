@@ -1,0 +1,36 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cloud/env-status-hosts",
+  "outcomes": [
+    "putnami cloud env status prints each workload's platform host and, for each custom domain, the DNS record to set, so a person reads the CNAME of a custom domain without opening the console"
+  ],
+  "nonGoals": [
+    "Choosing a platform host or a custom domain: Control derives them and answers them in the deployments summary; the CLI reads that answer, and takes the platform host as a subdomain's CNAME target when Control answers none, since that target is the platform host",
+    "Checking DNS: the CLI shows the record to set and never resolves the domain, so a domain check is unknown",
+    "Printing the gateway addresses of an apex: Control's deployments summary does not answer them, and the CLI does not guess them"
+  ],
+  "requirements": [
+    {
+      "id": "status-prints-the-platform-host",
+      "text": [
+        "putnami cloud env status reads platform_host from each entry of Control's deployments summary and prints it in the detail of the workload, declared or not, as host <platform host>, after every other part of the detail.",
+        "An entry without a platform host, while Control has not given one yet, prints no host."
+      ]
+    },
+    {
+      "id": "status-prints-the-custom-domain-records",
+      "text": [
+        "putnami cloud env status prints one unknown check per custom domain of each summary entry, under its workload, since it does not check DNS; it never changes the workload's state.",
+        "A subdomain prints set CNAME to its cname_target, else to the platform host; with neither, its target is not known yet.",
+        "An apex prints set A and AAAA to the Putnami gateway, without addresses, which Control does not answer."
+      ]
+    },
+    {
+      "id": "structured-output-carries-the-hosts",
+      "text": [
+        "The structured output carries both members: the summary entry carries platform_host and custom_domains (domain, cname_target, apex), the workload node's facts carry the platform host, and each domain check's facts carry its domain and record type, its target for a subdomain that has one, and apex for an apex."
+      ]
+    }
+  ]
+}

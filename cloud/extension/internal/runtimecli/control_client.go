@@ -29,22 +29,35 @@ type deploymentsSummary struct {
 }
 
 // deploymentSummaryEntry is one project's deployment in one environment: its
-// last successful release, then its most recent run.
+// last successful release, then its most recent run. PlatformHost is the host
+// Putnami guarantees the workload instance, empty while Control gives none,
+// and CustomDomains are the custom domains it serves.
 type deploymentSummaryEntry struct {
-	Project        string         `json:"project"`
-	Environment    string         `json:"environment,omitempty"`
-	Revision       string         `json:"revision,omitempty"`
-	URL            string         `json:"url,omitempty"`
-	State          string         `json:"state,omitempty"`
-	LastReleaseID  string         `json:"last_release_id,omitempty"`
-	LastDeployedAt string         `json:"last_deployed_at,omitempty"`
-	CommitSHA      string         `json:"commit_sha,omitempty"`
-	Ref            string         `json:"ref,omitempty"`
-	RepositoryURL  string         `json:"repository_url,omitempty"`
-	ConfigVersion  string         `json:"config_version,omitempty"`
-	LastRunStatus  string         `json:"last_run_status,omitempty"`
-	LastRunReason  string         `json:"last_run_reason,omitempty"`
-	Trigger        *deployTrigger `json:"trigger,omitempty"`
+	Project        string               `json:"project"`
+	Environment    string               `json:"environment,omitempty"`
+	Revision       string               `json:"revision,omitempty"`
+	URL            string               `json:"url,omitempty"`
+	PlatformHost   string               `json:"platform_host,omitempty"`
+	CustomDomains  []customDomainTarget `json:"custom_domains,omitempty"`
+	State          string               `json:"state,omitempty"`
+	LastReleaseID  string               `json:"last_release_id,omitempty"`
+	LastDeployedAt string               `json:"last_deployed_at,omitempty"`
+	CommitSHA      string               `json:"commit_sha,omitempty"`
+	Ref            string               `json:"ref,omitempty"`
+	RepositoryURL  string               `json:"repository_url,omitempty"`
+	ConfigVersion  string               `json:"config_version,omitempty"`
+	LastRunStatus  string               `json:"last_run_status,omitempty"`
+	LastRunReason  string               `json:"last_run_reason,omitempty"`
+	Trigger        *deployTrigger       `json:"trigger,omitempty"`
+}
+
+// customDomainTarget is one custom domain of a deployment and the record it
+// needs: a CNAME to CNAMETarget for a subdomain, or, for an apex, A and AAAA
+// records to the gateway, which Control answers with no target.
+type customDomainTarget struct {
+	Domain      string `json:"domain"`
+	CNAMETarget string `json:"cname_target,omitempty"`
+	Apex        bool   `json:"apex,omitempty"`
 }
 
 // followedChannel is one channel an environment follows and the newest move of
@@ -120,6 +133,7 @@ func convertDeploymentSummaryEntry(entry controlapiclient.DeploymentSummaryEntry
 		Environment:    clicore.Deref(entry.Environment),
 		Revision:       clicore.Deref(entry.Revision),
 		URL:            clicore.Deref(entry.Url),
+		PlatformHost:   clicore.Deref(entry.PlatformHost),
 		State:          clicore.Deref(entry.State),
 		LastReleaseID:  clicore.Deref(entry.LastReleaseId),
 		LastDeployedAt: clicore.Deref(entry.LastDeployedAt),
@@ -129,6 +143,13 @@ func convertDeploymentSummaryEntry(entry controlapiclient.DeploymentSummaryEntry
 		ConfigVersion:  clicore.Deref(entry.ConfigVersion),
 		LastRunStatus:  clicore.Deref(entry.LastRunStatus),
 		LastRunReason:  clicore.Deref(entry.LastRunReason),
+	}
+	for _, domain := range clicore.Deref(entry.CustomDomains) {
+		out.CustomDomains = append(out.CustomDomains, customDomainTarget{
+			Domain:      clicore.Deref(domain.Domain),
+			CNAMETarget: clicore.Deref(domain.CnameTarget),
+			Apex:        clicore.Deref(domain.Apex),
+		})
 	}
 	if trigger, ok := entry.Trigger.Value(); ok {
 		converted := convertDeployTrigger(trigger)

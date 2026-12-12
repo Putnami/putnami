@@ -84,6 +84,21 @@
         },
         "type": "object"
       },
+      "CustomDomainTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "apex": {
+            "type": "boolean"
+          },
+          "cname_target": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DeployConflictDetails": {
         "additionalProperties": false,
         "properties": {
@@ -752,6 +767,12 @@
           "config_version": {
             "type": "string"
           },
+          "custom_domains": {
+            "items": {
+              "$ref": "#/components/schemas/CustomDomainTarget"
+            },
+            "type": "array"
+          },
           "environment": {
             "type": "string"
           },
@@ -765,6 +786,9 @@
             "type": "string"
           },
           "last_run_status": {
+            "type": "string"
+          },
+          "platform_host": {
             "type": "string"
           },
           "project": {
@@ -1341,7 +1365,7 @@
   "paths": {
     "/v1/workspaces/{workspace}/deploy": {
       "get": {
-        "description": "List a workspace's deploy runs newest-first, offset-paginated (limit/offset query params). Optional environment and project query params compose and are filtered server-side BEFORE pagination. Project participation comes from the requested release, so an in-flight run remains visible before its per-project result materializes; when available, that matching result is attached. The read side of the deploy history the console run views render. Requires platform.workspace.read resolved at the target workspace.\n\nRequired scopes: platform.workspace.read.",
+        "description": "List a workspace's deploy runs newest-first, offset-paginated (limit/offset query params). Optional environment and project query params compose and are filtered server-side BEFORE pagination. Project participation comes from the requested release, so an in-flight run remains visible before its per-project result materializes; when available, that matching result is attached. A project is matched under every name it is known by: its workspace path and the manifest name its row records, unless another path records that name too. The read side of the deploy history the console run views render. Requires platform.workspace.read resolved at the target workspace.\n\nRequired scopes: platform.workspace.read.",
         "operationId": "getV1_Workspaces_Workspace_Deploy",
         "parameters": [
           {
@@ -1553,6 +1577,9 @@
           },
           "500": {
             "description": "Provisioning error"
+          },
+          "503": {
+            "description": "The workspace's plan or lifecycle cannot be read; retry"
           }
         },
         "security": [
@@ -1576,6 +1603,14 @@
             {
               "code": "unauthorized",
               "status": 401
+            },
+            {
+              "code": "control.plan_limit",
+              "status": 403
+            },
+            {
+              "code": "control.workspace_frozen",
+              "status": 403
             },
             {
               "code": "forbidden",
@@ -1606,6 +1641,14 @@
             {
               "code": "http.internal_server",
               "status": 500
+            },
+            {
+              "code": "control.plan_unavailable",
+              "status": 503
+            },
+            {
+              "code": "control.workspace_lifecycle_unavailable",
+              "status": 503
             }
           ],
           "idempotency": {
@@ -1805,7 +1848,7 @@
     },
     "/v1/workspaces/{workspace}/deployments": {
       "get": {
-        "description": "Current deployment state for every project × environment in a workspace: revision, URL, health/state, and last-deploy provenance in one call (the J3 CLI status and console Overview read side). Requires platform.workspace.read resolved at the target workspace.\n\nRequired scopes: platform.workspace.read.",
+        "description": "Current deployment state for every project × environment in a workspace: revision, URL, health/state, last-deploy provenance and the platform host Putnami guarantees the workload instance ([<pr>--]<service>[--<env>].<slug>.putnami.io, absent while the platform host is off) in one call (the J3 CLI status and console Overview read side). Requires platform.workspace.read resolved at the target workspace.\n\nRequired scopes: platform.workspace.read.",
         "operationId": "getV1_Workspaces_Workspace_Deployments",
         "parameters": [
           {
@@ -1990,6 +2033,9 @@
           },
           "500": {
             "description": "Source or persistence unavailable"
+          },
+          "503": {
+            "description": "The workspace's plan or lifecycle cannot be read; retry"
           }
         },
         "security": [
@@ -2008,6 +2054,14 @@
               "status": 401
             },
             {
+              "code": "control.plan_limit",
+              "status": 403
+            },
+            {
+              "code": "control.workspace_frozen",
+              "status": 403
+            },
+            {
               "code": "forbidden",
               "status": 403
             },
@@ -2018,6 +2072,14 @@
             {
               "code": "http.internal_server",
               "status": 500
+            },
+            {
+              "code": "control.plan_unavailable",
+              "status": 503
+            },
+            {
+              "code": "control.workspace_lifecycle_unavailable",
+              "status": 503
             }
           ],
           "idempotency": {

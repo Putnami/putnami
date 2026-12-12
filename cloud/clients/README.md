@@ -48,7 +48,12 @@ artifacts of a pipeline), which `putnami cloud ci` calls. `source-api` comes fro
 `sha256:7edc53105fab142c91a4c50d2b3aef6df3d8c6121a305c9013a0abf45a40bbf9`. It
 adds the collaboration routes under `source/proposals`, `source/tasks` and
 `source/collaboration/capabilities`, which `@putnami/cloud` calls to serve the
-tasks and proposals contracts.
+tasks and proposals contracts. `control-api` comes from the later version
+`0.0.0-20261211184619-a3e9549c3`, published on 2026-12-11, archive digest
+`sha256:02f5daa57ee2f303183a25bb8e4712184216421da8fe46fb6f795e8288e6c9ef`. It
+adds the platform host and the custom domains of a deployments summary entry
+(`DeploymentSummaryEntry.platform_host` and `custom_domains`, each a
+`CustomDomainTarget`), which `putnami cloud env status` prints. It also adds the refusals `control.plan_limit` and `control.workspace_frozen` (403) and `control.plan_unavailable` and `control.workspace_lifecycle_unavailable` (503) to the deploy and environment-definition accept operations, whose generated errors unwrap to the same remote error, and rewords two operation descriptions.
 
 Two schemas come from the putnami-cloud repository instead of the package, and
 `observability-api` adds one path from it, as the next paragraphs say.
