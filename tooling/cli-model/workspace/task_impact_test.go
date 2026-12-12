@@ -562,3 +562,147 @@ func TestTraceChangeImpact_AnExtensionRuntimeFileReachesEveryConsumer(t *testing
 		t.Errorf("scoped /go/extension to %v, want it full", scope)
 	}
 }
+
+// nestedImpactWorkspace is a service holding a nested client project, which
+// holds a nested fixture project, and a sibling the service does not enclose.
+func nestedImpactWorkspace() *Workspace {
+	return NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/svc", Name: "svc", Path: "svc"},
+		{ID: "/svc/client", Name: "client", Path: "svc/client"},
+		{ID: "/svc/client/fixture", Name: "fixture", Path: "svc/client/fixture"},
+		{ID: "/other", Name: "other", Path: "other"},
+	})
+}
+
+// A file below a nested project seeds the nearest owner as its path owner and
+// asks every enclosing project which of its tasks read it: the service's
+// decision check, whose glob reaches into the client, runs alone there, while
+// an enclosing project none of whose tasks read the file is not selected.
+func TestTraceChangeImpact_AnEnclosingProjectRunsTheTasksThatReadANestedPath(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-model", "change-impact", "an-enclosing-project-runs-the-tasks-that-read-a-nested-path")
+	index := fakeTaskIndex{reading: map[string][]string{
+		"/svc/client/fixture|svc/client/fixture/api/new.go": {"build~compile"},
+		"/svc|svc/client/fixture/api/new.go":                {"validate~decisions"},
+	}}
+	r := TraceChangeImpact(nestedImpactWorkspace(), []string{"svc/client/fixture/api/new.go"}, ChangeImpactOptions{Tasks: index})
+
+	if got, want := ownerProjectIDs(r.Projects), []string{"/svc", "/svc/client/fixture"}; !slices.Equal(got, want) {
+		t.Fatalf("a nested file selected %v, want %v", got, want)
+	}
+	if got, want := r.Trace.ScopeOf("/svc"), []string{"validate~decisions"}; !slices.Equal(got, want) {
+		t.Errorf("scoped the enclosing /svc to %v, want %v", got, want)
+	}
+	if got, want := r.Trace.Seeds["/svc"], []ImpactSeed{{File: "svc/client/fixture/api/new.go", Kind: ImpactSeedEnclosingProject, Via: "svc"}}; !slices.Equal(got, want) {
+		t.Errorf("seeds of the enclosing /svc = %+v, want %+v", got, want)
+	}
+	if got, want := r.Trace.Seeds["/svc/client/fixture"], []ImpactSeed{{File: "svc/client/fixture/api/new.go", Kind: ImpactSeedPathOwner, Via: "svc/client/fixture"}}; !slices.Equal(got, want) {
+		t.Errorf("seeds of the nearest owner = %+v, want %+v", got, want)
+	}
+	if seeds, ok := r.Trace.Seeds["/svc/client"]; ok {
+		t.Errorf("the enclosing /svc/client, whose tasks read nothing there, was seeded by %+v", seeds)
+	}
+}
+
+// An enclosing project is never kept whole for a file no task of it reads and
+// its runtime inputs do not select, even an in-workspace extension project,
+// whose own unread files may be its runtime: a file of a nested project is
+// none of its own.
+func TestTraceChangeImpact_AnEnclosingExtensionProjectIsNotKeptWhole(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-model", "change-impact", "an-enclosing-project-runs-the-tasks-that-read-a-nested-path")
+	ws := NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/go/extension", Name: "ext", Path: "go/extension"},
+		{ID: "/go/extension/testdata/sample", Name: "sample", Path: "go/extension/testdata/sample", Extensions: []string{"/go/extension"}},
+	})
+	index := fakeTaskIndex{reading: map[string][]string{
+		"/go/extension/testdata/sample|go/extension/testdata/sample/main.go": {"build~compile"},
+	}}
+	r := TraceChangeImpact(ws, []string{"go/extension/testdata/sample/main.go"}, ChangeImpactOptions{Tasks: index})
+
+	if got, want := ownerProjectIDs(r.Projects), []string{"/go/extension/testdata/sample"}; !slices.Equal(got, want) {
+		t.Fatalf("a nested file selected %v, want %v", got, want)
+	}
+}
+
+// A change that involves no nested project asks no enclosing project, and a
+// caller without a task index keeps the nearest owner alone: no task of an
+// enclosing project can be shown to read the file.
+func TestTraceChangeImpact_EnclosingClaimsNeedATaskIndex(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-model", "change-impact", "an-enclosing-project-runs-the-tasks-that-read-a-nested-path")
+	index := fakeTaskIndex{reading: map[string][]string{
+		"/svc|svc/main.go":                   {"build~compile"},
+		"/other|svc/main.go":                 {"build~compile"},
+		"/svc|svc/client/fixture/api/new.go": {"validate~decisions"},
+	}}
+	r := TraceChangeImpact(nestedImpactWorkspace(), []string{"svc/main.go"}, ChangeImpactOptions{Tasks: index})
+	if got, want := ownerProjectIDs(r.Projects), []string{"/svc"}; !slices.Equal(got, want) {
+		t.Errorf("a file of the outermost project selected %v, want %v", got, want)
+	}
+	r = TraceChangeImpact(nestedImpactWorkspace(), []string{"svc/client/fixture/api/new.go"}, ChangeImpactOptions{})
+	if got, want := ownerProjectIDs(r.Projects), []string{"/svc/client/fixture"}; !slices.Equal(got, want) {
+		t.Errorf("without a task index a nested file selected %v, want %v", got, want)
+	}
+	if got, want := EnclosingProjectsOfPath(nestedImpactWorkspace(), "svc/client/fixture/api/new.go"), []string{"/svc/client", "/svc"}; !slices.Equal(ownerProjectIDs(got), want) {
+		t.Errorf("enclosing projects = %v, want %v, nearest first", ownerProjectIDs(got), want)
+	}
+	if got := EnclosingProjectsOfPath(nestedImpactWorkspace(), "svc/main.go"); len(got) != 0 {
+		t.Errorf("a file of the outermost project has enclosing projects %v", ownerProjectIDs(got))
+	}
+}
+
+// A project rooted at the workspace encloses every other project: a file of
+// any of them asks it which of its tasks read the file, and selects only
+// those, so a root project whose patterns stop at its own sources is not
+// selected by a change elsewhere.
+func TestTraceChangeImpact_ARootProjectEnclosesEveryOtherProject(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-model", "change-impact", "an-enclosing-project-runs-the-tasks-that-read-a-nested-path")
+	ws := NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/", Name: "root", Path: "."},
+		{ID: "/libs/http", Name: "http", Path: "libs/http"},
+	})
+	index := fakeTaskIndex{reading: map[string][]string{
+		"/libs/http|libs/http/http.go": {"build~compile"},
+		"/libs/http|libs/http/new.go":  {"build~compile"},
+		"/|libs/http/new.go":           {"lint~lint"},
+	}}
+	r := TraceChangeImpact(ws, []string{"libs/http/http.go"}, ChangeImpactOptions{Tasks: index})
+	if got, want := ownerProjectIDs(r.Projects), []string{"/libs/http"}; !slices.Equal(got, want) {
+		t.Errorf("a file the root project does not read selected %v, want %v", got, want)
+	}
+	r = TraceChangeImpact(ws, []string{"libs/http/new.go"}, ChangeImpactOptions{Tasks: index})
+	if got, want := ownerProjectIDs(r.Projects), []string{"/", "/libs/http"}; !slices.Equal(got, want) {
+		t.Fatalf("a file the root project reads selected %v, want %v", got, want)
+	}
+	if got, want := r.Trace.Seeds["/"], []ImpactSeed{{File: "libs/http/new.go", Kind: ImpactSeedEnclosingProject, Via: "."}}; !slices.Equal(got, want) {
+		t.Errorf("seeds of the root project = %+v, want %+v", got, want)
+	}
+}
+
+// An in-workspace extension whose runtime.prepare.inputs select a file of a
+// project nested in it is kept whole, as for its own runtime file: its
+// runtime digest walks the extension root, nested projects included, so every
+// consumer's key moves and every consumer is reached.
+func TestTraceChangeImpact_AnEnclosingExtensionRuntimeReadKeepsItWhole(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-model", "change-impact", "an-enclosing-project-runs-the-tasks-that-read-a-nested-path")
+	ws := NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/ext", Name: "ext", Path: "ext"},
+		{ID: "/ext/internal/fixtures/sample", Name: "sample", Path: "ext/internal/fixtures/sample"},
+		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"/ext"}},
+	})
+	file := "ext/internal/fixtures/sample/main.go"
+	index := fakeTaskIndex{
+		reading:        map[string][]string{"/ext/internal/fixtures/sample|" + file: {"build~compile"}},
+		runtime:        map[string]bool{"/ext|" + file: true},
+		extensionTasks: map[string][]string{"/ext": {"/ext#lint~check"}},
+	}
+	r := TraceChangeImpact(ws, []string{file}, ChangeImpactOptions{Tasks: index})
+
+	if got, want := ownerProjectIDs(r.Projects), []string{"/ext", "/ext/internal/fixtures/sample", "/apps/web"}; !slices.Equal(got, want) {
+		t.Fatalf("a nested file the extension's runtime reads selected %v, want %v", got, want)
+	}
+	if scope := r.Trace.ScopeOf("/ext"); scope != nil {
+		t.Errorf("scoped /ext to %v, want it full", scope)
+	}
+	if got, want := r.Trace.Seeds["/ext"], []ImpactSeed{{File: file, Kind: ImpactSeedEnclosingProject, Via: "ext"}}; !slices.Equal(got, want) {
+		t.Errorf("seeds of /ext = %+v, want %+v", got, want)
+	}
+}

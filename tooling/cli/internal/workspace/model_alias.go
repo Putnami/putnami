@@ -154,6 +154,7 @@ const (
 	ImpactSeedRootWatchedFile   = model.ImpactSeedRootWatchedFile
 	ImpactSeedDeclaredInput     = model.ImpactSeedDeclaredInput
 	ImpactSeedScopeConfig       = model.ImpactSeedScopeConfig
+	ImpactSeedEnclosingProject  = model.ImpactSeedEnclosingProject
 	ImpactSeedWorkspaceInput    = model.ImpactSeedWorkspaceInput
 	ImpactEdgeDependency        = model.ImpactEdgeDependency
 	ImpactEdgeExtensionConsumer = model.ImpactEdgeExtensionConsumer
@@ -190,6 +191,10 @@ var ChangeImpact = model.ChangeImpact
 // the nearest project whose directory holds the path, plus every project that
 // claims it as an asset.
 var ProjectOwnersForPath = model.ProjectOwnersForPath
+
+// EnclosingProjectsOfPath returns the projects whose directory holds the
+// nearest project that owns a workspace-relative path, nearest first.
+var EnclosingProjectsOfPath = model.EnclosingProjectsOfPath
 
 // OwnedChangedFiles returns, for each project that holds a changed file in its
 // own directory, those files relative to the project, sorted and unique.

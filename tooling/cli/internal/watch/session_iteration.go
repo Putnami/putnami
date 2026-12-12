@@ -59,7 +59,9 @@ func (s *Session) runJobLoop(ctx context.Context) int {
 // the same one `--impacted` runs over its git diff;
 // ChangeImpactOptions carries the workspace-scoped task-input rule, so watch
 // re-runs everything on a lockfile edit. A file inside a nested project
-// attributes to that project only, on both surfaces.
+// attributes to that project only here: watch passes no task index, so it
+// cannot show that a task of an enclosing project reads the file, which
+// `--impacted` does.
 func (s *Session) affectedProjects(changedFiles []string) []*workspace.Project {
 	return workspace.ProjectsForChangedFiles(s.cfg.Workspace, changedFiles, workspace.ChangeImpactOptions{
 		WorkspaceInputPatterns: s.cfg.WorkspaceInputPatterns,

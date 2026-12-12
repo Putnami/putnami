@@ -942,7 +942,11 @@ func (idx *taskIndex) PrimeChangedPaths(paths []string) {
 	}
 	projects := make(map[string]*Project)
 	for _, path := range paths {
-		for _, project := range ProjectOwnersForPath(idx.ws, filepath.ToSlash(filepath.Clean(path))) {
+		lookup := filepath.ToSlash(filepath.Clean(path))
+		for _, project := range ProjectOwnersForPath(idx.ws, lookup) {
+			projects[project.ID] = project
+		}
+		for _, project := range EnclosingProjectsOfPath(idx.ws, lookup) {
 			projects[project.ID] = project
 		}
 	}

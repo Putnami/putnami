@@ -164,7 +164,8 @@ type TaskImpactIndex interface {
 // ProjectsForChangedFiles maps a set of changed workspace-relative paths onto
 // every project that must rebuild: for each path the nearest project whose
 // directory holds it, plus every project that claims it as an asset, as a
-// declared file input, or as a scope config it inherits from, optionally
+// declared file input, or as a scope config it inherits from, plus, with a
+// task index, every enclosing project whose tasks read it, optionally
 // widened by workspace-scoped task inputs, then propagated through the graph's
 // impact edges to their transitive dependents.
 //
@@ -209,6 +210,12 @@ const (
 	// tags, extensions or name pattern from (Project.Scope.ConfigPaths); Via is
 	// the scope directory.
 	ImpactSeedScopeConfig ImpactEdgeKind = "scope-config"
+	// ImpactSeedEnclosingProject is a project whose directory holds the
+	// nearest owner of the file: the file lies in a project nested in it. It
+	// claims only the tasks of the enclosing project whose inputs select the
+	// file, and nothing without a task index; Via is the enclosing project's
+	// directory.
+	ImpactSeedEnclosingProject ImpactEdgeKind = "enclosing-project"
 	// ImpactSeedExtensionPin is a moved pin of an installed extension whose
 	// implementation digest moved for tasks the project may run
 	// (ChangeImpactOptions.PinSeeds); File is the lock, Via the extension.
@@ -749,6 +756,18 @@ func sortedKeys(set map[string]bool) []string {
 //     workspace-root entry. The index narrows it when it can attribute the file
 //     to tasks — a `from: "workspace"` input declares exactly these paths — and
 //     the project stays full when it cannot.
+//   - enclosing-project names a file of a project nested in the claimant. The
+//     index's answer is authoritative, as for a path owner: an enclosing
+//     project holds the file only because a deeper project does, so it runs
+//     the tasks whose inputs select the file — a `from: "project"` pattern
+//     that reaches below the nested project's root, an input selector such as
+//     a project decision's glob. One more declaration reads it: an
+//     in-workspace extension's `runtime.prepare.inputs`, whose digest walks
+//     the extension root nested projects included, keeps the extension whole
+//     as for its own runtime file. The fallback that keeps an extension whole
+//     for a file no task reads does not apply: the file is none of its own.
+//     Without an index the claim is dropped: no task can be shown to read the
+//     file, and the nearest owner alone keeps the project-level answer.
 //   - scope-config and workspace-input keep the project full. A scope's
 //     putnami.json decides which extensions apply and which tags fire, so it
 //     changes which tasks EXIST rather than what one of them reads; a
@@ -781,8 +800,9 @@ func sortedKeys(set map[string]bool) []string {
 //
 // Each scope also names its cause (impactScope.cause), which the
 // extension-consumer edge reports. Without an index every seed is full, and its
-// cause is its first claim. A path-owner claim on a file only a naming pattern
-// reads is dropped first: without an index no task can be shown to name it.
+// cause is its first claim. An enclosing-project claim, and a path-owner claim
+// on a file only a naming pattern reads, are dropped first: without an index
+// no task can be shown to read the file.
 func scopeSeedsToTasks(
 	ws *Workspace,
 	index TaskImpactIndex,
@@ -793,16 +813,14 @@ func scopeSeedsToTasks(
 		kept := make(map[string][]ImpactSeed, len(seeds))
 		scopes := make(map[string]*impactScope, len(seeds))
 		for id, claims := range seeds {
-			named := slices.DeleteFunc(slices.Clone(claims), ownsNamedOnlyInput)
-			if len(claims) > 0 && len(named) == 0 {
+			named := slices.DeleteFunc(slices.Clone(claims), func(claim ImpactSeed) bool {
+				return claim.Kind == ImpactSeedEnclosingProject || ownsNamedOnlyInput(claim)
+			})
+			if len(named) == 0 {
 				continue
 			}
 			scope := &impactScope{}
-			if len(named) > 0 {
-				scope.makeFullBy(named[0].File)
-			} else {
-				scope.makeFull()
-			}
+			scope.makeFullBy(named[0].File)
 			kept[id] = named
 			scopes[id] = scope
 		}
@@ -843,6 +861,9 @@ func claimTasks(
 	claim ImpactSeed,
 	scope *impactScope,
 ) bool {
+	if claim.Kind == ImpactSeedEnclosingProject && !index.ReadsAsExtensionRuntime(p.ID, claim.File) {
+		return claimReaders(index, p, claim, scope)
+	}
 	if claim.Kind == ImpactSeedScopeConfig || claim.Kind == ImpactSeedWorkspaceInput ||
 		index.ReadsAsExtensionRuntime(p.ID, claim.File) {
 		scope.makeFullBy(claim.File)
@@ -851,11 +872,7 @@ func claimTasks(
 	if isExtensionManifestOf(p, claim.File) {
 		return claimManifest(index, consumers, p, claim, scope)
 	}
-	if tasks := index.TasksReadingPath(p.ID, claim.File); len(tasks) > 0 {
-		scope.add(tasks)
-		if scope.cause == "" && !scope.full && len(index.TasksReachedFrom(index.TasksBuildingRuntime(tasks))) > 0 {
-			scope.cause = claim.File
-		}
+	if claimReaders(index, p, claim, scope) {
 		return true
 	}
 	if claim.Kind == ImpactSeedRootWatchedFile {
@@ -868,6 +885,20 @@ func claimTasks(
 		return false
 	}
 	scope.makeFullBy(claim.File)
+	return true
+}
+
+// claimReaders merges the tasks of a project whose declared inputs select the
+// claimed file, and reports whether there were any.
+func claimReaders(index TaskImpactIndex, p *Project, claim ImpactSeed, scope *impactScope) bool {
+	tasks := index.TasksReadingPath(p.ID, claim.File)
+	if len(tasks) == 0 {
+		return false
+	}
+	scope.add(tasks)
+	if scope.cause == "" && !scope.full && len(index.TasksReachedFrom(index.TasksBuildingRuntime(tasks))) > 0 {
+		scope.cause = claim.File
+	}
 	return true
 }
 
@@ -1549,7 +1580,8 @@ const (
 	ownershipByPath pathOwnership = iota
 	// ownershipIncludingDeclaredInputs adds every project that READS the path
 	// without holding it: one that declared it as a file input of one of its
-	// commands, and one that inherits it as a scope config.
+	// commands, one that inherits it as a scope config, and one whose
+	// directory holds the project that owns it.
 	ownershipIncludingDeclaredInputs
 )
 
@@ -1590,6 +1622,14 @@ func classifyChangedPaths(ws *Workspace, paths []string, ownership pathOwnership
 		}
 		for _, owner := range idx.ownersForPath(lookup) {
 			claim(owner.ID, ImpactSeedPathOwner, filepath.ToSlash(owner.Via))
+		}
+		// An enclosing project may read the file through a pattern or a
+		// selector that reaches below the nested project's root; the task
+		// index decides which of its tasks do (scopeSeedsToTasks).
+		if ownership == ownershipIncludingDeclaredInputs {
+			for _, enclosing := range idx.enclosingOwnersForPath(lookup) {
+				claim(enclosing.ID, ImpactSeedEnclosingProject, filepath.ToSlash(enclosing.Via))
+			}
 		}
 		if isWorkspaceRootPath(lookup) {
 			entry := filepath.ToSlash(lookup)
@@ -1904,11 +1944,10 @@ type pathClaim struct {
 // rooted at the workspace owns only what no deeper project claims.
 //
 // An earlier version of the walk attributed a path to EVERY ancestor project, so a file
-// inside a nested project also seeded its enclosing project (and, for an
+// inside a nested project also seeded its enclosing project whole (and, for an
 // activated scope, the scope-self on every child edit). An enclosing project
-// that reads a nested subtree says so through a declared dependency or a
-// declared file input, both of which selection honors elsewhere — and both of
-// which seed it with their own claim kind, so the trace still names the reason.
+// is no owner: enclosingOwnersForPath names it, and its claim reaches only the
+// tasks whose inputs select the file, so the trace names that reason.
 func (idx projectOwnerIndex) ownersForPath(path string) []pathClaim {
 	seen := make(map[string]bool)
 	var claims []pathClaim
@@ -1938,6 +1977,47 @@ func (idx projectOwnerIndex) ownersForPath(path string) []pathClaim {
 		}
 		dir = parent
 	}
+}
+
+// enclosingOwnersForPath returns the projects whose directory holds the
+// nearest directory owner of the path, nearest first, each naming its own
+// directory. A path no project directory holds, or held by one project only,
+// has none.
+func (idx projectOwnerIndex) enclosingOwnersForPath(path string) []pathClaim {
+	var claims []pathClaim
+	owned := false
+	for dir := cleanIndexPath(path); ; {
+		if matched, ok := idx.dirs[dir]; ok {
+			if owned {
+				for _, id := range matched {
+					claims = append(claims, pathClaim{ID: id, Via: dir})
+				}
+			}
+			owned = true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return claims
+		}
+		dir = parent
+	}
+}
+
+// EnclosingProjectsOfPath returns the projects whose directory holds the
+// nearest project that owns a workspace-relative path, nearest first: the
+// projects an enclosing-project claim may select (ImpactSeedEnclosingProject).
+func EnclosingProjectsOfPath(ws *Workspace, path string) []*Project {
+	if ws == nil {
+		return nil
+	}
+	claims := buildProjectOwnerIndex(ws).enclosingOwnersForPath(cleanOwnerLookupPath(ws, path))
+	out := make([]*Project, 0, len(claims))
+	for _, claim := range claims {
+		if p := ws.ProjectByID(claim.ID); p != nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func cleanOwnerLookupPath(ws *Workspace, path string) string {

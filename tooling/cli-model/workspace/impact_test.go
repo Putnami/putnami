@@ -377,7 +377,9 @@ func TestProjectsForChangedFiles_PathPrefixIsNotSubstringPrefix(t *testing.T) {
 // shared calculation; a later fix replaced it with the nearest-owner rule after a
 // one-line edit under an activated scope selected 106 of 111 projects. The
 // enclosing project is selected through a declared dependency or a declared
-// file input — the two companion tests below show both routes.
+// file input — the two companion tests below show both routes — or, with a
+// task index, for the tasks of it whose inputs read the file
+// (task_impact_test.go).
 func TestProjectsForChangedFiles_NestedProjectFileIsOwnedByTheNearestProjectOnly(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-model", "change-impact", "nearest-project-owns-a-nested-path")
 	ws := NewWorkspace("/workspace", nil, []*Project{

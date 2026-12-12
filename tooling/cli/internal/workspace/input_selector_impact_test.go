@@ -179,3 +179,126 @@ func TestInputSelectorReadsNothingInAProjectItsExtensionCannotPlan(t *testing.T)
 func queryEqual(a, b InputSelectorQuery) bool {
 	return a.Extension == b.Extension && a.Dir == b.Dir && a.Selector == b.Selector && slices.Equal(a.Patterns, b.Patterns)
 }
+
+// A project decision of an enclosing project reads a file below a project
+// nested in it through its input selector: a change that adds such a file
+// selects the enclosing project's decision step, and that step alone, while a
+// nested file neither the selector nor any pattern of the enclosing project
+// selects reaches it not at all. The impact pass primes the enclosing
+// project's selectors with the nested project's.
+func TestInputSelectorOfAnEnclosingProjectSelectsANestedPath(t *testing.T) {
+	ext := &extension.ExtensionDescription{
+		Name:    "@test/decisions",
+		RelPath: "go/extension",
+		Tasks: map[string]extproto.TaskDefinition{
+			"compile": {Inputs: map[string]extproto.TaskInputPort{
+				"sources": {From: extproto.TaskInputFromProject, Files: []string{"src/**"}},
+			}},
+			"project-decisions-validate": {Inputs: map[string]extproto.TaskInputPort{
+				"decisions": {From: extproto.TaskInputFromProject, Files: []string{"decisions:project"}},
+			}},
+		},
+		Jobs: map[string]*extension.JobDefinition{
+			"build": {
+				CommandName: "build", Name: "build", ExtensionName: "@test/decisions", ExtensionPath: "go/extension",
+				PipelineSteps: []extproto.PipelineStep{{ID: "compile", Task: "compile"}},
+			},
+			"validate": {
+				CommandName: "validate", Name: "validate", ExtensionName: "@test/decisions", ExtensionPath: "go/extension",
+				PipelineSteps: []extproto.PipelineStep{{ID: "decisions", Task: "project-decisions-validate"}},
+			},
+		},
+		Runtime: &extension.RuntimeDefinition{InputSelectors: []string{"decisions:project"}},
+	}
+	ws := NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
+		{ID: "/svc", Name: "svc", Path: "svc", Extensions: []string{"/go/extension"}},
+		{ID: "/svc/client", Name: "client", Path: "svc/client"},
+	})
+	inputs := &fakeMatcher{content: []string{"client/api/new.go"}}
+	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, inputs)
+	opts := ChangeImpactOptions{Tasks: idx}
+
+	got := traceChangeImpact(ws, []string{"svc/client/api/new.go"}, opts)
+	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/svc"}) {
+		t.Fatalf("a file the enclosing decision reads selected %v, want [/svc]", ids)
+	}
+	if scope := got.Trace.ScopeOf("/svc"); !slices.Equal(scope, []string{"validate~decisions"}) {
+		t.Errorf("scoped /svc to %v, want its decision step alone", scope)
+	}
+	if seeds := got.Trace.Seeds["/svc"]; len(seeds) != 1 || seeds[0].Kind != ImpactSeedEnclosingProject || seeds[0].Via != "svc" {
+		t.Errorf("seeds of /svc = %+v, want one enclosing-project claim via svc", seeds)
+	}
+	if got := traceChangeImpact(ws, []string{"svc/client/notes.txt"}, opts); len(got.Projects) != 0 {
+		t.Errorf("a nested file nothing of /svc reads selected %v", impactProjectIDs(got.Projects))
+	}
+	got = traceChangeImpact(ws, []string{"svc/src/main.go"}, opts)
+	if scope := got.Trace.ScopeOf("/svc"); !slices.Equal(impactProjectIDs(got.Projects), []string{"/svc"}) || !slices.Equal(scope, []string{"build~compile"}) {
+		t.Errorf("a file of /svc itself selected %v scoped to %v, want /svc scoped to build~compile", impactProjectIDs(got.Projects), scope)
+	}
+
+	inputs.primed = nil
+	idx.(interface{ PrimeChangedPaths(paths []string) }).PrimeChangedPaths([]string{"svc/client/api/new.go"})
+	if len(inputs.primed) != 1 || len(inputs.primed[0]) != 1 || inputs.primed[0][0].Dir != "/workspace/svc" {
+		t.Errorf("priming calls = %+v, want one query for the enclosing svc", inputs.primed)
+	}
+}
+
+// nestedTaskIndexWorkspace is libs/http holding a nested fixture project, and
+// a service that depends on libs/http, both under the Go-shaped manifest.
+func nestedTaskIndexWorkspace() *Workspace {
+	return NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
+		{ID: "/libs/http", Name: "http", Path: "libs/http", Extensions: []string{"/go/extension"}},
+		{ID: "/libs/http/internal/fixture", Name: "fixture", Path: "libs/http/internal/fixture"},
+		{ID: "/apps/service", Name: "service", Path: "apps/service", Extensions: []string{"/go/extension"},
+			Dependencies: []string{"/libs/http"}},
+	})
+}
+
+// A `from: project` pattern of the enclosing project, such as `**/*.go`,
+// reads a source of a project nested in it, as its key does: the enclosing
+// project runs those tasks, and its `^describe` edge reaches the dependent.
+func TestEnclosingProjectPatternReadsANestedSource(t *testing.T) {
+	ws := nestedTaskIndexWorkspace()
+	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{taskIndexExtension()}, nil)
+	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
+
+	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
+		t.Fatalf("a nested Go source selected %v, want [/apps/service /libs/http]", ids)
+	}
+	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, "build~describe") || !slices.Contains(scope, "lint~lint") {
+		t.Errorf("scoped /libs/http to %v, want the tasks its **/*.go ports declare", scope)
+	}
+	if edge := got.Trace.Edges["/apps/service"]; edge.From != "/libs/http" || edge.Kind != ImpactEdgeDependency {
+		t.Errorf("edge into /apps/service = %+v, want a dependency edge from /libs/http", edge)
+	}
+}
+
+// A `closure` port of the enclosing project that selects a file of a nested
+// project reads it in the enclosing project, and the closure scope travels to
+// every dependent that runs the task.
+func TestEnclosingProjectClosurePortTravelsToDependents(t *testing.T) {
+	ext := taskIndexExtension()
+	task := ext.Tasks["test-exec"]
+	inputs := make(map[string]extproto.TaskInputPort, len(task.Inputs))
+	for name, port := range task.Inputs {
+		inputs[name] = port
+	}
+	inputs["config"] = extproto.TaskInputPort{From: extproto.TaskInputFromClosure, Files: []string{"**/conf/.env.yaml"}}
+	task.Inputs = inputs
+	ext.Tasks["test-exec"] = task
+	ws := nestedTaskIndexWorkspace()
+	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, nil)
+	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/conf/.env.yaml"}, ChangeImpactOptions{Tasks: idx})
+
+	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
+		t.Fatalf("a nested closure file selected %v, want [/apps/service /libs/http]", ids)
+	}
+	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, closureScopePrefix+"test~test") {
+		t.Errorf("scoped /libs/http to %v, want the closure scope of test~test", scope)
+	}
+	if scope := got.Trace.ScopeOf("/apps/service"); !slices.Contains(scope, "test~test") {
+		t.Errorf("scoped /apps/service to %v, want test~test through the closure", scope)
+	}
+}

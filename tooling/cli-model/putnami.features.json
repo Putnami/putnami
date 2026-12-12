@@ -70,6 +70,7 @@
             "checks": [
               "owners-resolve-by-project-and-asset-paths",
               "nearest-project-owns-a-nested-path",
+              "an-enclosing-project-runs-the-tasks-that-read-a-nested-path",
               "impact-includes-the-transitive-dependent-closure",
               "implicit-scope-edges-order-without-propagating-impact",
               "a-scope-config-selects-every-project-that-inherits-it",
