@@ -14,7 +14,7 @@ import type { StaticConfig, StaticPathParams } from './static';
 import { staticHtmlPath } from './static';
 import { readStaticBuildVersion, restampBuildVersion } from './static-build-version';
 import { readStaticScriptHashes, type StaticScriptHashes } from './static-script-hashes';
-import { setContextSlot } from '../shared/context-slots';
+import { PRERENDERED_PATH_CONTEXT_KEY, setContextSlot } from '../shared/context-slots';
 import { type StaticRenderResult, staticHtmlResponse, staticRedirectResponse } from './static-render';
 import { HTML_DOCUMENT_ENCODINGS_CONTEXT_KEY, type DocumentEncodings } from './html-compression';
 
@@ -180,6 +180,23 @@ function pathnameFromContext(ctx: HttpRequestContext, basename?: string): string
 }
 
 /**
+ * The path a page file of the static directory was pre-rendered for, the
+ * inverse of {@link staticHtmlPath}: `index.html` is `/`, `blog/hello.html` is
+ * `/blog/hello`.
+ */
+function pagePathOf(relative: string): string {
+  const page = relative.slice(0, -'.html'.length);
+  return page === 'index' ? '/' : `/${page}`;
+}
+
+/** `path` under the application's basename, as the request carries it. */
+function withBasename(basename: string | undefined, path: string): string {
+  if (!basename || basename === '/') return path;
+  const base = basename.endsWith('/') ? basename.slice(0, -1) : basename;
+  return path === '/' ? base || '/' : `${base}${path}`;
+}
+
+/**
  * Read a pre-rendered page and restamp the build version it was rendered with
  * to the running build's version: a cache restore or a container can serve
  * pages rendered at another commit.
@@ -277,6 +294,22 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
   };
   const readBuildOutput = (pathname: string) => readPrebuilt(joinPath(staticDir, staticHtmlPath(pathname)), restamp);
 
+  // The path each page file the build wrote was pre-rendered for, by file. A
+  // request names a page only when its file name, leading and trailing slashes
+  // aside, is the very name the build wrote: `/docs//guide` reaches
+  // `docs/guide.html` but names nothing. The map, and the values a request can be told, are
+  // therefore bounded by the pages of the build.
+  const prerenderedPaths = new Map<string, string>();
+  const prerenderedPathOf = (pathname: string): string | undefined => {
+    const relative = staticHtmlPath(pathname);
+    const known = prerenderedPaths.get(relative);
+    if (known !== undefined) return known;
+    if (writtenName(joinPath(staticDir, relative)) !== relative) return undefined;
+    const path = withBasename(basename, pagePathOf(relative));
+    prerenderedPaths.set(relative, path);
+    return path;
+  };
+
   // The compressed bytes of the documents the cache serves, by cache key, kept
   // while the cache serves the same document: an entry another process filled,
   // or one read back after a restart, is kept at its first serve here.
@@ -294,8 +327,12 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
 
   // The page carries no nonce: the security headers allow its head scripts
   // by the hashes published on the request context.
-  const toResponse = (ctx: HttpRequestContext, served: ServedPage, cacheKey?: string) => {
+  const toResponse = (ctx: HttpRequestContext, served: ServedPage, cacheKey?: string, pathname?: string) => {
     if (served.redirect !== undefined) return staticRedirectResponse(served.redirect, served.status);
+    if (pathname !== undefined && served.status === 200) {
+      const path = prerenderedPathOf(pathname);
+      if (path !== undefined) setContextSlot(ctx, PRERENDERED_PATH_CONTEXT_KEY, path);
+    }
     if (served.scriptHashes && served.scriptHashes.length > 0) {
       setContextSlot(ctx, CSP_SCRIPT_HASHES_CONTEXT_KEY, served.scriptHashes);
     }
@@ -348,7 +385,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     };
 
     if (!isIsr) {
-      return toResponse(ctx, await produce());
+      return toResponse(ctx, await produce(), undefined, pathname);
     }
 
     // ISR: cache the served HTML and re-render it once the TTL lapses or a tag
@@ -384,6 +421,6 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     let builder = cache(CACHE_NAME).for(cacheKey);
     if (ttlMs) builder = builder.ttl(ttlMs);
     const served = await builder.fetch<ServedPage>(fill);
-    return toResponse(ctx, served, cacheKey);
+    return toResponse(ctx, served, cacheKey, pathname);
   };
 }

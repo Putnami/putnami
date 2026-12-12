@@ -60,6 +60,7 @@
             "kind": "acceptance",
             "checks": [
               "a-pre-rendered-page-counts-under-its-declared-path",
+              "a-page-served-from-build-output-counts-under-its-pre-rendered-path",
               "a-client-view-counts-under-its-declared-path",
               "a-path-the-build-did-not-declare-keeps-its-route-pattern",
               "a-response-that-is-not-an-html-document-counts-no-view"

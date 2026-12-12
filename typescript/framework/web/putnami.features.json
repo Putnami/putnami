@@ -248,6 +248,18 @@
           }
         },
         {
+          "id": "prerendered-page-names-its-path",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-path-the-build-did-not-pre-render-names-no-path",
+              "a-prerendered-page-names-the-path-it-was-written-for"
+            ]
+          }
+        },
+        {
           "id": "react-options-have-an-effect-or-warn",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

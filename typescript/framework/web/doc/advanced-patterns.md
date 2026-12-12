@@ -562,6 +562,12 @@ Behaviour worth knowing:
 - **`ACTION_OUTCOME_CONTEXT_KEY`** carries how the last action settled
   (`ok`, `validation_error` or `error`) and its route. The action handler writes
   it; a middleware reads it after `next()` resolves.
+- **`prerenderedPath(ctx)`** answers the path the build pre-rendered the page
+  for when the static mount answered with a page the build wrote, `/docs/guide`
+  for `docs/guide.html`, and undefined otherwise: a path the build did not
+  pre-render, a redirect or an error. The value comes from the file the build
+  wrote, so a middleware can use it as a bounded dimension; read it after
+  `next()` resolves.
 
 ## Monitoring & Analytics
 

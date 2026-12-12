@@ -59,6 +59,18 @@ export const CLIENT_SCRIPTS_CONTEXT_KEY = 'clientScripts';
  */
 export const CLIENT_BOOTSTRAP_EMITTED_CONTEXT_KEY = 'clientBootstrapEmitted';
 
+/**
+ * Request slot the static mount sets when it answers a path the build
+ * pre-rendered: that path, as the build wrote its page.
+ *
+ * The value comes from the name of the page file the build wrote, never from
+ * the request alone, so the set of values is the set of pages the build
+ * pre-rendered. A path the build did not pre-render leaves the slot unset.
+ * The static mount writes it; another writer gives up that bound, since a
+ * reader such as `@putnami/analytics` uses the value as a counter dimension.
+ */
+export const PRERENDERED_PATH_CONTEXT_KEY = 'prerenderedPath';
+
 /** Request slot written by the action handler once the action settled. */
 export const ACTION_OUTCOME_CONTEXT_KEY = 'actionOutcome';
 
@@ -117,6 +129,15 @@ export function readClientBootstrap(ctx: object): Record<string, unknown> | unde
 /** Returns the client-scripts slot, empty when no plugin pushed a URL. */
 export function readClientScripts(ctx: object): readonly string[] {
   return (contextSlots(ctx)[CLIENT_SCRIPTS_CONTEXT_KEY] as string[] | undefined) ?? [];
+}
+
+/**
+ * Returns the path the build pre-rendered the answered page for, or undefined
+ * when the static mount did not answer the request with a pre-rendered page.
+ */
+export function prerenderedPath(ctx: object): string | undefined {
+  const path = contextSlots(ctx)[PRERENDERED_PATH_CONTEXT_KEY];
+  return typeof path === 'string' ? path : undefined;
 }
 
 /** Records that the renderer wrote the bootstrap and client scripts into the document. */

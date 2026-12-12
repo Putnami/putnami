@@ -10,6 +10,7 @@ import {
   clientBootstrapEmitted,
   contextSlots,
   mergeClientBootstrap,
+  prerenderedPath,
   pushClientScript,
 } from '@putnami/web';
 import { isBot } from '../enrich/bots';
@@ -23,6 +24,7 @@ import { type AnalyticsBootstrap, buildBootstrap } from './bootstrap';
 import { injectTrackerTag } from './inject';
 import { declaredRoute } from './known-routes';
 import { baseRow, ROUTE_UNMATCHED } from './rows';
+import { recordServedRoute } from './served-routes';
 import { attachPendingCookies, resolveVisitor, type VisitorIdentity } from './visitor';
 
 /** The server-minted page view, opened before the handler renders. */
@@ -71,6 +73,9 @@ export function pageViewMiddleware(rt: AnalyticsRuntime): HttpMiddleware {
       return res;
     }
 
+    if (pv) {
+      settleServedRoute(ctx, rt, pv);
+    }
     await recordRequest(ctx, rt, res, pv, ua);
     const answered = withTracker(ctx, rt, res, pv);
     // The elected request, and only it, pays: the flush it started minus the
@@ -107,7 +112,9 @@ function openPageView(ctx: HttpRequestContext, rt: AnalyticsRuntime): PageViewSt
  *
  * The path itself when the build declared it as a page (a docs page the build
  * pre-rendered from a catch-all counts under its own path), otherwise the
- * pattern that matched the request. `ctx.route` is populated before the
+ * pattern that matched the request; a page the static mount then answers from
+ * build output moves to its pre-rendered path (see {@link settleServedRoute}).
+ * `ctx.route` is populated before the
  * middleware chain runs. Falling back to the raw path would let an attacker
  * turn a 404 sweep into an unbounded counter series, so an unmatched request
  * folds under one sentinel instead.
@@ -118,6 +125,35 @@ function openPageView(ctx: HttpRequestContext, rt: AnalyticsRuntime): PageViewSt
  */
 function pageRoute(ctx: HttpRequestContext, rt: AnalyticsRuntime): string {
   return declaredRoute(ctx.path(), rt.knownRoutes) ?? ctx.route ?? ROUTE_UNMATCHED;
+}
+
+/**
+ * Moves the view to the path the build pre-rendered the answered page for,
+ * when the static mount answered with one.
+ *
+ * The route read before the handler is the first pattern the request matched,
+ * or a path of the known-route set, which a deployed image does not carry.
+ * The static mount names the path from the page file the build wrote, so the
+ * value stays one the build wrote. Its document is injected after this runs,
+ * so the browser is told the same route, and the ingest accepts it from the
+ * browser once this instance has served the page.
+ *
+ * @param ctx - The request context.
+ * @param rt - The analytics runtime, which remembers the served paths.
+ * @param pv - The page view opened before the handler ran.
+ */
+function settleServedRoute(ctx: HttpRequestContext, rt: AnalyticsRuntime, pv: PageViewStart): void {
+  const served = prerenderedPath(ctx);
+  if (served === undefined) {
+    return;
+  }
+  recordServedRoute(rt, served);
+  if (served === pv.route) {
+    return;
+  }
+  pv.route = served;
+  pv.bootstrap = { ...pv.bootstrap, route: served };
+  mergeClientBootstrap(ctx, { analytics: pv.bootstrap });
 }
 
 /**

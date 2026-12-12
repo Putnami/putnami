@@ -8,6 +8,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import { clearTagRegistry, revalidateTag, staticServeHandler, tagsFor } from '../../src/ssr/static-serve.utils';
 import type { StaticRenderResult } from '../../src/ssr/static-render';
 import { STATIC_BUILD_VERSION_FILE } from '../../src/ssr/static-build-version';
+import { prerenderedPath } from '../../src/shared/context-slots';
 
 function ctxFor(pathname: string, params: Record<string, string> = {}): HttpRequestContext {
   return {
@@ -384,4 +385,102 @@ describe('staticServeHandler — build version', () => {
     rmSync(withRecord, { recursive: true, force: true });
     rmSync(withoutRecord, { recursive: true, force: true });
   });
+});
+
+describe('staticServeHandler — the pre-rendered path', () => {
+  const SPEC = {
+    feature: 'typescript/web-application-delivery',
+    requirement: 'prerendered-page-names-its-path',
+  } as const;
+
+  specTest(
+    'names the path the build wrote the answered page for',
+    { ...SPEC, check: 'a-prerendered-page-names-the-path-it-was-written-for' },
+    async () => {
+      const dir = tempStaticDir({
+        'index.html': '<html>HOME</html>',
+        'docs/frameworks/go/http.html': '<html>DOC</html>',
+        'blog/hello.html': '<html>POST</html>',
+      });
+      const isr = tempStaticDir({ 'news.html': '<html>NEWS</html>' });
+      const live = async () => ({ html: 'LIVE', status: 200 }) as StaticRenderResult;
+      const docs = staticServeHandler({
+        route: '/docs/*',
+        staticConfig: { mode: 'ssg' },
+        staticDir: dir,
+        render: live,
+      });
+      const blog = staticServeHandler({
+        route: '/blog/:slug',
+        staticConfig: { mode: 'ssg' },
+        staticDir: dir,
+        render: live,
+      });
+      const home = staticServeHandler({ route: '/', staticConfig: { mode: 'ssg' }, staticDir: dir, render: live });
+      const news = staticServeHandler({
+        route: '/news',
+        staticConfig: { mode: 'isr', revalidate: { tags: ['news'] } },
+        staticDir: isr,
+        render: live,
+      });
+      const mounted = staticServeHandler({
+        route: '/docs/*',
+        staticConfig: { mode: 'ssg' },
+        staticDir: dir,
+        basename: '/app',
+        render: live,
+      });
+
+      const answer = async (handler: typeof docs, path: string) => {
+        const ctx = ctxFor(path);
+        await handler(ctx);
+        return prerenderedPath(ctx);
+      };
+      expect(await answer(docs, '/docs/frameworks/go/http')).toBe('/docs/frameworks/go/http');
+      // A trailing slash reaches the same page, under the path the build wrote it for.
+      expect(await answer(docs, '/docs/frameworks/go/http/')).toBe('/docs/frameworks/go/http');
+      expect(await answer(blog, '/blog/hello')).toBe('/blog/hello');
+      // Repeated slashes reach the page file but name nothing: a client cannot mint values.
+      expect(await answer(docs, '/docs///frameworks//go/http')).toBeUndefined();
+      expect(await answer(home, '/')).toBe('/');
+      // An ISR page names its path from the build output, then once refreshed live.
+      expect(await answer(news, '/news')).toBe('/news');
+      await revalidateTag('news');
+      expect(await answer(news, '/news')).toBe('/news');
+      // An application under a basename names the path as the request carries it.
+      expect(await answer(mounted, '/app/docs/frameworks/go/http')).toBe('/app/docs/frameworks/go/http');
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(isr, { recursive: true, force: true });
+    },
+  );
+
+  specTest(
+    'names no path for a request the build did not pre-render',
+    { ...SPEC, check: 'a-path-the-build-did-not-pre-render-names-no-path' },
+    async () => {
+      const dir = tempStaticDir({ 'post.html': '<html>POST</html>' });
+      symlinkSync(join(dir, 'post.html'), join(dir, 'alias.html'));
+      const handler = staticServeHandler({
+        route: '/:slug',
+        staticConfig: { mode: 'ssg' },
+        staticDir: dir,
+        render: async (pathname) =>
+          (pathname === '/old'
+            ? { html: '', status: 301, redirect: '/post' }
+            : pathname === '/gone'
+              ? { html: 'GONE', status: 404 }
+              : { html: `LIVE ${pathname}`, status: 200 }) as StaticRenderResult,
+      });
+
+      for (const path of ['/missing', '/alias', '/old', '/gone', '/post.json', '/%70ost']) {
+        const ctx = ctxFor(path);
+        await handler(ctx);
+        expect(prerenderedPath(ctx)).toBeUndefined();
+      }
+      const served = ctxFor('/post');
+      await handler(served);
+      expect(prerenderedPath(served)).toBe('/post');
+      rmSync(dir, { recursive: true, force: true });
+    },
+  );
 });

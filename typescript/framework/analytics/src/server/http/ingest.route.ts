@@ -13,6 +13,7 @@ import type { SanitizedEvent } from '../sanitize/sanitizer';
 import { sanitizeBatch } from '../sanitize/sanitizer';
 import { EVENT_ACTION, MAX_BODY_BYTES } from '../sanitize/vocabulary';
 import type { EventRow } from '../sink/fold';
+import { servedRoutes } from './served-routes';
 import { declaredRoute } from './known-routes';
 import { baseRow, ROUTE_NONE, ROUTE_UNKNOWN } from './rows';
 import { attachPendingCookies, resolveVisitor, type VisitorIdentity } from './visitor';
@@ -180,12 +181,19 @@ export function toRow(event: SanitizedEvent, input: RowInput): EventRow {
     return row;
   }
 
-  // A page the build declared by its path counts under that path, as the
-  // server's view of it does. Otherwise a route the application does not serve
-  // is not a route: storing the client's string verbatim would let a browser
-  // mint counter keys at will.
+  // A page the build declared or pre-rendered by its path counts under that
+  // path, as the server's view of it does. Otherwise a route the application
+  // does not serve is not a route: storing the client's string verbatim would
+  // let a browser mint counter keys at will.
+  // A served route is checked before a served path: on a locale's domain the
+  // browser's path can lack the locale prefix the server's view recorded.
   const known = input.rt.knownRoutes;
-  row.route = declaredRoute(event.path, known) ?? (event.route && known.has(event.route) ? event.route : ROUTE_UNKNOWN);
+  const served = servedRoutes(input.rt);
+  row.route =
+    declaredRoute(event.path, known) ??
+    (event.route && served.has(event.route) ? event.route : undefined) ??
+    declaredRoute(event.path, served) ??
+    (event.route && known.has(event.route) ? event.route : ROUTE_UNKNOWN);
   row.path = event.path;
   const referrer = classifyReferrer(event.referrer, input.ctx.host());
   row.referrer = referrer.referrer;

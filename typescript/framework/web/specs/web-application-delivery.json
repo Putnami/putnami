@@ -142,6 +142,10 @@
       "text": "A prerendered page's CSP allows only its own head scripts by hash."
     },
     {
+      "id": "prerendered-page-names-its-path",
+      "text": "A page the static mount answers for a path the build pre-rendered names that path on its request; a path the build did not pre-render names none."
+    },
+    {
       "id": "cache-isolation",
       "text": "Cached pages never leak across users or tokens."
     },

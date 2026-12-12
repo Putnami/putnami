@@ -124,25 +124,33 @@ upstream.
 a caller chose freely — that would turn a 404 sweep into an unbounded series.
 It takes one of three shapes:
 
-- **The declared path.** When the build declared the requested path as a page
-  of its own, the view records that path. A `[...page]` catch-all the build
-  pre-rendered page by page declares each page by its path, so
-  `/docs/frameworks/go/http` counts as itself, not as `/docs/*`. The query, the
-  fragment and one trailing slash are not part of the path, and each segment
-  is compared percent-decoded. The server's view and the browser's sends
-  resolve it from the path each carries. A form submitted from such a page
-  counts under the same path.
+- **The pre-rendered path.** When the static mount of `@putnami/web` answers
+  the request with a page the build pre-rendered, the view records the path
+  the build wrote that page for: `/docs/frameworks/go/http` counts as itself,
+  not as `/docs/*` or `/*`, and a `/blog/[slug]` article the build
+  pre-rendered from its `paths()` counts as `/blog/<slug>`. The mount names
+  the path from the page file the build wrote, and the middleware reads it
+  once the handler answered, before it injects the tracker, so the browser
+  is told the same route. This holds in a deployed workload, which carries
+  the pre-rendered pages but not the build's route fragment.
+- **The declared path.** Otherwise, when the build declared the requested
+  path as a page of its own in the route fragment, the view records that
+  path. A `[...page]` catch-all the build pre-rendered page by page declares
+  each page by its path. The query, the fragment and one trailing slash are
+  not part of the path, and each segment is compared percent-decoded. The
+  server's view and the browser's sends resolve it from the path each
+  carries. A form submitted from such a page counts under the same path.
 - **The route pattern.** Any other view records the pattern that matched it:
-  `/blog/[slug]` for a parameterized page, whose paths the route fragment does
-  not list even when the build pre-rendered them (only a catch-all is listed
-  path by path), and `/docs/*` for a catch-all path the build did not
-  pre-render.
+  `/blog/[slug]` for a parameterized page rendered live, and `/docs/*` for a
+  catch-all path the build did not pre-render.
 - **A sentinel**, below.
 
-A declared path comes from the known-route set. A server pattern comes from the
-routes the application registered, and a client route counts only when it is
-in the known-route set. So neither a request nor a browser can add a value the
-build or the application did not write.
+A pre-rendered path comes from the files the build wrote, a declared path from
+the known-route set. A server pattern comes from the routes the application
+registered, and a client route counts only when it is in the known-route set
+or is a pre-rendered path this instance served.
+So neither a request nor a browser can add a value the build or the
+application did not write.
 
 ### The three sentinels
 
@@ -153,8 +161,12 @@ build or the application did not write.
 | `__none__` | Not applicable. | Actions: the wire `action` event carries no page. |
 
 The known-route set is read once at warmup. When the fragment is absent — a
-test, or a dev run that never generated — the set is empty and every client
-route is recorded as `__unknown__`.
+test, a dev run that never generated, or a deployed image, which today ships
+the build's public output and not `.gen/http-routes.d` — the set is empty. A
+view of a pre-rendered page still records its pre-rendered path, and the
+browser's sends of a page this instance served count under the same path.
+Every other client route is recorded as `__unknown__`, and a form submit or a
+page rendered live keeps its pattern.
 
 ## Visitor identity
 
@@ -265,9 +277,9 @@ application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or
 | `analytics.page_view.render_ms` | histogram, milliseconds | `route` |
 | `analytics.page_view.engagement_s` | histogram, seconds | `route` |
 
-- `route` is what the `route` column holds: the path when the build declared
-  it as a page, the route pattern otherwise, never an undeclared path, with
-  the sentinels of the tables (`__unmatched__`, `__unknown__`).
+- `route` is what the `route` column holds: the path the build pre-rendered
+  or declared as a page, the route pattern otherwise, never an undeclared
+  path, with the sentinels of the tables (`__unmatched__`, `__unknown__`).
 - Only a successful HTML document is a view: a JSON answer, an asset or an
   error page counts nothing, whatever route served it.
 - `referrer_host` is the host of an external referrer, lowercased, without
