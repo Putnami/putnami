@@ -68,7 +68,10 @@ type worker struct {
 	runs       int
 	lastUsed   time.Time
 	heldBytes  uint64
-	gone       chan struct{}
+	// others is the count of other workers serving a run that this worker
+	// was last sent (tellOthers).
+	others int
+	gone   chan struct{}
 }
 
 // run names the worker's runs in the supervisor's CPU ledger.
@@ -94,10 +97,12 @@ type supervisor struct {
 	pids    map[int]bool // every worker process started and not yet reaped
 	// describeMu serializes the writes of supervisor.json.
 	describeMu sync.Mutex
-	lastUsed   time.Time
-	stopping   bool
-	stopped    chan struct{}
-	closeOnce  sync.Once
+	// tellMu orders the counts tellOthers sends.
+	tellMu    sync.Mutex
+	lastUsed  time.Time
+	stopping  bool
+	stopped   chan struct{}
+	closeOnce sync.Once
 }
 
 // Supervise runs the supervisor until it stops: idle, asked to, or replaced.
@@ -234,6 +239,7 @@ func (s *supervisor) route(c *conn, req request, files []*os.File) {
 		refuse(code)
 		return
 	}
+	s.tellOthers()
 	connFile, err := c.c.File()
 	if err != nil {
 		s.release(w)
@@ -437,6 +443,7 @@ func (s *supervisor) follow(w *worker) {
 	client := w.client
 	w.client = nil
 	s.mu.Unlock()
+	s.tellOthers()
 	if client != nil {
 		_ = client.send(event{Lost: true})
 		_ = client.c.Close()
@@ -476,6 +483,7 @@ func (s *supervisor) control(w *worker, msg control) {
 		w.lastUsed = time.Now()
 		w.heldBytes = msg.HeldBytes
 		s.mu.Unlock()
+		s.tellOthers()
 		s.touch()
 		s.maybeStopWhenIdle()
 	}
@@ -486,6 +494,7 @@ func (s *supervisor) release(w *worker) {
 	s.mu.Lock()
 	w.busy = false
 	s.mu.Unlock()
+	s.tellOthers()
 }
 
 func (s *supervisor) touch() {

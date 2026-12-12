@@ -256,6 +256,7 @@
             "a-changed-tree-run-gives-the-same-keys-and-results",
             "a-run-whose-worker-ends-runs-in-its-own-process",
             "it-is-off-where-a-run-must-be-its-own",
+            "two-worktrees-with-different-changes-run-at-once",
             "a-batch-member-tallies-by-its-declared-batchable-kind",
             "a-batch-member-phase-is-its-declared-phase-else-its-step-id",
             "a-batch-member-meta-names-its-command-as-a-solo-run-does",

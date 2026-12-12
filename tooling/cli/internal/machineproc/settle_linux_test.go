@@ -225,3 +225,162 @@ func TestARequestWhoseSettlingFailedIsNotSettledAgain(t *testing.T) {
 	delete(memory.unsettled, root)
 	memory.Unlock()
 }
+
+// otherRunsServed makes the worker's count of other workers serving a run n
+// until the test ends.
+func otherRunsServed(t *testing.T, n int) {
+	t.Helper()
+	others.set(n)
+	t.Cleanup(func() { others.set(0) })
+}
+
+// TestASettlingRunWaitsWhileAnotherWorktreesRunIsServed pins that a worker
+// settles only once no other worker serves a run: while one does, no
+// settling run starts, and the one the worker owes starts once the count
+// falls to none. It counts settling runs, never time.
+func TestASettlingRunWaitsWhileAnotherWorktreesRunIsServed(t *testing.T) {
+	_, _, p := settleTree(t)
+	otherRunsServed(t, 1)
+	var ran atomic.Int32
+	settled := make(chan struct{})
+	counting := func(context.Context, []string) int {
+		ran.Add(1)
+		close(settled)
+		return 1
+	}
+	returned := make(chan *pendingSettle, 1)
+	go func() {
+		_, arrived, ok, follow := settleUntilRequest(counting, p, make(chan forwarded))
+		if arrived || !ok {
+			t.Errorf("arrived=%v ok=%v, want the settling run's return", arrived, ok)
+		}
+		returned <- follow
+	}()
+	// The worker's control reader moves the count; a later count of other
+	// runs that are still served keeps it waiting.
+	others.set(2)
+	others.set(1)
+	select {
+	case <-settled:
+		t.Fatal("a settling run started while another worker serves a run")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if ran.Load() != 0 {
+		t.Fatalf("%d settling runs while another worker serves a run, want none", ran.Load())
+	}
+	others.set(0)
+	select {
+	case follow := <-returned:
+		if follow != nil {
+			t.Errorf("a failed settling run is followed by %v", follow)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("no settling run once no other run is served")
+	}
+	if ran.Load() != 1 {
+		t.Fatalf("%d settling runs once no other run is served, want 1", ran.Load())
+	}
+}
+
+// TestAnotherWorktreesRunStopsTheSettlingRun pins that a run another worker
+// starts stops the settling run, which holds nothing, and that the worker
+// still owes it: settleUntilRequest returns the same settling, which waits
+// until no other run is served.
+func TestAnotherWorktreesRunStopsTheSettlingRun(t *testing.T) {
+	_, root, p := settleTree(t)
+	otherRunsServed(t, 0)
+	// What the worker held before the settling run stays held, whatever
+	// point the stop reached.
+	before := &heldRun{request: "held before the settling run"}
+	memory.Lock()
+	memory.held[root] = before
+	memory.Unlock()
+	started := make(chan struct{})
+	var canceled atomic.Bool
+	blocking := func(ctx context.Context, _ []string) int {
+		close(started)
+		<-ctx.Done()
+		canceled.Store(true)
+		return 0
+	}
+	go func() {
+		<-started
+		others.set(1)
+	}()
+	_, arrived, ok, follow := settleUntilRequest(blocking, p, make(chan forwarded))
+	if arrived || !ok || follow != p || !canceled.Load() {
+		t.Fatalf("another worker's run while the worker settles: arrived=%v ok=%v follow=%v canceled=%v, want the canceled settling owed again", arrived, ok, follow, canceled.Load())
+	}
+	memory.Lock()
+	held, unsettled := memory.held[root], memory.unsettled[root]
+	memory.Unlock()
+	if held != before || unsettled != "" {
+		t.Errorf("a settling run another worker's run stopped left held=%v unsettled=%q, want what was held before and nothing unsettled", held, unsettled)
+	}
+	// Owed again, it waits for the other run like a first settling does.
+	var ran atomic.Int32
+	runs := make(chan forwarded, 1)
+	runs <- forwarded{req: request{Op: "run", Args: []string{"test"}}}
+	if _, arrived, _, _ := settleUntilRequest(func(context.Context, []string) int { ran.Add(1); return 0 }, follow, runs); !arrived || ran.Load() != 0 {
+		t.Fatalf("a request while the owed settling waits: arrived=%v ran=%d, want it served with no settling run", arrived, ran.Load())
+	}
+}
+
+// TestASettlingRunStopsForOtherRunsABoundedNumberOfTimes pins that the runs of
+// another worktree cannot keep a worker from settling: past maxYields stops,
+// the settling run still waits for no other run to be served, then runs to
+// its end even when another worker's run starts.
+func TestASettlingRunStopsForOtherRunsABoundedNumberOfTimes(t *testing.T) {
+	_, _, p := settleTree(t)
+	otherRunsServed(t, 0)
+	p.yields = maxYields
+	started := make(chan struct{})
+	finish := make(chan struct{})
+	var canceled atomic.Bool
+	blocking := func(ctx context.Context, _ []string) int {
+		close(started)
+		select {
+		case <-ctx.Done():
+			canceled.Store(true)
+		case <-finish:
+		}
+		return 1
+	}
+	go func() {
+		<-started
+		others.set(1)
+		// The count has moved: the settling run goes on until it ends.
+		close(finish)
+	}()
+	_, arrived, ok, follow := settleUntilRequest(blocking, p, make(chan forwarded))
+	if arrived || !ok || follow != nil || canceled.Load() {
+		t.Fatalf("a settling run past its stops: arrived=%v ok=%v follow=%v canceled=%v, want it run to its end", arrived, ok, follow, canceled.Load())
+	}
+}
+
+// TestAStoppedSettlingRunWaitsAQuietPeriodAfterTheLastOtherRun pins that a
+// settling run another worker's run stopped starts again only settleAfter
+// after the count of other runs fell to none, however long that run lasted.
+func TestAStoppedSettlingRunWaitsAQuietPeriodAfterTheLastOtherRun(t *testing.T) {
+	_, _, p := settleTree(t)
+	otherRunsServed(t, 1)
+	p.yields = 1
+	p.after = time.Now()
+	var ranAt atomic.Int64
+	returned := make(chan struct{})
+	go func() {
+		settleUntilRequest(func(context.Context, []string) int { ranAt.Store(time.Now().UnixNano()); return 1 }, p, make(chan forwarded))
+		close(returned)
+	}()
+	time.Sleep(settleAfter + 250*time.Millisecond)
+	quietAt := time.Now()
+	others.set(0)
+	select {
+	case <-returned:
+	case <-time.After(30 * time.Second):
+		t.Fatal("no settling run once no other run is served")
+	}
+	if gap := time.Duration(ranAt.Load() - quietAt.UnixNano()); gap < settleAfter {
+		t.Fatalf("the settling run started %v after the other run ended, want at least %v", gap, settleAfter)
+	}
+}

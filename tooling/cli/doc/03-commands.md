@@ -1534,7 +1534,11 @@ no output that differs, asks no remote cache, records no session, publishes
 nothing and runs no hook: a task it cannot serve from the local store as the
 tree stands ends it, and the worker then holds nothing. It starts two seconds
 after the run returned, so that the outputs the run wrote are recorded, and a
-request that arrives stops it at once. A command whose CLI or command hooks
+request that arrives stops it at once. It also waits while another worker
+serves a run, such as another worktree's, which would finish later for the CPU
+it takes: a run another worker starts stops it, and it starts again once no
+other run was served for the two seconds since the last one ended. Past three such stops, it runs to its
+end. A command whose CLI or command hooks
 would run, and a command other than a job command, is never settled.
 `PUTNAMI_MACHINE_SETTLE=off` in a command's environment keeps it from being
 settled.

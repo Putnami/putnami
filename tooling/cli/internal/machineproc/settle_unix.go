@@ -36,11 +36,19 @@ import (
 // It starts once the outputs the run wrote are older than the file index's
 // margin, so that it records their digests and the entries it serves are
 // witnessed (store.EntryWitness). A request that arrives while the worker
-// waits or settles stops it, and is served once it returned.
+// waits or settles stops it, and is served once it returned. A run another
+// worker serves defers it, and one that starts while it runs stops it, which
+// then starts again once no other run is served (others_unix.go).
 
 // maxSettles bounds the settling runs that follow one request: the first holds
 // the plans, the second, answered from them, holds what the engine computed.
+// A settling run another worker's run stopped does not count.
 const maxSettles = 2
+
+// maxYields bounds the settling runs other workers' runs stop: past it, a
+// settling run still waits for no other run to be served, but runs to its end,
+// so that a worktree whose runs keep coming cannot keep another from settling.
+const maxYields = 3
 
 // settleStopped is the code a settling run a request stopped ends with.
 const settleStopped = 130
@@ -58,6 +66,8 @@ type pendingSettle struct {
 	after time.Time
 	// count is the settling runs of this request so far.
 	count int
+	// yields is how many of its settling runs other workers' runs stopped.
+	yields int
 }
 
 // settleAfter is how long after a run returned its settling run starts: past
@@ -93,33 +103,77 @@ func newPendingSettle(req request, root string) *pendingSettle {
 // settling run that follows, or nil. A request that arrives stops the
 // settling run, which then holds nothing, and is returned once that run
 // returned: the worker runs one run at a time.
+//
+// The settling run starts once p.after passed and no other worker serves a
+// run (others_unix.go). A run that another worker starts meanwhile stops it,
+// up to maxYields times; it then returns p itself, which settles again once
+// no other run was served for settleAfter.
 func settleUntilRequest(run RunFunc, p *pendingSettle, runs <-chan forwarded) (next forwarded, arrived, ok bool, follow *pendingSettle) {
-	if wait := time.Until(p.after); wait > 0 {
-		timer := time.NewTimer(wait)
+	busy := false
+	for {
+		quiet, moved := others.quiet()
+		// After a stop, the quiet period counts from when the last other run
+		// ended.
+		if p.yields > 0 && quiet && busy {
+			p.after = time.Now().Add(settleAfter)
+		}
+		busy = !quiet
+		wait := time.Until(p.after)
+		if quiet && wait <= 0 {
+			break
+		}
+		var timer *time.Timer
+		var timeout <-chan time.Time
+		if wait > 0 {
+			timer = time.NewTimer(wait)
+			timeout = timer.C
+		}
+		received := false
 		select {
 		case next, ok = <-runs:
+			received = true
+		case <-timeout:
+		case <-moved:
+		}
+		if timer != nil {
 			timer.Stop()
-			return next, ok, ok, nil
-		case <-timer.C:
 		}
-	} else {
-		select {
-		case next, ok = <-runs:
+		if received {
 			return next, ok, ok, nil
-		default:
 		}
+	}
+	select {
+	case next, ok = <-runs:
+		return next, ok, ok, nil
+	default:
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan *pendingSettle, 1)
 	go func() { done <- settleOnce(ctx, run, p) }()
-	select {
-	case follow = <-done:
-		return forwarded{}, false, true, follow
-	case next, ok = <-runs:
-		cancel()
-		<-done
-		return next, ok, ok, nil
+	for {
+		quiet, moved := others.quiet()
+		if !quiet && p.yields < maxYields {
+			select {
+			case follow = <-done:
+				return forwarded{}, false, true, follow
+			default:
+			}
+			cancel()
+			<-done
+			p.yields++
+			p.after = time.Now().Add(settleAfter)
+			return forwarded{}, false, true, p
+		}
+		select {
+		case follow = <-done:
+			return forwarded{}, false, true, follow
+		case next, ok = <-runs:
+			cancel()
+			<-done
+			return next, ok, ok, nil
+		case <-moved:
+		}
 	}
 }
 

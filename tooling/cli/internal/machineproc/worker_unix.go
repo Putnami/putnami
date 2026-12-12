@@ -138,6 +138,9 @@ func readControl(ctrl *conn, admitter *cpuAdmitter) <-chan forwarded {
 			case "grant":
 				closeAll(files)
 				admitter.granted(req.Grant, req.ShareMilli)
+			case "others":
+				closeAll(files)
+				others.set(req.Others)
 			case "run":
 				runs <- forwarded{req: req, files: files}
 			default:

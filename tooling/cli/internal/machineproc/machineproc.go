@@ -71,9 +71,12 @@ const (
 // worker it routes a run to.
 type request struct {
 	Protocol int `json:"protocol"`
-	// Op is "run", "status" or "stop"; from a supervisor to its worker, "run"
-	// or "grant".
+	// Op is "run", "status" or "stop"; from a supervisor to its worker, "run",
+	// "grant" or "others".
 	Op string `json:"op"`
+	// Others is, with "others", how many other workers of the supervisor
+	// serve a run.
+	Others int `json:"others,omitempty"`
 	// Grant is the acquire request a "grant" answers.
 	Grant uint64 `json:"grant,omitempty"`
 	// ShareMilli is the run's share of the machine when a "grant" was given,
