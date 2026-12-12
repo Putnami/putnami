@@ -91,34 +91,84 @@ func renderCommandIndex(commands []commandmeta.Command) string {
 	return block.String()
 }
 
-// TestCommandIndexOfTheCommandsPageIsGenerated pins the command index of
-// tooling/doc/02-cli.md to the command catalog, byte for byte.
-// PUTNAMI_UPDATE_SURFACE_GOLDENS=1 rewrites the block.
-func TestCommandIndexOfTheCommandsPageIsGenerated(t *testing.T) {
-	repotest.Require(t)
-	t.Parallel()
+// flagTableBegin and flagTableEnd delimit the generated flag table of the
+// Commands page.
+const (
+	flagTableBegin = "<!-- catalog:flags:generated:begin -->"
+	flagTableEnd   = "<!-- catalog:flags:generated:end -->"
+)
+
+// renderFlagTable renders the generated flag table of the Commands page: one
+// row per listed global flag, in help's display order, with its spelling and
+// its catalog description.
+func renderFlagTable(categories []commandmeta.GlobalFlagCategory) string {
+	var block strings.Builder
+	block.WriteString(flagTableBegin + "\n")
+	block.WriteString("| Flag | Summary |\n|------|---------|\n")
+	for _, category := range categories {
+		for _, flag := range category.Flags {
+			// markdownRow, which help --markdown uses, escapes the pipes of a
+			// cell; the value name stays in the code span and a `<` of a description is
+			// escaped, so neither reads as an HTML tag.
+			spelling := "`" + flag.Long
+			if flag.ValueName != "" {
+				spelling += " " + flag.ValueName
+			}
+			spelling += "`"
+			if flag.Short != "" {
+				spelling += ", `" + flag.Short + "`"
+			}
+			markdownRow(&block, spelling, strings.ReplaceAll(flag.Description, "<", `\<`))
+		}
+	}
+	block.WriteString(flagTableEnd)
+	return block.String()
+}
+
+// requireGeneratedBlock compares the block of the Commands page between begin
+// and end with want, byte for byte, and rewrites it under
+// PUTNAMI_UPDATE_SURFACE_GOLDENS=1.
+func requireGeneratedBlock(t *testing.T, what, begin, end, want string) {
+	t.Helper()
 	pagePath := canonicalGuidePath(t)
 	data, err := os.ReadFile(pagePath)
 	if err != nil {
 		t.Fatalf("read the Commands page: %v", err)
 	}
 	page := string(data)
-	want := renderCommandIndex(commandmeta.Commands())
-	begin := strings.Index(page, commandIndexBegin)
-	end := strings.Index(page, commandIndexEnd)
-	if begin < 0 || end < begin {
-		t.Fatalf("%s lacks the %s ... %s block; paste:\n%s", pagePath, commandIndexBegin, commandIndexEnd, want)
+	start := strings.Index(page, begin)
+	stop := strings.Index(page, end)
+	if start < 0 || stop < start {
+		t.Fatalf("%s lacks the %s ... %s block; paste:\n%s", pagePath, begin, end, want)
 	}
-	end += len(commandIndexEnd)
-	if page[begin:end] == want {
+	stop += len(end)
+	if page[start:stop] == want {
 		return
 	}
 	if *updateSurfaceGoldens {
-		if err := os.WriteFile(pagePath, []byte(page[:begin]+want+page[end:]), 0o644); err != nil {
+		if err := os.WriteFile(pagePath, []byte(page[:start]+want+page[stop:]), 0o644); err != nil {
 			t.Fatalf("write %s: %v", pagePath, err)
 		}
 		return
 	}
-	t.Errorf("the command index of %s drifted from the command catalog. Replace the block with:\n%s\nor regenerate it with:\n  PUTNAMI_UPDATE_SURFACE_GOLDENS=1 ./putnamiw test --projects @putnami/cli --run TestCommandIndexOfTheCommandsPageIsGenerated --no-cache --no-enforce-coverage",
-		pagePath, want)
+	t.Errorf("the %s of %s drifted from the command catalog. Replace the block with:\n%s\nor regenerate it with:\n  PUTNAMI_UPDATE_SURFACE_GOLDENS=1 ./putnamiw test --projects @putnami/cli-repository --no-cache --no-enforce-coverage",
+		what, pagePath, want)
+}
+
+// TestCommandIndexOfTheCommandsPageIsGenerated pins the command index of
+// tooling/doc/02-cli.md to the command catalog, byte for byte.
+// PUTNAMI_UPDATE_SURFACE_GOLDENS=1 rewrites the block.
+func TestCommandIndexOfTheCommandsPageIsGenerated(t *testing.T) {
+	repotest.Require(t)
+	t.Parallel()
+	requireGeneratedBlock(t, "command index", commandIndexBegin, commandIndexEnd, renderCommandIndex(commandmeta.Commands()))
+}
+
+// TestFlagTableOfTheCommandsPageIsGenerated pins the flag table of
+// tooling/doc/02-cli.md to the global flags of the command catalog, byte for
+// byte. PUTNAMI_UPDATE_SURFACE_GOLDENS=1 rewrites the block.
+func TestFlagTableOfTheCommandsPageIsGenerated(t *testing.T) {
+	repotest.Require(t)
+	t.Parallel()
+	requireGeneratedBlock(t, "flag table", flagTableBegin, flagTableEnd, renderFlagTable(commandmeta.GlobalFlagCategories()))
 }

@@ -105,92 +105,26 @@ The language extensions install single-letter shortcuts: `b` build, `t` test, `l
 
 ## Structured commands
 
-These built-in commands manage workspace infrastructure.
+These built-in commands manage workspace infrastructure. `putnami help <command>` gives the usage and flags of each; this section holds only the behavior the catalog does not.
 
-### `putnami workspace`
-
-- `putnami workspace init` (alias `putnami init`) — Initialize a workspace in the current directory, or adopt the repository it runs in
-  - `--extension <languages>` — Declare and install the extension of each language (`dart`, `dotnet`, `go`, `java`, `php`, `python`, `ruby`, `rust`, `swift`, `typescript`; `ts` and `py` are accepted), or a comma-separated list such as `rust,java`. When the repository holds a marker of a declared language, such as a `Cargo.toml`, its projects join the workspace
-  - Without `--extension`, `--from` or `--project`, `init` proposes the languages it finds markers for; outside a terminal it writes nothing and prints the command to run
-  - `<project>` or `--project <name>` — Scaffold an initial project from the starter of the first `--extension` language; `--template <name>` renders another template (`putnami init --help` lists them); `--project-path <path>` sets its path
-  - `--channel <name>` — Resolve extensions, template and starter dependencies on one release channel (default: `PUTNAMI_CHANNEL`, then the channel the CLI was installed from, then `latest`)
-- `putnami workspace describe` — Show workspace configuration
-- `putnami init --from <tool>` — Turn a repository that Pants, Bazel, Nx, moon, Turborepo or Rush describes into a workspace: each of the tool's packages becomes a project
-  - `--mode import|delegate` — For Nx, moon, Turborepo and Rush: `import` lets Putnami's runner and cache take over the targets it can map (default), `delegate` keeps the tool running each target
-  - `--apply` — In an existing workspace, `init --from` only prints what it would write; `--apply` writes it
-
-  See [Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo)
-
-### `putnami projects`
-
-- `putnami projects list` — List all projects with paths and tags
-- `putnami projects create <name> --template <template>` — Scaffold a new project from a template
-- `putnami projects describe <project>` — Show project details
-- `putnami projects sync` — Sync project configuration (e.g., Go workspace)
-- `putnami projects tag <project> [tags]` — Manage project tags
-- `putnami projects owner <path>` — List the projects that own a workspace-relative path
-- `putnami projects deps <project>` — List the projects it depends on; `--dependents` lists the projects that depend on it, `--transitive` follows the edges to the end
-- `putnami projects why <from> <to>` — Say whether a change to `<from>` impacts `<to>`, with the path and the tasks `<to>` runs
-- `putnami scopes list` — List the scopes declared by `putnami.json` `scopes` and `includes`
-
-`projects list`, `describe`, `owner`, `deps` and `why` accept `--output=jsonl`. A project is named by its ID or its name.
-
-### `putnami extensions` and `putnami templates`
-
-- `putnami extensions install [<name>@<version>]` — Install extensions from workspace config, or one at an exact version
-- `putnami extensions update` — Update to the latest compatible versions. On a channel it never moves a pin to an older build: it prints `kept:`. To go back, name the exact version
-- `putnami extensions list` / `remove <ext>` / `validate [path]` — List, remove or validate extensions
-- `putnami extensions install --user <@scope/name[@version]>`, `list --user`, `remove --user <ext>` — Pin, list or drop extensions in the user scope (`~/.putnami/user`), outside any workspace
-- `putnami templates install` / `update` / `list` / `remove <name>` / `validate [path]` / `test [path]` / `package [path]` — The same for templates; `test` renders a template, creates a project from it, builds and tests it
-
-An extension is a workspace project: `putnami test <project>` and `putnami package <project>` work on it.
-
-### `putnami upgrade`
-
-`putnami upgrade` upgrades the CLI, extensions, templates and framework dependencies against the `stable` channel. Narrow or redirect it with `--cli`, `--extensions`, `--deps`, `--channel canary`, `--version 1.2.3` or `--release rs_<64-hex> --namespace putnami`; `--global` upgrades the CLI in `~/.putnami/bin` instead of the workspace pin and implies `--cli`; `--dry-run` prints the plan without changing files.
-
-An extension or template that `putnami.workspace.json` pins to one exact release gets its new release written to that pin and to `putnami.lock.json`; ranges, channels and unpinned entries stay as they are. See the [Upgrade Putnami](/docs/how-to/upgrade-putnami) guide.
-
-### `putnami deps`
-
-- `putnami install` — Install workspace dependencies across all active technologies; with an extension name (`putnami install @putnami/go`), install that extension
-- `putnami deps install` — Install dependencies and run extension workspace installers
-- `putnami deps add <dependency>` / `remove <dependency>` — Edit one project's language manifest: the project `--projects <name>` names, or else the only project whose extension supports it. `--dry-run` prints the edit
-- `putnami deps prune` — Remove the declared edges no import backs; `--dry-run` lists them
-
-A fresh checkout, a new worktree or a CI runner runs `putnami install` once before its first command, and again only when `putnami.lock.json` or an extension's lockfile changed. Set `PUTNAMI_NO_AUTO_INSTALL=1` to turn it off, for a pipeline that installs explicitly.
-
-`install`, `init` and `upgrade` write agent host hooks into `.claude/settings.json` (Claude Code) and `.codex/hooks.json` (Codex), keeping every entry they did not write. `putnami doctor` reports a host whose hook file lacks them.
-
-### `putnami config`
-
-`putnami config show` prints the merged configuration and `putnami config set <key> <value>` sets a value (dot-notation paths). Three scopes merge, a later one overriding an earlier one: `~/.putnami/config.json` (user-wide), `putnami.workspace.json` at the workspace root, and the `putnami.json` of the current directory when it is not the root. `PUTNAMI_REGISTRY_URL` overrides the registry the CLI updates from (default `https://put.putnami.dev`).
-
-### `putnami cache`
-
-- `putnami cache clean [--all]` — Delete this repository's shared build cache; `--all` deletes every repository's store
-- `putnami cache gc` — Garbage-collect the machine-global stores down to their byte budgets
-- `putnami cache verify` — Run the workspace gate twice and fail on a cache key or restore that differs
+- `putnami init` adopts the repository it runs in. Without `--extension`, `--from` or `--project` it proposes the languages it finds markers for; outside a terminal it writes nothing and prints the command to run. `init --from <tool>` turns a Pants, Bazel, Nx, moon, Turborepo or Rush repository into a workspace; in an existing workspace it only prints what it would write until `--apply`. See [Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo)
+- `putnami projects` commands name a project by its ID or its name.
+- `putnami extensions update` never moves a pin on a channel to an older build: it prints `kept:`. To go back, name the exact version. `--user` pins extensions in the user scope (`~/.putnami/user`), outside any workspace
+- An extension is a workspace project: `putnami test <project>` and `putnami package <project>` work on it.
+- `putnami upgrade` works against the `stable` channel. An extension or template that `putnami.workspace.json` pins to one exact release gets its new release written to that pin and to `putnami.lock.json`; ranges, channels and unpinned entries stay as they are. See the [Upgrade Putnami](/docs/how-to/upgrade-putnami) guide.
+- A fresh checkout, a new worktree or a CI runner runs `putnami install` once before its first command, and again only when `putnami.lock.json` or an extension's lockfile changed. Set `PUTNAMI_NO_AUTO_INSTALL=1` to turn it off, for a pipeline that installs explicitly.
+- `install`, `init` and `upgrade` write agent host hooks into `.claude/settings.json` (Claude Code) and `.codex/hooks.json` (Codex), keeping every entry they did not write. `putnami doctor` reports a host whose hook file lacks them.
+- `putnami config` merges three scopes, a later one overriding an earlier one: `~/.putnami/config.json` (user-wide), `putnami.workspace.json` at the workspace root, and the `putnami.json` of the current directory when it is not the root. `PUTNAMI_REGISTRY_URL` overrides the registry the CLI updates from (default `https://put.putnami.dev`).
+- `putnami cache clean` deletes this repository's shared build cache, `--all` every repository's store; `cache verify` runs the workspace gate twice and fails on a cache key or restore that differs.
+- `putnami report` exits 1 when the run recorded no report under `.putnami/reports/<session-id>.json`; `putnami migrate vnext --check` exits 2 when a `putnami.lock.json` migration is pending.
+- `putnami machine`: the machine process keeps the engine warm between runs, with the same results and exit code. It is on by default on Linux and macOS; `PUTNAMI_MACHINE=off` turns it off.
+- `putnami context pack --task <name>` prints the page `doc/build-a-<name>.md` of a `@putnami` package the project depends on.
+- `putnami pin <version>` records the per-platform digest of the CLI in `putnami.lock.json`; `putnami cli use <name>` switches the active CLI to an installed `putnami-<name>`.
+- `putnami telemetry off` also deletes the local buffer. See [CLI telemetry](/docs/concepts/cli-telemetry).
 
 ### `putnami sessions`
 
-- `putnami sessions list [--revision <sha>]` / `inspect <id>` — List recorded job sessions, or show one
-- `putnami sessions export [--since <RFC 3339 time>]` — Stream every retained `session.json`; run it before you delete a worktree
-- `putnami sessions summary [--command lint,test,build,validate]` — One row per recorded run, filtered by command set
-- `putnami sessions replay --session <id>` — Resume the delivery of a session to its reporters
-
-Each run records `.putnami/sessions/<id>/` with `plan.json`, `events.jsonl` and `session.json`; `latest` points at the most recent run. The store keeps 20 sessions; `sessions.keep` in the config sets another count. `PUTNAMI_SESSION_REPORTER=<extension>` hands each run to an installed `session-reporter` extension; reporting never changes the exit code.
-
-### Other commands
-
-- `putnami report` — Print the report a finished run recorded under `.putnami/reports/<session-id>.json`; `--session <id>` reads another one. It exits 1 when there is none
-- `putnami migrate vnext --check` / `--apply` — Report the pending `putnami.lock.json` migration (exits 2 when one is pending), or perform it
-- `putnami machine status` / `stop` / `on` / `off` — The machine process keeps the engine warm between runs, with the same results and exit code. It is on by default on Linux and macOS; `PUTNAMI_MACHINE=off` turns it off
-- `putnami context generate [--force]` — Regenerate the Putnami guidance block in `CLAUDE.md` and `AGENTS.md`; `context map` prints the workspace orientation map (`--output=json` for data); `context pack` prints each project's agent-context document, or with `--task <name>` the page `doc/build-a-<name>.md` of a `@putnami` package it depends on
-- `putnami pin <version>` — Run exactly this CLI in this workspace, recording its per-platform digest in `putnami.lock.json`; `putnami pin` shows the pin and `--remove` drops it
-- `putnami telemetry status` / `on` / `off` / `show` — Show the effective state, opt in, opt out (also deletes the local buffer), or print the buffered events. See [CLI telemetry](/docs/concepts/cli-telemetry)
-- `putnami tree fingerprint` — Print the digest of the worktree
-- `putnami cli list` / `use <name>` (`--global` for `~/.putnami/bin`) — List the installed CLI binaries and switch the active one to an installed `putnami-<name>`
+Each run records `.putnami/sessions/<id>/` with `plan.json`, `events.jsonl` and `session.json`; `latest` points at the most recent run. The store keeps 20 sessions; `sessions.keep` in the config sets another count. `putnami sessions export` streams every retained `session.json`: run it before you delete a worktree. `PUTNAMI_SESSION_REPORTER=<extension>` hands each run to an installed `session-reporter` extension; reporting never changes the exit code.
 
 ### Collaboration contracts
 
@@ -242,35 +176,55 @@ putnami build frontend                       # Group (from groups)
 putnami build /a,/b,-/c                      # Union and subtraction
 ```
 
-| Flag | Purpose |
-|------|---------|
-| `.` | Current project (or all projects under current directory) |
-| `--impacted` | Projects affected by git changes (propagates through dependency graph) |
-| `--all` | Every project in the workspace |
-| `--projects <list>` | Comma-separated project names |
-| `--tag <tags>` | Filter by tags (comma-separated). Overrides workspace `excludeTags` for matched tags. |
-| `--exclude-tag <tags>` | Exclude by tags (comma-separated) |
-| `--exclude <names>` | Exclude by name (comma-separated) |
-| `--baseline <branch>` | Git baseline for `--impacted`; without it, the workspace `baseline`, then the trunk (`origin/HEAD`, `origin/main`, `origin/master`, local `main`/`master`). With no target, it implies `--impacted` |
+`.` targets the current project, or all projects under the current directory. `--tag` overrides the workspace `excludeTags` for the tags it matches. `--impacted` compares against `--baseline`; without it, the workspace `baseline`, then the trunk (`origin/HEAD`, `origin/main`, `origin/master`, local `main`/`master`).
 
 With no target, a feature branch targets the projects impacted against the trunk, and `main`/`master` targets the projects impacted since the last run of the same command, or all projects when there is none. Use `.` for current-directory scope instead.
 
-## Execution flags
+## Global flags
 
-| Flag | Purpose |
+<!-- catalog:flags:generated:begin -->
+| Flag | Summary |
 |------|---------|
-| `--no-cache` | Force re-execution (skip cache reads and writes) |
+| `--verbose`, `-v` | Show job results and diagnostics |
+| `--debug`, `-d` | Stream all events in real-time |
 | `--watch`, `-w` | Re-run on file changes |
 | `--plan` | Show execution plan without running |
-| `--verbose`, `-v` | Show job results and diagnostics |
-| `--debug` | Stream all job events in real-time (implies `--verbose`) |
-| `--dry-run` | Show changes without applying |
+| `--help`, `-h` | Show help |
+| `--all` | All projects |
+| `--impacted` | Projects affected by git changes |
+| `--projects <list>` | Comma-separated project names |
+| `--tag <tags>` | Filter by tags |
+| `--exclude-tag <tags>` | Exclude by tags |
+| `--exclude <names>` | Exclude by name |
+| `--baseline <branch>` | Custom git baseline for --impacted; a job command with no target or --all implies --impacted |
+| `--impacted-strict` | Fail when baseline can't be resolved |
+| `--where <placement>` | Execution placement: local \| remote (local when no runner provider is installed) |
+| `--providers <list>` | Credentials to ask the credential provider for: install, publish (comma list) |
+| `--credential-fd <n>` | Read the run credential from descriptor \<n>; keeps it out of every environment and file; custody level 2 |
+| `--no-cache` | Force re-execution (skip cache) |
+| `--no-cache-projects <list>` | Force re-execution of these projects only |
+| `--cache-trust <policy>` | Remote cache trust: ci \| any \| none |
 | `--continue-on-error` | Don't abort on first failure |
-| `--max-parallel <mode\|n>` | Parallelism policy (`auto`, `eco`, `max`) or explicit worker count |
+| `--max-parallel <mode\|n>` | Parallelism: auto \| eco \| max \| number |
+| `--resource <name=units>` | Budget for a named shared resource (repeatable) |
+| `--cpu-policy <policy>` | CPU ceiling policy: critical-path \| measured |
 | `--retry <n>` | Retry transient failures |
-| `--where local\|remote` | Where the run executes; `local` by default |
+| `--retry-failed` | Re-run tasks whose identical failure is cached |
+| `--fail-on-drift` | Fail on a committed generated output the run refreshed, as CI does, instead of running again on it |
+| `--profile <profile>` | Deployment profile: dev \| test \| production |
+| `--serve-env <->` | Read the serve steps' process environment from stdin: one JSON object of string variables |
+| `--dry-run` | Show changes without applying |
+| `--output <format>` | Output format: text \| json \| jsonl \| cloud-logging |
+| `--json` | Shorthand for --output=json |
+| `--quiet` | Suppress non-error output |
+| `--color` | Force color output |
+| `--no-color` | Disable color output |
+| `--trace-profile <path>` | Collect trace events (Chrome trace format) |
+<!-- catalog:flags:generated:end -->
 
-A core command that does not declare a flag refuses it: `putnami projects list --dry-run` fails.
+A core command that does not declare a flag refuses it: `putnami projects list --dry-run` fails. `--profile` resolves from the flag, then `PUTNAMI_PROFILE`, then the workspace `profile`, then `dev`.
+
+A flag goes after the full command: `putnami <command> [subcommand] [options]`. Before the command word (`putnami -v projects list`) or between a command and its subcommand, it is a usage error.
 
 ## Verify a change
 
@@ -296,20 +250,6 @@ In CI, on a dumb terminal or with `NO_COLOR` set, the default is plain text. Col
 `PUTNAMI_OUTPUT`, `PUTNAMI_VERBOSE`, `PUTNAMI_QUIET`, `PUTNAMI_COLOR` and `PUTNAMI_NO_COLOR` set the matching flags.
 
 The `--output=jsonl` stream follows the session stream contract of the CLI protocol (`protocols/cli/schemas/result-v2.json`): `task:start` / `task:event` / `task:end` records per task, each stamped `protocolVersion: 2`, closed by one `session:end` aggregate. `.putnami/sessions/<id>/events.jsonl` holds the complete stream; `protocols/cli/doc/02-result-v2.md` specifies the record. [Error handling](06-error-handling.md) covers the failure blocks and the checks summary.
-
-## Global flags
-
-| Flag | Purpose |
-|------|---------|
-| `--help`, `-h` | Show help |
-| `--version` | Show CLI version |
-| `--quiet`, `-q` | Suppress non-error output |
-| `--no-color` | Disable color output |
-| `--color` | Force color output |
-| `--profile <dev\|test\|production>` | Select the deployment profile (resolution: flag > `PUTNAMI_PROFILE` > workspace `profile` > `dev`) |
-| `--trace-profile <path>` | Write a Chrome trace of the run |
-
-A flag goes after the full command: `putnami <command> [subcommand] [options]`. Before the command word (`putnami -v projects list`) or between a command and its subcommand, it is a usage error.
 
 ## Job-specific flags
 

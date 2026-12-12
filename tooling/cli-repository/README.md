@@ -119,6 +119,7 @@ tests.
 - `internal/cli.TestCommandIndexOfTheCommandsPageIsGenerated`
 - `internal/cli.TestCommandTraits_EveryFieldHasANonTestReadSite`
 - `internal/cli.TestDevVersionCommandsMatchTheRecordedCore`
+- `internal/cli.TestFlagTableOfTheCommandsPageIsGenerated`
 - `internal/cli.TestSDDExtensionSpeaksOnlyTheWire`
 - `internal/cli.TestSDDHumanOutputMatchesTheRecordedBuiltIn`
 - `internal/cli.TestSDDSubcommandsMatchTheRecordedBuiltIn`
