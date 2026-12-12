@@ -1,4 +1,5 @@
 import { type HttpException, PayloadTooLargeException } from '@putnami/runtime';
+import { markBodyLengthChecked } from './http-context.builder';
 import type { HttpRequestContextInternal } from './http-context.type';
 import type { HandlerResult } from './router';
 
@@ -136,7 +137,8 @@ export function requestBodyBound(
  * `formData()`, `text()`, `json()`, `arrayBuffer()` or `body` stream.
  *
  * - A `Content-Length` within the limit costs one comparison: the server
- *   reads no more than the length it announced.
+ *   reads no more than the length it announced, and `ctx.body()` does not
+ *   check it again.
  * - A `Content-Length` over the limit is refused at once: the dispatcher
  *   answers 413 in place of the handler, and a middleware's read fails with
  *   the same 413 without reading a byte.
@@ -155,7 +157,12 @@ export function boundRequestBody(ctx: HttpRequestContextInternal, serverLimit: n
   if (!bounds(limit)) return;
   const length = ctx.headers.get('content-length');
   if (length !== null) {
-    if (Number(length) <= limit) return;
+    const declared = Number(length);
+    if (declared <= limit) {
+      // Only a length of digits is a length `body()` need not check again.
+      if (declared >= 0 && Number.isInteger(declared) && length !== '') markBodyLengthChecked(ctx);
+      return;
+    }
     const refusal = bodyTooLarge(limit);
     ctx.__bodyRefusal = refusal;
     refuseBody(ctx.req, refusal);

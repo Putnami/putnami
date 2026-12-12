@@ -11,10 +11,11 @@ import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { CompiledRequest } from '../../src/http/compiled-route';
 import { http } from '../../src/http/http.plugin';
-import type { HttpRequestContext } from '../../src/http/http-context.type';
+import { buildHttpContext, markBodyLengthChecked } from '../../src/http/http-context.builder';
+import type { HttpRequestContext, HttpRequestContextInternal } from '../../src/http/http-context.type';
 import { HttpDispatcher } from '../../src/http/http-dispatcher';
 import { HttpResponse } from '../../src/http/http-response';
-import { bodyTooLarge, routeBodyLimit } from '../../src/http/request-body-bound';
+import { bodyTooLarge, boundRequestBody, routeBodyLimit } from '../../src/http/request-body-bound';
 import { emitRoutes, type GeneratedRoutes } from '../../src/http/route-generation';
 
 const everyRead = {
@@ -237,6 +238,16 @@ for (const [served, { options, path, generated }] of Object.entries(SERVINGS)) {
         async (ctx) => HttpResponse.json({ read: String((await ctx.body<{ title: string }>())?.title).length }),
         { maxBodySizeBytes: 0 },
       );
+      plugin.post('/body-twice', async (ctx) => {
+        ran.push('body-twice');
+        const read = async () =>
+          ctx.body<{ title: string }>().then(
+            (body) => body?.title.length,
+            (error: unknown) => (error instanceof PayloadTooLargeException ? 413 : String(error)),
+          );
+        const first = await read();
+        return HttpResponse.json({ first, second: await read() });
+      });
       plugin.post('/stream', async (ctx) => {
         let read = 0;
         const reader = ctx.req.body?.getReader();
@@ -318,6 +329,36 @@ for (const [served, { options, path, generated }] of Object.entries(SERVINGS)) {
         }
       });
     }
+
+    specTest('ctx.body() over the limit answers 413, with or without a Content-Length', everyRead, async () => {
+      // Over its declared length: refused before the handler runs.
+      ran.length = 0;
+      const declared = await post(`${baseUrl}/body-twice`, 'json', 4 * LIMIT, false);
+      expect(declared.status).toBe(413);
+      expect(await declared.text()).toContain('Payload Too Large');
+      expect(ran).toEqual([]);
+      // Chunked, with no declared length, the read fails with the 413 once the body grows past the limit.
+      // The handler catches it here, and reads the body again: the second read fails with it too.
+      const res = await post(`${baseUrl}/body-twice`, 'json', 4 * LIMIT, true);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ first: 413, second: 413 });
+    });
+
+    specTest(
+      'ctx.body() under the limit reads the body once, with or without a Content-Length',
+      everyRead,
+      async () => {
+        for (const chunked of [false, true]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one request at a time
+          const res = await post(`${baseUrl}/body-twice`, 'json', 512, chunked);
+          expect(res.status).toBe(200);
+          const { first, second } = (await res.json()) as { first: unknown; second: unknown };
+          expect(first).toBe(512);
+          // A second read finds the body used, as a second read of the native request does.
+          expect(String(second)).toContain('ERR_BODY_ALREADY_USED');
+        }
+      },
+    );
 
     specTest('a stream read of ctx.req.body over the limit answers 413', everyRead, async () => {
       const res = await post(`${baseUrl}/stream`, 'text', 4 * LIMIT, true);
@@ -422,6 +463,53 @@ describe('request body bound of a declared raw octet body', () => {
     const refusal = bodyTooLarge(LIMIT);
     expect(refusal).toBeInstanceOf(PayloadTooLargeException);
     expect(refusal.getStatus()).toBe(413);
+  });
+});
+
+describe('ctx.body() after the bound', () => {
+  /** A context over a request that declares `declared` octets for a body of 7. */
+  const context = (declared: number) => {
+    const req = new Request('http://localhost/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': String(declared) },
+      body: '{"a":1}',
+    });
+    return buildHttpContext<HttpRequestContext>({ req, method: 'POST', url: req.url, maxBodySizeBytes: LIMIT });
+  };
+
+  it('checks the declared length itself on a context the bound did not mark', async () => {
+    await expect(context(4 * LIMIT).body()).rejects.toBeInstanceOf(PayloadTooLargeException);
+  });
+
+  it('checks no length again once the bound found it within the limit', async () => {
+    const ctx = context(4 * LIMIT);
+    markBodyLengthChecked(ctx);
+    expect(await ctx.body<{ a: number }>()).toEqual({ a: 1 });
+  });
+
+  /** A context the bound held to `LIMIT`, over a request that declares `length` for a body of 7. */
+  const bounded = (length: string) => {
+    const req = new Request('http://localhost/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': length },
+      body: '{"a":1}',
+    });
+    const ctx = buildHttpContext<HttpRequestContext>({ req, method: 'POST', url: req.url, maxBodySizeBytes: LIMIT });
+    boundRequestBody(ctx as HttpRequestContextInternal, LIMIT);
+    return ctx;
+  };
+
+  it('reads the body without checking its length again once the bound found it within the limit', async () => {
+    expect(await bounded('7').body<{ a: number }>()).toEqual({ a: 1 });
+  });
+
+  it('checks a declared length that is not a count of octets itself, as before the bound', async () => {
+    for (const length of ['', '.5', '-Infinity']) {
+      const ctx = bounded(length);
+      expect((ctx as HttpRequestContextInternal).__bodyRefusal).toBeUndefined();
+      // biome-ignore lint/performance/noAwaitInLoops: one request at a time
+      expect(await ctx.body<{ a: number }>()).toEqual({ a: 1 });
+    }
   });
 });
 

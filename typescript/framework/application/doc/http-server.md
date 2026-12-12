@@ -482,7 +482,9 @@ and **−47 B** on health, **+2.9 µs** and **+1239 B** on get, **+7.4 µs** and
 - **Request deadline.** Each request on a route that awaits holds its answer
   in the deadline, takes a deadline queue entry and records its arrival.
 - **Body bound.** Each write request reads its `Content-Length` header, and
-  its body read awaits the bound's check, a call it skips with the bound off.
+  its body read awaited the bound's check, which read it again. The read now
+  skips that check when the bound found the declared length within the
+  limit: on insert, `default` over `no-bound` falls within the A/A band.
 - **Async context.** When this table was measured, a generated route for an
   asynchronous handler built its continuations for each request with async
   context off, and held its deadline through a promise chain of its own; on,

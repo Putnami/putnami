@@ -255,6 +255,12 @@ const FOLLOWING = 2;
 const STOPPED = 4;
 /** {@link FLAGS}: the deadline answered the request with a 408. */
 const TIMED_OUT = 8;
+/**
+ * {@link FLAGS}: the body bound found the request's `Content-Length` within
+ * its limit, so a read of the body takes no more than that: `body()` checks
+ * no length again. See {@link markBodyLengthChecked}.
+ */
+const BODY_LENGTH_CHECKED = 16;
 
 /** {@link holdHttpLog}: the request log holds the request; its `leave` and `fail` read it back with {@link heldHttpLog}. */
 export const HTTP_LOG_HELD = 1;
@@ -349,7 +355,7 @@ class HttpContext implements AbortHookProtocol {
   private _logStart: number | undefined;
   /** The fields few requests use, built on the first write of one. */
   protected [COLD]: ColdState | undefined;
-  /** {@link SIGNAL_READ}, {@link FOLLOWING}, {@link STOPPED} and {@link TIMED_OUT}. */
+  /** {@link SIGNAL_READ}, {@link FOLLOWING}, {@link STOPPED}, {@link TIMED_OUT} and {@link BODY_LENGTH_CHECKED}. */
   protected [FLAGS]: number;
 
   constructor(
@@ -476,7 +482,7 @@ class HttpContext implements AbortHookProtocol {
   get body(): <T>() => Promise<T | undefined> {
     if (this._body === undefined) {
       const owner = requestOf(this);
-      owner._body = parseBody(owner.req, owner.__maxBodySizeBytes);
+      owner._body = parseBody(owner);
     }
     return this._body as <T>() => Promise<T | undefined>;
   }
@@ -492,7 +498,7 @@ class HttpContext implements AbortHookProtocol {
    */
   checkBody(check: (raw: unknown) => unknown): boolean {
     if (this._body !== undefined) return false;
-    this._body = parseBody(this.req, this.__maxBodySizeBytes, check);
+    this._body = parseBody(this, check);
     return true;
   }
 
@@ -1843,11 +1849,28 @@ function checkedBody<T>(body: unknown, check: ((raw: unknown) => unknown) | unde
   return (check === undefined ? body : check(body ?? {})) as T | undefined;
 }
 
+/**
+ * Marks a served request whose `Content-Length` the body bound found within
+ * its limit: its `body()` reads without checking the length again. A context
+ * of another kind is left as it is, and its `body()` checks the length.
+ */
+export function markBodyLengthChecked(ctx: HttpRequestContext): void {
+  const flagged = ctx as unknown as { [FLAGS]?: number };
+  const flags = flagged[FLAGS];
+  if (flags !== undefined) flagged[FLAGS] = flags | BODY_LENGTH_CHECKED;
+}
+
 const parseBody =
-  (req: Request, maxBodySizeBytes?: number, check?: (raw: unknown) => unknown) =>
+  (owner: HttpContext, check?: (raw: unknown) => unknown) =>
   async <T>(): Promise<T | undefined> => {
-    // A limit that is off awaits nothing: the read takes no frame for it.
-    if (bodyLimited(maxBodySizeBytes)) await ensureBodyWithinLimit(req, maxBodySizeBytes);
+    const req = owner.req;
+    const maxBodySizeBytes = owner.__maxBodySizeBytes;
+    // A limit that is off awaits nothing: the read takes no frame for it. Nor
+    // does a length the body bound already found within the limit: the
+    // server reads no more than the length the request announced.
+    if (bodyLimited(maxBodySizeBytes) && (owner[FLAGS] & BODY_LENGTH_CHECKED) === 0) {
+      await ensureBodyWithinLimit(req, maxBodySizeBytes);
+    }
 
     const contentTypeHeader = req.headers.get('Content-Type');
     const contentType = contentTypeHeader?.split(';')[0]?.trim().toLowerCase() ?? '';
