@@ -265,17 +265,15 @@ exec zsh
 
 | Channel | What it names |
 |---------|---------------|
-| `latest` | The release Putnami promoted. `putnami upgrade` follows it when you name no selector. |
-| `stable` | The same release as `latest`: `putnami upgrade` and `putnami init` read it as `latest`. |
-| `canary` | The newest publication, from the latest change merged to Putnami's `main`. |
+| `latest` | The promoted release, which `putnami upgrade` follows by default. `stable` is the same. |
+| `canary` | The newest publication, from Putnami's `main`. |
 | `<line>-v<version>` | One tagged release, such as `tooling-v0.6.2`. It never moves. |
 
 An exact version goes to `--version`, not to `--channel`.
 
 ## Pin the CLI for a workspace
 
-A workspace can pin the exact CLI that runs every `putnami` command in it, so
-every machine and CI run the same engine:
+Pin the CLI so every machine and CI run the same engine:
 
 ```bash
 putnami pin 1.2.3       # pin this workspace to CLI 1.2.3
@@ -283,23 +281,15 @@ putnami pin             # print the current pin
 putnami pin --remove    # remove the pin
 ```
 
-`putnami pin <version>` records the SHA-256 of that version's binary in
-`putnami.lock.json` for your platform and for each platform Putnami publishes:
-`darwin/arm64`, `darwin/amd64`, `linux/amd64` and `linux/arm64`. To add another
-platform, run `putnami pin <version>` once from a machine of that platform.
-Commit `putnami.lock.json` to share the pin.
-
-In a pinned workspace, `putnami` downloads the pinned binary when it is
-missing, checks its digest, and runs it instead of itself. The check fails
-closed: when the pinned binary cannot run, because the lock has no digest for
-your platform, the download fails, or the bytes do not match, the command stops
-and prints the command that recovers.
+The pin records the binary's SHA-256 for each published platform in
+`putnami.lock.json`; commit it. In a pinned workspace, `putnami` downloads the
+pinned binary when missing, checks its digest, and runs it. When it cannot, the
+command stops and prints the command that recovers.
 
 `putnami pin`, `putnami cli list`, `putnami cli use` and
-`putnami upgrade --from-source` always run as the binary you invoked, so they
-work when the pinned one is broken. Any other command, `putnami upgrade`
-included, runs the pinned binary; set `PUTNAMI_NO_RELAUNCH=1` to run it with
-the binary you invoked:
+`putnami upgrade --from-source` always run as the binary you invoked. To run
+any other command, `putnami upgrade` included, with that binary, set
+`PUTNAMI_NO_RELAUNCH=1`:
 
 ```bash
 PUTNAMI_NO_RELAUNCH=1 putnami upgrade
@@ -307,25 +297,23 @@ PUTNAMI_NO_RELAUNCH=1 putnami upgrade
 
 ## When the CLI refuses a file
 
-The CLI reads each file format within a version window. Outside it, the CLI
-refuses the file, leaves it unchanged, and names what to run:
+Outside its version window for a file format, the CLI leaves the file unchanged
+and names what to run:
 
 | The error says | Run |
 |----------------|-----|
-| `lock format version N, but this putnami reads version 4 or later` | Delete `putnami.lock.json`, run `putnami install`, review the versions the new lock records, and commit it. |
-| `lock format version N, but this putnami reads at most version M` | `putnami upgrade`. When the workspace pin is what blocks you, `PUTNAMI_NO_RELAUNCH=1 putnami upgrade`. |
+| `lock format version N, but this putnami reads version 4 or later` | Delete `putnami.lock.json`, run `putnami install`, review the new lock, and commit it. |
+| `lock format version N, but this putnami reads at most version M` | `putnami upgrade`. When the workspace pin blocks you, `PUTNAMI_NO_RELAUNCH=1 putnami upgrade`. |
 | `declares CLI contract N but this putnami requires M` | `putnami extensions update`. If you author the extension, package it again. |
 | `requires a newer putnami` | `putnami upgrade`, or pin the extension back to a version your CLI loads. |
-| `support.invalid_protocol_version` | Set `protocolVersion` in `putnami.support.json` to the bare integer `1`. |
+| `support.invalid_protocol_version` | Set `protocolVersion` in `putnami.support.json` to the integer `1`. |
 
-A tool that reads the CLI's machine output must accept protocol version 2:
-version 1 documents carry no `protocolVersion` member, so a reader branches on
-it.
+A tool that reads the CLI's machine output must accept protocol version 2;
+version 1 documents carry no `protocolVersion` member.
 
-To go back to an earlier CLI, pin it with `putnami pin <version>`, or run
-`putnami upgrade --global --version <version>` for the machine-wide CLI. No flag
-or environment variable restores an older format: no command reads a lock below
-version 4, and the CLI does not write version 1 machine output.
+To go back to an earlier CLI, run `putnami pin <version>`, or
+`putnami upgrade --global --version <version>` for the machine-wide CLI. No
+flag restores an older lock or machine-output format.
 
 ## Low-level commands
 

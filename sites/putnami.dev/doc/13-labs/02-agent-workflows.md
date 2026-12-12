@@ -84,9 +84,8 @@ Commit the declarations, the extension's lock pin, and the materialized workflow
 files. A clone then runs `./putnamiw install`, which reads the content out of
 the exact extension release the lock pins and does not resolve or rewrite the
 lock. A fresh clone or worktree also gets the content on its first job command
-(`build`, `test`, `lint`, `serve`): that pass reads the same lock pin. Use
-`./putnamiw upgrade --extensions` to move the extension; its content follows in
-the same command.
+(`build`, `test`, `lint`, `serve`). Use `./putnamiw upgrade --extensions` to
+move the extension; its content follows in the same command.
 
 Removing the `extension:` entry retires the content on the next upgrade: files
 you did not change are removed, and a file you edited is kept and reported.
@@ -101,12 +100,9 @@ extension, delete the ownership records the refusal names, and run
 differs from the content is a collision that writes nothing: move or delete
 it, then rerun.
 
-A collision stops the whole run before the first write, for every opted-in
-extension, not only the one that collided. To resolve it, revert your edit, or
-move your file to a path the content does not declare, then rerun. No command
-takes a force flag to overwrite your file.
-
-The ownership record of each extension is `.putnami/agent-artifacts/<name>.json`.
-If it is unreadable or records something the CLI would not write, the command
-stops and names the file. Delete it to recover: every path it covered is then
-treated as yours and reported as a collision until you confirm each one.
+A collision stops the whole run before any write, for every opted-in extension.
+Revert your edit, or move your file to a path the content does not declare, then
+rerun; no flag overwrites your file. If an ownership record
+(`.putnami/agent-artifacts/<name>.json`) is unreadable, the command names it:
+delete it, and each path it covered is reported as a collision until you
+confirm it.

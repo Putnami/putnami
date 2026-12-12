@@ -111,8 +111,7 @@ putnami context generate
 ```
 
 `context generate` keeps an edited block and reports it. To restore the block,
-run `putnami context generate --force`: it rewrites the block only and never
-changes a byte outside it.
+run `putnami context generate --force`; it never touches text outside the block.
 
 
 ## Orient in a project with agent context

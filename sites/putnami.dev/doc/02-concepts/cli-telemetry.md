@@ -51,18 +51,11 @@ first of the week (`firstOfWeek`) and of the month (`firstOfMonth`) on this
 machine. A device identifier that an earlier CLI
 version stored is removed by the next run and never sent.
 
-The local state lives in three files of your home directory:
-
-```text
-~/.putnami-telemetry.json          # explicit state, notice timestamp, first-run markers
-~/.putnami-telemetry-periods.json  # the UTC week and month of the last session end
-~/.putnami-telemetry-buffer.jsonl  # up to 1,000 events awaiting delivery
-```
-
-The local JSONL buffer holds at most 1,000 events. You can inspect it with
-`putnami telemetry show`, or `putnami telemetry show --output=jsonl` for one
-record per event, and remove it, with the week and month markers and the
-first-run marker, with `putnami telemetry off`.
+The local JSONL buffer holds at most 1,000 events, in
+`~/.putnami-telemetry-buffer.jsonl`. You can inspect it with
+`putnami telemetry show` (`--output=jsonl` for one record per event) or remove
+it, with the week and month markers and the first-run marker, with
+`putnami telemetry off`.
 
 ## Notice, opt-out, CI, and agents
 
@@ -102,11 +95,7 @@ The CLI sends eligible buffered events to Putnami's managed receiver at
 as an explicit override for controlled testing. Delivery is fail-silent and
 never changes the command result.
 
-Delivery is at-most-once. Just before it sends a batch, the CLI removes that
-exact batch from the local buffer, keeping the events the running command
-appends meanwhile, and it never retries it. If the process or the network fails
-after that point and before the receiver accepts the request, the batch, at most
-the 1,000-event buffer, is lost.
+Delivery is at-most-once: a batch that fails in flight is lost, never retried.
 
 The managed receiver keeps no event and no database, and it does not retain
 caller IP addresses. It adds each accepted event to counters whose attributes
