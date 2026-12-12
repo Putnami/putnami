@@ -6,7 +6,6 @@
     "tooling/development-verbs#eleven-ordered-verbs",
     "tooling/development-verbs#handshake-only-runtime",
     "tooling/development-verbs#language-extensions-depend",
-    "tooling/development-verbs#version-pins-agree",
     "tooling/local-system#a-failed-member-keeps-the-system-running",
     "tooling/local-system#a-second-run-of-a-worktree-runs-beside-the-first",
     "tooling/local-system#an-excluded-upstream-keeps-its-address",

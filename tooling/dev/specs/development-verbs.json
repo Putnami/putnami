@@ -8,15 +8,15 @@
     "The core CLI declares no development verb, alias or default trait: a workspace without @putnami/dev shows none, and one that loads it reads them all from this extension"
   ],
   "nonGoals": [
-    "Running a verb: the language extensions declare and run the jobs of every development verb, but for the workspace-once validate step that checks the version pins",
-    "Running a development verb's jobs: the runtime answers the handshake, serves the version and qualify commands, supervises serve, whose member runs plan the language extensions' serve steps, and runs the version pin check"
+    "Running a verb: the language extensions declare and run the jobs of every development verb",
+    "Running a development verb's jobs: the runtime answers the handshake, serves the version and qualify commands, and supervises serve, whose member runs plan the language extensions' serve steps"
   ],
   "requirements": [
     {
       "id": "eleven-ordered-verbs",
       "text": [
         "The manifest declares build, test, lint, serve, run, format, package, publish, deploy, generate and validate in that order, each with the description, aliases and related commands help shows for it.",
-        "It declares no provider, hook, agent content or extension dependency, and no command, command group or task beyond the version and qualify commands, serve-up, the supervisor of serve, and the version pin check, claims its CLI contract and passes the strict package-time validation."
+        "It declares no provider, hook, agent content or extension dependency, and no command, command group or task beyond the version and qualify commands and serve-up, the supervisor its serve verb names, claims CLI contract 33 and passes the strict validation of the package-time gate."
       ]
     },
     {
@@ -35,17 +35,10 @@
       "text": "The Go, TypeScript and Python extension manifests name @putnami/dev in extensionDependencies with an empty constraint and claim at least CLI contract 8, the contract that covers an extension dependency."
     },
     {
-      "id": "version-pins-agree",
-      "text": [
-        "Every workspace that loads @putnami/dev gets the version pin check in validate, whether or not it adopts spec-driven development: an exact Putnami version pin names one version wherever it is written.",
-        "A disagreement fails naming each place and version, and says that pins move only through putnami upgrade."
-      ]
-    },
-    {
       "id": "handshake-only-runtime",
       "text": [
         "The executable answers the runtime handshake with the extension's name, its stamped version, its platform and the contracts it was built against.",
-        "It refuses every invocation other than the handshake, the version commands, the serve up and qualify run commands and the version pin job with exit status 2 and nothing on standard output, and a handshake it cannot write exits 1."
+        "It refuses every invocation other than the handshake, the version commands and the serve up and qualify run commands with exit status 2 and nothing on standard output, and a handshake it cannot write exits 1."
       ]
     }
   ],
