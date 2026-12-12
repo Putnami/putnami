@@ -140,6 +140,21 @@ export interface RouteRuntime {
    * nothing and is built once per route.
    */
   current(): RouteContext;
+  /**
+   * Attaches `answered` and `failed` to `value` as `Promise.resolve(value).then`
+   * does, with `ctx` carried for them: they read it with {@link carried}, so,
+   * without the async context, they capture nothing and are built once per
+   * route. The application's async context does not see it: `useContext()`
+   * reads nothing more than without it.
+   */
+  carry<T>(
+    ctx: RouteContext,
+    value: PromiseLike<unknown>,
+    answered: (settled: unknown) => T,
+    failed: (error: unknown) => T,
+  ): Promise<Awaited<T>>;
+  /** In a continuation {@link carry} attached, the context it carried. */
+  carried(): RouteContext;
   /** Whether `value` is a promise or a thenable. */
   isThenable(value: unknown): value is PromiseLike<unknown>;
   /** The Response of the handler's `value`: a JSON value through `Response.json`. */
@@ -208,7 +223,7 @@ export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
 export const ROUTES_LOADER_KEY = 'routes-loader';
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 9;
+const GENERATOR_VERSION = 10;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -386,15 +401,31 @@ const literal = (value: string): string => JSON.stringify(value).replace(/'/g, "
  * `exception:` and gives one of them.
  */
 
-/** Without the async context, an asynchronous handler's continuations carry the request. */
-const CARRIES_THE_REQUEST = 'http({ asyncContext }): off: the continuations carry the request, built per request';
-
 /** A form that keeps a state per request: the continuations carry it. */
 const CARRIES_A_STATE = 'a form keeps a state per request: the continuations carry it, built per request';
 
-/** Why an asynchronous handler's continuations are built per request on a route of `shape`. */
-function carriedWhy(shape: ServerRouteShape): string {
-  return shape.asyncContext ? CARRIES_A_STATE : CARRIES_THE_REQUEST;
+/**
+ * How a route of `shape` attaches the continuations it builds once per route
+ * to the handler's `value`, and how they read the request: from the async
+ * context the request runs in, or, without it, from the context
+ * `rt.carry` carries for them.
+ */
+function sharedContinuations(shape: ServerRouteShape): {
+  attach: (answered: string, failed: string) => string;
+  current: string;
+  currentWhy: string;
+} {
+  return shape.asyncContext
+    ? {
+        attach: (answered, failed) => `Promise.resolve(value).then(${answered}, ${failed})`,
+        current: 'rt.current()',
+        currentWhy: 'the context inContext ran with',
+      }
+    : {
+        attach: (answered, failed) => `rt.carry(ctx, value, ${answered}, ${failed})`,
+        current: 'rt.carried()',
+        currentWhy: 'http({ asyncContext }): off, the context rt.carry carried',
+      };
 }
 
 /** An answer that waits past the handler's: an error, or a form's asynchronous answer. */
@@ -681,6 +712,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(line(2, `function run_${name}(ctx: RouteContext): ${returns} {`));
   }
   const answerWhy = route.endpoint ? 'endpoint: undefined answers 204; JSON: Response.json' : 'JSON: Response.json';
+  const shared = sharedContinuations(shape);
   if (direct) {
     if (route.bodyBound !== undefined) {
       out.push(line(4, 'const refusal = rt.refusal(ctx);', `${bodyOption}: on, a body over the limit`));
@@ -695,23 +727,14 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(line(4, 'if (!rt.isThenable(value)) {'));
     out.push(line(6, `return rt.answer(ctx, ${record}, value);`, answerWhy));
     out.push(line(4, '}'));
-    if (shape.asyncContext) {
-      // Run inside the request's async context, the continuations read it there: built once, they capture nothing.
-      out.push(line(4, `return Promise.resolve(value).then(answered${index}, failed${index});`));
-      out.push(line(2, '}'));
-      out.push(line(2, `function answered${index}(settled: unknown): RouteAnswer {`));
-      out.push(line(4, `return rt.answer(rt.current(), ${record}, settled);`, 'the context inContext ran with'));
-      out.push(line(2, '}'));
-      out.push(line(2, `function failed${index}(error: unknown): RouteAnswer {`));
-      out.push(line(4, 'return rt.failed(rt.current(), error);', 'the context inContext ran with'));
-      out.push(line(2, '}'));
-      return out;
-    }
-    out.push(line(4, `// exception: ${CARRIES_THE_REQUEST}`));
-    out.push(line(4, 'return Promise.resolve(value).then('));
-    out.push(line(6, `(settled) => rt.answer(ctx, ${record}, settled),`));
-    out.push(line(6, '(error: unknown) => rt.failed(ctx, error),'));
-    out.push(line(4, ');'));
+    // The continuations read the request from the async context, or from what rt.carry carries: built once, they capture nothing.
+    out.push(line(4, `return ${shared.attach(`answered${index}`, `failed${index}`)};`));
+    out.push(line(2, '}'));
+    out.push(line(2, `function answered${index}(settled: unknown): RouteAnswer {`));
+    out.push(line(4, `return rt.answer(${shared.current}, ${record}, settled);`, shared.currentWhy));
+    out.push(line(2, '}'));
+    out.push(line(2, `function failed${index}(error: unknown): RouteAnswer {`));
+    out.push(line(4, `return rt.failed(${shared.current}, error);`, shared.currentWhy));
     out.push(line(2, '}'));
     return out;
   }
@@ -734,8 +757,8 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   out.push(line(6, `return ${settle(n, `rt.respond(ctx, ${record}, value)`)};`, answerWhy));
   out.push(line(4, '}'));
   const passed = forms.states.length === 1 && forms.states[0].startsWith('p') ? forms.states[0] : undefined;
-  if (shape.asyncContext && (forms.states.length === 0 || passed !== undefined)) {
-    // Run inside the request's async context, the continuations read it there: built once, they capture nothing.
+  if (forms.states.length === 0 || passed !== undefined) {
+    // The continuations read the request from the async context, or from what rt.carry carries: built once, they capture nothing.
     // A form's passed flag picks the pair that carries it.
     const variants =
       passed === undefined
@@ -744,7 +767,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
             { suffix: '', states: ['false'] },
             { suffix: '_passed', states: ['true'] },
           ];
-    const then = (suffix: string) => `Promise.resolve(value).then(answered${index}${suffix}, failed${index}${suffix})`;
+    const then = (suffix: string) => shared.attach(`answered${index}${suffix}`, `failed${index}${suffix}`);
     const settleWith = (states: readonly string[], expression: string) =>
       `settle_${name}(${args('ctx', forms.leaves || forms.fails ? [String(n)] : [], expression, states)})`;
     if (shape.deadlines) {
@@ -760,7 +783,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
           ['failed', 'error: unknown', 'rt.failure(ctx, error)'],
         ] as const) {
           out.push(line(2, `function ${kind}${index}${variant.suffix}(${param}): void {`));
-          out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
+          out.push(line(4, `const ctx = ${shared.current};`, shared.currentWhy));
           out.push(line(4, 'let answer: RouteResult;'));
           out.push(line(4, 'try {'));
           out.push(line(6, `answer = ${settleWith(variant.states, expression)};`));
@@ -779,11 +802,11 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(line(2, '}'));
     for (const variant of variants) {
       out.push(line(2, `function answered${index}${variant.suffix}(settled: unknown): RouteResult {`));
-      out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
+      out.push(line(4, `const ctx = ${shared.current};`, shared.currentWhy));
       out.push(line(4, `return ${settleWith(variant.states, `rt.respond(ctx, ${record}, settled)`)};`));
       out.push(line(2, '}'));
       out.push(line(2, `function failed${index}${variant.suffix}(error: unknown): RouteResult {`));
-      out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
+      out.push(line(4, `const ctx = ${shared.current};`, shared.currentWhy));
       out.push(line(4, `return ${settleWith(variant.states, 'rt.failure(ctx, error)')};`));
       out.push(line(2, '}'));
     }
@@ -792,9 +815,9 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
   }
   if (shape.deadlines) {
     // The continuations answer the held request themselves: its answer takes no promise of its own.
-    // Without the async context to read it from, each carries the request, and the forms' states, as arguments.
+    // Each carries the request, and the forms' states, as arguments.
     const carried = args('ctx', forms.states);
-    out.push(line(4, `// exception: ${carriedWhy(shape)}`));
+    out.push(line(4, `// exception: ${CARRIES_A_STATE}`));
     out.push(line(4, 'Promise.resolve(value).then('));
     out.push(line(6, `(settled) => answered_${name}(${args(carried, 'settled')}),`));
     out.push(line(6, `(error: unknown) => failed_${name}(${args(carried, 'error')}),`));
@@ -818,7 +841,7 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     out.push(...emitHelpers(route, name, forms));
     return out;
   }
-  out.push(line(4, `// exception: ${carriedWhy(shape)}`));
+  out.push(line(4, `// exception: ${CARRIES_A_STATE}`));
   out.push(line(4, 'return Promise.resolve(value).then('));
   out.push(line(6, `(settled) => ${settle(n, `rt.respond(ctx, ${record}, settled)`)},`));
   out.push(line(6, `(error: unknown) => ${settle(n, 'rt.failure(ctx, error)')},`));

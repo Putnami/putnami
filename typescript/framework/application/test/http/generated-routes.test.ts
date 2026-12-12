@@ -1526,7 +1526,10 @@ describe('generated routes with forms and a deadline', () => {
     const code = emitRoutes(shape);
     // The continuations settle the held request themselves: no promise chain of its own holds the deadline.
     expect(code).toContain('return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline');
-    expect(code).toContain('(settled) => answered_GET_async(ctx, p0, settled),');
+    // Built once per route, they read the request rt.carry carried: no closure per request, and no async context.
+    expect(code).toMatch(/if \(p0\) rt\.carry\(ctx, value, answered\d+_passed, failed\d+_passed\);/);
+    expect(code).toContain('const ctx = rt.carried(); // http({ asyncContext }): off, the context rt.carry carried');
+    expect(code).not.toContain('(settled) =>');
     expect(code).not.toContain('rt.inContext(');
     expectNamedLines(code);
     // Each generated route function that answered, counted: a server that fell back to its compiled routes counts none.

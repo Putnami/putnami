@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '5cb1b79bdadf466e';
+export const fingerprint = 'b97f8600d43ce64e';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -1961,7 +1961,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: '67bc4d1dbd48a841',
+  fingerprint: 'a09985c819b7eaf5',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 

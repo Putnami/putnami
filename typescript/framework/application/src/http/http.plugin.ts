@@ -27,6 +27,7 @@ import { DeferredWork } from './deferred-work';
 import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
 import { inputChecksOf } from './route-checks';
+import { carried, carry } from './route-continuations';
 import {
   DEFAULT_MAX_BODY_SIZE_BYTES,
   endRequestScope,
@@ -1237,6 +1238,11 @@ export class HttpPlugin implements Plugin {
         finishServed(tryContext() as HttpRequestContextInternal, finishResponse, res);
       const failedInContext = (error: unknown): void =>
         failServed(tryContext() as HttpRequestContextInternal, failResponse, error);
+      // The same, without async context: the request is the context `carry` carried for them.
+      const settledCarried = (res: RouteResponse): void =>
+        finishServed(carried<HttpRequestContextInternal>(), finishResponse, res);
+      const failedCarried = (error: unknown): void =>
+        failServed(carried<HttpRequestContextInternal>(), failResponse, error);
       const runtime: RouteRuntime = {
         route: (method, route) => {
           const found = byKey.get(`${method} ${route}`);
@@ -1318,6 +1324,8 @@ export class HttpPlugin implements Plugin {
         },
         taken: takeContext,
         current: () => tryContext() as RouteContext,
+        carry,
+        carried,
         isThenable: (value): value is PromiseLike<unknown> =>
           value instanceof Promise ||
           (typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function'),
@@ -1359,11 +1367,8 @@ export class HttpPlugin implements Plugin {
             answer.then(settledInContext, failedInContext);
             return;
           }
-          // exception: http({ asyncContext }): off: the continuations carry the request, built per request
-          answer.then(
-            (res) => finishServed(served, finishResponse, res),
-            (error: unknown) => failServed(served, failResponse, error),
-          );
+          // Without it, the request is carried for them: built once, they capture nothing either.
+          carry(served, answer, settledCarried, failedCarried);
         },
       };
       this.serveGeneratedRoutes(generatedRoutes, runtime, nativeRoutes, shape);
