@@ -118,7 +118,7 @@ func TestReadmeStatesTheAcceptedVersion(t *testing.T) {
 		}
 		t.Fatalf("inspect workspace root sentinel: %v", err)
 	}
-	budgetPath := filepath.Join(workspaceRoot, "tooling", "cli", "doc", "21-compatibility-and-migration.md")
+	budgetPath := filepath.Join(workspaceRoot, "tooling", "cli", "doc", "02-compatibility-and-migration.md")
 	budget, err := os.ReadFile(budgetPath)
 	if err != nil {
 		t.Fatalf("read the compatibility budget: %v", err)

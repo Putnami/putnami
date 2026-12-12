@@ -186,7 +186,7 @@ user change.
 - A second implementation that runs this corpus, or a reviewed parity decision
   beyond `parity: unsupported`.
 - An entry in the
-  [compatibility budget](../../tooling/cli/doc/21-compatibility-and-migration.md)
+  [compatibility budget](../../tooling/cli/doc/02-compatibility-and-migration.md)
   and a stated N-1 read window.
 
 ## Feature and spec

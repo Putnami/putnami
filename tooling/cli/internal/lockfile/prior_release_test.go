@@ -14,7 +14,7 @@ package lockfile
 // one a test failure rather than a fix.
 //
 // The budget these tests certify is documented in
-// ../../doc/21-compatibility-and-migration.md and decided in
+// ../../doc/02-compatibility-and-migration.md and decided in
 // ../../doc/adr/compatibility-budget.md.
 
 import (
@@ -459,7 +459,7 @@ func TestPriorReleaseNewerLockNamesTheUpgradeRemedy(t *testing.T) {
 // moving a window without editing the document fails here, and the failure names
 // the file to edit.
 func TestCompatibilityBudgetDocumentMatchesTheCode(t *testing.T) {
-	const docPath = "../../doc/21-compatibility-and-migration.md"
+	const docPath = "../../doc/02-compatibility-and-migration.md"
 	data, err := os.ReadFile(docPath)
 	if err != nil {
 		t.Fatalf("read the compatibility budget: %v", err)
@@ -475,7 +475,7 @@ func TestCompatibilityBudgetDocumentMatchesTheCode(t *testing.T) {
 	}
 	for _, claim := range claims {
 		if !strings.Contains(doc, claim) {
-			t.Errorf("doc/21-compatibility-and-migration.md does not state %q.\n"+
+			t.Errorf("doc/02-compatibility-and-migration.md does not state %q.\n"+
 				"The budget and the code must move together; edit the document in this commit.", claim)
 		}
 	}

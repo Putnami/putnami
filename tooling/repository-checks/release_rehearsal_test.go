@@ -34,7 +34,7 @@ const (
 	// The plan and the recorded report stay in the CLI module: RELEASE.md
 	// links them by path. Both are declared cache-key inputs of THIS
 	// project, which is what TestReleaseRehearsalVerdictInputsAreDeclaredCacheKeyInputs
-	// checks.
+	// checks. The provenance policy is the Provenance section of RELEASE.md.
 	releasePlanModulePath            = "internal/cli/testdata/release-plan.json"
 	releasePlanRepoPath              = cliModuleDir + "/" + releasePlanModulePath
 	releaseReportModulePath          = "doc/reports/release-rehearsal.md"
@@ -51,8 +51,8 @@ const (
 	releasePlatformMatrixPath        = "tooling/extension-sdk/pkgmeta/platforms.go"
 	releaseLicensePath               = "LICENSE.md"
 	releaseContractPath              = "RELEASE.md"
-	releaseProvenancePolicyPath      = "tooling/cli/doc/release-provenance.md"
-	releaseMigrationGuidePath        = "tooling/cli/doc/21-compatibility-and-migration.md"
+	releaseProvenancePolicyPath      = releaseContractPath
+	releaseMigrationGuidePath        = "tooling/cli/doc/02-compatibility-and-migration.md"
 	releaseCompatibilityDecisionPath = "tooling/cli/doc/adr/compatibility-budget.md"
 	releaseInstallerPath             = "tooling/cli/scripts/install.sh"
 	releaseSmokePath                 = "tooling/cli/scripts/smoke-check-release.sh"
@@ -78,7 +78,6 @@ var releaseInterestingFiles = []string{
 	releasePlatformMatrixPath,
 	releaseLicensePath,
 	releaseContractPath,
-	releaseProvenancePolicyPath,
 	releaseMigrationGuidePath,
 	releaseCompatibilityDecisionPath,
 	releaseInstallerPath,
@@ -2074,7 +2073,7 @@ const releaseFixturePlanJSON = `{
       "requirements": [
         {"kind": "file", "target": "tooling/cli/scripts/install.sh", "input": "the public installer integrity path", "owner": "release-rehearsal"},
         {"kind": "file", "target": "tooling/cli/scripts/smoke-check-release.sh", "input": "the release smoke integrity path", "owner": "release-rehearsal"},
-        {"kind": "file", "target": "tooling/cli/doc/release-provenance.md", "input": "the durable release provenance policy", "owner": "release-rehearsal"}
+        {"kind": "file", "target": "RELEASE.md", "input": "the durable release provenance policy", "owner": "release-rehearsal"}
       ]
     },
     {"id": "support-report", "evidence": "support report", "requirements": []},
@@ -2082,7 +2081,7 @@ const releaseFixturePlanJSON = `{
       "id": "migration-report",
       "evidence": "migration report",
       "requirements": [
-        {"kind": "file", "target": "tooling/cli/doc/21-compatibility-and-migration.md", "input": "the public compatibility and migration guide", "owner": "release-rehearsal"},
+        {"kind": "file", "target": "tooling/cli/doc/02-compatibility-and-migration.md", "input": "the public compatibility and migration guide", "owner": "release-rehearsal"},
         {"kind": "file", "target": "tooling/cli/doc/adr/compatibility-budget.md", "input": "the accepted per-format compatibility budget", "owner": "release-rehearsal"},
         {"kind": "tree-prefix", "target": "tooling/cli/internal/lockfile/testdata/prior-releases/", "input": "the immutable prior-release lock corpus", "owner": "release-rehearsal"},
         {"kind": "tree-prefix", "target": "protocols/cli/testdata/prior-releases/", "input": "the immutable prior-release machine-result corpus", "owner": "release-rehearsal"},
@@ -2151,9 +2150,9 @@ func releaseRehearsalFixture() *releaseRehearsalInput {
 		"tooling/" + releaseProjectManifestName: `{"$schema":"` + releaseScopeSchema + `","includes":["cli"]}`,
 		releaseLicensePath:                      "# Functional Source License, Version 1.1, MIT Future License\n\nFSL-1.1-MIT\n",
 		// The phrase spans a line break on purpose: requirement matching
-		// normalizes whitespace, so a reflowed document keeps its meaning.
-		releaseContractPath: "# Release\n\nThe release\nrehearsal records the verdict.\n",
-		releaseProvenancePolicyPath: strings.Join([]string{
+		// normalizes whitespace, so a reflowed document keeps its meaning. The
+		// release contract also carries the provenance policy.
+		releaseContractPath: "# Release\n\nThe release\nrehearsal records the verdict.\n\n" + strings.Join([]string{
 			"The only digest algorithm accepted for release artifacts is **SHA-256**.",
 			"The authoritative digest source for a registry install is the successful HTTPS download response",
 			"`X-Integrity` takes precedence",
@@ -2225,8 +2224,7 @@ func releaseRehearsalFixture() *releaseRehearsalInput {
 		"tooling/extension-sdk/pkgmeta/platforms.go",
 		"putnami.support.json",
 		"putnami.workspace.json",
-		"tooling/cli/doc/release-provenance.md",
-		"tooling/cli/doc/21-compatibility-and-migration.md",
+		"tooling/cli/doc/02-compatibility-and-migration.md",
 		"tooling/cli/doc/adr/compatibility-budget.md",
 		"tooling/cli/internal/lockfile/testdata/prior-releases/lock-v2.json",
 		"tooling/cli/internal/lockfile/testdata/prior-releases/provenance.json",

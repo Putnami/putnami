@@ -490,5 +490,5 @@ keeps the stamp it already carries.
 The ladder above is one row of the repository's compatibility budget,
 which states the supported version window, the migration and the user-facing
 remedy for every public artifact format:
-[Compatibility and Migration](../../../tooling/cli/doc/21-compatibility-and-migration.md)
+[Compatibility and Migration](../../../tooling/cli/doc/02-compatibility-and-migration.md)
 ([ADR compatibility-budget](../../../tooling/cli/doc/adr/compatibility-budget.md)).

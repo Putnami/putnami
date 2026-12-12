@@ -18,7 +18,7 @@ import (
 const (
 	contributorGuideRepoPath = "CONTRIBUTING.md"
 	governanceRepoPath       = "GOVERNANCE.md"
-	releasingRepoPath        = "RELEASING.md"
+	releasingRepoPath        = "RELEASE.md"
 	securityRepoPath         = "SECURITY.md"
 	readmeRepoPath           = "README.md"
 	supportProtocolRepoPath  = "protocols/support/README.md"
@@ -99,7 +99,7 @@ var governanceQuestions = []governanceQuestion{
 	{releasingRepoPath, "who owns a rollback and how a user takes one",
 		[]string{"rollback", "release owner", "putnami pin"}},
 	{releasingRepoPath, "where the per-format compatibility window is stated",
-		[]string{"21-compatibility-and-migration.md"}},
+		[]string{"02-compatibility-and-migration.md"}},
 	{releasingRepoPath, "that the public-root switch stays a human operation",
 		[]string{"public-root switch"}},
 
@@ -115,7 +115,7 @@ var governanceQuestions = []governanceQuestion{
 	{contributorGuideRepoPath, "what maintainer CI runs, and that it needs no secret",
 		[]string{"native runner", "no credential"}},
 	{contributorGuideRepoPath, "where governance is recorded",
-		[]string{"governance.md", "releasing.md"}},
+		[]string{"governance.md", "release.md"}},
 	{contributorGuideRepoPath, "that a pull request is published through change finalize, and how a cloud session signs its CLI in first",
 		[]string{"one publishing path", "change finalize", "cloud login", "approve_cli_login", "cloud whoami"}},
 	{contributorGuideRepoPath, "that commits, pull requests, reviews, comments and issue bodies name no agent",
@@ -127,7 +127,7 @@ var governanceQuestions = []governanceQuestion{
 		[]string{"@putnami/python", "experimental", "default: false", "parity"}},
 
 	{readmeRepoPath, "where a reader finds who decides",
-		[]string{"governance.md", "releasing.md"}},
+		[]string{"governance.md", "release.md"}},
 }
 
 // missingGovernanceAnswers reports one message per unanswered question. It is a

@@ -12,7 +12,7 @@
 #
 # What it proves changes rarely, and on a pull request it took a median of
 # about 7 minutes and up to 39 per head, so it does not run on pull requests: it runs every night on
-# main, on demand, and before a release (RELEASING.md). A failed nightly run
+# main, on demand, and before a release (RELEASE.md). A failed nightly run
 # opens an issue, and the next green one closes it. A pull request runs only
 # the squash checks: the squash commit keeps the breaking marker the commits of
 # the change declare, and names no agent. See the "squash" job.

@@ -9,7 +9,7 @@
   ],
   "nonGoals": [
     "Classifying the deployed sites themselves, which the support protocol deliberately does not cover",
-    "Restating release planning, compatibility, or license-transition decisions that RELEASE.md and LICENSE.md own",
+    "Restating release planning, compatibility, or license decisions that RELEASE.md, GOVERNANCE.md and LICENSE.md own",
     "Presenting feature maturity as if it were a support commitment"
   ],
   "requirements": [

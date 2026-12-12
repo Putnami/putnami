@@ -346,7 +346,7 @@
         },
         {
           "kind": "file",
-          "target": "tooling/cli/doc/release-provenance.md",
+          "target": "RELEASE.md",
           "input": "the durable release provenance policy",
           "owner": "release-rehearsal"
         }
@@ -363,7 +363,7 @@
       "requirements": [
         {
           "kind": "file",
-          "target": "tooling/cli/doc/21-compatibility-and-migration.md",
+          "target": "tooling/cli/doc/02-compatibility-and-migration.md",
           "input": "the public compatibility and migration guide",
           "owner": "release-rehearsal"
         },

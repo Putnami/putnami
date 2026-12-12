@@ -18,7 +18,7 @@ document fails the build.
 
 | Format | Where it lives | Read window | Outside the window |
 |---|---|---|---|
-| Lock file | `putnami.lock.json` | 2 – 5 | Older: migrate. Newer: upgrade the CLI. |
+| Lock file | `putnami.lock.json` | 4 – 5 | Older: delete it and run `putnami install`. Newer: upgrade the CLI. |
 | Machine result envelope | `--output=json` / `--output=jsonl`, session files | 2 emitted, 1 readable | No downgrade. Pin a pre-removal CLI build. |
 | Extension contract stamp | `cliContract` in `putnami.extension.json` | 4 – 5, at least what the manifest's vocabulary requires (5 for agent content) | Re-package the extension, or upgrade the CLI. |
 | Support catalog | `putnami.support.json` | exactly 1 | Author the file at version 1. |
@@ -48,55 +48,6 @@ migrated — and because infra aggregation reports findings as warnings and stil
 emits a manifest, a manifest nobody migrated loses its requirements without
 failing a build. The migration guide is carried in the diagnostic text for
 exactly that reason.
-
-## Pre-public compatibility inventory
-
-The first public-release demolition pass applies the same budget to
-command and framework APIs. Putnami-owned applications, samples, tests, and
-documentation now use the canonical spellings before the old paths are
-deleted. Negative tests remain where they prove a removed CLI spelling is
-rejected; they are ratchets, not compatibility support.
-
-| Surface | Current producer / consumer evidence | Decision | Owner and removal trigger |
-|---|---|---|---|
-| CLI `--putnami-version`, `upgrade --local`, and `pin --unpin` | No current public producer or owned invocation; catalog, help, completion, and parser tests use `--version`, `--from-source`, and `--remove`. | **Removed.** | `@putnami/cli`; rejection tests prevent reintroduction. |
-| Go client `With*` builder methods and `errors.ToHttpError` | Owned Go tests and docs use `Retry`, `CircuitBreaker`, `Interceptors`, `Transport`, and `ToError`. | **Removed.** | Go framework packages; canonical API tests are the surviving contract. |
-| TypeScript runtime cloud re-exports | The cloud package owns the config, secrets, and token-source implementations; `@putnami/runtime` had forwarding exports only. | **Removed.** | `@putnami/runtime`; cloud consumers import `@putnami/cloud/runtime`. |
-| TypeScript `health()`, `statics()`, events `devMode`, and HTTP `trustProxy` aliases | All owned samples and the docs site use `platform()`, `staticFiles()`, `simulateDuplicates`, and `trustedProxies`. The unsafe blanket proxy-trust branch had no supported security semantics. | **Removed.** | `@putnami/application` / `@putnami/events`; canonical package tests own the replacements. |
-| Go/TypeScript `FeatureEvidenceContributor` metadata writers | Capability evidence is now derived only from concrete plugin registrations, module graphs, package inventory, and authored `putnami.features.json`; no owned workload needs a second metadata-writing API. | **Removed.** Hand-authored contributor identities and provenance overrides no longer enter generated capability manifests. | Go `app` and `@putnami/application`; capability producer tests prove native and authored evidence remain sufficient. |
-| Forwarding APIs (TypeScript `grpc.plugin` status helpers, default `ThemeProvider`, `RouteTreeNode`, and extension `RunPreBuildHooks`) | Every owned import/call already reaches the gRPC protocol helper directly, uses the named `ThemeProvider`, consumes `BaseRouteNode`, or calls the hook-kind-aware `RunHooks`. | **Removed.** | `@putnami/application`, `@putnami/ui`, `@putnami/web`, and the TypeScript extension; public-surface and package tests reject reintroduction. |
-| Config-extraction compatibility calls (`extractFromFile`, positional `extractConfigSchema`, and `PUTNAMI_CONFIG_SCHEMA_PATH`) | Go and TypeScript extension hooks now receive the project contract and use the configured `configSchema` path or the canonical `schema/config.json` default. No producer sets the environment variable. | **Removed.** | Go/TypeScript extensions and `@putnami/application`; hook and extraction tests cover project-configured and default paths. |
-| Extension task `cache.restoreMode` | No in-tree manifest sets it (`TestNoPackageTaskDeclaresARestoreMode` in the Go and TypeScript extensions); published manifests stamped before the field was dropped still carry it, and `ParseManifest` rejects unknown fields. | **Retained and ignored.** Cache eligibility is the task's own declaration, in every command. | Extension protocol. Remove the field once no pinned manifest declares it; removing it earlier makes a CLI one release ahead of its extensions refuse to load them. |
-| Build-result alias and Docker host-flat fallback (`binaryPath` and Docker consumption of `bin/<artifact>`) | Ordinary host builds still write `bin/<artifact>` and emit `binaryPaths`. Docker packaging consumes only the selected `bin/<platform>/<artifact>` cross-compile output; its flat-layout rescue path is gone. | **Removed:** the singular `binaryPath` result and Docker's flat-layout fallback. **Retained:** the ordinary host `bin/<artifact>` output. | `@putnami/go`; build-result and Docker packaging ratchets reject the singular field and packaging fallback, while host-build tests pin the flat output. |
-| Extension/site misspellings (`fromStep.path` and `/dl` query `taget`) | Extension manifests use `fromStep` + `output`; download clients send the required `target` query member. No current producer emits either old spelling. | **Removed and rejected.** | Extension protocol / CLI model and `putnami.dev`; schema, strict-reader, and route tests are the rejection boundary. |
-| Framework behavioral adapters (rate-limit `get`/`set` stores, binding-only events factories, anonymous `*` HTTP wildcards, database `CodeMigration`, OAuth `retrieveToken`, and PEM-array public keys) | Owned consumers use atomic `consume`, `RegisterBindingTransportFactory`, named `{param...}` catch-alls, current database codes, `getToken`, and JWKS. | **Removed.** | Go and TypeScript framework packages; replacement-focused unit tests and negative syntax/key-shape tests pin the canonical paths. |
-| Capability manifest v1/v2 readers and historical fields (`provenance.version`, `sourceBinding`, `packageVersions`, and the complete pre-source-binding scheduler stamp) | CLI doctor/context generation plus Go and TypeScript dependency-manifest mergers still ingest committed manifests produced by earlier framework/scheduler builds. Current producers emit the canonical manifest, package collection, and source binding. A complete earlier scheduler stamp remains recognized during mixed-version builds: Go removes stale output and publishes no v2 manifest, while TypeScript emits a v1 manifest. | **Retain temporarily, read-only.** | Capability protocol, CLI, Go `app`, and `@putnami/application`. Remove only after the minimum supported CLI/framework pair emits source-bound canonical manifests, persisted earlier manifests have an explicit migration/rejection path, and the rolling-version support window has ended. |
-| Infra event subscription string/object wire forms | Current Go and TypeScript producers emit a bare topic string for the default pull delivery and an object for explicit stream/push delivery; committed manifests contain both supported forms, and the strict reader normalizes them to one model. | **Canonical behavior, not a deprecated adapter.** Both forms are current protocol-v2 output. | Infra/events protocol owners. Change or remove a form only with a protocol-version bump, migrated committed manifests, cross-language producer updates, and an explicit old-version rejection path. |
-| `@putnami/runtime` schema re-export facade (`src/schema`, re-exported through the package root — the package declares no `./schema` subpath export) | Framework packages, samples, templates, and generated code import the schema symbols from the `@putnami/runtime` root entrypoint; it is not an unreferenced forwarding file. | **Retained public API.** | `@putnami/runtime`. Remove only in an approved public-surface change that migrates every owned and generated import to `@putnami/utils`. |
-| TypeScript web eager layout/page branches | The SSR generator intentionally imports layouts eagerly so security middleware is registered synchronously; error/not-found registries and direct routes also pass eager page modules. | **Canonical behavior, not compatibility.** | `@putnami/web`; security, loader/action, error, and generator tests own both eager and lazy paths. |
-| Go `http.HealthPlugin` and `/_/health` | The Go server template, the simple-api and migration samples, framework docs, and generated capability fixture still mount or describe the single-endpoint plugin. New workloads use `platform` and `/healthz`. | **Retain temporarily.** | Go HTTP/platform owners. Remove after all owned workloads, templates, deployment probes, docs, and generated capability fixtures migrate to `platform`, with `/_/health` either redirected or explicitly rejected. |
-| CLI gzip+tar executable payload reader | Earlier pinned CLI releases can resolve to registry payloads packaged as gzip+tar, while current publication uses raw binaries; lock integrity still verifies the extracted executable. | **Retain temporarily, read-only.** | CLI binary launcher/store. Remove when the minimum pinnable release has raw-binary payloads or old pins receive an explicit migration/rejection path. |
-| Whole-output (format 1) cache entries | A 0.4.0 or older CLI wrote them, and no current writer does. The store reads only task-owned entries, so an old entry reads as absent, and `putnami cache gc` and `putnami cache clean` count and evict it. | **Removed.** | CLI store; `TestTaskEntry_LegacyEntryReadsAsMiss` and `TestCacheEntryPresentNeverReportsAFormatOneEntry` prove that an old entry reads as absent, and `TestRunGC_EvictsAFormatOneEntry` that GC evicts it. |
-| Provider RPC v1 envelopes | The CLI sends every request at provider RPC v2 and lists `provider-protocol-v2`, so a provider released at `cloud/v0.4.0` selects v2. A v1 envelope is refused. | **Removed.** | `go.putnami.dev/protocol/cache`; `TestProviderProtocolVersion_AcceptsOnlyTheWindow` and the `provider-request/invalid/version-1.json` fixture reject reintroduction. |
-| Persisted security readers (hex session cookies) | Existing browser sessions survive process upgrades. Cookie verification remains fail-closed; no current writer emits the historical form. | **Retain temporarily, read-only and security-gated.** | TypeScript session owner. Remove after the maximum cookie lifetime has elapsed. |
-| Deploy/config binding environment readers and workspace-managed toolchains | Current deploy outputs can still provide database/storage bindings through environment documents, and existing workspaces can point at previously installed toolchain locations. | **Retain temporarily.** | Go database/storage and CLI/toolchain owners. Remove after every deploy target emits canonical config sections, recovered deployment fixtures pass without environment transport, and current workspaces have migrated their toolchain records. |
-| OAuth `callbackRoute ?? loginRoute` single-handler form | The single-route form is still documented and tested; it is a defaulted configuration shape, not an unused export. | **Retain temporarily.** | `@putnami/application/oauth`. Remove only after owned configurations explicitly set `callbackRoute` and a release migration rejects the omitted member. |
-| Go database `PoolConfig.Database` / `Schemas` fields | Current DSN construction tests and owned database samples still exercise these fields alongside the canonical datasource document. | **Retain temporarily.** | Go database owner. Remove the pair together after samples, tests, and deployment binding semantics use `Datasource` exclusively. |
-| TypeScript client-generator standalone/Proto discovery | Direct `postGenerate()` tests still discover committed or `.gen` OpenAPI files without a `GenerateResult`; Proto is consulted only when OpenAPI is absent. | **Retain temporarily, OpenAPI-first.** | `@putnami/client`. Remove when every caller supplies generated OpenAPI asset metadata and Proto/Connect either joins a versioned client-generation contract or is explicitly rejected. |
-| TypeScript extension `workspace-builder-image` parameter | The shared package command can forward the Go-only parameter to the TypeScript extension, which currently accepts and ignores it instead of failing a mixed-language package invocation. | **Retain temporarily as an explicit no-op.** | TypeScript extension/CLI command catalog. Remove when package options are specialized per extension runtime or TypeScript implements the workspace-builder path. |
-| TypeScript extension hook defaults (`order: 0` and statusless config-extract summaries) | Installed dependency manifests can omit hook order, and hooks from before the config-extract status convention emit a successful summary without `status`. The reader never invents a positive status for an explicit `empty` or `skipped` result. | **Retain temporarily, read-only.** | TypeScript extension hook runner. Remove after the minimum supported dependency manifest writes `order` and every supported config-extract hook emits an explicit status, with prior fixtures rejected or migrated. |
-| Go job runtime-events v1 emission | Every Go emitter (`protocols/runtime`, the extension SDK `jsonl` package) writes v2. The CLI still parses and validates v1 lines for the TypeScript runtime. | **Removed; v1 parsing retained.** | `go.putnami.dev/protocol/runtime`; `TestNewEmitterForVersion_NeverWritesVersion1` rejects reintroduction. |
-| TypeScript job runtime-events protocol v1 (`PUTNAMI_RUNTIME_EVENTS` negotiation) | `JobEventEmitter` in `@putnami/runtime` stamps the version the invoking CLI advertises; an absent, unparsable or lower advertisement yields v1, which a workspace pinned to an older CLI still receives. `typescript/framework/runtime/test/jobs/events.test.ts` pins it. The Go resolution in `protocols/runtime/negotiation.go` writes v2 for an absent or lower advertisement, so the two differ for those values. | **Retained by protocol negotiation.** | `@putnami/runtime` with the runtime protocol owners. Retire v1 in one cross-language change, once the minimum pinnable CLI advertises v2 and prior-release fixtures prove the rejection. |
-| TypeScript client credential source alias `forwarded-user-token` | `CredentialSourceKind` still accepts the source spelling that predates Go's `forwarded-user` and marks it `@deprecated`. This is the binding's source kind only: the client-contract profile kind `forwarded-user-token` (`protocols/clientcontract`) is canonical and unaffected. | **Retain temporarily.** | `@putnami/client`. Remove after a release rejects the alias with a message that names `forwarded-user`. |
-| `@putnami/application` generate asset keys outside `options.generate.assets` (`options["@putnami/application:generate"].assets`, package.json `putnami.application.assets` and `putnami.build.assets`) | `bin/generate.ts` reads them after the canonical key. No owned project writes them, and the documentation describes only `options.generate.assets`. | **Retain temporarily, read-only.** | `@putnami/application`. Remove with the extension-local `.putnamirc.json` readers, once a recovered prior-workspace fixture proves the migration or an explicit rejection. |
-| `@putnami/web` flat React block in package.json `putnami` | The web generate hook (`bin/generate-config.ts`, `resolveGenerationConfig`) still reads the flat React keys from package.json `putnami`, while project `putnami.json` requires the nested `options["@putnami/web:generate"].react` shape and rejects misplaced keys. `typescript/framework/web/test/ssr/generate-config.test.ts` pins both. | **Retain temporarily, read-only.** | `@putnami/web`. Remove with the other package.json configuration readers, once a recovered prior-workspace fixture proves the migration or an explicit rejection. |
-| `putnami.dev` legacy framework-doc redirects | Public requests under `/docs/framework/*` are redirected to the current `/docs/frameworks/{typescript,go}/*` routes and are pinned by route tests. | **Retain temporarily.** | Documentation site. Remove after the published redirect support window expires and route analytics show no supported inbound links. |
-| Extension-local `.putnamirc.json` and workspace `projects` readers | Go install/upgrade shell jobs, Go/TypeScript project config helpers, and the experimental Python workspace sync still read authored pre-canonical workspaces directly instead of receiving fully resolved job context. | **Retain temporarily.** These readers protect persisted workspace inputs, and deleting them independently would make extension behavior disagree. | `@putnami/go`, `@putnami/typescript`, and experimental `@putnami/python`. Remove as one change when every extension consumer receives canonical `workspaceProjects` / `putnami*.json` data and a recovered prior-workspace fixture proves the migration or explicit rejection path. |
-| Lock v4–v5, result v1 reads, extension contract 4 with the additive contract 5, and support catalog 1 | Persisted artifacts and prior-release fixtures described below exercise the readers or rejection boundaries. | **Retained by budget.** | Protocol and CLI owners below; change only with a versioned migration and prior-release evidence. |
-| Python extension | Explicitly installed in this workspace but marked experimental and omitted from the supported public core. | **Canonical experimental behavior.** No Go/TypeScript parity promise. | `@putnami/python`; remove from the workspace only through an explicit maturity decision. |
-
-A removal migrates every owned consumer in the same change. It never
-renumbers earned wire, lock, extension-contract, or cache identifiers.
 
 ## Lock file — `putnami.lock.json`
 
@@ -245,48 +196,10 @@ version exists, you edit the file. See
 
 ## If your artifact is outside the window
 
-Work down this list; each row is self-contained.
-
-1. **"lock format version N, but this putnami reads version 4 or later"** —
-   the lock is below the read floor. Delete `putnami.lock.json`, run
-   `putnami install`, review the versions the new lock records, and commit it.
-2. **"lock format version N, but this putnami reads at most version M"** — the
-   lock was written by a newer CLI than the one you are running. Run
-   `putnami upgrade`. If a workspace pin is what is blocking you, prefix the
-   command: `PUTNAMI_NO_RELAUNCH=1 putnami upgrade`.
-3. **"declares CLI contract N but this putnami requires M"** — the extension
-   predates this CLI. Run `putnami extensions update` to pull a build stamped at
-   the current contract. If you author the extension, re-package it; the
-   packager stamps the current contract on a successful strict validation.
-4. **"extension requires a newer putnami"** — the extension is ahead of your
-   CLI. Run `putnami upgrade`, or pin the extension back to a version your CLI
-   loads.
-5. **`support.invalid_protocol_version`** — edit `putnami.support.json` so
-   `protocolVersion` is the bare integer `1`.
-6. **A machine consumer that only parses version 1** — either branch on
-   `protocolVersion` (recommended; the mapping table is in
-   `protocols/cli/doc/02-result-v2.md`), or pin the CLI to a pre-removal build
-   with `putnami pin <version>` while you migrate.
-
-### Rolling back
-
-Rollback is always a **version pin**, never a compatibility flag:
-
-```bash
-putnami pin 1.2.3        # run exactly this CLI in this workspace
-putnami pin --remove     # drop the pin
-```
-
-`putnami pin` is never relaunched, so it works even when the pinned engine is
-broken. The pin records the binary's SHA-256 per `os/arch` and is verified
-fail-closed on every launch — see
-[Version Management](14-version-management.md#pinning-the-cli-per-workspace).
-
-Two rollbacks are **not** available, and both absences are decisions:
-
-- there is no way to make this CLI read a lock below version 4;
-  `putnami install` writes a current one;
-- there is no way to make this CLI emit a v1 machine document.
+What a user runs for each refusal, and how to roll back with a version pin, is
+in [Upgrade Putnami](../../../sites/putnami.dev/doc/03-how-to/10-upgrade-putnami.md#when-the-cli-refuses-a-file).
+A rollback is always a version pin, `putnami pin <version>`, never a
+compatibility flag.
 
 ## Agent artifacts superseded by extension content
 
@@ -325,7 +238,7 @@ installed, and the compatibility window for them has ended:
   opt-in.
 
 See
-[Replacing separate artifacts](18-agent-workflows.md#replacing-separate-artifacts-with-an-extensions-content).
+[Agent workflows](../../../sites/putnami.dev/doc/13-labs/02-agent-workflows.md#install-and-update-agent-workflows).
 
 ## Evidence
 

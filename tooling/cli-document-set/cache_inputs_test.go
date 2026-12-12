@@ -45,7 +45,6 @@ var documentsOwnedRepositoryFiles = map[string]string{
 	"LICENSE.md":                       repositoryChecksProjectDir,
 	"README.md":                        repositoryChecksProjectDir,
 	"RELEASE.md":                       repositoryChecksProjectDir,
-	"RELEASING.md":                     repositoryChecksProjectDir,
 	"SECURITY.md":                      repositoryChecksProjectDir,
 	"tooling/extension-sdk/pkgmeta/platforms.go":                  repositoryChecksProjectDir,
 	"protocols/cli/testdata/prior-releases/provenance.json":       repositoryChecksProjectDir,

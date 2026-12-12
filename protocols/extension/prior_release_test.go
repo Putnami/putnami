@@ -10,7 +10,7 @@ package extension
 // pre-registry manifest with real commands, flags and tasks.
 //
 // Intentional exact matching is the thing being preserved here. The budget in
-// tooling/cli/doc/21-compatibility-and-migration.md says a manifest below the
+// tooling/cli/doc/02-compatibility-and-migration.md says a manifest below the
 // current contract does NOT load and the error names the side that has to move;
 // contract 3 retired the older "ship adaptation for contract N-1" rule.
 

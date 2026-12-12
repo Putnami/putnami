@@ -50,7 +50,7 @@
     },
     {
       "id": "powershell-installer-run-form",
-      "text": "install.ps1 takes install.sh's run form: ?run=<command> baked into one site line, --run, PUTNAMI_RUN and the command map. Before installing it refuses a retired or invalid command, one the map omits and a malformed map. It pins like install.sh, runs nothing when the pin fails, runs the command in the caller's directory and ends with its status, exiting only from a file. The docs give the tested forms."
+      "text": "install.ps1 takes install.sh's run form: ?run=<command> baked into one site line, --run, PUTNAMI_RUN and the command map. Before installing it refuses a retired or invalid command, one the map omits and a malformed map. It pins like install.sh, runs nothing when the pin fails, runs the command in the caller's directory and ends with its status, exiting only from a file. The usage header of install.ps1 gives the tested forms."
     }
   ],
   "decisions": [

@@ -6,6 +6,10 @@
 #   & ([scriptblock]::Create((irm https://putnami.dev/install.ps1))) --version canary
 # To run one command, in a PowerShell window:
 #   irm "https://putnami.dev/install.ps1?run=<command>" | iex
+# or, as a script block:
+#   & ([scriptblock]::Create((irm https://putnami.dev/install.ps1))) --run <command>
+# To run one command from cmd.exe:
+#   curl.exe -fsSLo "%TEMP%\install.ps1" https://putnami.dev/install.ps1 && powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\install.ps1" --run <command>
 #
 # Windows support is suspended: the site serves install-suspended.ps1 at that
 # URL, and this installer is kept, unverified, for when support is put back.
@@ -16,7 +20,7 @@
 # the caller's directory, which it never changes or writes to.
 # On macOS and Linux, use https://putnami.dev/install.sh instead.
 #
-# Install trust model, the same as install.sh - see doc/22-installing-the-cli.md:
+# Install trust model, the same as install.sh - see doc/adr/install-trust-and-release-smoke.md:
 #   - the download is compared against the SHA-256 the registry advertises for
 #     it, and the word "verified" is printed only after that comparison passes;
 #   - a download nobody vouched for is refused, not installed

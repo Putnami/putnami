@@ -30,34 +30,59 @@ func fencedLines(doc string) []string {
 	return lines
 }
 
-// The install documents give a Windows user commands Defender lets run: the
-// one-liner typed in a PowerShell window, and for cmd.exe a download run with
-// -File. No copyable command passes the one-liner to powershell.
+// usageHeaderLines returns the usage header of a script without its comment
+// markers: the comment lines the script opens with, up to the first empty one.
+// They are the commands a reader copies from the script.
+func usageHeaderLines(script string) []string {
+	var lines []string
+	for _, line := range strings.Split(strings.ReplaceAll(script, "\r\n", "\n"), "\n") {
+		if !strings.HasPrefix(line, "#") || strings.TrimSpace(strings.TrimPrefix(line, "#")) == "" {
+			break
+		}
+		lines = append(lines, strings.TrimPrefix(line, "#"))
+	}
+	return lines
+}
+
+// installDocPages are the published pages that give a reader install commands,
+// relative to the repository root.
+var installDocPages = []string{
+	"tooling/doc/02-cli.md",
+	"sites/putnami.dev/doc/01-getting-started/index.md",
+	"sites/putnami.dev/doc/03-how-to/10-upgrade-putnami.md",
+}
+
+// The install documents and the usage header of install.ps1 give a Windows
+// user commands Defender lets run: the one-liner typed in a PowerShell window,
+// and for cmd.exe a download run with -File. No copyable command passes the
+// one-liner to powershell.
 func TestInstallDocsGiveWindowsCommandsDefenderLetsRun(t *testing.T) {
-	docDir := filepath.Join(filepath.Dir(installScriptPath(t)), "..", "doc")
-	for _, name := range []string{"22-installing-the-cli.md", "14-version-management.md"} {
-		data, err := os.ReadFile(filepath.Join(docDir, name))
+	root := filepath.Join(filepath.Dir(installScriptPath(t)), "..", "..", "..")
+	for _, name := range installDocPages {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		lines := fencedLines(string(data))
-		for _, line := range lines {
+		for _, line := range fencedLines(string(data)) {
 			if oneLinerOnACommandLine.MatchString(line) {
 				t.Errorf("%s gives a command Defender blocks: %s", name, line)
 			}
 		}
-		if name != "22-installing-the-cli.md" {
-			continue
+	}
+	usage := usageHeaderLines(readInstallPS1(t))
+	for _, line := range usage {
+		if oneLinerOnACommandLine.MatchString(line) {
+			t.Errorf("install.ps1's usage header gives a command Defender blocks: %s", line)
 		}
-		code := strings.Join(lines, "\n")
-		for _, want := range []string{
-			"irm https://putnami.dev/install.ps1 | iex",
-			"curl.exe -fsSLo install.ps1 https://putnami.dev/install.ps1",
-			"powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1",
-		} {
-			if !strings.Contains(code, want) {
-				t.Errorf("%s has no command block with %q", name, want)
-			}
+	}
+	header := strings.Join(usage, "\n")
+	for _, want := range []string{
+		"irm https://putnami.dev/install.ps1 | iex",
+		"curl.exe -fsSLo install.ps1 https://putnami.dev/install.ps1",
+		"powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1",
+	} {
+		if !strings.Contains(header, want) {
+			t.Errorf("install.ps1's usage header has no command with %q", want)
 		}
 	}
 }

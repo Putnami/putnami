@@ -168,4 +168,4 @@ documents of `fixtures/v1/` to the promise below, and bind each requirement of
 - **Missing for `stable`**: a reader outside this repository that relies on
   the document, an N-1 read window or a documented migration for version 2,
   and an entry in the
-  [compatibility budget](../../tooling/cli/doc/21-compatibility-and-migration.md).
+  [compatibility budget](../../tooling/cli/doc/02-compatibility-and-migration.md).

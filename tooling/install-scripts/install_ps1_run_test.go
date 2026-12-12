@@ -37,7 +37,7 @@ const ps1RunPlaceholderLine = `$RunCommandDefault = ''`
 // a caller's script runs that text.
 const ps1FileDetection = `$RunsFromFile = [bool]$MyInvocation.MyCommand.ScriptBlock.File`
 
-// The Windows run forms doc/22-installing-the-cli.md gives, with <url> for the
+// The Windows run forms the usage header of install.ps1 gives, with <url> for the
 // site and <command> for the command: typed in a PowerShell window, as a
 // script block with --run, and from cmd.exe as a download under %TEMP% run
 // with -File. install_ps1_windows_test.go runs each against a local site.
@@ -111,16 +111,12 @@ func countWord(s, word string) int {
 
 // --- Static evidence --------------------------------------------------------
 
-// The install documentation gives the Windows run forms the Windows tests run,
-// each in a command block, and none of them passes the one-liner to
+// The usage header of install.ps1 gives the Windows run forms the Windows tests
+// run, each on a line of its own, and none of them passes the one-liner to
 // powershell on a command line, which Microsoft Defender blocks.
 func TestInstallDocsGiveTheTestedWindowsRunForms(t *testing.T) {
 	spectest.Proves(t, "cli/windows-consumers", "powershell-installer-run-form", "the-docs-give-the-tested-windows-run-forms")
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(installScriptPath(t)), "..", "doc", "22-installing-the-cli.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := fencedLines(string(data))
+	lines := usageHeaderLines(readInstallPS1(t))
 	for _, form := range []string{ps1RunOneLinerForm, ps1RunScriptBlockForm, ps1RunFromCmdForm} {
 		want := ps1RunForm(form, "https://putnami.dev", "<command>")
 		found := false
@@ -130,7 +126,7 @@ func TestInstallDocsGiveTheTestedWindowsRunForms(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("22-installing-the-cli.md has no command line %q", want)
+			t.Errorf("install.ps1's usage header has no command line %q", want)
 		}
 		if oneLinerOnACommandLine.MatchString(want) {
 			t.Errorf("the run form %q passes the one-liner on a command line", want)

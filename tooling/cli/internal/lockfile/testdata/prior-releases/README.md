@@ -5,7 +5,7 @@ These files are **recovered bytes**, not generated ones. Each is a
 that shipped (or first exercised) its lock format version.
 
 They exist because the compatibility promise in
-[`../../../../doc/21-compatibility-and-migration.md`](../../../../doc/21-compatibility-and-migration.md)
+[`../../../../doc/02-compatibility-and-migration.md`](../../../../doc/02-compatibility-and-migration.md)
 is about files users already have on disk. Regenerating an old fixture with
 today's writer would make every reader test pass by construction: the writer and
 the reader would agree because they are the same release. A recovered file
