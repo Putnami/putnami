@@ -499,8 +499,12 @@ func (req *Request) holdPlanned(run *plannedRun) {
 // held run (reused) or computed by a run that may be held. The settling run
 // that follows a reused plan plans the tree itself, and a fingerprint that
 // differs withdraws everything the worker holds.
+//
+// Reprobed tells it which providers the probe asked again on a changed tree
+// before the engine run took the held phases (reprobed).
 type HeldPlanning interface {
 	Planned(root, fingerprint string, reused bool)
+	Reprobed(root string, providers []string)
 }
 
 // planFingerprint is the digest of what run's phases 1 to 3 computed that a
@@ -804,6 +808,12 @@ func (e *Engine) reprobed(ctx context.Context, req *Request, held *heldRun, prob
 	})
 	if err != nil || outcome == nil || outcome.Snapshot == nil {
 		return "a metadata input of the probe changed, and the probe did not answer again: " + probed
+	}
+	heldRuns.Lock()
+	planning, ok := heldRuns.memory.(HeldPlanning)
+	heldRuns.Unlock()
+	if ok {
+		planning.Reprobed(held.root, outcome.Probed)
 	}
 	after := outcome.Snapshot
 	same := after.IdentityDigest == before.IdentityDigest && len(after.Projects) == len(before.Projects) &&

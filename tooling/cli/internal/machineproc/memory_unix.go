@@ -174,6 +174,9 @@ type runMemory struct {
 	dispatchKept bool
 	// lookups are the tasks the run's plans looked up in the store (Looked).
 	lookups int
+	// reprobed are the providers the probe asked again on a changed tree
+	// (Reprobed).
+	reprobed []string
 	// unentered are the directories of the worktree the watcher does not
 	// enter (Watcher.Skipped), which a changed tree weighs as changed
 	// anywhere.
@@ -403,6 +406,17 @@ func (RunMemory) Planned(root, fingerprint string, reused bool) {
 	delete(memory.reusedPlans, r.root)
 	if held != fingerprint && r.withdrawn == "" {
 		r.withdrawn = "the plan a run took from the held run on a changed tree differs from the plan of the tree"
+	}
+}
+
+// Reprobed records the providers the probe asked again on a changed tree
+// before an engine run of the run in root took the held phases.
+func (RunMemory) Reprobed(root string, providers []string) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if r.armed && sameRoot(r.root, root) {
+		r.reprobed = append(r.reprobed, providers...)
 	}
 }
 
@@ -916,6 +930,7 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 		decision.WorkspaceLoads++
 	}
 	decision.Replanned = run.replanned
+	decision.Reprobed = run.reprobed
 	switch {
 	case run.withdrawn != "":
 		// A sampled answer of the run differed once the run returned: no

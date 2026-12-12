@@ -42,6 +42,9 @@ func TestMain(m *testing.M) {
 		return
 	}
 	clitest.AnswerRegistryTokenSeam()
+	// Started by the machine process's supervisor, the binary is its
+	// supervisor or a worker (warm_change_test.go).
+	clitest.ServeMachineRole()
 	abs, err := filepath.Abs("../../../../../..")
 	if err != nil {
 		panic(err)

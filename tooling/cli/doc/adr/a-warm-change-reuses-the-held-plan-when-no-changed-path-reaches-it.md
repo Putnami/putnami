@@ -88,6 +88,15 @@ others, and its file index answers or reads only what those 3 keys read
 gives the same tasks, keys and exit code, so the machine process decides no
 key: phases 1 to 3 read the same files, and none of them moved.
 
+Through the Go and TypeScript extensions, an edit of a Go or TypeScript
+source asks the probe of that language's provider alone again, which answers
+the same; the run loads and plans nothing, and keys and looks up the tasks of
+the changed project and the tasks whose key reads the repository's Git
+candidates, which any change reaches. An import of another workspace module
+that go.work resolves moves the Go provider's answer, and the run loads and
+plans again (`TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`).
+`putnami machine status` names the providers the probe asked again.
+
 ## The work that stays outside what the change reaches
 
 | Work | Where | Why it stays |
