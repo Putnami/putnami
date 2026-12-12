@@ -170,6 +170,10 @@ type MemoryDecision struct {
 	// Replanned says why an engine run offered the held run on a changed
 	// tree loaded and planned: a changed path reached what its phases read.
 	Replanned string `json:"replanned,omitempty"`
+	// Reprobed names the providers the probe asked again, on a changed tree
+	// whose changed paths include a metadata input of theirs, before an
+	// engine run took what the held run loaded and planned.
+	Reprobed []string `json:"reprobed,omitempty"`
 	// CacheLookups counts the tasks whose entry the run's plans looked up in
 	// the store; a task answered from memory is not looked up.
 	CacheLookups int `json:"cacheLookups,omitempty"`
