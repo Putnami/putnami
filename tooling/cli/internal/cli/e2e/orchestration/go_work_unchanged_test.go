@@ -36,11 +36,11 @@ var goWorkFiles = map[string]string{
 		"replace go.putnami.dev/app => ./vendor/runtime/app\n\n" +
 		"replace go.putnami.dev/client => ./vendor/runtime/client\n\n" +
 		"replace go.putnami.dev/inject => ./vendor/runtime/inject\n",
-	"vendor/framework/go.mod":       "module example.com/framework\n\ngo 1.26\n",
-	"vendor/framework/framework.go": "// Package framework stands for a framework module the workspace pins.\npackage framework\n\n// Name names the framework.\nconst Name = \"framework\"\n",
-	"vendor/runtime/app/go.mod":     "module go.putnami.dev/app\n\ngo 1.26\n",
-	"vendor/runtime/app/app.go":     runtimeApp,
-	"vendor/runtime/client/go.mod":  "module go.putnami.dev/client\n\ngo 1.26\n",
+	"vendor/framework/go.mod":         "module example.com/framework\n\ngo 1.26\n",
+	"vendor/framework/framework.go":   "// Package framework stands for a framework module the workspace pins.\npackage framework\n\n// Name names the framework.\nconst Name = \"framework\"\n",
+	"vendor/runtime/app/go.mod":       "module go.putnami.dev/app\n\ngo 1.26\n",
+	"vendor/runtime/app/app.go":       runtimeApp,
+	"vendor/runtime/client/go.mod":    "module go.putnami.dev/client\n\ngo 1.26\n",
 	"vendor/runtime/client/client.go": runtimeClient,
 	"vendor/runtime/inject/go.mod":    "module go.putnami.dev/inject\n\ngo 1.26\n",
 	"vendor/runtime/inject/inject.go": runtimeInject,
