@@ -3,6 +3,7 @@ import {
   ABLATION_AA,
   ABLATION_CONFIGS,
   ABLATION_SCENARIOS,
+  ABLATIONS,
   ablationBand,
   ablationLines,
   ablationPairs,
@@ -12,6 +13,12 @@ import {
 } from '../ablation';
 import { spread } from '../cpu-mode';
 import { ABLATION_RUN_CONFIGS, ablationOfRounds, methodRequest, parseOptions, type ScenarioCost } from '../request-cpu';
+
+describe('ABLATIONS', () => {
+  it('holds no-op as default under another name: every default on, the request log included', () => {
+    expect(ABLATIONS['no-op']).toEqual({ http: {}, logger: true });
+  });
+});
 
 describe('ablationPairs', () => {
   it('reads each ablation, the A/A band and both totals, under default', () => {
@@ -143,7 +150,7 @@ describe('parseOptions --ablation', () => {
 
   it('runs the A/A twin halfway round from default', () => {
     expect(ABLATION_RUN_CONFIGS[0]).toBe('default');
-    expect(ABLATION_RUN_CONFIGS.indexOf('default-aa')).toBe(ABLATION_RUN_CONFIGS.length / 2);
+    expect(ABLATION_RUN_CONFIGS.indexOf('default-aa')).toBe(Math.floor(ABLATION_RUN_CONFIGS.length / 2));
   });
 
   it('keeps the CPU mode and the scenarios given', () => {

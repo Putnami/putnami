@@ -36,7 +36,7 @@
  *   --configs LIST                    configurations, comma-separated: default, default-aa, the ablated configurations of
  *                                     ablation.ts (nolog, no-headers, ...), bare, matched, off, plain (bare,matched,plain)
  *   --ablation                        default, default-aa, default with each option of http() and logger() switched off,
- *                                     bare and plain, on health, get, list and insert, with the paired cost of each option
+ *                                     no-op (default under another name), bare and plain, on health, get, list and insert, with the paired cost of each option
  *   --rounds N                        rounds, each over every configuration and route (default 3)
  *   --seconds S                       measured seconds of the CPU pass per route and round (default 10)
  *   --alloc-seconds S                 measured seconds of the allocation pass per route and round (default 5)
@@ -999,7 +999,7 @@ async function startPostgres(cpuList?: string): Promise<{ url: string; stop: () 
         join(dir, 'server.log'),
         '-w',
         '-o',
-        // An ablation run keeps two servers for each of its 14 configurations, each with its own pool.
+        // An ablation run keeps two servers for each of its 15 configurations, each with its own pool.
         `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c max_connections=${MAX_CONNECTIONS}`,
         'start',
       ]),
@@ -1750,9 +1750,10 @@ async function cpuLoad(
  * The CPU mode: CPU time per request alone, at A/B precision. Every server
  * runs on one CPU, the database on another and the load on the rest when the
  * host allows; wrk drives the routes it can; plain runs twice, `plain` and
- * `plain-aa`, so the run measures its own A/A band; the windows of a round
- * rotate and every other round reverses; each round records the load and the
- * steal around it. It prints per server and scenario the median CPU per
+ * `plain-aa`, so the run measures its own A/A band; each round starts a
+ * fresh server of each name, whose CPU offset is drawn at its start; the
+ * windows of a round rotate and every other round reverses; each round
+ * records the load and the steal around it. It prints per server and scenario the median CPU per
  * request, its quartiles, the user and system split, and the paired gap to
  * plain.
  */
@@ -1790,48 +1791,68 @@ async function runCpu(options: Options) {
   try {
     const names = options.configs.flatMap((config) => (config === 'plain' ? ['plain', AA_SERVER] : [config]));
     if (!options.configs.includes('plain')) warn('plain is not measured: no gap to plain and no A/A band');
+    const configOf = (name: string): Config => (name === AA_SERVER ? 'plain' : (name as Config));
+    const routeFiles = new Map<Config, string | undefined>();
     for (const config of options.configs) {
       let routes: string | undefined;
       if (servesGeneratedRoutes(options.routes, config)) {
         routes = join(scratch, `${config}.routes.gen.ts`);
         await emitSubjectRoutes(config, databaseUrl, routes);
       }
-      for (const name of names.filter((name) => name === config || (config === 'plain' && name === AA_SERVER))) {
-        servers.push({ name, served: await startServer(config, 'cpu', databaseUrl, placement.server, routes, false) });
-      }
+      routeFiles.set(config, routes);
     }
-    const routesOf = routesFor(await seed((servers[0] as { served: Served }).served.url));
     // Inserted rows, dead or alive, would make the next list scan and count more pages.
     const removeInserted = async () => {
       await sql`DELETE FROM users WHERE email LIKE ${`${LOAD_PREFIX}%${BENCH_DOMAIN}`}`;
       await sql`VACUUM ANALYZE users`;
     };
-    // Each server first serves every route, as the full bench's earlier windows have.
-    for (const { served } of servers) {
-      await load(served.url, routesOf('mixed', served.config), options.warmup, options.connections, placement.load);
-    }
-    await removeInserted();
+    let routesOf: ((scenario: Scenario, config: Config) => RouteRequest[]) | undefined;
+    // Each round runs a fresh server of each name, started in the round's order: a server process keeps a CPU
+    // offset of its own for its whole life (README.md, "CPU mode"), drawn again at each start.
+    const startRound = async (round: number) => {
+      for (const { served } of servers.splice(0)) {
+        served.server.kill();
+        await served.server.exited;
+      }
+      for (const name of cpuRoundOrder(names, round)) {
+        const config = configOf(name);
+        servers.push({
+          name,
+          served: await startServer(config, 'cpu', databaseUrl, placement.server, routeFiles.get(config), false),
+        });
+      }
+      routesOf ??= routesFor(await seed((servers[0] as { served: Served }).served.url));
+      // Each server first serves every route, as the full bench's earlier windows have.
+      for (const { served } of servers) {
+        await load(served.url, routesOf('mixed', served.config), options.warmup, options.connections, placement.load);
+      }
+      await removeInserted();
+      return { routesOf, servedOf: new Map(servers.map(({ name, served }) => [name, served])) };
+    };
+    let current = await startRound(0);
     // One driver per scenario, the same for every server, so its servers are kept equally busy.
     const wrkOf = new Map(
       options.scenarios.map((scenario) => {
         const choice = scenarioDriver(
-          servers.map(({ served }) => routesOf(scenario, served.config)),
+          names.map((name) => current.routesOf(scenario, configOf(name))),
           wrkPath !== '',
         );
         if (choice.driver === 'bun') warn(`the bench's own load process drives ${scenario}: ${choice.why}`);
         return [scenario, choice.driver === 'wrk' ? { path: wrkPath, scripts: scratch } : undefined] as const;
       }),
     );
-    const pairs = servers.flatMap((server) => options.scenarios.map((scenario) => ({ ...server, scenario })));
+    const pairs = names.flatMap((name) => options.scenarios.map((scenario) => ({ name, scenario })));
     const windows: CpuWindow[] = [];
     const rounds: { round: number; loadBefore: number[]; loadAfter: number[]; stealPercent: number }[] = [];
     const stealNow = () => cpuStealTicks(readFileSync('/proc/stat', 'utf8'), placement.server);
     const ticksNow = (pid: number) => processTicks(readFileSync(`/proc/${pid}/stat`, 'utf8'));
     for (let round = 0; round < options.rounds; round++) {
+      if (round > 0) current = await startRound(round);
       const loadBefore = loadavg().map((value) => Number(value.toFixed(2)));
       const roundSteal = stealNow();
-      for (const { name, served, scenario } of cpuRoundOrder(pairs, round)) {
-        const routes = routesOf(scenario, served.config);
+      for (const { name, scenario } of cpuRoundOrder(pairs, round)) {
+        const served = current.servedOf.get(name) as Served;
+        const routes = current.routesOf(scenario, served.config);
         const wrk = wrkOf.get(scenario);
         await cpuLoad(served.url, routes, options.warmup, options.connections, placement, wrk);
         await Bun.sleep(SETTLE_MS);

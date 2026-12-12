@@ -441,32 +441,35 @@ A/A reference (see the bench's README). Each cell gives what the option adds
 per request: server CPU time, from 8 rounds of 8 s, and bytes allocated, from
 the allocation pass of 5 rounds. Bold values are read: an option's cost lies
 outside the A/A band and its own interval; a total, outside its own interval.
-Measured on the framework of main at `8acc7e224`, with the bench as this
-table was added: 4 CPUs (Intel Xeon @ 2.30GHz), Bun 1.4.5, generated routes,
-plain HTTP, the default `info` log level. wrk drives health, get and list;
-the bench's own load process drives insert. The last two rows were measured
-again once the request log read the native answer, at `ee6c6e11f` (bytes) and `5d839009c` (CPU): their
-bytes on every route and their CPU on get and list, with the bench's own load
-process on every route.
+Bytes were measured on the framework of main at `8acc7e224`, with the bench as
+this table was added: 4 CPUs (Intel Xeon @ 2.30GHz), Bun 1.4.5, generated
+routes, plain HTTP, the default `info` log level. wrk drives health, get and
+list; the bench's own load process drives insert. The last two rows' bytes
+were measured again once the request log read the native answer, at
+`ee6c6e11f`, with the bench's own load process on every route. The CPU column
+of every row comes from one run at `3bf086b14`, on the same host under a load1
+of 3.3 to 8.2, with a fresh server of each configuration each round; the `no-op`
+row's bytes, at `a1a0fb8a1`.
 
 | Option off | What it brings | health | get | list | insert |
 |---|---|---|---|---|---|
-| A/A band | | ±1.0 µs, ±12 B | ±1.3 µs, ±72 B | ±3.6 µs, ±95 B | ±8.6 µs, ±69 B |
-| `securityHeaders: false` | the security headers of each answer | **+1.3 µs**, **+24 B** | +0.2 µs, +42 B | +2.5 µs, −83 B | +3.4 µs, +63 B |
-| `strictTransportSecurity: false` | HSTS on secured requests | +0.7 µs, **+22 B** | **−2.6 µs**, +34 B | −1.2 µs, +2 B | +0.8 µs, +65 B |
-| `originGuard: false` | the cross-site request guard | +0.8 µs, +7 B | **−3.8 µs**, −34 B | −0.7 µs, **−116 B** | +0.6 µs, +21 B |
-| `httpMethods: false` | HEAD from the GET handler, OPTIONS with `Allow` | +0.5 µs, +3 B | −0.3 µs, +28 B | −2.1 µs, −69 B | +1.6 µs, +5 B |
-| `requestTimeoutMs: 0` | the request deadline | **+1.1 µs**, −4 B | **−2.2 µs**, **+99 B** | +1.4 µs, +31 B | +0.2 µs, **+133 B** |
-| `maxBodySizeBytes: 0` | the body bound | +0.8 µs, −1 B | −1.4 µs, +25 B | −3.4 µs, −9 B | +0.8 µs, **+173 B** |
-| `contentNegotiation: false` | the answer in the format `Accept` asks | −0.3 µs, +10 B | **−2.0 µs**, +19 B | −1.2 µs, −33 B | −0.3 µs, +40 B |
-| `asyncContext: false` | `useContext()` and the request fields of logs, spans and queries | **+1.1 µs**, +6 B | −1.4 µs, **−251 B** | −0.9 µs, **−159 B** | −0.8 µs, **+126 B** |
-| `http2: false` | cleartext HTTP/2 on the same port, for Connect clients | +0.4 µs, +4 B | −0.6 µs, −4 B | **−4.3 µs**, −29 B | −2.3 µs, −9 B |
-| no `logger()` | the request log | +0.7 µs, **+65 B** | +2.2 µs, **+88 B** | −4.7 µs, +93 B | −1.3 µs, **+153 B** |
-| every option above but `asyncContext` and `http2` (`bare`) | | **+1.9 µs**, **+136 B** | **+2.2 µs**, **+521 B** | −0.5 µs, **+369 B** | +1.5 µs, **+526 B** |
+| A/A band | | ±2.8 µs, ±12 B | ±12.2 µs, ±72 B | ±21.8 µs, ±95 B | ±9.6 µs, ±69 B |
+| `securityHeaders: false` | the security headers of each answer | +0.3 µs, **+24 B** | −0.7 µs, +42 B | −1.0 µs, −83 B | +1.5 µs, +63 B |
+| `strictTransportSecurity: false` | HSTS on secured requests | −0.1 µs, **+22 B** | +0.6 µs, +34 B | +2.0 µs, +2 B | −4.0 µs, +65 B |
+| `originGuard: false` | the cross-site request guard | +0.7 µs, +7 B | −0.6 µs, −34 B | −3.3 µs, **−116 B** | −4.4 µs, +21 B |
+| `httpMethods: false` | HEAD from the GET handler, OPTIONS with `Allow` | −0.6 µs, +3 B | −0.7 µs, +28 B | −3.8 µs, −69 B | −2.3 µs, +5 B |
+| `requestTimeoutMs: 0` | the request deadline | −0.6 µs, −4 B | +0.8 µs, **+99 B** | +6.0 µs, +31 B | −3.7 µs, **+133 B** |
+| `maxBodySizeBytes: 0` | the body bound | −0.2 µs, −1 B | +1.0 µs, +25 B | −1.0 µs, −9 B | −4.6 µs, **+173 B** |
+| `contentNegotiation: false` | the answer in the format `Accept` asks | +0.5 µs, +10 B | +0.0 µs, +19 B | −6.8 µs, −33 B | −5.5 µs, +40 B |
+| `asyncContext: false` | `useContext()` and the request fields of logs, spans and queries | −0.7 µs, +6 B | +0.4 µs, **−251 B** | −7.7 µs, **−159 B** | −2.0 µs, **+126 B** |
+| `http2: false` | cleartext HTTP/2 on the same port, for Connect clients | +0.5 µs, +4 B | +0.7 µs, −4 B | +1.9 µs, −29 B | −2.5 µs, −9 B |
+| no `logger()` | the request log | −0.6 µs, **+65 B** | −1.5 µs, **+88 B** | −0.5 µs, +93 B | −2.5 µs, **+153 B** |
+| every option above but `asyncContext` and `http2` (`bare`) | | **+1.8 µs**, **+136 B** | **+1.8 µs**, **+521 B** | +5.0 µs, **+369 B** | +2.0 µs, **+526 B** |
+| nothing (`no-op`, the negative control) | | +0.1 µs, −1 B | −1.5 µs, −20 B | +3.7 µs, +72 B | −3.1 µs, +53 B |
 
-`bare` over a plain `Bun.serve()` handler doing the same work adds +0.2 µs
-and **−47 B** on health, **+2.9 µs** and **+1239 B** on get, **+7.4 µs** and
-**+3751 B** on list, **+5.1 µs** and **+3366 B** on insert.
+`bare` over a plain `Bun.serve()` handler doing the same work adds +1.3 µs
+and **−47 B** on health, **+4.8 µs** and **+1239 B** on get, **+19.5 µs** and
+**+3751 B** on list, **+8.4 µs** and **+3366 B** on insert.
 
 - **Request log.** The request log reads only the status of an answer, so a
   generated route answers a JSON value with the native `Response.json()`
@@ -498,16 +501,22 @@ and **−47 B** on health, **+2.9 µs** and **+1239 B** on get, **+7.4 µs** and
   that row measures the server, not a working request log.
 - **CPU reads.** The bench sends no `Accept` header, so health is answered
   from a response built at start, before any context: neither the deadline
-  nor the async context runs there, yet both read +1.1 µs. On health, the
-  default server reads 0.4 to 1.3 µs over nearly every server, its A/A twin
-  included: an offset of this run, of no identified cause, so read the health
-  CPU column as an upper bound. On get and list, some options read as a
-  saving of 2 to 4 µs; a first run read others (`asyncContext` on get,
-  `logger()` on insert), and none has a mechanism that saves CPU. These are
-  drift the band of 8 rounds does not hold: on this host, each option's CPU
-  cost lies below what 8 rounds resolve, and only the bytes tell the options
-  apart. The `originGuard` bytes on list, −116 B, have no identified cause
-  either.
+  nor the async context runs there. A server process keeps a CPU offset of
+  its own for its whole life, drawn at its start, about 0.3 µs on health: in
+  a run that kept one server per configuration, it read as a cost of
+  whichever server drew high, the default server's among them. The bench now
+  starts a fresh server of each configuration each round, so the offset falls
+  within the A/A band and each cost's interval instead. The `no-op` row is
+  the default server under another name: it reads within noise on every
+  route, as a cost that is not there should. The A/A band is the default
+  server against its twin; in this run the twins read apart on insert,
+  −6.3 ± 3.3 µs, while `plain` against its own twin read within noise on
+  every route, so the insert CPU column is not resolved. No single option
+  reads a CPU cost on any route, and none reads a saving: on this host, each
+  option's CPU
+  cost lies below what 8 rounds resolve, the options together read on health
+  and get, and only the bytes tell the options apart. The `originGuard` bytes
+  on list, −116 B, have no identified cause.
 
 ### Generated routes
 

@@ -15,7 +15,7 @@ export const ABLATION_AA = 'default-aa';
 
 /**
  * Each ablated configuration: `default` with one option switched off, through
- * the option's documented value.
+ * the option's documented value, and `no-op`, which switches nothing off.
  */
 export const ABLATIONS = {
   'no-headers': {
@@ -58,6 +58,12 @@ export const ABLATIONS = {
     http: {},
     logger: false,
   },
+  // The negative control: `default` under another name, switching nothing off. It reads like an ablation, so
+  // a run whose no-op reads a cost cannot be trusted on that scenario.
+  'no-op': {
+    http: {},
+    logger: true,
+  },
 } as const satisfies Record<string, { http: ServerOptions; logger: boolean }>;
 
 export type AblationConfig = keyof typeof ABLATIONS;
@@ -87,7 +93,7 @@ export interface PairedCost {
 
 /**
  * The pairs an ablation reads, among the servers measured: each ablated
- * configuration under `default` (the cost of the option it switches off),
+ * configuration under `default` (the cost of the option it switches off, or nothing for `no-op`),
  * `default` over `default-aa` (the A/A band), `default` over `bare` (what the
  * defaults cost together, but `asyncContext` and `http2`, which `bare`
  * keeps) and `bare` over `plain` (the framework without its protections over

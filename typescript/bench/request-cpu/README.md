@@ -75,6 +75,7 @@ compression and telemetry stay off in every configuration:
 | `default` | `http()` and `logger()` as shipped: secure defaults, content negotiation and the request log |
 | `default-aa` | `default` again: `default` against it is the A/A band of an ablation |
 | `nolog`, `no-headers`, `no-hsts`, `no-origin`, `no-methods`, `no-deadline`, `no-bound`, `no-negotiation`, `no-async`, `no-http2` | `default` with one option switched off (`ablation.ts`, below): what the option costs is `default` against it |
+| `no-op` | `default` again, read as an ablation: the negative control of an ablation (below) |
 | `plain` | `subject/plain.ts`: the same routes on `Bun.serve`, no framework module loaded, no protection: the floor of `bare` |
 
 ## Run
@@ -251,6 +252,13 @@ A/B:
 - **The A/A band of the run.** `plain` runs twice, `plain` and `plain-aa`:
   `plain-aa` against `plain`, round by round, is the noise of this host in
   this run.
+- **A fresh server each round.** A server process keeps a CPU offset of its
+  own for its whole life, drawn at its start: two processes of one
+  configuration differ by up to 1 µs per request on `health`, round after
+  round (below). Each round therefore stops every server and starts a new one
+  of each name, in the round's order, and lets it serve every route for the
+  warm-up before its first window: the offset is drawn again each round, and
+  the median and interval of the rounds hold it.
 - **Paired gaps.** Each round measures every server and scenario once, in an
   order rotated each round and reversed every other round. The gap of a
   server is its CPU per request over the mean of the two plain servers of the
@@ -282,7 +290,7 @@ be told from noise on this host. The quartiles of single rounds stay as wide
 whatever the rounds; the intervals, and so the band, narrow as 1/√n: four
 times the rounds halve them.
 
-A run of the request path of main at `e7596047`, on a 4-vCPU Intel Xeon @
+A run of the request path of main at `e7596047`, with one server of each configuration for the whole run (before each round started fresh servers), on a 4-vCPU Intel Xeon @
 2.10 GHz host, Bun 1.4.5, PostgreSQL 16, the defaults (9 rounds, generated
 routes), server on CPU 0, database on CPU 1, wrk on CPUs 2 and 3, load1 2.7
 to 4.1, steal at most 1.3 % a round:
@@ -322,9 +330,9 @@ two totals around them:
 ```
 
 It runs `default`, each configuration of `ablation.ts` (`default` with one
-option switched off through its documented value), `bare`, `plain`, and
-`default-aa`, a second `default`, every one in each round, in the rotated
-order of its mode. `default-aa` sits halfway round from `default`, as far as
+option switched off through its documented value, and `no-op`, below),
+`bare`, `plain`, and `default-aa`, a second `default`, every one in each
+round, in the rotated order of its mode. `default-aa` sits halfway round from `default`, as far as
 an ablated configuration on average, so the A/A band holds the drift within
 a round that the other pairs see. After the usual table it prints, per
 scenario and measure, what one server costs over another, paired round by
@@ -334,6 +342,10 @@ round, so a load that moves between rounds moves both sides:
   switches off;
 - `default` over `default-aa`: the A/A band. An option's cost is read when
   its median lies outside the band and its interval does not contain 0;
+- `default` over `no-op`: the negative control. `no-op` is `default` under
+  another name, read like an ablation: it must read within noise. On a
+  scenario where it does not, no CPU cost of that run can be trusted; where
+  it does, a CPU read smaller than its median difference is not one either;
 - `default` over `bare`: what the defaults cost together, but
   `asyncContext` and `http2`, which `bare` keeps on. A total is read when
   its interval does not contain 0;
@@ -345,9 +357,54 @@ mode) and quartiles, and the difference as a share of the second server.
 `--configs`, `--baseline`, `--write-baseline`, `--equal-cadence`, the budget
 flags, the regression limits and the method scenarios (`plain` has no answer
 of its own for them) are refused. An ablation run starts two servers for each
-of its 14 configurations in the full bench, and one for each, with
-`plain-aa`, in the CPU mode, each with its own connection pool: the bench's
-throwaway cluster accepts 500 connections.
+of its 15 configurations in the full bench, and one for each, with
+`plain-aa`, in the CPU mode, started again each round, each with its own
+connection pool: the bench's throwaway cluster accepts 500 connections. The
+full bench keeps its servers for the whole run, so its CPU lines carry each
+process's offset; read CPU from the CPU mode.
+
+**Why each round starts fresh servers.** The CPU mode used to start each
+server once and keep it for every round. `default` then read 0.4 to 1.3 µs
+over nearly every server on `health`, its A/A twin included, on a route
+answered from a response built at start. Two runs of the CPU ablation on
+`health` alone, 8 rounds of 8 s each, on a 4-vCPU Intel Xeon @ 2.30 GHz host,
+tell the candidates apart:
+
+- `default` still started first, seeded the table and opened the first two
+  rounds. In the first run it read 0.3 to 0.8 µs over most ablations again,
+  but `default-aa` read as high (`default` over it: −0.12 ± 0.70 µs); in the
+  second, it read within ±0.44 µs of every ablation and of `default-aa`
+  (+0.10 ± 1.30 µs). Neither the start order nor the seeding makes it;
+- in each run a few servers read high in nearly every round, by 0.4 to
+  0.8 µs over the round's mean, and they were not the same servers from one
+  run to the next: `no-methods` was high in 7 rounds of 8 in the first run and
+  not in the second, `no-origin` in every round of the second and not in the
+  first. Over the servers of the framework, the variance of the servers'
+  means was 2.9 times what the noise of single windows explains in the first
+  run (an F test at about 0.2 %): a per-process part of about 0.3 µs, so two
+  processes of one configuration differ by up to 1 µs;
+- the position of a window in its round showed no trend in either run.
+
+A server process keeps a CPU offset of its own for its whole life, drawn at
+its start, which the pairing by round cannot remove. Since a fresh server of
+each name runs each round, that offset is drawn again each round and lands
+in the interval of each pair, and `no-op` checks it: in a run of the full
+ablation (8 rounds of 8 s, the same host, load1 3.7 to 8.4), `default` over
+`no-op` read −0.16 ± 0.78 µs on `health`, −2.5 ± 2.7 on `get`, −13.7 ± 9.6
+on `list` and +7.1 ± 11.7 on `insert`, all within the band (on `list`, outside
+its own interval), and `default` over `default-aa` read −0.62 ± 1.02 µs on
+`health`. A second run, on a newer
+framework (load1 3.3 to 8.2), read `default` over `no-op` at +0.11 ± 0.77 µs
+on `health`, −1.5 ± 2.0 on `get`, +3.7 ± 4.7 on `list` and −3.1 ± 4.8 on
+`insert`, each interval holding 0. Its A/A pairs read `default` over
+`default-aa` at −0.92 ± 1.93 µs on `health`, −5.3 ± 6.9 on `get`, −9.5 ± 12.4
+on `list` and −6.3 ± 3.3 on `insert`, and `plain` over `plain-aa` at
+−0.7 ± 1.8, −0.2 ± 3.7, +1.7 ± 8.1 and +3.9 ± 4.1: only the `default` twins
+on `insert` read apart, so that run's `insert` CPU column is not resolved.
+The variance of the servers' means on `health` was what the noise of single
+windows explains (F 0.99). Under a load1 of up to twice the CPUs, the band
+read ±2.8 µs on `health`, against ±1.0 µs in the run the table of
+`http-server.md` first held.
 
 Bytes compare configurations of the framework at the default cadence: the
 live heaps of the ablated configurations differ from `default`'s by at most

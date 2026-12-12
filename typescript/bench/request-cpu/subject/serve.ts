@@ -10,7 +10,8 @@
  *   A/A band.
  * - the ablated configurations (`../ablation.ts`): `default` with one option
  *   of `http()` or `logger()` switched off, such as `nolog`, `default`
- *   without `logger()`: what the option costs is `default` against it.
+ *   without `logger()`: what the option costs is `default` against it;
+ *   `no-op` switches nothing off.
  * - `bare`: no protection, no request log, no content negotiation.
  *   `secure: false` and `httpMethods: false` drop the origin guard, the
  *   security headers and the HEAD, OPTIONS and 405 handling; no body bound, no
