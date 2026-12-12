@@ -13,7 +13,7 @@ The `--template` flag is required. Options:
 - `--template <name>` — Template to scaffold from (required)
 - `--path <path>` — Custom project path (default: determined by workspace scopes)
 
-After it renders the template, `projects create` runs the `project-setup` job of the template's extension for the new project, when the extension declares one: `@putnami/go`, for example, adds a project that renders a `go.mod` to `go.work` and runs `go mod tidy` in it. If a toolchain the extension locks is not installed yet, create installs the pinned release first. When the job fails, create keeps the project, exits non-zero and names the command to run again with `--force`.
+After rendering, `projects create` runs the extension's `project-setup` job when it declares one (for Go: adds the module to `go.work` and runs `go mod tidy`). If it fails, the project is kept and create names the command to rerun with `--force`.
 
 ## Official templates
 
