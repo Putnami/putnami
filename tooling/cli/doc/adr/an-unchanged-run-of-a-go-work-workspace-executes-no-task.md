@@ -56,7 +56,13 @@ projects](a-project-pattern-stops-at-nested-project-roots.md).** The
 CLI stops every project and closure pattern at the root of a project nested
 in the project it reads, and the Go code generator and config extraction
 stop at a nested `go.mod`, so neither path below reaches the client module
-nested in a workload. What this section measured before that change: a
+nested in a workload. A check holds it: a `go.work` workspace whose
+workload nests a project generating its Go client into the workload's
+module runs the workload alone, so the workload's generate, compile and tidy
+check key before the client exists, then runs the whole workspace, which
+generates the client and serves those three tasks, then runs it again
+unchanged and executes no task
+(`TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask`). What this section measured before that change: a
 selector that lists a Go module's own sources, less the modules nested below
 it, was built and measured, then withdrawn: it does not keep a write into a
 nested module out of the enclosing project's keys. Two paths still reached
@@ -112,7 +118,8 @@ success, moves when an import changes. `build` waits for the client
 generation of the project's dependencies, as `lint` and `test` do, so a
 client a closure project generates is written before the check keys it. A
 client nested in a module of the checked project is not ordered before it,
-and re-keys the check after a cold run (B2).
+and needs no edge: the check's patterns stop at the nested project's root,
+so the client's generation moves no key of the check (B2).
 
 The CLI records a skipped result of a deterministic task only when it is not
 `host-unsupported`. That is CLI contract 37, `RecordedSkipContract`. A task
@@ -166,14 +173,15 @@ The same container and workspace tree, with the CLI, `@putnami/go` and
 are served from the run after the first. That measurement ran with the
 withdrawn source selector of B2 and before the tidy check required a
 `go.work`-provided module: every absent module it met is one the workspace's
-`go.work` replaces, so the recorded skips stay; the workload lints of B2 run
-again after a cold run whenever the run orders them before the nested
-client's generation, as at main. What still executes:
+`go.work` replaces, so the recorded skips stay; the workload lints of B2 ran
+again after a cold run whenever the run ordered them before the nested
+client's generation, until project patterns stopped at nested project roots.
+What still executed then:
 
 | Tasks | Why |
 |---|---|
 | 5 `build~@putnami/go~tidy-check` | The module has no local replace for a workspace module, so tidy asks the module origin, and this container's network refuses the workspace's private modules with 403: the skip is marked `host-unsupported` and not recorded. `putnami projects sync` in the workspace adds those replaces; an origin that answers absent would also let the skip be recorded |
-| The workload lints, compile, generate and tidy check of B2, after a cold run | Order-dependent, as above, until project patterns stopped at the nested client's root |
+| The workload lints, compile, generate and tidy check of B2, after a cold run | Order-dependent, as above. Closed since project patterns stop at the nested client's root: the check above executes none of them |
 | `cloud-image-layers` and the two tasks of the workspace's own extension | Uncached by declaration, as above |
 | `breaking-marker`, `feature-coverage-ratchet` | Uncached by declaration; keying them on the change history is another change |
 

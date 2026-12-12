@@ -91,7 +91,7 @@ const (
 		"the language commands depend on client-generate, and the plan marks this key movable, since the run that precomputes it has not generated the client yet."
 	tidyCheckClientReason = "The tidy check keys the Go sources of its closure, which hold the clients client-generate writes: " +
 		"@putnami/go build depends on ^client-generate, so the client a closure project generates is written before the check keys it. " +
-		"A client nested in a module of the checked project is not ordered before it, and re-keys the check after a cold run (ADR an-unchanged-run-of-a-go-work-workspace-executes-no-task, B2)."
+		"A client nested in a module of the checked project is not ordered before it and needs no edge: the check's patterns stop at the nested project's root (ADR an-unchanged-run-of-a-go-work-workspace-executes-no-task, B2)."
 	generatedClientGitReason = "Only a file a project commits is a Git candidate there, and a generated client is built, not committed " +
 		"(clientgen ADR a-generated-client-is-built-not-committed): the workspace ignores it, and the clientgen guard reports a tracked one."
 )
