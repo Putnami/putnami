@@ -3,9 +3,9 @@
   "protocolVersion": 1,
   "feature": "tooling/specification-driven-development",
   "outcomes": [
-    "A workspace that does not declare this extension carries no SDD surface and no cost.",
+    "Without this extension, a workspace carries no SDD surface and no cost.",
     "A workspace that declares it gets features, specs, architecture and decisions checked by the same planner, cache and exit codes as build and test.",
-    "A terminal and a script asking the same question get the same answer from one engine."
+    "A terminal and a script get the same answer from one engine."
   ],
   "nonGoals": [
     "Defining what a feature, spec or architecture declaration means: the protocols do.",
@@ -159,6 +159,10 @@
     {
       "id": "structurizr-models-import-as-manifests",
       "text": "A Structurizr model imports as architecture manifests, adding only."
+    },
+    {
+      "id": "version-pins-agree",
+      "text": "A workspace's Putnami version pins agree."
     }
   ],
   "decisions": [
