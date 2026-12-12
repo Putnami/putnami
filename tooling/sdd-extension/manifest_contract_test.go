@@ -92,10 +92,10 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			},
 		}).
 		Command("validate-workspace", proto.CommandDefinition{
-			Description: "Validate the workspace's architecture declarations against its resolved project graph, the executable-spec enforce floor against the specs.baseline.json each enforced project commits, the settled decisions in the committed decision registries, and the committed <lang>/samples/recipes.json indexes, write .github/CODEOWNERS from the owners each putnami.json declares, check the links of every README.md file and doc/ tree of the workspace, check that the proposed squash commit keeps the breaking marker the commits of the change declare and, when the workspace forbids it, names no agent, and, when the workspace declares a feature-coverage debt list, check that every project carries a feature, a spec or a featureAuthority and that the list holds no entry the merge base with the impacted baseline lacks, check each putnami.verdict-policy.json file and the directory it sits in, and validate the feature manifests of every project and the evidence behind them, stating each finding as an evidence fragment the CLI judges for the projects a run selects.",
+			Description: "Validate the workspace's architecture declarations against its resolved project graph, the executable-spec enforce floor against the specs.baseline.json each enforced project commits, the settled decisions in the committed decision registries, and the committed <lang>/samples/recipes.json indexes, write .github/CODEOWNERS from the owners each putnami.json declares, check the links of every README.md file and doc/ tree of the workspace, check that the proposed squash commit keeps the breaking marker the commits of the change declare and, when the workspace forbids it, names no agent, and, when the workspace declares a feature-coverage debt list, check that every project carries a feature, a spec or a featureAuthority and that the list holds no entry the merge base with the impacted baseline lacks, check each putnami.verdict-policy.json file and the directory it sits in, check that every Putnami version pin names one version, and validate the feature manifests of every project and the evidence behind them, stating each finding as an evidence fragment the CLI judges for the projects a run selects.",
 			Activation:  "workspace-once",
 			Traits:      &proto.CommandTraits{Kind: proto.CommandKindCriteria},
-			// The twelve steps are independent workspace-wide steps; none reads
+			// The thirteen steps are independent workspace-wide steps; none reads
 			// another's answer, so no dependsOn orders them.
 			Run: []proto.PipelineStep{
 				{ID: "architecture", Task: "architecture-validate"},
@@ -109,6 +109,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 				{ID: "feature-coverage", Task: "feature-coverage-validate"},
 				{ID: "feature-coverage-ratchet", Task: "feature-coverage-ratchet-validate"},
 				{ID: "verdict-policy", Task: "verdict-policy-validate"},
+				{ID: "version-pins", Task: "version-pins-validate"},
 				{ID: "features", Task: "features-validate"},
 			},
 		}).
@@ -452,6 +453,30 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			Cache: cacheEnabledNoOutput(),
 			Outputs: map[string]proto.TaskOutputPort{
 				"data": {Description: "Feature-coverage ratchet report: whether the gate is adopted, the baseline, the merge base, the current and merge-base debt lists, the new entries, and diagnostics in list order."},
+			},
+			Declares: sdkmanifest.Declares(),
+		}).
+		Task("version-pins-validate", proto.TaskDefinition{
+			// It reads the extension pins, so it keys them: no ExtensionPins.
+			Description: "Check that every Putnami version pin of the workspace names one version: an extension or template putnami.workspace.json pins to an exact release and the release putnami.lock.json records for it, an @putnami/* npm package pinned to an exact version in the dependency sections, overrides, resolutions and catalogs of every package.json, and a go.putnami.dev module replaced with a version in go.work and in the go.mod of each module go.work uses. " +
+				"A pin that names two versions fails with sdd.version_pins_disagree, naming each place and version, and says that pins move only through putnami upgrade; a file that holds pins and does not parse fails with sdd.version_pins_unreadable. " +
+				"A range, a channel, latest, an empty constraint, a local path, workspace:* and catalog: pin nothing, and a go.mod require is never compared. " +
+				"Inside a Git work tree the task reads the candidate cut from its job context, so an ignored file is never read, and it never enters .gen, .git, .putnami, dist, node_modules, out, testdata or vendor. " +
+				"The key names every file that holds a pin, the extension pins included, and the cut's listing.",
+			Kind:      "command",
+			Command:   "{extensionRuntime}",
+			Args:      []string{"version-pins-validate"},
+			Cwd:       "{workspaceRoot}",
+			TimeoutMs: 120000,
+			// The pins port names each file that holds a pin. The step lists
+			// the package.json files from the candidate cut its context carries.
+			Inputs: map[string]proto.TaskInputPort{
+				"candidateFiles": {From: "runtime"},
+				"pins":           {From: "workspace", Files: versionPinFiles},
+			},
+			Cache: cacheEnabledNoOutput(),
+			Outputs: map[string]proto.TaskOutputPort{
+				"data": {Description: "Version pin report: the files read, the number of exact pins, each pin that names more than one version with its places, and sorted diagnostics."},
 			},
 			Declares: sdkmanifest.Declares(),
 		}).
@@ -938,9 +963,9 @@ func TestValidationCommandsCarryTheActivationsD1Settles(t *testing.T) {
 	if workspace.Activation != "workspace-once" {
 		t.Errorf("validate-workspace activation = %q, want workspace-once", workspace.Activation)
 	}
-	// The twelve workspace-wide steps are independent — none reads another's
+	// The thirteen workspace-wide steps are independent — none reads another's
 	// answer — so no dependsOn orders them.
-	if len(workspace.Run) != 12 ||
+	if len(workspace.Run) != 13 ||
 		workspace.Run[0].Task != "architecture-validate" ||
 		workspace.Run[1].Task != "specs-ratchet-validate" ||
 		workspace.Run[2].Task != "decisions-validate" ||
@@ -952,7 +977,8 @@ func TestValidationCommandsCarryTheActivationsD1Settles(t *testing.T) {
 		workspace.Run[8].Task != "feature-coverage-validate" ||
 		workspace.Run[9].Task != "feature-coverage-ratchet-validate" ||
 		workspace.Run[10].Task != "verdict-policy-validate" ||
-		workspace.Run[11].Task != "features-validate" ||
+		workspace.Run[11].Task != "version-pins-validate" ||
+		workspace.Run[12].Task != "features-validate" ||
 		len(workspace.Run[1].DependsOn) != 0 ||
 		len(workspace.Run[2].DependsOn) != 0 ||
 		len(workspace.Run[3].DependsOn) != 0 ||
@@ -963,8 +989,9 @@ func TestValidationCommandsCarryTheActivationsD1Settles(t *testing.T) {
 		len(workspace.Run[8].DependsOn) != 0 ||
 		len(workspace.Run[9].DependsOn) != 0 ||
 		len(workspace.Run[10].DependsOn) != 0 ||
-		len(workspace.Run[11].DependsOn) != 0 {
-		t.Errorf("validate-workspace pipeline = %+v, want the architecture step, the specs ratchet, the decision gate, the recipe gate, the CODEOWNERS step, the documentation link gate, the breaking-marker step, the agent-attribution step, the feature-coverage gate, its ratchet, the verdict policy gate and the features step", workspace.Run)
+		len(workspace.Run[11].DependsOn) != 0 ||
+		len(workspace.Run[12].DependsOn) != 0 {
+		t.Errorf("validate-workspace pipeline = %+v, want the architecture step, the specs ratchet, the decision gate, the recipe gate, the CODEOWNERS step, the documentation link gate, the breaking-marker step, the agent-attribution step, the feature-coverage gate, its ratchet, the verdict policy gate, the version pin gate and the features step", workspace.Run)
 	}
 	// Both are user-facing: they are what `putnami validate` and the CI gate
 	// run. The internal self-check is the only hidden command here.
@@ -1119,6 +1146,9 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 		// The step lists the policy files from the candidate cut its context
 		// carries, so its key folds the cut's listing.
 		"verdict-policy-validate": {"policies": "workspace", "layout": "workspace", "candidateFiles": "runtime", "membership": "workspace"},
+		// The pins sit in files no project owns: the root's configuration
+		// and lock, go.work, and the manifests of every directory.
+		"version-pins-validate": {"pins": "workspace", "candidateFiles": "runtime"},
 	}
 	for _, name := range sortedKeys(wantScopes) {
 		task := m.Tasks[name]
@@ -1267,6 +1297,43 @@ func TestTheVerdictPolicyStepKeysOnTheFileItNames(t *testing.T) {
 	}
 	if !reflect.DeepEqual(task.Inputs, want) {
 		t.Errorf("inputs = %+v, want %+v", task.Inputs, want)
+	}
+	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
+		t.Errorf("cache = %+v, want enabled with noOutput: the key holds every file the task reads", task.Cache)
+	}
+}
+
+// versionPinFiles is the pins port of version-pins-validate: every file that
+// holds a pin, named by its own file name, never a glob such as `**/*.json`.
+var versionPinFiles = []string{
+	"putnami.workspace.json",
+	"putnami.lock.json",
+	"go.work",
+	"package.json",
+	"**/package.json",
+	"**/go.mod",
+	"!**/.gen/**",
+}
+
+// TestTheVersionPinStepKeysTheFilesThatHoldPins pins the key of
+// version-pins-validate: its pins port names each file that holds a pin, and
+// the task keys the extension pins of putnami.workspace.json and
+// putnami.lock.json, since they are what it compares.
+func TestTheVersionPinStepKeysTheFilesThatHoldPins(t *testing.T) {
+	spectest.Proves(t, "tooling/specification-driven-development", "declared-inputs-cover-the-read-set", "the-cache-policy-matches-the-declared-read-set")
+	task, found := committedManifest(t).Tasks["version-pins-validate"]
+	if !found {
+		t.Fatal("the manifest declares no version-pins-validate task")
+	}
+	want := map[string]proto.TaskInputPort{
+		"candidateFiles": {From: "runtime"},
+		"pins":           {From: "workspace", Files: versionPinFiles},
+	}
+	if !reflect.DeepEqual(task.Inputs, want) {
+		t.Errorf("inputs = %+v, want %+v", task.Inputs, want)
+	}
+	if task.ReadsNoExtensionPin() {
+		t.Error("version-pins-validate declares extensionPins none, but it compares the extension pins: a moved pin would replay a stale verdict")
 	}
 	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
 		t.Errorf("cache = %+v, want enabled with noOutput: the key holds every file the task reads", task.Cache)

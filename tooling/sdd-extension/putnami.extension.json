@@ -298,7 +298,7 @@
       ]
     },
     "validate-workspace": {
-      "description": "Validate the workspace's architecture declarations against its resolved project graph, the executable-spec enforce floor against the specs.baseline.json each enforced project commits, the settled decisions in the committed decision registries, and the committed <lang>/samples/recipes.json indexes, write .github/CODEOWNERS from the owners each putnami.json declares, check the links of every README.md file and doc/ tree of the workspace, check that the proposed squash commit keeps the breaking marker the commits of the change declare and, when the workspace forbids it, names no agent, and, when the workspace declares a feature-coverage debt list, check that every project carries a feature, a spec or a featureAuthority and that the list holds no entry the merge base with the impacted baseline lacks, check each putnami.verdict-policy.json file and the directory it sits in, and validate the feature manifests of every project and the evidence behind them, stating each finding as an evidence fragment the CLI judges for the projects a run selects.",
+      "description": "Validate the workspace's architecture declarations against its resolved project graph, the executable-spec enforce floor against the specs.baseline.json each enforced project commits, the settled decisions in the committed decision registries, and the committed <lang>/samples/recipes.json indexes, write .github/CODEOWNERS from the owners each putnami.json declares, check the links of every README.md file and doc/ tree of the workspace, check that the proposed squash commit keeps the breaking marker the commits of the change declare and, when the workspace forbids it, names no agent, and, when the workspace declares a feature-coverage debt list, check that every project carries a feature, a spec or a featureAuthority and that the list holds no entry the merge base with the impacted baseline lacks, check each putnami.verdict-policy.json file and the directory it sits in, check that every Putnami version pin names one version, and validate the feature manifests of every project and the evidence behind them, stating each finding as an evidence fragment the CLI judges for the projects a run selects.",
       "activation": "workspace-once",
       "traits": {"kind": "criteria"},
       "run": [
@@ -345,6 +345,10 @@
         {
           "id": "verdict-policy",
           "task": "verdict-policy-validate"
+        },
+        {
+          "id": "version-pins",
+          "task": "version-pins-validate"
         },
         {
           "id": "features",
@@ -1655,6 +1659,43 @@
           }
         }
       }
+    },
+    "version-pins-validate": {
+      "description": "Check that every Putnami version pin of the workspace names one version: an extension or template putnami.workspace.json pins to an exact release and the release putnami.lock.json records for it, an @putnami/* npm package pinned to an exact version in the dependency sections, overrides, resolutions and catalogs of every package.json, and a go.putnami.dev module replaced with a version in go.work and in the go.mod of each module go.work uses. A pin that names two versions fails with sdd.version_pins_disagree, naming each place and version, and says that pins move only through putnami upgrade; a file that holds pins and does not parse fails with sdd.version_pins_unreadable. A range, a channel, latest, an empty constraint, a local path, workspace:* and catalog: pin nothing, and a go.mod require is never compared. Inside a Git work tree the task reads the candidate cut from its job context, so an ignored file is never read, and it never enters .gen, .git, .putnami, dist, node_modules, out, testdata or vendor. The key names every file that holds a pin, the extension pins included, and the cut's listing.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "version-pins-validate"
+      ],
+      "cwd": "{workspaceRoot}",
+      "timeoutMs": 120000,
+      "inputs": {
+        "candidateFiles": {
+          "from": "runtime"
+        },
+        "pins": {
+          "from": "workspace",
+          "files": [
+            "putnami.workspace.json",
+            "putnami.lock.json",
+            "go.work",
+            "package.json",
+            "**/package.json",
+            "**/go.mod",
+            "!**/.gen/**"
+          ]
+        }
+      },
+      "outputs": {
+        "data": {
+          "description": "Version pin report: the files read, the number of exact pins, each pin that names more than one version with its places, and sorted diagnostics."
+        }
+      },
+      "cache": {
+        "enabled": true,
+        "noOutput": true
+      },
+      "declares": {}
     },
     "verdict-policy-validate": {
       "extensionPins": "none",

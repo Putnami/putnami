@@ -211,6 +211,40 @@ names it. If a template is declared more than once and the rewrite would leave
 another entry in effect, the command stops before writing the lock and names
 the template: keep one entry for it.
 
+## Move pins only with `putnami upgrade`
+
+A workspace writes its Putnami versions in several files:
+`putnami.workspace.json`, `putnami.lock.json`, the `package.json` manifests
+and `go.work`. `putnami upgrade` writes them all in one run. Do not edit a pin
+by hand, and do not ask an agent to: a hand edit moves one file and leaves the
+others behind. To move one extension, use `putnami extensions install
+<name>@<version>` or `putnami extensions update`, which write the workspace
+file and the lock together.
+
+`putnami validate` checks this rule offline when the workspace declares
+`@putnami/sdd`. It fails when one pin names two versions:
+
+- an extension or template that `putnami.workspace.json` pins to an exact
+  release, and the release `putnami.lock.json` records for it;
+- an `@putnami/*` npm package pinned to two exact versions across the
+  `package.json` files: dependency sections, `overrides`, `resolutions` and
+  catalogs;
+- a `go.putnami.dev` module replaced with two versions across `go.work` and
+  the `go.mod` of the modules it uses.
+
+```text
+version pins: 1 pin(s) name more than one version:
+  npm @putnami/client: apps/web/package.json#dependencies pins 0.7.0-20261211102706-996340e23, package.json#catalog pins 0.7.0-20261210143623-8894c6c70
+Pins move only through `putnami upgrade`, which writes every place at once (`putnami extensions install|update` for one extension); do not edit a pin by hand. Run `putnami upgrade` to align them.
+```
+
+Ranges, channels, `latest`, local paths, `workspace:*` and `catalog:` are
+not pins, so a source workspace passes. Packages and modules may sit at
+different builds: a channel resolves each one on its own. A `go.mod`
+`require` is not compared, because the `go.work` replace decides. See the
+[version pin gate](/docs/labs/spec-driven-development/validation-jobs) for
+every case.
+
 ## Upgrade the global CLI
 
 Inside a workspace, `putnami upgrade` updates the active CLI in
@@ -248,7 +282,7 @@ team uses.
 Verify everything still works:
 
 ```bash
-putnami lint,test,build --impacted
+putnami lint,test,build,validate --impacted
 ```
 
 If the upgrade included breaking changes, the build or test output will surface what needs updating. Use `--output=jsonl` for structured diagnostics if you need to pinpoint exact failures.
