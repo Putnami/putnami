@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = '64630889ad2d44aa';
+export const fingerprint = '86936fd45930c297';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -1937,7 +1937,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: 'fcb1ac872e0adf07',
+  fingerprint: 'e26592d58325a56e',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 
@@ -1980,10 +1980,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_plain(ctx, 2, rt.respond(ctx, R0, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_plain(ctx, 2, rt.respond(ctx, R0, settled), s0, p1),
-      (error: unknown) => settle_GET_plain(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_plain(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_plain(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_plain(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_plain(ctx, 2, rt.respond(ctx, R0, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_plain(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_plain(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_plain(
     ctx: RouteContext,
@@ -2070,10 +2089,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_query(ctx, 2, rt.respond(ctx, R1, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_query(ctx, 2, rt.respond(ctx, R1, settled), s0, p1),
-      (error: unknown) => settle_GET_answers_query(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_answers_query(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_answers_query(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_answers_query(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_query(ctx, 2, rt.respond(ctx, R1, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_answers_query(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_query(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_query(
     ctx: RouteContext,
@@ -2166,10 +2204,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_page(ctx, 2, rt.respond(ctx, R2, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_page(ctx, 2, rt.respond(ctx, R2, settled), s0, p1),
-      (error: unknown) => settle_GET_page(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_page(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_page(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_page(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_page(ctx, 2, rt.respond(ctx, R2, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_page(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_page(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_page(
     ctx: RouteContext,
@@ -2256,10 +2313,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_livez(ctx, 2, rt.respond(ctx, R3, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_livez(ctx, 2, rt.respond(ctx, R3, settled), s0, p1),
-      (error: unknown) => settle_GET_livez(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_livez(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_livez(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_livez(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_livez(ctx, 2, rt.respond(ctx, R3, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_livez(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_livez(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_livez(
     ctx: RouteContext,
@@ -2346,10 +2422,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_healthz(ctx, 2, rt.respond(ctx, R4, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_healthz(ctx, 2, rt.respond(ctx, R4, settled), s0, p1),
-      (error: unknown) => settle_GET_healthz(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_healthz(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_healthz(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_healthz(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_healthz(ctx, 2, rt.respond(ctx, R4, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_healthz(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_healthz(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_healthz(
     ctx: RouteContext,
@@ -2436,10 +2531,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_readyz(ctx, 2, rt.respond(ctx, R5, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_readyz(ctx, 2, rt.respond(ctx, R5, settled), s0, p1),
-      (error: unknown) => settle_GET_readyz(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_readyz(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_readyz(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_readyz(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_readyz(ctx, 2, rt.respond(ctx, R5, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_readyz(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_readyz(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_readyz(
     ctx: RouteContext,
@@ -2526,10 +2640,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_version(ctx, 2, rt.respond(ctx, R6, value), s0, p1); // JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_version(ctx, 2, rt.respond(ctx, R6, settled), s0, p1),
-      (error: unknown) => settle_GET_version(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_version(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_version(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_version(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_version(ctx, 2, rt.respond(ctx, R6, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_version(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_version(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_version(
     ctx: RouteContext,
@@ -2651,10 +2784,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_users(ctx, 2, rt.respond(ctx, R7, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_users(ctx, 2, rt.respond(ctx, R7, settled), s0, p1),
-      (error: unknown) => settle_GET_users(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_users(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_users(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_users(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users(ctx, 2, rt.respond(ctx, R7, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_users(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_users(
     ctx: RouteContext,
@@ -2764,10 +2916,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_users_id(ctx, 2, rt.respond(ctx, R8, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_users_id(ctx, 2, rt.respond(ctx, R8, settled), s0, p1),
-      (error: unknown) => settle_GET_users_id(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_users_id(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_users_id(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_users_id(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users_id(ctx, 2, rt.respond(ctx, R8, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_users_id(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_users_id(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_users_id(
     ctx: RouteContext,
@@ -2854,10 +3025,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_sync(ctx, 2, rt.respond(ctx, R9, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_sync(ctx, 2, rt.respond(ctx, R9, settled), s0, p1),
-      (error: unknown) => settle_GET_answers_sync(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_answers_sync(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_answers_sync(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_answers_sync(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_sync(ctx, 2, rt.respond(ctx, R9, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_answers_sync(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_sync(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_sync(
     ctx: RouteContext,
@@ -2972,10 +3162,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_fields_word(ctx, 2, rt.respond(ctx, R10, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_fields_word(ctx, 2, rt.respond(ctx, R10, settled), s0, p1),
-      (error: unknown) => settle_GET_answers_fields_word(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_answers_fields_word(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_answers_fields_word(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_answers_fields_word(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_fields_word(ctx, 2, rt.respond(ctx, R10, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_answers_fields_word(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_fields_word(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_fields_word(
     ctx: RouteContext,
@@ -3068,10 +3277,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_empty(ctx, 2, rt.respond(ctx, R11, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_empty(ctx, 2, rt.respond(ctx, R11, settled), s0, p1),
-      (error: unknown) => settle_GET_answers_empty(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_answers_empty(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_answers_empty(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_answers_empty(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_empty(ctx, 2, rt.respond(ctx, R11, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_answers_empty(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_empty(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_empty(
     ctx: RouteContext,
@@ -3164,10 +3392,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_throws(ctx, 2, rt.respond(ctx, R12, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_throws(ctx, 2, rt.respond(ctx, R12, settled), s0, p1),
-      (error: unknown) => settle_GET_answers_throws(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_answers_throws(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_answers_throws(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_answers_throws(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_throws(ctx, 2, rt.respond(ctx, R12, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_answers_throws(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_throws(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_throws(
     ctx: RouteContext,
@@ -3260,10 +3507,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_GET_answers_thenable(ctx, 2, rt.respond(ctx, R13, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_GET_answers_thenable(ctx, 2, rt.respond(ctx, R13, settled), s0, p1),
-      (error: unknown) => settle_GET_answers_thenable(ctx, 2, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_GET_answers_thenable(ctx, s0, p1, settled),
+      (error: unknown) => failed_GET_answers_thenable(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_GET_answers_thenable(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_thenable(ctx, 2, rt.respond(ctx, R13, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_GET_answers_thenable(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_GET_answers_thenable(ctx, 2, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_GET_answers_thenable(
     ctx: RouteContext,
@@ -3399,10 +3665,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_POST_users(ctx, 3, rt.respond(ctx, R14, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_POST_users(ctx, 3, rt.respond(ctx, R14, settled), s0, p1),
-      (error: unknown) => settle_POST_users(ctx, 3, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_POST_users(ctx, s0, p1, settled),
+      (error: unknown) => failed_POST_users(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_POST_users(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_POST_users(ctx, 3, rt.respond(ctx, R14, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_POST_users(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_POST_users(ctx, 3, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_POST_users(
     ctx: RouteContext,
@@ -3545,10 +3830,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_PATCH_users_id(ctx, 3, rt.respond(ctx, R15, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_PATCH_users_id(ctx, 3, rt.respond(ctx, R15, settled), s0, p1),
-      (error: unknown) => settle_PATCH_users_id(ctx, 3, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_PATCH_users_id(ctx, s0, p1, settled),
+      (error: unknown) => failed_PATCH_users_id(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_PATCH_users_id(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_PATCH_users_id(ctx, 3, rt.respond(ctx, R15, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_PATCH_users_id(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_PATCH_users_id(ctx, 3, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_PATCH_users_id(
     ctx: RouteContext,
@@ -3674,10 +3978,29 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
     if (!rt.isThenable(value)) {
       return settle_DELETE_users_id(ctx, 3, rt.respond(ctx, R16, value), s0, p1); // endpoint: undefined answers 204; JSON: Response.json
     }
-    return Promise.resolve(value).then(
-      (settled) => settle_DELETE_users_id(ctx, 3, rt.respond(ctx, R16, settled), s0, p1),
-      (error: unknown) => settle_DELETE_users_id(ctx, 3, rt.failure(ctx, error), s0, p1),
+    Promise.resolve(value).then(
+      (settled) => answered_DELETE_users_id(ctx, s0, p1, settled),
+      (error: unknown) => failed_DELETE_users_id(ctx, s0, p1, error),
     );
+    return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline
+  }
+  function answered_DELETE_users_id(ctx: RouteContext, s0: unknown, p1: boolean, settled: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_DELETE_users_id(ctx, 3, rt.respond(ctx, R16, settled), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
+  }
+  function failed_DELETE_users_id(ctx: RouteContext, s0: unknown, p1: boolean, error: unknown): void {
+    let answer: RouteResult;
+    try {
+      answer = settle_DELETE_users_id(ctx, 3, rt.failure(ctx, error), s0, p1);
+    } catch (thrown) {
+      answer = Promise.reject(thrown);
+    }
+    rt.settled(ctx, answer);
   }
   function settle_DELETE_users_id(
     ctx: RouteContext,

@@ -478,11 +478,16 @@ and **−47 B** on health, **+2.9 µs** and **+1239 B** on get, **+7.4 µs** and
   in the deadline, takes a deadline queue entry and records its arrival.
 - **Body bound.** Each write request reads its `Content-Length` header, and
   its body read awaits the bound's check, a call it skips with the bound off.
-- **Async context.** Off, a generated route for an asynchronous handler
-  builds its continuations for each request, and holds its deadline through a
-  promise chain of its own; on, it shares them per route and reads the request
-  from the async context: get and list allocate less with it. On insert, it
-  adds 126 B, a cause not identified. `logger()` does not work without it, so
+- **Async context.** When this table was measured, a generated route for an
+  asynchronous handler built its continuations for each request with async
+  context off, and held its deadline through a promise chain of its own; on,
+  it shares them per route and reads the request from the async context: get
+  and list allocated less with it. Off, a route held to its deadline now
+  settles it from its continuations, with no chain of its own; those
+  continuations are still two closures built for each request, as on any
+  route whose forms keep more than one passed flag, so get allocates about
+  70 B more than with async context on. On insert, async context adds 126 B,
+  a cause not identified. `logger()` does not work without it, so
   that row measures the server, not a working request log.
 - **CPU reads.** The bench sends no `Accept` header, so health is answered
   from a response built at start, before any context: neither the deadline
@@ -560,7 +565,10 @@ body bound included. With `asyncContext` on, the answer of an asynchronous
 handler on a route whose forms keep no state past the handler, or only one
 passed flag, goes to continuations the module builds once per route: they read the
 request's context from the async context, so the request builds no closure
-for them. A route whose forms keep more state keeps a closure per request.
+for them. A route whose forms keep more state keeps a closure per request,
+as does every route with `asyncContext` off; on a route held to its
+deadline, those closures settle the held answer themselves, with no promise
+chain of their own.
 
 The module carries the fingerprint of the shape it was generated for. A
 server of another shape (another structural option such as `asyncContext`
@@ -577,9 +585,9 @@ in its own lines, in the order its compiled route runs them: each form's
 `leave` innermost first, and a `fail` for an error past the forms inside it.
 The answer that waits past `requestTimeoutMs` answers 408, and a body over
 `maxBodySizeBytes` (or the route's own limit) answers 413, as on every
-compiled path. Where those per-route continuations serve an asynchronous
-handler, they answer the request held to its deadline (`rt.hold`); any other
-answer is held by `rt.held`:
+compiled path. Where continuations serve an asynchronous handler, whether
+built once per route or for each request, they answer the request held to
+its deadline (`rt.hold`); any other answer is held by `rt.held`:
 
 ```typescript
 p0 = F8_0.passes(ctx); // http({ securityHeaders }): passes

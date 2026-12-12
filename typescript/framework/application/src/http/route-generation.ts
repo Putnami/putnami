@@ -206,7 +206,7 @@ export const BUILD_ROUTES_MODULE = '.gen/src/http/routes.gen.ts';
 export const ROUTES_LOADER_KEY = 'routes-loader';
 
 /** Bumped when the emitted code changes for the same shape: a module of an older generator is another shape. */
-const GENERATOR_VERSION = 8;
+const GENERATOR_VERSION = 9;
 
 /** One form acting on a generated route, outermost first. */
 export interface GeneratedFormShape {
@@ -750,6 +750,33 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
       out.push(line(2, `function failed${index}${variant.suffix}(error: unknown): RouteResult {`));
       out.push(line(4, 'const ctx = rt.current();', 'the context inContext ran with'));
       out.push(line(4, `return ${settleWith(variant.states, 'rt.failure(ctx, error)')};`));
+      out.push(line(2, '}'));
+    }
+    out.push(...emitHelpers(route, name, forms));
+    return out;
+  }
+  if (shape.deadlines) {
+    // The continuations answer the held request themselves: its answer takes no promise of its own.
+    // Without the async context to read it from, each carries the request, and the forms' states, as arguments.
+    const carried = args('ctx', forms.states);
+    out.push(line(4, 'Promise.resolve(value).then('));
+    out.push(line(6, `(settled) => answered_${name}(${args(carried, 'settled')}),`));
+    out.push(line(6, `(error: unknown) => failed_${name}(${args(carried, 'error')}),`));
+    out.push(line(4, ');'));
+    out.push(line(4, 'return rt.hold(ctx);', 'http({ requestTimeoutMs }): on, 408 past the deadline'));
+    out.push(line(2, '}'));
+    for (const [kind, param, expression] of [
+      ['answered', 'settled: unknown', `rt.respond(ctx, ${record}, settled)`],
+      ['failed', 'error: unknown', 'rt.failure(ctx, error)'],
+    ] as const) {
+      out.push(...signature(2, `${kind}_${name}`, ['ctx: RouteContext', ...forms.stateParams, param], 'void'));
+      out.push(line(4, 'let answer: RouteResult;'));
+      out.push(line(4, 'try {'));
+      out.push(line(6, `answer = ${settle(n, expression)};`));
+      out.push(line(4, '} catch (thrown) {'));
+      out.push(line(6, 'answer = Promise.reject(thrown);'));
+      out.push(line(4, '}'));
+      out.push(line(4, 'rt.settled(ctx, answer);'));
       out.push(line(2, '}'));
     }
     out.push(...emitHelpers(route, name, forms));

@@ -11,6 +11,8 @@ import {
   resetLoggerConfig,
   setLogLevel,
   setRootLogger,
+  HttpException,
+  tryContext,
 } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { MemorySink } from '@putnami/runtime/testing';
@@ -746,6 +748,9 @@ function expectedAnswer(probe: Probe, config: ReferenceConfig): Answered {
 /** Whether the server negotiates content in `config`: the `GET /page` route then keeps its compiled negotiation. */
 const negotiates = (config: ReferenceConfig) => config === 'negotiated' || config === 'defaults';
 
+/** Whether the server holds each request to a deadline short enough for the slow route to pass it. */
+const deadlined = (config: ReferenceConfig) => config === 'deadline' || config === 'deadline-off';
+
 /**
  * A run of the differential corpus: a reference configuration, started with the telemetry the
  * environment switches on (`OTEL_EXPORTER_OTLP_ENDPOINT`, to a collector no request reaches) when `telemetry`.
@@ -862,7 +867,7 @@ async function differentialCorpus(runs: readonly CorpusRun[]): Promise<void> {
     const sink = new MemorySink();
     setRootLogger(new Logger([sink]));
     setLogLevel('debug');
-    const wait = config === 'deadline' ? SLOW_MS : 0;
+    const wait = deadlined(config) ? SLOW_MS : 0;
     const module = emitted.get(corpusModuleKey(run));
     if (!module) throw new Error(`no routes emitted for ${config}`);
     const { module: routes, calls } = watched(module);
@@ -886,7 +891,7 @@ async function differentialCorpus(runs: readonly CorpusRun[]): Promise<void> {
     expect({ config, routes: [...(listedRoutes ?? [])].sort() }).toEqual({ config, routes: compiledRoutes.sort() });
     // The deadline acts where it is on: the slow route answers past it.
     const late = await send(served.base, { name: 'late', method: 'GET', path: '/answers/slow' });
-    expect({ config, status: late.status }).toEqual({ config, status: config === 'deadline' ? 408 : 200 });
+    expect({ config, status: late.status }).toEqual({ config, status: deadlined(config) ? 408 : 200 });
     // A difference names its request: a drawn one replays from SEED and its index.
     const statuses = new Map<Probe, number>();
     const answered = new Map<Probe, { answered: Answered; route?: string }>();
@@ -1244,7 +1249,7 @@ describe('generated routes', () => {
     },
     async () => {
       await differentialCorpus(
-        ['bare', 'matched', 'off', 'negotiated', 'deadline'].map((config) => ({ config }) as CorpusRun),
+        ['bare', 'matched', 'off', 'negotiated', 'deadline', 'deadline-off'].map((config) => ({ config }) as CorpusRun),
       );
     },
     120_000,
@@ -1446,6 +1451,145 @@ describe('generated routes with forms and a deadline', () => {
       }
     },
   );
+
+  it('holds a request to its deadline through its continuations without async context', async () => {
+    // What a form's leave and the handlers read as the current context: nothing, async context being off.
+    const contexts: unknown[] = [];
+    // Whether the slow route's signal aborted once its deadline answered.
+    const aborted: boolean[] = [];
+    // The ordered route's pending answers, by the number its path names.
+    const ordered = new Map<string, () => void>();
+    function unscopedApp(routes?: GeneratedRoutes) {
+      const server = http({
+        ...CONFIGS.bare,
+        requestTimeoutMs: 1000,
+        asyncContext: false,
+        port: 0,
+        routes: routes ?? false,
+      });
+      // A form that keeps whether it passed: its continuations carry that flag with the request.
+      server.use(
+        middlewareFromForm({
+          option: 'test({ watching })',
+          passes: (ctx) => ctx.headers.get('x-pass') === '1',
+          leave: (ctx, response) => {
+            contexts.push(tryContext());
+            response?.setHeader('x-left', ctx.params['n'] ?? ctx.route);
+            return response;
+          },
+        }),
+      );
+      server.get('/async', async (ctx) => {
+        await Promise.resolve();
+        contexts.push(tryContext());
+        return { async: ctx.params };
+      });
+      server.get(
+        '/ordered/[n]',
+        (ctx) =>
+          new Promise((resolve) => {
+            ordered.set(ctx.params['n'] as string, () => resolve({ n: ctx.params['n'] }));
+          }),
+      );
+      server.get('/conflict', async () => {
+        await Promise.resolve();
+        throw new HttpException('taken', 409);
+      });
+      server.get('/fails', async () => {
+        await Promise.resolve();
+        throw new Error('handler');
+      });
+      server.get('/throws', () => {
+        throw new Error('at once');
+      });
+      server.get(
+        '/slow',
+        (ctx) =>
+          new Promise((resolve) => {
+            ctx.signal?.addEventListener('abort', () => aborted.push(true));
+            slowWaiting.push(() => resolve({ slow: true }));
+          }),
+      );
+      return { app: application().use(server), server };
+    }
+    async function startUnscoped(routes?: GeneratedRoutes) {
+      const { app, server } = unscopedApp(routes);
+      await app.start();
+      stops.push(() => app.stop());
+      return `http://localhost:${server.getServer()?.port}`;
+    }
+    const emitting = unscopedApp();
+    await emitting.app.start();
+    const shape = emitting.server.routeShape();
+    await emitting.app.stop();
+    if (!shape) throw new Error('the server compiled no route shape');
+    const code = emitRoutes(shape);
+    // The continuations settle the held request themselves: no promise chain of its own holds the deadline.
+    expect(code).toContain('return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline');
+    expect(code).toContain('(settled) => answered_GET_async(ctx, p0, settled),');
+    expect(code).not.toContain('rt.inContext(');
+    expectNamedLines(code);
+    // Each generated route function that answered, counted: a server that fell back to its compiled routes counts none.
+    const ran = new Map<string, number>();
+    const module = await importRoutes(code);
+    const counted: GeneratedRoutes = {
+      fingerprint: module.fingerprint,
+      createRoutes(rt) {
+        const table = module.createRoutes(rt);
+        for (const [path, methods] of Object.entries(table)) {
+          for (const [method, route] of Object.entries(methods)) {
+            methods[method] = (req, server) => {
+              ran.set(`${method} ${path}`, (ran.get(`${method} ${path}`) ?? 0) + 1);
+              return route(req, server);
+            };
+          }
+        }
+        return table;
+      },
+    };
+    const compiled = await startUnscoped();
+    const served = await startUnscoped(counted);
+    const answers = async (base: string) => {
+      const out: unknown[] = [];
+      for (const [path, headers] of [
+        ['/async', {}],
+        ['/async', { 'x-pass': '1' }],
+        ['/conflict', {}],
+        ['/conflict', { 'x-pass': '1' }],
+        ['/fails', {}],
+        ['/throws', {}],
+        ['/slow', {}],
+      ] as const) {
+        const answer = await answerOf(await fetch(`${base}${path}`, { headers }));
+        for (const release of slowWaiting.splice(0)) release();
+        out.push({ path, headers, answer });
+      }
+      return out;
+    };
+    const generatedAnswers = await answers(served);
+    for (const route of ['/async', '/conflict', '/fails', '/throws', '/slow']) {
+      expect({ route, ran: (ran.get(`GET ${route}`) ?? 0) > 0 }).toEqual({ route, ran: true });
+    }
+    expect(generatedAnswers).toEqual(await answers(compiled));
+    const text = JSON.stringify(generatedAnswers);
+    for (const status of [200, 409, 500, 408]) expect(text).toContain(`"status":${status}`);
+    // Concurrent requests that settle in the reverse order each answer with their own request.
+    const pending = ['1', '2', '3'].map((n) => fetch(`${served}/ordered/${n}`));
+    while (ordered.size < 3) await Bun.sleep(5);
+    for (const n of ['3', '2', '1']) ordered.get(n)?.();
+    const settled = await Promise.all(
+      pending.map(async (response) => {
+        const answer = await response;
+        return { left: answer.headers.get('x-left'), body: await answer.json() };
+      }),
+    );
+    expect(settled).toEqual(['1', '2', '3'].map((n) => ({ left: n, body: { n } })));
+    expect(ran.get('GET /ordered/:n')).toBe(3);
+    // The deadline stopped the slow request on both servers, and no hook ran in an async context of the app.
+    expect(aborted).toEqual([true, true]);
+    expect(contexts.length).toBeGreaterThan(0);
+    expect(contexts.every((context) => context === undefined)).toBe(true);
+  });
 
   it('names the limit that bounds a body, and emits no bound when none does', async () => {
     /** The lines of the POST route a server with `limit` generates, with `own` as the route's limit. */

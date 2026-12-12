@@ -4,7 +4,7 @@
  * `users` endpoints beside `platform()`'s probes, over an in-memory store,
  * with an update and a delete the subject does not serve,
  * reading `?limit=0` as zero (the subject reads it as its default),
- * in the bench's `bare` and `matched` configurations, `off`, `deadline`, and the server's `defaults`. Beside them,
+ * in the bench's `bare` and `matched` configurations, `off`, `deadline`, `deadline-off`, and the server's `defaults`. Beside them,
  * the answers the subject does not exercise: a synchronous one, one that reads few
  * fields of its context and sets its status, a route that reads its query, an empty one
  * (204), a throw, a thenable, a plain route, and a route whose Accept is
@@ -46,6 +46,13 @@ export const CONFIGS = {
     contentNegotiation: false,
     securityHeaders: { strictTransportSecurity: false },
     requestTimeoutMs: 1000,
+  } satisfies ServerOptions,
+  /** `deadline` without async context: a route's continuations carry its request and settle its deadline. */
+  'deadline-off': {
+    contentNegotiation: false,
+    securityHeaders: { strictTransportSecurity: false },
+    requestTimeoutMs: 1000,
+    asyncContext: false,
   } satisfies ServerOptions,
 } as const;
 
