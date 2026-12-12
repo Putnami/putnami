@@ -33,7 +33,7 @@
       ],
       "program": "the extension runtime: putnami-go, putnami-go-codegen, putnami-ts",
       "count": 854,
-      "reason": "Each task runs as a subprocess of its extension's runtime, with its own context file, environment, deadline and resource reservation (tooling/cli/doc/04-job-execution.md, Subprocess Execution). A task that shares another's execution (test~generate with build~generate) starts none, and test~test runs its projects in batches: 5 processes for 140 Go projects.",
+      "reason": "Each task runs as a subprocess of its extension's runtime, with its own context file, environment, deadline and resource reservation (tooling/cli/doc/01-internals.md, Boot sequence). A task that shares another's execution (test~generate with build~generate) starts none, and test~test runs its projects in batches: 5 processes for 140 Go projects.",
       "heldBy": [
         "plan"
       ]

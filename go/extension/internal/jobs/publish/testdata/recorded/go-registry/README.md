@@ -4,7 +4,7 @@ Each `.http` file is one response from the production Go module registry,
 written by `curl -si --http1.1` and served back by
 `go.putnami.dev/sdk/extension/recorded`. The dry-run probe's tests answer with
 these bytes. They do not author a refusal of their own. See
-[`tooling/cli/doc/23-testing-at-production-boundaries.md`](../../../../../../../../tooling/cli/doc/23-testing-at-production-boundaries.md).
+[`tooling/extension-sdk/recorded`](../../../../../../../../tooling/extension-sdk/recorded).
 
 | File | Request | Recorded |
 | --- | --- | --- |

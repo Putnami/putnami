@@ -28,6 +28,44 @@
 // base64url segments of the recorded sizes — so the size a parser meets is still
 // the production size, and state the redaction in the directory's provenance
 // note.
+//
+// # Replaying
+//
+// HTTP replays an HTTP recording and NewServer serves a sequence of them: the
+// first request gets the first response, the second the second, and so on.
+// After the last response every request goes to the next handler, or gets the
+// last response again when next is nil. A recorded 502 followed by a handler
+// that serves an archive is a retry test.
+//
+// Command loads a command exchange and Executable writes a program that
+// prints the recorded bytes and exits with the recorded status. A Branch
+// replays another exchange when an environment variable holds a value. Use
+// one only for a condition the real command has, such as the first-use install
+// that PUTNAMI_NO_AUTO_INSTALL=1 turns off.
+//
+// # Keeping recordings
+//
+// Each recordings directory, a testdata/recorded/<boundary> directory beside
+// the test, carries a README.md with one row per recording: the request or
+// command that produced it, the date, and every redaction. A recording kept
+// outside testdata does not change the key of the Go test task, so a changed
+// recording would replay the old verdict: add its directory to the project's
+// options.test.filePatterns.
+//
+// A recording may be partly reconstructed when its source kept only part of
+// it, such as the status line and body of a gateway reset without its headers.
+// Its README says which part, and a full recording replaces it when the fault
+// recurs.
+//
+// # What stays authored
+//
+//   - A success body the test builds, such as an archive whose digest the test
+//     checks: record the refusal, build the success.
+//   - A sentinel handler that fails the test if it is ever called.
+//   - A fake that records the argv or environment it receives, when that input
+//     is what the test asserts.
+//   - A shape nothing can produce today, such as a cloud that predates a flag.
+//     Say so in the test's comment.
 package recorded
 
 import (

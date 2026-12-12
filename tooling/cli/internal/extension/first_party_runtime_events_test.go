@@ -22,9 +22,9 @@ import (
 // every later run replays. The one that motivated this test was
 // tooling/scaffold/bin/scaffold-run's no-Go-toolchain SKIP arm.
 //
-// doc/04-job-execution.md states the rule ("Shell extensions that emit JSONL by
-// hand must stamp `"v":2`"); this pins it, because the failure it prevents is
-// silent by construction.
+// tooling/doc/04-extensions.md ("The JSONL event protocol") states the rule
+// (shell extensions that emit JSONL by hand must stamp `"v":2`); this pins it,
+// because the failure it prevents is silent by construction.
 
 // firstPartyBinDirs are the first-party extension script directories. They are
 // listed rather than walked so a directory that disappears is a test failure
