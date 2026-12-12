@@ -1542,9 +1542,23 @@ end. A command whose CLI or command hooks
 would run, and a command other than a job command, is never settled.
 `PUTNAMI_MACHINE_SETTLE=off` in a command's environment keeps it from being
 settled.
-A run of the request the worker holds on a tree changed since then loads and
-plans as usual, and answers from the held run each task the change does not
-reach: the worker only names the paths of the worktree that changed and the
+A run of the request the worker holds on a tree changed since then takes what
+the held run loaded and planned when no changed path can move it, and answers
+from the held run each task the change does not reach. It loads and plans
+again when a changed path is a Putnami configuration, `.gitignore` or
+`.gitattributes` file, a contract document (`schema/openapi.json`), a file a
+step's activation read or an entry created or removed in a directory it
+listed, or a source of an extension discovered in the worktree; when a changed
+path is no regular file: a directory, a link or a removed entry; when the
+selection reads the change
+(`--impacted`, a bare command); and when a metadata input the workspace probe
+records changed, such as a Go or TypeScript source, and the probe, answered
+again, answers otherwise. The version snapshot is read again, since its dirty
+hash folds the change. The settling run that follows plans the tree itself;
+when the fingerprint of its plan differs from that of the plan the run took,
+the worker withdraws everything it holds
+([ADR](adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md)).
+The worker only names the paths of the worktree that changed and the
 directories its watcher does not enter (such as `node_modules`, `dist` and
 `vendor`), and the run decides from its plan which tasks they reach. A task
 is computed when a changed path or a build stamp the run rewrote can change a
@@ -1565,8 +1579,9 @@ key reads or a Putnami configuration, `.gitignore` or `.gitattributes` file,
 when the journal lost events, when more than 256 paths changed, or when a
 remote cache negotiates the plan, which keys every task. A task that keys on
 Git candidates may read any path of the repository, so any change reaches it.
-`putnami machine status` shows how many tasks the last such run answered and
-how many it keyed. On macOS, which has no watcher, every run computes.
+`putnami machine status` shows how many tasks the last such run answered,
+keyed and looked up, how many workspace loads and plans it computed, and why
+it loaded and planned again. On macOS, which has no watcher, every run computes.
 
 ```mermaid
 sequenceDiagram
@@ -1582,7 +1597,7 @@ sequenceDiagram
   C->>W: same request, unchanged tree
   W-->>C: answered from memory
   C->>W: same request, one source file changed
-  Note over W: the journal names the changed path
+  Note over W: the journal names the changed path:<br/>no load or plan reads it, the held plan is taken
   W->>S: keys and lookups of the tasks the change reaches
   W-->>C: the others answered from memory
 ```

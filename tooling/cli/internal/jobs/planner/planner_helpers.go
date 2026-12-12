@@ -107,6 +107,7 @@ func hasActivationFiles(projRoot string, patterns []string, cache *planCache) bo
 		// not enter.
 		rel, err := filepath.Rel(cache.wsRoot, projRoot)
 		if cache.wsRoot == "" || cache.rootsDigest == "" || err != nil {
+			workspace.NoteUnwitnessedActivation()
 			v := hasActivationFilesUncached(projRoot, patterns, cache.projectRoots)
 			cache.hasFiles[key] = v
 			return v
@@ -121,6 +122,7 @@ func hasActivationFiles(projRoot string, patterns []string, cache *planCache) bo
 		cache.hasFiles[key] = v
 		return v
 	}
+	workspace.NoteUnwitnessedActivation()
 	return hasActivationFilesUncached(projRoot, patterns, nil)
 }
 

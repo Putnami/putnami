@@ -508,6 +508,10 @@ type Request struct {
 	// UNEXPORTED for the same reason preparation is: the engine arms it, and
 	// nothing an adapter can set replaces it.
 	hold *heldRun
+	// probeSnapshot is the snapshot of the probe's metadata inputs phase 1d
+	// synchronized, empty when no provider binds: what a held run's phases
+	// read of the worktree through the probe (heldRun.answersChanged).
+	probeSnapshot *workspace.Snapshot
 	// settling says the run is a machine worker's settling run (HeldSettling):
 	// Run sets it before anything else.
 	settling bool

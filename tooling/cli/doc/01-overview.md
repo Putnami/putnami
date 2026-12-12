@@ -159,3 +159,4 @@ does better edits the record in place, with its evidence.
 - [An impacted selection runs the tasks a toolchain pin move re-keys](adr/an-impacted-selection-runs-the-tasks-a-toolchain-pin-move-re-keys.md)
 - [A task that reads no extension pin keeps its key across a pin move](adr/a-task-that-reads-no-extension-pin-keeps-its-key-across-a-pin-move.md)
 - [A cached task keys the change history it reads](adr/a-cached-task-keys-the-change-history-it-reads.md)
+- [A warm change reuses the held plan when no changed path reaches it](adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md)

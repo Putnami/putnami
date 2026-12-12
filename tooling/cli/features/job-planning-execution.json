@@ -268,7 +268,8 @@
             "an-answered-unchanged-run-starts-no-git-process",
             "an-unchanged-validate-is-answered-from-memory",
             "without-it-the-run-after-a-cold-run-does-the-work-of-a-run-in-a-row",
-            "without-it-a-changed-tree-run-keys-only-what-the-change-reaches"
+            "without-it-a-changed-tree-run-keys-only-what-the-change-reaches",
+            "a-changed-leaf-run-works-only-on-what-it-reaches"
           ]
         }
       },

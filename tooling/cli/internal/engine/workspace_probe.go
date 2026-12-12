@@ -52,6 +52,7 @@ func synchronizeWorkspaceProbe(
 ) int {
 	bindings := WorkspaceProviderBindings(ctx, ws, ws.Root, discovered, req.preparation)
 	if len(bindings) == 0 {
+		req.probeSnapshot = &workspace.Snapshot{}
 		return ExitSuccess
 	}
 
@@ -82,6 +83,7 @@ func synchronizeWorkspaceProbe(
 	}
 
 	ws.AdoptProbeView(outcome.Merged)
+	req.probeSnapshot = outcome.Snapshot
 	reportProbeDiagnostics(req, ws, outcome)
 	return ExitSuccess
 }

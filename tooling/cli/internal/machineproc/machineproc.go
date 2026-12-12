@@ -160,6 +160,19 @@ type MemoryDecision struct {
 	// from its record, and FilesRead the files it read.
 	DigestsAnswered int `json:"digestsAnswered,omitempty"`
 	FilesRead       int `json:"filesRead,omitempty"`
+	// WorkspaceLoads counts the workspace loads the run computed: App.Run's
+	// load before it dispatched a job command, and the load of each engine
+	// run that computed its phases 1 to 3. PlansComputed counts those engine
+	// runs, which planned too; an engine run that took what the held run
+	// computed counts in neither.
+	WorkspaceLoads int `json:"workspaceLoads,omitempty"`
+	PlansComputed  int `json:"plansComputed,omitempty"`
+	// Replanned says why an engine run offered the held run on a changed
+	// tree loaded and planned: a changed path reached what its phases read.
+	Replanned string `json:"replanned,omitempty"`
+	// CacheLookups counts the tasks whose entry the run's plans looked up in
+	// the store; a task answered from memory is not looked up.
+	CacheLookups int `json:"cacheLookups,omitempty"`
 }
 
 // Reply answers a request.

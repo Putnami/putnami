@@ -1048,6 +1048,7 @@ func (s *Scheduler) lookupRestoreOrClaim(
 		}
 		return hash, nil, noop
 	}
+	s.lookups.Add(1)
 	return s.lookupDeclaredEntry(ctx, job, hashCopy, mu, hashes, admission, lazy)
 }
 

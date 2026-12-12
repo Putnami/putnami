@@ -6,6 +6,7 @@ import (
 
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
@@ -55,7 +56,16 @@ func takeHeldDispatch(wsRoot string, args []string) *heldDispatch {
 		return nil
 	}
 	held, ok := machineproc.TakeDispatch(wsRoot).(*heldDispatch)
-	if !ok || held.root != wsRoot || !slices.Equal(held.args, args) {
+	if !ok {
+		// On a changed tree, what the held run loaded is taken when no
+		// changed path reaches a file it read: the configuration files and
+		// the extensions discovery found in the worktree.
+		record, changed := machineproc.TakeChangedDispatch(wsRoot)
+		if held, ok = record.(*heldDispatch); !ok || held == nil || engine.ChangedConfiguration(wsRoot, changed, held.extensionRoots()) != "" {
+			return nil
+		}
+	}
+	if held.root != wsRoot || !slices.Equal(held.args, args) {
 		return nil
 	}
 	if moved := held.movedManifest(); moved != "" {
@@ -63,6 +73,22 @@ func takeHeldDispatch(wsRoot string, args []string) *heldDispatch {
 		return nil
 	}
 	return held
+}
+
+// extensionRoots are the directories of the extensions the held dispatch
+// discovered, as declared and, for one reached through a directory link, as
+// resolved.
+func (h *heldDispatch) extensionRoots() []string {
+	roots := make([]string, 0, len(h.extensions))
+	for _, ext := range h.extensions {
+		if ext != nil && ext.Path != "" {
+			roots = append(roots, filepath.Clean(ext.Path))
+			if resolved, err := filepath.EvalSymlinks(ext.Path); err == nil {
+				roots = append(roots, resolved)
+			}
+		}
+	}
+	return roots
 }
 
 // Witnesses are the stats of the paths discovery probed for an extension:

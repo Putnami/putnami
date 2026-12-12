@@ -87,7 +87,11 @@ var memory = struct {
 	// kept, and not stopped by a request: the worker does not settle that
 	// request again until it holds a run of the worktree.
 	unsettled map[string]string
-}{watched: map[string]bool{}, held: map[string]*heldRun{}, gitDirs: map[string][]string{}, gitLayout: map[string]gitLayout{}, gitConfig: map[string]*gitConfigMemo{}, unsettled: map[string]string{}}
+	// reusedPlans is, per worktree, the fingerprint of the plan the last
+	// request took from the held run on a changed tree (Planned), until the
+	// next request that is not a settling run.
+	reusedPlans map[string]string
+}{reusedPlans: map[string]string{}, watched: map[string]bool{}, held: map[string]*heldRun{}, gitDirs: map[string][]string{}, gitLayout: map[string]gitLayout{}, gitConfig: map[string]*gitConfigMemo{}, unsettled: map[string]string{}}
 
 // runMemory is what the scheduler reads and leaves during the run the worker
 // serves: the records the held run's plans left, offered to the run's plans
@@ -156,6 +160,20 @@ type runMemory struct {
 	// nil unless the decision found the tree changed and nothing else moved.
 	changedOffered []any
 	changed        []string
+	// changedRuns and changedDispatch are what the held run's engine runs
+	// and App.Run computed, offered on a changed tree with changed: the
+	// engine and App.Run take them only when no changed path reaches what
+	// they read (engine.HeldChanged, cli.takeHeldDispatch).
+	changedRuns     []heldEngineRun
+	changedDispatch any
+	// replanned is why the first engine run offered the held run on a
+	// changed tree loaded and planned (Replanned).
+	replanned string
+	// dispatchKept says App.Run handed the worker what it loaded or took
+	// (KeepDispatch): it ran a job command.
+	dispatchKept bool
+	// lookups are the tasks the run's plans looked up in the store (Looked).
+	lookups int
 	// unentered are the directories of the worktree the watcher does not
 	// enter (Watcher.Skipped), which a changed tree weighs as changed
 	// anywhere.
@@ -319,6 +337,84 @@ func (RunMemory) Refused(root, reason string) {
 // is there.
 func (RunMemory) TakeRun(root string) any {
 	return offerRun(root, true)
+}
+
+// TakeChangedRun returns, for the engine run TakeRun was last called for in
+// root, what the held run's engine run at the same position computed, and the
+// paths of the worktree that changed since the held run, for a run the
+// decision found on a changed tree with nothing else moved; nil under the
+// conditions TakeRun has, and once anything changed after the decision. The
+// engine takes it only when no changed path reaches what its phases 1 to 3
+// read (engine.HeldChanged).
+func (RunMemory) TakeChangedRun(root string) (any, []string) {
+	memory.Lock()
+	r := &memory.run
+	i, plan := r.runsTaken-1, r.runPlan
+	if !r.armed || !sameRoot(r.root, root) || r.check == nil || r.computed > 0 || r.planned > 0 ||
+		len(r.changed) == 0 || i < 0 || i >= len(r.changedRuns) || r.changedRuns[i].plan != plan || r.taken != plan {
+		memory.Unlock()
+		return nil, nil
+	}
+	offered, changed, check, w := r.changedRuns[i].record, slices.Clone(r.changed), r.check, memory.watcher
+	memory.Unlock()
+	if !recheck(root, w, check) {
+		return nil, nil
+	}
+	if moved := movedRecord(offered); moved != "" {
+		withdraw(root, "a file the held run's discovery read moved: "+moved)
+		return nil, nil
+	}
+	return offered, changed
+}
+
+// Replanned records why an engine run of the run in root, offered the held
+// run on a changed tree, loaded and planned: the first reason is kept.
+func (RunMemory) Replanned(root, reason string) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if r.armed && sameRoot(r.root, root) && r.replanned == "" {
+		r.replanned = reason
+	}
+}
+
+// Planned hands the worker the fingerprint of the plan an engine run of the
+// run in root handed the scheduler (engine.HeldPlanning): taken from the held
+// run on a changed tree (reused), or computed. The worker keeps the
+// fingerprint of a reused plan, whether or not it keeps the run, until the
+// next request; the settling run that follows plans the tree itself, and a
+// plan of it whose fingerprint differs means a read the reach rule does not
+// name moved the plan: nothing the worker holds is trusted then.
+func (RunMemory) Planned(root, fingerprint string, reused bool) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) {
+		return
+	}
+	if reused {
+		memory.reusedPlans[r.root] = fingerprint
+		return
+	}
+	held, ok := memory.reusedPlans[r.root]
+	if !ok || !r.settling {
+		return
+	}
+	delete(memory.reusedPlans, r.root)
+	if held != fingerprint && r.withdrawn == "" {
+		r.withdrawn = "the plan a run took from the held run on a changed tree differs from the plan of the tree"
+	}
+}
+
+// Looked records how many tasks a plan of the run looked up in the store
+// (scheduler.HeldCounting).
+func (RunMemory) Looked(root string, lookups int) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if r.armed && sameRoot(r.root, root) {
+		r.lookups += lookups
+	}
 }
 
 // PeekRun returns what TakeRun would return for the next engine run of the
@@ -617,7 +713,28 @@ func KeepDispatch(root string, record any, held bool) {
 	if !r.armed || !sameRoot(r.root, root) {
 		return
 	}
-	r.dispatch, r.dispatchHeld = record, held && record != nil
+	r.dispatch, r.dispatchHeld, r.dispatchKept = record, held && record != nil, true
+}
+
+// TakeChangedDispatch returns what the held run's App.Run loaded, and the
+// paths of the worktree that changed since the held run, for the App.Run of
+// a run in root the worker found on a changed tree, before any engine run or
+// plan of it, once the worker checked again what the decision witnessed; nil
+// otherwise. App.Run takes it only when no changed path reaches what it read.
+func TakeChangedDispatch(root string) (any, []string) {
+	memory.Lock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) || r.check == nil || r.changedDispatch == nil ||
+		len(r.changed) == 0 || r.taken > 0 || r.runsTaken > 0 {
+		memory.Unlock()
+		return nil, nil
+	}
+	offered, changed, check, w := r.changedDispatch, slices.Clone(r.changed), r.check, memory.watcher
+	memory.Unlock()
+	if !recheck(root, w, check) {
+		return nil, nil
+	}
+	return offered, changed
 }
 
 // DispatchMoved withdraws everything the held run offers the run in root:
@@ -636,6 +753,7 @@ func withdraw(root, reason string) {
 		return
 	}
 	r.check, r.offered, r.offeredRuns, r.offeredDispatch, r.changedOffered = nil, nil, nil, nil, nil
+	r.changedRuns, r.changedDispatch = nil, nil
 	if r.refused == "" {
 		r.refused = reason
 	}
@@ -687,6 +805,11 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	decision := MemoryDecision{Time: time.Now().UTC().Format(time.RFC3339), Settle: settling}
 	root := worktreeRoot(req.Dir)
 	decision.Root = root
+	if !settling {
+		memory.Lock()
+		delete(memory.reusedPlans, root)
+		memory.Unlock()
+	}
 	if root == "" {
 		decision.Reason = "the command names no workspace"
 		return nil, decision
@@ -757,6 +880,7 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	// request computes on the tree as it stands.
 	if len(changedTree) > 0 && !settling {
 		run.changedOffered, run.changed, run.check = held.plans, changedTree, check
+		run.changedRuns, run.changedDispatch = held.runs, held.dispatch
 		run.unentered = w.Skipped(root)
 		decision.ChangedTree = true
 	}
@@ -786,6 +910,12 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 	decision.Sampled, decision.SampledMillis = run.sampled, run.sampledTime.Milliseconds()
 	decision.TasksAnswered, decision.TasksKeyed = run.answeredTasks, run.keyedTasks
 	decision.DigestsAnswered, decision.FilesRead = run.digests, run.reads
+	decision.PlansComputed, decision.CacheLookups = run.planned, run.lookups
+	decision.WorkspaceLoads = run.planned
+	if run.dispatchKept && !run.dispatchHeld {
+		decision.WorkspaceLoads++
+	}
+	decision.Replanned = run.replanned
 	switch {
 	case run.withdrawn != "":
 		// A sampled answer of the run differed once the run returned: no
@@ -796,6 +926,9 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 		memory.Unlock()
 		decision.Withdrawn = run.withdrawn
 		decision.Kept = "not kept: a sampled answer of the input record differed"
+		if held := memory.withdrawn; strings.HasPrefix(held, "the plan a run took") {
+			decision.Kept = "not kept: " + held
+		}
 	case check != nil:
 		plans, runs := run.plans, run.runs
 		if run.partial || len(plans) == 0 {

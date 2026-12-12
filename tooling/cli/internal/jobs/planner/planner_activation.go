@@ -147,6 +147,8 @@ func stepIsActive(act *extension.StepActivation, scope activationScope) bool {
 		active = treeGateHolds(act, scope, probe)
 		if witnessed {
 			workspace.RecordActivation(scope.wsRoot, key, active, probe)
+		} else {
+			workspace.NoteUnwitnessedActivation()
 		}
 	}
 	if scope.cache != nil {

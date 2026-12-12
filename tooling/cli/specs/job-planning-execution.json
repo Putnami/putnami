@@ -124,6 +124,7 @@
     "tooling/cli/doc/adr/an-unreachable-machine-supervisor-stops.md",
     "tooling/cli/doc/adr/a-cached-task-keys-the-change-history-it-reads.md",
     "tooling/cli/doc/adr/an-unchanged-run-of-a-go-work-workspace-executes-no-task.md",
-    "tooling/cli/doc/adr/a-run-without-the-machine-process-keys-only-what-changed.md"
+    "tooling/cli/doc/adr/a-run-without-the-machine-process-keys-only-what-changed.md",
+    "tooling/cli/doc/adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md"
   ]
 }

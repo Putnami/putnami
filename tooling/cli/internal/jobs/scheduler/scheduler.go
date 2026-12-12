@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.putnami.dev/tooling/cli/internal/abort"
@@ -178,6 +179,9 @@ type SchedulerResult struct {
 	// a plan with a source-bound task holds them (held_partial.go).
 	ignored     []string
 	ignoredRead bool
+	// lookups counts the tasks whose entry the run looked up in the store,
+	// when a machine worker runs the plan.
+	lookups int
 }
 
 // Scheduler executes a DAG of scheduled jobs with parallel goroutines.
@@ -356,6 +360,9 @@ type Scheduler struct {
 	// partialHashes is the run's map of published keys, which a task answered
 	// from partial publishes its held key into.
 	partialHashes map[string]string
+	// lookups counts the tasks whose entry the run looked up in the store,
+	// for the counts a machine worker reports (HeldCounting).
+	lookups atomic.Int64
 	// writtenStamps are the build stamps prepareRun rewrote with a field a
 	// generate asset reads moved, absolute, and movedStamps those with a field
 	// a file pattern of a key reads moved.
@@ -610,6 +617,9 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 		}
 		result := s.Run(ctx)
 		s.saveKept(result)
+		if memory != nil && result != nil {
+			result.lookups = int(s.lookups.Load())
+		}
 		return result
 	})
 }

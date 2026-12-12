@@ -35,15 +35,27 @@ func TestMachineStatusSaysWhyTheWorkerWithdrewWhatItHeld(t *testing.T) {
 }
 
 // `putnami machine status` says how many tasks the last worker run on a
-// changed tree answered from memory and how many it keyed.
+// changed tree answered from memory, keyed and looked up, how many workspace
+// loads and plans it computed, and why it planned again.
 func TestMachineStatusSaysWhatAChangedTreeRunAnswered(t *testing.T) {
 	t.Parallel()
 	var out strings.Builder
 	writeLastMemory(&out, &machineproc.MemoryDecision{
 		Root: "/w", Reason: "the worktree changed: /w/p/src.txt", Kept: "kept",
-		ChangedTree: true, TasksAnswered: 3, TasksKeyed: 3,
+		ChangedTree: true, TasksAnswered: 3, TasksKeyed: 3, CacheLookups: 3,
 	})
-	if want := "On a changed tree: 3 tasks answered from memory, 3 keyed"; !strings.Contains(out.String(), want) {
+	if want := "On a changed tree: 3 tasks answered from memory, 3 keyed, 3 looked up; 0 workspace loads, 0 plans"; !strings.Contains(out.String(), want) {
+		t.Errorf("status says\n%s\nwant %q", out.String(), want)
+	}
+	if strings.Contains(out.String(), "planned again") {
+		t.Errorf("a run that took the held plan says\n%s", out.String())
+	}
+	out.Reset()
+	writeLastMemory(&out, &machineproc.MemoryDecision{
+		Root: "/w", Reason: "the worktree changed: /w/p/putnami.json", Kept: "kept", ChangedTree: true,
+		WorkspaceLoads: 2, PlansComputed: 1, Replanned: "a configuration file changed: /w/p/putnami.json",
+	})
+	if want := "Loaded and planned again: a configuration file changed: /w/p/putnami.json"; !strings.Contains(out.String(), want) {
 		t.Errorf("status says\n%s\nwant %q", out.String(), want)
 	}
 	out.Reset()

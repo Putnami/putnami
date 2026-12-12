@@ -84,8 +84,20 @@ func runOrAnswer(ctx context.Context, req RunRequest, memory HeldRuns, run func(
 		memory.Refused(root, refused)
 	}
 	result = run(takeChangedTree(memory, root))
+	if counting, ok := memory.(HeldCounting); ok && result != nil {
+		counting.Looked(root, result.lookups)
+	}
 	memory.Keep(root, holdRecord(req, result), false)
 	return result
+}
+
+// HeldCounting is the optional half of HeldRuns a worker that reports what a
+// run looked up implements: Looked hands it, for a plan the scheduler ran, how
+// many tasks it looked up in the store, which `putnami machine status` shows
+// and the machine process's tests hold. A task answered from a held record is
+// not looked up, and a plan answered whole reports nothing.
+type HeldCounting interface {
+	Looked(root string, lookups int)
 }
 
 // witnessServed records the witness of the entry job's local hit read, for
