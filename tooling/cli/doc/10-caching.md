@@ -494,6 +494,20 @@ Scoping is about a file's CONTENT. Adding or removing a project-config file
 still moves the key, because the set of files an input selects is part of the
 key by construction.
 
+### A project's patterns stop at the roots of nested projects
+
+A task's `from: "project"` and `from: "closure"` patterns, and the project's
+`filePatterns`, stop at the root of every workspace project nested in the
+project they read: `**/*.go` in a workload does not read the client module
+generated inside it, so an edit there keys and selects that client's tasks
+alone. A pattern whose literal prefix names a nested root, such as
+`clients/ts/src/**`, reads below it, and so does every pattern of a task whose
+input declares `"nestedProjects": true`. An input selector that answers a file
+below a nested root for a task that declares neither fails the task before it
+runs, naming the file. A workspace-once job reads the workspace, in which no
+project is nested. See
+[a project pattern stops at the roots of nested projects](adr/a-project-pattern-stops-at-nested-project-roots.md).
+
 ### A project's declared inputs are per command, never per task
 
 `options.<command>.filePatterns` in a project manifest folds into the key of

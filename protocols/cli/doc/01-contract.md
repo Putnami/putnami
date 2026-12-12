@@ -443,6 +443,13 @@ task's other skips under their key. A reader below 37 would record the marked
 skip and serve it until the task's inputs move, so the floor binds a manifest
 wherever it loads from. Only a manifest with such a task is stamped 37; a
 deterministic task that does not declare it keeps its stamp.
+Contract `38` (`NestedProjectInputsContract`) stops a task's project and
+closure file patterns at the root of every workspace project nested in the
+project they read, unless a pattern names that root, and reads an input port's
+`nestedProjects`: a port that declares it reads below those roots. It raises
+no floor: a reader below 38 stops at no nested root, the wider key, so a
+manifest that declares `nestedProjects` keeps the stamp its other vocabulary
+requires.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

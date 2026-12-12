@@ -142,6 +142,10 @@
     {
       "id": "a-task-that-records-its-skips-requires-rung-37",
       "text": "A task that declares cache.recordsSkips requires contract 37, whose reader never records a skip marked host-unsupported."
+    },
+    {
+      "id": "a-task-may-read-below-nested-projects",
+      "text": "Only a project or closure port may declare nestedProjects, to read below nested project roots; contract 38 names it and raises no floor."
     }
   ],
   "decisions": [

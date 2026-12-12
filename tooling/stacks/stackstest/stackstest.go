@@ -81,6 +81,19 @@ func CheckManifest(t testing.TB, path string, s stacks.Stack) {
 	if got, want := sorted(doc.Runtime.InputSelectors), s.Selectors(); !reflect.DeepEqual(got, want) {
 		t.Errorf("runtime.inputSelectors = %v, want %v", got, want)
 	}
+	// A stack's answer reads no stop of the query and does not skip a
+	// component nested in the asked one: its tools may read below that root
+	// (an MSBuild glob, a linter run on the directory), so every project
+	// port that names one of its selectors declares nestedProjects, which
+	// keys and selects what the answer lists below a nested root.
+	for name, task := range m.Tasks {
+		for port, input := range task.Inputs {
+			if (input.From == proto.TaskInputFromProject || input.From == proto.TaskInputFromClosure) &&
+				slices.ContainsFunc(input.Files, func(f string) bool { return slices.Contains(s.Selectors(), f) }) && !input.NestedProjects {
+				t.Errorf("task %s input %s names a stack selector without nestedProjects", name, port)
+			}
+		}
+	}
 	for name := range doc.Commands {
 		if !s.Profile.HasTask(name) && slices.Contains(stacks.TaskNames, name) {
 			t.Errorf("command %s runs a task the profile does not declare", name)

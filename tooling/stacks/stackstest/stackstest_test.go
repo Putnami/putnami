@@ -127,6 +127,9 @@ func TestCheckManifestReportsEachDrift(t *testing.T) {
 		"cache": {func(m map[string]any) {
 			obj(m, "tasks", "test-run", "cache")["enabled"] = false
 		}, "cache.enabled = false, want true"},
+		"nested projects": {func(m map[string]any) {
+			delete(obj(m, "tasks", "test-run", "inputs", "sources"), "nestedProjects")
+		}, "names a stack selector without nestedProjects"},
 		"undeclared command": {func(m map[string]any) {
 			obj(m, "commands")["build"] = map[string]any{"description": "Build.", "run": []any{map[string]any{"id": "build", "task": "lint-run"}}}
 		}, "command build runs a task the profile does not declare"},

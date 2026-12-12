@@ -869,7 +869,7 @@
     },
     "project-decisions-validate": {
       "extensionPins": "none",
-      "description": "Prove one project's decision registry, a decisions/ directory with one <id>.json file per decision or one decisions.json, against the candidate files its checks' globs name inside the project directory. A violation fails naming the decision — id, statement and settled date — and an absent registry is adoption. The root registry belongs to validate-workspace. The task is keyed on what the decisions:project input selector lists, the registry and every file a glob matches on the disk, with the listing of the project's Git candidate cut and the workspace membership beside them, so --projects and --impacted select it like any other task, and an edit to a file no glob names replays the verdict from the cache.",
+      "description": "Prove one project's decision registry, a decisions/ directory with one <id>.json file per decision or one decisions.json, against the candidate files its checks' globs name inside the project directory. A violation fails naming the decision — id, statement and settled date — and an absent registry is adoption. A glob that reaches a file of a project nested in the project fails, naming the registry the decision belongs in, so the decisions input declares nestedProjects and its selector may list that file. The root registry belongs to validate-workspace. The task is keyed on what the decisions:project input selector lists, the registry and every file a glob matches on the disk, with the listing of the project's Git candidate cut and the workspace membership beside them, so --projects and --impacted select it like any other task, and an edit to a file no glob names replays the verdict from the cache.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -882,7 +882,8 @@
           "from": "project",
           "files": [
             "decisions:project"
-          ]
+          ],
+          "nestedProjects": true
         },
         "membership": {
           "from": "workspace",

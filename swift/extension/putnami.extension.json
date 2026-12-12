@@ -350,7 +350,8 @@
           "from": "project",
           "files": [
             "swift:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -410,7 +411,8 @@
           "from": "project",
           "files": [
             "swift:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -463,7 +465,8 @@
           "from": "project",
           "files": [
             "swift:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -610,7 +613,8 @@
           "from": "project",
           "files": [
             "swift:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "localPackages": {
           "from": "closure",

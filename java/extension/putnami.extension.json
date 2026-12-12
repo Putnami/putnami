@@ -328,7 +328,8 @@
           "from": "project",
           "files": [
             "java:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -414,7 +415,8 @@
           "from": "project",
           "files": [
             "java:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -500,7 +502,8 @@
           "from": "project",
           "files": [
             "java:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

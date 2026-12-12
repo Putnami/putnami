@@ -733,7 +733,7 @@ func KeyFilePatterns(
 	}
 	files = append(files, ParamStrings(commandParams, "filePatterns")...)
 	files = append(files, ProjectFilePatterns(ws, job)...)
-	return files, workspaceFiles
+	return workspace.StopAtNestedRoots(ws, job.Project, files, job.ReadsNestedProjects()), workspaceFiles
 }
 
 // ValidateUnkeyedInputSelectors keeps the input selectors a task names
@@ -1138,7 +1138,11 @@ func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 	// anyway: the digest must not depend on the graph walk's ordering.
 	parts := make([]string, 0, len(members))
 	for _, member := range members {
-		digest, err := cache.HashFiles(filepath.Join(ws.Root, member.Path), patterns, expander, JobConfigScope(ws, job))
+		// Each member stops at its own nested roots, as the seed does in
+		// KeyFilePatterns: a nested project that is a member of the closure
+		// contributes its own digest.
+		memberPatterns := workspace.StopAtNestedRoots(ws, member, patterns, job.ReadsNestedProjects())
+		digest, err := cache.HashFiles(filepath.Join(ws.Root, member.Path), memberPatterns, expander, JobConfigScope(ws, job))
 		if err != nil {
 			return "", fmt.Errorf("closure inputs for %s: %w", member.ID, err)
 		}

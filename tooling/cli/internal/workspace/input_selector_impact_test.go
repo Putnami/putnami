@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +9,7 @@ import (
 
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
+	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
@@ -256,16 +258,48 @@ func nestedTaskIndexWorkspace() *Workspace {
 	})
 }
 
-// A `from: project` pattern of the enclosing project, such as `**/*.go`,
-// reads a source of a project nested in it, as its key does: the enclosing
-// project runs those tasks, and its `^describe` edge reaches the dependent.
-func TestEnclosingProjectPatternReadsANestedSource(t *testing.T) {
+// declaringNestedProjects returns ext with every project and closure port of
+// its tasks declaring nestedProjects.
+func declaringNestedProjects(ext *extension.ExtensionDescription) *extension.ExtensionDescription {
+	for name, task := range ext.Tasks {
+		inputs := make(map[string]extproto.TaskInputPort, len(task.Inputs))
+		for port, input := range task.Inputs {
+			if input.From == extproto.TaskInputFromProject || input.From == extproto.TaskInputFromClosure {
+				input.NestedProjects = true
+			}
+			inputs[port] = input
+		}
+		task.Inputs = inputs
+		ext.Tasks[name] = task
+	}
+	return ext
+}
+
+// A `from: project` pattern of the enclosing project, such as `**/*.go`, stops
+// at the root of a project nested in it, as its key does: an edit there selects
+// no task of the enclosing project. A port that declares nestedProjects reads
+// below the root: the enclosing project runs those tasks, and its `^describe`
+// edge reaches the dependent.
+func TestEnclosingProjectPatternReadsANestedSourceOnlyByDeclaration(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs",
+		"an-edit-in-a-nested-project-selects-no-undeclared-enclosing-task")
 	ws := nestedTaskIndexWorkspace()
 	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{taskIndexExtension()}, nil)
 	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
-
+	if ids := impactProjectIDs(got.Projects); len(ids) != 0 {
+		t.Fatalf("a nested Go source no enclosing task declares selected %v, want none", ids)
+	}
+	got = traceChangeImpact(ws, []string{"libs/http/client.go"}, ChangeImpactOptions{Tasks: idx})
 	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
-		t.Fatalf("a nested Go source selected %v, want [/apps/service /libs/http]", ids)
+		t.Fatalf("a source of the enclosing project itself selected %v, want [/apps/service /libs/http]", ids)
+	}
+
+	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs",
+		"an-edit-in-a-nested-project-selects-a-declaring-enclosing-task")
+	idx = NewTaskIndex(ws, []*extension.ExtensionDescription{declaringNestedProjects(taskIndexExtension())}, nil)
+	got = traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
+	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
+		t.Fatalf("a nested Go source the enclosing tasks declare selected %v, want [/apps/service /libs/http]", ids)
 	}
 	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, "build~describe") || !slices.Contains(scope, "lint~lint") {
 		t.Errorf("scoped /libs/http to %v, want the tasks its **/*.go ports declare", scope)
@@ -275,30 +309,62 @@ func TestEnclosingProjectPatternReadsANestedSource(t *testing.T) {
 	}
 }
 
-// A `closure` port of the enclosing project that selects a file of a nested
-// project reads it in the enclosing project, and the closure scope travels to
-// every dependent that runs the task.
-func TestEnclosingProjectClosurePortTravelsToDependents(t *testing.T) {
-	ext := taskIndexExtension()
-	task := ext.Tasks["test-exec"]
-	inputs := make(map[string]extproto.TaskInputPort, len(task.Inputs))
-	for name, port := range task.Inputs {
-		inputs[name] = port
-	}
-	inputs["config"] = extproto.TaskInputPort{From: extproto.TaskInputFromClosure, Files: []string{"**/conf/.env.yaml"}}
-	task.Inputs = inputs
-	ext.Tasks["test-exec"] = task
+// A pattern that names a nested root reads below it: a project option layer
+// that names the nested project selects its command's tasks for an edit there.
+func TestEnclosingProjectLayerThatNamesANestedRootReadsIt(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs",
+		"a-pattern-that-names-a-nested-root-reads-it")
 	ws := nestedTaskIndexWorkspace()
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, nil)
-	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/conf/.env.yaml"}, ChangeImpactOptions{Tasks: idx})
+	for _, p := range ws.Projects {
+		if p.ID == "/libs/http" {
+			p.Config = &wsproto.ProjectConfig{}
+			if err := json.Unmarshal([]byte(`{"options":{"lint":{"filePatterns":["internal/fixture/**"]}}}`), p.Config); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{taskIndexExtension()}, nil)
+	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
+	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, "lint~lint") {
+		t.Fatalf("scoped /libs/http to %v, want lint~lint, whose layer names the nested root", scope)
+	}
+}
 
-	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
-		t.Fatalf("a nested closure file selected %v, want [/apps/service /libs/http]", ids)
-	}
-	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, closureScopePrefix+"test~test") {
-		t.Errorf("scoped /libs/http to %v, want the closure scope of test~test", scope)
-	}
-	if scope := got.Trace.ScopeOf("/apps/service"); !slices.Contains(scope, "test~test") {
-		t.Errorf("scoped /apps/service to %v, want test~test through the closure", scope)
+// A `closure` port of the enclosing project that declares nestedProjects and
+// selects a file of a nested project reads it in the enclosing project, and
+// the closure scope travels to every dependent that runs the task. Without the
+// declaration it stops at the nested root.
+func TestEnclosingProjectClosurePortTravelsToDependents(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs",
+		"a-closure-member-stops-at-its-own-nested-roots")
+	for _, declared := range []bool{false, true} {
+		ext := taskIndexExtension()
+		task := ext.Tasks["test-exec"]
+		inputs := make(map[string]extproto.TaskInputPort, len(task.Inputs))
+		for name, port := range task.Inputs {
+			inputs[name] = port
+		}
+		inputs["config"] = extproto.TaskInputPort{From: extproto.TaskInputFromClosure, Files: []string{"**/conf/.env.yaml"}, NestedProjects: declared}
+		task.Inputs = inputs
+		ext.Tasks["test-exec"] = task
+		ws := nestedTaskIndexWorkspace()
+		idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, nil)
+		got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/conf/.env.yaml"}, ChangeImpactOptions{Tasks: idx})
+
+		if !declared {
+			if ids := impactProjectIDs(got.Projects); len(ids) != 0 {
+				t.Fatalf("an undeclared nested closure file selected %v, want none", ids)
+			}
+			continue
+		}
+		if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
+			t.Fatalf("a nested closure file selected %v, want [/apps/service /libs/http]", ids)
+		}
+		if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, closureScopePrefix+"test~test") {
+			t.Errorf("scoped /libs/http to %v, want the closure scope of test~test", scope)
+		}
+		if scope := got.Trace.ScopeOf("/apps/service"); !slices.Contains(scope, "test~test") {
+			t.Errorf("scoped /apps/service to %v, want test~test through the closure", scope)
+		}
 	}
 }

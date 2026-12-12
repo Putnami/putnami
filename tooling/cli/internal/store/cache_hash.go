@@ -88,7 +88,7 @@ type fileEntry struct {
 // It also reports whether a match is a symbolic link, and the directories
 // the walk listed, its search root first (absent when the root does not
 // exist), for the input record's witness.
-func globDoubleStar(dir, pattern string) ([]string, bool, []string) {
+func globDoubleStar(dir, pattern string, excludes []string) ([]string, bool, []string) {
 	pattern = filepath.ToSlash(pattern)
 	parts := strings.SplitN(pattern, "**", 2)
 	prefix := strings.Trim(strings.TrimSuffix(parts[0], "/"), "/")
@@ -119,6 +119,15 @@ func globDoubleStar(dir, pattern string) ([]string, bool, []string) {
 			switch d.Name() {
 			case "node_modules", ".git", ".putnami", "out", "dist", "vendor":
 				return filepath.SkipDir
+			}
+			// A directory an exclusion removes whole holds no match, and its
+			// listing is no part of the selection: the walk does not enter
+			// it, so a write below a nested project root a stop excludes
+			// leaves the selection's witness unmoved.
+			if len(excludes) > 0 {
+				if rel, relErr := filepath.Rel(dir, p); relErr == nil && wsproto.ExcludesTree(filepath.ToSlash(rel), excludes) {
+					return filepath.SkipDir
+				}
 			}
 			listed = append(listed, p)
 			return nil
@@ -414,7 +423,7 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 		if strings.Contains(pattern, "**") {
 			var linked bool
 			var walked []string
-			matches, linked, walked = globDoubleStar(dir, pattern)
+			matches, linked, walked = globDoubleStar(dir, pattern, excludes)
 			matchedLink = matchedLink || linked
 			listed = append(listed, walked...)
 		} else {

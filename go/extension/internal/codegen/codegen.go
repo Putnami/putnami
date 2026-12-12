@@ -336,7 +336,11 @@ func relSchemaPath(projectPath, absPath string) string {
 // parseProject walks projectPath, parsing every non-test .go file and
 // computing a SHA-256 hash of their contents. Vendored, generated, and
 // hidden directories are excluded so they don't perturb the hash or feed
-// visitors stale source.
+// visitors stale source. So is a directory that holds its own go.mod: it is
+// another module, such as a generated client nested in the workload that
+// serves it, whose packages this module does not build. The generate task's
+// key stops at the root of such a nested project too, so an edit there moves
+// neither the key nor what generate reads.
 func parseProject(projectPath string) (*token.FileSet, map[string]*ast.File, string, error) {
 	fset := token.NewFileSet()
 	files := make(map[string]*ast.File)
@@ -349,6 +353,9 @@ func parseProject(projectPath string) (*token.FileSet, map[string]*ast.File, str
 		if d.IsDir() {
 			base := d.Name()
 			if base == "vendor" || base == ".gen" || base == "testdata" || strings.HasPrefix(base, ".") && path != projectPath {
+				return filepath.SkipDir
+			}
+			if path != projectPath && nestedModule(path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -542,4 +549,11 @@ func stableVersion(ctx *pctx.Context) string {
 		return ctx.Workspace.Version
 	}
 	return "0.0.0"
+}
+
+// nestedModule reports whether dir holds its own go.mod: a module nested in
+// the project, whose sources the project's packages are not.
+func nestedModule(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, "go.mod"))
+	return err == nil && !info.IsDir()
 }

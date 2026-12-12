@@ -8,6 +8,7 @@
     "extension/manifest-contract#a-manifest-names-itself",
     "extension/manifest-contract#a-registry-extension-dependency-requires-rung-8",
     "extension/manifest-contract#a-subcommand-declares-the-workspace-state-it-reads",
+    "extension/manifest-contract#a-task-may-read-below-nested-projects",
     "extension/manifest-contract#a-task-may-read-no-extension-pin",
     "extension/manifest-contract#a-task-that-records-its-skips-requires-rung-37",
     "extension/manifest-contract#a-toolchain-declares-its-settings",

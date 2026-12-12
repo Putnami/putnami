@@ -814,6 +814,14 @@ type TaskInputPort struct {
 	// the consumer's key. Valid only on a task port. Declaring it requires
 	// protocolcli.ArtifactInputsContract.
 	Fold string `json:"fold,omitempty"`
+	// NestedProjects states that a `project` or `closure` port reads below the
+	// root of every workspace project nested in the project it reads. Without
+	// it, the task's project patterns stop at each nested root no pattern
+	// names, and an input selector that answers a file below one fails the
+	// task. Valid only on a project or closure port. CLI contract
+	// protocolcli.NestedProjectInputsContract names it and raises no floor: an
+	// older reader stops at no nested root, the wider key.
+	NestedProjects bool `json:"nestedProjects,omitempty"`
 }
 
 // FoldsArtifact reports whether the port keys its consumer on the digest of
@@ -930,10 +938,14 @@ type TaskCacheKey struct {
 	// dependencies' committed manifests keys on them here; a `files` entry would
 	// cover only the task's own project and leave the key blind to the rest.
 	ClosureFiles []string `json:"closureFiles,omitempty"`
-	Inputs       []string `json:"inputs,omitempty"`
-	Params       []string `json:"params,omitempty"`
-	Env          []string `json:"env,omitempty"`
-	Runtime      []string `json:"runtime,omitempty"`
+	// NestedProjects says Files and ClosureFiles read below the roots of the
+	// workspace projects nested in the project they read: a project or
+	// closure input port declares it (TaskInputPort.NestedProjects).
+	NestedProjects bool     `json:"nestedProjects,omitempty"`
+	Inputs         []string `json:"inputs,omitempty"`
+	Params         []string `json:"params,omitempty"`
+	Env            []string `json:"env,omitempty"`
+	Runtime        []string `json:"runtime,omitempty"`
 }
 
 // TaskOutputArtifact describes an output produced by a task.
@@ -956,8 +968,12 @@ func DeriveTaskCacheKey(inputs map[string]TaskInputPort) TaskCacheKey {
 	sort.Strings(names)
 
 	var files, workspaceFiles, closureFiles, params, env, runtime []string
+	nested := false
 	for _, name := range names {
 		input := inputs[name]
+		if input.NestedProjects && (input.From == TaskInputFromProject || input.From == TaskInputFromClosure) {
+			nested = true
+		}
 		switch input.From {
 		case TaskInputFromProject:
 			files = append(files, input.Files...)
@@ -987,6 +1003,7 @@ func DeriveTaskCacheKey(inputs map[string]TaskInputPort) TaskCacheKey {
 		Files:          files,
 		WorkspaceFiles: workspaceFiles,
 		ClosureFiles:   closureFiles,
+		NestedProjects: nested,
 		Params:         params,
 		Env:            env,
 		Runtime:        runtime,

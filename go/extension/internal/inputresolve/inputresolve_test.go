@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -64,7 +65,9 @@ func TestAnswerListsTheSelectionAndItsBasis(t *testing.T) {
 	}
 	wantBasis := wsproto.InputBasis{
 		Content: [][]string{
-			{"**/*.go", "!**/testdata/**", "!**/vendor/**", "!**/.*/**", "!**/_*/**", "!**/*_test.go"},
+			// The scan does not enter the module nested at nested/, so
+			// the content set leaves it out.
+			{"**/*.go", "!**/testdata/**", "!**/vendor/**", "!**/.*/**", "!**/_*/**", "!**/*_test.go", "!nested/**"},
 			{"_shared/real.go"},
 		},
 		Listing: [][]string{
@@ -90,7 +93,7 @@ func TestAnswerListsTheSelectionAndItsBasis(t *testing.T) {
 	if test.Error != "" || !reflect.DeepEqual(test.Files, wantTest) {
 		t.Fatalf("test answer = %q %v\nwant %v", test.Error, test.Files, wantTest)
 	}
-	if got := test.Basis.Content[0]; len(got) != 5 || got[len(got)-1] == "!**/*_test.go" {
+	if got := test.Basis.Content[0]; len(got) != 6 || slices.Contains(got, "!**/*_test.go") {
 		t.Fatalf("test sources set = %v, want the build set without the _test.go exclusion", got)
 	}
 	for _, answer := range []wsproto.InputResolveAnswer{build, test} {

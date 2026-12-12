@@ -200,7 +200,8 @@
           "from": "project",
           "files": [
             "nx:test"
-          ]
+          ],
+          "nestedProjects": true
         }
       },
       "cache": {
@@ -223,7 +224,8 @@
           "from": "project",
           "files": [
             "nx:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -278,7 +280,8 @@
           "from": "project",
           "files": [
             "nx:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -333,7 +336,8 @@
           "from": "project",
           "files": [
             "nx:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

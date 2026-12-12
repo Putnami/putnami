@@ -381,6 +381,10 @@ func ValidateManifest(m *Manifest) []diag.Diagnostic {
 						"invalid input source %q; must be one of: project, workspace, closure, task, params, env, runtime", port.From))
 				}
 			}
+			if port.NestedProjects && port.From != TaskInputFromProject && port.From != TaskInputFromClosure {
+				diags = append(diags, diag.Errorf("invalid-value", fmt.Sprintf("%s.inputs.%s.nestedProjects", field, inputName),
+					"nestedProjects is valid only on a project or closure input, not on a %q input", port.From))
+			}
 		}
 		diags = append(diags, validateResourceRefs(field+".writes", task.Writes)...)
 		diags = append(diags, validateResourceRefs(field+".reads", task.Reads)...)

@@ -398,7 +398,8 @@
           "from": "project",
           "files": [
             "php:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -501,7 +502,8 @@
           "from": "project",
           "files": [
             "php:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

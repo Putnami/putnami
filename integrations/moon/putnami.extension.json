@@ -221,7 +221,8 @@
           "from": "project",
           "files": [
             "moon:test"
-          ]
+          ],
+          "nestedProjects": true
         }
       },
       "cache": {
@@ -244,7 +245,8 @@
           "from": "project",
           "files": [
             "moon:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -299,7 +301,8 @@
           "from": "project",
           "files": [
             "moon:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -354,7 +357,8 @@
           "from": "project",
           "files": [
             "moon:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

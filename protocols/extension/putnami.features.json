@@ -540,6 +540,20 @@
               "a-deterministic-network-task-that-records-no-skip-keeps-its-stamp"
             ]
           }
+        },
+        {
+          "id": "a-task-may-read-below-nested-projects",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-task-that-reads-below-nested-projects-keeps-its-stamp",
+              "nested-projects-on-a-port-that-reads-no-project-file-is-invalid"
+            ]
+          }
         }
       ]
     }

@@ -37,8 +37,9 @@ func (k KeyInputs) reads(job *jobmodel.ScheduledJob, scanner *selectionScanner) 
 		reads = append(reads, scanner.Select(k.Workspace.Root, workspaceFiles, nil))
 	}
 	if patterns := closureKeyPatterns(job); len(patterns) > 0 {
-		for _, root := range ProjectClosureRoots(k.Workspace, job.Project) {
-			reads = append(reads, scanner.Select(root, patterns, nil))
+		for _, member := range ProjectDependencyClosure(k.Workspace, job.Project) {
+			stopped := workspace.StopAtNestedRoots(k.Workspace, member, patterns, job.ReadsNestedProjects())
+			reads = append(reads, scanner.Select(filepath.Join(k.Workspace.Root, member.Path), stopped, nil))
 		}
 	}
 	if assets := GenerateAssetFiles(k.Workspace, job); len(assets) > 0 {

@@ -36,7 +36,7 @@ func JobInputQueries(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []stor
 			Extension: job.Extension.Name,
 			Dir:       dir,
 			Selector:  input.Selector,
-			Patterns:  input.Patterns,
+			Patterns:  workspace.StopAtNestedRoots(ws, job.Project, input.Patterns, job.ReadsNestedProjects()),
 		})
 	}
 	return queries
@@ -89,6 +89,18 @@ func JobInputExpander(ws *workspace.Workspace, job *jobmodel.ScheduledJob, param
 	expander := &jobInputExpander{resolver: resolver, queries: JobInputQueries(ws, job)}
 	if ws != nil && job != nil && job.Project != nil {
 		expander.dir = filepath.Join(ws.Root, job.Project.Path)
+		// The check covers the roots the key stops at: a task that declares
+		// nestedProjects stops at none, and a root a pattern of the task or
+		// of the project names is a declared read. An exclusion of the
+		// project's own that removes a nested root names none.
+		if !job.ReadsNestedProjects() {
+			files, _ := KeyFilePatterns(ws, job, params)
+			for _, root := range workspace.NestedProjectRoots(ws, job.Project) {
+				if len(workspace.NestedProjectStops([]string{root}, files)) > 0 {
+					expander.nestedRoots = append(expander.nestedRoots, root)
+				}
+			}
+		}
 		for _, pattern := range append(ParamStrings(params, "filePatterns"), ProjectFilePatterns(ws, job)...) {
 			if extproto.NamesInputSelector(pattern) {
 				expander.refused = pattern
@@ -106,6 +118,10 @@ type jobInputExpander struct {
 	queries  []store.InputQuery
 	// refused is a selector a filePatterns option or flag names.
 	refused string
+	// nestedRoots are the roots of the projects nested in the job's project,
+	// relative to dir, when its task does not declare that it reads below
+	// them: an answer that lists a file below one fails the expansion.
+	nestedRoots []string
 }
 
 func (e *jobInputExpander) ExpandInput(dir, selector string) (store.InputExpansion, error) {
@@ -138,6 +154,13 @@ func (e *jobInputExpander) ExpandInput(dir, selector string) (store.InputExpansi
 	}
 	slices.Sort(expansion.Files)
 	expansion.Files = slices.Compact(expansion.Files)
+	for _, file := range expansion.Files {
+		if root, below := workspace.UnderNestedRoot(e.nestedRoots, filepath.ToSlash(file)); below {
+			return store.InputExpansion{}, fmt.Errorf("%w: selector %q lists %s, below the root of the project nested at %s, "+
+				"which the task does not declare: its extension declares nestedProjects on that input, or the project names the root in options.<command>.filePatterns",
+				store.ErrInputSelector, selector, filepath.ToSlash(file), root)
+		}
+	}
 	return expansion, nil
 }
 
@@ -148,6 +171,8 @@ func (e *jobInputExpander) Identity() string {
 	b.WriteString(e.dir)
 	b.WriteString("\x00")
 	b.WriteString(e.refused)
+	b.WriteString("\x00")
+	b.WriteString(strings.Join(e.nestedRoots, "\x02"))
 	for _, query := range e.queries {
 		b.WriteString("\x00")
 		b.WriteString(query.Extension)

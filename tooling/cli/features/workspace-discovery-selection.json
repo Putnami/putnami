@@ -282,6 +282,26 @@
             "the-contract-edge-orders-no-job"
           ]
         }
+      },
+      {
+        "id": "nested-project-inputs",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-project-pattern-stops-at-a-nested-project-root",
+            "a-project-pattern-stops-at-a-nested-go-module-project",
+            "a-pattern-that-names-a-nested-root-reads-it",
+            "a-port-that-declares-nested-projects-reads-below-them",
+            "a-closure-member-stops-at-its-own-nested-roots",
+            "an-edit-in-a-nested-project-selects-no-undeclared-enclosing-task",
+            "an-edit-in-a-nested-project-selects-a-declaring-enclosing-task",
+            "a-selector-answer-below-an-undeclared-nested-root-fails-the-task"
+          ]
+        }
       }
     ]
   }

@@ -198,7 +198,8 @@
           "from": "project",
           "files": [
             "pants:test"
-          ]
+          ],
+          "nestedProjects": true
         }
       },
       "cache": {
@@ -221,7 +222,8 @@
           "from": "project",
           "files": [
             "pants:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -276,7 +278,8 @@
           "from": "project",
           "files": [
             "pants:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -331,7 +334,8 @@
           "from": "project",
           "files": [
             "pants:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

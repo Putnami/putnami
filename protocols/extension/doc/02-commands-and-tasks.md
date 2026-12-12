@@ -1046,6 +1046,24 @@ names one declared output of the producer task (see Artifact Inputs in
 (`invalid-value`), and `artifact` is its only value (`invalid-enum`).
 Declaring it requires `cliContract` 32.
 
+A `project` or `closure` port's patterns stop at the root of every workspace
+project nested in the project they read: `**/*.go` in a Go module does not
+read the generated client module nested in it, and an edit there re-keys
+none of the enclosing project's tasks. A pattern whose literal prefix names a
+nested root, such as `clients/ts/src/**`, reads below it. A port that reads
+below every nested root it meets declares `"nestedProjects": true`:
+
+```json
+"inputs": {
+  "decisions": { "from": "project", "files": ["decisions:project"], "nestedProjects": true }
+}
+```
+
+Without it, an input selector that answers a file below a nested root fails
+the task before it runs, naming the file. `nestedProjects` is valid only on a
+`project` or `closure` port (`invalid-value`). Contract 38 names it and raises
+no floor: a reader below 38 stops at no nested root, the wider key.
+
 ### Output Ports
 
 Tasks declare their outputs via `outputs`:

@@ -369,7 +369,8 @@
           "from": "project",
           "files": [
             "dart:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -423,7 +424,8 @@
           "from": "project",
           "files": [
             "dart:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -477,7 +479,8 @@
           "from": "project",
           "files": [
             "dart:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -686,7 +689,8 @@
           "from": "project",
           "files": [
             "dart:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "localPackages": {
           "from": "closure",

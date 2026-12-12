@@ -219,6 +219,7 @@ tests.
 - `internal/extension.TestTheFirstPartyBatchableTasksKeepTheirTallyAndPhase`
 - `internal/extension.TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath`
 - `internal/jobs/cachekey.TestAPinMoveReKeysOnlyTheFirstPartyTasksThatReadIt`
+- `internal/jobs/cachekey.TestAProjectPatternStopsAtANestedGoModuleProject`
 - `internal/jobs/cachekey.TestClientgenTsKeyFollowsAnInstalledExtensionBiomeConfiguration`
 - `internal/jobs/cachekey.TestFirstPartyCaptureReachability`
 - `internal/jobs/cachekey.TestGoBuildKeyIgnoresADependencyForeignOptions`

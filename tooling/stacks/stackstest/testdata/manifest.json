@@ -132,7 +132,8 @@
           "from": "project",
           "files": [
             "rust:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -186,7 +187,8 @@
           "from": "project",
           "files": [
             "rust:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

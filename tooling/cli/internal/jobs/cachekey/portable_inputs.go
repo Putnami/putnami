@@ -152,8 +152,9 @@ func portableKeyFiles(memo keyFileMemo, ws *workspace.Workspace, job *jobmodel.S
 		absolute = append(absolute, collect(ws.Root, workspaceFiles, true)...)
 	}
 	if patterns := closureKeyPatterns(job); len(patterns) > 0 {
-		for _, root := range ProjectClosureRoots(ws, job.Project) {
-			absolute = append(absolute, collect(root, patterns, true)...)
+		for _, member := range ProjectDependencyClosure(ws, job.Project) {
+			stopped := workspace.StopAtNestedRoots(ws, member, patterns, job.ReadsNestedProjects())
+			absolute = append(absolute, collect(filepath.Join(ws.Root, member.Path), stopped, true)...)
 		}
 	}
 	if resultErr != nil {

@@ -417,7 +417,8 @@
           "from": "project",
           "files": [
             "ruby:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -482,7 +483,8 @@
           "from": "project",
           "files": [
             "ruby:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

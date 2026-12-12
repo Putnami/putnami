@@ -514,7 +514,17 @@ const KeyedChangeHistoryContract = 36
 // inputs move, so it refuses the stamp instead.
 const RecordedSkipContract = 37
 
+// NestedProjectInputsContract is the contract from which the CLI stops a
+// task's project and closure file patterns at the root of every workspace
+// project nested in the project they read, unless a pattern names that root,
+// and reads a task input port's `nestedProjects`: a port that declares it reads
+// below those roots. It raises no floor: a reader below it decodes the
+// manifest without the member and stops at no nested root, the wider key, so
+// RequiredCLIContract never returns it and a manifest that declares the member
+// keeps the stamp its other vocabulary requires.
+const NestedProjectInputsContract = 38
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = RecordedSkipContract
+const LatestContract = NestedProjectInputsContract

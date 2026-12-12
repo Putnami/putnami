@@ -384,6 +384,14 @@ func collectGoFiles(projectPath string) ([]string, error) {
 			if path != projectPath && (skippedDirs[base] || strings.HasPrefix(base, ".")) {
 				return filepath.SkipDir
 			}
+			// A directory that holds its own go.mod is another module, such
+			// as a generated client nested in the workload: its config blocks
+			// are not this project's, and the task's key stops at its root.
+			if path != projectPath {
+				if info, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil && !info.IsDir() {
+					return filepath.SkipDir
+				}
+			}
 			return nil
 		}
 		if strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {

@@ -201,7 +201,8 @@
           "from": "project",
           "files": [
             "rush:build"
-          ]
+          ],
+          "nestedProjects": true
         }
       },
       "cache": {
@@ -224,7 +225,8 @@
           "from": "project",
           "files": [
             "rush:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -279,7 +281,8 @@
           "from": "project",
           "files": [
             "rush:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -334,7 +337,8 @@
           "from": "project",
           "files": [
             "rush:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

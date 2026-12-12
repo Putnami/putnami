@@ -357,7 +357,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 		Task("project-decisions-validate", proto.TaskDefinition{
 			ExtensionPins: proto.TaskExtensionPinsNone,
 			Description: "Prove one project's decision registry, a decisions/ directory with one <id>.json file per decision or one decisions.json, against the candidate files its checks' globs name inside the project directory. " +
-				"A violation fails naming the decision \u2014 id, statement and settled date \u2014 and an absent registry is adoption. The root registry belongs to validate-workspace. " +
+				"A violation fails naming the decision \u2014 id, statement and settled date \u2014 and an absent registry is adoption. A glob that reaches a file of a project nested in the project fails, naming the registry the decision belongs in, so the decisions input declares nestedProjects and its selector may list that file. The root registry belongs to validate-workspace. " +
 				"The task is keyed on what the decisions:project input selector lists, the registry and every file a glob matches on the disk, with the listing of the project's Git candidate cut and the workspace membership beside them, " +
 				"so --projects and --impacted select it like any other task, and an edit to a file no glob names replays the verdict from the cache.",
 			Kind:      "command",
@@ -721,8 +721,12 @@ func decisionInputs(selector string) map[string]proto.TaskInputPort {
 	// selector listed would key every byte). It is a workspace port: a
 	// project one would join the selector's selection, and a selection that
 	// mixes a selector with `git:` fails the task outside a Git work tree.
+	//
+	// The project step reads a file of a nested project its glob reaches, to
+	// refuse it: its input declares nestedProjects, so the selector may list
+	// that file and the refusal names the registry the decision belongs in.
 	return map[string]proto.TaskInputPort{
-		"decisions":      {From: "project", Files: []string{selector}},
+		"decisions":      {From: "project", Files: []string{selector}, NestedProjects: selector == "decisions:project"},
 		"candidateFiles": {From: "runtime"},
 		"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 	}
@@ -1041,7 +1045,7 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 			selector = "decisions:project"
 		}
 		want := map[string]proto.TaskInputPort{
-			"decisions":      {From: "project", Files: []string{selector}},
+			"decisions":      {From: "project", Files: []string{selector}, NestedProjects: selector == "decisions:project"},
 			"candidateFiles": {From: "runtime"},
 			"membership":     {From: "workspace", Files: []string{"git:putnami.workspace.json"}},
 		}

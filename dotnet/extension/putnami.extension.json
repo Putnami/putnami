@@ -347,7 +347,8 @@
           "from": "project",
           "files": [
             "dotnet:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -415,7 +416,8 @@
           "from": "project",
           "files": [
             "dotnet:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -480,7 +482,8 @@
           "from": "project",
           "files": [
             "dotnet:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
