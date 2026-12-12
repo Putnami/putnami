@@ -9,7 +9,13 @@ import {
 } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
-import { type MiddlewareForm, markFixedJsonAnswer, markKeepsNoState, middlewareFromForm } from './middleware-form';
+import {
+  type MiddlewareForm,
+  markFixedJsonAnswer,
+  markKeepsNoState,
+  markReadsNativeAnswer,
+  middlewareFromForm,
+} from './middleware-form';
 
 /** Configuration for the logger middleware. */
 export interface LoggerOptions {
@@ -91,6 +97,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
       return (held & HTTP_LOG_HELD) !== 0 ? undefined : { method: entry.method, routePath: entry.routePath, start };
     },
     // What a request that answered leaves: an error record for a 5xx it failed with, else the access record.
+    // It reads only the answer's status, which a native Response carries as well (see markReadsNativeAnswer).
     leave: (ctx, response, state) => {
       const context = ctx as HttpRequestContextInternal;
       // HttpResponse instances may omit `status` to mean implicit 200.
@@ -128,6 +135,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
     },
   };
   markKeepsNoState(form);
+  markReadsNativeAnswer(form);
   // A request answered with a JSON value known at start never fails: below
   // debug, the form only counts its access record as dropped, which needs no
   // context. With an exclusion, whether it passes depends on the request's path.

@@ -11,8 +11,11 @@ import {
   keepsNoStateOf,
   type MiddlewareForm,
   markFixedJsonAnswer,
+  markReadsNativeAnswer,
   middlewareFormOf,
   middlewareFromForm,
+  nativeJsonHeaders,
+  readsNativeAnswerOf,
 } from '../../src/http/middleware-form';
 import { OriginGuardMiddleware } from '../../src/http/origin-guard.middleware';
 import { SecurityHeadersMiddleware } from '../../src/http/security-headers.middleware';
@@ -346,6 +349,46 @@ describe('fixedJsonEffects', () => {
     expect(fixedJsonEffects([headersForm(), headersForm()], [], base)).toBeUndefined();
     // A refusal of the second would leave the first's effect done twice once the forms run.
     expect(fixedJsonEffects([counting(), counting()], [], base)).toBeUndefined();
+  });
+});
+
+describe('nativeJsonHeaders', () => {
+  const base = new Headers([['Content-Type', 'application/json']]);
+  const headersForm = () =>
+    middlewareFormOf(SecurityHeadersMiddleware({ strictTransportSecurity: false })) as MiddlewareForm<unknown>;
+  const counting = (): MiddlewareForm<unknown> =>
+    markFixedJsonAnswer<unknown>({ option: 'counting', leave: (_ctx, res) => res }, () => ({ each: () => true }));
+  const loggerForm = () => middlewareFormOf(LoggerMiddleware()) as MiddlewareForm<unknown>;
+
+  it('marks the request log as a reader of the native answer, and no other form', () => {
+    expect(readsNativeAnswerOf(loggerForm())).toBe(true);
+    expect(readsNativeAnswerOf(middlewareFormOf(LoggerMiddleware({ exclude: ['/health'] })) as never)).toBe(true);
+    expect(readsNativeAnswerOf(headersForm())).toBe(false);
+    expect(readsNativeAnswerOf(counting())).toBe(false);
+  });
+
+  it('gives the forms headers when no effect acts per request, or only that of a reader', () => {
+    expect(nativeJsonHeaders([headersForm()], [], base)?.plain.get('x-content-type-options')).toBe('nosniff');
+    const headers = nativeJsonHeaders([headersForm(), loggerForm()], [], base);
+    expect(headers?.plain.get('x-content-type-options')).toBe('nosniff');
+    expect(nativeJsonHeaders([loggerForm()], [], base)?.plain).toBe(base);
+    expect(nativeJsonHeaders([markReadsNativeAnswer(counting())], [], base)?.plain).toBe(base);
+  });
+
+  it('refuses a form that acts per request without reading the native answer, an exclusion, and two loggers', () => {
+    expect(nativeJsonHeaders([headersForm(), counting()], [], base)).toBeUndefined();
+    // A reader whose effect also adds headers would answer them twice.
+    const adding = markReadsNativeAnswer(
+      markFixedJsonAnswer<unknown>({ option: 'adding', leave: (_ctx, res) => res }, () => ({
+        each: () => true,
+        headers: { plain: base, secured: base },
+      })),
+    );
+    expect(nativeJsonHeaders([adding], [], base)).toBeUndefined();
+    expect(
+      nativeJsonHeaders([middlewareFormOf(LoggerMiddleware({ exclude: ['/health'] })) as never], [], base),
+    ).toBeUndefined();
+    expect(nativeJsonHeaders([loggerForm(), loggerForm()], [], base)).toBeUndefined();
   });
 });
 

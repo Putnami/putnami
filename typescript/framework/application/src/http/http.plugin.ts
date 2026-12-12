@@ -51,7 +51,14 @@ import type { HttpMethod } from './http-method.type';
 import { computeAllowHeader, HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
-import { type FixedJsonHeaders, fixedJsonEffects, keepsNoStateOf, type MiddlewareForm } from './middleware-form';
+import {
+  type FixedJsonHeaders,
+  fixedJsonEffects,
+  keepsNoStateOf,
+  type MiddlewareForm,
+  nativeJsonHeaders,
+  readsNativeAnswerOf,
+} from './middleware-form';
 import { alonePatterns, type NativeEndpoint, nativeEndpoints, paramsAgree, routerRoute } from './native-endpoints';
 import {
   HEAD_FORM,
@@ -211,9 +218,10 @@ const leftWithHeaders = (jsonHeaders: FixedJsonHeaders): RouteContinuation<Route
 /** What the forms of `compiled` leave: the continuation its handler's answer goes to. */
 function leftOf(compiled: CompiledRoute): RouteContinuation<RouteResult> {
   if (compiled.native) return LEFT_NATIVE;
-  const effects = fixedJsonEffects(compiled.forms, compiled.matched, JSON_HEADERS);
-  // A form that does something per request (a log record counted) runs its hooks.
-  return effects !== undefined && effects.each === undefined ? leftWithHeaders(effects.headers) : LEFT;
+  // A form that does something per request (a log record counted) runs its hooks: on the native answer
+  // when it reads only its status, else on an HttpResponse.
+  const headers = nativeJsonHeaders(compiled.forms, compiled.matched, JSON_HEADERS);
+  return headers !== undefined ? leftWithHeaders(headers) : LEFT;
 }
 
 /** `METHOD route` of a generated route, for an error. */
@@ -1156,12 +1164,13 @@ export class HttpPlugin implements Plugin {
         const parts = endpointAnswerOf(compiled.handler as RouteHandler);
         const method = endpoint.method;
         const handler = parts === undefined ? compiled.handler : (parts.inner as RouteHandler<HttpRequestContext>);
+        const left = leftOf(compiled);
         return {
           endpoint,
           compiled,
           handler,
           parts,
-          left: leftOf(compiled),
+          left,
           shape: {
             method,
             route: compiled.route,
@@ -1174,6 +1183,10 @@ export class HttpPlugin implements Plugin {
               option: form.option ?? 'a middleware of the application',
               hooks: FORM_HOOKS.filter((hook) => form[hook] !== undefined),
               ...(keepsNoStateOf(form, compiled.forms) ? { keepsNoState: true as const } : {}),
+              // A native answer reaches its leave only when the route answers JSON natively with the forms' headers.
+              ...(left.jsonHeaders !== undefined && form.leave !== undefined && readsNativeAnswerOf(form)
+                ? { readsNativeAnswer: true as const }
+                : {}),
             })),
             anyAccept: !contentNegotiation || accept.size === 0 || accept.has('*/*'),
             endpoint: parts !== undefined,

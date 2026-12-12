@@ -67,6 +67,8 @@ export interface GeneratedForm {
   answer(ctx: RouteContext): HttpResponse | Promise<HttpResponse | undefined> | undefined;
   enter(ctx: RouteContext): unknown;
   leave(ctx: RouteContext, response: HttpResponse | undefined, state: unknown): HttpResponse | undefined;
+  /** A form that reads only the answer's status leaves the native answer as it is (see {@link GeneratedFormShape.readsNativeAnswer}). */
+  leave(ctx: RouteContext, response: Response, state: unknown): Response;
   fail(ctx: RouteContext, error: unknown, state: unknown): void;
 }
 
@@ -219,6 +221,13 @@ export interface GeneratedFormShape {
    * route keeps no state of its own for it, and they get `undefined`.
    */
   readonly keepsNoState?: true;
+  /**
+   * Its `leave` reads only the answer's status, and the route answers a JSON
+   * value natively with the headers of the forms' effects: the route runs
+   * its `leave` on that native `Response`, and no other form's. At most one
+   * form of a route carries it.
+   */
+  readonly readsNativeAnswer?: true;
 }
 
 /** One route of Bun's table a server compiled, as generation reads it. */
@@ -306,7 +315,12 @@ export function routeShapeFingerprint(shape: ServerRouteShape): string {
         route.checkedParams,
         route.shadowed,
         route.rest,
-        route.forms.map((form) => (form.keepsNoState ? [form.option, form.hooks, true] : [form.option, form.hooks])),
+        route.forms.map((form) => [
+          form.option,
+          form.hooks,
+          ...(form.keepsNoState ? [true] : []),
+          ...(form.readsNativeAnswer ? ['readsNativeAnswer'] : []),
+        ]),
         route.anyAccept,
         route.endpoint,
         route.bodyBound ?? null,
@@ -923,7 +937,24 @@ function emitHelpers(route: GeneratedRouteShape, name: string, forms: FormsOfRou
         'RouteResult',
       ),
     );
-    out.push(line(4, 'if (response instanceof Response) return response;', 'a native answer: no form reads it'));
+    // At most one form reads the native answer: two forms that act per request keep the HttpResponse.
+    const reader = route.forms.findIndex((form) => form.readsNativeAnswer && form.hooks.includes('leave'));
+    if (reader < 0) {
+      out.push(line(4, 'if (response instanceof Response) return response;', 'a native answer: no form reads it'));
+    } else {
+      // The forms' headers are already on the native answer: only the form that reads its status leaves it.
+      const option = route.forms[reader].option;
+      const ran = forms.keepsPassed[reader] ? `depth > ${reader} && !p${reader}` : `depth > ${reader}`;
+      const state = forms.keepsState[reader] ? `s${reader}` : 'undefined';
+      out.push(line(4, 'if (response instanceof Response) {', `a native answer: only ${option} reads its status`));
+      out.push(line(6, 'try {'));
+      out.push(line(8, `if (${ran}) ${forms.constants[reader]}.leave(ctx, response, ${state});`, `${option}: leave`));
+      out.push(line(6, '} catch (error) {'));
+      out.push(line(8, `return ${fail(String(reader), 'error')};`));
+      out.push(line(6, '}'));
+      out.push(line(6, 'return response;'));
+      out.push(line(4, '}'));
+    }
     out.push(line(4, 'let answer = response;'));
     if (forms.fails) out.push(line(4, 'let at = depth;'));
     out.push(line(4, 'try {'));

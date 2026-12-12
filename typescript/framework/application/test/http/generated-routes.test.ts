@@ -2204,11 +2204,91 @@ describe('a generated route that answers a JSON value under the security headers
     }
   });
 
-  it('keeps the HttpResponse when a form acts on each request, as logger() does', async () => {
-    const served = await start('matched', await importRoutes(await generated('matched', [logger()])), [logger()]);
-    const { result, built: count } = await built(() => fetch(`${served.base}/users/${USER_ID}`));
-    expect(result.status).toBe(200);
-    await result.arrayBuffer();
-    expect(count).toBe(1);
+  it('emits the request log leave of a native answer, in a shape an older module does not match', async () => {
+    const plugins = [logger()];
+    const code = sourceRoutes(await generated('matched', plugins));
+    expect(code).toContain('a native answer: only logger() reads its status');
+    expect(code).toContain('.leave(ctx, response, undefined); // logger(): leave');
+    const served = await start('matched', undefined, plugins);
+    const shape = served.server.routeShape();
+    if (!shape) throw new Error('the server compiled no route shape');
+    const flagged = shape.routes.filter((route) => route.forms.some((form) => form.readsNativeAnswer));
+    expect(flagged.length).toBeGreaterThan(0);
+    // The same shape without the flag, as a module generated before it: another fingerprint.
+    const unflagged: ServerRouteShape = {
+      ...shape,
+      routes: shape.routes.map((route) => ({
+        ...route,
+        forms: route.forms.map(({ readsNativeAnswer: _flag, ...form }) => form),
+      })),
+    };
+    expect(routeShapeFingerprint(unflagged)).not.toBe(routeShapeFingerprint(shape));
+    // Two loggers act per request each: no form reads the native answer, and the module keeps the HttpResponse.
+    expect(sourceRoutes(await generated('matched', [logger(), logger()]))).not.toContain('reads its status');
+  });
+
+  it('answers natively under logger(), whose records are those of its compiled route, at info and debug', async () => {
+    const plugins = [logger()];
+    // Every answer the request log reads: JSON values of 200, a set status, 204, 400, 404 and a 500 it logs as an error.
+    const logged = [
+      '/users',
+      `/users/${USER_ID}`,
+      `/users/${UNKNOWN_ID}`,
+      '/users/nope',
+      '/answers/sync',
+      '/answers/query?q=1',
+      '/answers/thenable',
+      '/answers/fields/word',
+      '/answers/empty',
+      '/answers/throws',
+    ];
+    const accepted: RequestInit[] = [
+      ...requests,
+      { headers: { Accept: 'application/json' } },
+      { headers: { Accept: 'text/html' } },
+    ];
+    for (const config of ['defaults', 'matched'] as const) {
+      const module = await importRoutes(await generated(config, plugins));
+      for (const level of ['info', 'debug'] as const) {
+        const sink = new MemorySink();
+        setRootLogger(new Logger([sink]));
+        setLogLevel(level);
+        const records: string[] = [];
+        const stop = observeLogRecords((logLevel, outcome) => records.push(`${logLevel} ${outcome}`));
+        try {
+          const compiled = await start(config, undefined, plugins);
+          const served = await start(config, module, plugins);
+          const of = async (base: string, path: string, init: RequestInit) => {
+            records.length = 0;
+            sink.clear();
+            const answer = await exact(await fetch(`${base}${path}`, init));
+            return { ...answer, records: [...records], logged: requestRecords(sink.entries) };
+          };
+          for (const path of logged) {
+            for (const init of accepted) {
+              const want = await of(compiled.base, path, init);
+              const got = await of(served.base, path, init);
+              expect({ config, level, path, init, ...got }).toEqual({ config, level, path, init, ...want });
+            }
+          }
+          // A JSON value the route answers with status 200 builds no HttpResponse on the generated route.
+          for (const path of ['/users', `/users/${USER_ID}`, '/answers/query?q=1', '/answers/thenable']) {
+            for (const init of requests) {
+              const { result, built: count } = await built(() => fetch(`${served.base}${path}`, init));
+              expect({ config, level, path, status: result.status, count }).toEqual({
+                config,
+                level,
+                path,
+                status: 200,
+                count: 0,
+              });
+              await result.arrayBuffer();
+            }
+          }
+        } finally {
+          stop();
+        }
+      }
+    }
   });
 });

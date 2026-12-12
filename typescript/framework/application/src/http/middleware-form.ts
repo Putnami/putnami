@@ -156,8 +156,10 @@ type MarkedForm = MiddlewareForm<unknown> & { [FIXED_JSON_ANSWER]?: FixedJsonAns
  * Records on `form` what it does to a JSON answer known at start: a route
  * whose handler answers a literal then builds its whole answer at start, and
  * runs no hook of the form per request. A generated route also answers any
- * JSON value of its handler with the effect's headers, when no form's effect
- * has an `each`, and skips the form's `leave` for it. Internal: only a form
+ * JSON value of its handler natively with the effects' headers, and skips the
+ * form's `leave` for it, when {@link nativeJsonHeaders} gives them: no effect
+ * has an `each`, or only that of a form whose `leave` reads the native answer,
+ * which runs. Internal: only a form
  * whose hooks read nothing of the request but its matched handlers and its
  * scheme, and change nothing but the answer's headers and what its effect's
  * `each` does, carries it.
@@ -170,6 +172,28 @@ export function markFixedJsonAnswer<S>(form: MiddlewareForm<S>, fixed: FixedJson
 /** What `form` does to a JSON answer known at start, when it carries the mark. */
 export function fixedJsonAnswerOf(form: MiddlewareForm<unknown>): FixedJsonAnswer | undefined {
   return (form as MarkedForm)[FIXED_JSON_ANSWER];
+}
+
+/** `Symbol.for` keeps the mark readable across two copies of the framework. */
+const READS_NATIVE_ANSWER = Symbol.for('putnami.http.middleware.form.readsNativeAnswer');
+
+/**
+ * Records on `form` that its `leave` reads nothing of the answer but its
+ * status, and returns the answer as it is: a generated route that answers a
+ * JSON value natively with the headers of the forms' effects (see
+ * {@link nativeJsonHeaders}) then runs this form's `leave` on that native
+ * `Response`, whose status it reads, even when its effect has an `each`.
+ * Internal: only a form whose `leave` reads `response.status` alone, and
+ * whose effect on a JSON answer known at start adds no header, carries it.
+ */
+export function markReadsNativeAnswer<S>(form: MiddlewareForm<S>): MiddlewareForm<S> {
+  (form as MarkedForm & { [READS_NATIVE_ANSWER]?: true })[READS_NATIVE_ANSWER] = true;
+  return form;
+}
+
+/** Whether `form` reads only the status of the answer it leaves, and takes a native `Response` (see {@link markReadsNativeAnswer}). */
+export function readsNativeAnswerOf(form: MiddlewareForm<unknown>): boolean {
+  return (form as { [READS_NATIVE_ANSWER]?: true })[READS_NATIVE_ANSWER] === true;
 }
 
 /**
@@ -246,4 +270,29 @@ export function fixedJsonEffects(
     }
   }
   return { headers: headers ?? { plain: base, secured: base }, each };
+}
+
+/**
+ * The headers a generated route answers any JSON value of its handler with,
+ * natively, at a route of `forms` whose matched handlers are `matched`: those
+ * of the forms' effects, when every effect is known at start, and the form
+ * whose effect does something per request, if any, reads only the status of
+ * the native answer in its `leave` (see {@link markReadsNativeAnswer});
+ * `undefined` otherwise, and the route answers through an `HttpResponse`.
+ */
+export function nativeJsonHeaders(
+  forms: readonly MiddlewareForm<unknown>[],
+  matched: HttpRequestContextInternal['__matchedHandlers'],
+  base: Headers,
+): FixedJsonHeaders | undefined {
+  const effects = fixedJsonEffects(forms, matched, base);
+  if (effects === undefined) return undefined;
+  if (effects.each === undefined) return effects.headers;
+  for (let i = 0; i < forms.length; i++) {
+    const effect = (fixedJsonAnswerOf(forms[i]) as FixedJsonAnswer)(matched);
+    if (effect?.each !== undefined && (effect.headers !== undefined || !readsNativeAnswerOf(forms[i]))) {
+      return undefined;
+    }
+  }
+  return effects.headers;
 }

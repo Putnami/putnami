@@ -444,7 +444,10 @@ outside the A/A band and its own interval; a total, outside its own interval.
 Measured on the framework of main at `8acc7e224`, with the bench as this
 table was added: 4 CPUs (Intel Xeon @ 2.30GHz), Bun 1.4.5, generated routes,
 plain HTTP, the default `info` log level. wrk drives health, get and list;
-the bench's own load process drives insert.
+the bench's own load process drives insert. The last two rows were measured
+again once the request log read the native answer, at `ee6c6e11f` (bytes) and `5d839009c` (CPU): their
+bytes on every route and their CPU on get and list, with the bench's own load
+process on every route.
 
 | Option off | What it brings | health | get | list | insert |
 |---|---|---|---|---|---|
@@ -458,19 +461,21 @@ the bench's own load process drives insert.
 | `contentNegotiation: false` | the answer in the format `Accept` asks | −0.3 µs, +10 B | **−2.0 µs**, +19 B | −1.2 µs, −33 B | −0.3 µs, +40 B |
 | `asyncContext: false` | `useContext()` and the request fields of logs, spans and queries | **+1.1 µs**, +6 B | −1.4 µs, **−251 B** | −0.9 µs, **−159 B** | −0.8 µs, **+126 B** |
 | `http2: false` | cleartext HTTP/2 on the same port, for Connect clients | +0.4 µs, +4 B | −0.6 µs, −4 B | **−4.3 µs**, −29 B | −2.3 µs, −9 B |
-| no `logger()` | the request log | +0.7 µs, **+63 B** | +0.4 µs, **+110 B** | +1.2 µs, **+3816 B** | −1.3 µs, **+131 B** |
-| every option above but `asyncContext` and `http2` (`bare`) | | **+1.9 µs**, **+138 B** | +0.7 µs, **+596 B** | **+5.4 µs**, **+3936 B** | +1.5 µs, **+526 B** |
+| no `logger()` | the request log | +0.7 µs, **+65 B** | +2.2 µs, **+88 B** | −4.7 µs, +93 B | −1.3 µs, **+153 B** |
+| every option above but `asyncContext` and `http2` (`bare`) | | **+1.9 µs**, **+136 B** | **+2.2 µs**, **+521 B** | −0.5 µs, **+369 B** | +1.5 µs, **+526 B** |
 
 `bare` over a plain `Bun.serve()` handler doing the same work adds +0.2 µs
 and **−47 B** on health, **+2.9 µs** and **+1239 B** on get, **+7.4 µs** and
 **+3751 B** on list, **+5.1 µs** and **+3366 B** on insert.
 
-- **Request log.** With `logger()`, a JSON value is answered through
-  `HttpResponse.json()`, which runs `JSON.stringify` on each request, a
-  string the size of the body; without it, the generated route answers with
-  the native `Response.json()`. The cost grows with the body: +3816 B on the
-  20 rows of list. At the `info` level the request log writes no record for a
-  request that succeeds, so this is most of what it costs.
+- **Request log.** The request log reads only the status of an answer, so a
+  generated route answers a JSON value with the native `Response.json()`
+  under `logger()` as without it. Before it did, the answer went through
+  `HttpResponse.json()`, a `JSON.stringify` per request and a string the
+  size of the body: +3816 B on the 20 rows of list, which the row above now
+  gives as +93 B, within the A/A band. What remains is what its hooks do on
+  each request: the start time and the `http` log field. At the `info` level the request log writes no record for a request that
+  succeeds.
 - **Security headers.** On plain HTTP, HSTS is not sent, but each answer
   checks the scheme of the request, which reads its URL and its
   `X-Forwarded-Proto` header: 22 of the 24 B the headers add on health.
@@ -624,7 +629,7 @@ httpPlugin.get('/count', () => 42);
 
 A raw route that returns `undefined` has not answered: the next route that matches the request runs, and the request answers 404 when none does. An [`endpoint()`](./endpoint-builder.md) served by `api()` is the operation its path names, so its `undefined` answers 204 No Content instead.
 
-A JSON answer on a compiled route (see above) is built with `Response.json` and an init shared by every response of its status, so the request allocates no `HttpResponse`, when nothing runs on the answer after its handler: no middleware of the route acts after `next()` (security headers, the request log and telemetry do), no cookie is set, and JSON is chosen without parsing `Accept`. It answers status 200 and `Content-Type: application/json`, serialized by the runtime's own JSON, not by a replaced global `JSON.stringify`. A handler that returns an `HttpResponse` keeps it.
+A JSON answer on a compiled route (see above) is built with `Response.json` and an init shared by every response of its status, so the request allocates no `HttpResponse`, when nothing runs on the answer after its handler: no middleware of the route acts after `next()` (security headers, the request log and telemetry do), no cookie is set, and JSON is chosen without parsing `Accept`. It answers status 200 and `Content-Type: application/json`, serialized by the runtime's own JSON, not by a replaced global `JSON.stringify`. A handler that returns an `HttpResponse` keeps it. A generated route (see "Generated routes" below) answers such a JSON value natively also under the security headers and the request log: the headers are known at start, and the request log reads only the answer's status. It keeps the `HttpResponse` when `logger({ exclude })` is set, when two request logs or telemetry act on the route, or when another middleware runs after `next()`.
 
 ### Content negotiation
 
