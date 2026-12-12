@@ -9,6 +9,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
+	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
 // canonicalGuidePath is the published Commands page, tooling/doc/02-cli.md,
@@ -19,6 +20,7 @@ func canonicalGuidePath(t *testing.T) string {
 }
 
 func TestCanonicalWorkspaceGuideCoversCatalogAndPolicies(t *testing.T) {
+	repotest.Require(t)
 	t.Parallel()
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "onboarding-path", "the-canonical-guide-covers-the-catalog")
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "support-maturity-separation", "stability-and-maturity-are-stated-separately")
@@ -93,6 +95,7 @@ func renderCommandIndex(commands []commandmeta.Command) string {
 // tooling/doc/02-cli.md to the command catalog, byte for byte.
 // PUTNAMI_UPDATE_SURFACE_GOLDENS=1 rewrites the block.
 func TestCommandIndexOfTheCommandsPageIsGenerated(t *testing.T) {
+	repotest.Require(t)
 	t.Parallel()
 	pagePath := canonicalGuidePath(t)
 	data, err := os.ReadFile(pagePath)
