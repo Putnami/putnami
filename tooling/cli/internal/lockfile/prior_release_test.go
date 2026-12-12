@@ -470,6 +470,7 @@ func TestCompatibilityBudgetDocumentMatchesTheCode(t *testing.T) {
 		fmt.Sprintf("accepts lock format versions %d – %d and writes new locks at version %d",
 			MinSupportedVersion, MaxSupportedVersion, DefaultWriteVersion),
 		fmt.Sprintf("implements CLI ↔ extension contract %d", protocolcli.CurrentContract),
+		fmt.Sprintf("at most at the latest contract it reads (currently %d)", protocolcli.LatestContract),
 		fmt.Sprintf("carries machine result protocol version %d", protocolcli.ResultProtocolVersion),
 		fmt.Sprintf("every version from 1 to the reader's own (currently %d)", protocolcli.CommandSurfaceVersion),
 	}

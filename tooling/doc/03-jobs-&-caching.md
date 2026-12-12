@@ -327,7 +327,7 @@ Caching avoids re-executing tasks whose inputs have not changed. A hit restores 
 
 ### What the key holds
 
-A task's key is a SHA-256 over its identity (extension, task, project), the extension's implementation and toolchain, its parameters and the command's flags, the content of the files its `inputs` declare, the environment variables it declares, and the keys of the tasks it depends on. No input names the commit or the checkout directory, so two checkouts of one commit share their entries.
+A task's key is a SHA-256 over its identity (extension, task, project), the extension's implementation and toolchain, its parameters and the command's flags, the content of the files its `inputs` declare, the environment variables it declares, and the keys of the tasks it depends on. No input names the checkout directory, and none names the commit, so a branch and its merge share entries; the exception is a task whose output embeds the publish version (a package, an archive, an image): its manifest declares `cache.versionAware: true` (or a build parameter carries `version-var`), and its key varies with the version's commit suffix.
 
 The store is machine-global and per repository: every worktree shares `~/.putnami/store/<repo-id>` (`PUTNAMI_STORE_DIR` moves it). `putnami cache clean` clears the repository's entries and `putnami cache gc` collects down to the budget (`PUTNAMI_STORE_MAX_BYTES`, default 10 GiB; `PUTNAMI_STORE_MAX_IDLE_BUILDS`, default 100; `PUTNAMI_STORE_GC_GRACE`, default `1h`, which should exceed your longest build).
 
