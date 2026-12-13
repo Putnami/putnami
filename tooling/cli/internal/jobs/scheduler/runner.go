@@ -269,7 +269,7 @@ func buildJobInvocation(
 	// entrypoint of a portable execution, never job input: a task that called
 	// the CLI again while it was set would be hijacked into a second bound
 	// execution. Strip it before the job's own Env can restate it.
-	// A task taskenv closes receives only the environment its key reads
+	// A closed task (toolchain.ClosesTaskEnvironment) receives only the environment its key reads
 	// (cachekey.InheritedJobEnv), the job context and spawn facts below
 	// included.
 	env := removeEnvKey(cachekey.InheritedJobEnv(ws, job, os.Environ()), runner.BoundRequestEnv)

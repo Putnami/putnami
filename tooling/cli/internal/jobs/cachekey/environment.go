@@ -14,7 +14,6 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
-	"go.putnami.dev/tooling/cli/internal/jobs/taskenv"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -41,7 +40,7 @@ const absentValue = "\x00absent"
 
 // JobBaseEnv returns the environment job's process receives before its job
 // context is added: this process's environment, which holds the offline
-// signal of a hosted run, closed for a task taskenv closes; then the
+// signal of a hosted run, closed for a closed task (toolchain.ClosesTaskEnvironment); then the
 // manifest's literal values that need no job context, and the CLI's
 // directory and the task's toolchains first on PATH. It is what a key reads
 // an environment value from, so the key and the process agree. A literal
@@ -73,13 +72,13 @@ func JobBaseEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
 }
 
 // InheritedJobEnv returns what job receives of inherited: all of it, or,
-// for a task taskenv closes, the closed environment with the settings the
+// for a closed task, the closed environment with the settings the
 // task reads.
 func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
-	if !taskenv.Closes(job) {
+	if !toolchain.ClosesTaskEnvironment(job) {
 		return inherited
 	}
-	req := taskenv.Request{
+	req := toolchain.TaskEnvironmentRequest{
 		Declared: append(optionLayerStrings(ws, job, "envInputs"), optionLayerStrings(ws, job, CapabilitiesOptionKey)...),
 		Settings: map[string]string{},
 	}
@@ -97,7 +96,7 @@ func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inheri
 			}
 		}
 	}
-	return taskenv.Closed(job, inherited, req)
+	return toolchain.ClosedTaskEnvironment(job, inherited, req)
 }
 
 // EnvironmentIdentity returns the key material job's environment contributes
@@ -122,7 +121,7 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	if catalog == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
 		return "", nil
 	}
-	if refusals := taskenv.Refusals(job.Extension, os.Environ(), configured); len(refusals) > 0 {
+	if refusals := toolchain.EnvironmentRefusals(job.Extension, os.Environ(), configured); len(refusals) > 0 {
 		return "", fmt.Errorf("the environment contradicts the workspace configuration: %s", strings.Join(refusals, "; "))
 	}
 	values := envMap(env)

@@ -30,7 +30,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 	"go.putnami.dev/tooling/cli/internal/jobs/procdeadline"
-	"go.putnami.dev/tooling/cli/internal/jobs/taskenv"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -802,7 +801,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		for i, arg := range def.Prepare.Args {
 			args[i] = extension.ExpandTemplateVars(arg, vars)
 		}
-		env := toolchain.ApplyRuntimeToolchains(taskenv.PrepareEnv(prepareEnv), ext, def.Prepare.Toolchains)
+		env := toolchain.ApplyRuntimeToolchains(toolchain.RuntimePrepareEnvironment(prepareEnv), ext, def.Prepare.Toolchains)
 		env = setEnv(env, "GOWORK", "off")
 		env = setEnv(env, "PUTNAMI_EXTENSION_ROOT", sourceRoot)
 		env = setEnv(env, "PWD", sourceRoot)

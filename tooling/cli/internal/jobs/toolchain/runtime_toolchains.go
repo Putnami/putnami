@@ -31,7 +31,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 	"go.putnami.dev/tooling/cli/internal/jobs/procdeadline"
-	"go.putnami.dev/tooling/cli/internal/jobs/taskenv"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -448,7 +447,7 @@ func resolveRuntimeToolchainRefs(ctx context.Context, workspaceRoot string, ext 
 			}
 			return newRuntimeToolchainMismatchError(ext.Name, ref, entry.Version, rejections)
 		}
-		resolution.Settings = runtimeToolchainSettings(ctx, requirement, resolution, taskenv.ProbeEnv(ext.Environment, base))
+		resolution.Settings = runtimeToolchainSettings(ctx, requirement, resolution, ProbeEnvironment(ext.Environment, base))
 		ext.RuntimeToolchains[ref] = resolution
 	}
 	return validateResolvedRuntimeToolchainEnvironment(ext, refs)

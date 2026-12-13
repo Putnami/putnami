@@ -22,7 +22,6 @@ import (
 	"go.putnami.dev/sdk/extension/procstat"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/procdeadline"
-	"go.putnami.dev/tooling/cli/internal/jobs/taskenv"
 )
 
 // toolchainSettingsOutputLimit caps the answer of a settings command. A list
@@ -193,7 +192,7 @@ func RefreshRuntimeToolchainSettings(ctx context.Context, exts []*model.Extensio
 		runtimeToolchainMu.Unlock()
 		for _, ref := range slices.Sorted(maps.Keys(pending)) {
 			resolution := pending[ref]
-			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, taskenv.ProbeEnv(ext.Environment, base))
+			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, ProbeEnvironment(ext.Environment, base))
 			runtimeToolchainMu.Lock()
 			ext.RuntimeToolchains[ref] = resolution
 			runtimeToolchainMu.Unlock()
