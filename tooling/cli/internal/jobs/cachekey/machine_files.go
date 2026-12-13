@@ -206,38 +206,42 @@ func projectXML(data []byte, match []string) []byte {
 	return out.Bytes()
 }
 
-// projectJSON drops every member whose slash-joined key path equals a match,
-// and returns the canonical encoding of the rest.
+// projectJSON drops every member whose slash-joined key path matches a
+// glob, and returns the canonical encoding of the rest: object members in
+// key order, every value compacted.
 func projectJSON(data []byte, match []string) []byte {
-	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return unparsable
-	}
-	value = dropJSONPaths(value, "", match)
-	out, err := json.Marshal(value)
+	out, err := dropJSONPaths(json.RawMessage(data), "", match)
 	if err != nil {
 		return unparsable
 	}
 	return out
 }
 
-func dropJSONPaths(value any, prefix string, match []string) any {
-	object, ok := value.(map[string]any)
-	if !ok {
-		return value
+func dropJSONPaths(raw json.RawMessage, prefix string, match []string) (json.RawMessage, error) {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, raw); err != nil {
+			return nil, err
+		}
+		return compact.Bytes(), nil
 	}
+	kept := make(map[string]json.RawMessage, len(object))
 	for key, member := range object {
 		p := key
 		if prefix != "" {
 			p = prefix + "/" + key
 		}
 		if matchesPath(p, match) {
-			delete(object, key)
 			continue
 		}
-		object[key] = dropJSONPaths(member, p, match)
+		projected, err := dropJSONPaths(member, p, match)
+		if err != nil {
+			return nil, err
+		}
+		kept[key] = projected
 	}
-	return object
+	return json.Marshal(kept)
 }
 
 // projectKeyLines drops every `key=value`, `key: value` or `key value` line
@@ -384,9 +388,11 @@ func assignsInlineLeaf(line string, match []string) bool {
 	return false
 }
 
+// matchesPath reports whether an element or key path matches one of match,
+// whose `*` matches any run of characters.
 func matchesPath(p string, match []string) bool {
 	for _, m := range match {
-		if p == m {
+		if globMatch(m, p) {
 			return true
 		}
 	}

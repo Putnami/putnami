@@ -662,7 +662,7 @@ func TestAHeldPlanIsRefusedWhenAToolchainsSettingsMoved(t *testing.T) {
 	ext.RuntimeToolchains["compiler"] = toolchainmodel.RuntimeToolchainResolution{Available: true, Identity: "lock-a", Settings: "settings-b"}
 	renderer := &mockRenderer{}
 	result, record, refused := answerHeld(context.Background(), heldTestRequest(t, root, plan(), renderer, nil), held)
-	if result != nil || record != nil || refused != "a toolchain's settings moved: /app:build" {
+	if result != nil || record != nil || refused != "a toolchain's settings or a machine input moved: /app:build" {
 		t.Fatalf("moved settings: answered %v, record %v, refused %q; want refused naming the first job", result != nil, record, refused)
 	}
 	if renderer.started || len(renderer.jobStarts) > 0 {

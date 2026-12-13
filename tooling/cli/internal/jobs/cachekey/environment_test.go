@@ -39,7 +39,7 @@ func newEnvironmentFixture(t *testing.T) *environmentFixture {
 	writeProjectFile(t, root, "proj", "main.src", "source")
 	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Config: &wsproto.ProjectConfig{}}
 	ws := testWorkspace(root, project)
-	ws.Config = &wsproto.Config{Options: map[string]map[string]any{}}
+	ws.Config = &wsproto.Config{Options: map[string]extension.ParamMap{}}
 	ext := &extension.ExtensionDescription{
 		Name: "@sample/tool",
 		Path: filepath.Join(root, "tool"),
@@ -95,15 +95,15 @@ func (f *environmentFixture) key(job *jobmodel.ScheduledJob) string {
 	return h
 }
 
-func (f *environmentFixture) setSetting(layer map[string]map[string]any, name, value string) {
+func (f *environmentFixture) setSetting(layer map[string]extension.ParamMap, name, value string) {
 	options := layer[f.extension.Name]
 	if options == nil {
-		options = map[string]any{}
+		options = extension.ParamMap{}
 		layer[f.extension.Name] = options
 	}
-	table, _ := options[EnvironmentOptionKey].(map[string]any)
+	table, _ := options[EnvironmentOptionKey].(extension.ParamMap)
 	if table == nil {
-		table = map[string]any{}
+		table = extension.ParamMap{}
 		options[EnvironmentOptionKey] = table
 	}
 	table[name] = value
@@ -124,7 +124,7 @@ func TestEnvironmentKey_ASettingChangeReKeysOnlyItsReaders(t *testing.T) {
 		t.Error("a workspace setting moves the key of a task that does not read it")
 	}
 
-	f.project.Config.Options = map[string]map[string]any{}
+	f.project.Config.Options = map[string]extension.ParamMap{}
 	f.setSetting(f.project.Config.Options, "TOOLFLAGS", "-tags=b")
 	if got := f.key(reader); got == readerWorkspace {
 		t.Error("a project setting that overrides the workspace keeps the key")
@@ -216,9 +216,7 @@ func TestEnvironmentKey_MachineVariablesAndPathProgramsKeyTheirExtension(t *test
 	bin := t.TempDir()
 	real1, real2 := filepath.Join(t.TempDir(), "cc-1"), filepath.Join(t.TempDir(), "cc-2")
 	for _, p := range []string{real1, real2} {
-		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, p, "#!/bin/sh\n")
 	}
 	link := filepath.Join(bin, "sample-cc")
 	if err := os.Symlink(real1, link); err != nil {
@@ -252,7 +250,7 @@ func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-capability-keys-by-presence-not-by-value")
 	f := newEnvironmentFixture(t)
 	_, other := f.readerAndOther()
-	f.ws.Config.Options["build"] = map[string]any{CapabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
+	f.ws.Config.Options["build"] = extension.ParamMap{CapabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
 	t.Setenv("SAMPLE_CLOUD_TOKEN", "")
 	absent := f.key(other)
 	t.Setenv("SAMPLE_CLOUD_TOKEN", "token-1")
@@ -412,6 +410,9 @@ func TestMachineFileProjections(t *testing.T) {
 		{extensionproto.MachineFileExcludeTOML, "registries/main/token", "[registries.main]\nindex = \"x\"\ntoken = \"a\"\n", "[registries.main]\nindex = \"x\"\ntoken = \"b\"\n", true},
 		{extensionproto.MachineFileExcludeTOML, "registry/token", "registry = { token = \"a\" }\n", "registry = { token = \"b\" }\n", true},
 		{extensionproto.MachineFileExcludeTOML, "registry", "[registry]\ntoken = \"a\"\n", "[registry]\ntoken = \"b\"\n", true},
+		{extensionproto.MachineFileExcludeTOML, "registries/*/token", "[registries.a]\ntoken = \"1\"\n[registries.b]\nindex = \"x\"\n", "[registries.a]\ntoken = \"2\"\n[registries.b]\nindex = \"x\"\n", true},
+		{extensionproto.MachineFileExcludeTOML, "registries/*/token", "[registries.b]\nindex = \"x\"\n", "[registries.b]\nindex = \"y\"\n", false},
+		{extensionproto.MachineFileExcludeJSON, "auths/*/auth", `{"auths":{"h":{"auth":"a","email":"e"}}}`, `{"auths":{"h":{"auth":"b","email":"e"}}}`, true},
 		{extensionproto.MachineFileExcludeXML, "settings/servers", "<settings><servers>a</servers></settings>", "<settings><servers>b</servers></settings>", true},
 		{extensionproto.MachineFileExcludeXML, "settings/servers", "<settings><bad>", "<settings><bad2>", true},
 	}

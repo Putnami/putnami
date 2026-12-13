@@ -12,11 +12,9 @@ import (
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/sdk/extension/envkeys"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
-	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -41,12 +39,12 @@ const CapabilitiesOptionKey = "capabilities"
 const absentValue = "\x00absent"
 
 // JobBaseEnv returns the environment job's process receives before its job
-// context is added: this process's environment, the manifest's literal
-// values that need no job context, the CLI's directory and the task's
-// toolchains first on PATH, and the hosted run's offline signal. It is what a
-// key reads an environment value from, so the key and the process agree.
-// A literal value that names a template variable depends on the job context;
-// the task contract digest holds it.
+// context is added: this process's environment, which holds the offline
+// signal of a hosted run, then the manifest's literal values that need no
+// job context, the CLI's directory and the task's toolchains first on PATH.
+// It is what a key reads an environment value from, so the key and the
+// process agree. A literal value that names a template variable depends on
+// the job context; the task contract digest holds it.
 func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
 	env := os.Environ()
 	if job == nil || job.JobDef == nil {
@@ -59,15 +57,17 @@ func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
 	sort.Strings(names)
 	for _, name := range names {
 		if value := job.JobDef.Env[name]; !strings.Contains(value, "{") {
-			env = envkeys.Host.Set(env, name, value)
+			env = append(env, name+"="+value)
 		}
 	}
 	if executable, err := os.Executable(); err == nil && executable != "" {
-		env = toolchain.PrependPathWith(envkeys.Host, env, filepath.Dir(executable))
+		path := filepath.Dir(executable)
+		if inherited := envLookup(env, "PATH"); inherited != "" {
+			path += string(os.PathListSeparator) + inherited
+		}
+		env = append(env, "PATH="+path)
 	}
-	env = toolchain.ApplyRuntimeToolchains(env, job.Extension, job.JobDef.Toolchains)
-	fetches := extensionproto.BaseCommandName(job.CommandName()) == extensionproto.WorkspaceFetchCommand
-	return runcredential.ChildEnv(env, fetches)
+	return toolchain.ApplyRuntimeToolchains(env, job.Extension, job.JobDef.Toolchains)
 }
 
 // EnvironmentIdentity returns the key material job's environment contributes
@@ -151,7 +151,7 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 		return nil, nil
 	}
 	layers := extensionOptionLayers(ws, job)
-	var sources []map[string]any
+	var sources []extension.ParamMap
 	if ws != nil && ws.Config != nil {
 		for _, layer := range layers {
 			sources = append(sources, ws.Config.Options[layer])
@@ -168,7 +168,7 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 		if !ok || raw == nil {
 			continue
 		}
-		table, ok := raw.(map[string]any)
+		table, ok := raw.(extension.ParamMap)
 		if !ok {
 			return nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, EnvironmentOptionKey)
 		}
@@ -231,7 +231,7 @@ func optionLayerStrings(ws *workspace.Workspace, job *jobmodel.ScheduledJob, key
 	layers := projectOptionLayers(ws, job)
 	seen := map[string]bool{}
 	var values []string
-	add := func(options map[string]any) {
+	add := func(options extension.ParamMap) {
 		for _, value := range ParamStrings(options, key) {
 			if value != "" && !seen[value] {
 				seen[value] = true
