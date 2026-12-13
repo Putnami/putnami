@@ -82,7 +82,7 @@ func TestRequiredCLIContract_TheEnvironmentRequires40(t *testing.T) {
 }
 
 func TestValidateEnvironment_AcceptsAWellFormedCatalog(t *testing.T) {
-	spectest.Proves(t, "extension/manifest-contract", "an-environment-catalog-classes-each-name-once", "machine-files-fixed-values-and-path-tools-are-well-formed")
+	spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", "machine-files-fixed-values-and-path-tools-are-well-formed")
 	m := environmentManifest(sampleCatalog(), map[string]TaskInputPort{
 		"TOOLFLAGS": {From: TaskInputFromSetting},
 		"registry":  {From: TaskInputFromRegistries, Ecosystem: "tool"},
@@ -96,10 +96,10 @@ func TestValidateEnvironment_AcceptsAWellFormedCatalog(t *testing.T) {
 
 func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
 	for _, check := range []string{"each-name-has-one-class", "a-source-or-location-states-its-evidence", "a-native-file-setting-names-file-and-entry", "machine-files-fixed-values-and-path-tools-are-well-formed"} {
-		spectest.Proves(t, "extension/manifest-contract", "an-environment-catalog-classes-each-name-once", check)
+		spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", check)
 	}
 	for _, check := range []string{"a-setting-port-names-a-cataloged-setting", "a-registries-port-names-its-ecosystem", "an-env-port-reads-no-setting-source-location-or-credential"} {
-		spectest.Proves(t, "extension/manifest-contract", "a-task-reads-settings-and-registries-through-its-ports", check)
+		spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", check)
 	}
 	cases := map[string]struct {
 		mutate func(*EnvironmentCatalog)
@@ -181,7 +181,7 @@ func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
 
 // The ports name what the key reads, and the task contract digest holds them.
 func TestDeriveTaskCacheKey_NamesSettingsAndRegistries(t *testing.T) {
-	spectest.Proves(t, "extension/manifest-contract", "a-task-reads-settings-and-registries-through-its-ports", "the-contract-digest-holds-the-ports")
+	spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", "the-contract-digest-holds-the-ports")
 	key := DeriveTaskCacheKey(map[string]TaskInputPort{
 		"TOOLFLAGS": {From: TaskInputFromSetting},
 		"GOFLAGS":   {From: TaskInputFromSetting},
@@ -204,7 +204,7 @@ func TestDeriveTaskCacheKey_NamesSettingsAndRegistries(t *testing.T) {
 
 // The catalog digest moves with every member and is empty without one.
 func TestEnvironmentCatalogDigest(t *testing.T) {
-	spectest.Proves(t, "extension/manifest-contract", "a-task-reads-settings-and-registries-through-its-ports", "the-contract-digest-holds-the-ports")
+	spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", "the-contract-digest-holds-the-ports")
 	if EnvironmentCatalogDigest(nil) != "" {
 		t.Fatal("a manifest without a catalog has a catalog digest")
 	}
@@ -220,7 +220,7 @@ func TestEnvironmentCatalogDigest(t *testing.T) {
 }
 
 func TestEnvironmentCatalog_ClassesNamesAndPatterns(t *testing.T) {
-	spectest.Proves(t, "extension/manifest-contract", "an-environment-catalog-classes-each-name-once", "each-name-has-one-class")
+	spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", "each-name-has-one-class")
 	c := sampleCatalog()
 	if v, ok := c.Class("TOOL_REGISTRY_MAIN_TOKEN"); !ok || v.Class != EnvironmentClassCredential {
 		t.Errorf("pattern class = %+v, %v", v, ok)
