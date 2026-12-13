@@ -260,7 +260,7 @@ func emitCommandDeps(
 				queue(job.Project, depCmd)
 				continue
 			}
-			for _, id := range dependencyClosureOf(ws, job.Project.ID) {
+			for _, id := range dependencyClosureOf(ws, cache.dependencyClosures, job.Project.ID) {
 				queue(ws.ProjectByID(id), depCmd)
 			}
 		}
@@ -1416,11 +1416,22 @@ func computeCommandLeaves(jobs []*jobmodel.ScheduledJob) map[string][]string {
 // or transitively, outside the project's own component, sorted: the projects a
 // `^command` dependency plans its command in. A member of a cycle reaches its
 // whole component, and waiting for it would close a cycle of jobs.
-func dependencyClosureOf(ws *workspace.Workspace, projectID string) []string {
+//
+// memo keeps each project's closure for the plan, whose graph does not move
+// while it is planned: a `^command` asks for it once per job and per round of
+// the emitters. The closure is shared: callers only read it.
+func dependencyClosureOf(ws *workspace.Workspace, memo map[string][]string, projectID string) []string {
 	if ws == nil || ws.Graph == nil {
 		return nil
 	}
-	return ws.Graph.TransitiveDependenciesOf(ws.Graph.UpstreamOf(projectID))
+	if closure, ok := memo[projectID]; ok {
+		return closure
+	}
+	closure := ws.Graph.TransitiveDependenciesOf(ws.Graph.UpstreamOf(projectID))
+	if memo != nil {
+		memo[projectID] = closure
+	}
+	return closure
 }
 
 // resolveCommandDeps wires command-level dependsOn into job-level deps.
@@ -1438,6 +1449,7 @@ func dependencyClosureOf(ws *workspace.Workspace, projectID string) []string {
 // a dependency on the whole command runs it. That edge keeps a leaf's files
 // only when the dependent's key reads a file the leaf writes.
 func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]string, ws *workspace.Workspace) {
+	closures := map[string][]string{}
 	var stepJobs func(projectID, command, step string) []string
 	for _, job := range jobs {
 		if len(job.JobDef.CommandDependsOn) == 0 {
@@ -1463,7 +1475,7 @@ func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]strin
 				continue
 			}
 			if dep.Dependencies {
-				for _, id := range dependencyClosureOf(ws, job.Project.ID) {
+				for _, id := range dependencyClosureOf(ws, closures, job.Project.ID) {
 					job.DependsOn = append(job.DependsOn, leaves[id+":"+dep.Command]...)
 				}
 				continue
