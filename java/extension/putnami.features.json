@@ -307,7 +307,17 @@
               "a-passed-case-named-as-a-check-proves-it"
             ]
           }
-        },
+        }
+      ]
+    },
+    {
+      "id": "java/java-environment",
+      "type": "feature",
+      "name": "Run Java tasks with the environment the workspace declares",
+      "outcome": "A Java task receives and keys only the environment its catalog names: a setting is written in the workspace, a machine value is passed and keyed, and a credential reaches only a task that reaches the network",
+      "owner": "java",
+      "target": "coded",
+      "requirements": [
         {
           "id": "environment-catalog",
           "stage": "coded",
