@@ -13,9 +13,16 @@ export class RouteController<CONTEXT extends HttpRequestContext = HttpRequestCon
    */
   contentNegotiation = true;
 
-  /** Creates a new RouteController by merging this controller's routes with another's. */
+  /**
+   * Creates a new RouteController by merging this controller's routes with another's.
+   * The new controller owns its routers: a route added to it later reaches
+   * neither source, and a route added to a source later does not reach it. It
+   * takes this controller's {@link contentNegotiation}, since it replaces this
+   * controller where a plugin merges another into itself.
+   */
   merge<C extends HttpRequestContext = CONTEXT>(router: RouteController<C>): RouteController<CONTEXT> {
     const newRouteController = new RouteController<CONTEXT>();
+    newRouteController.contentNegotiation = this.contentNegotiation;
     const visit = <C2 extends HttpRequestContext>(routes?: Record<string, Router<RouteHandler<C2>>>) => {
       if (routes) {
         for (const [k, router] of Object.entries(routes)) {
@@ -24,7 +31,8 @@ export class RouteController<CONTEXT extends HttpRequestContext = HttpRequestCon
           if (newRouteController.routes[k]) {
             newRouteController.routes[k] = newRouteController.routes[k].merge(routerForContext);
           } else {
-            newRouteController.routes[k] = routerForContext;
+            // A merge with an empty router copies the trie, so no router is shared with a source.
+            newRouteController.routes[k] = routerForContext.merge(new Router());
           }
         }
       }
