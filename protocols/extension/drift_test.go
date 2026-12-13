@@ -599,6 +599,13 @@ func TestDrift_TaskDeclaration(t *testing.T) {
 	assertFieldParity(t, "TaskDeclaration", schemaFields, goFields)
 }
 
+func TestDrift_DeclaredDependency(t *testing.T) {
+	spectest.Proves(t, "extension/manifest-contract", "the-schema-and-the-go-types-agree", "every-wire-struct-matches-the-schema")
+	schemaFields := schemaDefProperties(t, "declaredDependency")
+	goFields := goTypeJSONFields(t, DeclaredDependency{})
+	assertFieldParity(t, "DeclaredDependency", schemaFields, goFields)
+}
+
 func TestDrift_DeclaredOutput(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "the-schema-and-the-go-types-agree", "every-wire-struct-matches-the-schema")
 	schemaFields := schemaDefProperties(t, "declaredOutput")

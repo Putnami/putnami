@@ -45,6 +45,22 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
+//	39: ADDITIVE, NO FLOOR — a task's declared dependencies
+//	   (`declares.dependencies`: the packages it reads whose content a
+//	   lockfile among its inputs verifies, each naming the input port that
+//	   keys the lockfile) and its parameter-gated source mutation
+//	   (`declares.mutatesSourcesUnder`), and the files of its project a task
+//	   rewrites in place (`declares.rewrites`), the narrow form of
+//	   mutatesSources: a reader at 39 reuses only a result that left them as
+//	   it found them and serializes the tasks of a project that may rewrite
+//	   one file, without ordering the project's readers against them. A
+//	   reader below 39 drops the three: it keys the same lockfile through the
+//	   same port, treats a task that mutates sources as a rewriter on every
+//	   run, as a reader at 39 does, and runs a task that declares rewrites as
+//	   before the declaration, so none raises a stamp. The task contract
+//	   digest holds them, so a task that declares one is keyed once anew.
+//	38: ADDITIVE, NO FLOOR — a project or closure input port that declares
+//	   `nestedProjects`. See NestedProjectInputsContract.
 //	37: ADDITIVE — a task that declares `cache.recordsSkips`. From 37 on,
 //	   the CLI records no skip whose result carries the error code
 //	   host-unsupported, which such a task gives a skip its key does not
@@ -524,7 +540,35 @@ const RecordedSkipContract = 37
 // keeps the stamp its other vocabulary requires.
 const NestedProjectInputsContract = 38
 
+// DeclaredDependenciesContract names three members of a task's declaration,
+// with SourceMutationParamContract and DeclaredRewritesContract:
+// `declares.dependencies`, the packages a task reads whose content a lockfile
+// among its inputs verifies; `declares.mutatesSourcesUnder`, the boolean
+// parameter under which a task that mutates sources rewrites them; and
+// `declares.rewrites`, the files of its project a task rewrites in place. It
+// raises no floor: a dependency names the input port that already keys its
+// lockfile, so a reader below it keys the same bytes; that reader treats a
+// task that mutates sources as a rewriter on every run, which the CLI at this
+// contract does too; and it runs a task that declares rewrites as it did
+// before the declaration. RequiredCLIContract never returns it, and a manifest
+// that declares any of the members keeps the stamp its other vocabulary
+// requires.
+const DeclaredDependenciesContract = 39
+
+// SourceMutationParamContract is the rung of `declares.mutatesSourcesUnder`:
+// DeclaredDependenciesContract, since one CLI release added the three
+// members of that rung.
+const SourceMutationParamContract = DeclaredDependenciesContract
+
+// DeclaredRewritesContract is the rung of `declares.rewrites`, the files of
+// its project a task rewrites in place: DeclaredDependenciesContract, since
+// one CLI release added it with the other two. A reader at it reuses only a
+// result that left those files as it found them and serializes the tasks of a
+// project that may rewrite one file. It raises no floor: a reader below it drops
+// the member and runs the task as it did before the task declared it.
+const DeclaredRewritesContract = DeclaredDependenciesContract
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = NestedProjectInputsContract
+const LatestContract = DeclaredDependenciesContract

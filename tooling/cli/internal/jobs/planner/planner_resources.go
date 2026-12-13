@@ -1,6 +1,7 @@
 package planner
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -115,7 +116,17 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 	for _, job := range jobs {
 		key := job.Key()
 		written := make(map[string]bool)
-		for _, ref := range job.JobDef.Writes {
+		// A task that declares it rewrites files of its project in place
+		// (declares.rewrites) writes one project-scoped resource per file, so
+		// the tasks that rewrite one file run one at a time.
+		writes := job.JobDef.Writes
+		if rewrites := cachekey.DeclaredRewrites(job); len(rewrites) > 0 {
+			writes = append(make([]extension.ResourceRef, 0, len(writes)+len(rewrites)), writes...)
+			for _, rel := range rewrites {
+				writes = append(writes, extension.ResourceRef{ID: rewrittenFileResource + rel})
+			}
+		}
+		for _, ref := range writes {
 			if ref.ID == extension.ResourceIDSourceFixes && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
 				fixers[key] = true
 			}
@@ -295,6 +306,84 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		}
 		job.SerializeAfter = jobmodel.DedupeSorted(append(job.SerializeAfter, extra...))
 	}
+
+	// A task that may rewrite any source it reads (mutatesSources or the
+	// sources resource) may rewrite the files a task of its project names in
+	// declares.rewrites, so the two must not run together. Each is a unit with
+	// the followers that share its execution. When the plan already orders a
+	// member of one unit after a member of the other, and not the other way,
+	// or else orders the two leaders, every member of the later unit waits
+	// directly for every member of the earlier one, so a pass that removes a
+	// job in between keeps them ordered; when it does not, the earlier in
+	// topological order, then by key, goes first. An edge is added only where
+	// the waiting member does not already depend on the waited-for one and the
+	// waited-for member does not already reach the waiting one, so none repeats
+	// a dependency or closes a cycle. The pairs are walked in topological
+	// order, so the edges do not depend on the order of jobs.
+	reach := make(map[string][]string, len(jobs))
+	units := make(map[string][]*jobmodel.ScheduledJob, len(jobs))
+	for _, job := range jobs {
+		reach[job.Key()] = append(slices.Clone(functionalDeps[job.Key()]), job.SerializeAfter...)
+	}
+	sorted := slices.Clone(jobs)
+	slices.SortFunc(sorted, func(a, b *jobmodel.ScheduledJob) int {
+		if pos[a.Key()] != pos[b.Key()] {
+			return pos[a.Key()] - pos[b.Key()]
+		}
+		return strings.Compare(a.Key(), b.Key())
+	})
+	for _, job := range sorted {
+		unit := job.Key()
+		if leader, follower := leaders[unit]; follower {
+			unit = leader
+		}
+		units[unit] = append(units[unit], job)
+	}
+	for _, rewriter := range sorted {
+		if _, follower := leaders[rewriter.Key()]; follower || len(cachekey.DeclaredRewrites(rewriter)) == 0 {
+			continue
+		}
+		for _, broad := range sorted {
+			if _, follower := leaders[broad.Key()]; follower || broad == rewriter || broad.Project.ID != rewriter.Project.ID ||
+				!cachekey.RewritesSourcesAnywhere(broad) {
+				continue
+			}
+			// unitReaches reports whether a member of the unit of a already
+			// waits for a member of the unit of b.
+			unitReaches := func(a, b string) bool {
+				for _, x := range units[a] {
+					for _, y := range units[b] {
+						if functionallyReaches(x.Key(), y.Key(), reach) {
+							return true
+						}
+					}
+				}
+				return false
+			}
+			rewriterAfter, broadAfter := unitReaches(rewriter.Key(), broad.Key()), unitReaches(broad.Key(), rewriter.Key())
+			first, second := rewriter, broad
+			switch {
+			case rewriterAfter && !broadAfter:
+				first, second = broad, rewriter
+			case broadAfter && !rewriterAfter:
+			case functionallyReaches(rewriter.Key(), broad.Key(), reach):
+				first, second = broad, rewriter
+			case functionallyReaches(broad.Key(), rewriter.Key(), reach):
+			case pos[broad.Key()] < pos[rewriter.Key()] || (pos[broad.Key()] == pos[rewriter.Key()] && broad.Key() < rewriter.Key()):
+				first, second = broad, rewriter
+			}
+			for _, waiting := range units[second.Key()] {
+				for _, waited := range units[first.Key()] {
+					if waiting == waited || slices.Contains(waiting.DependsOn, waited.Key()) ||
+						functionallyReaches(waited.Key(), waiting.Key(), reach) {
+						continue
+					}
+					waiting.SerializeAfter = jobmodel.DedupeSorted(append(waiting.SerializeAfter, waited.Key()))
+					reach[waiting.Key()] = append(reach[waiting.Key()], waited.Key())
+				}
+			}
+		}
+	}
 }
 
 // nearestAncestorWriter walks the functional dependency graph upward from start
@@ -424,3 +513,9 @@ func functionalTopoOrder(jobs []*jobmodel.ScheduledJob, leaders map[string]strin
 	}
 	return pos, true
 }
+
+// rewrittenFileResource prefixes the resource a task that declares it
+// rewrites a file of its project writes, one per file (declares.rewrites).
+// Nothing reads it, so it serializes the tasks of one project that rewrite the
+// same file and orders no other task.
+const rewrittenFileResource = "rewritten-file:"

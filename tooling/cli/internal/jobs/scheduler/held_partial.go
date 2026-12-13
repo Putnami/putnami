@@ -313,8 +313,9 @@ func (s *Scheduler) projectWriters(ancestors func(string) []string) func(bound *
 		}
 		all = append(all, writes{
 			key:      writer.Key(),
-			anywhere: !usesDeclaredCapture(writer) || cachekey.RewritesSourceTree(writer),
-			paths:    cachekey.DeclaredOutputPaths(roots, writer, &JobResult{}),
+			anywhere: !usesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer),
+			paths: append(cachekey.DeclaredOutputPaths(roots, writer, &JobResult{}),
+				cachekey.RewrittenFilePaths(s.ws.Root, writer)...),
 		})
 	}
 	byProject := map[string][]string{}

@@ -641,6 +641,14 @@ func writeAllowed(
 	// mutatesSources stays a property of the WRITER, not of the subtree owner:
 	// it licenses a task to rewrite its own keyed inputs, which is a claim
 	// about that task's declaration and cannot be inherited from a sibling.
+	// A task that names the files it rewrites in place may write those alone.
+	if inProject {
+		for _, rewritten := range contract.Rewrites {
+			if projectItem == rewritten {
+				return true
+			}
+		}
+	}
 	if contract.MutatesSources && inProject {
 		for _, pattern := range contract.ProjectInputs {
 			if matchGlob(projectItem, pattern) {

@@ -164,13 +164,25 @@ func JobWritesSourceTree(job *jobmodel.ScheduledJob) bool {
 }
 
 // DeclaredSourceRewriter identifies tasks whose successful result needs the
-// clean-only cache rule. Check both signals so an invalid contract still fails
-// safe before manifest validation reports the missing half of the pair.
+// clean-only cache rule: a task that declares it mutates its sources, or that
+// rewrites named files of its project. Check both signals of the source
+// mutation so an invalid contract still fails safe before manifest validation
+// reports the missing half of the pair.
 func DeclaredSourceRewriter(job *jobmodel.ScheduledJob) bool {
-	return jobmodel.TaskDeclarationOf(job) != nil && (taskMutatesSources(job) || JobWritesSourceTree(job))
+	return jobmodel.TaskDeclarationOf(job) != nil && (RewritesSourcesAnywhere(job) || len(DeclaredRewrites(job)) > 0)
 }
 
+// RewritesSourceTree reports whether the job may rewrite files of the source
+// tree: anywhere it reads (RewritesSourcesAnywhere) or the files its
+// declaration names (DeclaredRewrites).
 func RewritesSourceTree(job *jobmodel.ScheduledJob) bool {
+	return RewritesSourcesAnywhere(job) || len(DeclaredRewrites(job)) > 0
+}
+
+// RewritesSourcesAnywhere reports whether the job may rewrite any source file
+// its key reads: it declares mutatesSources or writes the sources resource. A
+// job that declares only rewrites writes the files it names and no other.
+func RewritesSourcesAnywhere(job *jobmodel.ScheduledJob) bool {
 	return taskMutatesSources(job) || JobWritesSourceTree(job)
 }
 
