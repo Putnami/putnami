@@ -238,7 +238,10 @@ tests.
 - `internal/jobs/planner.TestADroppedStepSplicesItsDependents`
 - `internal/jobs/planner.TestAGoSiteProjectPlansTheGoBuildBesideTheSiteContentGenerateStep`
 - `internal/jobs/planner.TestAPlainSiteContentProjectPlansValidateAndPackage`
+- `internal/jobs/planner.TestAPlanFromHeldUnitsIsTheColdPlanAcrossACycle`
+- `internal/jobs/planner.TestAPlanFromHeldUnitsIsTheColdPlanAfterEachConfigurationEdit`
 - `internal/jobs/planner.TestAPlanHoldsOnlyTheStepsTheProjectContextGivesWork`
+- `internal/jobs/planner.TestAPlanOfAnUnchangedTreeTakesEveryHeldUnit`
 - `internal/jobs/planner.TestAStepThatGainsWorkIsPlannedInTheNextRun`
 - `internal/jobs/planner.TestAnIdleLibraryStillCarriesItsSourcesToItsDependents`
 - `internal/jobs/planner.TestBuildPlansNoCloudJobForAProjectThatUsesNoCloudFeature`
@@ -249,6 +252,7 @@ tests.
 - `internal/jobs/planner.TestInactiveChannels_AJobWithNoChannelAlwaysPackages`
 - `internal/jobs/planner.TestInactiveChannels_IgnoresOtherCommandsAndUnmatchedProjects`
 - `internal/jobs/planner.TestInactiveChannels_NamesAProjectWithEveryChannelOff`
+- `internal/jobs/planner.TestMeasureAPlanFromHeldUnitsAgainstAColdPlan`
 - `internal/jobs/planner.TestNativeValidateGuardIsDisableable`
 - `internal/jobs/planner.TestNativeValidateGuardIsNotPlannedForAnotherCommand`
 - `internal/jobs/planner.TestNativeValidatePlansNoGeneration`
@@ -262,6 +266,7 @@ tests.
 - `internal/jobs/planner.TestPlan_GoPackageYieldsTheImageToTheRoutedPackager`
 - `internal/jobs/planner.TestPlan_PlannerConditionCommandSetIsOrderIndependent`
 - `internal/jobs/planner.TestProviderGenerationNeverOverlapsATestOfItsClient`
+- `internal/jobs/planner.TestRandomEditSequencesPlanAsColdPlans`
 - `internal/jobs/planner.TestRealTestPipelinesLeaveTheCommandLayerOutOfTheirBuildSteps`
 - `internal/jobs/planner.TestSharedExecutions_AnOrderingStepPassesItsProducersThrough`
 - `internal/jobs/planner.TestSharedExecutions_DependentsWaitForAnotherCommandsGenerator`

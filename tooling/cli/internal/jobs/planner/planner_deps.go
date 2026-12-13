@@ -118,9 +118,7 @@ func emitUpstreamJobs(
 					continue
 				}
 
-				mergedParams := mergeCommandParams(ws, proj, ext, n.cmdName, jobDef, commandParams)
-				opts := pipelineExpansionOptions(ws, proj, ext, namespace, cache)
-				expanded, err := extension.ExpandPipelineWithOptions(n.cmdName, jobDef, stepsToExpand, ext, mergedParams, opts)
+				expanded, err := expandSteps(ws, proj, ext, n.cmdName, jobDef, stepsToExpand, commandParams, namespace, cache)
 				if err != nil {
 					return fmt.Errorf("expand upstream step %s for %s: %w", n.stepID, n.depName, err)
 				}

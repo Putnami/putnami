@@ -62,6 +62,14 @@ type planCache struct {
 	// wsRoot is the workspace root a job's activation files are kept under,
 	// with their witnesses (workspace.RecordActivation); "" keeps none.
 	wsRoot string
+
+	// ws is the workspace planned, nil for a cache built without one.
+	ws *workspace.Workspace
+	// closureAsks counts the closures the plan's activation gates asked for.
+	closureAsks int
+	// units is the plan's memo of its units, nil when the plan keeps none
+	// (Plan): only PlanWithUnits takes and keeps them.
+	units *unitMemo
 }
 
 // newPlanCache returns an empty cache for a plan of ws; callers do not need to
@@ -91,6 +99,7 @@ func newPlanCache(ws *workspace.Workspace) *planCache {
 	rootsSum := sha256.Sum256([]byte(strings.Join(rels, "\x00")))
 	cache.rootsDigest = hex.EncodeToString(rootsSum[:])
 	cache.wsRoot = ws.Root
+	cache.ws = ws
 	return cache
 }
 
