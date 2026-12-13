@@ -59,7 +59,7 @@ var environmentFiles = map[string]string{
 func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-reads-the-environment-its-catalog-names",
+	spectest.Proves(t, "cli/task-environment", "a-key-reads-the-environment-its-catalog-names",
 		"an-unchanged-run-with-a-catalog-executes-no-task")
 	tc := extensionCase{
 		name:    "environment-unchanged",

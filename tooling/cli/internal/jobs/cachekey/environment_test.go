@@ -16,7 +16,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-const environmentSpec = "cli/job-planning-execution"
+const environmentSpec = "cli/task-environment"
 const environmentRequirement = "a-key-reads-the-environment-its-catalog-names"
 
 // environmentFixture is a workspace whose project is built by one extension

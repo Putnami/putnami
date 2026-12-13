@@ -1,0 +1,37 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/task-environment",
+    "type": "feature",
+    "name": "Task environment",
+    "outcome": "A setting that changes what a tool produces is written in the workspace configuration, the keys of the tasks that run the tool read it, and the CLI hands it to the tool",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-key-reads-the-environment-its-catalog-names",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-setting-change-re-keys-only-the-tasks-that-read-it",
+            "a-registry-change-re-keys-only-the-tasks-that-read-it",
+            "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none",
+            "a-machine-variable-and-a-path-program-re-key-their-extension",
+            "a-capability-keys-by-presence-not-by-value",
+            "an-env-input-reads-the-value-the-task-receives",
+            "an-unconfigurable-setting-fails-the-key",
+            "a-task-without-a-catalog-keeps-its-key",
+            "the-context-key-folds-the-environment-as-the-key-does",
+            "an-unchanged-run-with-a-catalog-executes-no-task"
+          ]
+        }
+      }
+    ]
+  }
+}
