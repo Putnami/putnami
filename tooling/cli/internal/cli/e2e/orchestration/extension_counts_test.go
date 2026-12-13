@@ -443,7 +443,10 @@ func TestTheFrameworkExtensionCounts(t *testing.T) {
 // workspace with git calls alone and how many settling cases wrote nothing.
 func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 	t.Helper()
-	// The cases share one Putnami home, so its copies are made once.
+	// The cases share one Putnami home, so its copies are made once. They run
+	// one after another: each sets the process environment of its runs with
+	// t.Setenv, and each run swaps the process streams and the working
+	// directory.
 	home := t.TempDir()
 	ran := 0
 	for _, tc := range extensionCases {
@@ -953,6 +956,15 @@ func putnamiHome(t *testing.T, home string) {
 	}
 	t.Setenv("PUTNAMI_HOME", home)
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(home, "artifacts"))
+	// The Go caches and the artifact store live under the home unless a run
+	// of the suite shares them (repotest.SharedCacheEnv): the tests that run at
+	// once then compile each package and build each extension runtime once
+	// rather than once per home. A test that needs the Go caches cold sets its
+	// own.
+	if sharedCache != "" {
+		t.Setenv("PUTNAMI_GO_CACHE_DIR", filepath.Join(sharedCache, "go"))
+		t.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(sharedCache, "artifacts"))
+	}
 }
 
 // linkOnce links path to target unless path exists.

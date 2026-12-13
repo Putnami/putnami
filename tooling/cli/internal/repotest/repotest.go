@@ -30,6 +30,17 @@ const Repository = "1"
 // Framework is the value of Env under @putnami/cli-repository-framework.
 const Framework = "framework"
 
+// SharedCacheEnv names a directory the runner of the marked tests shares
+// between the tests it runs at once. The end-to-end tests give each run a
+// Putnami home of its own, and a home places the Go build and module caches
+// and the artifact store that holds the extension runtimes a run prepares;
+// with this set, their runs read and fill <dir>/go and <dir>/artifacts
+// instead. Both are content-addressed and safe under concurrent use: the go
+// command locks its caches, and the artifact store publishes an entry by an
+// atomic rename under its own lock and never rewrites one, so each runtime is
+// built once per run and only read after. Unset, each home keeps its own.
+const SharedCacheEnv = "PUTNAMI_CLI_REPOSITORY_SHARED_CACHE"
+
 // Call is the statement that marks a test; @putnami/cli-repository finds the
 // marked tests by it, so it is the first statement of the test function.
 const Call = "repotest.Require"
