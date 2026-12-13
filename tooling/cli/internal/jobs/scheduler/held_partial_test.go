@@ -564,3 +564,56 @@ func TestADirectoryGitIgnoresDoesNotMoveASourceBinding(t *testing.T) {
 		t.Errorf("a directory Git lists did not move the source-bound docs: answered %v", answeredKeys(answers))
 	}
 }
+
+// A plan the engine planned from the held units after a project's
+// configuration changed is matched to the held record by key: the tasks of
+// the projects whose units it computed again, and any task whose definition
+// moved, are keyed; the others are answered, whatever their order and the
+// workspace's identity.
+func TestAReloadedPlanIsMatchedToTheHeldRecordByKey(t *testing.T) {
+	p := newPartialFixture(t)
+	lint, test, docs := p.planned[0], p.planned[1], p.planned[2]
+	config := filepath.Join(p.f.ws.Root, captureTestProject, wsproto.ConfigFilename)
+	writeFileAt(t, config, `{"name":"`+captureTestProject+`"}`)
+	reloaded := func(projects ...string) *changedTreeOffer {
+		offer := p.offer(wsproto.ConfigFilename)
+		offer.reloaded = &ReloadedPlan{Configurations: []string{config}, Projects: projects}
+		return offer
+	}
+
+	// Without the reloaded plan, the configuration plans the whole run.
+	if answers, reason := p.f.sched.unreached(p.offer(wsproto.ConfigFilename)); answers != nil || !strings.Contains(reason, "configuration file") {
+		t.Fatalf("a configuration change answered %v (%q), want the tree computed whole", answeredKeys(answers), reason)
+	}
+	// With it, a configuration no key reads, of a project whose units held,
+	// reaches nothing, in any order and whatever the workspace's identity.
+	moved := *p.held
+	moved.identity = "another workspace"
+	offer := reloaded()
+	offer.held = &moved
+	p.f.sched.planned = []*ScheduledJob{docs, lint, test}
+	if answers, reason := p.f.sched.unreached(offer); len(answers) != 3 || reason != "" {
+		t.Fatalf("a reordered plan answered %v (%q), want every task", answeredKeys(answers), reason)
+	}
+	// A project whose units were computed again is reached.
+	if answers, reason := p.f.sched.unreached(reloaded(lint.Project.ID)); answers != nil || reason != "the change reaches every task" {
+		t.Fatalf("a project planned again answered %v (%q), want none", answeredKeys(answers), reason)
+	}
+	// A task whose definition moved is keyed, and so is each task whose key
+	// folds its key.
+	changedLint := *lint
+	changedDef := *lint.JobDef
+	changedDef.FilePatterns = []string{"src/**", "lib/**"}
+	changedLint.JobDef = &changedDef
+	p.f.sched.planned = []*ScheduledJob{&changedLint, test, docs}
+	if answers, reason := p.f.sched.unreached(reloaded()); !slices.Equal(answeredKeys(answers), []string{docs.Key()}) || reason != "" {
+		t.Fatalf("a moved definition answered %v (%q), want %s alone", answeredKeys(answers), reason, docs.Key())
+	}
+	// A task the record does not hold is keyed.
+	extra := declaredJob("build~extra", "extra", &extension.TaskDeclaration{})
+	p.f.sched.planned = []*ScheduledJob{lint, test, docs, extra}
+	answers, _ := p.f.sched.unreached(reloaded())
+	if _, answered := answers[extra.Key()]; answered || len(answers) != 3 {
+		t.Fatalf("a new task answered %v, want the three held ones", answeredKeys(answers))
+	}
+}

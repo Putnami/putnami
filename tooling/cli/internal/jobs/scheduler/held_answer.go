@@ -143,6 +143,11 @@ type heldPlan struct {
 	// record only while they hold (held_partial.go).
 	identity, membership string
 	meta                 []string
+	// defs and closures are, per job in plan order, the digest of its
+	// definition (jobDefinition) and the identity of its dependency closure
+	// (closureIdentity), which a plan reloaded from held units is weighed
+	// against (held_partial.go).
+	defs, closures []string
 	// artifacts are the artifact digests each task published for its
 	// consumers, by job key and port.
 	artifacts map[string]map[string]string
@@ -174,8 +179,11 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		baselines:  make([]string, len(req.Plan)),
 		toolchains: make([]string, len(req.Plan)),
 		meta:       make([]string, len(req.Plan)),
+		defs:       make([]string, len(req.Plan)),
+		closures:   make([]string, len(req.Plan)),
 		result:     *result,
 	}
+	closures := map[string]string{}
 	identity, membership, ok := workspaceIdentity(req.Workspace, req.Plan)
 	if !ok {
 		return nil
@@ -224,6 +232,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 			return nil
 		}
 		held.meta[i] = identity
+		held.defs[i], held.closures[i] = jobDefinition(job), closureIdentity(req.Workspace, job, closures)
 	}
 	session := *result.Session
 	held.result.Session = &session

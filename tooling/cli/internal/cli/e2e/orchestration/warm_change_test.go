@@ -59,9 +59,13 @@ var warmProvidersFiles = map[string]string{
 //     looked up, and the fixed part: the tasks whose key reads the
 //     repository's Git candidates, which any change reaches.
 //
-// A source edit that moves the provider's answer, an import of the other
-// workspace module that go.work resolves, loads and plans again. Each run
-// gives the tasks, keys and exit code a run in its own process gives.
+// An edit of a project's configuration reads it again alone, plans again only
+// the units of the projects it reaches, and keys and looks up only their
+// tasks and the fixed part; every task whose key moved is keyed. An edit of
+// the workspace's configuration, and a source edit that moves the provider's
+// answer (an import of the other workspace module that go.work resolves),
+// load and plan again. Each run gives the tasks, keys and exit code a run in
+// its own process gives.
 //
 // A run that executes the TypeScript build removes and recreates its output
 // directory, which no watch enters; the unchanged run after it writes nothing
@@ -70,6 +74,7 @@ func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T
 	repotest.Require(t)
 	clitest.RequireShell(t)
 	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-warm-provider-source-change-works-only-on-what-it-reaches")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-warm-project-configuration-change-keys-only-what-it-reaches")
 	// The subtests share one Putnami home, so the extension runtimes are
 	// prepared once.
 	home := t.TempDir()
@@ -136,6 +141,74 @@ func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T
 			if _, ok := after[path]; !ok {
 				t.Errorf("the second unchanged run removed %s", path)
 			}
+		}
+	})
+
+	// configurationEdits are edits of a project's configuration, each with
+	// the projects whose units it plans again. Each is weighed in a subtest
+	// of its own, against the held run of the unchanged tree.
+	configurationEdits := []struct {
+		name, rel, content string
+		reached            []string
+	}{
+		// An option of a project reaches its tasks.
+		{"an option", "app/putnami.json", `{"name": "app", "extensions": ["@putnami/go"], "options": {"test": {"race-changed": false}}}`, []string{"/app"}},
+		// A tag moves the project's identity, which its tasks' keys fold.
+		{"a tag", "core/putnami.json", `{"name": "core", "extensions": ["@putnami/go"], "tags": ["base"]}`, []string{"/core"}},
+		// A dependency moves the project's identity and its closure, and asks
+		// the dependency for the steps the project's upstream references name.
+		{"a dependency", "app/putnami.json", `{"name": "app", "extensions": ["@putnami/go"], "dependencies": ["core"]}`, []string{"/app", "/core"}},
+		// An option of the TypeScript package.
+		{"an option of the TypeScript package", "web/putnami.json", `{ "name": "web", "extensions": ["@putnami/typescript"], "options": {"test": {"types": false}} }`, []string{"/web"}},
+	}
+	for _, edit := range configurationEdits {
+		t.Run("a project's configuration: "+edit.name, func(t *testing.T) {
+			w := newWarmProviders(t, home)
+			// A run after the edit reads that configuration again, loads no
+			// workspace, plans again only the units of the projects it
+			// reaches, and keys and looks up only its tasks and the fixed
+			// part. Every task whose key a run in its own process computes
+			// otherwise than the held run did is keyed, and every task
+			// answered from memory has the key that run computes (edited
+			// compares every key).
+			held := taskKeys(sessionTasks(t, w.root))
+			d := w.edited(edit.rel, edit.content+"\n")
+			cold := taskKeys(sessionTasks(t, w.root))
+			moved, bound := 0, 0
+			for task, key := range cold {
+				if held[task] != key {
+					moved++
+				}
+				if slices.ContainsFunc(edit.reached, func(project string) bool { return strings.HasPrefix(task, project+":") }) ||
+					slices.Contains(candidateKeyed, task) {
+					bound++
+				}
+			}
+			switch {
+			case d.ProjectsReloaded != 1 || d.WorkspaceLoads != 0 || d.PlansComputed != 0 || d.Replanned != "":
+				t.Errorf("%+v, want the configuration read again alone, and no load or plan", d)
+			case !slices.Equal(d.ProjectsReplanned, edit.reached):
+				t.Errorf("the units of %v were planned again, want those of %v", d.ProjectsReplanned, edit.reached)
+			case d.TasksKeyed < moved || d.TasksKeyed > bound || d.CacheLookups != d.TasksKeyed:
+				t.Errorf("%d tasks keyed and %d looked up, want at least the %d whose key moved "+
+					"and at most the %d of %v and the fixed part", d.TasksKeyed, d.CacheLookups, moved, bound, edit.reached)
+			}
+		})
+	}
+
+	t.Run("the workspace's configuration", func(t *testing.T) {
+		w := newWarmProviders(t, home)
+		// The workspace's configuration reaches what every unit reads: the
+		// run loads and plans again, and keys every task.
+		data, err := os.ReadFile(filepath.Join(w.root, "putnami.workspace.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := w.edited("putnami.workspace.json", string(data)+"\n")
+		// The decision names the file; Replanned does only when the worker
+		// still offered the held engine run, which the run before decides.
+		if d.PlansComputed == 0 || d.ProjectsReloaded != 0 || !strings.Contains(d.Reason, "putnami.workspace.json") || d.TasksAnswered != 0 {
+			t.Errorf("after an edit of the workspace's configuration: %+v, want the run to load, plan and key again", d)
 		}
 	})
 
@@ -248,7 +321,10 @@ func (w *warmProviders) edited(rel, content string) *machineproc.MemoryDecision 
 	clitest.WriteFile(t, filepath.Join(w.root, filepath.FromSlash(rel)), content)
 	tasks, d := w.served("after an edit of " + rel)
 	t.Logf("after an edit of %s: %+v", rel, d)
-	time.Sleep(fileindex.Margin + 100*time.Millisecond)
+	// The run in its own process is not held, so it needs no margin: a file or
+	// cache entry younger than it only keys a task again rather than look it
+	// up at a kept key (kept_keys.go), and a hit is served without a witness.
+	// Neither moves a key or a status, which is all it is compared on.
 	t.Setenv(machineproc.Env, "off")
 	if code, out := clitest.RunGateArgs(t, w.root, w.args...); code != 0 {
 		t.Fatalf("after an edit of %s: exit %d in its own process\n%s", rel, code, out)
@@ -347,6 +423,18 @@ func sessionTasks(t *testing.T, root string) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// taskKeys maps each task of tasks, as sessionTasks renders them, to its
+// input digest.
+func taskKeys(tasks []string) map[string]string {
+	keys := make(map[string]string, len(tasks))
+	for _, task := range tasks {
+		if fields := strings.Fields(task); len(fields) >= 2 {
+			keys[fields[0]] = fields[1]
+		}
+	}
+	return keys
 }
 
 // projectTasks is the number of tasks of the project named name in the last
