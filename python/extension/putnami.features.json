@@ -272,6 +272,19 @@
               "an-inherited-uv-python-names-python-version"
             ]
           }
+        },
+        {
+          "id": "tool-uv-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-tool-uv-setting-names-its-uv-toml-line"
+            ]
+          }
         }
       ]
     },

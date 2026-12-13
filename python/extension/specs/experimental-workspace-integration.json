@@ -82,6 +82,10 @@
     {
       "id": "inherited-settings-are-refused",
       "text": "A UV_PYTHON set in the shell is refused, naming .python-version; a machine value passes."
+    },
+    {
+      "id": "tool-uv-settings-are-refused",
+      "text": "A uv setting in the [tool.uv] table of pyproject.toml, which uv does not read under UV_NO_CONFIG, fails lint, test and package with the line to write in the workspace uv.toml; the project definition, its sources, indexes and workspace, stays there."
     }
   ]
 }
