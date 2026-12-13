@@ -206,8 +206,9 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		// the readers of the source tree, which read it as its rewriters leave it.
 		blockReaders := make(map[string][]string)
 		var epochZeroReaders []string
+		nearestAncestorWriter := ancestorWriters(g.writers, functionalDeps, pos)
 		for _, r := range g.readers {
-			if w := nearestAncestorWriter(r, g.writers, functionalDeps, pos); w != "" {
+			if w := nearestAncestorWriter(r); w != "" {
 				blockReaders[w] = append(blockReaders[w], r)
 			} else {
 				epochZeroReaders = append(epochZeroReaders, r)
@@ -297,29 +298,43 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 	}
 }
 
-// nearestAncestorWriter walks the functional dependency graph upward from start
-// and returns the writer (a key in writers) with the highest topological
-// position reachable — the most recent producer whose output start consumes.
-// It returns "" when start has no writer ancestor.
-func nearestAncestorWriter(start string, writers map[string]bool, deps map[string][]string, pos map[string]int) string {
-	best := ""
-	bestPos := -1
-	seen := make(map[string]bool)
-	stack := append([]string(nil), deps[start]...)
-	for len(stack) > 0 {
-		k := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		if seen[k] {
-			continue
+// ancestorWriters returns, for the readers of one resource group, the writer
+// of writers with the highest topological position (pos) among a reader's
+// functional ancestors (deps), or "" when none is. pos orders deps, so the
+// best writer at or above a job is the best of its own write and of its
+// dependencies' answers: each ancestor of the group's readers is weighed once
+// per group, not once per reader that reaches it. Positions are distinct, so
+// the answer is the one a search of each reader's ancestors gives.
+func ancestorWriters(writers map[string]bool, deps map[string][]string, pos map[string]int) func(reader string) string {
+	memo := make(map[string]string)
+	better := func(best, candidate string) string {
+		if candidate != "" && (best == "" || pos[candidate] > pos[best]) {
+			return candidate
 		}
-		seen[k] = true
-		if writers[k] && pos[k] > bestPos {
-			best = k
-			bestPos = pos[k]
-		}
-		stack = append(stack, deps[k]...)
+		return best
 	}
-	return best
+	var atOrAbove func(key string) string
+	atOrAbove = func(key string) string {
+		if best, ok := memo[key]; ok {
+			return best
+		}
+		best := ""
+		if writers[key] {
+			best = key
+		}
+		for _, dep := range deps[key] {
+			best = better(best, atOrAbove(dep))
+		}
+		memo[key] = best
+		return best
+	}
+	return func(reader string) string {
+		best := ""
+		for _, dep := range deps[reader] {
+			best = better(best, atOrAbove(dep))
+		}
+		return best
+	}
 }
 
 // waitForFollowers orders every reader of a block after the followers of the

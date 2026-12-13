@@ -67,6 +67,9 @@ type planCache struct {
 	ws *workspace.Workspace
 	// closureAsks counts the closures the plan's activation gates asked for.
 	closureAsks int
+	// dependencyClosures is keyed by project ID and memoizes the projects a
+	// `^command` dependency plans its command in (dependencyClosureOf).
+	dependencyClosures map[string][]string
 	// units is the plan's memo of its units, nil when the plan keeps none
 	// (Plan): only PlanWithUnits takes and keeps them.
 	units *unitMemo
@@ -85,6 +88,7 @@ func newPlanCache(ws *workspace.Workspace) *planCache {
 		hasFiles:               make(map[string]bool),
 		projectRoots:           make(map[string]bool),
 		closureRoots:           make(map[string][]string),
+		dependencyClosures:     make(map[string][]string),
 		activation:             make(map[string]bool),
 	}
 	if ws == nil {
