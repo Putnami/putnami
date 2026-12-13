@@ -770,3 +770,24 @@ func decodedResult(t *testing.T, entry *store.TaskEntry) *store.EntryResult {
 	}
 	return result
 }
+
+// TestRecoverReportsReturnsAPresentFragmentFile pins that a report task whose
+// entry captured the evidence fragment file answers with it, marked as
+// fragments, so the gate reads its proofs.
+func TestRecoverReportsReturnsAPresentFragmentFile(t *testing.T) {
+	t.Parallel()
+	fixture := newRecoveryPlanFixture(t, true)
+	fixture.requirePlanShape(t, true)
+	fragments := store.DeclaredEntryOutput{ID: "evidence", Kind: extension.OutputKindFile,
+		Root: extension.OutputRootCommandOutput, Path: scheduler.ProofFragmentFilename}
+	entry := fixture.publish(t, recoveryReportTask, []store.DeclaredEntryOutput{fragments},
+		`{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"billing_test.go"},"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"passed"}`+"\n")
+
+	recovery := fixture.source.RecoverReports(fixture.ws.Projects)
+	if len(recovery.Reports) != 1 || !recovery.Reports[0].Fragments {
+		t.Fatalf("reports = %+v, want the candidate's fragment file", recovery.Reports)
+	}
+	if want := filepath.Join(entry.FilesDir, fragments.ID); recovery.Reports[0].Path != want {
+		t.Errorf("path = %s, want the entry's own copy at %s", recovery.Reports[0].Path, want)
+	}
+}

@@ -24,7 +24,9 @@ import (
 // A v3 declaration is the task's closed filesystem footprint, so when one exists
 // it decides: the job writes the report only when it declares a command-output
 // FILE at the reserved filename, which is the output a task-owned cache entry
-// records and a warm hit restores.
+// records and a warm hit restores. A verification job that declares the
+// evidence fragment file instead states its observations as proofs there, and
+// is a producer on the same terms.
 //
 // With NO declaration the job's shape decides, and the two shapes are not the
 // same fact:
@@ -46,8 +48,14 @@ func ProducesVerificationReport(job *ScheduledJob) bool {
 	if declaration == nil {
 		return job.Step == nil
 	}
-	return declaresCommandOutputFile(declaration, features.VerificationReportFilename)
+	return declaresCommandOutputFile(declaration, features.VerificationReportFilename) ||
+		declaresCommandOutputFile(declaration, ProofFragmentFilename)
 }
+
+// ProofFragmentFilename is the evidence fragment file a task's command output
+// may carry, evidence.FragmentFilename: a verification task that declares it
+// states its observations as proof fragments, alone or beside its report.
+const ProofFragmentFilename = "putnami-evidence.jsonl"
 
 // ProducesSpecCriteriaProjection reports whether a planned job is a project's
 // criteria-projection producer: a task of a command whose resolved traits

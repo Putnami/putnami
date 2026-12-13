@@ -5,8 +5,8 @@ go 1.25.7
 require (
 	go.putnami.dev/protocol/codehost v0.0.0
 	go.putnami.dev/protocol/diagnostic v0.0.0
-	// features is TEST-ONLY: spectest binds the conformance tests to the
-	// requirements of evidence/change-evidence-document.
+	// features carries the verification observation a proof fragment holds;
+	// its spectest binds the tests to the requirements they prove.
 	go.putnami.dev/protocol/features v0.0.0
 )
 

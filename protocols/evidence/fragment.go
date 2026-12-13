@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	diag "go.putnami.dev/protocol/diagnostic"
+	features "go.putnami.dev/protocol/features"
 )
 
 // The evidence fragment: one fact a task observed about a change, one JSON
@@ -34,15 +36,18 @@ const (
 	MaxFragmentFileBytes = 16 << 20
 )
 
-// Fragment kinds. The vocabulary is closed: this version reads findings, and
-// a later one adds a kind by addition.
+// Fragment kinds. The vocabulary is closed: a later version adds a kind by
+// addition.
 const (
 	// FragmentKindFinding is a rule a check applied and the place it reports.
 	FragmentKindFinding = "finding"
+	// FragmentKindProof is a test that observed a requirement check: what a
+	// verification observation carries, with the test as its subject.
+	FragmentKindProof = "proof"
 )
 
 // FragmentKinds is the closed fragment-kind vocabulary.
-var FragmentKinds = []string{FragmentKindFinding}
+var FragmentKinds = []string{FragmentKindFinding, FragmentKindProof}
 
 // Finding severities.
 const (
@@ -75,6 +80,58 @@ type Fragment struct {
 	Severity string `json:"severity,omitempty"`
 	// Message says what the finding reports.
 	Message string `json:"message,omitempty"`
+
+	// Feature, Requirement and Check name the requirement check a proof
+	// observed.
+	Feature     string `json:"feature,omitempty"`
+	Requirement string `json:"requirement,omitempty"`
+	Check       string `json:"check,omitempty"`
+	// Status is a proof's acceptance verdict; a measured proof states none.
+	Status features.ObservationStatus `json:"status,omitempty"`
+	// Measurement and Window are a measured proof's aggregate and the period
+	// it covers.
+	Measurement *features.ObservationMeasurement `json:"measurement,omitempty"`
+	Window      *features.ObservedWindow         `json:"window,omitempty"`
+	// Environment is the environment a rolling measurement was taken in.
+	Environment string `json:"environment,omitempty"`
+	// Hosts are the hosts that can run the check, stated exactly when Status
+	// is unsupported-host.
+	Hosts []string `json:"hosts,omitempty"`
+}
+
+// Observation is the verification observation a proof carries: its subject
+// is the declaration that produced it.
+func (f Fragment) Observation() features.VerificationObservation {
+	return features.VerificationObservation{
+		Feature:     f.Feature,
+		Requirement: f.Requirement,
+		Check:       f.Check,
+		Status:      f.Status,
+		Measurement: f.Measurement,
+		Window:      f.Window,
+		Environment: f.Environment,
+		Hosts:       f.Hosts,
+		Provenance:  features.ObservationProvenance{Path: f.Subject.Path, Symbol: f.Subject.Symbol},
+	}
+}
+
+// ProofOf is the proof of observation, translated from source: its subject is
+// the observation's provenance.
+func ProofOf(source FragmentSource, observation features.VerificationObservation) Fragment {
+	return Fragment{
+		ProtocolVersion: FragmentProtocolVersion,
+		Kind:            FragmentKindProof,
+		Source:          source,
+		Subject:         FragmentSubject{Path: observation.Provenance.Path, Symbol: observation.Provenance.Symbol},
+		Feature:         observation.Feature,
+		Requirement:     observation.Requirement,
+		Check:           observation.Check,
+		Status:          observation.Status,
+		Measurement:     observation.Measurement,
+		Window:          observation.Window,
+		Environment:     observation.Environment,
+		Hosts:           observation.Hosts,
+	}
 }
 
 // FragmentSource names what a fragment was translated from.
@@ -105,6 +162,14 @@ var fragmentShape = object(map[string]*member{
 	"rule":            nil,
 	"severity":        nil,
 	"message":         nil,
+	"feature":         nil,
+	"requirement":     nil,
+	"check":           nil,
+	"status":          nil,
+	"measurement":     object(map[string]*member{"name": nil, "aggregation": nil, "value": nil, "unit": nil}),
+	"window":          object(map[string]*member{"start": nil, "end": nil}),
+	"environment":     nil,
+	"hosts":           array(nil),
 })
 
 // fragmentRequired are the members every fragment carries.
@@ -301,6 +366,30 @@ func ValidateFragment(field string, fragment Fragment) []diag.Diagnostic {
 		}
 		if fragment.Message == "" {
 			add(ErrorCodeRequired, "message", "a finding says what it reports")
+		}
+		if fragment.Feature != "" || fragment.Requirement != "" || fragment.Check != "" || fragment.Status != "" ||
+			fragment.Measurement != nil || fragment.Window != nil || fragment.Environment != "" || fragment.Hosts != nil {
+			add(ErrorCodeInvalidFragment, "kind", "a finding states no requirement check; a proof does")
+		}
+	}
+	if fragment.Kind == FragmentKindProof {
+		if fragment.Rule != "" || fragment.Severity != "" || fragment.Message != "" {
+			add(ErrorCodeInvalidFragment, "kind", "a proof states no rule, severity or message; a finding does")
+		}
+		if fragment.Subject.Line != 0 || fragment.Subject.Column != 0 {
+			add(ErrorCodeInvalidFragment, "subject", "a proof's subject is a declaration, named by its path and symbol")
+		}
+		// The observation's own rules, as the verification report's reader
+		// applies them, renamed onto the fragment's members.
+		report := &features.VerificationReport{ProtocolVersion: features.VerificationReportProtocolVersion,
+			Observations: []features.VerificationObservation{fragment.Observation()}}
+		for _, d := range features.ValidateVerificationReport(report) {
+			at := strings.TrimPrefix(strings.TrimPrefix(d.Field, "observations[0]"), ".")
+			at = strings.Replace(at, "provenance.", "subject.", 1)
+			if at == "" {
+				at = "status"
+			}
+			diags = append(diags, diag.Errorf(d.Code, joinPath(field, at), "%s", d.Message))
 		}
 	}
 	return diags

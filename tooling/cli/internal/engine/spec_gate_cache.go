@@ -328,13 +328,15 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 				continue
 			}
 			outcome.entries++
-			if report := reportInEntry(source.ws.Root, job, entry); report != nil && outcome.report == nil {
-				outcome.report = report
+			if reports := reportsInEntry(source.ws.Root, job, entry); len(reports) > 0 && outcome.reports == nil {
+				outcome.reports = reports
 				source.entriesMu.Lock()
 				if source.entries == nil {
 					source.entries = make(map[string]*store.TaskEntry)
 				}
-				source.entries[report.Path] = entry
+				for _, report := range reports {
+					source.entries[report.Path] = entry
+				}
 				source.entriesMu.Unlock()
 			}
 		}
@@ -351,8 +353,8 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 		if outcome == nil {
 			continue // answered by the run's plan: consulted and silent
 		}
-		if outcome.report != nil {
-			recovery.Reports = append(recovery.Reports, *outcome.report)
+		if outcome.reports != nil {
+			recovery.Reports = append(recovery.Reports, outcome.reports...)
 			continue
 		}
 		if cause, unconsulted := outcome.unconsultedReason(); unconsulted {
@@ -365,7 +367,7 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 // candidateOutcome is what the lookup learned about one candidate project's
 // report tasks: the tasks that can write the verification report.
 type candidateOutcome struct {
-	report      *specgate.RecoveredReport
+	reports     []specgate.RecoveredReport
 	reportTasks int
 	keyed       int
 	entries     int
@@ -480,33 +482,37 @@ func (source *cachedObservationRecovery) unconsultedAll(candidates []*workspace.
 	return recovery
 }
 
-// reportInEntry resolves one cached report task's entry to the captured
-// verification report inside it, or nil when the entry carries none.
+// reportsInEntry resolves one cached report task's entry to the captured
+// observation files inside it: its verification report and its evidence
+// fragment file, whose proofs are observations. It returns none when the
+// entry carries neither.
 //
 // The DESCRIPTOR decides, exactly as restoreReservedDeclaredArtifactEvents does
-// on a warm hit: the output must be a PRESENT command-output file at the
-// protocol's reserved filename. An output recorded empty means the task ran and
+// on a warm hit: the output must be a PRESENT command-output file at a
+// reserved filename. An output recorded empty means the task ran and
 // observed nothing — a fact, not a missing file — and must never be answered
 // with whatever happens to sit at that address.
-func reportInEntry(wsRoot string, job *scheduler.ScheduledJob, entry *store.TaskEntry) *specgate.RecoveredReport {
+func reportsInEntry(wsRoot string, job *scheduler.ScheduledJob, entry *store.TaskEntry) []specgate.RecoveredReport {
 	if entry.FilesDir == "" {
 		return nil
 	}
+	var reports []specgate.RecoveredReport
 	for _, output := range entry.Outputs {
 		if !output.Present() || output.Kind != extensionproto.OutputKindFile ||
 			output.Root != extensionproto.OutputRootCommandOutput ||
-			output.Path != features.VerificationReportFilename {
+			(output.Path != features.VerificationReportFilename && output.Path != scheduler.ProofFragmentFilename) {
 			continue
 		}
 		path := filepath.Join(entry.FilesDir, output.ID)
-		return &specgate.RecoveredReport{
-			Project: job.Project.ID,
-			Task:    job.Key(),
-			Path:    path,
-			Field:   relativeToWorkspace(wsRoot, path),
-		}
+		reports = append(reports, specgate.RecoveredReport{
+			Project:   job.Project.ID,
+			Task:      job.Key(),
+			Path:      path,
+			Field:     relativeToWorkspace(wsRoot, path),
+			Fragments: output.Path == scheduler.ProofFragmentFilename,
+		})
 	}
-	return nil
+	return reports
 }
 
 // runVersions shares the versions already resolved by planning and execution.

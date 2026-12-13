@@ -21,7 +21,9 @@ require (
 
 replace (
 	go.putnami.dev/protocol/cli => ../../protocols/cli
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/job => ../../protocols/job
 	go.putnami.dev/protocol/runtime => ../../protocols/runtime
 	go.putnami.dev/protocol/template => ../../protocols/template

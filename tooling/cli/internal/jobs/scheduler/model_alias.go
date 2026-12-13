@@ -30,6 +30,10 @@ var CanUseCache = model.CanUseCache
 // project's reserved feature verification report.
 var ProducesVerificationReport = model.ProducesVerificationReport
 
+// ProofFragmentFilename is the evidence fragment file a verification task may
+// state its observations in, as proofs.
+const ProofFragmentFilename = model.ProofFragmentFilename
+
 // ProducesSpecCriteriaProjection reports whether a planned job is its
 // project's criteria-projection producer.
 var ProducesSpecCriteriaProjection = model.ProducesSpecCriteriaProjection

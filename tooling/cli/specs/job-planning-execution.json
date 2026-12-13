@@ -61,7 +61,7 @@
     },
     {
       "id": "spec-gate",
-      "text": "The spec gate plans declared producers, judges only in-scope observations, names duplicates, spares other hosts' and environments' checks, records empty verdicts and fails on selected errors."
+      "text": "The gate plans declared producers, judges only in-scope reports and proofs, names duplicates, spares other hosts' and environments' checks, records empty verdicts, fails on selected errors."
     },
     {
       "id": "publish-channels",

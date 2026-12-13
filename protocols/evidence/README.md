@@ -119,18 +119,21 @@ path and applies its policy (the CLI's evidence verdict).
 | Member | Content |
 | --- | --- |
 | `protocolVersion` | `1` |
-| `kind` | `finding`, the only kind of this version; a later one adds kinds by addition |
+| `kind` | `finding`, a problem a check found, or `proof`, a test that observed a requirement check; a later version adds kinds by addition |
 | `source` | `format`, an open lowercase slug naming the shape the producer translated (`putnami-sdd`, `golangci-lint`), and an optional `tool` |
 | `subject` | `path`, a clean slash path relative to the task's project that never leaves it, and an optional `symbol`, `line` and `column` (from 1; a column needs its line) |
 | `rule`, `severity`, `message` | For a finding: the rule as its checker names it, `error`, `warning` or `info`, and what it reports |
+| `feature`, `requirement`, `check`, `status`, `measurement`, `window`, `environment`, `hosts` | For a proof: what a verification observation carries (`go.putnami.dev/protocol/features`), under its rules. `subject` names the test that proved, by path and symbol, with no line; `Fragment.Observation` and `ProofOf` translate between the two |
 
 The reader is strict: a blank or malformed line, another version or kind, an
 undeclared, null or repeated member, or a member of the wrong type fails the
 whole file, naming the line as `fragments[<index>]`. A file holds at most
 50,000 fragments and 16 MiB, and a string at most 4 KiB (`evidence.too_large`;
 the CLI's bounded file reader refuses a larger file before it parses it). A
-value that breaks its kind's rules, such as a line or column of 0, is
-`evidence.invalid_fragment`. `EncodeFragments` reads its own output back, so it
+value that breaks its kind's rules, such as a line or column of 0, or a proof
+that states a rule, is `evidence.invalid_fragment`; a proof whose observation
+breaks the verification report's rules gets that reader's code, such as
+`features.invalid_observation`. `EncodeFragments` reads its own output back, so it
 never writes a file the reader refuses.
 
 ## Proof reduction

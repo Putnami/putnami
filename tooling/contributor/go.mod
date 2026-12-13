@@ -31,6 +31,7 @@ replace (
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
 	go.putnami.dev/protocol/distribution => ../../protocols/distribution
 	go.putnami.dev/protocol/events => ../../protocols/events
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/extension => ../../protocols/extension
 	go.putnami.dev/protocol/features => ../../protocols/features
 	go.putnami.dev/protocol/gomod => ../../protocols/gomod

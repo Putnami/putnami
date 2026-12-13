@@ -49,12 +49,14 @@ replace (
 	go.putnami.dev/migration => ../../go/framework/migration
 	go.putnami.dev/protocol/cli => ../../protocols/cli
 	go.putnami.dev/protocol/clientcontract => ../../protocols/clientcontract
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
 	go.putnami.dev/protocol/config => ../../protocols/config
 	go.putnami.dev/protocol/contracts => ../../protocols/contracts
 	go.putnami.dev/protocol/database => ../../protocols/database
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
 	go.putnami.dev/protocol/distribution => ../../protocols/distribution
 	go.putnami.dev/protocol/events => ../../protocols/events
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/extension => ../../protocols/extension
 	go.putnami.dev/protocol/features => ../../protocols/features
 	go.putnami.dev/protocol/gomod => ../../protocols/gomod

@@ -1,0 +1,1 @@
+{"protocolVersion":1,"kind":"finding","source":{"format":"x"},"subject":{"path":"a"},"rule":"r","severity":"info","message":"m","check":"a-valid-file-parses"}

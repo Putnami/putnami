@@ -29,12 +29,16 @@ require (
 
 require (
 	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
+	go.putnami.dev/protocol/evidence v0.0.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
 )
 
 replace (
 	go.putnami.dev/protocol/cli => ../../protocols/cli
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/job => ../../protocols/job
 	go.putnami.dev/protocol/runtime => ../../protocols/runtime
 	go.putnami.dev/sdk/extension => ../../tooling/extension-sdk

@@ -176,7 +176,8 @@
               "the-go-test-job-publishes-the-report-of-a-bound-test",
               "the-go-batch-gives-each-member-its-own-report",
               "the-python-batch-gives-each-member-its-own-report",
-              "the-python-batch-writes-no-report-without-fragments"
+              "the-python-batch-writes-no-report-without-fragments",
+              "the-report-states-each-observation-as-a-proof"
             ]
           }
         },

@@ -14,7 +14,9 @@ require (
 require (
 	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
 	go.putnami.dev/protocol/cli v0.0.0 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/diagnostic v0.0.0 // indirect
+	go.putnami.dev/protocol/evidence v0.0.0 // indirect
 	go.putnami.dev/protocol/extension v0.0.0 // indirect
 	go.putnami.dev/protocol/runtime v0.0.0 // indirect
 	go.putnami.dev/protocol/workspace v0.0.0 // indirect

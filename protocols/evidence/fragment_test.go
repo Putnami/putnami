@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
 	"testing"
 
 	diag "go.putnami.dev/protocol/diagnostic"
+	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -48,7 +50,7 @@ func TestFragments_AValidFileParses(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, diags := ParseFragments(encoded)
-	if diags != nil || !slices.Equal(again, fragments) {
+	if diags != nil || !reflect.DeepEqual(again, fragments) {
 		t.Fatalf("round trip = %+v, %v", again, diags)
 	}
 	if empty, diags := ParseFragments(nil); diags != nil || len(empty) != 0 {
@@ -251,5 +253,77 @@ func TestFragments_EncodeWritesOnlyWhatTheReaderReads(t *testing.T) {
 	}
 	if parsed, diags := ParseFragments(data); diags != nil || len(parsed) != 1 {
 		t.Fatalf("parsed = %v, diags = %v", parsed, diags)
+	}
+}
+
+func TestFragments_AProofCarriesWhatAnObservationCarries(t *testing.T) {
+	spectest.Proves(t, fragmentFeature, "a-proof-carries-an-observation", "a-proof-carries-what-an-observation-carries")
+	proofs, diags := ParseFragments(readFragmentFixture(t, "valid/proofs.jsonl"))
+	if diags != nil || len(proofs) != 4 {
+		t.Fatalf("proofs = %+v, diags = %v, want the four proofs", proofs, diags)
+	}
+	for index, proof := range proofs {
+		if proof.Kind != FragmentKindProof {
+			t.Fatalf("proofs[%d].kind = %q", index, proof.Kind)
+		}
+		// The observation a proof carries is the one a verification report
+		// would carry, its subject the declaration that produced it, and
+		// translating it back gives the same proof.
+		observation := proof.Observation()
+		report := &features.VerificationReport{ProtocolVersion: features.VerificationReportProtocolVersion,
+			Observations: []features.VerificationObservation{observation}}
+		if diags := features.ValidateVerificationReport(report); diags != nil {
+			t.Fatalf("proofs[%d] as an observation: %v", index, diags)
+		}
+		if observation.Provenance.Path != proof.Subject.Path || observation.Provenance.Symbol != proof.Subject.Symbol {
+			t.Fatalf("proofs[%d] provenance = %+v, subject = %+v", index, observation.Provenance, proof.Subject)
+		}
+		if again := ProofOf(proof.Source, observation); !reflect.DeepEqual(again, proof) {
+			t.Fatalf("proofs[%d] round trip = %+v, want %+v", index, again, proof)
+		}
+	}
+	if proofs[2].Measurement == nil || proofs[2].Window == nil || proofs[2].Status != "" {
+		t.Fatalf("the measured proof = %+v", proofs[2])
+	}
+	if !slices.Equal(proofs[3].Hosts, []string{"linux", "darwin"}) {
+		t.Fatalf("the unsupported-host proof = %+v", proofs[3])
+	}
+	encoded, err := EncodeFragments(proofs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(encoded, readFragmentFixture(t, "valid/proofs.jsonl")) {
+		t.Fatalf("encoded proofs differ from the fixture:\n%s", encoded)
+	}
+}
+
+func TestFragments_AMalformedProofFails(t *testing.T) {
+	spectest.Proves(t, fragmentFeature, "a-proof-carries-an-observation", "a-malformed-proof-fails-naming-its-member")
+	cases := map[string]struct{ fixture, code, field string }{
+		"no verdict":        {"invalid/proof-without-verdict.jsonl", features.ErrorCodeInvalidObservation, "fragments[0].status"},
+		"a rule":            {"invalid/proof-with-a-rule.jsonl", ErrorCodeInvalidFragment, "fragments[0].kind"},
+		"a finding's check": {"invalid/finding-with-a-check.jsonl", ErrorCodeInvalidFragment, "fragments[0].kind"},
+	}
+	for name, c := range cases {
+		_, diags := ParseFragments(readFragmentFixture(t, c.fixture))
+		if len(diags) != 1 || diags[0].Code != c.code || diags[0].Field != c.field {
+			t.Errorf("%s: diags = %v, want %s at %s", name, diags, c.code, c.field)
+		}
+	}
+	line := func(members string) string {
+		return `{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"a_test.go"` + members + `}`
+	}
+	more := map[string]struct{ line, code, field string }{
+		"a bad check":                {line(`},"feature":"a/b","requirement":"r","check":"Not An Id","status":"passed"`), features.ErrorCodeInvalidObservation, "fragments[0].check"},
+		"a status and a measurement": {line(`},"feature":"a/b","requirement":"r","check":"c","status":"passed","measurement":{"name":"latency","aggregation":"p95","value":1,"unit":"ms"},"window":{"start":"2026-12-13T10:00:00Z","end":"2026-12-13T10:01:00Z"}`), features.ErrorCodeInvalidObservation, "fragments[0].status"},
+		"hosts without the status":   {line(`},"feature":"a/b","requirement":"r","check":"c","status":"passed","hosts":["linux"]`), features.ErrorCodeInvalidObservation, "fragments[0].hosts"},
+		"a line":                     {line(`,"line":3},"feature":"a/b","requirement":"r","check":"c","status":"passed"`), ErrorCodeInvalidFragment, "fragments[0].subject"},
+		"an unknown status":          {line(`},"feature":"a/b","requirement":"r","check":"c","status":"green"`), features.ErrorCodeInvalidObservation, "fragments[0].status"},
+	}
+	for name, c := range more {
+		_, diags := ParseFragments([]byte(c.line))
+		if len(diags) != 1 || diags[0].Code != c.code || diags[0].Field != c.field {
+			t.Errorf("%s: diags = %v, want %s at %s", name, diags, c.code, c.field)
+		}
 	}
 }

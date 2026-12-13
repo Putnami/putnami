@@ -8,13 +8,13 @@
   ],
   "nonGoals": [
     "Deciding a verdict: a fragment states a fact, and the reader that applies a policy decides",
-    "The fragment kinds other than finding, which later versions of this feature add"
+    "Fragment kinds other than finding and proof: test cases travel in the session events, and declarations come from the diff"
   ],
   "requirements": [
     {
       "id": "fragment-lines-are-strict",
       "text": [
-        "A fragment file holds one JSON object per line, each of protocolVersion 1 and of a closed kind, finding in this version.",
+        "A fragment file holds one JSON object per line, each of protocolVersion 1 and of a closed kind, finding or proof.",
         "A line that is blank, not an object, of another version or kind, or that holds an undeclared member or a member of the wrong type fails, naming its line."
       ]
     },
@@ -23,6 +23,13 @@
       "text": [
         "A finding carries source.format, subject.path, a clean slash path relative to the task's project that never leaves it, and optionally subject.symbol, subject.line and subject.column.",
         "It names its rule, a severity of error, warning or info, and a message; it states no project, task or verdict."
+      ]
+    },
+    {
+      "id": "a-proof-carries-an-observation",
+      "text": [
+        "A proof carries what a verification observation carries: the feature, requirement and check, and a status or a measurement with its window, under the reader of verification reports.",
+        "Its subject is the test that proved, by path and symbol; it carries no rule, severity, message or line, and a finding carries no check."
       ]
     },
     {

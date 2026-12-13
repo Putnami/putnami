@@ -388,7 +388,7 @@
       "id": "evidence/evidence-fragment",
       "type": "feature",
       "name": "Evidence fragment",
-      "outcome": "A task states what it observed about a change, one fact per line, in one strict and bounded format that the CLI and every reader interpret the same way, and that the cache keeps with the task.",
+      "outcome": "A task states what it observed about a change, one fact per line, a finding a check reported or a proof a test made of a requirement check, in one strict and bounded format that the CLI and every reader interpret the same way, and that the cache keeps with the task.",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -418,6 +418,20 @@
             "checks": [
               "a-finding-carries-rule-severity-and-message",
               "a-path-leaving-the-task-fails"
+            ]
+          }
+        },
+        {
+          "id": "a-proof-carries-an-observation",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-proof-carries-what-an-observation-carries",
+              "a-malformed-proof-fails-naming-its-member"
             ]
           }
         },

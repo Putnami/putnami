@@ -23,7 +23,9 @@ require (
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/events v0.0.0 // indirect
+	go.putnami.dev/protocol/evidence v0.0.0 // indirect
 	go.putnami.dev/protocol/oci v0.0.0 // indirect
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
 	golang.org/x/sync v0.20.0 // indirect
@@ -43,7 +45,9 @@ require (
 replace (
 	go.putnami.dev/protocol/capabilities => ../../protocols/capabilities
 	go.putnami.dev/protocol/cli => ../../protocols/cli
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/http-routes => ../../protocols/http-routes
 	go.putnami.dev/protocol/infra => ../../protocols/infra
 	go.putnami.dev/sdk/extension => ../../tooling/extension-sdk

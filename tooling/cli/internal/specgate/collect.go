@@ -15,6 +15,7 @@ import (
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -507,7 +508,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 		}
 		result := results[job.Key()]
 		for _, artifact := range jobs.TaskArtifactsOf(result) {
-			if artifact.ID != features.VerificationReportArtifactID {
+			if !observationArtifact(artifact.ID) {
 				continue
 			}
 			resolved, findings := resolveArtifact(wsRoot, job, artifact.Path)
@@ -526,10 +527,10 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 				unread.refuse(job.Project.ID)
 				continue
 			}
-			report, parseFindings := features.ParseAndValidateVerificationReport(data)
-			if report == nil || diag.HasErrors(parseFindings) {
+			observed, parseFindings := readObservations(artifact.ID == evidence.FragmentArtifactID, data)
+			if diag.HasErrors(parseFindings) {
 				diagnostics = append(diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation, artifactField(wsRoot, resolved),
-					"verification report from task %s failed its strict reader", job.Key()))
+					"observations from task %s failed their strict reader", job.Key()))
 				unread.refuse(job.Project.ID)
 				continue
 			}
@@ -540,7 +541,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 				Digest:  digest,
 			}
 			seenFeature := make(map[string]bool)
-			for _, observation := range report.Observations {
+			for _, observation := range observed {
 				if !provenanceIsContained(wsRoot, job.Project.Path, observation.Provenance.Path) {
 					diagnostics = append(diagnostics, diag.Warningf(features.ErrorCodeInvalidPath, reference.Path,
 						"observation (%s, %s, %s) names provenance %q that is not a regular file of project %s; dropped",

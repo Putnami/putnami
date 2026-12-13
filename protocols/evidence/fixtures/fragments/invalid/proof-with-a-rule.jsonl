@@ -1,0 +1,1 @@
+{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"a_test.go"},"feature":"evidence/evidence-fragment","requirement":"fragment-lines-are-strict","check":"a-valid-file-parses","status":"passed","rule":"r"}

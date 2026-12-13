@@ -17,6 +17,8 @@ require (
 )
 
 replace (
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/features => ../../protocols/features
 	go.putnami.dev/sdk/extension => ../extension-sdk
 )
