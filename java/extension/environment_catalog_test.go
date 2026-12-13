@@ -16,6 +16,9 @@ import (
 
 const manifestFile = "putnami.extension.json"
 
+// environmentFeature is the feature of the environment Java tasks run with.
+const environmentFeature = "java/java-environment"
+
 // servers leaves the credentials of a Maven settings.xml out of its digest.
 var servers = []proto.MachineFileExclude{{Kind: proto.MachineFileExcludeXML, Match: []string{"settings/servers"}}}
 
@@ -93,7 +96,7 @@ var inventory = stackstest.Inventory{
 var javaTasks = []string{"build-run", "lint-run", "package-docker", "test-run"}
 
 func TestTheCatalogMatchesTheInventory(t *testing.T) {
-	spectest.Proves(t, feature, "environment-catalog", "the-catalog-matches-the-inventory")
+	spectest.Proves(t, environmentFeature, "environment-catalog", "the-catalog-matches-the-inventory")
 	stackstest.CheckInventory(t, manifestFile, inventory)
 	for _, task := range javaTasks {
 		if decl := stackstest.ReadManifest(t, manifestFile).Tasks[task].Declares; decl == nil || !slices.Contains(decl.Effects, "network") {
@@ -103,7 +106,7 @@ func TestTheCatalogMatchesTheInventory(t *testing.T) {
 }
 
 func TestEachSettingReKeysExactlyItsTasks(t *testing.T) {
-	spectest.Proves(t, feature, "settings-re-key-the-tasks-that-run-them", "each-setting-re-keys-exactly-its-tasks")
+	spectest.Proves(t, environmentFeature, "settings-re-key-the-tasks-that-run-them", "each-setting-re-keys-exactly-its-tasks")
 	// The one setting of the catalog, MAVEN_ARGS, is written in
 	// .mvn/maven.config: no task reads an option setting, and the native files
 	// the tools read are inputs of every task that runs them.
@@ -118,8 +121,8 @@ func TestEachSettingReKeysExactlyItsTasks(t *testing.T) {
 }
 
 func TestMavenTasksKeyTheirSettingsXMLWithoutServers(t *testing.T) {
-	spectest.Proves(t, feature, "unlocked-sources-are-keyed", "a-settings-xml-mirror-re-keys-maven-tasks")
-	spectest.Proves(t, feature, "unlocked-sources-are-keyed", "a-servers-change-keeps-the-key")
+	spectest.Proves(t, environmentFeature, "unlocked-sources-are-keyed", "a-settings-xml-mirror-re-keys-maven-tasks")
+	spectest.Proves(t, environmentFeature, "unlocked-sources-are-keyed", "a-servers-change-keeps-the-key")
 	catalog := stackstest.ReadManifest(t, manifestFile).Environment
 	settings := 0
 	for _, file := range catalog.MachineFiles {
@@ -147,7 +150,7 @@ func TestMavenTasksKeyTheirSettingsXMLWithoutServers(t *testing.T) {
 }
 
 func TestGradleTasksKeyTheirRepositories(t *testing.T) {
-	spectest.Proves(t, feature, "unlocked-sources-are-keyed", "a-gradle-repository-change-re-keys-gradle-tasks")
+	spectest.Proves(t, environmentFeature, "unlocked-sources-are-keyed", "a-gradle-repository-change-re-keys-gradle-tasks")
 	for _, file := range []string{"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "gradle/*.versions.toml"} {
 		if got := stackstest.TasksReading(t, manifestFile, file); !slices.Equal(got, javaTasks) {
 			t.Errorf("the tasks that read the repositories of %s = %v, want %v", file, got, javaTasks)
@@ -160,7 +163,7 @@ func TestGradleTasksKeyTheirRepositories(t *testing.T) {
 }
 
 func TestTheJDKCheckReadsJavaHome(t *testing.T) {
-	spectest.Proves(t, feature, "the-jdk-check-reads-java-home", "javac-of-java-home-is-the-checked-javac")
+	spectest.Proves(t, environmentFeature, "the-jdk-check-reads-java-home", "javac-of-java-home-is-the-checked-javac")
 	tc := stack(t).Profile.Toolchain
 	home := t.TempDir()
 	stackstest.WriteFile(t, home, "bin/javac", "#!/bin/sh\necho 'javac 21.0.5' >&2\n")
@@ -183,7 +186,7 @@ func TestTheJDKCheckReadsJavaHome(t *testing.T) {
 }
 
 func TestAnInheritedMavenArgsNamesMavenConfig(t *testing.T) {
-	spectest.Proves(t, feature, "inherited-settings-are-refused", "an-inherited-maven-args-names-maven-config")
+	spectest.Proves(t, environmentFeature, "inherited-settings-are-refused", "an-inherited-maven-args-names-maven-config")
 	catalog := stackstest.ReadManifest(t, manifestFile).Environment
 	stackstest.CheckRefusal(t, catalog, "MAVEN_ARGS", ".mvn/maven.config", "JAVA_HOME", "MAVEN_OPTS", "JAVA_TOOL_OPTIONS")
 }

@@ -281,7 +281,7 @@ func TestWorkspaceInstallGivesAnAndroidBuildTheSDK(t *testing.T) {
 }
 
 func TestGradleRunsWithTheWorkspaceUserHome(t *testing.T) {
-	spectest.Proves(t, feature, "gradle-reads-a-workspace-user-home", "a-user-init-script-does-not-run")
+	spectest.Proves(t, environmentFeature, "gradle-reads-a-workspace-user-home", "a-user-init-script-does-not-run")
 	root := t.TempDir()
 	home := t.TempDir()
 	stackstest.WriteFile(t, home, ".gradle/init.d/user.gradle", "allprojects { println 'user init script' }\n")
