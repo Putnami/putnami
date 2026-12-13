@@ -133,6 +133,15 @@ value that breaks its kind's rules, such as a line or column of 0, is
 `evidence.invalid_fragment`. `EncodeFragments` reads its own output back, so it
 never writes a file the reader refuses.
 
+## Proof reduction
+
+The feature `evidence/proof-reduction` states how the observations of a
+requirement's checks reduce to its state, the rule the CLI's spec gate and
+Delivery share: a requirement is verified only when every declared check is
+satisfied, and two observations of one check, from any two sources, leave it
+a duplicate that grants nothing. The CLI evaluates its run and sends
+`spec-verification`; Delivery derives the requirement states from that record.
+
 ## Conformance
 
 `fixtures/expectations.json` lists every fixture: each valid one validates

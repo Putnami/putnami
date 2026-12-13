@@ -10,6 +10,8 @@ require (
 	go.putnami.dev/protocol/features v0.0.0
 )
 
+require go.putnami.dev/protocol/capabilities v0.0.0 // indirect
+
 replace go.putnami.dev/protocol/capabilities => ../capabilities
 
 replace go.putnami.dev/protocol/codehost => ../codehost

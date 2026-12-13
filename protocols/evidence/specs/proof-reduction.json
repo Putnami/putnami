@@ -1,0 +1,28 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "evidence/proof-reduction",
+  "outcomes": [
+    "The CLI and Delivery reduce the same observations of a requirement's checks to the same requirement state, so a merge is judged as the run was",
+    "The CLI evaluates the observations of its run and sends spec-verification; Delivery derives the requirement states from that record and folds in approvals, policy and Source"
+  ],
+  "nonGoals": [
+    "A new transport: the observations and the record already travel with the session report",
+    "Delivery evaluating observations itself, which waits until a proof must combine several runs or sources"
+  ],
+  "requirements": [
+    {
+      "id": "a-requirement-is-verified-when-every-check-holds",
+      "text": [
+        "A requirement is verified only when every check its criterion declares is satisfied by an observation of that feature, requirement and check.",
+        "A failed check contradicts it, an unobserved or skipped check leaves it missing, and an observation of an undeclared check grants nothing."
+      ]
+    },
+    {
+      "id": "two-observations-of-one-check-block",
+      "text": [
+        "Two observations of one check, whatever their sources, such as a test case and a spectest binding, grant nothing: the check reads as a duplicate and its requirement stays missing, which blocks under enforce."
+      ]
+    }
+  ]
+}

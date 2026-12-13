@@ -449,6 +449,43 @@
           }
         }
       ]
+    },
+    {
+      "id": "evidence/proof-reduction",
+      "type": "feature",
+      "name": "Proof reduction",
+      "outcome": "The observations of a requirement's checks reduce to one requirement state by one pure function that the CLI and Delivery share, so both judge a change the same way.",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "a-requirement-is-verified-when-every-check-holds",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "only-every-satisfied-check-verifies",
+              "a-failed-check-contradicts-and-a-missing-one-leaves-it-missing"
+            ]
+          }
+        },
+        {
+          "id": "two-observations-of-one-check-block",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-second-observation-of-a-check-leaves-it-a-duplicate"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

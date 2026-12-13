@@ -32,6 +32,8 @@
     "evidence/evidence-fragment#a-finding-names-its-rule-and-location",
     "evidence/evidence-fragment#fragment-lines-are-strict",
     "evidence/evidence-fragment#fragments-are-bounded",
-    "evidence/evidence-fragment#the-fragment-artifact-is-reserved"
+    "evidence/evidence-fragment#the-fragment-artifact-is-reserved",
+    "evidence/proof-reduction#a-requirement-is-verified-when-every-check-holds",
+    "evidence/proof-reduction#two-observations-of-one-check-block"
   ]
 }
