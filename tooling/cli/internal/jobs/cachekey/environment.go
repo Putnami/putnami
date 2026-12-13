@@ -147,9 +147,14 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 		if ws != nil {
 			root = ws.Root
 		}
+		// A machine file folds its content, never its place: an absent file
+		// folds nothing, so two checkouts or two homes holding the same
+		// files key alike.
 		for i, file := range catalog.MachineFiles {
 			for _, p := range resolveMachineFilePaths(file, env, root) {
-				framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d:%s=%s", i, p, machineFileDigest(p, file))))
+				if digest := machineFileDigest(p, file); digest != machineFileAbsent {
+					framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d=%s", i, digest)))
+				}
 			}
 		}
 		for _, tool := range catalog.PathTools {
