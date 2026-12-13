@@ -1055,7 +1055,7 @@ extension's cached tasks and to build their environment.
 "environment": {
   "variables": {
     "GOFLAGS": { "class": "setting" },
-    "BUN_OPTIONS": { "class": "setting", "file": "bunfig.toml", "entry": "run.preload" },
+    "CARGO_BUILD_TARGET": { "class": "setting", "file": ".cargo/config.toml", "entry": "build.target" },
     "PKG_CONFIG_PATH": { "class": "machine" },
     "GOPROXY": { "class": "source", "evidence": "go.sum verifies every module zip and go.mod" },
     "GOCACHE": { "class": "location", "evidence": "the build cache is addressed by action ID" },
