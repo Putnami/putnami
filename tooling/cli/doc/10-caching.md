@@ -660,6 +660,29 @@ The context of a kept key holds the same identity, and a machine worker's held
 answer compares it, so a machine file or a PATH program that moved outside the
 worktree is never served from a record.
 
+### The closed environment
+
+A key reads only what the task receives, because a closed task receives
+nothing else. The CLI closes the environment of a cached task of an extension
+with a catalog, of `workspace-fetch` and `workspace-install`, and of a task
+that produces an invocation-scoped output another task binds (such as
+`test-env-up`); the protocol's catalog section lists what such a task
+receives. The key and the process build that environment through one function,
+so an undeclared variable neither reaches the task nor moves its key: a run
+after its change executes nothing.
+
+An inherited setting that contradicts the configured value fails the key with
+the line to write (`options["<extension>"].environment.NAME`, or the native
+file and entry); an equal value passes, and a machine variable is never
+refused. A toolchain's settings probe of an extension with a catalog runs with
+what a closed task receives that names no task or project. An extension
+runtime is built without the Go settings that change a binary, and with
+`GOENV=off`.
+
+The test database mode is the `infra` parameter (`auto`, and `require` on CI
+through its `ciDefault`), which the test tasks key; no task reads `CI` to
+decide it.
+
 ### Upstream Hash Propagation
 
 When task B depends on task A (via `^` or explicit pipeline dependency), A's cache hash is included in B's key. This means:

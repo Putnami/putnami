@@ -14,7 +14,9 @@ import (
 // environmentFiles is a workspace whose one project an extension builds that
 // declares an environment catalog: a setting the workspace configures, a
 // machine variable, a machine file under the home whose servers section holds
-// credentials, and a program its tool finds on PATH.
+// credentials, and a program its tool finds on PATH. The task fails when it
+// receives an undeclared variable, a time zone other than UTC, or not the
+// configured setting.
 var environmentFiles = map[string]string{
 	".gitignore": ".putnami\n",
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/envtool"], "includes": ["lib"],` +
@@ -35,7 +37,7 @@ var environmentFiles = map[string]string{
     "build-exec": {
       "kind": "command",
       "command": "sh",
-      "args": ["-c", "test -f lib.c"],
+      "args": ["-c", "test -f lib.c && test -z \"$UNDECLARED_KNOB\" && test \"$TZ\" = UTC && test \"$ENVTOOLFLAGS\" = -x"],
       "cwd": "{projectRoot}",
       "cache": {"enabled": true},
       "inputs": {
@@ -53,14 +55,17 @@ var environmentFiles = map[string]string{
 
 // TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask
 // runs the build of environmentFiles cold, then unchanged, and fails on any
-// task the second run executes. An edit inside the machine file's excluded
-// credential section executes nothing either; a machine variable change
-// executes the build again.
+// task the second run executes. A change of a variable the task does not
+// declare, which it never receives, and an edit inside the machine file's
+// excluded credential section execute nothing either; a machine variable
+// change executes the build again.
 func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
 	spectest.Proves(t, "cli/task-environment", "a-key-reads-the-environment-its-catalog-names",
 		"an-unchanged-run-with-a-catalog-executes-no-task")
+	spectest.Proves(t, "cli/task-environment", "a-closed-task-receives-only-what-its-key-reads",
+		"an-unchanged-run-with-an-undeclared-variable-change-executes-no-task")
 	tc := extensionCase{
 		name:    "environment-unchanged",
 		tools:   []string{"sh"},
@@ -70,6 +75,8 @@ func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("ENVTOOL_LIBS", "/opt/a")
+	t.Setenv("UNDECLARED_KNOB", "on")
+	t.Setenv("TZ", "Europe/Paris")
 	config := filepath.Join(home, ".envtool", "config.xml")
 	writeConfig := func(password string) {
 		t.Helper()
@@ -94,6 +101,10 @@ func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *
 	clitest.ForgetTaskHistory(t, root)
 	if again := executed(); len(again) > 0 {
 		t.Errorf("a run of the unchanged workspace executed %v, want no task", again)
+	}
+	t.Setenv("UNDECLARED_KNOB", "off")
+	if undeclared := executed(); len(undeclared) > 0 {
+		t.Errorf("a run after a change of an undeclared variable executed %v, want no task", undeclared)
 	}
 	writeConfig("secret-2-rotated")
 	if rotated := executed(); len(rotated) > 0 {

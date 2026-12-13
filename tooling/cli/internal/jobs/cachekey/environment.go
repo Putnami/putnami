@@ -14,6 +14,7 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
+	"go.putnami.dev/tooling/cli/internal/jobs/taskenv"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -40,13 +41,14 @@ const absentValue = "\x00absent"
 
 // JobBaseEnv returns the environment job's process receives before its job
 // context is added: this process's environment, which holds the offline
-// signal of a hosted run, then the manifest's literal values that need no
-// job context, the CLI's directory and the task's toolchains first on PATH.
-// It is what a key reads an environment value from, so the key and the
-// process agree. A literal value that names a template variable depends on
-// the job context; the task contract digest holds it.
-func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
-	env := os.Environ()
+// signal of a hosted run, closed for a task taskenv closes; then the
+// manifest's literal values that need no job context, and the CLI's
+// directory and the task's toolchains first on PATH. It is what a key reads
+// an environment value from, so the key and the process agree. A literal
+// value that names a template variable depends on the job context; the task
+// contract digest holds it.
+func JobBaseEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+	env := InheritedJobEnv(ws, job, os.Environ())
 	if job == nil || job.JobDef == nil {
 		return env
 	}
@@ -70,10 +72,38 @@ func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
 	return toolchain.ApplyRuntimeToolchains(env, job.Extension, job.JobDef.Toolchains)
 }
 
+// InheritedJobEnv returns what job receives of inherited: all of it, or,
+// for a task taskenv closes, the closed environment with the settings the
+// task reads.
+func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
+	if !taskenv.Closes(job) {
+		return inherited
+	}
+	req := taskenv.Request{
+		Declared: append(optionLayerStrings(ws, job, "envInputs"), optionLayerStrings(ws, job, CapabilitiesOptionKey)...),
+		Settings: map[string]string{},
+	}
+	if ws != nil {
+		req.WorkspaceRoot = ws.Root
+		if job.Project != nil {
+			req.ProjectRoot = filepath.Join(ws.Root, job.Project.Path)
+		}
+	}
+	configured, _ := ConfiguredSettings(ws, job)
+	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
+		for _, name := range policy.Key.Settings {
+			if value, ok := configured[name]; ok {
+				req.Settings[name] = value
+			}
+		}
+	}
+	return taskenv.Closed(job, inherited, req)
+}
+
 // EnvironmentIdentity returns the key material job's environment contributes
 // beyond its env inputs, or "" when its extension declares no catalog and
 // the task reads no setting, no registry entry and no capability, so such a
-// task keeps its key. env is JobBaseEnv(job). An option that names a setting
+// task keeps its key. env is JobBaseEnv(ws, job). An option that names a setting
 // the catalog does not let the workspace configure is an error.
 func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, env []string) (string, error) {
 	if job == nil || job.JobDef == nil || job.Extension == nil {
@@ -91,6 +121,9 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	}
 	if catalog == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
 		return "", nil
+	}
+	if refusals := taskenv.Refusals(job.Extension, os.Environ(), configured); len(refusals) > 0 {
+		return "", fmt.Errorf("the environment contradicts the workspace configuration: %s", strings.Join(refusals, "; "))
 	}
 	values := envMap(env)
 	h := sha256.New()

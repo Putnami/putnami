@@ -275,11 +275,11 @@ func TestEnvironmentKey_AnEnvInputReadsTheValueTheTaskReceives(t *testing.T) {
 	if f.key(job) != first {
 		t.Error("an inherited value the manifest's literal replaces moves the key")
 	}
-	if got := envLookup(JobBaseEnv(job), "SAMPLE_MODE"); got != "test" {
+	if got := envLookup(JobBaseEnv(f.ws, job), "SAMPLE_MODE"); got != "test" {
 		t.Errorf("JobBaseEnv SAMPLE_MODE = %q, want the manifest's literal", got)
 	}
 	job.JobDef.Env = map[string]string{"SAMPLE_MODE": "{projectRoot}/mode"}
-	if got := envLookup(JobBaseEnv(job), "SAMPLE_MODE"); got != "inherited-2" {
+	if got := envLookup(JobBaseEnv(f.ws, job), "SAMPLE_MODE"); got != "inherited-2" {
 		t.Errorf("JobBaseEnv SAMPLE_MODE = %q, want the inherited value under a templated literal", got)
 	}
 }
@@ -317,7 +317,7 @@ func TestEnvironmentKey_ATaskWithoutACatalogKeepsItsKey(t *testing.T) {
 	f := newEnvironmentFixture(t)
 	f.extension.Environment = nil
 	_, other := f.readerAndOther()
-	identity, err := EnvironmentIdentity(f.ws, other, JobBaseEnv(other))
+	identity, err := EnvironmentIdentity(f.ws, other, JobBaseEnv(f.ws, other))
 	if err != nil || identity != "" {
 		t.Fatalf("EnvironmentIdentity = %q, %v; want none for a task with no catalog, setting, registry or capability", identity, err)
 	}

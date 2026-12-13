@@ -872,7 +872,7 @@ func computeJobKey(
 		policy.Env = append(policy.Env, extra...)
 	}
 	// An env input reads the value the task's process receives.
-	env := JobBaseEnv(job)
+	env := JobBaseEnv(ws, job)
 	if len(policy.Env) > 0 {
 		policy.EnvValues = env
 	}
