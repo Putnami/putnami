@@ -122,36 +122,35 @@ const postgresRequirements = `{"protocolVersion":2,"databases":` +
 
 // --- policy precedence ----------------------------------------------------
 
-// The CLI planner's precedence was: --infra flag > workspace test.infra config >
-// CI default require > auto. Core now merges the first two into ONE param value
-// before the task runs, so this resolves that value and adds the environment
-// default.
+// Core merges the --infra flag, the test.infra option and the flag's
+// defaults (auto, and require through ciDefault when CI is set) into ONE param
+// value before the task runs; the task resolves that value alone. A CI
+// variable the task inherits decides nothing: the mode it runs is the mode its
+// key names.
 func TestResolveModePrecedence(t *testing.T) {
-	spectest.Proves(t, "tooling/extension-authoring", "test-environment-policy", "the-mode-resolves-by-a-fixed-precedence")
-	t.Setenv(EnvCI, "")
+	spectest.Proves(t, "tooling/extension-authoring", "test-environment-policy", "the-mode-is-the-infra-parameter")
+	t.Setenv(EnvCI, "true")
 
 	explicit := newFixture(t, map[string]any{ParamInfra: "skip"})
-	if got := ResolveMode(explicit.ctx, false); got != pdb.TestModeSkip {
+	if got := ResolveMode(explicit.ctx); got != pdb.TestModeSkip {
 		t.Errorf("explicit param: got %q, want skip", got)
 	}
-	// An unrecognized value falls through to the environment default rather
-	// than failing the run.
-	bogus := newFixture(t, map[string]any{ParamInfra: "bogus"})
-	if got := ResolveMode(bogus.ctx, false); got != pdb.TestModeAuto {
-		t.Errorf("invalid value fallthrough: got %q, want auto", got)
+	required := newFixture(t, map[string]any{ParamInfra: "require"})
+	if got := ResolveMode(required.ctx); got != pdb.TestModeRequire {
+		t.Errorf("require param: got %q, want require", got)
 	}
-	if got := ResolveMode(bogus.ctx, true); got != pdb.TestModeRequire {
-		t.Errorf("CI default: got %q, want require", got)
+	// An unrecognized value resolves to auto rather than failing the run, and
+	// an inherited CI variable does not turn it into require.
+	bogus := newFixture(t, map[string]any{ParamInfra: "bogus"})
+	if got := ResolveMode(bogus.ctx); got != pdb.TestModeAuto {
+		t.Errorf("invalid value: got %q, want auto", got)
 	}
 	empty := newFixture(t, nil)
-	if got := ResolveMode(empty.ctx, false); got != pdb.TestModeAuto {
-		t.Errorf("local default: got %q, want auto", got)
+	if got := ResolveMode(empty.ctx); got != pdb.TestModeAuto {
+		t.Errorf("no param under CI: got %q, want auto", got)
 	}
-	if got := ResolveMode(empty.ctx, true); got != pdb.TestModeRequire {
-		t.Errorf("CI default: got %q, want require", got)
-	}
-	if got := ResolveMode(nil, true); got != pdb.TestModeRequire {
-		t.Errorf("nil context on CI: got %q, want require", got)
+	if got := ResolveMode(nil); got != pdb.TestModeAuto {
+		t.Errorf("nil context: got %q, want auto", got)
 	}
 }
 
@@ -167,11 +166,10 @@ func TestUpFailsClosedOutsideAuto(t *testing.T) {
 		ci     string
 		params map[string]any
 	}{
-		{"ci run", "true", nil},
-		{"ci run with explicit auto", "true", map[string]any{ParamInfra: "auto"}},
+		{"ci run, which core resolves to require", "true", map[string]any{ParamInfra: "require"}},
 		{"require mode", "", map[string]any{ParamInfra: "require"}},
 		{"skip mode", "", map[string]any{ParamInfra: "skip"}},
-		{"ci teardown", "true", map[string]any{ParamInfraDown: true}},
+		{"ci teardown", "true", map[string]any{ParamInfra: "require", ParamInfraDown: true}},
 		{"skip mode teardown", "", map[string]any{ParamInfra: "skip", ParamInfraDown: true}},
 	}
 	for _, tc := range cases {

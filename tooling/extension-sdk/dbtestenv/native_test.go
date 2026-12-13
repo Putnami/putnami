@@ -433,7 +433,8 @@ func TestLocalServerUsesTheNativeInstallWhenNoDockerDaemonAnswers(t *testing.T) 
 }
 
 // The local provider owns the server it starts, so the fail-closed gate holds:
-// a CI run or a non-auto mode never starts the native server either.
+// a non-auto mode, which a CI run resolves by default, never starts the native
+// server either.
 func TestLocalServerIsGatedLikeDocker(t *testing.T) {
 	_, native := scriptedServer(t)
 	l := testLocalServer(t, false, &fakeDocker{}, native)
@@ -444,9 +445,8 @@ func TestLocalServerIsGatedLikeDocker(t *testing.T) {
 	if mayProvision("require", l) {
 		t.Error("require may start a native server")
 	}
-	t.Setenv(EnvCI, "true")
-	if mayProvision("auto", l) {
-		t.Error("a CI run may start a native server")
+	if mayProvision("skip", l) {
+		t.Error("skip may start a native server")
 	}
 }
 

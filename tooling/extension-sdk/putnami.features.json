@@ -206,7 +206,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-mode-resolves-by-a-fixed-precedence",
+              "the-mode-is-the-infra-parameter",
               "no-infrastructure-is-created-outside-auto-mode",
               "a-server-the-pipeline-named-is-used",
               "a-closure-declaring-no-database-is-a-no-op",

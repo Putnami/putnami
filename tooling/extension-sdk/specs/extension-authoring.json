@@ -58,7 +58,7 @@
     },
     {
       "id": "test-environment-policy",
-      "text": "An externally supplied database binding wins; otherwise the pipeline's server, Docker or a native server, in that order."
+      "text": "An externally supplied database binding wins; otherwise the pipeline's server, Docker or a native server, in that order. The mode is the infra parameter alone."
     },
     {
       "id": "infra-aggregation-neutrality",

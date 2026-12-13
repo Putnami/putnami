@@ -200,12 +200,12 @@ const providerID = "postgres-container"
 //  4. A closure declaring no database costs nothing: no provider call, no
 //     binding.
 //  5. FAIL CLOSED: no run may ever CREATE infrastructure outside the resolved
-//     `auto` mode, off CI, with docker or a PostgreSQL install. A server the pipeline
+//     `auto` mode, with docker or a PostgreSQL install. A server the pipeline
 //     provided is not created by this run, so it is usable under `require` and
 //     on CI — which is the whole point of naming one — while `skip` still
 //     declines. See mayProvision.
 func Up(ctx *pctx.Context, prov Provider) Result {
-	mode := ResolveMode(ctx, os.Getenv(EnvCI) != "")
+	mode := ResolveMode(ctx)
 	result := Result{Mode: mode}
 
 	root := invocationRoot(ctx)
@@ -362,28 +362,27 @@ const (
 	DiagnosticLeaseFailed     = "test_env.lease_failed"
 )
 
-// ResolveMode resolves the pdb.TestMode policy with the precedence:
+// ResolveMode resolves the pdb.TestMode policy from the `infra` parameter,
+// which core resolves from the --infra flag, the project's and the
+// workspace's `test.infra` option and the flag's defaults (`require` when CI
+// is set, `auto` otherwise). The mode is a parameter of the tasks that read
+// it, in their keys; no environment variable decides it.
 //
-//	--infra flag  >  project/workspace `test.infra` option  >  default
-//
-// The first two arrive already merged on the job context's params (core resolves
-// CLI flags over project options over workspace `options.test.infra`), so this
-// reads ONE value and adds the environment default: `require` on CI — fail
-// loudly rather than provision — and `auto` locally.
-//
-// An unrecognized value falls through to the default rather than erroring, so a
-// typo degrades to the safe policy instead of breaking the run.
-func ResolveMode(ctx *pctx.Context, ci bool) pdb.TestMode {
+// An unrecognized value resolves to auto, so a typo degrades to the safe
+// policy instead of breaking the run.
+func ResolveMode(ctx *pctx.Context) pdb.TestMode {
 	if ctx != nil {
 		if mode := pdb.TestMode(strings.TrimSpace(ctx.Params.String(ParamInfra))); mode.Valid() {
 			return mode
 		}
 	}
-	if ci {
-		return pdb.TestModeRequire
-	}
 	return pdb.TestModeAuto
 }
+
+// EnvTestDBMode carries, to a test process, the mode of the binding it
+// receives (BindingMode), so test code reads the run's mode rather than the
+// CI variable.
+const EnvTestDBMode = "PUTNAMI_TEST_DB_MODE"
 
 // BindingMode is the mode a binding handed to a test process carries: require
 // when the run passed `--require-test-db`, the resolved mode otherwise. It
@@ -405,9 +404,9 @@ func RequiresTestDatabase(ctx *pctx.Context) bool {
 // condition is cheap and none of them is a daemon or network call.
 //
 // The gate is fail-closed about ONE thing: CREATING infrastructure. Only the
-// resolved auto mode, off CI, with docker or a PostgreSQL install, may start a server
-// — that is what keeps a CI run from silently depending on a container someone
-// left running, and it is unchanged.
+// resolved auto mode, with docker or a PostgreSQL install, may start a server;
+// a run on CI resolves require unless it asks for auto, which keeps it from
+// silently depending on a container someone left running.
 //
 // A server the pipeline PROVIDED is a different fact. This run did not create
 // it, cannot leak it and cannot leave it behind, so the two conditions that
@@ -420,10 +419,9 @@ func mayProvision(mode pdb.TestMode, prov Provider) bool {
 		return false
 	}
 	if prov.ownsServer() {
-		// The unchanged docker gate, in its original order: the two free
-		// checks first, so a CI or non-auto run does not even pay for the PATH
-		// lookup below.
-		if mode != pdb.TestModeAuto || os.Getenv(EnvCI) != "" {
+		// The free check first, so a non-auto run does not even pay for the
+		// PATH lookup below.
+		if mode != pdb.TestModeAuto {
 			return false
 		}
 	} else if mode == pdb.TestModeSkip {

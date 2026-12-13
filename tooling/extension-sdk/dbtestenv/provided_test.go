@@ -382,7 +382,7 @@ func TestProvidedServerDoesNotDialAnUnusableURL(t *testing.T) {
 func TestUpProvisionsAgainstTheNamedServerOnCI(t *testing.T) {
 	t.Setenv(EnvCI, "true")
 	t.Setenv(EnvBindings, "")
-	f := newFixture(t, nil)
+	f := newFixture(t, map[string]any{ParamInfra: "require"})
 	f.declareDatabases(t, "svc", postgresRequirements)
 
 	fd := &fakeDial{}
@@ -543,10 +543,10 @@ func TestProvidedServerHonorsTheMode(t *testing.T) {
 			if got := mayProvision(tc.mode, provided); got != tc.usable {
 				t.Errorf("provided server usable = %v, want %v", got, tc.usable)
 			}
-			// The container provider's gate is untouched: it may still only
-			// start something under auto, off CI.
+			// The container provider may only start something under auto,
+			// whatever the CI variable says: a CI run resolves require.
 			docker := stubProvisioner(nil)
-			wantDocker := tc.mode == pdb.TestModeAuto && tc.ci == ""
+			wantDocker := tc.mode == pdb.TestModeAuto
 			if got := mayProvision(tc.mode, docker); got != wantDocker {
 				t.Errorf("docker may provision = %v, want %v", got, wantDocker)
 			}
