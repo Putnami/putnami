@@ -197,6 +197,7 @@
           "kind": "acceptance",
           "checks": [
             "the-dag-is-deterministic",
+            "a-plan-from-held-units-is-the-cold-plan",
             "write-serialization-stays-separate-from-functional-deps",
             "a-missing-selected-command-is-rejected",
             "runner-publication-functional-gates",

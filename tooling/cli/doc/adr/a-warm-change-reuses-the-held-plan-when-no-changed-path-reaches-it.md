@@ -109,12 +109,13 @@ and the selection.
 
 ### What the incremental plan recomputes
 
-The held run keeps, with its plan, the units it computed, keyed by what each
-read: the project's identity and configuration digest, the extension and job
-definition, the command parameters, the closure roots, the root set's digest,
-the owned changed files, the selection membership, and the witnesses of the
-activation answers the unit read (`ActivationReads`). On a changed project
-configuration:
+The held run keeps, with its plan, the units it computed (`planner.Units`),
+keyed by what each read: the project's digest, its configuration included,
+the extension and job definition, the command parameters, the closure roots,
+the root set's digest, the owned changed files and the effective commands of
+the selection. The activation answers a unit read are not in its key: they
+are the held run's (`ActivationReads`), and a changed path that reaches one
+plans the whole run, as before. On a changed project configuration:
 
 1. **Load.** The project's configuration is read again into a new `*Project`
    (`workspace.ReloadProjects`); the held projects are never mutated, since
