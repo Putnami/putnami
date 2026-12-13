@@ -1091,9 +1091,9 @@ func osClassFor(goos string) string {
 // CacheKeyPolicy holds the policy for computing cache keys, extracted from
 // extension manifests.
 type CacheKeyPolicy struct {
-	Files           []string
-	WorkspaceFiles  []string
-	Env             []string
+	Files          []string
+	WorkspaceFiles []string
+	Env            []string
 	// EnvValues is the environment Env is read from (CacheKey.EnvValues).
 	EnvValues       []string
 	ExtraFiles      []string // absolute paths outside the project root, keyed workspace-relative when under the workspace root

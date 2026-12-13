@@ -1,4 +1,4 @@
-// Environment catalogue: what an extension's tools read from the process
+// Environment catalog: what an extension's tools read from the process
 // environment and from machine files, and how each name reaches a task.
 //
 // A manifest declares, in its top-level `environment` member, every variable
@@ -17,14 +17,14 @@
 //     not change what the tool produces.
 //   - credential: a secret. Never in configuration, never in a key.
 //
-// Beside the variables, the catalogue names the machine files the tools read
+// Beside the variables, the catalog names the machine files the tools read
 // that no switch neutralizes (their projected content is in the key), the
 // fixed values the CLI sets on the extension's cached tasks, the programs its
 // tools find on PATH (their resolved paths are in the key), the credential
 // locations the CLI empties for a cached task that reaches no network, and
 // the lockfiles of each ecosystem it resolves.
 //
-// Declaring the catalogue, or a `setting` or `registries` input port,
+// Declaring the catalog, or a `setting` or `registries` input port,
 // requires CLI contract EnvironmentContract: a reader below it would hand the
 // tools the whole inherited environment and key the tasks without the
 // settings, so the contract raises the manifest's floor.
@@ -45,7 +45,7 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 )
 
-// The environment classes of a catalogued variable.
+// The environment classes of a cataloged variable.
 const (
 	EnvironmentClassSetting    = "setting"
 	EnvironmentClassMachine    = "machine"
@@ -87,8 +87,8 @@ const (
 	SourceVerifiesNone  = "none"
 )
 
-// EnvironmentCatalogue is a manifest's `environment` member.
-type EnvironmentCatalogue struct {
+// EnvironmentCatalog is a manifest's `environment` member.
+type EnvironmentCatalog struct {
 	// Variables maps an exact variable name, or a pattern whose only
 	// metacharacter is `*`, to its class. An exact name classes a variable
 	// before any pattern does, and of two patterns that match it, the one
@@ -113,7 +113,7 @@ type EnvironmentCatalogue struct {
 	Sources map[string]EnvironmentSource `json:"sources,omitempty"`
 }
 
-// EnvironmentVariable is the class of one catalogued name.
+// EnvironmentVariable is the class of one cataloged name.
 type EnvironmentVariable struct {
 	Class string `json:"class"`
 	// Evidence states why a source or location value does not change what the
@@ -160,17 +160,17 @@ type EnvironmentSource struct {
 }
 
 // EnvironmentOptionMember is the member of an extension's option layer that
-// holds the configured values of its catalogued settings.
+// holds the configured values of its cataloged settings.
 const EnvironmentOptionMember = "environment"
 
-// TaskInputFromSetting reads the configured value of a catalogued setting.
+// TaskInputFromSetting reads the configured value of a cataloged setting.
 const TaskInputFromSetting = "setting"
 
 // TaskInputFromRegistries reads the project's effective registry entry of
 // one ecosystem.
 const TaskInputFromRegistries = "registries"
 
-// environmentNamePattern is the syntax of a catalogued name or pattern.
+// environmentNamePattern is the syntax of a cataloged name or pattern.
 var environmentNamePattern = regexp.MustCompile(`^[A-Za-z_*][A-Za-z0-9_*]*$`)
 
 // machineFilePlaceholder matches the leading placeholder of a machine file
@@ -178,7 +178,7 @@ var environmentNamePattern = regexp.MustCompile(`^[A-Za-z_*][A-Za-z0-9_*]*$`)
 var machineFilePlaceholder = regexp.MustCompile(`^\{(home|xdgConfig|ancestors|env:[A-Za-z_][A-Za-z0-9_]*)\}`)
 
 // DeclaresEnvironment reports whether the manifest uses the vocabulary of
-// EnvironmentContract: the catalogue, or a setting or registries input port.
+// EnvironmentContract: the catalog, or a setting or registries input port.
 func DeclaresEnvironment(m *Manifest) bool {
 	if m == nil {
 		return false
@@ -196,7 +196,7 @@ func DeclaresEnvironment(m *Manifest) bool {
 	return false
 }
 
-// MatchEnvironmentName reports whether a catalogued name or pattern matches a
+// MatchEnvironmentName reports whether a cataloged name or pattern matches a
 // variable name. A pattern's only metacharacter is `*`.
 func MatchEnvironmentName(pattern, name string) bool {
 	if !strings.Contains(pattern, "*") {
@@ -206,9 +206,9 @@ func MatchEnvironmentName(pattern, name string) bool {
 	return err == nil && matched
 }
 
-// Class returns the class the catalogue gives a variable name, and whether
+// Class returns the class the catalog gives a variable name, and whether
 // any entry matches it.
-func (c *EnvironmentCatalogue) Class(name string) (EnvironmentVariable, bool) {
+func (c *EnvironmentCatalog) Class(name string) (EnvironmentVariable, bool) {
 	if c == nil {
 		return EnvironmentVariable{}, false
 	}
@@ -234,8 +234,8 @@ func patternSpecificity(pattern string) int {
 	return len(pattern) - strings.Count(pattern, "*")
 }
 
-// NamesOfClass returns the sorted catalogued names and patterns of a class.
-func (c *EnvironmentCatalogue) NamesOfClass(class string) []string {
+// NamesOfClass returns the sorted cataloged names and patterns of a class.
+func (c *EnvironmentCatalog) NamesOfClass(class string) []string {
 	if c == nil {
 		return nil
 	}
@@ -249,14 +249,14 @@ func (c *EnvironmentCatalogue) NamesOfClass(class string) []string {
 	return names
 }
 
-// ConfigurableSetting reports whether name is a setting the catalogue lets
+// ConfigurableSetting reports whether name is a setting the catalog lets
 // `options["<extension>"].environment` hold: a setting with no native file.
-func (c *EnvironmentCatalogue) ConfigurableSetting(name string) bool {
+func (c *EnvironmentCatalog) ConfigurableSetting(name string) bool {
 	variable, ok := c.Class(name)
 	return ok && variable.Class == EnvironmentClassSetting && variable.File == ""
 }
 
-func (c *EnvironmentCatalogue) sortedPatterns() []string {
+func (c *EnvironmentCatalog) sortedPatterns() []string {
 	var patterns []string
 	for name := range c.Variables {
 		if strings.Contains(name, "*") {
@@ -267,25 +267,25 @@ func (c *EnvironmentCatalogue) sortedPatterns() []string {
 	return patterns
 }
 
-// EnvironmentCatalogueDigest returns the canonical digest of a catalogue, or
+// EnvironmentCatalogDigest returns the canonical digest of a catalog, or
 // "" when there is none. Every cached task of an extension that declares a
-// catalogue folds it, so a catalogue edit re-keys that extension's tasks only.
-func EnvironmentCatalogueDigest(c *EnvironmentCatalogue) string {
+// catalog folds it, so a catalog edit re-keys that extension's tasks only.
+func EnvironmentCatalogDigest(c *EnvironmentCatalog) string {
 	if c == nil {
 		return ""
 	}
 	payload, err := json.Marshal(struct {
-		Format    string                `json:"format"`
-		Catalogue *EnvironmentCatalogue `json:"catalogue"`
+		Format  string              `json:"format"`
+		Catalog *EnvironmentCatalog `json:"catalog"`
 	}{"env1", c})
 	if err != nil {
-		panic(fmt.Sprintf("extension: environment catalogue is not serializable: %v", err))
+		panic(fmt.Sprintf("extension: environment catalog is not serializable: %v", err))
 	}
 	sum := sha256.Sum256(payload)
 	return "env1:" + hex.EncodeToString(sum[:])
 }
 
-// ValidateEnvironment checks the catalogue and the setting, registries and
+// ValidateEnvironment checks the catalog and the setting, registries and
 // env input ports that read it.
 func ValidateEnvironment(m *Manifest) []diag.Diagnostic {
 	if m == nil {
@@ -293,7 +293,7 @@ func ValidateEnvironment(m *Manifest) []diag.Diagnostic {
 	}
 	var diags []diag.Diagnostic
 	if c := m.Environment; c != nil {
-		diags = append(diags, validateCatalogue(c)...)
+		diags = append(diags, validateCatalog(c)...)
 		diags = append(diags, validateEnvironmentOptionName(m)...)
 	}
 	for _, taskName := range sortedKeys(m.Tasks) {
@@ -309,7 +309,7 @@ func ValidateEnvironment(m *Manifest) []diag.Diagnostic {
 			case TaskInputFromSetting:
 				if !m.Environment.ConfigurableSetting(portName) {
 					diags = append(diags, diag.Errorf("undeclared-setting", field,
-						"a %q input names a setting the environment catalogue declares without a native file; %q is not one",
+						"a %q input names a setting the environment catalog declares without a native file; %q is not one",
 						TaskInputFromSetting, portName))
 				}
 			case TaskInputFromRegistries:
@@ -320,7 +320,7 @@ func ValidateEnvironment(m *Manifest) []diag.Diagnostic {
 			case TaskInputFromEnv:
 				if variable, ok := m.Environment.Class(portName); ok && variable.Class != EnvironmentClassMachine {
 					diags = append(diags, diag.Errorf("invalid-value", field,
-						"an %q input reads a caller-supplied or machine value; the catalogue classes %q %s",
+						"an %q input reads a caller-supplied or machine value; the catalog classes %q %s",
 						TaskInputFromEnv, portName, variable.Class))
 				}
 			}
@@ -330,7 +330,7 @@ func ValidateEnvironment(m *Manifest) []diag.Diagnostic {
 }
 
 // validateEnvironmentOptionName refuses a command flag named like the option
-// member that holds the catalogue's settings: options["<extension>"] feeds
+// member that holds the catalog's settings: options["<extension>"] feeds
 // the extension's command flags, so a flag `environment` would read the
 // settings table as its value.
 func validateEnvironmentOptionName(m *Manifest) []diag.Diagnostic {
@@ -341,14 +341,14 @@ func validateEnvironmentOptionName(m *Manifest) []diag.Diagnostic {
 	for _, name := range sortedKeys(m.Commands) {
 		if _, ok := m.Commands[name].Flags[EnvironmentOptionMember]; ok {
 			diags = append(diags, diag.Errorf("invalid-value", fmt.Sprintf("commands.%s.flags.%s", name, EnvironmentOptionMember),
-				"a manifest that catalogues settings reads their values from options[\"<extension>\"].%s; no command flag may share that name",
+				"a manifest that catalogs settings reads their values from options[\"<extension>\"].%s; no command flag may share that name",
 				EnvironmentOptionMember))
 		}
 	}
 	return diags
 }
 
-func validateCatalogue(c *EnvironmentCatalogue) []diag.Diagnostic {
+func validateCatalog(c *EnvironmentCatalog) []diag.Diagnostic {
 	var diags []diag.Diagnostic
 	names := sortedKeys(c.Variables)
 	for _, name := range names {
@@ -356,7 +356,7 @@ func validateCatalogue(c *EnvironmentCatalogue) []diag.Diagnostic {
 		field := "environment.variables." + name
 		if !environmentNamePattern.MatchString(name) {
 			diags = append(diags, diag.Errorf("invalid-value", field,
-				"a catalogued name is a variable name, or a pattern whose only metacharacter is *"))
+				"a cataloged name is a variable name, or a pattern whose only metacharacter is *"))
 		}
 		if !slices.Contains(ValidEnvironmentClasses, variable.Class) {
 			diags = append(diags, diag.Errorf("invalid-enum", field+".class",
@@ -416,9 +416,9 @@ func validateCatalogue(c *EnvironmentCatalogue) []diag.Diagnostic {
 		if !environmentNamePattern.MatchString(name) || strings.Contains(name, "*") {
 			diags = append(diags, diag.Errorf("invalid-value", "environment.fixed."+name, "a fixed value names one variable"))
 		}
-		if _, catalogued := c.Class(name); catalogued {
+		if _, cataloged := c.Class(name); cataloged {
 			diags = append(diags, diag.Errorf("invalid-value", "environment.fixed."+name,
-				"%q is both fixed and catalogued; a fixed variable has one value on every machine", name))
+				"%q is both fixed and cataloged; a fixed variable has one value on every machine", name))
 		}
 	}
 	for _, name := range sortedKeys(c.CredentialLocations) {
@@ -464,7 +464,7 @@ func validateMachineFilePath(field, value string) []diag.Diagnostic {
 	}
 }
 
-// patternsOverlap reports whether two catalogued names, at least one a
+// patternsOverlap reports whether two cataloged names, at least one a
 // pattern, can match one variable name. Each pattern's literal segments are
 // compared: two patterns overlap unless a literal prefix or suffix of one
 // excludes the other.

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/protocol/features/spectest"
 	extensionproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -17,10 +17,10 @@ import (
 )
 
 const environmentSpec = "cli/job-planning-execution"
-const environmentRequirement = "a-key-reads-the-environment-its-catalogue-names"
+const environmentRequirement = "a-key-reads-the-environment-its-catalog-names"
 
 // environmentFixture is a workspace whose project is built by one extension
-// that declares a catalogue, and keyed by two tasks: one reads the setting
+// that declares a catalog, and keyed by two tasks: one reads the setting
 // TOOLFLAGS and the go registry entry, the other reads neither.
 type environmentFixture struct {
 	t         *testing.T
@@ -43,7 +43,7 @@ func newEnvironmentFixture(t *testing.T) *environmentFixture {
 	ext := &extension.ExtensionDescription{
 		Name: "@sample/tool",
 		Path: filepath.Join(root, "tool"),
-		Environment: &extensionproto.EnvironmentCatalogue{
+		Environment: &extensionproto.EnvironmentCatalog{
 			Variables: map[string]extensionproto.EnvironmentVariable{
 				"TOOLFLAGS":    {Class: extensionproto.EnvironmentClassSetting},
 				"TOOL_OPTIONS": {Class: extensionproto.EnvironmentClassSetting, File: "tool.toml", Entry: "run.options"},
@@ -291,7 +291,7 @@ func TestEnvironmentKey_AnUnconfigurableSettingFailsTheKey(t *testing.T) {
 	cases := map[string]struct {
 		name, want string
 	}{
-		"uncatalogued":     {"OTHERFLAGS", "does not declare as a setting"},
+		"uncataloged":      {"OTHERFLAGS", "does not declare as a setting"},
 		"machine variable": {"TOOL_LIBS", "does not declare as a setting"},
 		"native file":      {"TOOL_OPTIONS", "write run.options in tool.toml instead"},
 	}
@@ -309,22 +309,22 @@ func TestEnvironmentKey_AnUnconfigurableSettingFailsTheKey(t *testing.T) {
 	_, other := f.readerAndOther()
 	f.extension.Environment = nil
 	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "x")
-	if _, err := ConfiguredSettings(f.ws, other); err == nil || !strings.Contains(err.Error(), "declares no environment catalogue") {
-		t.Errorf("a setting for an extension with no catalogue: %v", err)
+	if _, err := ConfiguredSettings(f.ws, other); err == nil || !strings.Contains(err.Error(), "declares no environment catalog") {
+		t.Errorf("a setting for an extension with no catalog: %v", err)
 	}
 }
 
-func TestEnvironmentKey_ATaskWithoutACatalogueKeepsItsKey(t *testing.T) {
-	spectest.Proves(t, environmentSpec, environmentRequirement, "a-task-without-a-catalogue-keeps-its-key")
+func TestEnvironmentKey_ATaskWithoutACatalogKeepsItsKey(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-task-without-a-catalog-keeps-its-key")
 	f := newEnvironmentFixture(t)
 	f.extension.Environment = nil
 	_, other := f.readerAndOther()
 	identity, err := EnvironmentIdentity(f.ws, other, JobBaseEnv(other))
 	if err != nil || identity != "" {
-		t.Fatalf("EnvironmentIdentity = %q, %v; want none for a task with no catalogue, setting, registry or capability", identity, err)
+		t.Fatalf("EnvironmentIdentity = %q, %v; want none for a task with no catalog, setting, registry or capability", identity, err)
 	}
 	if readsMachineEnvironment(f.extension) {
-		t.Error("an extension without a catalogue reads machine values")
+		t.Error("an extension without a catalog reads machine values")
 	}
 }
 
@@ -399,7 +399,7 @@ func TestMachineFileProjections(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none")
 	cases := []struct {
 		kind, match, a, b string
-		same            bool
+		same              bool
 	}{
 		{extensionproto.MachineFileExcludeProperties, "*password*", "repo=x\nrepoPassword=a\n", "repo=x\nrepoPassword=b\n", true},
 		{extensionproto.MachineFileExcludeProperties, "*password*", "repo=x\n", "repo=y\n", false},

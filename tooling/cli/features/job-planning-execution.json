@@ -11,7 +11,7 @@
     "target": "coded",
     "requirements": [
       {
-        "id": "a-key-reads-the-environment-its-catalogue-names",
+        "id": "a-key-reads-the-environment-its-catalog-names",
         "stage": "coded",
         "evidenceKinds": [
           "attestation"
@@ -26,9 +26,9 @@
             "a-capability-keys-by-presence-not-by-value",
             "an-env-input-reads-the-value-the-task-receives",
             "an-unconfigurable-setting-fails-the-key",
-            "a-task-without-a-catalogue-keeps-its-key",
+            "a-task-without-a-catalog-keeps-its-key",
             "the-context-key-folds-the-environment-as-the-key-does",
-            "an-unchanged-run-with-a-catalogue-executes-no-task"
+            "an-unchanged-run-with-a-catalog-executes-no-task"
           ]
         }
       },

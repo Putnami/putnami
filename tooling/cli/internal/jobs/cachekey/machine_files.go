@@ -20,7 +20,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
 
-// Machine files are the files outside the workspace a catalogue names: the
+// Machine files are the files outside the workspace a catalog names: the
 // configuration a tool reads under the user's home, in /etc or in a
 // directory above the workspace root. Their content, without the parts an
 // exclusion names, is in the key of the extension's cached tasks.
@@ -31,7 +31,7 @@ const (
 	machineFileUnreadable = "unreadable"
 )
 
-// resolveMachineFilePaths returns the absolute paths a catalogued machine
+// resolveMachineFilePaths returns the absolute paths a cataloged machine
 // file names under env, for a workspace at root: one path, one per directory
 // above the root for an {ancestors}/ path, and every existing file a path
 // with a `*` matches, in path order. An {env:NAME} path whose

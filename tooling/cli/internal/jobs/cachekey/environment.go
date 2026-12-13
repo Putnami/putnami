@@ -21,14 +21,14 @@ import (
 )
 
 // What a cached task's key reads of the environment, beyond the `env` inputs
-// it names: the settings of its extension's environment catalogue that it
+// it names: the settings of its extension's environment catalog that it
 // reads, configured in `options["<extension>"].environment`; the registry
 // entries it reads; the machine variables, machine files and PATH programs the
-// catalogue names; the test capabilities its project declares, by presence;
-// and the catalogue itself.
+// catalog names; the test capabilities its project declares, by presence;
+// and the catalog itself.
 
 // EnvironmentOptionKey is the member of an extension's option layer that
-// holds the values of the catalogue's settings.
+// holds the values of the catalog's settings.
 const EnvironmentOptionKey = extensionproto.EnvironmentOptionMember
 
 // CapabilitiesOptionKey is the member of an option layer that lists the
@@ -71,15 +71,15 @@ func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
 }
 
 // EnvironmentIdentity returns the key material job's environment contributes
-// beyond its env inputs, or "" when its extension declares no catalogue and
+// beyond its env inputs, or "" when its extension declares no catalog and
 // the task reads no setting, no registry entry and no capability, so such a
 // task keeps its key. env is JobBaseEnv(job). An option that names a setting
-// the catalogue does not let the workspace configure is an error.
+// the catalog does not let the workspace configure is an error.
 func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, env []string) (string, error) {
 	if job == nil || job.JobDef == nil || job.Extension == nil {
 		return "", nil
 	}
-	catalogue := job.Extension.Environment
+	catalog := job.Extension.Environment
 	var settings, registries []string
 	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
 		settings, registries = policy.Key.Settings, policy.Key.Registries
@@ -89,13 +89,13 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	if err != nil {
 		return "", err
 	}
-	if catalogue == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
+	if catalog == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
 		return "", nil
 	}
 	values := envMap(env)
 	h := sha256.New()
 	framing.HashField(h, "format", []byte("environment1"))
-	framing.HashField(h, "catalogue", []byte(extensionproto.EnvironmentCatalogueDigest(catalogue)))
+	framing.HashField(h, "catalog", []byte(extensionproto.EnvironmentCatalogDigest(catalog)))
 	for _, name := range settings {
 		value, ok := configured[name]
 		if !ok {
@@ -106,20 +106,20 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	for _, ecosystem := range registries {
 		framing.HashField(h, "registries", []byte(ecosystem+"="+registryEntry(job, ecosystem)))
 	}
-	for _, kv := range machineVariables(catalogue, values) {
+	for _, kv := range machineVariables(catalog, values) {
 		framing.HashField(h, "machine", []byte(kv))
 	}
-	if catalogue != nil {
+	if catalog != nil {
 		root := ""
 		if ws != nil {
 			root = ws.Root
 		}
-		for i, file := range catalogue.MachineFiles {
+		for i, file := range catalog.MachineFiles {
 			for _, p := range resolveMachineFilePaths(file, env, root) {
 				framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d:%s=%s", i, p, machineFileDigest(p, file))))
 			}
 		}
-		for _, tool := range catalogue.PathTools {
+		for _, tool := range catalog.PathTools {
 			framing.HashField(h, "path-tool", []byte(tool+"="+resolvePathTool(tool, values["PATH"])))
 		}
 	}
@@ -129,7 +129,7 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	return "environment=" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// readsMachineEnvironment reports whether ext's catalogue names machine
+// readsMachineEnvironment reports whether ext's catalog names machine
 // values: machine variables, machine files or PATH programs, which a key
 // reads from the machine rather than from the revision.
 func readsMachineEnvironment(ext *extension.ExtensionDescription) bool {
@@ -141,10 +141,10 @@ func readsMachineEnvironment(ext *extension.ExtensionDescription) bool {
 }
 
 // ConfiguredSettings returns the values job's project configures for its
-// extension's catalogued settings: `options["<extension>"].environment` of
+// extension's cataloged settings: `options["<extension>"].environment` of
 // the workspace, then of the project, the project's value winning. A name the
-// catalogue does not declare as a setting the workspace configures is an
-// error that names the catalogue, and for a setting held in a native file,
+// catalog does not declare as a setting the workspace configures is an
+// error that names the catalog, and for a setting held in a native file,
 // the file and the entry to write instead.
 func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (map[string]string, error) {
 	if job == nil || job.Extension == nil {
@@ -189,17 +189,17 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 	return configured, nil
 }
 
-func checkConfigurableSetting(extensionName string, catalogue *extensionproto.EnvironmentCatalogue, name string) error {
-	if catalogue == nil {
-		return fmt.Errorf("options[%q].%s names %s, but %s declares no environment catalogue",
+func checkConfigurableSetting(extensionName string, catalog *extensionproto.EnvironmentCatalog, name string) error {
+	if catalog == nil {
+		return fmt.Errorf("options[%q].%s names %s, but %s declares no environment catalog",
 			extensionName, EnvironmentOptionKey, name, extensionName)
 	}
-	variable, ok := catalogue.Class(name)
+	variable, ok := catalog.Class(name)
 	switch {
 	case !ok || variable.Class != extensionproto.EnvironmentClassSetting:
-		return fmt.Errorf("options[%q].%s names %s, which the environment catalogue of %s does not declare as a setting; settings: %s",
+		return fmt.Errorf("options[%q].%s names %s, which the environment catalog of %s does not declare as a setting; settings: %s",
 			extensionName, EnvironmentOptionKey, name, extensionName,
-			strings.Join(catalogue.NamesOfClass(extensionproto.EnvironmentClassSetting), ", "))
+			strings.Join(catalog.NamesOfClass(extensionproto.EnvironmentClassSetting), ", "))
 	case variable.File != "":
 		return fmt.Errorf("options[%q].%s names %s, which %s reads from its native file: write %s in %s instead",
 			extensionName, EnvironmentOptionKey, name, extensionName, variable.Entry, variable.File)
@@ -275,14 +275,14 @@ func registryEntry(job *jobmodel.ScheduledJob, ecosystem string) string {
 }
 
 // machineVariables returns, sorted, `NAME=value` for every variable of values
-// the catalogue classes machine.
-func machineVariables(catalogue *extensionproto.EnvironmentCatalogue, values map[string]string) []string {
-	if catalogue == nil {
+// the catalog classes machine.
+func machineVariables(catalog *extensionproto.EnvironmentCatalog, values map[string]string) []string {
+	if catalog == nil {
 		return nil
 	}
 	var pairs []string
 	for name, value := range values {
-		if variable, ok := catalogue.Class(name); ok && variable.Class == extensionproto.EnvironmentClassMachine {
+		if variable, ok := catalog.Class(name); ok && variable.Class == extensionproto.EnvironmentClassMachine {
 			pairs = append(pairs, name+"="+value)
 		}
 	}

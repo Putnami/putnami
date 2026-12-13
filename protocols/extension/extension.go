@@ -96,11 +96,11 @@ type Manifest struct {
 	Ecosystems []EcosystemProfile `json:"ecosystems,omitempty"`
 	// Uses lists ecosystem ids another extension owns and this extension publishes to.
 	Uses []string `json:"uses,omitempty"`
-	// Environment is the catalogue of what the extension's tools read from the
+	// Environment is the catalog of what the extension's tools read from the
 	// process environment and from machine files (environment.go). Nil means
 	// the extension declares none. Declaring it requires cliContract
 	// EnvironmentContract.
-	Environment *EnvironmentCatalogue `json:"environment,omitempty"`
+	Environment *EnvironmentCatalog `json:"environment,omitempty"`
 	// OptionNamespaces lists the BARE `options.<name>` blocks of a project
 	// config this extension reads for itself — `sdd`, `agent-artifact` — as
 	// opposed to the two spellings the CLI already attributes to an extension
@@ -956,7 +956,7 @@ type TaskCacheKey struct {
 	Params         []string `json:"params,omitempty"`
 	Env            []string `json:"env,omitempty"`
 	Runtime        []string `json:"runtime,omitempty"`
-	// Settings are the catalogued settings the task reads through
+	// Settings are the cataloged settings the task reads through
 	// `from: "setting"` ports.
 	Settings []string `json:"settings,omitempty"`
 	// Registries are the ecosystems whose registry entry the task reads

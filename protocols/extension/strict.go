@@ -368,14 +368,14 @@ func ValidateManifest(m *Manifest) []diag.Diagnostic {
 				diags = append(diags, diag.Errorf("required-field", fmt.Sprintf("%s.inputs.%s.from", field, inputName), "input port from is required"))
 			} else {
 				validFrom := map[string]bool{
-					TaskInputFromProject:   true,
-					TaskInputFromWorkspace: true,
-					TaskInputFromClosure:   true,
-					TaskInputFromTask:      true,
-					TaskInputFromParams:    true,
-					TaskInputFromEnv:       true,
-					TaskInputFromRuntime:   true,
-					TaskInputFromSetting:   true,
+					TaskInputFromProject:    true,
+					TaskInputFromWorkspace:  true,
+					TaskInputFromClosure:    true,
+					TaskInputFromTask:       true,
+					TaskInputFromParams:     true,
+					TaskInputFromEnv:        true,
+					TaskInputFromRuntime:    true,
+					TaskInputFromSetting:    true,
 					TaskInputFromRegistries: true,
 				}
 				if !validFrom[port.From] {
@@ -417,7 +417,7 @@ func ValidateManifest(m *Manifest) []diag.Diagnostic {
 	// every installed extension; this half is what one file can decide alone.
 	diags = append(diags, validateEcosystems(m)...)
 
-	// The environment catalogue and the ports that read it (environment.go).
+	// The environment catalog and the ports that read it (environment.go).
 	// Inert for a manifest that declares neither.
 	diags = append(diags, ValidateEnvironment(m)...)
 

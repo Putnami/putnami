@@ -45,7 +45,7 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
-//	40: ADDITIVE — the environment catalogue (`environment`: what an
+//	40: ADDITIVE — the environment catalog (`environment`: what an
 //	   extension's tools read from the process environment and machine
 //	   files, each name classed setting, machine, source, location or
 //	   credential) and the `setting` and `registries` input ports. A reader
@@ -576,7 +576,7 @@ const SourceMutationParamContract = DeclaredDependenciesContract
 // the member and runs the task as it did before the task declared it.
 const DeclaredRewritesContract = DeclaredDependenciesContract
 
-// EnvironmentContract names the environment catalogue of an extension
+// EnvironmentContract names the environment catalog of an extension
 // manifest and the `setting` and `registries` task input ports. It raises the
 // floor: a reader below it would run the extension's cached tasks with the
 // whole inherited environment and key them without the configured settings,

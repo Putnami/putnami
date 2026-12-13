@@ -1045,10 +1045,10 @@ to the producer, consumers, and finalizer of an explicit `finalizes` relation.
 A prepare may use **only** `{extensionRoot}` and `{runtimeOutput}`, because
 preparation is workspace-independent.
 
-### The Environment Catalogue (`environment`)
+### The Environment Catalog (`environment`)
 
 A manifest classes every variable name its tools read in its top-level
-`environment` member (contract 40). The CLI reads the catalogue to key the
+`environment` member (contract 40). The CLI reads the catalog to key the
 extension's cached tasks and to build their environment.
 
 ```json nocheck
@@ -1094,7 +1094,7 @@ extension's cached tasks and to build their environment.
   globs), is in the key of every cached task of the extension, so no
   credential they hold enters a key.
 - `fixed` values are set on every cached task of the extension, and may name
-  `{workspaceRoot}` or `{projectRoot}`. A fixed name is not catalogued.
+  `{workspaceRoot}` or `{projectRoot}`. A fixed name is not cataloged.
 - `pathTools` are the programs the tools find on PATH outside a locked
   toolchain; the key folds the real path each one resolves to.
 - `credentialLocations` are set on a cached task that does not declare the
@@ -1102,7 +1102,7 @@ extension's cached tasks and to build their environment.
 - `sources` name, per ecosystem, the lockfiles that pin its packages and
   whether they verify the bytes (`bytes`) or the versions only (`none`).
 
-A `setting` port names a setting the catalogue declares without a native
+A `setting` port names a setting the catalog declares without a native
 file. A `registries` port names its `ecosystem`. An `env` port may not name a
 setting, source, location or credential.
 
@@ -1116,9 +1116,9 @@ Tasks declare their inputs explicitly via `inputs`. Each input has a source:
 | `workspace` | Shared files from the workspace root, such as lockfiles and root compiler config |
 | `task` | Output from another task in the pipeline |
 | `params` | Command parameters |
-| `env` | A value the caller supplies, or a machine variable of the catalogue, read from the environment the task receives |
+| `env` | A value the caller supplies, or a machine variable of the catalog, read from the environment the task receives |
 | `runtime` | Runtime context the CLI resolves by the port's name (see below) |
-| `setting` | The value the workspace configures for a catalogued setting, in `options["<extension>"].environment` (contract 40) |
+| `setting` | The value the workspace configures for a cataloged setting, in `options["<extension>"].environment` (contract 40) |
 | `registries` | The project's effective `registries.<ecosystem>` entry, named by `ecosystem` (contract 40) |
 
 A `runtime` port's name selects the value the CLI folds into the task's cache

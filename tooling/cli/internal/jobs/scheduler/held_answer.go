@@ -129,7 +129,7 @@ type heldPlan struct {
 	baselines []string
 	// toolchains are the toolchain fields of the jobs' keys with their
 	// environment identity, in plan order (heldWitness): the settings a
-	// toolchain declares, the machine files and the PATH programs a catalogue
+	// toolchain declares, the machine files and the PATH programs a catalog
 	// names follow the machine outside the worktree, which no witness of the
 	// hold sees, so a refreshed answer that moved one refuses the record.
 	toolchains []string
@@ -279,7 +279,7 @@ func (h *heldPlan) movedToolchain(ws *workspace.Workspace, planned []*ScheduledJ
 
 // heldWitness is what a held answer compares of job beyond the worktree: its
 // toolchain field and the identity of its environment, the machine files and
-// PATH programs its catalogue names included.
+// PATH programs its catalog names included.
 func heldWitness(ws *workspace.Workspace, job *ScheduledJob) string {
 	identity, err := cachekey.EnvironmentIdentity(ws, job, cachekey.JobBaseEnv(job))
 	if err != nil {

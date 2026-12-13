@@ -463,7 +463,7 @@ the same lockfile through the same port, treats a task that mutates sources as
 a rewriter on every run, as a reader at 39 does, and runs a task that declares
 rewrites as it did before. The task contract digest holds the three members, so
 a task that declares one is keyed once anew.
-Contract `40` (`EnvironmentContract`) names the environment catalogue of an
+Contract `40` (`EnvironmentContract`) names the environment catalog of an
 extension manifest (`environment`: what its tools read from the process
 environment and from machine files, each name classed setting, machine,
 source, location or credential) and the `setting` and `registries` task input

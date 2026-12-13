@@ -920,7 +920,7 @@ func computeJobKey(
 	policy.RuntimeIdentity = append(policy.RuntimeIdentity, facts...)
 
 	// The settings, registry entries, machine values and capabilities the
-	// task's environment catalogue and option layers name.
+	// task's environment catalog and option layers name.
 	environment, err := EnvironmentIdentity(ws, job, env)
 	if err != nil {
 		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)

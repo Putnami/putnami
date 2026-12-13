@@ -352,10 +352,10 @@ type ExtensionDescription struct {
 	// Verbs is the verb vocabulary the extension declares, in its declared
 	// order. MergeVocabulary merges the vocabularies of the loaded extensions.
 	Verbs []VerbDefinition
-	// Environment is the catalogue of what the extension's tools read from
+	// Environment is the catalog of what the extension's tools read from
 	// the process environment and from machine files, nil when it declares
 	// none.
-	Environment *proto.EnvironmentCatalogue
+	Environment *proto.EnvironmentCatalog
 }
 
 // RuntimeToolchainResolution is the provider-neutral result of one exact

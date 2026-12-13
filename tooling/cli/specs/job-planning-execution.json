@@ -12,8 +12,8 @@
   ],
   "requirements": [
     {
-      "id": "a-key-reads-the-environment-its-catalogue-names",
-      "text": "A key folds the configured settings and registry entries its task reads, its catalogue's machine values and files, and capability presence."
+      "id": "a-key-reads-the-environment-its-catalog-names",
+      "text": "A key folds the configured settings and registry entries its task reads, its catalog's machine values and files, and capability presence."
     },
     {
       "id": "session-written-input-keys",

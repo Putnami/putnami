@@ -573,7 +573,7 @@
           }
         },
         {
-          "id": "the-environment-catalogue-requires-rung-40",
+          "id": "the-environment-catalog-requires-rung-40",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -581,13 +581,13 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "a-catalogue-or-setting-or-registries-input-is-stamped-40",
+              "a-catalog-or-setting-or-registries-input-is-stamped-40",
               "a-manifest-stamped-below-40-does-not-load"
             ]
           }
         },
         {
-          "id": "an-environment-catalogue-classes-each-name-once",
+          "id": "an-environment-catalog-classes-each-name-once",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -611,7 +611,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "a-setting-port-names-a-catalogued-setting",
+              "a-setting-port-names-a-cataloged-setting",
               "a-registries-port-names-its-ecosystem",
               "an-env-port-reads-no-setting-source-location-or-credential",
               "the-contract-digest-holds-the-ports"

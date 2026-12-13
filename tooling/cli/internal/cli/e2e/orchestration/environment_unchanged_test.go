@@ -12,7 +12,7 @@ import (
 )
 
 // environmentFiles is a workspace whose one project an extension builds that
-// declares an environment catalogue: a setting the workspace configures, a
+// declares an environment catalog: a setting the workspace configures, a
 // machine variable, a machine file under the home whose servers section holds
 // credentials, and a program its tool finds on PATH.
 var environmentFiles = map[string]string{
@@ -59,8 +59,8 @@ var environmentFiles = map[string]string{
 func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
-	spectest.Proves(t, "cli/job-planning-execution", "a-key-reads-the-environment-its-catalogue-names",
-		"an-unchanged-run-with-a-catalogue-executes-no-task")
+	spectest.Proves(t, "cli/job-planning-execution", "a-key-reads-the-environment-its-catalog-names",
+		"an-unchanged-run-with-a-catalog-executes-no-task")
 	tc := extensionCase{
 		name:    "environment-unchanged",
 		tools:   []string{"sh"},

@@ -607,13 +607,13 @@ func TestDrift_DeclaredDependency(t *testing.T) {
 	assertFieldParity(t, "DeclaredDependency", schemaFields, goFields)
 }
 
-func TestDrift_EnvironmentCatalogue(t *testing.T) {
+func TestDrift_EnvironmentCatalog(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "the-schema-and-the-go-types-agree", "every-wire-struct-matches-the-schema")
 	for _, pair := range []struct {
 		def   string
 		value any
 	}{
-		{"environmentCatalogue", EnvironmentCatalogue{}},
+		{"environmentCatalog", EnvironmentCatalog{}},
 		{"environmentVariable", EnvironmentVariable{}},
 		{"machineFile", MachineFile{}},
 		{"machineFileExclude", MachineFileExclude{}},
