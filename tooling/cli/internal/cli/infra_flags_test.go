@@ -43,8 +43,8 @@ func TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown(t *testing.T) {
 			if flag := command.Flags["infra-down"]; flag.Type != "boolean" || flag.Default != false {
 				t.Errorf("test declares --infra-down as %+v, want a boolean that defaults to false", flag)
 			}
-			if flag := command.Flags["infra"]; flag.Type != "string" || strings.Join(flag.Choices, ",") != "auto,require,skip" || flag.Default != nil {
-				t.Errorf("test declares --infra as %+v, want a string of auto, require or skip, with no default", flag)
+			if flag := command.Flags["infra"]; flag.Type != "string" || strings.Join(flag.Choices, ",") != "auto,require,skip" || flag.Default != "auto" || flag.CIDefault != "require" {
+				t.Errorf("test declares --infra as %+v, want a string of auto, require or skip, auto by default and require on CI", flag)
 			}
 
 			var teardown *extension.PipelineStep
