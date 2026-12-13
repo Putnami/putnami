@@ -11,12 +11,12 @@ import (
 	"go.putnami.dev/python/extension/internal/toolchain"
 )
 
-// Under the environment the jobs build, uv ignores a setting of the [tool.uv]
-// table of the root pyproject.toml, resolution here, and still reads the
-// project definition, its sources and indexes: the refusal lists the first
-// and leaves the second, and names the uv.toml line to write.
-func TestAToolUVSettingNamesItsUVTomlLine(t *testing.T) {
-	spectest.Proves(t, "python/experimental-workspace-integration", "tool-uv-settings-are-refused", "a-tool-uv-setting-names-its-uv-toml-line")
+// toolUVWorkspace writes a workspace whose root pyproject.toml holds two uv
+// settings in [tool.uv], resolution and a [tool.uv.pip] table, beside the
+// project definition: its sources, an index under wheels, managed and
+// default-groups. It returns the wheels directory and the workspace root.
+func toolUVWorkspace(t *testing.T) (string, string) {
+	t.Helper()
 	root := t.TempDir()
 	wheels := filepath.Join(root, "wheels")
 	ws := filepath.Join(root, "ws")
@@ -51,7 +51,14 @@ compile-bytecode = true
 	if err := os.WriteFile(filepath.Join(ws, "pyproject.toml"), []byte(pyproject), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	return wheels, ws
+}
 
+// The refusal lists the uv settings of [tool.uv], leaves the project
+// definition, and names each line and the uv.toml to write it in.
+func TestAToolUVSettingNamesItsUVTomlLine(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "tool-uv-settings-are-refused", "a-tool-uv-setting-names-its-uv-toml-line")
+	_, ws := toolUVWorkspace(t)
 	settings, err := toolchain.ToolUVSettings(filepath.Join(ws, "pyproject.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +74,12 @@ compile-bytecode = true
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(ws, "uv.toml")) || !strings.Contains(err.Error(), `pyproject.toml:8: resolution = "lowest-direct"`) {
 		t.Errorf("the refusal names the line to move and the uv.toml to write it in: %v", err)
 	}
+}
 
+// Under the environment the jobs build, uv ignores the [tool.uv] resolution
+// the refusal lists, and still reads the sources and the index it leaves.
+func TestUVIgnoresAToolUVSettingUnderTheJobsEnvironment(t *testing.T) {
+	wheels, ws := toolUVWorkspace(t)
 	uv, err := toolchain.ResolveUV(t.TempDir())
 	if err != nil {
 		t.Skipf("uv unavailable: %v", err)

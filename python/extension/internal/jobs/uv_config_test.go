@@ -72,7 +72,6 @@ func runUVIn(uv, dir string, env []string, args ...string) (string, error) {
 // local flat index shows all three in the lockfile it writes: the workspace's
 // resolution mode, no user option, and the declared index as the source.
 func TestUVReadsOnlyTheWorkspaceConfiguration(t *testing.T) {
-	spectest.Proves(t, "python/experimental-workspace-integration", "uv-reads-only-the-workspace-configuration", "a-user-uv-toml-does-not-apply")
 	uv, err := toolchain.ResolveUV(t.TempDir())
 	if err != nil {
 		t.Skipf("uv unavailable: %v", err)
@@ -170,5 +169,34 @@ demo-dep = { index = "local" }
 	source := fmt.Sprintf("name = \"demo-dep\"\nversion = \"1.0\"\nsource = { registry = %q }", filepath.ToSlash(wheels))
 	if !strings.Contains(got, source) {
 		t.Errorf("demo-dep does not resolve from the [[tool.uv.index]] of the root pyproject.toml at its lowest version, want %q:\n%s", source, got)
+	}
+}
+
+// Every uv command of a job runs with UV_NO_CONFIG=1, so uv reads no user or
+// system uv.toml, and with UV_CONFIG_FILE naming the workspace uv.toml when it
+// exists, never one an inherited UV_CONFIG_FILE names.
+func TestTheJobsPointUVAtTheWorkspaceConfigurationAlone(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "uv-reads-only-the-workspace-configuration", "a-user-uv-toml-does-not-apply")
+	ws := t.TempDir()
+	t.Setenv(toolchain.UVConfigFileEnv, filepath.Join(t.TempDir(), "user-uv.toml"))
+	t.Setenv(toolchain.UVNoConfigEnv, "")
+
+	env := MakeEnv(ws, ws, nil)
+	if got, _ := envValue(env, toolchain.UVNoConfigEnv); got != "1" {
+		t.Errorf("%s = %q, want 1", toolchain.UVNoConfigEnv, got)
+	}
+	if got, ok := envValue(env, toolchain.UVConfigFileEnv); ok {
+		t.Errorf("without a workspace uv.toml, %s = %q reaches uv, want none", toolchain.UVConfigFileEnv, got)
+	}
+
+	if err := os.WriteFile(filepath.Join(ws, "uv.toml"), []byte("resolution = \"lowest-direct\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env = MakeEnv(ws, ws, nil)
+	if got, _ := envValue(env, toolchain.UVConfigFileEnv); got != filepath.Join(ws, "uv.toml") {
+		t.Errorf("%s = %q, want the workspace uv.toml", toolchain.UVConfigFileEnv, got)
+	}
+	if got, _ := envValue(env, toolchain.UVNoConfigEnv); got != "1" {
+		t.Errorf("%s = %q, want 1 beside the workspace uv.toml", toolchain.UVNoConfigEnv, got)
 	}
 }
