@@ -33,6 +33,10 @@ func LintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, m
 	if !ok {
 		return "FAILED", nil, nil
 	}
+	ruff, ok := pinnedRuff(ctx, emit, uv)
+	if !ok {
+		return "FAILED", nil, nil
+	}
 
 	// Match the batch invocation: run from the workspace root and pass this
 	// project as a workspace-relative target. That keeps Ruff's config discovery
@@ -52,7 +56,7 @@ func LintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, m
 	if fix {
 		ruffArgs = append(ruffArgs, "--fix")
 	}
-	cmdArgs := toolchain.UVRunWithToolArgs(uv, "ruff", packageName, wsRoot, ruffArgs...)
+	cmdArgs := toolchain.UVRunWithToolArgs(uv, ruff, packageName, wsRoot, ruffArgs...)
 
 	emit.PhaseStart("check")
 	result, err := ruffSingleCheckRun(cmdArgs[0], cmdArgs[1:], wsRoot, cpubudget.Bind(MakeEnv(wsRoot, wsRoot, nil), ruffThreadVars...))

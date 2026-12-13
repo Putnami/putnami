@@ -207,6 +207,58 @@
               "a-server-that-announces-no-readiness-still-restarts-under-the-watch-loop"
             ]
           }
+        },
+        {
+          "id": "environment-catalog",
+          "stage": "modeled",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "modeled",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "the-lint-runs-a-pinned-ruff",
+          "stage": "modeled",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-ruff-wheel-is-verified-by-its-hash"
+            ]
+          }
+        },
+        {
+          "id": "uv-reads-only-the-workspace-configuration",
+          "stage": "modeled",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-user-uv-toml-does-not-apply"
+            ]
+          }
         }
       ]
     },
