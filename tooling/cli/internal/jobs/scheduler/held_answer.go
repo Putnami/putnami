@@ -10,6 +10,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
+	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // An unchanged run that a machine worker serves is answered from memory. The worker decides whether a request is answerable, from its
@@ -126,10 +127,11 @@ type heldPlan struct {
 	// from the successful-run markers under .putnami: a plan whose job reads
 	// another baseline is another plan.
 	baselines []string
-	// toolchains are the toolchain fields of the jobs' keys, in plan order:
-	// the settings a toolchain declares follow the environment and its own
-	// configuration files, which no witness of the hold sees, so a refreshed
-	// answer that moved one refuses the record.
+	// toolchains are the toolchain fields of the jobs' keys with their
+	// environment identity, in plan order (heldWitness): the settings a
+	// toolchain declares, the machine files and the PATH programs a catalog
+	// names follow the machine outside the worktree, which no witness of the
+	// hold sees, so a refreshed answer that moved one refuses the record.
 	toolchains []string
 	result     SchedulerResult
 	// entries are the witnesses of the entries the tasks served from the
@@ -226,7 +228,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		held.result.Results[key] = &copied
 		held.keys[i], held.deps[i] = key, slices.Clone(job.DependsOn)
 		held.baselines[i] = cachekey.ChangeHistoryBaseline(job)
-		held.toolchains[i] = toolchain.CacheToolchainVersion(job)
+		held.toolchains[i] = heldWitness(req.Workspace, job)
 		identity, ok := jobIdentity(req.Workspace, job, req.CommandParams, req.Config.VersionInfo, req.Cache)
 		if !ok {
 			return nil
@@ -262,17 +264,28 @@ func (h *heldPlan) matches(planned []*ScheduledJob) bool {
 	return true
 }
 
-// movedToolchain names the first job of planned whose toolchain field, the
-// toolchain identity and the answer of its settings command, differs from the
-// one the record held, or "". The plan matches the record, so job i is the
-// job the record holds at i.
-func (h *heldPlan) movedToolchain(planned []*ScheduledJob) string {
+// movedToolchain names the first job of planned whose toolchain field or
+// environment identity (heldWitness) differs from the one the record held,
+// or "". The plan matches the record, so job i is the job the record holds
+// at i.
+func (h *heldPlan) movedToolchain(ws *workspace.Workspace, planned []*ScheduledJob) string {
 	for i, job := range planned {
-		if i < len(h.toolchains) && toolchain.CacheToolchainVersion(job) != h.toolchains[i] {
+		if i < len(h.toolchains) && heldWitness(ws, job) != h.toolchains[i] {
 			return job.Key()
 		}
 	}
 	return ""
+}
+
+// heldWitness is what a held answer compares of job beyond the worktree: its
+// toolchain field and the identity of its environment, the machine files and
+// PATH programs its catalog names included.
+func heldWitness(ws *workspace.Workspace, job *ScheduledJob) string {
+	identity, err := cachekey.EnvironmentIdentity(ws, job, cachekey.JobBaseEnv(job))
+	if err != nil {
+		identity = "error: " + err.Error()
+	}
+	return toolchain.CacheToolchainVersion(job) + "\x00" + identity
 }
 
 // answerHeld answers req from offered, the record the worker holds for this
@@ -297,8 +310,8 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	if !ok || held == nil || ctx.Err() != nil || !holdable(req) || !held.matches(req.Plan) {
 		return nil, nil, ""
 	}
-	if moved := held.movedToolchain(req.Plan); moved != "" {
-		return nil, nil, "a toolchain's settings moved: " + moved
+	if moved := held.movedToolchain(req.Workspace, req.Plan); moved != "" {
+		return nil, nil, "a toolchain's settings or a machine input moved: " + moved
 	}
 	start := time.Now()
 	moved, stamp := req.Cache.ServeWitnessed(held.entries)

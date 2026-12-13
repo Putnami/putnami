@@ -302,6 +302,13 @@ func RequiredLoadContract(m *Manifest) int {
 	if DeclaresRecordedSkips(m) {
 		required = max(required, protocolcli.RecordedSkipContract)
 	}
+	// A catalog closes and keys its tasks' environment, and a setting or
+	// registries port keys a configured value, only in a reader that knows
+	// them; an older reader would hand the tools the inherited environment
+	// and key without the settings, whatever origin the manifest loads from.
+	if DeclaresEnvironment(m) {
+		required = max(required, protocolcli.EnvironmentContract)
+	}
 	return required
 }
 

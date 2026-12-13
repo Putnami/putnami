@@ -33,6 +33,7 @@
     "extension/manifest-contract#strict-manifests-and-a-fixture-corpus",
     "extension/manifest-contract#task-contracts-are-exact-owned-and-additive",
     "extension/manifest-contract#task-digests-move-only-with-the-contract",
+    "extension/manifest-contract#the-environment-catalog-requires-rung-40",
     "extension/manifest-contract#the-protocol-version-is-pinned",
     "extension/manifest-contract#the-publication-outbox-is-strict-and-bounded",
     "extension/manifest-contract#the-schema-and-the-go-types-agree",

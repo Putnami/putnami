@@ -40,6 +40,7 @@ func Resolve(manifest *Manifest, extPath string) *ExtensionDescription {
 		Ecosystems:        manifest.Ecosystems,
 		Uses:              manifest.Uses,
 		Verbs:             manifest.Verbs,
+		Environment:       manifest.Environment,
 	}
 
 	for cmdName, cmd := range manifest.Commands {

@@ -463,6 +463,13 @@ the same lockfile through the same port, treats a task that mutates sources as
 a rewriter on every run, as a reader at 39 does, and runs a task that declares
 rewrites as it did before. The task contract digest holds the three members, so
 a task that declares one is keyed once anew.
+Contract `40` (`EnvironmentContract`) names the environment catalog of an
+extension manifest (`environment`: what its tools read from the process
+environment and from machine files, each name classed setting, machine,
+source, location or credential) and the `setting` and `registries` task input
+ports. It raises the floor: a reader below 40 would run the extension's cached
+tasks with the whole inherited environment and key them without the
+configured settings, so a manifest that declares any of them is stamped 40.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

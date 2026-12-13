@@ -368,17 +368,19 @@ func ValidateManifest(m *Manifest) []diag.Diagnostic {
 				diags = append(diags, diag.Errorf("required-field", fmt.Sprintf("%s.inputs.%s.from", field, inputName), "input port from is required"))
 			} else {
 				validFrom := map[string]bool{
-					TaskInputFromProject:   true,
-					TaskInputFromWorkspace: true,
-					TaskInputFromClosure:   true,
-					TaskInputFromTask:      true,
-					TaskInputFromParams:    true,
-					TaskInputFromEnv:       true,
-					TaskInputFromRuntime:   true,
+					TaskInputFromProject:    true,
+					TaskInputFromWorkspace:  true,
+					TaskInputFromClosure:    true,
+					TaskInputFromTask:       true,
+					TaskInputFromParams:     true,
+					TaskInputFromEnv:        true,
+					TaskInputFromRuntime:    true,
+					TaskInputFromSetting:    true,
+					TaskInputFromRegistries: true,
 				}
 				if !validFrom[port.From] {
 					diags = append(diags, diag.Errorf("invalid-enum", fmt.Sprintf("%s.inputs.%s.from", field, inputName),
-						"invalid input source %q; must be one of: project, workspace, closure, task, params, env, runtime", port.From))
+						"invalid input source %q; must be one of: project, workspace, closure, task, params, env, runtime, setting, registries", port.From))
 				}
 			}
 			if port.NestedProjects && port.From != TaskInputFromProject && port.From != TaskInputFromClosure {
@@ -414,6 +416,10 @@ func ValidateManifest(m *Manifest) []diag.Diagnostic {
 	// id, no use of an undeclared id — belongs to ResolveProfiles, which sees
 	// every installed extension; this half is what one file can decide alone.
 	diags = append(diags, validateEcosystems(m)...)
+
+	// The environment catalog and the ports that read it (environment.go).
+	// Inert for a manifest that declares neither.
+	diags = append(diags, ValidateEnvironment(m)...)
 
 	// The agent-content section (agent_content.go). Inert for a manifest that
 	// declares none.

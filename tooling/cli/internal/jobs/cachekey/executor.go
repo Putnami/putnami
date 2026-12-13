@@ -586,7 +586,8 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 
 // ProjectEnvInputs returns the environment-variable NAMES a project declares as
 // cache-key inputs in its option layers for this job, under the `envInputs`
-// key — the env-var sibling of filePatterns, read from the same layers. An
+// key — the env-var sibling of filePatterns, read from the same layers of the
+// workspace and of the project. An
 // env-gated task (e.g. a suite that runs against a live target only when
 // PUTNAMI_E2E_TARGET is set and skips-with-reason otherwise) declares the
 // selecting vars here so a run WITH the env set keys differently from a run
@@ -605,16 +606,7 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 // a glob that also matches it — must collapse here, or the duplicate would
 // destabilize the key relative to declaring it once.
 func ProjectEnvInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
-	proj := job.Project
-	if proj == nil || proj.Config == nil || proj.Config.Options == nil {
-		return nil
-	}
-	var decls []string
-	for _, layer := range projectOptionLayers(ws, job) {
-		if opts, ok := proj.Config.Options[layer]; ok {
-			decls = append(decls, ParamStrings(opts, "envInputs")...)
-		}
-	}
+	decls := optionLayerStrings(ws, job, "envInputs")
 	if len(decls) == 0 {
 		return nil
 	}
@@ -879,6 +871,11 @@ func computeJobKey(
 	if extra := ProjectEnvInputs(ws, job); len(extra) > 0 {
 		policy.Env = append(policy.Env, extra...)
 	}
+	// An env input reads the value the task's process receives.
+	env := JobBaseEnv(job)
+	if len(policy.Env) > 0 {
+		policy.EnvValues = env
+	}
 
 	// A project config is addressed to several extensions at once, so the key
 	// reads only the layers this job's extension owns (see ProjectConfigScope).
@@ -921,6 +918,16 @@ func computeJobKey(
 		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
 	}
 	policy.RuntimeIdentity = append(policy.RuntimeIdentity, facts...)
+
+	// The settings, registry entries, machine values and capabilities the
+	// task's environment catalog and option layers name.
+	environment, err := EnvironmentIdentity(ws, job, env)
+	if err != nil {
+		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
+	}
+	if environment != "" {
+		policy.RuntimeIdentity = append(policy.RuntimeIdentity, environment)
+	}
 
 	// Collect upstream hashes for dependencies. An edge to a producer whose
 	// artifact the job binds (an artifact input) folds the artifact's digest

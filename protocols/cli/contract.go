@@ -45,6 +45,14 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
+//	40: ADDITIVE — the environment catalog (`environment`: what an
+//	   extension's tools read from the process environment and machine
+//	   files, each name classed setting, machine, source, location or
+//	   credential) and the `setting` and `registries` input ports. A reader
+//	   at 40 hands a cached task only the environment its key reads and keys
+//	   the configured settings; a reader below 40 would hand the tools the
+//	   whole inherited environment and key without the settings, so a
+//	   manifest that declares any of them is stamped 40.
 //	39: ADDITIVE, NO FLOOR — a task's declared dependencies
 //	   (`declares.dependencies`: the packages it reads whose content a
 //	   lockfile among its inputs verifies, each naming the input port that
@@ -568,7 +576,14 @@ const SourceMutationParamContract = DeclaredDependenciesContract
 // the member and runs the task as it did before the task declared it.
 const DeclaredRewritesContract = DeclaredDependenciesContract
 
+// EnvironmentContract names the environment catalog of an extension
+// manifest and the `setting` and `registries` task input ports. It raises the
+// floor: a reader below it would run the extension's cached tasks with the
+// whole inherited environment and key them without the configured settings,
+// so RequiredCLIContract returns it for a manifest that declares any of them.
+const EnvironmentContract = 40
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = DeclaredDependenciesContract
+const LatestContract = EnvironmentContract

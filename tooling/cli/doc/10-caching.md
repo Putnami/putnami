@@ -627,7 +627,38 @@ When a task declares `cache.key.env` (or uses `env` input ports), the values of 
 SHA-256(name1=value1\0 + name2=value2\0 + ...)
 ```
 
-Variable names are sorted for determinism.
+Variable names are sorted for determinism. The values are read from the
+environment the task's process receives before its job context is added: the
+inherited environment, the manifest's literal values that name no template
+variable, the CLI's directory and the task's toolchains on PATH, and the
+offline signal of a hosted run. A literal value that names a template variable
+is held by the task contract digest.
+
+### The environment a catalog names
+
+An extension that declares an environment catalog (contract 40) keys its
+cached tasks on:
+
+- the value configured in `options["<extension>"].environment` for each
+  setting a task reads through a `setting` port, the project's layer over the
+  workspace's; a name the catalog does not declare as a configurable setting
+  fails the key, naming the catalog, or the native file and entry to write;
+- the project's effective `registries.<ecosystem>` entry for each `registries`
+  port, so a mirror change re-keys only the tasks that resolve through it;
+- every machine variable of the catalog the task receives, by value;
+- every machine file, without the parts its exclusions name;
+- the real path of every PATH program the catalog names;
+- the catalog's own digest.
+
+A project lists `capabilities` in an option layer (`options.test.capabilities`
+in the workspace or the project): the key folds which of them are present,
+never their values. `envInputs` is read in the workspace's option layers as in
+the project's. A task whose extension declares no catalog, and that reads no
+setting, registry entry or capability, keys as before.
+
+The context of a kept key holds the same identity, and a machine worker's held
+answer compares it, so a machine file or a PATH program that moved outside the
+worktree is never served from a record.
 
 ### Upstream Hash Propagation
 

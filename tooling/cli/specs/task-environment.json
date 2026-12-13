@@ -1,0 +1,19 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/task-environment",
+  "outcomes": [
+    "A setting that changes what a tool produces is written in the workspace configuration, the keys of the tasks that run the tool read it, and the CLI hands it to the tool",
+    "No cached task's output depends on an environment value its key does not read"
+  ],
+  "nonGoals": [
+    "Which variables each language's tools read, which its extension's catalog declares"
+  ],
+  "requirements": [
+    {
+      "id": "a-key-reads-the-environment-its-catalog-names",
+      "text": "A key folds each setting and registry entry its task reads, and no other key moves with them; a cached task of an extension with a catalog keys its catalog, machine variables, machine files without credentials, and PATH programs' real paths; a capability keys by presence; an unconfigurable setting fails the key; a task with none of these keys as before; kept and held keys read the same environment."
+    }
+  ],
+  "decisions": []
+}

@@ -16,7 +16,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -217,7 +216,7 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 		h, found := at[i]
 		heldResult, witness := held.result.Results[key], witnesses[key]
 		if !found || reached[key] || heldResult == nil || heldResult.Reuse != ReuseLocalCache || !witness.Sound() ||
-			!s.answerable(job, touched) || toolchain.CacheToolchainVersion(job) != held.toolchains[h] {
+			!s.answerable(job, touched) || heldWitness(s.ws, job) != held.toolchains[h] {
 			continue
 		}
 		if identity, ok := jobIdentity(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache); !ok || identity != held.meta[h] {
