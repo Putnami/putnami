@@ -31,6 +31,52 @@
             "an-unchanged-run-with-a-catalog-executes-no-task"
           ]
         }
+      },
+      {
+        "id": "a-closed-task-receives-only-what-its-key-reads",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-undeclared-variable-reaches-no-closed-task-but-an-open-one",
+            "a-credential-reaches-only-a-network-task",
+            "the-fixed-values-and-settings-are-set-last",
+            "the-key-and-the-process-receive-the-same-environment",
+            "a-closed-task-receives-no-unkeyed-registry-or-ci-default",
+            "an-unchanged-run-with-an-undeclared-variable-change-executes-no-task"
+          ]
+        }
+      },
+      {
+        "id": "an-inherited-setting-that-contradicts-the-configuration-fails",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-contradicting-setting-fails-with-the-line-to-write",
+            "an-equal-value-or-a-machine-variable-passes"
+          ]
+        }
+      },
+      {
+        "id": "a-toolchain-probe-and-runtime-build-read-no-setting",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-probe-receives-no-setting",
+            "the-runtime-build-reads-no-go-setting"
+          ]
+        }
       }
     ]
   }

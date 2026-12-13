@@ -281,7 +281,7 @@ func (h *heldPlan) movedToolchain(ws *workspace.Workspace, planned []*ScheduledJ
 // toolchain field and the identity of its environment, the machine files and
 // PATH programs its catalog names included.
 func heldWitness(ws *workspace.Workspace, job *ScheduledJob) string {
-	identity, err := cachekey.EnvironmentIdentity(ws, job, cachekey.JobBaseEnv(job))
+	identity, err := cachekey.EnvironmentIdentity(ws, job, cachekey.JobBaseEnv(ws, job))
 	if err != nil {
 		identity = "error: " + err.Error()
 	}

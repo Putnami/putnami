@@ -1106,6 +1106,28 @@ A `setting` port names a setting the catalog declares without a native
 file. A `registries` port names its `ecosystem`. An `env` port may not name a
 setting, source, location or credential.
 
+The CLI closes the environment of a cached task of an extension with a
+catalog, of the dependency fetch and install, and of a task that produces an
+invocation-scoped output another task binds. Such a task receives, of what the
+CLI inherits, only:
+
+- the machine base: the user, the home, the temporary and runtime directories,
+  the terminal, `PATH`, the proxies and trust stores, the container engine's
+  address and the `PUTNAMI_*` names;
+- the catalog's `machine` and `location` names, and its `source` and
+  `credential` names when the task declares the network effect;
+- the names its `env` ports read and the names the project declares in
+  `envInputs` or `capabilities`.
+
+Then the CLI sets the settings the task reads, the `fixed` values, the empty
+credential locations of a task without the network effect, `TZ=UTC` and
+`LANG=C.UTF-8`. An inherited setting whose value differs from the configured
+one fails the run, naming the line to write instead. A closed task receives
+the project's registry entries only when a `registries` port reads them or
+it declares the network effect, and no flag with a `ciDefault` its key does
+not read. Serve, run and publish keep the inherited environment: no task
+binds what they produce.
+
 ### Input Ports
 
 Tasks declare their inputs explicitly via `inputs`. Each input has a source:
