@@ -23,13 +23,15 @@ var servers = []proto.MachineFileExclude{{Kind: proto.MachineFileExcludeXML, Mat
 var inventory = stackstest.Inventory{
 	Catalog: proto.EnvironmentCatalog{
 		Variables: map[string]proto.EnvironmentVariable{
-			"MAVEN_OPTS":                   {Class: "setting", File: ".mvn/jvm.config", Entry: "one JVM option per line"},
-			"MAVEN_ARGS":                   {Class: "setting", File: ".mvn/maven.config", Entry: "one Maven option per line"},
-			"GRADLE_OPTS":                  {Class: "setting", File: "gradle.properties", Entry: "org.gradle.jvmargs"},
-			"JAVA_OPTS":                    {Class: "setting", File: "gradle.properties", Entry: "org.gradle.jvmargs"},
-			"JAVA_TOOL_OPTIONS":            {Class: "setting"},
-			"JDK_JAVA_OPTIONS":             {Class: "setting"},
-			"_JAVA_OPTIONS":                {Class: "setting"},
+			"MAVEN_ARGS": {Class: "setting", File: ".mvn/maven.config", Entry: "one Maven option per line"},
+			// The JVM options a person sets for a machine, its memory, its
+			// certificate store or its proxy, are machine values.
+			"MAVEN_OPTS":                   {Class: "machine"},
+			"GRADLE_OPTS":                  {Class: "machine"},
+			"JAVA_OPTS":                    {Class: "machine"},
+			"JAVA_TOOL_OPTIONS":            {Class: "machine"},
+			"JDK_JAVA_OPTIONS":             {Class: "machine"},
+			"_JAVA_OPTIONS":                {Class: "machine"},
 			"JAVA_HOME":                    {Class: "machine"},
 			"MAVEN_HOME":                   {Class: "machine"},
 			"M2_HOME":                      {Class: "machine"},
@@ -95,11 +97,13 @@ func TestTheCatalogMatchesTheInventory(t *testing.T) {
 
 func TestEachSettingReKeysExactlyItsTasks(t *testing.T) {
 	spectest.Proves(t, feature, "settings-re-key-the-tasks-that-run-them", "each-setting-re-keys-exactly-its-tasks")
-	want := map[string][]string{"JAVA_TOOL_OPTIONS": javaTasks, "JDK_JAVA_OPTIONS": javaTasks, "_JAVA_OPTIONS": javaTasks}
-	if got := stackstest.SettingTasks(t, manifestFile); !reflect.DeepEqual(got, want) {
-		t.Errorf("setting tasks = %v, want %v", got, want)
+	// The one setting of the catalog, MAVEN_ARGS, is written in
+	// .mvn/maven.config: no task reads an option setting, and the native files
+	// the tools read are inputs of every task that runs them.
+	if got := stackstest.SettingTasks(t, manifestFile); len(got) != 0 {
+		t.Errorf("setting tasks = %v, want none", got)
 	}
-	for _, file := range []string{".mvn/jvm.config", ".mvn/maven.config", "gradle.properties"} {
+	for _, file := range []string{".mvn/maven.config", ".mvn/jvm.config", "gradle.properties"} {
 		if got := stackstest.TasksReading(t, manifestFile, file); !slices.Equal(got, javaTasks) {
 			t.Errorf("the tasks that read %s = %v, want %v", file, got, javaTasks)
 		}

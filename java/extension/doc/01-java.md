@@ -372,31 +372,19 @@ so a new check reruns it. See
 ## The environment a task runs with
 
 The manifest catalogs every variable and machine file Maven, Gradle and the
-JDK read, and a cached task's key reads what the catalog names. A setting
-that changes what the tools produce is written in the workspace, never taken
-from the shell:
+JDK read, and a cached task's key reads what the catalog names. Maven options
+that change what a build does are written in `.mvn/maven.config`, one option
+per line, never in `MAVEN_ARGS`: a `MAVEN_ARGS` in the shell that differs from
+the file is refused. `.mvn/maven.config`, `.mvn/jvm.config` and
+`gradle.properties`, where `org.gradle.jvmargs` holds the build's JVM options,
+are inputs of every task that runs Maven or Gradle.
 
-| Setting | Where it is written |
-|---|---|
-| `MAVEN_OPTS` | `.mvn/jvm.config`, one JVM option per line |
-| `MAVEN_ARGS` | `.mvn/maven.config`, one Maven option per line |
-| `GRADLE_OPTS`, `JAVA_OPTS` | `org.gradle.jvmargs` in `gradle.properties` |
-| `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS` | `options["@putnami/java"].environment` in `putnami.workspace.json` or a project's `putnami.json` |
-
-```json
-{
-  "options": {
-    "@putnami/java": { "environment": { "JAVA_TOOL_OPTIONS": "-Dfile.encoding=UTF-8" } }
-  }
-}
-```
-
-The native files are inputs of every task that runs Maven or Gradle, and a
-configured option setting keys `lint`, `test`, `build` and `package`.
-
-- Machine values, such as `JAVA_HOME`, `MAVEN_HOME`, `ANDROID_HOME`,
-  `SDKMAN_DIR` or `ASDF_*_VERSION`, reach the task, and their digest is in its
-  key.
+- Machine values reach the task, and their digest is in its key: `JAVA_HOME`,
+  `MAVEN_HOME`, `ANDROID_HOME`, `SDKMAN_DIR`, `ASDF_*_VERSION`, and the JVM
+  options a person sets for a machine, its memory, its certificate store or
+  its proxy: `MAVEN_OPTS`, `GRADLE_OPTS`, `JAVA_OPTS`, `JAVA_TOOL_OPTIONS`,
+  `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`. A different value reruns the task;
+  none is refused.
 - `MAVEN_SKIP_RC=1` is set on every step: the `mvn` script reads none of
   `/etc/mavenrc`, `/usr/local/etc/mavenrc` and `~/.mavenrc`.
 - Gradle runs with `GRADLE_USER_HOME` set to `.putnami/gradle` under the

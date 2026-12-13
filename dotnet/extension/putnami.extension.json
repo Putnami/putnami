@@ -1051,12 +1051,10 @@
         "evidence": "A CPU budget the stack core sets: timing only."
       },
       "DOTNET_GC*": {
-        "class": "location",
-        "evidence": "Garbage collector tuning: memory and timing only."
+        "class": "machine"
       },
       "DOTNET_Tiered*": {
-        "class": "location",
-        "evidence": "JIT tiering: timing only."
+        "class": "machine"
       },
       "NUGET_PACKAGES": {
         "class": "location",
@@ -1097,6 +1095,9 @@
       },
       "SSH_AUTH_SOCK": {
         "class": "credential"
+      },
+      "DOTNET_gc*": {
+        "class": "machine"
       }
     },
     "machineFiles": [

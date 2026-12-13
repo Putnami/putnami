@@ -194,25 +194,14 @@ so a new check reruns it. See
 The manifest catalogs every variable and machine file `dart`, `flutter` and
 pub read, and a cached task receives and keys only what it names.
 
-- `DART_VM_OPTIONS` is a setting: write it in
-  `options["@putnami/dart"].environment` of `putnami.workspace.json` or a
-  package's `putnami.json`, and it keys `lint`, `test`, `build` and
-  `package`. One set in the shell that differs is refused.
-- Machine values, such as `FLUTTER_ROOT`, `JAVA_HOME`, `ANDROID_HOME` or
-  `CHROME_EXECUTABLE`, reach the task, and their digest is in its key, with
+- Machine values, such as `FLUTTER_ROOT`, `JAVA_HOME`, `ANDROID_HOME`,
+  `CHROME_EXECUTABLE` or `DART_VM_OPTIONS`, the VM options a person sets for a
+  machine, reach the task, and their digest is in its key, with
   the content of `~/.flutter_settings` and the Flutter `settings` file.
 - `PUB_CACHE` and `PUB_ENVIRONMENT` reach the task and stay out of its key.
   `PUB_HOSTED_URL` reaches the tasks that reach the network: `pubspec.lock`
   records the sha256 of every hosted package, and the extension resolves with
   `--enforce-lockfile`.
-
-```json
-{
-  "options": {
-    "@putnami/dart": { "environment": { "DART_VM_OPTIONS": "--old_gen_heap_size=4096" } }
-  }
-}
-```
 
 ## What reaches the cache key
 

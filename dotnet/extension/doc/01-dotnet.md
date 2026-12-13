@@ -282,8 +282,11 @@ differs from the workspace and is refused. `DOTNET_ROLL_FORWARD` and
 
 - Machine values, such as `DOTNET_ROOT`, `MSBuildSDKsPath` or
   `NUGET_PLUGIN_PATHS`, reach the task, and their digest is in its key.
-- Caches and budgets, such as `NUGET_PACKAGES`, `DOTNET_CLI_HOME` or
-  `DOTNET_GC*`, reach the task and stay out of its key.
+- Runtime tuning a person sets for a machine, such as `DOTNET_gcServer`,
+  `DOTNET_GC*` or `DOTNET_Tiered*`, is a machine value too: it is never
+  refused.
+- Caches and budgets, such as `NUGET_PACKAGES` or `DOTNET_CLI_HOME`, reach
+  the task and stay out of its key.
 - A project with `packages.lock.json` restores what the lockfile verifies by
   content hash, so its package sources are out of the key. A project without
   one keys its registry configuration: the `NuGet.Config` files of the

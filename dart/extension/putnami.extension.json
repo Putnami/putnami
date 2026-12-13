@@ -370,9 +370,6 @@
         },
         "extensionVersion": {
           "from": "runtime"
-        },
-        "DART_VM_OPTIONS": {
-          "from": "setting"
         }
       },
       "outputs": {
@@ -435,9 +432,6 @@
             "putnami.features.json",
             "features/*.json"
           ]
-        },
-        "DART_VM_OPTIONS": {
-          "from": "setting"
         }
       },
       "outputs": {
@@ -502,9 +496,6 @@
         },
         "hostPlatform": {
           "from": "runtime"
-        },
-        "DART_VM_OPTIONS": {
-          "from": "setting"
         }
       },
       "outputs": {
@@ -694,9 +685,6 @@
         },
         "dry-run": {
           "from": "params"
-        },
-        "DART_VM_OPTIONS": {
-          "from": "setting"
         }
       },
       "cwd": "{projectRoot}",
@@ -753,7 +741,7 @@
   "environment": {
     "variables": {
       "DART_VM_OPTIONS": {
-        "class": "setting"
+        "class": "machine"
       },
       "FLUTTER_ROOT": {
         "class": "machine"

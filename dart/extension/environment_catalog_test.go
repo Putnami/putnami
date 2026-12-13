@@ -1,7 +1,6 @@
 package dart
 
 import (
-	"reflect"
 	"slices"
 	"testing"
 
@@ -16,7 +15,7 @@ const manifestFile = "putnami.extension.json"
 var inventory = stackstest.Inventory{
 	Catalog: proto.EnvironmentCatalog{
 		Variables: map[string]proto.EnvironmentVariable{
-			"DART_VM_OPTIONS":            {Class: "setting"},
+			"DART_VM_OPTIONS":            {Class: "machine"},
 			"FLUTTER_ROOT":               {Class: "machine"},
 			"FLUTTER_STORAGE_BASE_URL":   {Class: "machine"},
 			"JAVA_HOME":                  {Class: "machine"},
@@ -57,13 +56,5 @@ func TestTheCatalogMatchesTheInventory(t *testing.T) {
 		if decl := stackstest.ReadManifest(t, manifestFile).Tasks[task].Declares; decl == nil || !slices.Contains(decl.Effects, "network") {
 			t.Errorf("%s runs pub and declares no network effect, so a credential would never reach it", task)
 		}
-	}
-}
-
-func TestEachSettingReKeysExactlyItsTasks(t *testing.T) {
-	spectest.Proves(t, feature, "settings-re-key-the-tasks-that-run-them", "each-setting-re-keys-exactly-its-tasks")
-	want := map[string][]string{"DART_VM_OPTIONS": dartTasks}
-	if got := stackstest.SettingTasks(t, manifestFile); !reflect.DeepEqual(got, want) {
-		t.Errorf("setting tasks = %v, want %v", got, want)
 	}
 }

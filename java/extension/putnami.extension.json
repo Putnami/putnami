@@ -361,15 +361,6 @@
         },
         "extensionVersion": {
           "from": "runtime"
-        },
-        "JAVA_TOOL_OPTIONS": {
-          "from": "setting"
-        },
-        "JDK_JAVA_OPTIONS": {
-          "from": "setting"
-        },
-        "_JAVA_OPTIONS": {
-          "from": "setting"
         }
       },
       "outputs": {
@@ -464,15 +455,6 @@
             "putnami.features.json",
             "features/*.json"
           ]
-        },
-        "JAVA_TOOL_OPTIONS": {
-          "from": "setting"
-        },
-        "JDK_JAVA_OPTIONS": {
-          "from": "setting"
-        },
-        "_JAVA_OPTIONS": {
-          "from": "setting"
         }
       },
       "outputs": {
@@ -563,15 +545,6 @@
         },
         "extensionVersion": {
           "from": "runtime"
-        },
-        "JAVA_TOOL_OPTIONS": {
-          "from": "setting"
-        },
-        "JDK_JAVA_OPTIONS": {
-          "from": "setting"
-        },
-        "_JAVA_OPTIONS": {
-          "from": "setting"
         }
       },
       "outputs": {
@@ -734,15 +707,6 @@
         },
         "extensionVersion": {
           "from": "runtime"
-        },
-        "JAVA_TOOL_OPTIONS": {
-          "from": "setting"
-        },
-        "JDK_JAVA_OPTIONS": {
-          "from": "setting"
-        },
-        "_JAVA_OPTIONS": {
-          "from": "setting"
         }
       },
       "cwd": "{projectRoot}",
@@ -799,9 +763,7 @@
   "environment": {
     "variables": {
       "MAVEN_OPTS": {
-        "class": "setting",
-        "file": ".mvn/jvm.config",
-        "entry": "one JVM option per line"
+        "class": "machine"
       },
       "MAVEN_ARGS": {
         "class": "setting",
@@ -809,23 +771,19 @@
         "entry": "one Maven option per line"
       },
       "GRADLE_OPTS": {
-        "class": "setting",
-        "file": "gradle.properties",
-        "entry": "org.gradle.jvmargs"
+        "class": "machine"
       },
       "JAVA_OPTS": {
-        "class": "setting",
-        "file": "gradle.properties",
-        "entry": "org.gradle.jvmargs"
+        "class": "machine"
       },
       "JAVA_TOOL_OPTIONS": {
-        "class": "setting"
+        "class": "machine"
       },
       "JDK_JAVA_OPTIONS": {
-        "class": "setting"
+        "class": "machine"
       },
       "_JAVA_OPTIONS": {
-        "class": "setting"
+        "class": "machine"
       },
       "JAVA_HOME": {
         "class": "machine"
