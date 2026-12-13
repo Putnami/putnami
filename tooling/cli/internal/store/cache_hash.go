@@ -1941,8 +1941,20 @@ func sum256(data []byte) []byte {
 	return digest[:]
 }
 
-// hashEnvVars computes a hash from the values of specified environment variables.
-func hashEnvVars(names []string) string {
+// hashEnvVars computes a hash from the values of specified environment
+// variables, read from env (the last entry of a name wins), or from this
+// process's environment when env is nil.
+func hashEnvVars(names []string, env []string) string {
+	lookup := os.Getenv
+	if env != nil {
+		values := make(map[string]string, len(env))
+		for _, kv := range env {
+			if name, value, ok := strings.Cut(kv, "="); ok {
+				values[name] = value
+			}
+		}
+		lookup = func(name string) string { return values[name] }
+	}
 	sorted := make([]string, len(names))
 	copy(sorted, names)
 	sort.Strings(sorted)
@@ -1951,7 +1963,7 @@ func hashEnvVars(names []string) string {
 	for _, name := range sorted {
 		h.Write([]byte(name))
 		h.Write([]byte("="))
-		h.Write([]byte(os.Getenv(name)))
+		h.Write([]byte(lookup(name)))
 		h.Write([]byte{0})
 	}
 

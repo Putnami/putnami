@@ -1045,6 +1045,67 @@ to the producer, consumers, and finalizer of an explicit `finalizes` relation.
 A prepare may use **only** `{extensionRoot}` and `{runtimeOutput}`, because
 preparation is workspace-independent.
 
+### The Environment Catalogue (`environment`)
+
+A manifest classes every variable name its tools read in its top-level
+`environment` member (contract 40). The CLI reads the catalogue to key the
+extension's cached tasks and to build their environment.
+
+```json nocheck
+"environment": {
+  "variables": {
+    "GOFLAGS": { "class": "setting" },
+    "BUN_OPTIONS": { "class": "setting", "file": "bunfig.toml", "entry": "run.preload" },
+    "PKG_CONFIG_PATH": { "class": "machine" },
+    "GOPROXY": { "class": "source", "evidence": "go.sum verifies every module zip and go.mod" },
+    "GOCACHE": { "class": "location", "evidence": "the build cache is addressed by action ID" },
+    "CARGO_REGISTRIES_*_TOKEN": { "class": "credential" }
+  },
+  "machineFiles": [
+    { "path": "{home}/.m2/settings.xml", "exclude": [{ "kind": "xml", "match": ["settings/servers"] }] },
+    { "path": "{env:CARGO_HOME}/config.toml", "default": "{home}/.cargo/config.toml" },
+    { "path": "{ancestors}/.cargo/config.toml" }
+  ],
+  "fixed": { "GOENV": "off", "GRADLE_USER_HOME": "{workspaceRoot}/.putnami/gradle" },
+  "pathTools": ["cc", "pkg-config"],
+  "credentialLocations": { "NETRC": "/dev/null" },
+  "sources": { "go": { "lockfiles": ["go.sum"], "verifies": "bytes" } }
+}
+```
+
+| Class | Reaches a cached task | In its key |
+|-------|----------------------|------------|
+| `setting` | From the configuration only: `options["<extension>"].environment`, or the native `file` | The configured value, for each task with a `setting` port; a native file is a file input |
+| `machine` | Inherited | Its value, for every cached task of the extension |
+| `source` | Inherited, for a task that declares the network effect | No: a lockfile verifies the bytes (`evidence`) |
+| `location` | Inherited | No (`evidence`) |
+| `credential` | Inherited, for a task that declares the network effect | Never |
+
+- A name is exact or a pattern whose only metacharacter is `*`. An exact name
+  classes a variable before any pattern does; of two patterns that match it,
+  the one with more literal characters classes it, and two equally specific
+  patterns that can match one name are refused.
+- `machineFiles` are the files outside the workspace the tools read that no
+  `fixed` value neutralizes. A path is absolute or starts with `{home}`,
+  `{xdgConfig}`, `{env:NAME}` (with `default` when NAME is unset or empty) or
+  `{ancestors}/` (each directory above the workspace root); a `*` in a segment
+  matches every file of that name. Their content, without the parts `exclude`
+  names (xml element paths, json or toml key paths, properties or ini key
+  globs), is in the key of every cached task of the extension, so no
+  credential they hold enters a key.
+- `fixed` values are set on every cached task of the extension, and may name
+  `{workspaceRoot}` or `{projectRoot}`. A fixed name is not catalogued.
+- `pathTools` are the programs the tools find on PATH outside a locked
+  toolchain; the key folds the real path each one resolves to.
+- `credentialLocations` are set on a cached task that does not declare the
+  network effect.
+- `sources` name, per ecosystem, the lockfiles that pin its packages and
+  whether they verify the bytes (`bytes`) or the versions only (`none`).
+
+A `setting` port names a setting the catalogue declares without a native
+file. A `registries` port names its `ecosystem`. An `env` port may not name a
+setting, source, location or credential.
+
 ### Input Ports
 
 Tasks declare their inputs explicitly via `inputs`. Each input has a source:
@@ -1055,8 +1116,10 @@ Tasks declare their inputs explicitly via `inputs`. Each input has a source:
 | `workspace` | Shared files from the workspace root, such as lockfiles and root compiler config |
 | `task` | Output from another task in the pipeline |
 | `params` | Command parameters |
-| `env` | Environment variables |
+| `env` | A value the caller supplies, or a machine variable of the catalogue, read from the environment the task receives |
 | `runtime` | Runtime context the CLI resolves by the port's name (see below) |
+| `setting` | The value the workspace configures for a catalogued setting, in `options["<extension>"].environment` (contract 40) |
+| `registries` | The project's effective `registries.<ecosystem>` entry, named by `ecosystem` (contract 40) |
 
 A `runtime` port's name selects the value the CLI folds into the task's cache
 key. The CLI resolves these names; any other name contributes nothing:

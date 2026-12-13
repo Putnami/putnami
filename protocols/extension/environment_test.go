@@ -124,11 +124,8 @@ func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
 		"absolute native file": {mutate: func(c *EnvironmentCatalogue) {
 			c.Variables["X"] = EnvironmentVariable{Class: EnvironmentClassSetting, File: "/etc/a", Entry: "b"}
 		}, code: "invalid-value"},
-		"pattern overlapping a name": {mutate: func(c *EnvironmentCatalogue) {
-			c.Variables["TOOL_*"] = EnvironmentVariable{Class: EnvironmentClassMachine}
-		}, code: "overlapping-environment-names"},
-		"two overlapping patterns": {mutate: func(c *EnvironmentCatalogue) {
-			c.Variables["A_*"] = EnvironmentVariable{Class: EnvironmentClassMachine}
+		"two equally specific overlapping patterns": {mutate: func(c *EnvironmentCatalogue) {
+			c.Variables["A_*_X"] = EnvironmentVariable{Class: EnvironmentClassMachine}
 			c.Variables["A_B_*"] = EnvironmentVariable{Class: EnvironmentClassCredential}
 		}, code: "overlapping-environment-names"},
 		"invalid name": {mutate: func(c *EnvironmentCatalogue) {
@@ -161,6 +158,14 @@ func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
 		"ecosystem on another port":              {inputs: map[string]TaskInputPort{"x": {From: TaskInputFromParams, Ecosystem: "go"}}, code: "invalid-value"},
 		"env port on a setting":                  {inputs: map[string]TaskInputPort{"TOOLFLAGS": {From: TaskInputFromEnv}}, code: "invalid-value"},
 		"env port on a credential":               {inputs: map[string]TaskInputPort{"TOOL_REGISTRY_A_TOKEN": {From: TaskInputFromEnv}}, code: "invalid-value"},
+	}
+	flagged := environmentManifest(sampleCatalogue(), nil)
+	flagged.Commands["build"] = CommandDefinition{
+		Run:   []PipelineStep{{ID: "compile", Task: "compile"}},
+		Flags: map[string]FlagDefinition{EnvironmentOptionMember: {Type: "string"}},
+	}
+	if !hasCode(ValidateEnvironment(flagged), "invalid-value") {
+		t.Error("a flag named like the settings option member is accepted")
 	}
 	for name, tc := range cases {
 		catalogue := sampleCatalogue()
@@ -219,6 +224,22 @@ func TestEnvironmentCatalogue_ClassesNamesAndPatterns(t *testing.T) {
 	c := sampleCatalogue()
 	if v, ok := c.Class("TOOL_REGISTRY_MAIN_TOKEN"); !ok || v.Class != EnvironmentClassCredential {
 		t.Errorf("pattern class = %+v, %v", v, ok)
+	}
+	c.Fixed = nil
+	c.Variables["TOOL_*"] = EnvironmentVariable{Class: EnvironmentClassMachine}
+	c.Variables["TOOL_MIRROR__*"] = EnvironmentVariable{Class: EnvironmentClassSource, Evidence: "the lock verifies"}
+	if diags := validateCatalogue(c); len(diags) > 0 {
+		t.Fatalf("nested patterns: %v", diags)
+	}
+	for name, want := range map[string]string{
+		"TOOL_PROXY":               EnvironmentClassSource,
+		"TOOL_MIRROR__EXAMPLE__ORG": EnvironmentClassSource,
+		"TOOL_OTHER":               EnvironmentClassMachine,
+		"TOOL_REGISTRY_MAIN_TOKEN": EnvironmentClassCredential,
+	} {
+		if v, _ := c.Class(name); v.Class != want {
+			t.Errorf("Class(%s) = %s, want %s: an exact name, then the most specific pattern", name, v.Class, want)
+		}
 	}
 	if _, ok := c.Class("UNRELATED"); ok {
 		t.Error("an uncatalogued name has a class")

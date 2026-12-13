@@ -787,6 +787,10 @@ type CacheKey struct {
 
 	// EnvVars are environment variable names whose values affect the cache.
 	EnvVars []string
+	// EnvValues is the environment EnvVars are read from: the environment the
+	// task's process receives before its job context is added. Nil reads
+	// this process's own environment.
+	EnvValues []string
 
 	// ExtraFiles are absolute paths to individual files or directories outside
 	// the project root whose content should contribute to the cache key (e.g.,
@@ -944,7 +948,7 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 
 	// Environment variables
 	if len(k.EnvVars) > 0 {
-		envHash := hashEnvVars(k.EnvVars)
+		envHash := hashEnvVars(k.EnvVars, k.EnvValues)
 		writeField(h, envHash)
 	}
 
@@ -1008,6 +1012,7 @@ func BuildCacheKey(
 		WorkspaceFilePatterns:         cachePolicy.WorkspaceFiles,
 		WorkspaceRoot:                 workspaceRoot,
 		EnvVars:                       cachePolicy.Env,
+		EnvValues:                     cachePolicy.EnvValues,
 		ExtraFiles:                    cachePolicy.ExtraFiles,
 		ConfigScope:                   cachePolicy.ConfigScope,
 		InputExpander:                 cachePolicy.InputExpander,
@@ -1089,6 +1094,8 @@ type CacheKeyPolicy struct {
 	Files           []string
 	WorkspaceFiles  []string
 	Env             []string
+	// EnvValues is the environment Env is read from (CacheKey.EnvValues).
+	EnvValues       []string
 	ExtraFiles      []string // absolute paths outside the project root, keyed workspace-relative when under the workspace root
 	RuntimeIdentity []string // resolved `name=value` pairs for declared runtime inputs
 	// ConfigScope names the extension whose option layers a hashed project

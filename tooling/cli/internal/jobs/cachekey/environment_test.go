@@ -1,0 +1,422 @@
+package cachekey
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	"go.putnami.dev/protocol/features/spectest"
+	extensionproto "go.putnami.dev/protocol/extension"
+	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/store"
+	"go.putnami.dev/tooling/cli/internal/workspace"
+)
+
+const environmentSpec = "cli/job-planning-execution"
+const environmentRequirement = "a-key-reads-the-environment-its-catalogue-names"
+
+// environmentFixture is a workspace whose project is built by one extension
+// that declares a catalogue, and keyed by two tasks: one reads the setting
+// TOOLFLAGS and the go registry entry, the other reads neither.
+type environmentFixture struct {
+	t         *testing.T
+	ws        *workspace.Workspace
+	project   *workspace.Project
+	extension *extension.ExtensionDescription
+	home      string
+}
+
+func newEnvironmentFixture(t *testing.T) *environmentFixture {
+	t.Helper()
+	root := t.TempDir()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	writeProjectFile(t, root, "proj", "main.src", "source")
+	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Config: &wsproto.ProjectConfig{}}
+	ws := testWorkspace(root, project)
+	ws.Config = &wsproto.Config{Options: map[string]map[string]any{}}
+	ext := &extension.ExtensionDescription{
+		Name: "@sample/tool",
+		Path: filepath.Join(root, "tool"),
+		Environment: &extensionproto.EnvironmentCatalogue{
+			Variables: map[string]extensionproto.EnvironmentVariable{
+				"TOOLFLAGS":    {Class: extensionproto.EnvironmentClassSetting},
+				"TOOL_OPTIONS": {Class: extensionproto.EnvironmentClassSetting, File: "tool.toml", Entry: "run.options"},
+				"TOOL_LIBS":    {Class: extensionproto.EnvironmentClassMachine},
+				"TOOL_CACHE":   {Class: extensionproto.EnvironmentClassLocation, Evidence: "content-addressed"},
+			},
+			MachineFiles: []extensionproto.MachineFile{{
+				Path:    "{home}/.tool/settings.xml",
+				Exclude: []extensionproto.MachineFileExclude{{Kind: extensionproto.MachineFileExcludeXML, Match: []string{"settings/servers"}}},
+			}},
+			PathTools: []string{"sample-cc"},
+		},
+	}
+	return &environmentFixture{t: t, ws: ws, project: project, extension: ext, home: home}
+}
+
+// job returns a cached task of the fixture's extension whose inputs are
+// given.
+func (f *environmentFixture) job(name string, inputs map[string]extension.TaskInputPort) *jobmodel.ScheduledJob {
+	key := extension.DeriveTaskCacheKey(inputs)
+	job := &jobmodel.ScheduledJob{
+		Project:   f.project,
+		Extension: f.extension,
+		JobDef: &extension.JobDefinition{
+			Name: "build~" + name, ExtensionName: f.extension.Name, Cache: true,
+			FilePatterns:    []string{"**/*.src"},
+			TaskCachePolicy: &extension.TaskCachePolicy{Key: &key},
+		},
+	}
+	return declareCacheTestTask(job, name)
+}
+
+func (f *environmentFixture) readerAndOther() (*jobmodel.ScheduledJob, *jobmodel.ScheduledJob) {
+	reader := f.job("compile", map[string]extension.TaskInputPort{
+		"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting},
+		"registry":  {From: extensionproto.TaskInputFromRegistries, Ecosystem: "go"},
+	})
+	other := f.job("lint", nil)
+	return reader, other
+}
+
+func (f *environmentFixture) key(job *jobmodel.ScheduledJob) string {
+	f.t.Helper()
+	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
+	h, err := ComputeJobCacheHash(f.ws, job, nil, nil, cm, nil)
+	if err != nil {
+		f.t.Fatalf("compute cache key: %v", err)
+	}
+	return h
+}
+
+func (f *environmentFixture) setSetting(layer map[string]map[string]any, name, value string) {
+	options := layer[f.extension.Name]
+	if options == nil {
+		options = map[string]any{}
+		layer[f.extension.Name] = options
+	}
+	table, _ := options[EnvironmentOptionKey].(map[string]any)
+	if table == nil {
+		table = map[string]any{}
+		options[EnvironmentOptionKey] = table
+	}
+	table[name] = value
+}
+
+func TestEnvironmentKey_ASettingChangeReKeysOnlyItsReaders(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-setting-change-re-keys-only-the-tasks-that-read-it")
+	f := newEnvironmentFixture(t)
+	reader, other := f.readerAndOther()
+	readerBefore, otherBefore := f.key(reader), f.key(other)
+
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "-tags=a")
+	readerWorkspace, otherWorkspace := f.key(reader), f.key(other)
+	if readerWorkspace == readerBefore {
+		t.Error("a workspace setting keeps the key of the task that reads it")
+	}
+	if otherWorkspace != otherBefore {
+		t.Error("a workspace setting moves the key of a task that does not read it")
+	}
+
+	f.project.Config.Options = map[string]map[string]any{}
+	f.setSetting(f.project.Config.Options, "TOOLFLAGS", "-tags=b")
+	if got := f.key(reader); got == readerWorkspace {
+		t.Error("a project setting that overrides the workspace keeps the key")
+	}
+	if got := f.key(other); got != otherBefore {
+		t.Error("a project setting moves the key of a task that does not read it")
+	}
+	configured, err := ConfiguredSettings(f.ws, reader)
+	if err != nil || configured["TOOLFLAGS"] != "-tags=b" {
+		t.Errorf("ConfiguredSettings = %v, %v; want the project's value to win", configured, err)
+	}
+}
+
+func TestEnvironmentKey_ARegistryChangeReKeysOnlyItsReaders(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-registry-change-re-keys-only-the-tasks-that-read-it")
+	f := newEnvironmentFixture(t)
+	reader, other := f.readerAndOther()
+	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"proxy": ["https://a"]}`)}
+	readerBefore, otherBefore := f.key(reader), f.key(other)
+
+	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"proxy":["https://b"]}`)}
+	if f.key(reader) == readerBefore {
+		t.Error("a registry change keeps the key of the task that reads it")
+	}
+	if f.key(other) != otherBefore {
+		t.Error("a registry change moves the key of a task that does not read it")
+	}
+
+	f.project.Registries = map[string]json.RawMessage{
+		"go":  json.RawMessage(`{"proxy":["https://b"]}`),
+		"npm": json.RawMessage(`{"publish":"https://c"}`),
+	}
+	readerGo := f.key(reader)
+	f.project.Registries["npm"] = json.RawMessage(`{"publish":"https://d"}`)
+	if f.key(reader) != readerGo {
+		t.Error("another ecosystem's registry change moves the key of a task that reads go")
+	}
+}
+
+func TestEnvironmentKey_MachineFilesKeyWithoutTheirCredentials(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none")
+	f := newEnvironmentFixture(t)
+	_, other := f.readerAndOther()
+	absent := f.key(other)
+	settings := filepath.Join(f.home, ".tool", "settings.xml")
+	write := func(mirror, password string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		content := "<settings><mirrors><mirror>" + mirror + "</mirror></mirrors>" +
+			"<servers><server><password>" + password + "</password></server></servers></settings>"
+		if err := os.WriteFile(settings, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("https://a", "secret-1")
+	first := f.key(other)
+	if first == absent {
+		t.Error("a machine file that appears keeps the key")
+	}
+	write("https://a", "secret-2-longer")
+	if f.key(other) != first {
+		t.Error("an edit inside an excluded credential section moves the key")
+	}
+	write("https://b", "secret-2-longer")
+	if f.key(other) == first {
+		t.Error("an edit outside the excluded section keeps the key")
+	}
+}
+
+func TestEnvironmentKey_MachineVariablesAndPathProgramsKeyTheirExtension(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-variable-and-a-path-program-re-key-their-extension")
+	f := newEnvironmentFixture(t)
+	_, other := f.readerAndOther()
+	t.Setenv("TOOL_LIBS", "/opt/a")
+	t.Setenv("TOOL_CACHE", "/cache/a")
+	base := f.key(other)
+	t.Setenv("TOOL_CACHE", "/cache/b")
+	if f.key(other) != base {
+		t.Error("a location variable moves the key")
+	}
+	t.Setenv("TOOL_LIBS", "/opt/b")
+	machine := f.key(other)
+	if machine == base {
+		t.Error("a machine variable keeps the key")
+	}
+
+	bin := t.TempDir()
+	real1, real2 := filepath.Join(t.TempDir(), "cc-1"), filepath.Join(t.TempDir(), "cc-2")
+	for _, p := range []string{real1, real2} {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(bin, "sample-cc")
+	if err := os.Symlink(real1, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	viaLink := f.key(other)
+	if viaLink == machine {
+		t.Error("a program that appears on PATH keeps the key")
+	}
+	otherBin := t.TempDir()
+	if err := os.Symlink(real1, filepath.Join(otherBin, "sample-cc")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", otherBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if f.key(other) != viaLink {
+		t.Error("the same program reached through another directory moves the key")
+	}
+	if err := os.Remove(filepath.Join(otherBin, "sample-cc")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real2, filepath.Join(otherBin, "sample-cc")); err != nil {
+		t.Fatal(err)
+	}
+	if f.key(other) == viaLink {
+		t.Error("a PATH program that now leads to another file keeps the key")
+	}
+}
+
+func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-capability-keys-by-presence-not-by-value")
+	f := newEnvironmentFixture(t)
+	_, other := f.readerAndOther()
+	f.ws.Config.Options["build"] = map[string]any{CapabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
+	t.Setenv("SAMPLE_CLOUD_TOKEN", "")
+	absent := f.key(other)
+	t.Setenv("SAMPLE_CLOUD_TOKEN", "token-1")
+	present := f.key(other)
+	if present == absent {
+		t.Error("a capability that becomes present keeps the key")
+	}
+	t.Setenv("SAMPLE_CLOUD_TOKEN", "token-2")
+	if f.key(other) != present {
+		t.Error("a capability's value change moves the key")
+	}
+}
+
+func TestEnvironmentKey_AnEnvInputReadsTheValueTheTaskReceives(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "an-env-input-reads-the-value-the-task-receives")
+	f := newEnvironmentFixture(t)
+	job := f.job("test", map[string]extension.TaskInputPort{"SAMPLE_MODE": {From: extensionproto.TaskInputFromEnv}})
+	job.JobDef.Env = map[string]string{"SAMPLE_MODE": "test"}
+	t.Setenv("SAMPLE_MODE", "inherited-1")
+	first := f.key(job)
+	t.Setenv("SAMPLE_MODE", "inherited-2")
+	if f.key(job) != first {
+		t.Error("an inherited value the manifest's literal replaces moves the key")
+	}
+	if got := envLookup(JobBaseEnv(job), "SAMPLE_MODE"); got != "test" {
+		t.Errorf("JobBaseEnv SAMPLE_MODE = %q, want the manifest's literal", got)
+	}
+	job.JobDef.Env = map[string]string{"SAMPLE_MODE": "{projectRoot}/mode"}
+	if got := envLookup(JobBaseEnv(job), "SAMPLE_MODE"); got != "inherited-2" {
+		t.Errorf("JobBaseEnv SAMPLE_MODE = %q, want the inherited value under a templated literal", got)
+	}
+}
+
+func TestEnvironmentKey_AnUnconfigurableSettingFailsTheKey(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "an-unconfigurable-setting-fails-the-key")
+	cases := map[string]struct {
+		name, want string
+	}{
+		"uncatalogued":     {"OTHERFLAGS", "does not declare as a setting"},
+		"machine variable": {"TOOL_LIBS", "does not declare as a setting"},
+		"native file":      {"TOOL_OPTIONS", "write run.options in tool.toml instead"},
+	}
+	for label, tc := range cases {
+		f := newEnvironmentFixture(t)
+		_, other := f.readerAndOther()
+		f.setSetting(f.ws.Config.Options, tc.name, "x")
+		cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
+		_, err := ComputeJobCacheHash(f.ws, other, nil, nil, cm, nil)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want one containing %q", label, err, tc.want)
+		}
+	}
+	f := newEnvironmentFixture(t)
+	_, other := f.readerAndOther()
+	f.extension.Environment = nil
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "x")
+	if _, err := ConfiguredSettings(f.ws, other); err == nil || !strings.Contains(err.Error(), "declares no environment catalogue") {
+		t.Errorf("a setting for an extension with no catalogue: %v", err)
+	}
+}
+
+func TestEnvironmentKey_ATaskWithoutACatalogueKeepsItsKey(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-task-without-a-catalogue-keeps-its-key")
+	f := newEnvironmentFixture(t)
+	f.extension.Environment = nil
+	_, other := f.readerAndOther()
+	identity, err := EnvironmentIdentity(f.ws, other, JobBaseEnv(other))
+	if err != nil || identity != "" {
+		t.Fatalf("EnvironmentIdentity = %q, %v; want none for a task with no catalogue, setting, registry or capability", identity, err)
+	}
+	if readsMachineEnvironment(f.extension) {
+		t.Error("an extension without a catalogue reads machine values")
+	}
+}
+
+func TestEnvironmentKey_TheContextKeyFoldsTheEnvironment(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "the-context-key-folds-the-environment-as-the-key-does")
+	f := newEnvironmentFixture(t)
+	reader, _ := f.readerAndOther()
+	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
+	context := func() string {
+		t.Helper()
+		c, err := ComputeJobContextKey(f.ws, reader, nil, nil, cm, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	before := context()
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "-tags=a")
+	afterSetting := context()
+	if afterSetting == before {
+		t.Error("the context key keeps a setting change")
+	}
+	settings := filepath.Join(f.home, ".tool", "settings.xml")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte("<settings/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if context() == afterSetting {
+		t.Error("the context key keeps a machine file edit, which no worktree witness sees")
+	}
+}
+
+func TestMachineFilePaths_ResolvePlaceholders(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none")
+	env := []string{"HOME=/home/u", "TOOL_HOME=/opt/tool", "EMPTY="}
+	cases := []struct {
+		file extensionproto.MachineFile
+		want []string
+	}{
+		{extensionproto.MachineFile{Path: "{home}/.m2/settings.xml"}, []string{"/home/u/.m2/settings.xml"}},
+		{extensionproto.MachineFile{Path: "{xdgConfig}/uv/uv.toml"}, []string{"/home/u/.config/uv/uv.toml"}},
+		{extensionproto.MachineFile{Path: "{env:TOOL_HOME}/config.toml", Default: "{home}/.tool/config.toml"}, []string{"/opt/tool/config.toml"}},
+		{extensionproto.MachineFile{Path: "{env:EMPTY}/config.toml", Default: "{home}/.tool/config.toml"}, []string{"/home/u/.tool/config.toml"}},
+		{extensionproto.MachineFile{Path: "{env:UNSET}/config.toml"}, nil},
+		{extensionproto.MachineFile{Path: "/etc/gitconfig"}, []string{"/etc/gitconfig"}},
+		{extensionproto.MachineFile{Path: "{ancestors}/.cargo/config.toml"}, []string{"/a/.cargo/config.toml", "/.cargo/config.toml"}},
+	}
+	etc := t.TempDir()
+	for _, version := range []string{"8.4", "8.3"} {
+		if err := os.MkdirAll(filepath.Join(etc, version, "cli"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(etc, version, "cli", "php.ini"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases = append(cases, struct {
+		file extensionproto.MachineFile
+		want []string
+	}{extensionproto.MachineFile{Path: etc + "/*/cli/php.ini"}, []string{etc + "/8.3/cli/php.ini", etc + "/8.4/cli/php.ini"}})
+	for _, tc := range cases {
+		got := resolveMachineFilePaths(tc.file, env, "/a/ws")
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("%s: %v, want %v", tc.file.Path, got, tc.want)
+		}
+	}
+}
+
+func TestMachineFileProjections(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none")
+	cases := []struct {
+		kind, match, a, b string
+		same            bool
+	}{
+		{extensionproto.MachineFileExcludeProperties, "*password*", "repo=x\nrepoPassword=a\n", "repo=x\nrepoPassword=b\n", true},
+		{extensionproto.MachineFileExcludeProperties, "*password*", "repo=x\n", "repo=y\n", false},
+		{extensionproto.MachineFileExcludeINI, "token", "[a]\ntoken = 1\n", "[a]\ntoken = 2\n", true},
+		{extensionproto.MachineFileExcludeJSON, "auths", `{"auths":{"h":"a"},"proxies":{}}`, `{"proxies":{},"auths":{"h":"b"}}`, true},
+		{extensionproto.MachineFileExcludeJSON, "auths", `{"proxies":{"a":1}}`, `{"proxies":{"a":2}}`, false},
+		{extensionproto.MachineFileExcludeTOML, "registries/main/token", "[registries.main]\nindex = \"x\"\ntoken = \"a\"\n", "[registries.main]\nindex = \"x\"\ntoken = \"b\"\n", true},
+		{extensionproto.MachineFileExcludeTOML, "registry/token", "registry = { token = \"a\" }\n", "registry = { token = \"b\" }\n", true},
+		{extensionproto.MachineFileExcludeTOML, "registry", "[registry]\ntoken = \"a\"\n", "[registry]\ntoken = \"b\"\n", true},
+		{extensionproto.MachineFileExcludeXML, "settings/servers", "<settings><servers>a</servers></settings>", "<settings><servers>b</servers></settings>", true},
+		{extensionproto.MachineFileExcludeXML, "settings/servers", "<settings><bad>", "<settings><bad2>", true},
+	}
+	for _, tc := range cases {
+		exclude := extensionproto.MachineFileExclude{Kind: tc.kind, Match: []string{tc.match}}
+		same := string(projectMachineFile([]byte(tc.a), exclude)) == string(projectMachineFile([]byte(tc.b), exclude))
+		if same != tc.same {
+			t.Errorf("%s %s: projections equal = %v, want %v", tc.kind, tc.match, same, tc.same)
+		}
+	}
+}

@@ -27,7 +27,8 @@
             "an-env-input-reads-the-value-the-task-receives",
             "an-unconfigurable-setting-fails-the-key",
             "a-task-without-a-catalogue-keeps-its-key",
-            "the-context-key-folds-the-environment-as-the-key-does"
+            "the-context-key-folds-the-environment-as-the-key-does",
+            "an-unchanged-run-with-a-catalogue-executes-no-task"
           ]
         }
       },
