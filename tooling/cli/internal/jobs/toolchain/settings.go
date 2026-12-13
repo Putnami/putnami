@@ -192,7 +192,7 @@ func RefreshRuntimeToolchainSettings(ctx context.Context, exts []*model.Extensio
 		runtimeToolchainMu.Unlock()
 		for _, ref := range slices.Sorted(maps.Keys(pending)) {
 			resolution := pending[ref]
-			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, base)
+			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, ProbeEnvironment(ext.Environment, base))
 			runtimeToolchainMu.Lock()
 			ext.RuntimeToolchains[ref] = resolution
 			runtimeToolchainMu.Unlock()

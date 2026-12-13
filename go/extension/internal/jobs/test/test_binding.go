@@ -50,7 +50,7 @@ func buildTestEnv(ctx *pctx.Context, projectPath string, race bool, goBinary str
 		return setEnv(env, envDatabaseTestBindings, provisioned), nil
 	}
 
-	mode := dbtestenv.BindingMode(ctx, dbtestenv.ResolveMode(ctx, os.Getenv(dbtestenv.EnvCI) != ""))
+	mode := dbtestenv.BindingMode(ctx, dbtestenv.ResolveMode(ctx))
 	binding, ok, err := loadDatabaseTestBinding(projectPath, envName, mode)
 	if err != nil {
 		return nil, err

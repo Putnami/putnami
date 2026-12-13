@@ -196,6 +196,41 @@ func TestEnvironmentKey_MachineFilesKeyWithoutTheirCredentials(t *testing.T) {
 	}
 }
 
+// A machine file keys on its content, not on where it is: another home that
+// holds the same file, or none, keys alike, and an ancestor file that no
+// directory above the workspace holds folds nothing.
+func TestEnvironmentKey_AMachineFileKeysOnItsContentNotItsPlace(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none")
+	f := newEnvironmentFixture(t)
+	f.extension.Environment.MachineFiles = append(f.extension.Environment.MachineFiles,
+		extensionproto.MachineFile{Path: "{ancestors}/putnami-absent-tool.cfg"})
+	_, other := f.readerAndOther()
+	absent := f.key(other)
+	t.Setenv("HOME", t.TempDir())
+	if f.key(other) != absent {
+		t.Error("another home without the machine file moves the key")
+	}
+	keyWithFileIn := func(home string) string {
+		t.Helper()
+		t.Setenv("HOME", home)
+		settings := filepath.Join(home, ".tool", "settings.xml")
+		if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(settings, []byte("<settings><mirrors><mirror>https://a</mirror></mirrors></settings>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return f.key(other)
+	}
+	first := keyWithFileIn(t.TempDir())
+	if first == absent {
+		t.Error("a machine file that appears keeps the key")
+	}
+	if keyWithFileIn(t.TempDir()) != first {
+		t.Error("the same machine file in another home moves the key")
+	}
+}
+
 func TestEnvironmentKey_MachineVariablesAndPathProgramsKeyTheirExtension(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-variable-and-a-path-program-re-key-their-extension")
 	f := newEnvironmentFixture(t)
@@ -246,6 +281,50 @@ func TestEnvironmentKey_MachineVariablesAndPathProgramsKeyTheirExtension(t *test
 	}
 }
 
+// A PATH program the user's home or the workspace holds keys by its place
+// under that root, so two users or two checkouts of one tree share the key.
+func TestEnvironmentKey_APathProgramKeysByItsPlaceUnderTheHomeOrTheWorkspace(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-variable-and-a-path-program-re-key-their-extension")
+	keyWithProgramUnder := func(f *environmentFixture, root string) string {
+		t.Helper()
+		writeExecutable(t, filepath.Join(root, "tools", "sample-cc"), "#!/bin/sh\n")
+		t.Setenv("PATH", filepath.Join(root, "tools")+string(os.PathListSeparator)+"/usr/bin")
+		_, other := f.readerAndOther()
+		return f.key(other)
+	}
+	first := newEnvironmentFixture(t)
+	inHome := keyWithProgramUnder(first, first.home)
+	second := newEnvironmentFixture(t)
+	if got := keyWithProgramUnder(second, second.home); got != inHome {
+		t.Error("the same program under two users' homes keys differently")
+	}
+	third := newEnvironmentFixture(t)
+	inWorkspace := keyWithProgramUnder(third, third.ws.Root)
+	fourth := newEnvironmentFixture(t)
+	if got := keyWithProgramUnder(fourth, fourth.ws.Root); got != inWorkspace {
+		t.Error("the same program in two checkouts of one tree keys differently")
+	}
+	if inWorkspace == inHome {
+		t.Error("a program in the workspace keys as one under the home")
+	}
+
+	keyWithLibsUnder := func(f *environmentFixture, root string) string {
+		t.Helper()
+		t.Setenv("TOOL_LIBS", filepath.Join(root, "libs")+string(os.PathListSeparator)+"/opt/libs")
+		_, other := f.readerAndOther()
+		return f.key(other)
+	}
+	t.Setenv("HOME", first.home)
+	libsInHome := keyWithLibsUnder(first, first.home)
+	t.Setenv("HOME", second.home)
+	if got := keyWithLibsUnder(second, second.home); got != libsInHome {
+		t.Error("a machine variable that names a place under two users' homes keys differently")
+	}
+	if got := keyWithLibsUnder(second, "/opt/other"); got == libsInHome {
+		t.Error("a machine variable that names another place keeps the key")
+	}
+}
+
 func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-capability-keys-by-presence-not-by-value")
 	f := newEnvironmentFixture(t)
@@ -275,11 +354,11 @@ func TestEnvironmentKey_AnEnvInputReadsTheValueTheTaskReceives(t *testing.T) {
 	if f.key(job) != first {
 		t.Error("an inherited value the manifest's literal replaces moves the key")
 	}
-	if got := envLookup(JobBaseEnv(job), "SAMPLE_MODE"); got != "test" {
+	if got := envLookup(JobBaseEnv(f.ws, job), "SAMPLE_MODE"); got != "test" {
 		t.Errorf("JobBaseEnv SAMPLE_MODE = %q, want the manifest's literal", got)
 	}
 	job.JobDef.Env = map[string]string{"SAMPLE_MODE": "{projectRoot}/mode"}
-	if got := envLookup(JobBaseEnv(job), "SAMPLE_MODE"); got != "inherited-2" {
+	if got := envLookup(JobBaseEnv(f.ws, job), "SAMPLE_MODE"); got != "inherited-2" {
 		t.Errorf("JobBaseEnv SAMPLE_MODE = %q, want the inherited value under a templated literal", got)
 	}
 }
@@ -317,7 +396,7 @@ func TestEnvironmentKey_ATaskWithoutACatalogKeepsItsKey(t *testing.T) {
 	f := newEnvironmentFixture(t)
 	f.extension.Environment = nil
 	_, other := f.readerAndOther()
-	identity, err := EnvironmentIdentity(f.ws, other, JobBaseEnv(other))
+	identity, err := EnvironmentIdentity(f.ws, other, JobBaseEnv(f.ws, other))
 	if err != nil || identity != "" {
 		t.Fatalf("EnvironmentIdentity = %q, %v; want none for a task with no catalog, setting, registry or capability", identity, err)
 	}

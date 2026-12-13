@@ -1098,13 +1098,37 @@ extension's cached tasks and to build their environment.
 - `pathTools` are the programs the tools find on PATH outside a locked
   toolchain; the key folds the real path each one resolves to.
 - `credentialLocations` are set on a cached task that does not declare the
-  network effect.
+  network effect, and may name `{workspaceRoot}` or `{projectRoot}`, such as
+  an empty directory for a tool that reads its credentials from one.
 - `sources` name, per ecosystem, the lockfiles that pin its packages and
   whether they verify the bytes (`bytes`) or the versions only (`none`).
 
 A `setting` port names a setting the catalog declares without a native
 file. A `registries` port names its `ecosystem`. An `env` port may not name a
 setting, source, location or credential.
+
+The CLI closes the environment of a cached task of an extension with a
+catalog, of the dependency fetch and install, and of a task that produces an
+invocation-scoped output another task binds. Such a task receives, of what the
+CLI inherits, only:
+
+- the machine base: the user, the home, the temporary and runtime directories,
+  the terminal, `PATH`, the proxies and trust stores and the `PUTNAMI_*`
+  names; a tool's own variables, such as a container engine's address, reach
+  it only when its catalog classes them;
+- the catalog's `machine` and `location` names, and its `source` and
+  `credential` names when the task declares the network effect;
+- the names its `env` ports read and the names the project declares in
+  `envInputs` or `capabilities`.
+
+Then the CLI sets the settings the task reads, the `fixed` values, the empty
+credential locations of a task without the network effect, `TZ=UTC` and
+`LANG=C.UTF-8`. An inherited setting whose value differs from the configured
+one fails the run, naming the line to write instead. A closed task receives
+the project's registry entries only when a `registries` port reads them or
+it declares the network effect, and no flag with a `ciDefault` its key does
+not read. Serve, run and publish keep the inherited environment: no task
+binds what they produce.
 
 ### Input Ports
 

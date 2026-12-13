@@ -40,13 +40,14 @@ const absentValue = "\x00absent"
 
 // JobBaseEnv returns the environment job's process receives before its job
 // context is added: this process's environment, which holds the offline
-// signal of a hosted run, then the manifest's literal values that need no
-// job context, the CLI's directory and the task's toolchains first on PATH.
-// It is what a key reads an environment value from, so the key and the
-// process agree. A literal value that names a template variable depends on
-// the job context; the task contract digest holds it.
-func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
-	env := os.Environ()
+// signal of a hosted run, closed for a closed task (toolchain.ClosesTaskEnvironment); then the
+// manifest's literal values that need no job context, and the CLI's
+// directory and the task's toolchains first on PATH. It is what a key reads
+// an environment value from, so the key and the process agree. A literal
+// value that names a template variable depends on the job context; the task
+// contract digest holds it.
+func JobBaseEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+	env := InheritedJobEnv(ws, job, os.Environ())
 	if job == nil || job.JobDef == nil {
 		return env
 	}
@@ -70,10 +71,38 @@ func JobBaseEnv(job *jobmodel.ScheduledJob) []string {
 	return toolchain.ApplyRuntimeToolchains(env, job.Extension, job.JobDef.Toolchains)
 }
 
+// InheritedJobEnv returns what job receives of inherited: all of it, or,
+// for a closed task, the closed environment with the settings the
+// task reads.
+func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
+	if !toolchain.ClosesTaskEnvironment(job) {
+		return inherited
+	}
+	req := toolchain.TaskEnvironmentRequest{
+		Declared: append(optionLayerStrings(ws, job, "envInputs"), optionLayerStrings(ws, job, CapabilitiesOptionKey)...),
+		Settings: map[string]string{},
+	}
+	if ws != nil {
+		req.WorkspaceRoot = ws.Root
+		if job.Project != nil {
+			req.ProjectRoot = filepath.Join(ws.Root, job.Project.Path)
+		}
+	}
+	configured, _ := ConfiguredSettings(ws, job)
+	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
+		for _, name := range policy.Key.Settings {
+			if value, ok := configured[name]; ok {
+				req.Settings[name] = value
+			}
+		}
+	}
+	return toolchain.ClosedTaskEnvironment(job, inherited, req)
+}
+
 // EnvironmentIdentity returns the key material job's environment contributes
 // beyond its env inputs, or "" when its extension declares no catalog and
 // the task reads no setting, no registry entry and no capability, so such a
-// task keeps its key. env is JobBaseEnv(job). An option that names a setting
+// task keeps its key. env is JobBaseEnv(ws, job). An option that names a setting
 // the catalog does not let the workspace configure is an error.
 func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, env []string) (string, error) {
 	if job == nil || job.JobDef == nil || job.Extension == nil {
@@ -92,6 +121,9 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	if catalog == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
 		return "", nil
 	}
+	if refusals := toolchain.EnvironmentRefusals(job.Extension, os.Environ(), configured); len(refusals) > 0 {
+		return "", fmt.Errorf("the environment contradicts the workspace configuration: %s", strings.Join(refusals, "; "))
+	}
 	values := envMap(env)
 	h := sha256.New()
 	framing.HashField(h, "format", []byte("environment1"))
@@ -106,21 +138,26 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	for _, ecosystem := range registries {
 		framing.HashField(h, "registries", []byte(ecosystem+"="+registryEntry(job, ecosystem)))
 	}
-	for _, kv := range machineVariables(catalog, values) {
+	root := ""
+	if ws != nil {
+		root = ws.Root
+	}
+	for _, kv := range machineVariables(catalog, values, root) {
 		framing.HashField(h, "machine", []byte(kv))
 	}
 	if catalog != nil {
-		root := ""
-		if ws != nil {
-			root = ws.Root
-		}
+		// A machine file folds its content, never its place: an absent file
+		// folds nothing, so two checkouts or two homes holding the same
+		// files key alike.
 		for i, file := range catalog.MachineFiles {
 			for _, p := range resolveMachineFilePaths(file, env, root) {
-				framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d:%s=%s", i, p, machineFileDigest(p, file))))
+				if digest := machineFileDigest(p, file); digest != machineFileAbsent {
+					framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d=%s", i, digest)))
+				}
 			}
 		}
 		for _, tool := range catalog.PathTools {
-			framing.HashField(h, "path-tool", []byte(tool+"="+resolvePathTool(tool, values["PATH"])))
+			framing.HashField(h, "path-tool", []byte(tool+"="+placeOnMachine(resolvePathTool(tool, values["PATH"]), root, values["HOME"])))
 		}
 	}
 	for _, name := range presentCapabilities(capabilities, values) {
@@ -275,15 +312,28 @@ func registryEntry(job *jobmodel.ScheduledJob, ecosystem string) string {
 }
 
 // machineVariables returns, sorted, `NAME=value` for every variable of values
-// the catalog classes machine.
-func machineVariables(catalog *extensionproto.EnvironmentCatalog, values map[string]string) []string {
+// the catalog classes machine, each mention of the workspace root or of the
+// home in a value written `{workspaceRoot}` or `{home}`, so a value that
+// names a place under either keys alike in every checkout and for every user.
+func machineVariables(catalog *extensionproto.EnvironmentCatalog, values map[string]string, workspaceRoot string) []string {
 	if catalog == nil {
 		return nil
 	}
+	var replacements []string
+	for _, place := range []struct{ root, token string }{{workspaceRoot, "{workspaceRoot}"}, {values["HOME"], "{home}"}} {
+		if place.root == "" || !filepath.IsAbs(place.root) {
+			continue
+		}
+		replacements = append(replacements, place.root, place.token)
+		if real, err := filepath.EvalSymlinks(place.root); err == nil && real != place.root {
+			replacements = append(replacements, real, place.token)
+		}
+	}
+	placed := strings.NewReplacer(replacements...)
 	var pairs []string
 	for name, value := range values {
 		if variable, ok := catalog.Class(name); ok && variable.Class == extensionproto.EnvironmentClassMachine {
-			pairs = append(pairs, name+"="+value)
+			pairs = append(pairs, name+"="+placed.Replace(value))
 		}
 	}
 	sort.Strings(pairs)
@@ -331,6 +381,27 @@ func resolvePathTool(name, pathList string) string {
 		return candidate
 	}
 	return absentValue
+}
+
+// placeOnMachine returns path relative to the workspace root, as
+// `{workspaceRoot}/...`, when it lies inside it, else relative to home, as
+// `{home}/...`, when it lies inside that, else path: a program the workspace
+// or the user's home holds keys the same in every checkout and for every
+// user, and a system program keys by where the system holds it.
+func placeOnMachine(path, workspaceRoot, home string) string {
+	for _, place := range []struct{ root, token string }{{workspaceRoot, "{workspaceRoot}"}, {home, "{home}"}} {
+		if place.root == "" || !filepath.IsAbs(path) {
+			continue
+		}
+		root := place.root
+		if real, err := filepath.EvalSymlinks(root); err == nil {
+			root = real
+		}
+		if rel, err := filepath.Rel(root, path); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return place.token + "/" + filepath.ToSlash(rel)
+		}
+	}
+	return path
 }
 
 // envMap returns env's values by name, the last entry of a name winning.

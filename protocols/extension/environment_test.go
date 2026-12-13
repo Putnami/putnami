@@ -158,6 +158,7 @@ func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
 		"ecosystem on another port":             {inputs: map[string]TaskInputPort{"x": {From: TaskInputFromParams, Ecosystem: "go"}}, code: "invalid-value"},
 		"env port on a setting":                 {inputs: map[string]TaskInputPort{"TOOLFLAGS": {From: TaskInputFromEnv}}, code: "invalid-value"},
 		"env port on a credential":              {inputs: map[string]TaskInputPort{"TOOL_REGISTRY_A_TOKEN": {From: TaskInputFromEnv}}, code: "invalid-value"},
+		"env port on a fixed name":              {inputs: map[string]TaskInputPort{"TOOL_NO_USER_CONFIG": {From: TaskInputFromEnv}}, code: "invalid-value"},
 	}
 	flagged := environmentManifest(sampleCatalog(), nil)
 	flagged.Commands["build"] = CommandDefinition{

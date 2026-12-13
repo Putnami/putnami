@@ -381,8 +381,9 @@ func bindingMode(t *testing.T, env []string) string {
 }
 
 // The binding the committed conf declares carries the run's mode when the conf
-// states none: require under --require-test-db or on CI, auto on a developer
-// run, the --infra mode when one is given. A mode the conf states is kept.
+// states none: require under --require-test-db or the infra parameter a CI run
+// resolves, auto on a developer run, the --infra mode when one is given. An
+// inherited CI variable alone decides nothing. A mode the conf states is kept.
 func TestBuildTestEnv_TheConfBindingCarriesTheResolvedMode(t *testing.T) {
 	spectest.Proves(t, "go/go-project-toolchain", "test-environment", "the-conf-binding-carries-the-resolved-mode")
 	t.Setenv(dbtestenv.EnvBindings, "")
@@ -393,7 +394,8 @@ func TestBuildTestEnv_TheConfBindingCarriesTheResolvedMode(t *testing.T) {
 		want   string
 	}{
 		{"developer run", "", nil, "auto"},
-		{"CI", "true", nil, "require"},
+		{"CI, which core resolves to require", "true", pctx.Params{dbtestenv.ParamInfra: json.RawMessage(`"require"`)}, "require"},
+		{"an inherited CI variable alone", "true", nil, "auto"},
 		{"require-test-db", "", pctx.Params{dbtestenv.ParamRequireTestDB: json.RawMessage("true")}, "require"},
 		{"infra skip", "", pctx.Params{dbtestenv.ParamInfra: json.RawMessage(`"skip"`)}, "skip"},
 	} {

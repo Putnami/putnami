@@ -36,8 +36,12 @@
 // scrubbed; CREDENTIALS are not. `GOOGLE_APPLICATION_CREDENTIALS`,
 // `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN`,
 // `AWS_REGION`, `KUBERNETES_SERVICE_HOST` (an API-server endpoint) and
-// `DATABASE_TEST_BINDINGS` all stay: a test that talks to a real backend needs
-// them, and none of them is what an in-app production guard keys on.
+// `DATABASE_TEST_BINDINGS` all stay here: none of them is what an in-app
+// production guard keys on. Whether a test process receives them at all is
+// not this scrub's decision: the CLI hands a closed task a credential only
+// when its project declares it as a capability or the task declares the
+// network effect, so a test that talks to a real backend declares what it
+// needs.
 //
 // Two deliberate exclusions worth naming, because they look like candidates:
 //

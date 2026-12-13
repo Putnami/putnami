@@ -117,8 +117,9 @@ instead of the default below. Anything else fails with a cause that never quotes
 the URL, because the URL carries a password.
 
 **Fail-closed, restated.** The gate is fail-closed about *creating*
-infrastructure: only `auto`, off CI, with docker or a PostgreSQL install, may
-start a server.
+infrastructure: only `auto`, with docker or a PostgreSQL install, may start a
+server. The mode is the `infra` parameter alone, whose CI default is `require`;
+no task reads `CI` to decide it.
 A provided server is not created by this run, so `require` — the CI default, and
 the mode whose whole meaning is "a database must be there" — uses it, and so does
 `auto`. `skip` declines in both modes.

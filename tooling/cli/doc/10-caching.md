@@ -646,8 +646,13 @@ cached tasks on:
 - the project's effective `registries.<ecosystem>` entry for each `registries`
   port, so a mirror change re-keys only the tasks that resolve through it;
 - every machine variable of the catalog the task receives, by value;
-- every machine file, without the parts its exclusions name;
+- every machine file that exists, by its content without the parts its
+  exclusions name, never by its path;
 - the real path of every PATH program the catalog names;
+
+A path under the workspace root or the home, in a machine variable or a PATH
+program, is keyed as `{workspaceRoot}/...` or `{home}/...`, so two checkouts
+of one tree and two users share their keys; a system path keys as itself.
 - the catalog's own digest.
 
 A project lists `capabilities` in an option layer (`options.test.capabilities`
@@ -659,6 +664,29 @@ setting, registry entry or capability, keys as before.
 The context of a kept key holds the same identity, and a machine worker's held
 answer compares it, so a machine file or a PATH program that moved outside the
 worktree is never served from a record.
+
+### The closed environment
+
+A key reads only what the task receives, because a closed task receives
+nothing else. The CLI closes the environment of a cached task of an extension
+with a catalog, of `workspace-fetch` and `workspace-install`, and of a task
+that produces an invocation-scoped output another task binds (such as
+`test-env-up`); the protocol's catalog section lists what such a task
+receives. The key and the process build that environment through one function,
+so an undeclared variable neither reaches the task nor moves its key: a run
+after its change executes nothing.
+
+An inherited setting that contradicts the configured value fails the key with
+the line to write (`options["<extension>"].environment.NAME`, or the native
+file and entry); an equal value passes, and a machine variable is never
+refused. A toolchain's settings probe of an extension with a catalog runs with
+what a closed task receives that names no task or project. An extension
+runtime is built without the Go settings that change a binary, and with
+`GOENV=off`.
+
+The test database mode is the `infra` parameter (`auto`, and `require` on CI
+through its `ciDefault`), which the test tasks key; no task reads `CI` to
+decide it.
 
 ### Upstream Hash Propagation
 

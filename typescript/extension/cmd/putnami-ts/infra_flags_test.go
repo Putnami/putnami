@@ -9,7 +9,9 @@ import (
 )
 
 // `putnami test` declares --infra-down, a boolean that defaults to false on CI
-// and elsewhere, and --infra, one of auto, require or skip with no default.
+// and elsewhere, and --infra, one of auto, require or skip, whose default is
+// auto and require on CI: core resolves the mode into a parameter the tasks
+// that read it key, so no task reads the CI variable.
 // The CI default of --infra-down keeps it out of the key of every task that
 // does not read it; the tests that consume the test environment fold the
 // inputs of test-env-up, which reads it, into their own keys.
@@ -24,8 +26,8 @@ func TestTestDeclaresTheInfraFlags(t *testing.T) {
 		t.Errorf("--infra-down = %+v, want a boolean whose default is false on CI and elsewhere", down)
 	}
 	infra := command.Flags["infra"]
-	if infra.Type != "string" || !slices.Equal(infra.Choices, []string{"auto", "require", "skip"}) || infra.Default != nil || infra.CIDefault != nil {
-		t.Errorf("--infra = %+v, want a string of auto, require or skip with no default, so test-env-up resolves it", infra)
+	if infra.Type != "string" || !slices.Equal(infra.Choices, []string{"auto", "require", "skip"}) || infra.Default != "auto" || infra.CIDefault != "require" {
+		t.Errorf("--infra = %+v, want a string of auto, require or skip whose default is auto, and require on CI", infra)
 	}
 }
 

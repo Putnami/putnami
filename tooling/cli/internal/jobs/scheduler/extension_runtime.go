@@ -801,7 +801,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		for i, arg := range def.Prepare.Args {
 			args[i] = extension.ExpandTemplateVars(arg, vars)
 		}
-		env := toolchain.ApplyRuntimeToolchains(prepareEnv, ext, def.Prepare.Toolchains)
+		env := toolchain.ApplyRuntimeToolchains(toolchain.RuntimePrepareEnvironment(prepareEnv), ext, def.Prepare.Toolchains)
 		env = setEnv(env, "GOWORK", "off")
 		env = setEnv(env, "PUTNAMI_EXTENSION_ROOT", sourceRoot)
 		env = setEnv(env, "PWD", sourceRoot)
