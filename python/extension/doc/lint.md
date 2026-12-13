@@ -29,6 +29,21 @@ putnami lint api-server
 putnami lint api-server --no-fix
 ```
 
+## Pinned Ruff
+
+The lint runs Ruff 0.17.6, the release the extension pins. Each lint job
+writes `ruff==0.17.6` with the sha256 of each of its wheels (Linux x86_64 and
+aarch64, manylinux and musllinux; macOS x86_64 and arm64; Windows x86_64) to
+`ruff-requirements.txt` in its output directory, and installs it there with
+`uv pip install --require-hashes --no-deps --only-binary :all:`. uv refuses a
+wheel whose digest is not listed. The job then runs that Ruff with
+`uv run --package <project> --directory <dir>`.
+
+The uv configuration the lint reads is the workspace's alone: see
+[uv Configuration](./configuration.md#uv-configuration). The workspace
+`uv.toml` and `.python-version`, and `ruff.toml` and `.ruff.toml` in the
+project and at the workspace root, are inputs of every lint task.
+
 ## Documentation links
 
 `lint` checks no documentation link. The workspace's link check is
