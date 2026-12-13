@@ -348,6 +348,10 @@ command run it again. It installs:
    which the warning `java.dependencies_incomplete` names; a run that fails is
    that warning too.
 
+Gradle's wrapper distributions and dependency cache go under
+`.putnami/gradle` at the workspace root, the Gradle user home every step
+runs with; Maven's repository stays `~/.m2/repository`.
+
 `putnami install --force` passes `--refresh-dependencies` to Gradle and
 `--update-snapshots` to Maven. With offline dependencies the install verifies
 and installs nothing: a root whose JDK, Gradle wrapper distribution or Maven
