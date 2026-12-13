@@ -352,6 +352,20 @@ is missing is left out with a warning, and the resolution runs with
 `--offline`. The tasks install what the install did not, so a run that skips
 it still builds.
 
+## Prove a requirement from a test
+
+A passed test case proves a check of the project's own requirements by its
+name: read as words (camelCase, snake_case, kebab-case or spaces, with a
+leading `test` dropped, and a leading qualifier such as a TRX method's
+namespace and class dropped), it equals the check.
+`testIssuesAnInvoice` and `issues an invoice` both prove `issues-an-invoice`.
+The test task writes each proof to `putnami-evidence.jsonl` in its output,
+and the spec gate reads it as it reads any other proof. A name that is a check
+of two requirements proves neither, with a `stacks.ambiguous_check_name`
+warning. The task's key reads `putnami.features.json` and `features/*.json`,
+so a new check reruns it. See
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
+
 ## What reaches the cache key
 
 A task's key covers the component's files its task reads, the build-root

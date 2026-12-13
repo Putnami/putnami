@@ -102,6 +102,10 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "Gradle steps run within the job's CPU budget unless the build sets org.gradle.workers.max."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

@@ -6,7 +6,9 @@ require (
 	github.com/google/go-containerregistry v0.21.6
 	go.putnami.dev/evidence/readers v0.0.0
 	go.putnami.dev/protocol/diagnostic v0.0.0
+	go.putnami.dev/protocol/evidence v0.0.0
 	go.putnami.dev/protocol/extension v0.0.0
+	go.putnami.dev/protocol/features v0.0.0
 	go.putnami.dev/protocol/job v0.0.0
 	go.putnami.dev/protocol/runtime v0.0.0
 	go.putnami.dev/protocol/workspace v0.0.0
@@ -20,7 +22,9 @@ require (
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
+	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
 	go.putnami.dev/protocol/cli v0.0.0 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/distribution v0.0.0 // indirect
 	go.putnami.dev/protocol/oci v0.0.0 // indirect
 	golang.org/x/sync v0.20.0 // indirect

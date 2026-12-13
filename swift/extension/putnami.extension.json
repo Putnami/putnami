@@ -378,7 +378,7 @@
       }
     },
     "test-run": {
-      "description": "Run the Swift profile's test steps on one component in its directory, after the toolchain check, with the versions Package.resolved pins: swift test with code coverage and its LCOV export for a package; xcodebuild test and the conversion of its result bundle for an Xcode project. Then copy and read the JUnit and coverage reports. A failed case, a step that fails with no failed case, or a missing report fails the task.",
+      "description": "Run the Swift profile's test steps on one component in its directory, after the toolchain check, with the versions Package.resolved pins: swift test with code coverage and its LCOV export for a package; xcodebuild test and the conversion of its result bundle for an Xcode project. Then copy and read the JUnit and coverage reports. A failed case, a step that fails with no failed case, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -411,6 +411,13 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
         }
       },
       "outputs": {
@@ -429,6 +436,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: the JUnit and coverage reports of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [

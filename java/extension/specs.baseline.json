@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "java/stack-extension#android-sdk-is-provided",
+    "java/stack-extension#cases-prove-checks-by-name",
     "java/stack-extension#components-become-projects",
     "java/stack-extension#filters-the-tests",
     "java/stack-extension#gradle-toolchains-are-provided",

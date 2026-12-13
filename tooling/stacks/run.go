@@ -636,11 +636,17 @@ func (s Stack) run(ctx context.Context, in runInput, emit reporter) (string, map
 	}
 	if meta.Component == "" {
 		emit.Info(fmt.Sprintf("%s is a %s stack root with no component: its %s task reads the root's files and runs no step", meta.Root, s.Profile.ID, in.task))
+		if err := statesNoProof(in, profile); err != nil {
+			return statusFailed, nil, err
+		}
 		return statusOK, nil, nil
 	}
 	t, ok := profile.Tasks[in.task]
 	if !ok {
 		emit.Info(fmt.Sprintf("the %s profile declares no %s task", profile.ID, in.task))
+		if err := statesNoProof(in, profile); err != nil {
+			return statusFailed, nil, err
+		}
 		return statusOK, nil, nil
 	}
 	projectRel, err := filepath.Rel(in.workspaceRoot, in.projectAbs)
@@ -649,6 +655,9 @@ func (s Stack) run(ctx context.Context, in runInput, emit reporter) (string, map
 	}
 	if tasks := s.componentTasks(in.workspaceRoot, filepath.ToSlash(projectRel), meta.Tasks); tasks != nil && !slices.Contains(tasks, in.task) {
 		emit.Info(fmt.Sprintf("%s runs no %s task", meta.Component, in.task))
+		if err := statesNoProof(in, profile); err != nil {
+			return statusFailed, nil, err
+		}
 		return statusOK, nil, nil
 	}
 	rootAbs := filepath.Join(in.workspaceRoot, filepath.FromSlash(meta.Root))
@@ -828,6 +837,17 @@ func (s Stack) run(ctx context.Context, in runInput, emit reporter) (string, map
 	return s.readTaskReports(in, meta, profile, t, rootAbs, outDir, stepErr, filtered, emit)
 }
 
+// statesNoProof writes, for a test task that ran no step, the evidence
+// fragment file it declares, empty: the file is a declared output of every
+// run of a stack that states the proofs of its cases, and an absent one is a
+// refused task, not a task that proved nothing.
+func statesNoProof(in runInput, profile Profile) error {
+	if in.task != TaskTest || profile.Delegated {
+		return nil
+	}
+	return writeProofs(in.outputRoot, nil)
+}
+
 // readTaskReports reads a task's reports into its output directory once its
 // steps ran, and answers its result: the steps' failure, the reports' failed
 // cases or diagnostics, else a pass. A batch reads each component's this way.
@@ -884,6 +904,17 @@ func (s Stack) readTaskReports(in runInput, meta Metadata, profile Profile, t Ta
 		reportBase = rootAbs
 	}
 	summary, diags := ReadReports(reports, resolve, outDir, s.attribution(in.workspaceRoot, in.projectAbs, reportBase, meta.Component))
+	if in.task == TaskTest && !profile.Delegated {
+		// The test task of a stack that runs its own tests states, on every
+		// run, the checks its passed cases prove by name: its evidence
+		// fragment file is a declared output. A delegated tool's test task
+		// states none.
+		proofs, proofDiags := CaseProofs(summary.Passed, in.projectAbs)
+		diags = append(diags, proofDiags...)
+		if err := writeProofs(in.outputRoot, proofs); err != nil {
+			return statusFailed, nil, err
+		}
+	}
 	failed := stepErr != nil
 	for _, d := range diags {
 		// A step that failed may have written no report: the step's own

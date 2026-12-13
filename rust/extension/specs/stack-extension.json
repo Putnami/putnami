@@ -124,6 +124,10 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "A CPU budget of 2 runs cargo builds and test threads two at a time."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

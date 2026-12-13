@@ -199,6 +199,13 @@
             "rust-toolchain.toml"
           ]
         },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
+        },
         "extensionVersion": {
           "from": "runtime"
         }
@@ -219,6 +226,11 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: the LCOV report and a copy of each JUnit report of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl"
           }
         },
         "effects": [

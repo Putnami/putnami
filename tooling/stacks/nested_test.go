@@ -12,6 +12,7 @@ import (
 
 	readers "go.putnami.dev/evidence/readers"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -88,10 +89,16 @@ func TestANestedStackRootIsAnInputOnlyProjectItsComponentsDependOn(t *testing.T)
 
 	meta, _ := json.Marshal(Metadata{Root: "svc"})
 	rec := &recorder{}
+	out := t.TempDir()
 	status, data, err := s.run(context.Background(), runInput{task: TaskTest, workspaceRoot: root, projectAbs: filepath.Join(root, "svc"),
-		metadata: meta, outputRoot: t.TempDir()}, rec)
+		metadata: meta, outputRoot: out}, rec)
 	if status != statusOK || err != nil || data != nil || len(rec.diags) != 0 {
 		t.Errorf("a root with no component runs no step: %s %v %v %v", status, err, data, rec.diags)
+	}
+	// Its test task still writes the evidence fragment file it declares,
+	// empty: a root states no proof.
+	if proofs, err := os.ReadFile(filepath.Join(out, evidence.FragmentFilename)); err != nil || len(proofs) != 0 {
+		t.Errorf("a root's test task writes an empty %s: %q %v", evidence.FragmentFilename, proofs, err)
 	}
 }
 

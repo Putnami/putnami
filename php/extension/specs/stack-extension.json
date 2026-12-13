@@ -86,6 +86,10 @@
     {
       "id": "publishes-an-application-image",
       "text": "publish pushes the packaged image to the declared OCI registry; a library publishes nothing."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

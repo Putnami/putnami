@@ -85,6 +85,10 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "dart test and flutter test run with the job's CPU budget, unless dart_test.yaml sets concurrency."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

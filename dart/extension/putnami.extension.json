@@ -397,7 +397,7 @@
       }
     },
     "test-run": {
-      "description": "Run the Dart profile's test steps on one package in its directory, after the SDK version check: flutter test --coverage, or dart test with coverage and format_coverage, then tojunit; then read the JUnit and LCOV reports. A failed case, a step that exits non-zero, or a missing report fails the task.",
+      "description": "Run the Dart profile's test steps on one package in its directory, after the SDK version check: flutter test --coverage, or dart test with coverage and format_coverage, then tojunit; then read the JUnit and LCOV reports. A failed case, a step that exits non-zero, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -425,6 +425,13 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
         }
       },
       "outputs": {
@@ -443,6 +450,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: the LCOV and JUnit reports of a test task, the executables of a Dart build."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [

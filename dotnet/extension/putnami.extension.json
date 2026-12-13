@@ -386,7 +386,7 @@
       }
     },
     "test-run": {
-      "description": "Run the .NET profile's test step, dotnet test with the TRX logger and the XPlat Code Coverage collector, on one test project's file in its directory, after the SDK check; then read the TRX and Cobertura reports it wrote into the command output, even when the step exits non-zero. A project that is no test project runs nothing. A failed case, a step that exits non-zero, or a missing report fails the task.",
+      "description": "Run the .NET profile's test step, dotnet test with the TRX logger and the XPlat Code Coverage collector, on one test project's file in its directory, after the SDK check; then read the TRX and Cobertura reports it wrote into the command output, even when the step exits non-zero. A project that is no test project runs nothing. A failed case, a step that exits non-zero, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -428,6 +428,13 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
         }
       },
       "outputs": {
@@ -446,6 +453,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote: the TRX and Cobertura reports of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [

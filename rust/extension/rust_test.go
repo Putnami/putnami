@@ -587,3 +587,16 @@ func TestANestedCargoWorkspaceRootIsAnInputOnlyProject(t *testing.T) {
 		t.Errorf("core's case, under the nested root's target, is its own: %v\n%s", got, emitted)
 	}
 }
+
+func TestAPassedCaseNamedAsACheckProvesIt(t *testing.T) {
+	spectest.Proves(t, feature, "cases-prove-checks-by-name", "a-passed-case-named-as-a-check-proves-it")
+	root := fixture(t)
+	stubTools(t, root, "1.82.0", junitPass)
+	stackstest.CheckCaseProofs(t, filepath.Join(root, "crates/api"), "serves", "routes", func() string {
+		status, _, out, err := runJob(t, root, "crates/api", stacks.TaskTest)
+		if status != "OK" || err != nil {
+			t.Fatalf("test: %s %v", status, err)
+		}
+		return out
+	})
+}

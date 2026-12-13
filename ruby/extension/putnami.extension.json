@@ -447,7 +447,7 @@
       }
     },
     "test-run": {
-      "description": "Run the Ruby profile's test step on one component from its stack root, after the Ruby and Bundler checks: bundle exec rspec on its spec directory, or bundle exec rails test on its test directory for a component with only Minitest files, and nothing for a component with neither; then read the JUnit report and the SimpleCov Cobertura report, counting only the component's own files. A failed case, a step that exits non-zero, or a missing report fails the task.",
+      "description": "Run the Ruby profile's test step on one component from its stack root, after the Ruby and Bundler checks: bundle exec rspec on its spec directory, or bundle exec rails test on its test directory for a component with only Minitest files, and nothing for a component with neither; then read the JUnit report and the SimpleCov Cobertura report, counting only the component's own files. A failed case, a step that exits non-zero, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "toolchains": [
@@ -497,6 +497,13 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
         }
       },
       "outputs": {
@@ -515,6 +522,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: the JUnit report and a copy of the Cobertura report."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [

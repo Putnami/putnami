@@ -72,6 +72,10 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "swift and xcodebuild run within the job's CPU budget."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

@@ -22,8 +22,11 @@ require (
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
 	go.putnami.dev/evidence/readers v0.0.0 // indirect
+	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
 	go.putnami.dev/protocol/cli v0.0.0 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/distribution v0.0.0 // indirect
+	go.putnami.dev/protocol/evidence v0.0.0 // indirect
 	go.putnami.dev/protocol/oci v0.0.0 // indirect
 	go.putnami.dev/protocol/registry v0.0.0 // indirect
 	go.putnami.dev/protocol/runtime v0.0.0 // indirect

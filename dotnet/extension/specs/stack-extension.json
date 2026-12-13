@@ -88,6 +88,10 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "The tasks run dotnet within the job's CPU budget, unless the environment sets DOTNET_PROCESSOR_COUNT."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

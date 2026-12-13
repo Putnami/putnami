@@ -487,7 +487,7 @@
       }
     },
     "test-run": {
-      "description": "Run the Rust profile's test steps, cargo llvm-cov nextest, on one crate in its directory, after the toolchain check, with the test flag passed to nextest as a filterset and --no-tests=pass; then copy the nextest JUnit report and the LCOV report into the command output and read them. A failed case, a step that exits non-zero, or a missing report fails the task.",
+      "description": "Run the Rust profile's test steps, cargo llvm-cov nextest, on one crate in its directory, after the toolchain check, with the test flag passed to nextest as a filterset and --no-tests=pass; then copy the nextest JUnit report and the LCOV report into the command output and read them. A failed case, a step that exits non-zero, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -520,6 +520,13 @@
             "rust-toolchain.toml"
           ]
         },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
+        },
         "extensionVersion": {
           "from": "runtime"
         }
@@ -540,6 +547,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: the LCOV report and a copy of each JUnit report of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [
