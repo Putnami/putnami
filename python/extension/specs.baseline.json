@@ -15,6 +15,7 @@
     "python/experimental-workspace-integration#explicit-opt-in",
     "python/experimental-workspace-integration#image-installs-the-locked-wheels",
     "python/experimental-workspace-integration#image-ships-the-application-files",
+    "python/experimental-workspace-integration#inherited-settings-are-refused",
     "python/experimental-workspace-integration#native-tools",
     "python/experimental-workspace-integration#packages-an-application-image",
     "python/experimental-workspace-integration#pinned-uv",

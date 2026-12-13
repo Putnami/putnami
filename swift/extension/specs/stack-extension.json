@@ -88,6 +88,10 @@
     {
       "id": "build-and-test-keys-read-the-host-platform",
       "text": "Build and test keys read the host platform."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "A build setting set in the shell is refused, naming its option; a machine value passes."
     }
   ],
   "decisions": [

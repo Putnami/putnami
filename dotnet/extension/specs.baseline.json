@@ -7,6 +7,7 @@
     "dotnet/stack-extension#environment-catalog",
     "dotnet/stack-extension#fetch-reads-the-credential-first",
     "dotnet/stack-extension#filters-the-tests",
+    "dotnet/stack-extension#inherited-settings-are-refused",
     "dotnet/stack-extension#inputs-stay-narrow",
     "dotnet/stack-extension#manifest-follows-the-profile",
     "dotnet/stack-extension#only-test-projects-test",

@@ -104,6 +104,10 @@
     {
       "id": "unlocked-sources-are-keyed",
       "text": "Each task that restores keys the NuGet.Config files of the workspace and the machine, without their credentials."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "An MSBuild property set in the shell is refused, naming Directory.Build.props; a machine value passes."
     }
   ],
   "decisions": [

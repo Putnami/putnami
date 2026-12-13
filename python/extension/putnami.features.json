@@ -259,6 +259,19 @@
               "a-user-uv-toml-does-not-apply"
             ]
           }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-uv-python-names-python-version"
+            ]
+          }
         }
       ]
     },

@@ -244,6 +244,19 @@
               "another-host-platform-re-keys-build-and-test"
             ]
           }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-setting-names-its-option"
+            ]
+          }
         }
       ]
     }

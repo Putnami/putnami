@@ -374,6 +374,19 @@
               "a-user-init-script-does-not-run"
             ]
           }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-maven-args-names-maven-config"
+            ]
+          }
         }
       ]
     }

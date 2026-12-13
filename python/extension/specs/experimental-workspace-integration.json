@@ -78,6 +78,10 @@
     {
       "id": "uv-reads-only-the-workspace-configuration",
       "text": "uv reads the workspace uv.toml and never a user or system uv.toml."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "A UV_PYTHON set in the shell is refused, naming .python-version; a machine value passes."
     }
   ]
 }

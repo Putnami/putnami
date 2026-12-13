@@ -300,6 +300,19 @@
               "a-nuget-config-source-re-keys-an-unlocked-project"
             ]
           }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-configuration-names-directory-build-props"
+            ]
+          }
         }
       ]
     }

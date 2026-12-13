@@ -64,15 +64,15 @@
     },
     {
       "id": "reports-become-the-summary",
-      "text": "The test task reads the JUnit and JaCoCo reports into the test and coverage summary."
+      "text": "test reads the JUnit and JaCoCo reports into its summary."
     },
     {
       "id": "filters-the-tests",
-      "text": "test --test runs the tests the filter names, and a component with none selected passes."
+      "text": "test --test runs the tests the filter names; a component with none passes."
     },
     {
       "id": "lint-skips-the-lockfiles",
-      "text": "lint reads no lockfile, so a lockfile change reruns test and build only."
+      "text": "lint reads no lockfile: a lockfile change reruns test and build only."
     },
     {
       "id": "serve-runs-the-application",
@@ -92,7 +92,7 @@
     },
     {
       "id": "overrides-are-honored",
-      "text": "A component's putnami.json overrides its profile, and an invalid override fails the task."
+      "text": "A component's putnami.json overrides its profile; an invalid one fails the task."
     },
     {
       "id": "manifest-follows-the-profile",
@@ -125,6 +125,10 @@
     {
       "id": "gradle-reads-a-workspace-user-home",
       "text": "Gradle runs with a workspace user home, JDK detection off."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "A shell MAVEN_ARGS is refused, naming .mvn/maven.config; a machine value passes."
     }
   ],
   "decisions": [

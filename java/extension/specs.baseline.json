@@ -10,6 +10,7 @@
     "java/stack-extension#gradle-reads-a-workspace-user-home",
     "java/stack-extension#gradle-toolchains-are-provided",
     "java/stack-extension#gradle-without-a-wrapper",
+    "java/stack-extension#inherited-settings-are-refused",
     "java/stack-extension#lint-skips-the-lockfiles",
     "java/stack-extension#manifest-follows-the-profile",
     "java/stack-extension#maven-follows-its-wrapper",

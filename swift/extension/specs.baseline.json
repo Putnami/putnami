@@ -7,6 +7,7 @@
     "swift/stack-extension#cases-prove-checks-by-name",
     "swift/stack-extension#components-become-projects",
     "swift/stack-extension#environment-catalog",
+    "swift/stack-extension#inherited-settings-are-refused",
     "swift/stack-extension#manifest-follows-the-profile",
     "swift/stack-extension#overrides-are-honored",
     "swift/stack-extension#packages-an-application-image",
