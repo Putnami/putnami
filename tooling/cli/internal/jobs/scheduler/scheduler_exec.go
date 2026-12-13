@@ -914,12 +914,19 @@ func (s *Scheduler) finalizeExecutedJob(
 	// A task that may have rewritten the worktree's sources invalidates the
 	// memoized input digests for every later job, whatever its verdict: a fix
 	// that wrote some files and then failed still moved them, and the readers
-	// the planner orders after it must key the bytes it left. When caching is
-	// active and it succeeded, recompute its keyed project-source digest: only
-	// unchanged source bytes prove that a stored green verdict can be reused
-	// without skipping edits.
+	// the planner orders after it must key the bytes it left. A task that
+	// declares only the files it rewrites, as a tidy does, invalidates those
+	// files alone: every other stamp and the cut elsewhere stay served from
+	// memory, as the key movement already trusts that declaration
+	// (cachekey/key_movement.go). When caching is active and it succeeded,
+	// recompute its keyed project-source digest: only unchanged source bytes
+	// prove that a stored green verdict can be reused without skipping edits.
 	if cachekey.RewritesSourceTree(job) && s.cache != nil {
-		s.invalidateEverything()
+		if cachekey.RewritesSourcesAnywhere(job) {
+			s.invalidateEverything()
+		} else {
+			s.invalidateWritten(cachekey.RewrittenFilePaths(s.ws.Root, job))
+		}
 		if result.Status == "success" && cacheEnabled && cacheHash != "" {
 			afterSourceHash, err := sourceInputDigest(s.ws, job, s.commandParams, s.cache)
 			result.SourceMutated = sourceInputHash == "" || err != nil ||
