@@ -1560,7 +1560,10 @@ the worker withdraws everything it holds
 ([ADR](adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md)).
 The worker only names the paths of the worktree that changed and the
 directories its watcher does not enter (such as `node_modules`, `dist` and
-`vendor`), and the run decides from its plan which tasks they reach. A task
+`vendor`), and the run decides from its plan which tasks they reach. Such a
+directory that a run removes, as a TypeScript build does its `dist` before it
+writes it again, is a change of that run alone: the unchanged run after it is
+held, and the one after that is answered from memory. A task
 is computed when a changed path or a build stamp the run rewrote can change a
 file its key reads, which files it reads or a fact of the tree its key folds;
 when a changed path touches an output it declares; when its key may read

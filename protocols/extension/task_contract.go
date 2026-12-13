@@ -296,6 +296,37 @@ type TaskDeclaration struct {
 	// fact, so the planner and the store know BEFORE the task runs that its
 	// inputs may not survive it.
 	MutatesSources bool `json:"mutatesSources,omitempty"`
+	// MutatesSourcesUnder names the boolean command parameter under which a
+	// task that declares MutatesSources rewrites its sources: a run where the
+	// parameter is false writes no source. It names a `from: "params"` input
+	// of the task, so the parameter is in the task's key. The CLI still
+	// serializes and caches every run of the task as a source rewriter, the
+	// conservative reading of the declaration; a reader that places a job
+	// elsewhere may read it. Contract
+	// protocolcli.SourceMutationParamContract names it and raises no floor: a
+	// reader below it drops the member and reads the same conservative
+	// meaning.
+	MutatesSourcesUnder string `json:"mutatesSourcesUnder,omitempty"`
+	// Dependencies are the packages the task reads or fetches whose content a
+	// lockfile among its inputs verifies: the Go modules go.sum pins, the
+	// node_modules tree bun.lock pins. Each names the input port that keys the
+	// lockfile, so the task's key already moves with it, and a change of the
+	// lockfile re-keys exactly the tasks that declare it. Normalized to sorted
+	// order. Contract protocolcli.DeclaredDependenciesContract names it and
+	// raises no floor: a reader below it keys the same lockfile through the
+	// same port.
+	Dependencies []DeclaredDependency `json:"dependencies,omitempty"`
+	// Rewrites are the files of the task's own project that it rewrites in
+	// place, each a literal project-relative path a project input of the task
+	// keys: the go.mod and go.sum a `go mod tidy` rewrites. It is the narrow
+	// form of MutatesSources, which it excludes: the CLI reuses only a result
+	// that left these files as it found them, and serializes the tasks of a
+	// project that may rewrite the same file, but orders no reader of the
+	// project's sources against the task. Normalized to sorted order. Contract
+	// protocolcli.DeclaredRewritesContract names it and raises no floor: a
+	// reader below it drops the member and runs the task as it did before
+	// the task declared it.
+	Rewrites []string `json:"rewrites,omitempty"`
 }
 
 // DeclaredOutput is one exact output of a task: a file or a subtree, at a
@@ -789,6 +820,9 @@ func validateTaskDeclaration(field string, task TaskDefinition) []diag.Diagnosti
 
 	diags = append(diags, validateTaskEffects(base, declaration.Effects)...)
 	diags = append(diags, validatePublishChannels(base, declaration.PublishChannels)...)
+	diags = append(diags, validateDeclaredDependencies(base, task, declaration.Dependencies)...)
+	diags = append(diags, validateMutatesSourcesUnder(base, task, declaration)...)
+	diags = append(diags, validateRewrites(base, task, declaration)...)
 	diags = append(diags, validateDeclarationConflicts(base, task, declaration)...)
 	return diags
 }
@@ -1495,6 +1529,10 @@ func normalizeTaskDeclaration(t *TaskDefinition) {
 	}
 	if len(t.Declares.PublishChannels) > 1 {
 		sort.Strings(t.Declares.PublishChannels)
+	}
+	normalizeDeclaredDependencies(t.Declares.Dependencies)
+	if len(t.Declares.Rewrites) > 1 {
+		sort.Strings(t.Declares.Rewrites)
 	}
 	for id, output := range t.Declares.Outputs {
 		changed := false

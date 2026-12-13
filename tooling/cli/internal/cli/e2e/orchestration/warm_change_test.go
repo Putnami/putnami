@@ -64,11 +64,12 @@ var warmProvidersFiles = map[string]string{
 // tasks and the fixed part; every task whose key moved is keyed. An edit of
 // the workspace's configuration, and a source edit that moves the provider's
 // answer (an import of the other workspace module that go.work resolves),
-// load and plan again. Each run
-// gives the tasks, keys and exit code a run in its own process gives. A run
-// after one that executed the TypeScript build rewrites its output directory,
-// so no later run is held: each edit that ends a worker's holding is its own
-// subtest's last.
+// load and plan again. Each run gives the tasks, keys and exit code a run in
+// its own process gives.
+//
+// A run that executes the TypeScript build removes and recreates its output
+// directory, which no watch enters; the unchanged run after it writes nothing
+// in the worktree, so the worker holds it and answers the run after.
 func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
@@ -114,13 +115,38 @@ func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T
 			"@putnami/go", "core")
 		w.warm("an unchanged run after an edit of core/core.go")
 		changedSource("web/src/index.ts", "export const add = (a: number, b: number): number => b + a;\n", "@putnami/typescript", "web")
+		w.warm("an unchanged run after an edit of web/src/index.ts")
+	})
+
+	t.Run("an unchanged run after a TypeScript build", func(t *testing.T) {
+		spectest.Proves(t, "cli/job-planning-execution", "single-engine", "an-unchanged-run-after-a-typescript-build-is-answered-from-memory")
+		w := newWarmProviders(t, home)
+		// The edit executes the TypeScript build under the worker's watch.
+		w.edited("web/src/index.ts", "export const add = (a: number, b: number): number => b + a;\n")
+		if _, d := w.served("the first unchanged run after the build"); d.Kept != "kept" {
+			t.Fatalf("the first unchanged run after the build: %+v, want it kept", d)
+		}
+		before := worktreeStats(t, w.root)
+		_, d := w.served("the second unchanged run after the build")
+		if !d.Answered {
+			t.Errorf("the second unchanged run after the build: %+v, want it answered from memory", d)
+		}
+		after := worktreeStats(t, w.root)
+		for path, stat := range after {
+			if was, ok := before[path]; !ok || was != stat {
+				t.Errorf("the second unchanged run wrote %s", path)
+			}
+		}
+		for path := range before {
+			if _, ok := after[path]; !ok {
+				t.Errorf("the second unchanged run removed %s", path)
+			}
+		}
 	})
 
 	// configurationEdits are edits of a project's configuration, each with
-	// the projects whose units it plans again. A run after one executes the
-	// TypeScript build, whose key reads the Git candidates and so the
-	// membership every project's configuration is part of: each edit is its
-	// subtest's last.
+	// the projects whose units it plans again. Each is weighed in a subtest
+	// of its own, against the held run of the unchanged tree.
 	configurationEdits := []struct {
 		name, rel, content string
 		reached            []string
@@ -305,6 +331,36 @@ func (w *warmProviders) edited(rel, content string) *machineproc.MemoryDecision 
 			rel, strings.Join(tasks, "\n"), strings.Join(own, "\n"))
 	}
 	return d
+}
+
+// worktreeStats is the stat of every path of the worktree at root, by slash
+// path relative to it, but those below its .putnami directory, the runs' own
+// state: a write, a rename or a removal changes one.
+func worktreeStats(t *testing.T, root string) map[string]machineproc.FileSig {
+	t.Helper()
+	stats := map[string]machineproc.FileSig{}
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if rel == ".putnami" {
+			return filepath.SkipDir
+		}
+		sig, ok := machineproc.SigOf(path)
+		if !ok {
+			t.Fatalf("cannot stat %s", path)
+		}
+		stats[filepath.ToSlash(rel)] = sig
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stats
 }
 
 // extensionSources maps, for a workspace, each file this repository tracks

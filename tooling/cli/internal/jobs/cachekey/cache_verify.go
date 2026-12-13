@@ -26,8 +26,11 @@ type VerificationContract struct {
 	Ambient        bool
 	Deterministic  bool
 	MutatesSources bool
-	ProjectInputs  []string
-	Outputs        []VerificationOutput
+	// Rewrites are the project-relative files the task declares it rewrites
+	// in place (declares.rewrites).
+	Rewrites      []string
+	ProjectInputs []string
+	Outputs       []VerificationOutput
 }
 
 // VerificationContractOf projects the exact cache/key/output declarations the
@@ -45,6 +48,7 @@ func VerificationContractOf(
 	contract.Deterministic = policy != nil && policy.Deterministic
 	contract.ProjectInputs, _ = KeyFilePatterns(ws, job, nil)
 	contract.MutatesSources = taskMutatesSources(job)
+	contract.Rewrites = DeclaredRewrites(job)
 	contract.Ambient = cacheKeyUsesAmbientInputs(ws, job)
 	if jobmodel.TaskDeclarationOf(job) == nil {
 		return contract, nil

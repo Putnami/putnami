@@ -411,9 +411,26 @@ func (w *Watcher) event(wd int, mask uint32, name string) {
 		// inotify gives the same descriptor, can be confused with them.
 		w.forgetTree(dir.root, path)
 		j.record(path, true)
+		if skippedDirs[name] && path != filepath.Join(dir.root, cookieDir) {
+			// A directory the walk does not enter held no watch, so none
+			// was lost: its path stays a skipped one, and no later read
+			// breaks it. A build that removes its dist and writes it again
+			// leaves only this run's journal broken.
+			w.mu.Lock()
+			w.unwatched[dir.root] = outside(w.unwatched[dir.root], path)
+			w.mu.Unlock()
+		}
 		return
 	}
 	if mask&unix.IN_ISDIR != 0 && mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 && skippedDirs[name] {
+		// A skipped directory created or moved in is one the walk skips, as
+		// it skips one it found: no entry of an earlier one at its path
+		// keeps it unwatched.
+		if path != filepath.Join(dir.root, cookieDir) {
+			w.mu.Lock()
+			w.unwatched[dir.root] = outside(w.unwatched[dir.root], path)
+			w.mu.Unlock()
+		}
 		w.skip(dir.root, path)
 	}
 	if mask&unix.IN_ISDIR != 0 && mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 && !skippedDirs[name] {

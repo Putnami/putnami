@@ -811,6 +811,69 @@ against conflicting jobs:
 }
 ```
 
+A task that rewrites its sources only under a boolean parameter, such as a
+formatter that writes under `fix` and checks otherwise, names it in
+`declares.mutatesSourcesUnder`. The parameter must be a `from: "params"` input
+of the task, so it is in the task's key, and the task must declare
+`mutatesSources`. The CLI still serializes and caches every run of the task as
+a source rewriter, the conservative reading; the member states that a run with
+the parameter false writes no source. CLI contract 39 names it and raises no
+floor.
+
+```json
+"declares": { "mutatesSources": true, "mutatesSourcesUnder": "fix" }
+```
+
+A task that rewrites a few named files of its project, rather than the sources
+the other tasks check, names them in `declares.rewrites`: the `go.mod` and
+`go.sum` a `go mod tidy` rewrites. Each entry is a literal project-relative
+path that a project input of the task lists, so the key holds the file, and the
+member excludes `mutatesSources`. The CLI reuses only a result that left those
+files as it found them, as it does for a source rewriter, and serializes the
+tasks of one project that rewrite the same file, a task of the project that
+mutates its sources included. Unlike `mutatesSources`, it does not order the
+readers of the project's sources against the task, so a task that other steps
+of the same project depend on can declare it without closing a cycle. CLI
+contract 39 names it and raises no floor: a reader below it runs the task as it
+did before the declaration.
+
+```json
+"inputs": { "modules": { "from": "project", "files": ["go.mod", "go.sum"] } },
+"declares": { "rewrites": ["go.mod", "go.sum"] }
+```
+
+#### Lockfile-Verified Dependencies
+
+`declares.dependencies` lists the packages a task reads or fetches whose
+content a lockfile among its inputs verifies: the Go modules a task resolves
+from the module cache or a proxy, which `go.sum` pins, or the `node_modules`
+tree a TypeScript step reads, which `bun.lock` pins. Neither is a file of the
+task's inputs, but the lockfile is. Each entry names:
+
+| Field | Meaning |
+|-------|---------|
+| `ecosystem` | The package ecosystem the lockfile pins, written as an ecosystem profile id: `go`, `npm` |
+| `input` | A `project`, `workspace` or `closure` input port of the task |
+| `lockfile` | The lockfile's literal path, relative to the root that port reads, which the port lists as one of its patterns |
+
+Strict validation refuses an entry whose port does not list the lockfile, so
+the task's key always holds the lockfile's bytes, and a changed lockfile
+re-keys exactly the tasks whose ports key it. Declare every task that reads a
+verified package and key the lockfile only there. The task contract digest
+holds the declaration, so adding one keys the task once anew. CLI contract 39
+names the member and raises no floor: a reader below it keys the same lockfile
+through the same port.
+
+```json
+"inputs": {
+  "modules": { "from": "project", "files": ["go.mod", "go.sum"] }
+},
+"declares": {
+  "effects": ["network", "toolchain-cache"],
+  "dependencies": [{ "ecosystem": "go", "input": "modules", "lockfile": "go.sum" }]
+}
+```
+
 #### One Owner Per Output
 
 No two tasks may declare the same output path, and nesting counts as the same

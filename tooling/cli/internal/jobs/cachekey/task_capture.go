@@ -31,6 +31,32 @@ func taskMutatesSources(job *jobmodel.ScheduledJob) bool {
 	return declaration != nil && declaration.MutatesSources
 }
 
+// DeclaredRewrites returns the project-relative files the job's v3
+// declaration states it rewrites in place (`declares.rewrites`), nil when it
+// declares none.
+func DeclaredRewrites(job *jobmodel.ScheduledJob) []string {
+	declaration := jobmodel.TaskDeclarationOf(job)
+	if declaration == nil {
+		return nil
+	}
+	return declaration.Rewrites
+}
+
+// RewrittenFilePaths returns the absolute paths of the files the job declares
+// it rewrites in place, under its project's directory in the workspace at
+// root.
+func RewrittenFilePaths(root string, job *jobmodel.ScheduledJob) []string {
+	rewrites := DeclaredRewrites(job)
+	if len(rewrites) == 0 || job.Project == nil {
+		return nil
+	}
+	paths := make([]string, 0, len(rewrites))
+	for _, rel := range rewrites {
+		paths = append(paths, filepath.Join(root, job.Project.Path, filepath.FromSlash(rel)))
+	}
+	return paths
+}
+
 // EmptiedOutputDeclaration is one declared output the scheduler empties before
 // its task executes, with its path in canonical form.
 type EmptiedOutputDeclaration struct {
