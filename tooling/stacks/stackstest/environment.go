@@ -140,3 +140,26 @@ func nilIfEmpty(m map[string]proto.EnvironmentSource) map[string]proto.Environme
 	}
 	return m
 }
+
+// CheckRefusal holds the classes the CLI's refusal of an inherited value
+// reads: setting is a setting, written in file (its native file) or, when
+// file is empty, in the extension's option environment; each machine name is
+// a machine value, which is never refused.
+func CheckRefusal(t testing.TB, catalog *proto.EnvironmentCatalog, setting, file string, machine ...string) {
+	t.Helper()
+	variable, ok := catalog.Class(setting)
+	if !ok || variable.Class != proto.EnvironmentClassSetting || variable.File != file {
+		t.Errorf("%s = %+v, want a setting written in %q", setting, variable, file)
+	}
+	if file != "" && variable.Entry == "" {
+		t.Errorf("%s names no entry of %s for the refusal to name", setting, file)
+	}
+	if file == "" && !catalog.ConfigurableSetting(setting) {
+		t.Errorf("%s is not configurable in the option environment", setting)
+	}
+	for _, name := range machine {
+		if variable, ok := catalog.Class(name); !ok || variable.Class != proto.EnvironmentClassMachine {
+			t.Errorf("%s = %+v, want a machine value, which is never refused", name, variable)
+		}
+	}
+}

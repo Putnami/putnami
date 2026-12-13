@@ -174,3 +174,9 @@ func TestTheJDKCheckReadsJavaHome(t *testing.T) {
 		t.Errorf("the steps find the javac of JAVA_HOME first: %s", path)
 	}
 }
+
+func TestAnInheritedMavenArgsNamesMavenConfig(t *testing.T) {
+	spectest.Proves(t, feature, "inherited-settings-are-refused", "an-inherited-maven-args-names-maven-config")
+	catalog := stackstest.ReadManifest(t, manifestFile).Environment
+	stackstest.CheckRefusal(t, catalog, "MAVEN_ARGS", ".mvn/maven.config", "JAVA_HOME", "MAVEN_OPTS", "JAVA_TOOL_OPTIONS")
+}

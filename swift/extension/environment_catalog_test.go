@@ -95,3 +95,9 @@ func TestBuildAndTestKeysReadTheHostPlatform(t *testing.T) {
 		}
 	}
 }
+
+func TestAnInheritedSettingNamesItsOption(t *testing.T) {
+	spectest.Proves(t, feature, "inherited-settings-are-refused", "an-inherited-setting-names-its-option")
+	catalog := stackstest.ReadManifest(t, manifestFile).Environment
+	stackstest.CheckRefusal(t, catalog, "OTHER_SWIFT_FLAGS", "", "DEVELOPER_DIR")
+}

@@ -160,3 +160,9 @@ func lastSegment(p string) string {
 	}
 	return p
 }
+
+func TestAnInheritedConfigurationNamesDirectoryBuildProps(t *testing.T) {
+	spectest.Proves(t, feature, "inherited-settings-are-refused", "an-inherited-configuration-names-directory-build-props")
+	catalog := stackstest.ReadManifest(t, manifestFile).Environment
+	stackstest.CheckRefusal(t, catalog, "Configuration", "Directory.Build.props", "DOTNET_ROOT", "DOTNET_gcServer")
+}

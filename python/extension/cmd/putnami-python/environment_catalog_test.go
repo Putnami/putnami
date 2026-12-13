@@ -312,3 +312,17 @@ func lastEnv(env []string, name string) (string, bool) {
 	}
 	return value, found
 }
+
+func TestAnInheritedUVPythonNamesPythonVersion(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "inherited-settings-are-refused", "an-inherited-uv-python-names-python-version")
+	catalog := loadExtensionManifest(t).Environment
+	variable, ok := catalog.Class("UV_PYTHON")
+	if !ok || variable.Class != proto.EnvironmentClassSetting || variable.File != ".python-version" || variable.Entry == "" {
+		t.Errorf("UV_PYTHON = %+v, want a setting written in .python-version", variable)
+	}
+	for _, name := range []string{"PYENV_VERSION", "LD_LIBRARY_PATH"} {
+		if variable, ok := catalog.Class(name); !ok || variable.Class != proto.EnvironmentClassMachine {
+			t.Errorf("%s = %+v, want a machine value, which is never refused", name, variable)
+		}
+	}
+}
