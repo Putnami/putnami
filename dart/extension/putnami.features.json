@@ -258,19 +258,6 @@
               "the-catalog-matches-the-inventory"
             ]
           }
-        },
-        {
-          "id": "settings-re-key-the-tasks-that-run-them",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "each-setting-re-keys-exactly-its-tasks"
-            ]
-          }
         }
       ]
     }
