@@ -141,6 +141,8 @@ func NegotiateManifest(path string, data []byte) (*Manifest, error) {
 	default:
 		reason := ""
 		switch {
+		case required == protocolcli.EnvironmentContract:
+			reason = " for its environment catalogue or a setting or registries input"
 		case required == protocolcli.KeyedChangeHistoryContract:
 			reason = " for a cached task that reads the change history"
 		case required == protocolcli.RecordedSkipContract:
