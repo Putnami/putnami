@@ -62,6 +62,22 @@
     {
       "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
       "text": "Under the CLI's watch loop, a ready server leaves restarts to the loop, which restarts it once per change to the files the loop watches."
+    },
+    {
+      "id": "environment-catalog",
+      "text": "The manifest catalogs every environment variable and machine file that uv, Ruff and pytest read, with the class that decides how each reaches a task."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "A setting re-keys exactly the tasks that run a tool reading it, and the native file that holds a setting is an input of every task that runs uv."
+    },
+    {
+      "id": "the-lint-runs-a-pinned-ruff",
+      "text": "The lint runs the Ruff release the extension pins, installed only from a wheel whose sha256 the extension ships."
+    },
+    {
+      "id": "uv-reads-only-the-workspace-configuration",
+      "text": "uv reads the workspace uv.toml and never a user or system uv.toml."
     }
   ]
 }
