@@ -213,6 +213,7 @@
     "cli/init-from-a-monorepo-tool#turbo-delegate-impact",
     "cli/init-from-a-monorepo-tool#turbo-import-graph",
     "cli/job-planning-execution#a-background-job-is-never-held-by-its-terminal",
+    "cli/job-planning-execution#a-key-reads-the-environment-its-catalogue-names",
     "cli/job-planning-execution#a-verdict-policy-is-no-build-input",
     "cli/job-planning-execution#an-unreachable-machine-process-stops",
     "cli/job-planning-execution#command-catalog",

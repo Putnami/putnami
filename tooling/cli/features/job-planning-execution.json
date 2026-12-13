@@ -11,6 +11,27 @@
     "target": "coded",
     "requirements": [
       {
+        "id": "a-key-reads-the-environment-its-catalogue-names",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-setting-change-re-keys-only-the-tasks-that-read-it",
+            "a-registry-change-re-keys-only-the-tasks-that-read-it",
+            "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none",
+            "a-machine-variable-and-a-path-program-re-key-their-extension",
+            "a-capability-keys-by-presence-not-by-value",
+            "an-env-input-reads-the-value-the-task-receives",
+            "an-unconfigurable-setting-fails-the-key",
+            "a-task-without-a-catalogue-keeps-its-key",
+            "the-context-key-folds-the-environment-as-the-key-does"
+          ]
+        }
+      },
+      {
         "id": "session-written-input-keys",
         "stage": "coded",
         "evidenceKinds": [

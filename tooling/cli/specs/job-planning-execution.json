@@ -12,6 +12,10 @@
   ],
   "requirements": [
     {
+      "id": "a-key-reads-the-environment-its-catalogue-names",
+      "text": "A key folds the configured settings and registry entries its task reads, its catalogue's machine values and files, and capability presence."
+    },
+    {
       "id": "session-written-input-keys",
       "text": "Keys fold the bytes a task reads at start, its artifacts, and its dependencies' keys and contracts; the client-generate key skips .gen."
     },
