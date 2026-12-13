@@ -139,14 +139,14 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	for _, ecosystem := range registries {
 		framing.HashField(h, "registries", []byte(ecosystem+"="+registryEntry(job, ecosystem)))
 	}
-	for _, kv := range machineVariables(catalog, values) {
+	root := ""
+	if ws != nil {
+		root = ws.Root
+	}
+	for _, kv := range machineVariables(catalog, values, root) {
 		framing.HashField(h, "machine", []byte(kv))
 	}
 	if catalog != nil {
-		root := ""
-		if ws != nil {
-			root = ws.Root
-		}
 		// A machine file folds its content, never its place: an absent file
 		// folds nothing, so two checkouts or two homes holding the same
 		// files key alike.
@@ -158,7 +158,7 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 			}
 		}
 		for _, tool := range catalog.PathTools {
-			framing.HashField(h, "path-tool", []byte(tool+"="+resolvePathTool(tool, values["PATH"])))
+			framing.HashField(h, "path-tool", []byte(tool+"="+placeOnMachine(resolvePathTool(tool, values["PATH"]), root, values["HOME"])))
 		}
 	}
 	for _, name := range presentCapabilities(capabilities, values) {
@@ -313,15 +313,28 @@ func registryEntry(job *jobmodel.ScheduledJob, ecosystem string) string {
 }
 
 // machineVariables returns, sorted, `NAME=value` for every variable of values
-// the catalog classes machine.
-func machineVariables(catalog *extensionproto.EnvironmentCatalog, values map[string]string) []string {
+// the catalog classes machine, each mention of the workspace root or of the
+// home in a value written `{workspaceRoot}` or `{home}`, so a value that
+// names a place under either keys alike in every checkout and for every user.
+func machineVariables(catalog *extensionproto.EnvironmentCatalog, values map[string]string, workspaceRoot string) []string {
 	if catalog == nil {
 		return nil
 	}
+	var replacements []string
+	for _, place := range []struct{ root, token string }{{workspaceRoot, "{workspaceRoot}"}, {values["HOME"], "{home}"}} {
+		if place.root == "" || !filepath.IsAbs(place.root) {
+			continue
+		}
+		replacements = append(replacements, place.root, place.token)
+		if real, err := filepath.EvalSymlinks(place.root); err == nil && real != place.root {
+			replacements = append(replacements, real, place.token)
+		}
+	}
+	placed := strings.NewReplacer(replacements...)
 	var pairs []string
 	for name, value := range values {
 		if variable, ok := catalog.Class(name); ok && variable.Class == extensionproto.EnvironmentClassMachine {
-			pairs = append(pairs, name+"="+value)
+			pairs = append(pairs, name+"="+placed.Replace(value))
 		}
 	}
 	sort.Strings(pairs)
@@ -369,6 +382,27 @@ func resolvePathTool(name, pathList string) string {
 		return candidate
 	}
 	return absentValue
+}
+
+// placeOnMachine returns path relative to the workspace root, as
+// `{workspaceRoot}/...`, when it lies inside it, else relative to home, as
+// `{home}/...`, when it lies inside that, else path: a program the workspace
+// or the user's home holds keys the same in every checkout and for every
+// user, and a system program keys by where the system holds it.
+func placeOnMachine(path, workspaceRoot, home string) string {
+	for _, place := range []struct{ root, token string }{{workspaceRoot, "{workspaceRoot}"}, {home, "{home}"}} {
+		if place.root == "" || !filepath.IsAbs(path) {
+			continue
+		}
+		root := place.root
+		if real, err := filepath.EvalSymlinks(root); err == nil {
+			root = real
+		}
+		if rel, err := filepath.Rel(root, path); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return place.token + "/" + filepath.ToSlash(rel)
+		}
+	}
+	return path
 }
 
 // envMap returns env's values by name, the last entry of a name winning.

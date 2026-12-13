@@ -646,8 +646,13 @@ cached tasks on:
 - the project's effective `registries.<ecosystem>` entry for each `registries`
   port, so a mirror change re-keys only the tasks that resolve through it;
 - every machine variable of the catalog the task receives, by value;
-- every machine file, without the parts its exclusions name;
+- every machine file that exists, by its content without the parts its
+  exclusions name, never by its path;
 - the real path of every PATH program the catalog names;
+
+A path under the workspace root or the home, in a machine variable or a PATH
+program, is keyed as `{workspaceRoot}/...` or `{home}/...`, so two checkouts
+of one tree and two users share their keys; a system path keys as itself.
 - the catalog's own digest.
 
 A project lists `capabilities` in an option layer (`options.test.capabilities`
