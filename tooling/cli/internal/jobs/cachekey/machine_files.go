@@ -148,8 +148,10 @@ func projectMachineFile(data []byte, exclude extensionproto.MachineFileExclude) 
 		return projectXML(data, exclude.Match)
 	case extensionproto.MachineFileExcludeJSON:
 		return projectJSON(data, exclude.Match)
-	case extensionproto.MachineFileExcludeProperties, extensionproto.MachineFileExcludeINI:
+	case extensionproto.MachineFileExcludeProperties:
 		return projectKeyLines(data, exclude.Match)
+	case extensionproto.MachineFileExcludeINI:
+		return projectINI(data, exclude.Match)
 	case extensionproto.MachineFileExcludeTOML:
 		return projectTOML(data, exclude.Match)
 	}
@@ -239,8 +241,8 @@ func dropJSONPaths(value any, prefix string, match []string) any {
 }
 
 // projectKeyLines drops every `key=value`, `key: value` or `key value` line
-// whose key matches a glob, case-insensitively, as properties and ini files
-// spell credentials in any case.
+// whose key matches a glob, case-insensitively, as properties files spell
+// credentials in any case.
 func projectKeyLines(data []byte, match []string) []byte {
 	var out bytes.Buffer
 	scanner := bufio.NewScanner(bytes.NewReader(data))
@@ -262,6 +264,58 @@ func projectKeyLines(data []byte, match []string) []byte {
 		return unparsable
 	}
 	return out.Bytes()
+}
+
+// projectINI drops, case-insensitively, every section whose name matches a
+// glob and every key whose name, or section and name joined by a dot,
+// matches one. A section named with a subsection, `[http "https://host"]`,
+// is named `http.https://host`.
+func projectINI(data []byte, match []string) []byte {
+	var out bytes.Buffer
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	section := ""
+	skipping := false
+	for scanner.Scan() {
+		line := scanner.Text()
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			header := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+			name, sub, quoted := strings.Cut(header, " ")
+			section = strings.ToLower(name)
+			if quoted {
+				section += "." + strings.Trim(strings.TrimSpace(sub), `"`)
+			}
+			skipping = matchesKeyGlob(section, match) || matchesKeyGlob(strings.ToLower(name), match)
+			if skipping {
+				continue
+			}
+		} else if skipping {
+			continue
+		} else if key := iniKey(trimmed); key != "" {
+			if matchesKeyGlob(key, match) || (section != "" && matchesKeyGlob(section+"."+key, match)) {
+				continue
+			}
+		}
+		out.WriteString(line)
+		out.WriteByte('\n')
+	}
+	if scanner.Err() != nil {
+		return unparsable
+	}
+	return out.Bytes()
+}
+
+// iniKey returns the lowercase key an ini line assigns, or "".
+func iniKey(trimmed string) string {
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") {
+		return ""
+	}
+	key := trimmed
+	if i := strings.IndexAny(trimmed, "=: \t"); i >= 0 {
+		key = trimmed[:i]
+	}
+	return strings.ToLower(key)
 }
 
 // projectTOML drops, line by line, every key whose table path joined with
@@ -341,9 +395,31 @@ func matchesPath(p string, match []string) bool {
 
 func matchesKeyGlob(key string, match []string) bool {
 	for _, m := range match {
-		if ok, err := path.Match(strings.ToLower(m), key); err == nil && ok {
+		if globMatch(strings.ToLower(m), key) {
 			return true
 		}
 	}
 	return false
+}
+
+// globMatch reports whether s matches pattern, whose `*` matches any run of
+// characters, separators included, and whose other characters match
+// themselves.
+func globMatch(pattern, s string) bool {
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return pattern == s
+	}
+	if !strings.HasPrefix(s, parts[0]) {
+		return false
+	}
+	s = s[len(parts[0]):]
+	for _, part := range parts[1 : len(parts)-1] {
+		i := strings.Index(s, part)
+		if i < 0 {
+			return false
+		}
+		s = s[i+len(part):]
+	}
+	return strings.HasSuffix(s, parts[len(parts)-1])
 }
