@@ -281,6 +281,50 @@ func TestEnvironmentKey_MachineVariablesAndPathProgramsKeyTheirExtension(t *test
 	}
 }
 
+// A PATH program the user's home or the workspace holds keys by its place
+// under that root, so two users or two checkouts of one tree share the key.
+func TestEnvironmentKey_APathProgramKeysByItsPlaceUnderTheHomeOrTheWorkspace(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-variable-and-a-path-program-re-key-their-extension")
+	keyWithProgramUnder := func(f *environmentFixture, root string) string {
+		t.Helper()
+		writeExecutable(t, filepath.Join(root, "tools", "sample-cc"), "#!/bin/sh\n")
+		t.Setenv("PATH", filepath.Join(root, "tools")+string(os.PathListSeparator)+"/usr/bin")
+		_, other := f.readerAndOther()
+		return f.key(other)
+	}
+	first := newEnvironmentFixture(t)
+	inHome := keyWithProgramUnder(first, first.home)
+	second := newEnvironmentFixture(t)
+	if got := keyWithProgramUnder(second, second.home); got != inHome {
+		t.Error("the same program under two users' homes keys differently")
+	}
+	third := newEnvironmentFixture(t)
+	inWorkspace := keyWithProgramUnder(third, third.ws.Root)
+	fourth := newEnvironmentFixture(t)
+	if got := keyWithProgramUnder(fourth, fourth.ws.Root); got != inWorkspace {
+		t.Error("the same program in two checkouts of one tree keys differently")
+	}
+	if inWorkspace == inHome {
+		t.Error("a program in the workspace keys as one under the home")
+	}
+
+	keyWithLibsUnder := func(f *environmentFixture, root string) string {
+		t.Helper()
+		t.Setenv("TOOL_LIBS", filepath.Join(root, "libs")+string(os.PathListSeparator)+"/opt/libs")
+		_, other := f.readerAndOther()
+		return f.key(other)
+	}
+	t.Setenv("HOME", first.home)
+	libsInHome := keyWithLibsUnder(first, first.home)
+	t.Setenv("HOME", second.home)
+	if got := keyWithLibsUnder(second, second.home); got != libsInHome {
+		t.Error("a machine variable that names a place under two users' homes keys differently")
+	}
+	if got := keyWithLibsUnder(second, "/opt/other"); got == libsInHome {
+		t.Error("a machine variable that names another place keeps the key")
+	}
+}
+
 func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-capability-keys-by-presence-not-by-value")
 	f := newEnvironmentFixture(t)
