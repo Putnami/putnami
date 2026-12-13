@@ -81,17 +81,18 @@ type Fragment struct {
 	// Message says what the finding reports.
 	Message string `json:"message,omitempty"`
 
-	// Feature, Requirement and Check name the requirement check a proof
-	// observed.
-	Feature     string `json:"feature,omitempty"`
+	// Feature is the feature of the requirement check a proof observed.
+	Feature string `json:"feature,omitempty"`
+	// Requirement is the feature-local requirement a proof observed.
 	Requirement string `json:"requirement,omitempty"`
-	Check       string `json:"check,omitempty"`
+	// Check is the declared check a proof observed.
+	Check string `json:"check,omitempty"`
 	// Status is a proof's acceptance verdict; a measured proof states none.
 	Status features.ObservationStatus `json:"status,omitempty"`
-	// Measurement and Window are a measured proof's aggregate and the period
-	// it covers.
+	// Measurement is a measured proof's aggregate.
 	Measurement *features.ObservationMeasurement `json:"measurement,omitempty"`
-	Window      *features.ObservedWindow         `json:"window,omitempty"`
+	// Window is the period a measured proof covers.
+	Window *features.ObservedWindow `json:"window,omitempty"`
 	// Environment is the environment a rolling measurement was taken in.
 	Environment string `json:"environment,omitempty"`
 	// Hosts are the hosts that can run the check, stated exactly when Status

@@ -311,7 +311,10 @@ owning project, the current source binding, and the authored criterion, so a
 producer never chooses both its target and its result. `provenance.path` is
 relative to the reporting task's own project root.
 
-`EvaluateRequirement` and `EvaluateSpecRequirements` perform the join. They are
+`EvaluateRequirement` and `EvaluateSpecRequirements` of
+`go.putnami.dev/protocol/evidence` perform the join, the reduction the CLI's
+spec gate and Delivery share; this package keeps the vocabulary they answer
+in. They are
 pure — no filesystem, no clock, no CLI state; the evaluation instant is a
 parameter. Declared checks classify as
 `satisfied | violated | missing | stale | unclassified` and reduce to one

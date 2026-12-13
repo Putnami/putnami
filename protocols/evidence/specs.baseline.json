@@ -35,6 +35,9 @@
     "evidence/evidence-fragment#fragments-are-bounded",
     "evidence/evidence-fragment#the-fragment-artifact-is-reserved",
     "evidence/proof-reduction#a-requirement-is-verified-when-every-check-holds",
-    "evidence/proof-reduction#two-observations-of-one-check-block"
+    "evidence/proof-reduction#findings-fail-the-selected-projects",
+    "evidence/proof-reduction#one-corpus-of-cases",
+    "evidence/proof-reduction#two-observations-of-one-check-block",
+    "evidence/proof-reduction#unproven-requirements-are-gaps"
   ]
 }

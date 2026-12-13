@@ -354,7 +354,7 @@ func TestProjectReportKeepsAnUnsupportedHostCheckMissing(t *testing.T) {
 		ID: "terminal", Stage: features.MaturityCoded, EvidenceKinds: []features.EvidenceKind{features.EvidenceKindAttestation},
 		Verification: &features.VerificationCriterion{Kind: features.VerificationKindAcceptance, Checks: []string{"reads-get-eio"}},
 	}
-	evaluation := features.EvaluateRequirement("go/job-control", requirement, report.Observations, time.Time{})
+	evaluation := evidence.EvaluateRequirement("go/job-control", requirement, report.Observations, time.Time{})
 	if evaluation.State != features.RequirementMissing || evaluation.Checks[0].Reason != features.ReasonCheckUnsupportedHost {
 		t.Fatalf("evaluation = %+v, want the check missing as unsupported-host", evaluation)
 	}

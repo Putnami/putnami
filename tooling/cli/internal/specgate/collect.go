@@ -162,7 +162,7 @@ func CollectReads(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results
 // readsClock says whether a group's verdicts depend on the instant of the
 // evaluation: a threshold check over a rolling window is stale once its
 // observation is older than the criterion's freshness bound
-// (features.EvaluateSpecRequirements).
+// (evidence.EvaluateSpecRequirements).
 func readsClock(criteria features.SpecCriteriaGroup) bool {
 	for _, requirement := range criteria.Requirements {
 		if v := requirement.Verification; v != nil && v.Window != nil && v.Window.Kind == features.WindowKindRolling {
@@ -285,7 +285,7 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 // plus what the cache recovered — and both passes must project identically.
 func evaluateVerdicts(criteria features.SpecCriteriaGroup, specRequirements []features.SpecRequirement,
 	observations []features.VerificationObservation, at time.Time) ([]features.SpecRequirementVerdict, []diag.Diagnostic) {
-	evaluations := features.EvaluateSpecRequirements(criteria.Feature, specRequirements,
+	evaluations := evidence.EvaluateSpecRequirements(criteria.Feature, specRequirements,
 		criteria.Requirements, observations, at)
 	verdicts := make([]features.SpecRequirementVerdict, 0, len(evaluations))
 	var unexpected []diag.Diagnostic

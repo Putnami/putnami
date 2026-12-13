@@ -18,6 +18,7 @@ import (
 
 	collab "go.putnami.dev/protocol/collaboration"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 )
 
@@ -310,7 +311,7 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 			}
 		}
 		require(len(group.Requirements) == len(requirements), "workflow proof requirement inventory differs for "+featureID)
-		evaluated := features.EvaluateSpecRequirements(featureID, native.spec.Requirements, native.feature.Requirements, observations, instant)
+		evaluated := evidence.EvaluateSpecRequirements(featureID, native.spec.Requirements, native.feature.Requirements, observations, instant)
 		evaluatedByID := map[string]features.SpecRequirementEvaluation{}
 		for _, evaluation := range evaluated {
 			evaluatedByID[evaluation.Requirement] = evaluation

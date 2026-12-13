@@ -7,6 +7,7 @@ require (
 	go.putnami.dev/protocol/codehost v0.0.0
 	go.putnami.dev/protocol/collaboration v0.0.0
 	go.putnami.dev/protocol/diagnostic v0.0.0
+	go.putnami.dev/protocol/evidence v0.0.0
 	go.putnami.dev/protocol/extension v0.0.0
 	go.putnami.dev/protocol/features v0.0.0
 	go.putnami.dev/protocol/job v0.0.0

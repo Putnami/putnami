@@ -1,0 +1,78 @@
+{
+  "description": "A measured proof meets its objective at the target; one above it contradicts the requirement.",
+  "at": "2026-12-13T10:00:00Z",
+  "selection": {
+    "scoped": false
+  },
+  "tasks": [
+    {
+      "task": "/billing:test~test",
+      "project": "/billing",
+      "fragments": [
+        {
+          "protocolVersion": 1,
+          "kind": "proof",
+          "source": {
+            "format": "putnami-spectest"
+          },
+          "subject": {
+            "path": "bench_test.go",
+            "symbol": "BenchmarkIssue"
+          },
+          "feature": "billing/invoicing",
+          "requirement": "latency",
+          "check": "issue-latency",
+          "measurement": {
+            "name": "latency",
+            "aggregation": "p95",
+            "value": 200,
+            "unit": "ms"
+          },
+          "window": {
+            "start": "2026-12-13T09:59:00Z",
+            "end": "2026-12-13T09:59:30Z"
+          }
+        }
+      ]
+    }
+  ],
+  "criteria": [
+    {
+      "project": "/billing",
+      "feature": "billing/invoicing",
+      "requirements": [
+        {
+          "id": "latency",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "threshold",
+            "checks": [
+              "issue-latency"
+            ],
+            "metric": "latency",
+            "aggregation": "p95",
+            "operator": "lte",
+            "target": 200,
+            "unit": "ms",
+            "window": {
+              "kind": "invocation"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "states": {
+      "/billing": {
+        "billing/invoicing#latency": "verified"
+      }
+    },
+    "sanctions": {},
+    "warnings": [],
+    "gaps": []
+  }
+}

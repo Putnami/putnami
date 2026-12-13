@@ -14,7 +14,7 @@
     {
       "id": "a-requirement-is-verified-when-every-check-holds",
       "text": [
-        "A requirement is verified only when every check its criterion declares is satisfied by an observation of that feature, requirement and check.",
+        "A requirement is verified only when every check its criterion declares is satisfied by an observation of that feature, requirement and check; EvaluateRequirement, in this module, decides it for the CLI and Delivery alike.",
         "A failed check contradicts it, an unobserved or skipped check leaves it missing, and an observation of an undeclared check grants nothing."
       ]
     },
@@ -22,6 +22,26 @@
       "id": "two-observations-of-one-check-block",
       "text": [
         "Two observations of one check, whatever their sources, such as a test case and a spectest binding, grant nothing: the check reads as a duplicate and its requirement stays missing, which blocks under enforce."
+      ]
+    },
+    {
+      "id": "findings-fail-the-selected-projects",
+      "text": [
+        "Under a run's selection, an error finding fails the project that owns it when the selection counts that project, a finding no project owns counts under every selection, and a fragment file its reader refuses fails the project its task ran for whatever the selection.",
+        "A warning is listed, never sanctioned."
+      ]
+    },
+    {
+      "id": "unproven-requirements-are-gaps",
+      "text": [
+        "Each requirement whose state is not verified is an unproven-requirement gap of its project."
+      ]
+    },
+    {
+      "id": "one-corpus-of-cases",
+      "text": [
+        "The module ships a corpus of cases, each the fragment files of a run, the criteria they prove and its selection, with the states, sanctions, warnings and gaps they reduce to.",
+        "The CLI's spec gate replays every case through its own adapters, and Delivery's tests replay the same corpus."
       ]
     }
   ]

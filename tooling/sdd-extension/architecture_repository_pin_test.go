@@ -502,6 +502,7 @@ func authoredAgentWorkflowsDomain() *arch.Builder {
 				arch.Bind("/tooling/contributor", "/protocols/codehost"),
 				arch.Bind("/tooling/contributor", "/protocols/collaboration"),
 				arch.Bind("/tooling/contributor", "/protocols/diagnostic"),
+				arch.Bind("/tooling/contributor", "/protocols/evidence"),
 				arch.Bind("/tooling/contributor", "/protocols/extension"),
 				arch.Bind("/tooling/contributor", "/protocols/features"),
 				arch.Bind("/tooling/contributor", "/protocols/job"),

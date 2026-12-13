@@ -153,6 +153,7 @@
         "git:../../protocols/**/*.syso",
         "git:../../protocols/*/schemas/**",
         "git:../../protocols/*/fixtures/**",
+        "git:../../protocols/*/corpus/**",
         "git:../../protocols/features/gherkin/locales/**",
         "git:../../protocols/features/unicode/**",
         "git:../../protocols/telemetry/cliusage/*.json",

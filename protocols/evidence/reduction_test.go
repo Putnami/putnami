@@ -14,7 +14,7 @@ const reductionFeature = "evidence/proof-reduction"
 func reduce(checks []string, observations ...features.VerificationObservation) features.RequirementEvaluation {
 	requirement := features.Requirement{ID: "issue", Stage: features.MaturityCoded,
 		Verification: &features.VerificationCriterion{Kind: features.VerificationKindAcceptance, Checks: checks}}
-	return features.EvaluateRequirement("billing/invoicing", requirement, observations, time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC))
+	return EvaluateRequirement("billing/invoicing", requirement, observations, time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC))
 }
 
 func observed(check string, status features.ObservationStatus, path string) features.VerificationObservation {

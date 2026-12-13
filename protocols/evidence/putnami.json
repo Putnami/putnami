@@ -10,7 +10,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["fixtures/**", "schemas/**"]
+      "filePatterns": ["corpus/**", "fixtures/**", "schemas/**"]
     },
     "publish": {
       "archives": false

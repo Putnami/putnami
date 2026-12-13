@@ -10,6 +10,7 @@ import (
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	featureproto "go.putnami.dev/protocol/features"
 	wsproto "go.putnami.dev/protocol/workspace"
 	featureengine "go.putnami.dev/tooling/sdd/extension/internal/features"
@@ -188,7 +189,7 @@ func unevaluatedGroup(ws *workspace.Workspace, repository *specRepository, expec
 	for _, id := range expected.SpecRequirements {
 		specRequirements = append(specRequirements, featureproto.SpecRequirement{ID: id})
 	}
-	evaluations := featureproto.EvaluateSpecRequirements(expected.Feature, specRequirements,
+	evaluations := evidence.EvaluateSpecRequirements(expected.Feature, specRequirements,
 		expected.Requirements, nil, repositoryEvaluationInstant())
 	for _, evaluation := range evaluations {
 		verdict := featureproto.SpecRequirementVerdict{Requirement: evaluation.Requirement, State: evaluation.State}

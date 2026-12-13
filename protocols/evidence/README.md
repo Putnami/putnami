@@ -138,12 +138,28 @@ never writes a file the reader refuses.
 
 ## Proof reduction
 
-The feature `evidence/proof-reduction` states how the observations of a
-requirement's checks reduce to its state, the rule the CLI's spec gate and
-Delivery share: a requirement is verified only when every declared check is
-satisfied, and two observations of one check, from any two sources, leave it
-a duplicate that grants nothing. The CLI evaluates its run and sends
-`spec-verification`; Delivery derives the requirement states from that record.
+The reduction of a run's fragments to what it fails is the rule the CLI's
+spec gate and Delivery share, so it lives here (`evidence/proof-reduction`):
+
+- `EvaluateRequirement` and `EvaluateSpecRequirements` reduce the
+  observations of a requirement's checks, proofs among them, to its state: it
+  is verified only when every declared check is satisfied, and two
+  observations of one check, from any two sources, leave it a duplicate that
+  grants nothing. They moved here from `go.putnami.dev/protocol/features`,
+  which keeps the vocabulary they answer in.
+- `FindingVerdict` decides what the findings fail under a run's `Selection`:
+  an error finding fails its project when the selection counts it, a finding
+  no project owns counts under every selection, and a refused fragment file
+  fails the project its task ran for whatever the selection.
+- `UnprovenRequirements` lists the requirements that are not verified: each
+  is an `unproven-requirement` gap.
+
+The CLI evaluates its run and sends `spec-verification`; Delivery derives the
+requirement states from that record. `corpus/*.json` holds cases, each the
+fragment files of a run, the criteria they prove and its selection, with the
+states, sanctions, warnings and gaps they reduce to. `Corpus` reads them and
+`Replay` reduces one; the CLI's spec gate replays every case through its own
+adapters, and Delivery's tests replay the same corpus.
 
 ## Conformance
 

@@ -498,6 +498,47 @@
               "a-second-observation-of-a-check-leaves-it-a-duplicate"
             ]
           }
+        },
+        {
+          "id": "findings-fail-the-selected-projects",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-error-finding-fails-its-counted-project-and-a-refused-file-fails-any"
+            ]
+          }
+        },
+        {
+          "id": "unproven-requirements-are-gaps",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-requirement-not-verified-is-a-gap"
+            ]
+          }
+        },
+        {
+          "id": "one-corpus-of-cases",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-case-replays-to-its-outcome",
+              "the-corpus-covers-every-state-sanction-and-gap",
+              "the-cli-spec-gate-replays-every-case"
+            ]
+          }
         }
       ]
     }
