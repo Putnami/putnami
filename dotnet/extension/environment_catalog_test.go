@@ -65,6 +65,13 @@ func variables() map[string]proto.EnvironmentVariable {
 		"VSS_NUGET_EXTERNAL_FEED_ENDPOINTS": {Class: "credential"},
 		"VSS_NUGET_ACCESSTOKEN":             {Class: "credential"},
 		"SSH_AUTH_SOCK":                     {Class: "credential"},
+		// A test or a package step that talks to Docker reads its daemon.
+		"DOCKER_HOST":       {Class: "machine"},
+		"DOCKER_CONTEXT":    {Class: "machine"},
+		"DOCKER_CERT_PATH":  {Class: "machine"},
+		"DOCKER_TLS_VERIFY": {Class: "machine"},
+		"TESTCONTAINERS_*":  {Class: "machine"},
+		"DOCKER_CONFIG":     {Class: "credential"},
 	}
 	for _, name := range msbuildProperties {
 		out[name] = proto.EnvironmentVariable{Class: "setting", File: "Directory.Build.props", Entry: "<PropertyGroup><" + name + ">"}

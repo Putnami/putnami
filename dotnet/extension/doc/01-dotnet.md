@@ -297,6 +297,10 @@ differs from the workspace and is refused. `DOTNET_ROLL_FORWARD` and
 - Feed credentials, `NuGetPackageSourceCredentials_<source>`,
   `VSS_NUGET_EXTERNAL_FEED_ENDPOINTS` and `VSS_NUGET_ACCESSTOKEN`, reach a task
   and never its key.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
 
 ## What reaches the cache key
 

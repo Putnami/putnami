@@ -2,143 +2,435 @@
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/python",
   "cliContract": 40,
-  "extensionDependencies": {"@putnami/dev": ""},
-  "uses": ["oci"],
+  "extensionDependencies": {
+    "@putnami/dev": ""
+  },
+  "uses": [
+    "oci"
+  ],
   "runtime": {
     "executable": "compiled/putnami-python",
     "toolchains": {
       "runtimeCompiler": {
         "lock": "go",
         "candidates": [
-          { "from": "environment", "environment": "GOROOT", "path": "bin/go" },
-          { "from": "path", "path": "go" },
-          { "from": "putnami-home", "path": "toolchains/go/go-{version}/go/bin/go" }
+          {
+            "from": "environment",
+            "environment": "GOROOT",
+            "path": "bin/go"
+          },
+          {
+            "from": "path",
+            "path": "go"
+          },
+          {
+            "from": "putnami-home",
+            "path": "toolchains/go/go-{version}/go/bin/go"
+          }
         ],
         "probe": {
-          "args": ["env", "GOVERSION"],
+          "args": [
+            "env",
+            "GOVERSION"
+          ],
           "expect": "go{version}",
-          "unset": ["GOROOT"],
-          "environment": { "GOTOOLCHAIN": "local" },
-          "self": { "args": ["env", "GOROOT"], "path": "bin/go" }
+          "unset": [
+            "GOROOT"
+          ],
+          "environment": {
+            "GOTOOLCHAIN": "local"
+          },
+          "self": {
+            "args": [
+              "env",
+              "GOROOT"
+            ],
+            "path": "bin/go"
+          }
         },
         "environment": {
-          "GOROOT": { "from": "ancestor", "levels": 2 },
-          "GOTOOLCHAIN": { "from": "literal", "value": "local" }
+          "GOROOT": {
+            "from": "ancestor",
+            "levels": 2
+          },
+          "GOTOOLCHAIN": {
+            "from": "literal",
+            "value": "local"
+          }
         },
         "prependPath": true
       },
       "uv": {
         "lock": "uv",
         "candidates": [
-          { "from": "path", "path": "uv" },
-          { "from": "provisioned" }
+          {
+            "from": "path",
+            "path": "uv"
+          },
+          {
+            "from": "provisioned"
+          }
         ],
         "probe": {
-          "args": ["self", "version", "--short", "--color", "never"],
+          "args": [
+            "self",
+            "version",
+            "--short",
+            "--color",
+            "never"
+          ],
           "expect": "{version}"
         },
         "prependPath": true
       }
     },
-    "resolves": ["uv"],
+    "resolves": [
+      "uv"
+    ],
     "prepare": {
       "command": "{extensionRoot}/bin/prepare",
-      "args": ["--output", "{runtimeOutput}"],
-      "inputs": ["bin/prepare", "cmd/**", "go.mod", "go.sum", "internal/**"],
-      "toolchains": ["runtimeCompiler"]
+      "args": [
+        "--output",
+        "{runtimeOutput}"
+      ],
+      "inputs": [
+        "bin/prepare",
+        "cmd/**",
+        "go.mod",
+        "go.sum",
+        "internal/**"
+      ],
+      "toolchains": [
+        "runtimeCompiler"
+      ]
     }
   },
   "workspace": {
-    "markers": ["pyproject.toml"],
-    "inputs": ["pyproject.toml", "uv.lock"],
-    "excludes": [".pytest_cache", ".ruff_cache", ".venv", "__pycache__", "build", "dist", "venv"],
+    "markers": [
+      "pyproject.toml"
+    ],
+    "inputs": [
+      "pyproject.toml",
+      "uv.lock"
+    ],
+    "excludes": [
+      ".pytest_cache",
+      ".ruff_cache",
+      ".venv",
+      "__pycache__",
+      "build",
+      "dist",
+      "venv"
+    ],
     "syncTask": "workspace-sync-exec",
-    "installInputs": ["uv.lock"],
+    "installInputs": [
+      "uv.lock"
+    ],
     "language": "python"
   },
   "environment": {
     "variables": {
-      "UV_PYTHON": { "class": "setting", "file": ".python-version", "entry": "the Python version request" },
-      "UV_PYTHON_PREFERENCE": { "class": "setting", "file": "uv.toml", "entry": "python-preference" },
-      "UV_PYTHON_DOWNLOADS": { "class": "setting", "file": "uv.toml", "entry": "python-downloads" },
-      "UV_RESOLUTION": { "class": "setting", "file": "uv.toml", "entry": "resolution" },
-      "UV_PRERELEASE": { "class": "setting", "file": "uv.toml", "entry": "prerelease" },
-      "UV_EXCLUDE_NEWER": { "class": "setting", "file": "uv.toml", "entry": "exclude-newer" },
-      "UV_NO_BUILD_ISOLATION": { "class": "setting", "file": "uv.toml", "entry": "no-build-isolation" },
-      "UV_COMPILE_BYTECODE": { "class": "setting", "file": "uv.toml", "entry": "compile-bytecode" },
-      "PYTEST_ADDOPTS": { "class": "setting", "file": "pyproject.toml", "entry": "[tool.pytest.ini_options] addopts" },
-      "UV_FROZEN": { "class": "setting" },
-      "UV_LOCKED": { "class": "setting" },
-      "UV_NO_SYNC": { "class": "setting" },
-      "UV_PROJECT_ENVIRONMENT": { "class": "setting" },
-      "PYTHONPATH": { "class": "setting" },
-      "PYTHONHASHSEED": { "class": "setting" },
-      "PYTHONWARNINGS": { "class": "setting" },
-      "PYTHONOPTIMIZE": { "class": "setting" },
-      "PYTHONDEVMODE": { "class": "setting" },
-      "PYTEST_PLUGINS": { "class": "setting" },
-      "PYTEST_DISABLE_PLUGIN_AUTOLOAD": { "class": "setting" },
-      "CC": { "class": "setting" },
-      "CXX": { "class": "setting" },
-      "CFLAGS": { "class": "setting" },
-      "CXXFLAGS": { "class": "setting" },
-      "LDFLAGS": { "class": "setting" },
-      "PYENV_VERSION": { "class": "machine" },
-      "PYENV_ROOT": { "class": "machine" },
-      "ASDF_*_VERSION": { "class": "machine" },
-      "ASDF_DATA_DIR": { "class": "machine" },
-      "ASDF_DIR": { "class": "machine" },
-      "MISE_*": { "class": "machine" },
-      "PKG_CONFIG_PATH": { "class": "machine" },
-      "LD_LIBRARY_PATH": { "class": "machine" },
-      "DYLD_LIBRARY_PATH": { "class": "machine" },
-      "UV_INDEX_URL": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_EXTRA_INDEX_URL": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_INDEX": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_DEFAULT_INDEX": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_FIND_LINKS": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_INDEX_STRATEGY": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_INSECURE_HOST": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_NO_INDEX": { "class": "source", "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships." },
-      "UV_CACHE_DIR": { "class": "location", "evidence": "uv's cache holds distributions uv.lock verifies by sha256." },
-      "UV_PYTHON_INSTALL_DIR": { "class": "location", "evidence": "Holds managed Pythons by version; the toolchain identity keys the one a task runs." },
-      "UV_TOOL_DIR": { "class": "location", "evidence": "Only uv tool install writes there; no task runs it." },
-      "UV_HTTP_TIMEOUT": { "class": "location", "evidence": "A time budget only." },
-      "UV_CONCURRENT_*": { "class": "location", "evidence": "A concurrency budget only." },
-      "UV_LINK_MODE": { "class": "location", "evidence": "Copy, hardlink or symlink of the same files." },
-      "VIRTUAL_ENV": { "class": "location", "evidence": "uv run uses the project environment and ignores an active VIRTUAL_ENV that differs from it." },
-      "PYTHONDONTWRITEBYTECODE": { "class": "location", "evidence": "Bytecode caches only." },
-      "RUFF_CACHE_DIR": { "class": "location", "evidence": "Ruff's cache is keyed by file content and configuration." },
-      "RUFF_NO_CACHE": { "class": "location", "evidence": "Turns the cache off; the result is the same." },
-      "RAYON_NUM_THREADS": { "class": "location", "evidence": "A CPU budget the extension sets for Ruff." },
-      "PYTEST_XDIST_AUTO_NUM_WORKERS": { "class": "location", "evidence": "A CPU budget only." },
-      "NO_COLOR": { "class": "location", "evidence": "Terminal escape codes only." },
-      "UV_INDEX_*_USERNAME": { "class": "credential" },
-      "UV_INDEX_*_PASSWORD": { "class": "credential" },
-      "UV_KEYRING_PROVIDER": { "class": "credential" },
-      "SSH_AUTH_SOCK": { "class": "credential" },
-      "GIT_ASKPASS": { "class": "credential" }
+      "UV_PYTHON": {
+        "class": "setting",
+        "file": ".python-version",
+        "entry": "the Python version request"
+      },
+      "UV_PYTHON_PREFERENCE": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "python-preference"
+      },
+      "UV_PYTHON_DOWNLOADS": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "python-downloads"
+      },
+      "UV_RESOLUTION": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "resolution"
+      },
+      "UV_PRERELEASE": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "prerelease"
+      },
+      "UV_EXCLUDE_NEWER": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "exclude-newer"
+      },
+      "UV_NO_BUILD_ISOLATION": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "no-build-isolation"
+      },
+      "UV_COMPILE_BYTECODE": {
+        "class": "setting",
+        "file": "uv.toml",
+        "entry": "compile-bytecode"
+      },
+      "PYTEST_ADDOPTS": {
+        "class": "setting",
+        "file": "pyproject.toml",
+        "entry": "[tool.pytest.ini_options] addopts"
+      },
+      "UV_FROZEN": {
+        "class": "setting"
+      },
+      "UV_LOCKED": {
+        "class": "setting"
+      },
+      "UV_NO_SYNC": {
+        "class": "setting"
+      },
+      "UV_PROJECT_ENVIRONMENT": {
+        "class": "setting"
+      },
+      "PYTHONPATH": {
+        "class": "setting"
+      },
+      "PYTHONHASHSEED": {
+        "class": "setting"
+      },
+      "PYTHONWARNINGS": {
+        "class": "setting"
+      },
+      "PYTHONOPTIMIZE": {
+        "class": "setting"
+      },
+      "PYTHONDEVMODE": {
+        "class": "setting"
+      },
+      "PYTEST_PLUGINS": {
+        "class": "setting"
+      },
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD": {
+        "class": "setting"
+      },
+      "CC": {
+        "class": "setting"
+      },
+      "CXX": {
+        "class": "setting"
+      },
+      "CFLAGS": {
+        "class": "setting"
+      },
+      "CXXFLAGS": {
+        "class": "setting"
+      },
+      "LDFLAGS": {
+        "class": "setting"
+      },
+      "PYENV_VERSION": {
+        "class": "machine"
+      },
+      "PYENV_ROOT": {
+        "class": "machine"
+      },
+      "ASDF_*_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_DATA_DIR": {
+        "class": "machine"
+      },
+      "ASDF_DIR": {
+        "class": "machine"
+      },
+      "MISE_*": {
+        "class": "machine"
+      },
+      "PKG_CONFIG_PATH": {
+        "class": "machine"
+      },
+      "LD_LIBRARY_PATH": {
+        "class": "machine"
+      },
+      "DYLD_LIBRARY_PATH": {
+        "class": "machine"
+      },
+      "UV_INDEX_URL": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_EXTRA_INDEX_URL": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_INDEX": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_DEFAULT_INDEX": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_FIND_LINKS": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_INDEX_STRATEGY": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_INSECURE_HOST": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_NO_INDEX": {
+        "class": "source",
+        "evidence": "uv.lock records the sha256 of every distribution and uv verifies each download against it; the pinned Ruff is verified by the hashes the extension ships."
+      },
+      "UV_CACHE_DIR": {
+        "class": "location",
+        "evidence": "uv's cache holds distributions uv.lock verifies by sha256."
+      },
+      "UV_PYTHON_INSTALL_DIR": {
+        "class": "location",
+        "evidence": "Holds managed Pythons by version; the toolchain identity keys the one a task runs."
+      },
+      "UV_TOOL_DIR": {
+        "class": "location",
+        "evidence": "Only uv tool install writes there; no task runs it."
+      },
+      "UV_HTTP_TIMEOUT": {
+        "class": "location",
+        "evidence": "A time budget only."
+      },
+      "UV_CONCURRENT_*": {
+        "class": "location",
+        "evidence": "A concurrency budget only."
+      },
+      "UV_LINK_MODE": {
+        "class": "location",
+        "evidence": "Copy, hardlink or symlink of the same files."
+      },
+      "VIRTUAL_ENV": {
+        "class": "location",
+        "evidence": "uv run uses the project environment and ignores an active VIRTUAL_ENV that differs from it."
+      },
+      "PYTHONDONTWRITEBYTECODE": {
+        "class": "location",
+        "evidence": "Bytecode caches only."
+      },
+      "RUFF_CACHE_DIR": {
+        "class": "location",
+        "evidence": "Ruff's cache is keyed by file content and configuration."
+      },
+      "RUFF_NO_CACHE": {
+        "class": "location",
+        "evidence": "Turns the cache off; the result is the same."
+      },
+      "RAYON_NUM_THREADS": {
+        "class": "location",
+        "evidence": "A CPU budget the extension sets for Ruff."
+      },
+      "PYTEST_XDIST_AUTO_NUM_WORKERS": {
+        "class": "location",
+        "evidence": "A CPU budget only."
+      },
+      "NO_COLOR": {
+        "class": "location",
+        "evidence": "Terminal escape codes only."
+      },
+      "UV_INDEX_*_USERNAME": {
+        "class": "credential"
+      },
+      "UV_INDEX_*_PASSWORD": {
+        "class": "credential"
+      },
+      "UV_KEYRING_PROVIDER": {
+        "class": "credential"
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      },
+      "GIT_ASKPASS": {
+        "class": "credential"
+      },
+      "DOCKER_HOST": {
+        "class": "machine"
+      },
+      "DOCKER_CONTEXT": {
+        "class": "machine"
+      },
+      "DOCKER_CERT_PATH": {
+        "class": "machine"
+      },
+      "DOCKER_TLS_VERIFY": {
+        "class": "machine"
+      },
+      "TESTCONTAINERS_*": {
+        "class": "machine"
+      },
+      "DOCKER_CONFIG": {
+        "class": "credential"
+      }
     },
     "machineFiles": [
-      { "path": "{env:PYENV_ROOT}/version", "default": "{home}/.pyenv/version" },
-      { "path": "{ancestors}/.python-version" },
-      { "path": "{ancestors}/pyproject.toml" },
-      { "path": "{ancestors}/uv.toml" },
-      { "path": "{ancestors}/ruff.toml" },
-      { "path": "{ancestors}/.ruff.toml" },
-      { "path": "{ancestors}/pytest.ini" },
-      { "path": "{ancestors}/tox.ini" },
-      { "path": "{ancestors}/setup.cfg" },
-      { "path": "{xdgConfig}/ruff/ruff.toml" },
-      { "path": "{xdgConfig}/ruff/.ruff.toml" },
-      { "path": "{xdgConfig}/ruff/pyproject.toml" },
-      { "path": "{home}/.tool-versions" },
-      { "path": "{ancestors}/.tool-versions" }
+      {
+        "path": "{env:PYENV_ROOT}/version",
+        "default": "{home}/.pyenv/version"
+      },
+      {
+        "path": "{ancestors}/.python-version"
+      },
+      {
+        "path": "{ancestors}/pyproject.toml"
+      },
+      {
+        "path": "{ancestors}/uv.toml"
+      },
+      {
+        "path": "{ancestors}/ruff.toml"
+      },
+      {
+        "path": "{ancestors}/.ruff.toml"
+      },
+      {
+        "path": "{ancestors}/pytest.ini"
+      },
+      {
+        "path": "{ancestors}/tox.ini"
+      },
+      {
+        "path": "{ancestors}/setup.cfg"
+      },
+      {
+        "path": "{xdgConfig}/ruff/ruff.toml"
+      },
+      {
+        "path": "{xdgConfig}/ruff/.ruff.toml"
+      },
+      {
+        "path": "{xdgConfig}/ruff/pyproject.toml"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.tool-versions"
+      }
     ],
-    "fixed": { "UV_NO_CONFIG": "1" },
-    "pathTools": ["python3", "python", "git", "cc", "gcc", "clang"],
+    "fixed": {
+      "UV_NO_CONFIG": "1"
+    },
+    "pathTools": [
+      "python3",
+      "python",
+      "git",
+      "cc",
+      "gcc",
+      "clang"
+    ],
     "sources": {
-      "pypi": { "lockfiles": ["uv.lock"], "verifies": "bytes" }
+      "pypi": {
+        "lockfiles": [
+          "uv.lock"
+        ],
+        "verifies": "bytes"
+      }
     }
   },
   "commands": {
@@ -152,25 +444,46 @@
         }
       },
       "run": [
-        { "id": "format", "task": "lint-format-fix", "dependsOn": ["/workspace-install"], "if": "params.fix" },
-        { "id": "check", "task": "lint-check-fix", "dependsOn": ["format"], "if": "params.fix" },
+        {
+          "id": "format",
+          "task": "lint-format-fix",
+          "dependsOn": [
+            "/workspace-install"
+          ],
+          "if": "params.fix"
+        },
+        {
+          "id": "check",
+          "task": "lint-check-fix",
+          "dependsOn": [
+            "format"
+          ],
+          "if": "params.fix"
+        },
         {
           "id": "format-check-only",
           "task": "lint-format-readonly",
-          "dependsOn": ["/workspace-install"],
+          "dependsOn": [
+            "/workspace-install"
+          ],
           "if": "!params.fix"
         },
         {
           "id": "check-check-only",
           "task": "lint-check-readonly",
-          "dependsOn": ["format-check-only"],
+          "dependsOn": [
+            "format-check-only"
+          ],
           "if": "!params.fix"
         }
       ]
     },
     "test": {
       "description": "Run Python tests.",
-      "activationFiles": ["**/test_*.py", "**/*_test.py"],
+      "activationFiles": [
+        "**/test_*.py",
+        "**/*_test.py"
+      ],
       "flags": {
         "log": {
           "type": "boolean",
@@ -188,11 +501,23 @@
           "description": "Test filter to run"
         }
       },
-      "run": [{ "id": "test", "heavy": true, "task": "test-run", "dependsOn": ["/workspace-install"] }]
+      "run": [
+        {
+          "id": "test",
+          "heavy": true,
+          "task": "test-run",
+          "dependsOn": [
+            "/workspace-install"
+          ]
+        }
+      ]
     },
     "serve": {
       "description": "Serve a Python application with hot-reload.",
-      "traits": { "requiresRunnable": true, "workload": "serve" },
+      "traits": {
+        "requiresRunnable": true,
+        "workload": "serve"
+      },
       "flags": {
         "entrypoint": {
           "type": "string",
@@ -210,12 +535,26 @@
           "description": "Restart server on file changes"
         }
       },
-      "run": [{ "id": "serve", "task": "serve-run", "dependsOn": ["/workspace-install"] }]
+      "run": [
+        {
+          "id": "serve",
+          "task": "serve-run",
+          "dependsOn": [
+            "/workspace-install"
+          ]
+        }
+      ]
     },
     "run": {
       "description": "Run a Python workload once for the host and forward its exit code.",
-      "traits": { "requiresRunnable": true, "workload": "once" },
-      "activationFiles": ["pyproject.toml", "src/**/*.py"],
+      "traits": {
+        "requiresRunnable": true,
+        "workload": "once"
+      },
+      "activationFiles": [
+        "pyproject.toml",
+        "src/**/*.py"
+      ],
       "flags": {
         "entrypoint": {
           "type": "string",
@@ -226,7 +565,15 @@
           "description": "Port (set via the PORT environment variable)"
         }
       },
-      "run": [{ "id": "run", "task": "run-exec", "dependsOn": ["/workspace-install"] }]
+      "run": [
+        {
+          "id": "run",
+          "task": "run-exec",
+          "dependsOn": [
+            "/workspace-install"
+          ]
+        }
+      ]
     },
     "workspace-install": {
       "description": "Install Python workspace dependencies.",
@@ -238,20 +585,38 @@
           "description": "Regenerate uv.lock even if it already exists"
         }
       },
-      "run": [{ "id": "workspace-install", "task": "workspace-install-exec" }]
+      "run": [
+        {
+          "id": "workspace-install",
+          "task": "workspace-install-exec"
+        }
+      ]
     },
     "workspace-sync": {
       "description": "Synchronize Python-owned workspace state (pyproject.toml project identities).",
       "visibility": "internal",
       "quiet": true,
       "activation": "workspace-once",
-      "run": [{ "id": "workspace-sync", "task": "workspace-sync-exec" }]
+      "run": [
+        {
+          "id": "workspace-sync",
+          "task": "workspace-sync-exec"
+        }
+      ]
     },
     "deps-upgrade": {
       "description": "Upgrade dependencies of explicitly configured experimental Python projects.",
       "visibility": "internal",
       "quiet": true,
-      "run": [{ "id": "deps-upgrade", "task": "deps-upgrade-exec", "dependsOn": ["/workspace-install"] }]
+      "run": [
+        {
+          "id": "deps-upgrade",
+          "task": "deps-upgrade-exec",
+          "dependsOn": [
+            "/workspace-install"
+          ]
+        }
+      ]
     },
     "package": {
       "description": "Assemble the image of an application for the docker publish channel.",
@@ -259,8 +624,15 @@
         "injectPublishChannels": true
       },
       "flags": {
-        "docker": { "type": "boolean", "default": false, "description": "Assemble the image" },
-        "docker-tag": { "type": "string", "description": "Override the image tag" },
+        "docker": {
+          "type": "boolean",
+          "default": false,
+          "description": "Assemble the image"
+        },
+        "docker-tag": {
+          "type": "string",
+          "description": "Override the image tag"
+        },
         "docker-base-image": {
           "type": "string",
           "description": "Replace the official Python slim image with a base pinned by digest (image@sha256:...)"
@@ -279,23 +651,55 @@
           "default": "linux/amd64",
           "description": "Target platform of the image: linux/amd64 or linux/arm64"
         },
-        "dry-run": { "type": "boolean", "default": false, "description": "Plan the image without assembling it" }
+        "dry-run": {
+          "type": "boolean",
+          "default": false,
+          "description": "Plan the image without assembling it"
+        }
       },
-      "run": [{ "id": "docker", "task": "package-docker", "if": "params.docker", "dependsOn": ["/workspace-install"] }]
+      "run": [
+        {
+          "id": "docker",
+          "task": "package-docker",
+          "if": "params.docker",
+          "dependsOn": [
+            "/workspace-install"
+          ]
+        }
+      ]
     },
     "publish": {
-      "dependsOn": ["package"],
+      "dependsOn": [
+        "package"
+      ],
       "traits": {
         "injectPublishChannels": true,
         "sideEffects": "registry"
       },
       "description": "Push the image of an application to its OCI registry.",
       "flags": {
-        "docker": { "type": "boolean", "default": false, "description": "Push the image" },
-        "docker-registry": { "type": "string", "description": "Registry to push the image to, above registries.oci.publish" },
-        "dry-run": { "type": "boolean", "default": false, "description": "Push nothing; report what would be published" }
+        "docker": {
+          "type": "boolean",
+          "default": false,
+          "description": "Push the image"
+        },
+        "docker-registry": {
+          "type": "string",
+          "description": "Registry to push the image to, above registries.oci.publish"
+        },
+        "dry-run": {
+          "type": "boolean",
+          "default": false,
+          "description": "Push nothing; report what would be published"
+        }
       },
-      "run": [{ "id": "docker", "task": "publish-docker", "if": "params.docker" }]
+      "run": [
+        {
+          "id": "docker",
+          "task": "publish-docker",
+          "if": "params.docker"
+        }
+      ]
     }
   },
   "tasks": {
@@ -303,71 +707,155 @@
       "description": "Sync the uv workspace members, declare the uv release the CLI provisioned as the [tool.uv] required-version of the root pyproject.toml when nothing does, and run `uv lock` with it. It installs no uv: it runs the one the CLI resolved for the uv runtime toolchain. Declares no outputs: everything it produces is either a shared workspace file (the root pyproject.toml it rewrites, uv.lock) — which the workspace-files effect states — or lives outside the workspace in the machine-global uv cache and the resolved virtualenv.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["workspace-install"],
+      "args": [
+        "workspace-install"
+      ],
       "cwd": "{workspaceRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "cache": false,
       "timeoutMs": 300000,
       "declares": {
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "workspace-sync-exec": {
       "description": "Align every selected Python project's pyproject.toml [project] name with its resolved project name. Declares no outputs: it rewrites tracked source manifests, which the workspace-files effect states.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["workspace-sync"],
+      "args": [
+        "workspace-sync"
+      ],
       "cwd": "{workspaceRoot}",
       "cache": false,
       "timeoutMs": 120000,
       "declares": {
-        "effects": ["workspace-files"]
+        "effects": [
+          "workspace-files"
+        ]
       }
     },
     "deps-upgrade-exec": {
       "description": "Run `uv lock --upgrade` for explicitly configured Python workspace projects. It updates their resolved dependency set, not a Putnami Python framework release set. Declares no outputs: it rewrites the shared uv.lock and the root pyproject.toml, which is a workspace-files effect rather than a captured artifact.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["deps-upgrade"],
+      "args": [
+        "deps-upgrade"
+      ],
       "cwd": "{workspaceRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "cache": false,
       "timeoutMs": 300000,
       "declares": {
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "lint-format-fix": {
       "description": "ruff pass that APPLIES formatting (`ruff format`). The mutating half of the format check/fix split: it is one of the two lint tasks that declare mutatesSources, together with the project-scoped \"sources\" write resource the planner serializes conflicting jobs on. The lint pipeline schedules it only when params.fix is true; the read-only counterpart is lint-format-readonly. Every ruff task first syncs the uv workspace, which rewrites the root pyproject.toml — hence the workspace-files effect — and runs ruff through `uv run`, which resolves and downloads the tool (network) into the machine-global uv cache and writes ruff's own cache directory (toolchain-cache).",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["lint-format"],
+      "args": [
+        "lint-format"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "timeoutMs": 300000,
       "inputs": {
-        "sources": { "from": "project", "files": ["**/*.py"] },
-        "config": { "from": "project", "files": ["pyproject.toml"] },
-        "workspaceConfig": { "from": "workspace", "files": ["pyproject.toml", "uv.lock"] },
-        "uvConfig": { "from": "workspace", "files": ["uv.toml", ".python-version"] },
-        "ruffConfig": { "from": "project", "files": ["ruff.toml", ".ruff.toml"] },
-        "workspaceRuffConfig": { "from": "workspace", "files": ["ruff.toml", ".ruff.toml"] },
-        "UV_FROZEN": { "from": "setting" },
-        "UV_LOCKED": { "from": "setting" },
-        "UV_NO_SYNC": { "from": "setting" },
-        "UV_PROJECT_ENVIRONMENT": { "from": "setting" },
-        "CC": { "from": "setting" },
-        "CXX": { "from": "setting" },
-        "CFLAGS": { "from": "setting" },
-        "CXXFLAGS": { "from": "setting" },
-        "LDFLAGS": { "from": "setting" },
-        "fix": { "from": "params" },
-        "extensionVersion": { "from": "runtime" }
+        "sources": {
+          "from": "project",
+          "files": [
+            "**/*.py"
+          ]
+        },
+        "config": {
+          "from": "project",
+          "files": [
+            "pyproject.toml"
+          ]
+        },
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        },
+        "uvConfig": {
+          "from": "workspace",
+          "files": [
+            "uv.toml",
+            ".python-version"
+          ]
+        },
+        "ruffConfig": {
+          "from": "project",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "workspaceRuffConfig": {
+          "from": "workspace",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "UV_FROZEN": {
+          "from": "setting"
+        },
+        "UV_LOCKED": {
+          "from": "setting"
+        },
+        "UV_NO_SYNC": {
+          "from": "setting"
+        },
+        "UV_PROJECT_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "CFLAGS": {
+          "from": "setting"
+        },
+        "CXXFLAGS": {
+          "from": "setting"
+        },
+        "LDFLAGS": {
+          "from": "setting"
+        },
+        "fix": {
+          "from": "params"
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
       },
       "outputs": {
-        "data": { "description": "Format result" }
+        "data": {
+          "description": "Format result"
+        }
       },
-      "writes": ["sources"],
+      "writes": [
+        "sources"
+      ],
       "batchable": {
         "tool": "ruff",
         "configFiles": [
@@ -384,40 +872,108 @@
       },
       "declares": {
         "mutatesSources": true,
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "lint-format-readonly": {
       "description": "ruff pass that only REPORTS formatting drift (`ruff format --check`, no rewrite). The pure-check half of the format check/fix split: it reads sources, never writes them, and therefore declares neither mutatesSources nor the \"sources\" write resource. The lint pipeline schedules it only when params.fix is false; the runtime picks --check from the same fix param the pipeline guard reads, so the two can never disagree.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["lint-format"],
+      "args": [
+        "lint-format"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "timeoutMs": 300000,
       "inputs": {
-        "sources": { "from": "project", "files": ["**/*.py"] },
-        "config": { "from": "project", "files": ["pyproject.toml"] },
-        "workspaceConfig": { "from": "workspace", "files": ["pyproject.toml", "uv.lock"] },
-        "uvConfig": { "from": "workspace", "files": ["uv.toml", ".python-version"] },
-        "ruffConfig": { "from": "project", "files": ["ruff.toml", ".ruff.toml"] },
-        "workspaceRuffConfig": { "from": "workspace", "files": ["ruff.toml", ".ruff.toml"] },
-        "UV_FROZEN": { "from": "setting" },
-        "UV_LOCKED": { "from": "setting" },
-        "UV_NO_SYNC": { "from": "setting" },
-        "UV_PROJECT_ENVIRONMENT": { "from": "setting" },
-        "CC": { "from": "setting" },
-        "CXX": { "from": "setting" },
-        "CFLAGS": { "from": "setting" },
-        "CXXFLAGS": { "from": "setting" },
-        "LDFLAGS": { "from": "setting" },
-        "fix": { "from": "params" },
-        "extensionVersion": { "from": "runtime" }
+        "sources": {
+          "from": "project",
+          "files": [
+            "**/*.py"
+          ]
+        },
+        "config": {
+          "from": "project",
+          "files": [
+            "pyproject.toml"
+          ]
+        },
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        },
+        "uvConfig": {
+          "from": "workspace",
+          "files": [
+            "uv.toml",
+            ".python-version"
+          ]
+        },
+        "ruffConfig": {
+          "from": "project",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "workspaceRuffConfig": {
+          "from": "workspace",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "UV_FROZEN": {
+          "from": "setting"
+        },
+        "UV_LOCKED": {
+          "from": "setting"
+        },
+        "UV_NO_SYNC": {
+          "from": "setting"
+        },
+        "UV_PROJECT_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "CFLAGS": {
+          "from": "setting"
+        },
+        "CXXFLAGS": {
+          "from": "setting"
+        },
+        "LDFLAGS": {
+          "from": "setting"
+        },
+        "fix": {
+          "from": "params"
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
       },
       "outputs": {
-        "data": { "description": "Format result" }
+        "data": {
+          "description": "Format result"
+        }
       },
-      "reads": ["sources"],
+      "reads": [
+        "sources"
+      ],
       "batchable": {
         "tool": "ruff",
         "phase": "format",
@@ -434,40 +990,108 @@
         "enabled": true
       },
       "declares": {
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "lint-check-fix": {
       "description": "ruff pass that APPLIES lint fixes (`ruff check --fix`). The mutating half of the check/fix split: it declares mutatesSources together with the project-scoped \"sources\" write resource the planner serializes conflicting jobs on, and the lint pipeline schedules it only when params.fix is true. The read-only counterpart is lint-check-readonly.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["lint-check"],
+      "args": [
+        "lint-check"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "timeoutMs": 300000,
       "inputs": {
-        "sources": { "from": "project", "files": ["**/*.py"] },
-        "config": { "from": "project", "files": ["pyproject.toml"] },
-        "workspaceConfig": { "from": "workspace", "files": ["pyproject.toml", "uv.lock"] },
-        "uvConfig": { "from": "workspace", "files": ["uv.toml", ".python-version"] },
-        "ruffConfig": { "from": "project", "files": ["ruff.toml", ".ruff.toml"] },
-        "workspaceRuffConfig": { "from": "workspace", "files": ["ruff.toml", ".ruff.toml"] },
-        "UV_FROZEN": { "from": "setting" },
-        "UV_LOCKED": { "from": "setting" },
-        "UV_NO_SYNC": { "from": "setting" },
-        "UV_PROJECT_ENVIRONMENT": { "from": "setting" },
-        "CC": { "from": "setting" },
-        "CXX": { "from": "setting" },
-        "CFLAGS": { "from": "setting" },
-        "CXXFLAGS": { "from": "setting" },
-        "LDFLAGS": { "from": "setting" },
-        "fix": { "from": "params" },
-        "extensionVersion": { "from": "runtime" }
+        "sources": {
+          "from": "project",
+          "files": [
+            "**/*.py"
+          ]
+        },
+        "config": {
+          "from": "project",
+          "files": [
+            "pyproject.toml"
+          ]
+        },
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        },
+        "uvConfig": {
+          "from": "workspace",
+          "files": [
+            "uv.toml",
+            ".python-version"
+          ]
+        },
+        "ruffConfig": {
+          "from": "project",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "workspaceRuffConfig": {
+          "from": "workspace",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "UV_FROZEN": {
+          "from": "setting"
+        },
+        "UV_LOCKED": {
+          "from": "setting"
+        },
+        "UV_NO_SYNC": {
+          "from": "setting"
+        },
+        "UV_PROJECT_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "CFLAGS": {
+          "from": "setting"
+        },
+        "CXXFLAGS": {
+          "from": "setting"
+        },
+        "LDFLAGS": {
+          "from": "setting"
+        },
+        "fix": {
+          "from": "params"
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
       },
       "outputs": {
-        "data": { "description": "Lint check result with diagnostics" }
+        "data": {
+          "description": "Lint check result with diagnostics"
+        }
       },
-      "writes": ["sources"],
+      "writes": [
+        "sources"
+      ],
       "batchable": {
         "tool": "ruff",
         "phase": "lint",
@@ -485,40 +1109,108 @@
       },
       "declares": {
         "mutatesSources": true,
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "lint-check-readonly": {
       "description": "ruff pass that only REPORTS lint findings (`ruff check`, no --fix). The pure-check half of the check/fix split: it reads sources, never writes them, and declares neither mutatesSources nor the \"sources\" write resource. The lint pipeline schedules it only when params.fix is false.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["lint-check"],
+      "args": [
+        "lint-check"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "timeoutMs": 300000,
       "inputs": {
-        "sources": { "from": "project", "files": ["**/*.py"] },
-        "config": { "from": "project", "files": ["pyproject.toml"] },
-        "workspaceConfig": { "from": "workspace", "files": ["pyproject.toml", "uv.lock"] },
-        "uvConfig": { "from": "workspace", "files": ["uv.toml", ".python-version"] },
-        "ruffConfig": { "from": "project", "files": ["ruff.toml", ".ruff.toml"] },
-        "workspaceRuffConfig": { "from": "workspace", "files": ["ruff.toml", ".ruff.toml"] },
-        "UV_FROZEN": { "from": "setting" },
-        "UV_LOCKED": { "from": "setting" },
-        "UV_NO_SYNC": { "from": "setting" },
-        "UV_PROJECT_ENVIRONMENT": { "from": "setting" },
-        "CC": { "from": "setting" },
-        "CXX": { "from": "setting" },
-        "CFLAGS": { "from": "setting" },
-        "CXXFLAGS": { "from": "setting" },
-        "LDFLAGS": { "from": "setting" },
-        "fix": { "from": "params" },
-        "extensionVersion": { "from": "runtime" }
+        "sources": {
+          "from": "project",
+          "files": [
+            "**/*.py"
+          ]
+        },
+        "config": {
+          "from": "project",
+          "files": [
+            "pyproject.toml"
+          ]
+        },
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        },
+        "uvConfig": {
+          "from": "workspace",
+          "files": [
+            "uv.toml",
+            ".python-version"
+          ]
+        },
+        "ruffConfig": {
+          "from": "project",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "workspaceRuffConfig": {
+          "from": "workspace",
+          "files": [
+            "ruff.toml",
+            ".ruff.toml"
+          ]
+        },
+        "UV_FROZEN": {
+          "from": "setting"
+        },
+        "UV_LOCKED": {
+          "from": "setting"
+        },
+        "UV_NO_SYNC": {
+          "from": "setting"
+        },
+        "UV_PROJECT_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "CFLAGS": {
+          "from": "setting"
+        },
+        "CXXFLAGS": {
+          "from": "setting"
+        },
+        "LDFLAGS": {
+          "from": "setting"
+        },
+        "fix": {
+          "from": "params"
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
       },
       "outputs": {
-        "data": { "description": "Lint check result with diagnostics" }
+        "data": {
+          "description": "Lint check result with diagnostics"
+        }
       },
-      "reads": ["sources"],
+      "reads": [
+        "sources"
+      ],
       "batchable": {
         "tool": "ruff",
         "phase": "lint",
@@ -535,50 +1227,127 @@
         "enabled": true
       },
       "declares": {
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "test-run": {
       "description": "Run the project's pytest suite. Ownership decision: pytest is still invoked with no coverage or JUnit reporter — no --cov, no --junitxml — so the run owns no coverage profile and no JUnit report, and its result travels as the structured testSummary payload parsed from pytest's stdout, plus the per-case testCases that the injected putnami_testcases plugin records in a scratch file outside the project. The ONE declared output is the reserved spec-verification report (featureVerification), written by the adapter's merge of the fragments the injected putnami_spectest plugin records for tests bound with the putnami_proves marker; it is optionalEmpty because a project with no bound test writes none. The artifacts the run otherwise leaves (pytest's cache directory under .putnami/bin/extensions/putnami-python, the uv cache and virtualenv, the __pycache__ bytecode trees) are tool caches that are neither captured nor restored, which is what the toolchain-cache effect states. TestPytestOwnsNoReportsUntilItWritesThem pins the remaining gap: the day this task grows coverage or JUnit reporting, the declaration has to grow the matching command-output files the Go and TypeScript test tasks already declare.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["test"],
+      "args": [
+        "test"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "timeoutMs": 600000,
       "inputs": {
-        "sources": { "from": "project", "files": ["**/*.py"] },
-        "config": { "from": "project", "files": ["pyproject.toml"] },
-        "pytestConfig": { "from": "project", "files": ["pytest.ini", "tox.ini", "setup.cfg", ".python-version"] },
-        "workspaceConfig": { "from": "workspace", "files": ["pyproject.toml", "uv.lock"] },
-        "uvConfig": { "from": "workspace", "files": ["uv.toml", ".python-version"] },
-        "UV_FROZEN": { "from": "setting" },
-        "UV_LOCKED": { "from": "setting" },
-        "UV_NO_SYNC": { "from": "setting" },
-        "UV_PROJECT_ENVIRONMENT": { "from": "setting" },
-        "CC": { "from": "setting" },
-        "CXX": { "from": "setting" },
-        "CFLAGS": { "from": "setting" },
-        "CXXFLAGS": { "from": "setting" },
-        "LDFLAGS": { "from": "setting" },
-        "PYTHONPATH": { "from": "setting" },
-        "PYTHONHASHSEED": { "from": "setting" },
-        "PYTHONWARNINGS": { "from": "setting" },
-        "PYTHONOPTIMIZE": { "from": "setting" },
-        "PYTHONDEVMODE": { "from": "setting" },
-        "PYTEST_PLUGINS": { "from": "setting" },
-        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": { "from": "setting" },
-        "extensionVersion": { "from": "runtime" }
+        "sources": {
+          "from": "project",
+          "files": [
+            "**/*.py"
+          ]
+        },
+        "config": {
+          "from": "project",
+          "files": [
+            "pyproject.toml"
+          ]
+        },
+        "pytestConfig": {
+          "from": "project",
+          "files": [
+            "pytest.ini",
+            "tox.ini",
+            "setup.cfg",
+            ".python-version"
+          ]
+        },
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        },
+        "uvConfig": {
+          "from": "workspace",
+          "files": [
+            "uv.toml",
+            ".python-version"
+          ]
+        },
+        "UV_FROZEN": {
+          "from": "setting"
+        },
+        "UV_LOCKED": {
+          "from": "setting"
+        },
+        "UV_NO_SYNC": {
+          "from": "setting"
+        },
+        "UV_PROJECT_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "CFLAGS": {
+          "from": "setting"
+        },
+        "CXXFLAGS": {
+          "from": "setting"
+        },
+        "LDFLAGS": {
+          "from": "setting"
+        },
+        "PYTHONPATH": {
+          "from": "setting"
+        },
+        "PYTHONHASHSEED": {
+          "from": "setting"
+        },
+        "PYTHONWARNINGS": {
+          "from": "setting"
+        },
+        "PYTHONOPTIMIZE": {
+          "from": "setting"
+        },
+        "PYTHONDEVMODE": {
+          "from": "setting"
+        },
+        "PYTEST_PLUGINS": {
+          "from": "setting"
+        },
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": {
+          "from": "setting"
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
       },
       "outputs": {
-        "data": { "description": "Test execution result" }
+        "data": {
+          "description": "Test execution result"
+        }
       },
       "batchable": {
         "tool": "pytest",
         "kind": "verification",
         "maxWorkers": 1,
         "maxProjects": 4,
-        "configFiles": ["{workspaceRoot}/uv.lock", "{workspaceRoot}/pyproject.toml"]
+        "configFiles": [
+          "{workspaceRoot}/uv.lock",
+          "{workspaceRoot}/pyproject.toml"
+        ]
       },
       "cache": {
         "enabled": true
@@ -593,42 +1362,68 @@
             "description": "The reserved run-scoped feature verification report: the merged observations of every test bound to a declared check through the putnami_proves pytest marker. Absent when no test in the project bound one. Written per member under batching, so per-project attribution and cache restore hold for both the singleton and the batched run — a cache hit that lost this report would silently disarm the spec gate."
           }
         },
-        "effects": ["network", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "serve-run": {
       "description": "Serve the project with hot-reload. Declares no outputs: it runs the entrypoint through `uv run` and restarts it on change. Unlike the Go extension's serve task (whose \"process\" effect is deferred behind a known cache-policy gap), this task already sets cache:false, so the external process effect it genuinely has is declared here rather than documented as a gap.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["serve"],
+      "args": [
+        "serve"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "cache": false,
       "timeoutMs": -1,
       "declares": {
-        "effects": ["network", "process", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "process",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "run-exec": {
       "description": "Run the workload once through `uv run` and forward its exit code. Declares no outputs: it produces only the program's own exit status and streams. cache:false is what lets it declare the external process effect honestly.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["run"],
+      "args": [
+        "run"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "cache": false,
       "timeoutMs": -1,
       "declares": {
-        "effects": ["network", "process", "toolchain-cache", "workspace-files"]
+        "effects": [
+          "network",
+          "process",
+          "toolchain-cache",
+          "workspace-files"
+        ]
       }
     },
     "package-docker": {
       "description": "Assemble a local OCI image of an application on a digest-pinned Python slim base: a layer of the production dependencies of uv.lock, installed as wheels for the image's platform and the Python release of its base, with the local packages uv export lists built from a staged copy, and a layer of its files. The image and the staged build read the same files of the project and its path dependencies, and only files these inputs key: no generated directory, test or secret file, and a file under a dist, out or vendor directory only when Git lists it. The closure input requires every path dependency to be a declared dependency, which the job enforces. Sole owner of <command-output>/docker.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["package-docker"],
+      "args": [
+        "package-docker"
+      ],
       "cwd": "{projectRoot}",
-      "toolchains": ["uv"],
+      "toolchains": [
+        "uv"
+      ],
       "inputs": {
         "application": {
           "from": "project",
@@ -684,20 +1479,56 @@
             "!**/.pypirc"
           ]
         },
-        "workspaceConfig": { "from": "workspace", "files": ["pyproject.toml", "uv.lock"] },
-        "uvConfig": { "from": "workspace", "files": ["uv.toml", ".python-version"] },
-        "UV_FROZEN": { "from": "setting" },
-        "UV_LOCKED": { "from": "setting" },
-        "UV_NO_SYNC": { "from": "setting" },
-        "UV_PROJECT_ENVIRONMENT": { "from": "setting" },
-        "CC": { "from": "setting" },
-        "CXX": { "from": "setting" },
-        "CFLAGS": { "from": "setting" },
-        "CXXFLAGS": { "from": "setting" },
-        "LDFLAGS": { "from": "setting" },
-        "parameters": { "from": "params" },
-        "candidateFiles": { "from": "runtime" },
-        "extensionVersion": { "from": "runtime" }
+        "workspaceConfig": {
+          "from": "workspace",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ]
+        },
+        "uvConfig": {
+          "from": "workspace",
+          "files": [
+            "uv.toml",
+            ".python-version"
+          ]
+        },
+        "UV_FROZEN": {
+          "from": "setting"
+        },
+        "UV_LOCKED": {
+          "from": "setting"
+        },
+        "UV_NO_SYNC": {
+          "from": "setting"
+        },
+        "UV_PROJECT_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "CFLAGS": {
+          "from": "setting"
+        },
+        "CXXFLAGS": {
+          "from": "setting"
+        },
+        "LDFLAGS": {
+          "from": "setting"
+        },
+        "parameters": {
+          "from": "params"
+        },
+        "candidateFiles": {
+          "from": "runtime"
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
       },
       "timeoutMs": 1800000,
       "cache": {
@@ -713,14 +1544,19 @@
             "description": "Local OCI candidate layout, its manifest and the docker channel record."
           }
         },
-        "effects": ["network", "toolchain-cache"]
+        "effects": [
+          "network",
+          "toolchain-cache"
+        ]
       }
     },
     "publish-docker": {
       "description": "Push the packaged image to the container registry through the shared publisher.",
       "kind": "command",
       "command": "{extensionRuntime}",
-      "args": ["publish-docker"],
+      "args": [
+        "publish-docker"
+      ],
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "cache": false,
@@ -734,8 +1570,13 @@
             "description": "Verified remote image record, written after the registry digest is read back."
           }
         },
-        "effects": ["network", "registry"],
-        "publishChannels": ["docker"]
+        "effects": [
+          "network",
+          "registry"
+        ],
+        "publishChannels": [
+          "docker"
+        ]
       }
     }
   }

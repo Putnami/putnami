@@ -48,7 +48,14 @@ var inventory = stackstest.Inventory{
 			"ORG_GRADLE_PROJECT_*Username": {Class: "credential"},
 			"ORG_GRADLE_PROJECT_*Password": {Class: "credential"},
 			"SSH_AUTH_SOCK":                {Class: "credential"},
-			"GIT_ASKPASS":                  {Class: "credential"},
+			// A test or a package step that talks to Docker reads its daemon.
+			"DOCKER_HOST":       {Class: "machine"},
+			"DOCKER_CONTEXT":    {Class: "machine"},
+			"DOCKER_CERT_PATH":  {Class: "machine"},
+			"DOCKER_TLS_VERIFY": {Class: "machine"},
+			"TESTCONTAINERS_*":  {Class: "machine"},
+			"DOCKER_CONFIG":     {Class: "credential"},
+			"GIT_ASKPASS":       {Class: "credential"},
 		},
 		MachineFiles: []proto.MachineFile{
 			{Path: "{home}/.m2/settings.xml", Exclude: servers},

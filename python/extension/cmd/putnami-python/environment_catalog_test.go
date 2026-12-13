@@ -90,7 +90,14 @@ var pythonEnvironmentInventory = &proto.EnvironmentCatalog{
 		"UV_INDEX_*_PASSWORD": {Class: "credential"},
 		"UV_KEYRING_PROVIDER": {Class: "credential"},
 		"SSH_AUTH_SOCK":       {Class: "credential"},
-		"GIT_ASKPASS":         {Class: "credential"},
+		// A test or a package step that talks to Docker reads its daemon.
+		"DOCKER_HOST":       {Class: "machine"},
+		"DOCKER_CONTEXT":    {Class: "machine"},
+		"DOCKER_CERT_PATH":  {Class: "machine"},
+		"DOCKER_TLS_VERIFY": {Class: "machine"},
+		"TESTCONTAINERS_*":  {Class: "machine"},
+		"DOCKER_CONFIG":     {Class: "credential"},
+		"GIT_ASKPASS":       {Class: "credential"},
 	},
 	MachineFiles: []proto.MachineFile{
 		{Path: "{env:PYENV_ROOT}/version", Default: "{home}/.pyenv/version"},

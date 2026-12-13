@@ -31,7 +31,14 @@ var inventory = stackstest.Inventory{
 			"FLUTTER_SUPPRESS_ANALYTICS": {Class: "location", Evidence: "Analytics only."},
 			"PUB_HOSTED_URL":             {Class: "source", Evidence: "pubspec.lock records the sha256 of every hosted package and the extension resolves with --enforce-lockfile."},
 			"SSH_AUTH_SOCK":              {Class: "credential"},
-			"GIT_ASKPASS":                {Class: "credential"},
+			// A test or a package step that talks to Docker reads its daemon.
+			"DOCKER_HOST":       {Class: "machine"},
+			"DOCKER_CONTEXT":    {Class: "machine"},
+			"DOCKER_CERT_PATH":  {Class: "machine"},
+			"DOCKER_TLS_VERIFY": {Class: "machine"},
+			"TESTCONTAINERS_*":  {Class: "machine"},
+			"DOCKER_CONFIG":     {Class: "credential"},
+			"GIT_ASKPASS":       {Class: "credential"},
 		},
 		MachineFiles: []proto.MachineFile{
 			{Path: "{ancestors}/analysis_options.yaml"},

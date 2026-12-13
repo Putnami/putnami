@@ -307,6 +307,10 @@ refused.
 - Any other variable reaches no cached task. A test that needs one declares it
   in `envInputs`, which keys its value, or as a capability, which keys its
   presence.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
 
 ## What reaches the cache key
 

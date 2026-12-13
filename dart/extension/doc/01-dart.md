@@ -202,6 +202,10 @@ pub read, and a cached task receives and keys only what it names.
   `PUB_HOSTED_URL` reaches the tasks that reach the network: `pubspec.lock`
   records the sha256 of every hosted package, and the extension resolves with
   `--enforce-lockfile`.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
 
 ## What reaches the cache key
 
