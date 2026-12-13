@@ -238,12 +238,16 @@ func aggregateReadyWait(planned []*ScheduledJob, waits map[string]time.Duration)
 // computeCriticalPath finds the longest dependency chain weighted by measured
 // job durations. It is deterministic given the plan and results, and ignores
 // dependency keys that fall outside the plan (e.g. unmet upstream references).
+// Durations are weighed at the precision they were measured and reported in
+// whole milliseconds, so a chain that ran in less than a millisecond is still
+// the critical path: it is left out only when no job of the plan has a
+// measured duration.
 func computeCriticalPath(planned []*ScheduledJob, results map[string]*JobResult) *CriticalPath {
 	if len(planned) == 0 {
 		return nil
 	}
 
-	durationMs := make(map[string]int64, len(planned))
+	duration := make(map[string]time.Duration, len(planned))
 	command := make(map[string]string, len(planned))
 	dependsOn := make(map[string][]string, len(planned))
 	inPlan := make(map[string]bool, len(planned))
@@ -258,20 +262,20 @@ func computeCriticalPath(planned []*ScheduledJob, results map[string]*JobResult)
 		command[key] = j.CommandName()
 		dependsOn[key] = j.SchedulingPredecessors()
 		if r := results[key]; r != nil {
-			durationMs[key] = r.Duration.Milliseconds()
+			duration[key] = r.Duration
 		}
 	}
 
-	finish := make(map[string]int64, len(keys))
+	finish := make(map[string]time.Duration, len(keys))
 	predecessor := make(map[string]string, len(keys))
 
-	var compute func(key string) int64
-	compute = func(key string) int64 {
+	var compute func(key string) time.Duration
+	compute = func(key string) time.Duration {
 		if f, ok := finish[key]; ok {
 			return f
 		}
 
-		var best int64
+		var best time.Duration
 		bestDep := ""
 		for _, dep := range dependsOn[key] {
 			if !inPlan[dep] {
@@ -283,14 +287,14 @@ func computeCriticalPath(planned []*ScheduledJob, results map[string]*JobResult)
 			}
 		}
 
-		finish[key] = durationMs[key] + best
+		finish[key] = duration[key] + best
 		predecessor[key] = bestDep
 		return finish[key]
 	}
 
 	sort.Strings(keys) // deterministic argmax tie-breaking
 	bestKey := ""
-	var bestFinish int64 = -1
+	var bestFinish time.Duration = -1
 	for _, key := range keys {
 		if f := compute(key); f > bestFinish {
 			bestFinish = f
@@ -311,8 +315,8 @@ func computeCriticalPath(planned []*ScheduledJob, results map[string]*JobResult)
 		chain = append(chain, CriticalPathNode{
 			Job:        key,
 			Command:    command[key],
-			DurationMs: durationMs[key],
+			DurationMs: duration[key].Milliseconds(),
 		})
 	}
-	return &CriticalPath{DurationMs: bestFinish, Chain: chain}
+	return &CriticalPath{DurationMs: bestFinish.Milliseconds(), Chain: chain}
 }
