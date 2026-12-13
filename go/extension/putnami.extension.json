@@ -733,6 +733,10 @@
         "maxProjectsParam": "batch-max-projects"
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "coverage": {
             "kind": "file",
@@ -791,6 +795,10 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "manifest": {
             "kind": "file",
@@ -850,6 +858,10 @@
         "noOutput": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "effects": [
           "network",
           "toolchain-cache"
@@ -1018,7 +1030,7 @@
       }
     },
     "build-tidy": {
-      "description": "Run `go mod tidy` for the project. Declares no outputs (cache.noOutput already says it writes none) and no source mutation: tidy DOES rewrite the project's go.mod/go.sum, but declaring mutatesSources requires the project-scoped \"sources\" write resource that the planner serializes conflicting jobs on, and adding that resource would change plan shape (new serialization edges against lint --fix). That migration was declaration-only, so this task keeps the behavior it has today — a failed tidy still rolls the modfiles back itself — and the honest mutatesSources declaration is deferred to a later change that can absorb the plan change. GOPROXY is a cache-key input because it decides WHETHER tidy runs: `off` forbids every module download, tidy resolves a module graph wider than the build list `putnami install` warms, so the task reports a no-op instead of spawning a command that cannot resolve anything. PUTNAMI_OFFLINE_DEPENDENCIES is a cache-key input for the same reason: on a hosted run it turns GOPROXY off in every go command, whatever the inherited GOPROXY says. Keying on both variables is what keeps that offline no-op from answering a run that can resolve modules. The task stays non-deterministic on purpose: a tidy that RAN and failed is an uncacheable skip, so a transient network failure is never recorded, and so is a tidy that looked a package up through the module proxy or raised a requirement go.mod names, so a version the tree does not pin is never recorded either.",
+      "description": "Run `go mod tidy` for the project. Declares no outputs (cache.noOutput already says it writes none). It declares the two files it rewrites, go.mod and go.sum, in declares.rewrites: the CLI reuses only a result that left them as it found them, so a run that rewrote them re-keys itself and the run after it, which finds them tidy, is the one the cache keeps. It does not declare mutatesSources: the \"sources\" write resource would order every reader of the project's sources before it, among them the test steps its own build reaches, a cycle, and with \"source-fixes\" the test generation would lose its shared execution with the build's. It declares the modules go.sum and go.work.sum verify. GOPROXY is a cache-key input because it decides WHETHER tidy runs: `off` forbids every module download, tidy resolves a module graph wider than the build list `putnami install` warms, so the task reports a no-op instead of spawning a command that cannot resolve anything. PUTNAMI_OFFLINE_DEPENDENCIES is a cache-key input for the same reason: on a hosted run it turns GOPROXY off in every go command, whatever the inherited GOPROXY says. Keying on both variables is what keeps that offline no-op from answering a run that can resolve modules. The task stays non-deterministic on purpose: a tidy that RAN and failed is an uncacheable skip, so a transient network failure is never recorded, and so is a tidy that looked a package up through the module proxy or raised a requirement go.mod names, so a version the tree does not pin is never recorded either.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": ["build", "--phase", "tidy"],
@@ -1040,6 +1052,11 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
+        "rewrites": ["go.mod", "go.sum"],
         "effects": [
           "network",
           "toolchain-cache"
@@ -1080,6 +1097,11 @@
         "recordsSkips": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "dependencies", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "effects": [
           "network",
           "toolchain-cache"
@@ -1115,6 +1137,10 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "gen": {
             "kind": "directory",
@@ -1189,6 +1215,10 @@
         "sourceBound": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "design": {
             "kind": "directory",
@@ -1282,6 +1312,10 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "bin": {
             "kind": "directory",
@@ -1341,6 +1375,10 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "modules", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "bin": {
             "kind": "directory",
@@ -1474,6 +1512,11 @@
         "maxProjects": 12
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "dependencies", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
+        "mutatesSourcesUnder": "fix",
         "mutatesSources": true,
         "effects": [
           "network",
@@ -1521,6 +1564,10 @@
         "maxProjects": 12
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "dependencies", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "effects": [
           "network",
           "toolchain-cache"
@@ -1583,6 +1630,10 @@
         "maxProjects": 12
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "dependencies", "lockfile": "go.sum" },
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "effects": [
           "network",
           "toolchain-cache"
@@ -1808,6 +1859,9 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "go", "input": "workspaceModules", "lockfile": "go.work.sum" }
+        ],
         "outputs": {
           "schema": {
             "kind": "file",

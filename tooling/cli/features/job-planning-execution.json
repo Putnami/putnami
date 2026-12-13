@@ -272,6 +272,7 @@
             "without-it-a-changed-tree-run-keys-only-what-the-change-reaches",
             "a-changed-leaf-run-works-only-on-what-it-reaches",
             "a-warm-provider-source-change-works-only-on-what-it-reaches",
+            "an-unchanged-run-after-a-typescript-build-is-answered-from-memory",
             "a-warm-project-configuration-change-plans-only-what-it-reaches",
             "a-warm-project-configuration-change-keys-only-what-it-reaches"
           ]
@@ -311,7 +312,7 @@
             "a-replayed-failure-blocks-its-dependents",
             "a-replayed-failure-reports-its-provenance-and-original-output",
             "only-a-failure-the-key-explains-is-recorded",
-            "a-go-work-workspace-without-nested-clients-run-twice-executes-no-task",
+            "a-go-work-workspace-with-a-nested-client-run-twice-executes-no-task",
             "one-run-counts-one-observation-per-key",
             "a-recorded-failure-stays-local",
             "a-success-clears-the-recorded-failure",

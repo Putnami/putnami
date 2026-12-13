@@ -65,10 +65,14 @@ func (k KeyInputs) writes(job *jobmodel.ScheduledJob, scanner *selectionScanner)
 	for i, output := range writes.outputs {
 		writes.outputs[i] = output.withRegion()
 	}
-	if RewritesSourceTree(job) {
+	switch {
+	case RewritesSourcesAnywhere(job):
 		for _, read := range k.reads(job, scanner) {
 			writes.rewritten = append(writes.rewritten, read.Region())
 		}
+	case len(DeclaredRewrites(job)) > 0:
+		// A task that names the files it rewrites writes those alone.
+		writes.rewritten = append(writes.rewritten, store.PathsRegion(RewrittenFilePaths(k.Workspace.Root, job)))
 	}
 	return writes
 }

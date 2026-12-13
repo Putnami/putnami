@@ -11,28 +11,46 @@ import (
 )
 
 // A restore over a destination that already holds the entry's output leaves
-// it untouched: the same inodes, so the file index answers its digests on the
-// next run. Any difference makes the restore write the whole output.
+// it untouched: no swap, no rename, no write, so every path keeps its inode
+// and its change time, and the file index answers its digests on the next
+// run. Any difference makes the restore write the whole output.
 func TestARestoreLeavesADestinationThatHoldsTheOutput(t *testing.T) {
 	s := NewLocalStore(t.TempDir())
 	entry := ingestDirAndFile(t, s, "held-key")
 	parent := t.TempDir()
 	dist, tool := filepath.Join(parent, "dist"), filepath.Join(parent, "tool")
-	restore := func() {
+	restore := func() (wrote bool) {
 		t.Helper()
-		if _, err := s.MaterializeTaskOutput(entry, "dist", dist, ""); err != nil {
-			t.Fatal(err)
+		for id, dest := range map[string]string{"dist": dist, "tool": tool} {
+			w, err := s.MaterializeTaskOutput(entry, id, dest, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			wrote = wrote || w
 		}
-		if _, err := s.MaterializeTaskOutput(entry, "tool", tool, ""); err != nil {
-			t.Fatal(err)
-		}
+		return wrote
 	}
 	restore()
 	held := snapshotInodes(t, dist)
 	heldTool := snapshotInodes(t, parent, "tool")
-	restore()
+	changed := func(info os.FileInfo) int64 {
+		ctime, _, _, _, ok := fileChangeTime(info)
+		if !ok {
+			t.Skip("no change time on this platform")
+		}
+		return ctime
+	}
+	if restore() {
+		t.Error("a restore over a destination that holds the output reports a write")
+	}
 	assertSameInodes(t, dist, held)
 	assertSameInodes(t, parent, heldTool)
+	for rel, before := range held {
+		now, err := os.Lstat(filepath.Join(dist, filepath.FromSlash(rel)))
+		if err == nil && changed(now) != changed(before) {
+			t.Errorf("%s changed: the restore wrote it in place", rel)
+		}
+	}
 	assertTree(t, dist, map[string]string{"main.js": "built", "sub/chunk.js": "chunk"})
 	assertFile(t, tool, "#!/bin/sh\necho tool\n")
 

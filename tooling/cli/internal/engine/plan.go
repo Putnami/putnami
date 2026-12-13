@@ -833,8 +833,10 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 			if writer == bound {
 				continue
 			}
-			writes := !modeljobs.UsesDeclaredCapture(writer) || cachekey.RewritesSourceTree(writer)
-			for _, path := range cachekey.DeclaredOutputPaths(cachekey.WorkspaceRoots{Root: ws.Root}, writer, &scheduler.JobResult{}) {
+			writes := !modeljobs.UsesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer)
+			paths := append(cachekey.DeclaredOutputPaths(cachekey.WorkspaceRoots{Root: ws.Root}, writer, &scheduler.JobResult{}),
+				cachekey.RewrittenFilePaths(ws.Root, writer)...)
+			for _, path := range paths {
 				writes = writes || strings.HasPrefix(path+string(filepath.Separator), root) || strings.HasPrefix(root, path+string(filepath.Separator))
 			}
 			if writes {
