@@ -38,6 +38,10 @@ const errors: string[] = [];
 console.error = (...args: unknown[]) => {
   errors.push(args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' '));
 };
+// A navigation that throws past the router rejects with no one awaiting it.
+process.on('unhandledRejection', (reason) => {
+  errors.push(`unhandled rejection: ${reason instanceof Error ? reason.message : String(reason)}`);
+});
 
 const browser = new Window({ url: 'http://localhost/page' });
 let scrolls: Scroll[] = [];
@@ -55,6 +59,8 @@ Object.assign(globalThis, {
   navigator: browser.navigator,
   sessionStorage: browser.sessionStorage,
   MouseEvent: browser.MouseEvent,
+  // The router announces each navigation with a CustomEvent the window must accept.
+  CustomEvent: browser.CustomEvent,
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
 });
 
@@ -118,10 +124,11 @@ Object.assign(browser, {
   __staticRouterHydrationData: { loaderData: { layout: { id: 'layout' }, page: { id: 'page' } } },
 });
 
-/** Wait until `done` holds, for at most the timeout. */
-async function waitFor(done: () => boolean): Promise<void> {
+/** Wait until `done` holds; past the timeout, fail with what `waiting` says. */
+async function waitFor(done: () => boolean, waiting: () => string): Promise<void> {
   const deadline = Date.now() + TIMEOUT_MS;
-  while (!done() && Date.now() < deadline) {
+  while (!done()) {
+    if (Date.now() >= deadline) throw new Error(`${waiting()} after ${TIMEOUT_MS} ms`);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -129,21 +136,44 @@ async function waitFor(done: () => boolean): Promise<void> {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const rendered = () => document.querySelector('[data-testid="rendered"]')?.textContent ?? '';
 
+// The router listens to `popstate` from the effect that runs once React has
+// committed the hydrated tree, so that listener marks a page that follows
+// links and history steps. Before it, a click or a `popstate` reaches no router.
+let routerListens = false;
+const addEventListener = browser.addEventListener.bind(browser);
+browser.addEventListener = ((type: string, ...rest: unknown[]) => {
+  if (type === 'popstate') routerListens = true;
+  return (addEventListener as (type: string, ...rest: unknown[]) => void)(type, ...rest);
+}) as typeof browser.addEventListener;
+
 await hydratePage('root', routes as never);
-await settle();
+await waitFor(
+  () => routerListens,
+  () => 'the hydrated router listened to no popstate',
+);
 
 const report: FragmentNavigationReport = { steps: {}, errors };
 
 /**
  * Run one step from scroll position `y`, wait until the page renders `target`
- * and settles, and keep the scrolls and loads it made.
+ * and settles, and keep the scrolls and loads it made. A page that never
+ * renders `target` fails the run rather than records what it rendered.
  */
-async function step(name: string, y: number, target: string, go: () => void): Promise<void> {
+async function step(
+  name: string,
+  y: number,
+  target: string,
+  go: () => void,
+  landed: () => boolean = () => true,
+): Promise<void> {
   scrollY = y;
   scrolls = [];
   loads = [];
   go();
-  await waitFor(() => rendered() === target);
+  await waitFor(
+    () => rendered() === target && landed(),
+    () => `step ${name}: the page rendered ${JSON.stringify(rendered())} instead of ${JSON.stringify(target)}`,
+  );
   await settle();
   report.steps[name] = { rendered: rendered(), scrolls, loads };
 }
@@ -166,7 +196,13 @@ await step('backDropsTheFragment', SECTION_Y, '/page', () => browser.history.bac
 await step('forwardToTheFragment', 0, '/page#section', () => browser.history.forward());
 // A link and a revalidation that drop or keep the fragment still run the loaders.
 await step('linkDropsTheFragment', SECTION_Y, '/page', () => click('page'));
-await step('revalidate', 0, '/page', () => click('revalidate'));
+await step(
+  'revalidate',
+  0,
+  '/page',
+  () => click('revalidate'),
+  () => loads.length === 2,
+);
 await step('queryLink', 0, '/page?tab=2', () => click('query'));
 
 process.stdout.write(`${JSON.stringify(report)}\n`);
