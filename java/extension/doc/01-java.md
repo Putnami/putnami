@@ -201,6 +201,9 @@ read up to its first character that is neither a digit nor a dot:
 | No pinned JDK matches, such as `.java-version` 23 | The task fails with `stacks.toolchain_mismatch` or `stacks.toolchain_missing`; set `toolchain.check` to `warn` to run the machine's anyway |
 | No `.java-version` | The warning `stacks.toolchain_unpinned`: the cache key carries no Java version |
 
+When `JAVA_HOME` names a JDK, the check runs its `javac`, and its `bin` comes
+first on the steps' `PATH`: the JDK checked is the one Maven and Gradle run.
+
 Java 8 is both 8 and 1.8: its `javac` prints `1.8.0_512`, which `8`, `1.8`,
 `1.8.0` and `8.0.512` accept. `.java-version` `1.8.0_512` states `1.8.0`, so
 its update number is not compared.
@@ -366,6 +369,60 @@ warning. The task's key reads `putnami.features.json` and `features/*.json`,
 so a new check reruns it. See
 [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
+## The environment a task runs with
+
+The manifest catalogs every variable and machine file Maven, Gradle and the
+JDK read, and a cached task's key reads what the catalog names. A setting
+that changes what the tools produce is written in the workspace, never taken
+from the shell:
+
+| Setting | Where it is written |
+|---|---|
+| `MAVEN_OPTS` | `.mvn/jvm.config`, one JVM option per line |
+| `MAVEN_ARGS` | `.mvn/maven.config`, one Maven option per line |
+| `GRADLE_OPTS`, `JAVA_OPTS` | `org.gradle.jvmargs` in `gradle.properties` |
+| `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS` | `options["@putnami/java"].environment` in `putnami.workspace.json` or a project's `putnami.json` |
+
+```json
+{
+  "options": {
+    "@putnami/java": { "environment": { "JAVA_TOOL_OPTIONS": "-Dfile.encoding=UTF-8" } }
+  }
+}
+```
+
+The native files are inputs of every task that runs Maven or Gradle, and a
+configured option setting keys `lint`, `test`, `build` and `package`.
+
+- Machine values, such as `JAVA_HOME`, `MAVEN_HOME`, `ANDROID_HOME`,
+  `SDKMAN_DIR` or `ASDF_*_VERSION`, reach the task, and their digest is in its
+  key.
+- `MAVEN_SKIP_RC=1` is set on every step: the `mvn` script reads none of
+  `/etc/mavenrc`, `/usr/local/etc/mavenrc` and `~/.mavenrc`.
+- Gradle runs with `GRADLE_USER_HOME` set to `.putnami/gradle` under the
+  workspace root. Its `gradle.properties` sets
+  `org.gradle.java.installations.auto-detect` and `auto-download` to `false`,
+  so a Gradle toolchain resolves to `JAVA_HOME`, to the JDKs the extension
+  installs, or to `org.gradle.java.installations.paths` of the build's
+  `gradle.properties`, never to a JDK found on the machine. The user's
+  `~/.gradle/gradle.properties` and `~/.gradle/init.d` never apply.
+- `~/.m2/settings.xml`, the installation's `conf/settings.xml` and
+  `/etc/maven/settings.xml`, `~/.m2/toolchains.xml` and `~/.m2/extensions.xml`
+  are machine files: their content is in the key, except the `servers` of a
+  `settings.xml`, which hold credentials. A mirror, profile or repository
+  change reruns the tasks; a password rotation does not.
+- Maven pins no artifact content and Gradle's lockfiles pin versions only,
+  so the registry configuration, the repositories of the POMs and of the
+  settings and build files, is in the key of every task that resolves.
+- Repository credentials reach a task through
+  `ORG_GRADLE_PROJECT_<name>Username` and `ORG_GRADLE_PROJECT_<name>Password`,
+  never through its key. A variable a `settings.xml` reads as `${env.NAME}`,
+  or a build script through `System.getenv`, reaches a task only when the
+  project declares it as a capability, in
+  `options.<command>.capabilities`, which keys its presence alone; never as an
+  `envInputs`, which would key its value. Another `ORG_GRADLE_PROJECT_*`
+  property belongs in `gradle.properties`.
+
 ## What reaches the cache key
 
 A task's key covers the component's files its task reads, the build-root
@@ -530,8 +587,6 @@ declare. The design of the stack core is in
 - The image's JRE follows the JDK that ran the build, not a Gradle toolchain
   the build compiles for: a `jvmToolchain(25)` build run on JDK 21 names
   `--docker-base-image` with a Java 25 base.
-- A JDK found only through `JAVA_HOME`, with no `javac` on `PATH`, is not
-  seen: the task installs one.
 - A library is published by its own build, not by `putnami publish`.
 - There is no `workspace-fetch`, the job that fills a dependency cache ahead
   of a hosted run without running repository code: resolving a Gradle build's
@@ -546,9 +601,6 @@ declare. The design of the stack core is in
   only. The platforms and build tools are left to the Android Gradle plugin.
   A build that applies the Android plugin only through a convention plugin is
   not seen as Android.
-- Credentials for a private Maven or Gradle repository are the build's own:
-  `~/.m2/settings.xml`, `~/.gradle/gradle.properties` or the environment the
-  build reads. The extension passes none.
 - There is no `deps-upgrade`: a Gradle or Maven build moves its versions with
   its own tools, such as a version catalog update plugin or the versions
   plugin of Maven.

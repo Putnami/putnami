@@ -277,6 +277,37 @@ warning. The task's key reads `putnami.features.json` and `features/*.json`,
 so a new check reruns it. See
 [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
+## The environment a task runs with
+
+`Package.swift` can read any variable through `ProcessInfo`, and `xcodebuild`
+reads build settings from the environment, so a cached Swift task receives
+only the variables the manifest catalogs. A compiler or build setting, `CC`,
+`CXX`, `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, `OTHER_SWIFT_FLAGS`,
+`SWIFT_OPTIMIZATION_LEVEL`, `GCC_PREPROCESSOR_DEFINITIONS`,
+`ONLY_ACTIVE_ARCH`, `ARCHS`, `CODE_SIGNING_ALLOWED`, `CODE_SIGN_IDENTITY` or
+`DEVELOPMENT_TEAM`, is written in `options["@putnami/swift"].environment`,
+and keys `build`, `test` and `package`; one set in the shell that differs is
+refused.
+
+```json
+{
+  "options": {
+    "@putnami/swift": { "environment": { "OTHER_SWIFT_FLAGS": "-warnings-as-errors" } }
+  }
+}
+```
+
+- Machine values, such as `DEVELOPER_DIR`, `TOOLCHAINS`, `SDKROOT` or
+  `SWIFT_EXEC`, reach the task, and their digest is in its key, with the
+  content of `~/.swiftpm/configuration/mirrors.json` and `registries.json`.
+- `build` and `test` keys read the host platform: a build on another
+  operating system or architecture runs again.
+- A package's own `.swiftpm/configuration/mirrors.json` and `registries.json`
+  are in its `manifests` set.
+- Any other variable reaches no cached task. A test that needs one declares it
+  in `envInputs`, which keys its value, or as a capability, which keys its
+  presence.
+
 ## What reaches the cache key
 
 Each task reads the files of its selector, `swift:lint`, `swift:test` or
@@ -287,7 +318,7 @@ Each task reads the files of its selector, `swift:lint`, `swift:test` or
 | `sources` | `Sources/**`, `Plugins/**` | `**`: every file of the project's directory |
 | `swiftSources` | | `**/*.swift` |
 | `tests` | `Tests/**` | (in `sources`) |
-| `manifests` | `Package.swift`, `Package@swift-*.swift` | `*.xcodeproj/project.pbxproj`, `*.xcodeproj/xcshareddata/**` |
+| `manifests` | `Package.swift`, `Package@swift-*.swift`, `.swiftpm/configuration/mirrors.json`, `.swiftpm/configuration/registries.json` | `*.xcodeproj/project.pbxproj`, `*.xcodeproj/xcshareddata/**` |
 | `lintConfig` | `.swift-format`, in the component and at the workspace root | the same |
 | `lockfiles` | `Package.resolved` | `*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` |
 
