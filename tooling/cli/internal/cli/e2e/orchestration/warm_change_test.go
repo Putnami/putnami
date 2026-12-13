@@ -179,7 +179,9 @@ func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T
 			t.Fatal(err)
 		}
 		d := w.edited("putnami.workspace.json", string(data)+"\n")
-		if d.PlansComputed == 0 || d.ProjectsReloaded != 0 || !strings.Contains(d.Replanned, "putnami.workspace.json") || d.TasksAnswered != 0 {
+		// The decision names the file; Replanned does only when the worker
+		// still offered the held engine run, which the run before decides.
+		if d.PlansComputed == 0 || d.ProjectsReloaded != 0 || !strings.Contains(d.Reason, "putnami.workspace.json") || d.TasksAnswered != 0 {
 			t.Errorf("after an edit of the workspace's configuration: %+v, want the run to load, plan and key again", d)
 		}
 	})
