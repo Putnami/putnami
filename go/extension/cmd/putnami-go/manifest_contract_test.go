@@ -1642,22 +1642,38 @@ func TestServeDeclaresTheProcessEffect(t *testing.T) {
 	}
 }
 
-// TestOnlyTheGolangciFixTaskMutatesSources pins the check/fix split. The lint
+// TestOnlyTheFixingTasksMutateSources pins the check/fix split. The lint
 // pipeline runs `lint-golangci-fix` when params.fix is true and
 // `lint-golangci-readonly` when it is false; only the first passes --fix to
-// golangci-lint, so only it declares source mutation — together with the
-// project-scoped "sources" write resource, because that resource, not the flag,
-// is what the planner serializes conflicting jobs on. staticcheck has no fix
-// mode at all, so its single task serves both pipelines read-only.
-func TestOnlyTheGolangciFixTaskMutatesSources(t *testing.T) {
+// golangci-lint, so only it declares source mutation, under fix — together
+// with the project-scoped "sources" write resource, because that resource, not
+// the flag, is what the planner serializes conflicting jobs on. staticcheck
+// has no fix mode at all, so its single task serves both pipelines read-only.
+// build-tidy rewrites go.mod and go.sum alone, so it names them in
+// declares.rewrites instead of declaring source mutation: the "sources"
+// resource would order the readers of the project's sources against it.
+func TestOnlyTheFixingTasksMutateSources(t *testing.T) {
 	m := loadExtensionManifest(t)
+	mutatingTasks := map[string]bool{"lint-golangci-fix": true}
 	fixTasks := map[string]bool{"lint-golangci-fix": true}
+	rewrites := map[string][]string{"build-tidy": {"go.mod", "go.sum"}}
+	underFix := map[string]string{"lint-golangci-fix": "fix"}
 
 	for _, name := range sortedTaskNames(m) {
 		task := m.Tasks[name]
 		mutates := task.Declares != nil && task.Declares.MutatesSources
-		if mutates != fixTasks[name] {
-			t.Errorf("task %q mutatesSources = %t, want %t", name, mutates, fixTasks[name])
+		if mutates != mutatingTasks[name] {
+			t.Errorf("task %q mutatesSources = %t, want %t", name, mutates, mutatingTasks[name])
+		}
+		under := ""
+		if task.Declares != nil {
+			under = task.Declares.MutatesSourcesUnder
+		}
+		if under != underFix[name] {
+			t.Errorf("task %q mutatesSourcesUnder = %q, want %q", name, under, underFix[name])
+		}
+		if got := task.DeclaredRewrites(); !slices.Equal(got, rewrites[name]) {
+			t.Errorf("task %q rewrites = %v, want %v", name, got, rewrites[name])
 		}
 		if mutates != declaresSourceWrite(task) {
 			t.Errorf("task %q mutatesSources = %t but sources write resource = %t; the two must agree",
@@ -3061,6 +3077,43 @@ func TestLifecycleCommandsWaitForClientGeneration(t *testing.T) {
 		}
 		if !slices.Contains(command.DependsOn, "client-generate") {
 			t.Errorf("command %q dependsOn = %v, want it to include client-generate", name, command.DependsOn)
+		}
+	}
+}
+
+// TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies pins the
+// declared dependencies: every task that keys go.sum or go.work.sum declares
+// the modules that lockfile verifies, through the port that keys it, and every
+// cached task that reaches the network and keys a lockfile declares one. A
+// changed lockfile then re-keys exactly the tasks that declare it, and none
+// hides the modules it reads from its contract.
+func TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies(t *testing.T) {
+	m := loadExtensionManifest(t)
+	lockfiles := []string{"go.sum", "go.work.sum"}
+	for _, name := range sortedTaskNames(m) {
+		task := m.Tasks[name]
+		declared := map[string]bool{}
+		if task.Declares != nil {
+			for _, dependency := range task.Declares.Dependencies {
+				if dependency.Ecosystem != "go" {
+					t.Errorf("task %q declares a dependency of ecosystem %q, want go", name, dependency.Ecosystem)
+				}
+				declared[dependency.Input+" "+dependency.Lockfile] = true
+			}
+		}
+		for portName, port := range task.Inputs {
+			if port.From != proto.TaskInputFromProject && port.From != proto.TaskInputFromWorkspace && port.From != proto.TaskInputFromClosure {
+				continue
+			}
+			for _, lockfile := range lockfiles {
+				if slices.Contains(port.Files, lockfile) && !declared[portName+" "+lockfile] {
+					t.Errorf("task %q keys %s through input %q but does not declare the modules it verifies", name, lockfile, portName)
+				}
+			}
+		}
+		network := task.Declares != nil && slices.Contains(task.Declares.Effects, proto.EffectNetwork)
+		if network && task.Cache.IsEnabled() && len(task.Inputs) > 0 && len(declared) == 0 {
+			t.Errorf("cached task %q reaches the network and keys its inputs, but declares no lockfile-verified dependency", name)
 		}
 	}
 }

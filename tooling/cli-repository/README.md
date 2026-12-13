@@ -144,6 +144,8 @@ tests.
 - `internal/cli/e2e/nxdelegation.TestAnNxPnpmWorkspaceImportsAndRunsItsOwnNodeTools`
 - `internal/cli/e2e/nxdelegation.TestTheWorkspaceAdoptsOnlyTheProjectsTheNxGraphLists`
 - `internal/cli/e2e/orchestration.TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestATidyRunTwiceOnAnUncommittedTreeExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestATidyThatRewritesItsModuleSettlesInOneRun`
 - `internal/cli/e2e/orchestration.TestATscOutputGitDoesNotIgnoreIsRefusedOnceItKeysTheBuild`
 - `internal/cli/e2e/orchestration.TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`
 - `internal/cli/e2e/orchestration.TestAgentAttributionIsServedFromTheCacheUnderItsMessageAndOption`
