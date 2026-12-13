@@ -58,7 +58,7 @@ var taskEnvInherited = []string{
 	"UNDECLARED=x", "GOFLAGS=-race", "TZ=Europe/Paris", "LANG=fr_FR.UTF-8",
 	"TOOL_LIBS=/opt/libs", "TOOL_CACHE=/var/cache/tool",
 	"TOOL_MIRROR=https://mirror", "TOOL_TOKEN_MAIN=secret",
-	"SAMPLE_IN=in", "SAMPLE_DECLARED=declared", "TOOLFLAGS=-taskEnvInherited",
+	"SAMPLE_IN=in", "SAMPLE_DECLARED=declared", "TOOLFLAGS=-inherited",
 }
 
 func taskEnvValues(env []string, name string) []string {
@@ -114,7 +114,7 @@ func TestCloses_CachedFetchInstallAndProducersCloseOthersStayOpen(t *testing.T) 
 	withoutCatalog := taskEnvJob("build", true)
 	withoutCatalog.Extension.Environment = nil
 	if ClosesTaskEnvironment(withoutCatalog) {
-		t.Error("a task of an extension without a taskEnvCatalog is closed")
+		t.Error("a task of an extension without a catalog is closed")
 	}
 }
 
@@ -127,7 +127,7 @@ func TestClosed_AdmitsTheBaseTheCatalogAndTheDeclaredNames(t *testing.T) {
 		"SAMPLE_IN": "in", "SAMPLE_DECLARED": "declared",
 	} {
 		if got := taskEnvLast(env, name); got != want {
-			t.Errorf("%s = %q, want the taskEnvInherited %q", name, got, want)
+			t.Errorf("%s = %q, want the inherited %q", name, got, want)
 		}
 	}
 	for _, name := range []string{"UNDECLARED", "GOFLAGS"} {
@@ -155,7 +155,7 @@ func TestClosed_ACredentialReachesOnlyANetworkTask(t *testing.T) {
 		t.Errorf("the catalog's credential location TOOL_CONFIG_DIR = %q, want it under the workspace root", got)
 	}
 	if got := taskEnvLast(offline, "TOOL_NETRC"); got != os.DevNull {
-		t.Errorf("the taskEnvCatalog's credential location TOOL_NETRC = %q, want empty", got)
+		t.Errorf("the catalog's credential location TOOL_NETRC = %q, want empty", got)
 	}
 
 	network := ClosedTaskEnvironment(taskEnvJob(extensionproto.WorkspaceFetchCommand, false, extensionproto.EffectNetwork), taskEnvInherited, taskEnvRequest())
@@ -168,7 +168,7 @@ func TestClosed_ACredentialReachesOnlyANetworkTask(t *testing.T) {
 }
 
 func TestClosed_SetsSettingsFixedValuesTZAndLANGLast(t *testing.T) {
-	spectest.Proves(t, taskEnvSpec, "a-closed-task-receives-only-what-its-key-reads", "the-fixed-taskEnvValues-and-settings-are-set-taskEnvLast")
+	spectest.Proves(t, taskEnvSpec, "a-closed-task-receives-only-what-its-key-reads", "the-fixed-values-and-settings-are-set-last")
 	env := ClosedTaskEnvironment(taskEnvJob("build", true), taskEnvInherited, taskEnvRequest())
 	for name, want := range map[string]string{
 		"TOOLFLAGS": "-configured", "TOOL_HOME": "/ws/.tool", "TOOL_COLOR": "never",
@@ -178,15 +178,15 @@ func TestClosed_SetsSettingsFixedValuesTZAndLANGLast(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
-	if slices.Contains(env, "TOOLFLAGS=-taskEnvInherited") || slices.Contains(env, "TZ=Europe/Paris") {
-		t.Error("an taskEnvInherited setting or time zone reached a closed task")
+	if slices.Contains(env, "TOOLFLAGS=-inherited") || slices.Contains(env, "TZ=Europe/Paris") {
+		t.Error("an inherited setting or time zone reached a closed task")
 	}
 }
 
 func TestRefusals_NameTheLineToWrite(t *testing.T) {
-	spectest.Proves(t, taskEnvSpec, "an-taskEnvInherited-setting-that-contradicts-the-configuration-fails", "a-contradicting-setting-fails-with-the-line-to-write")
+	spectest.Proves(t, taskEnvSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "a-contradicting-setting-fails-with-the-line-to-write")
 	ext := &extensionmodel.ExtensionDescription{Name: "@sample/tool", Environment: taskEnvCatalog()}
-	refusals := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-taskEnvInherited", "TOOL_OPTIONS=-x"}, map[string]string{"TOOLFLAGS": "-configured"})
+	refusals := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-inherited", "TOOL_OPTIONS=-x"}, map[string]string{"TOOLFLAGS": "-configured"})
 	if len(refusals) != 2 {
 		t.Fatalf("refusals = %q, want two", refusals)
 	}
@@ -199,7 +199,7 @@ func TestRefusals_NameTheLineToWrite(t *testing.T) {
 }
 
 func TestRefusals_AnEqualValueOrAMachineVariablePasses(t *testing.T) {
-	spectest.Proves(t, taskEnvSpec, "an-taskEnvInherited-setting-that-contradicts-the-configuration-fails", "an-equal-value-or-a-machine-variable-passes")
+	spectest.Proves(t, taskEnvSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "an-equal-value-or-a-machine-variable-passes")
 	ext := &extensionmodel.ExtensionDescription{Name: "@sample/tool", Environment: taskEnvCatalog()}
 	got := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-configured", "TOOL_LIBS=/opt/libs", "TOOL_OPTIONS=", "UNDECLARED=x"},
 		map[string]string{"TOOLFLAGS": "-configured"})
@@ -207,7 +207,7 @@ func TestRefusals_AnEqualValueOrAMachineVariablePasses(t *testing.T) {
 		t.Errorf("refusals = %q, want none", got)
 	}
 	if got := EnvironmentRefusals(&extensionmodel.ExtensionDescription{Name: "@sample/plain"}, []string{"TOOLFLAGS=x"}, nil); got != nil {
-		t.Errorf("an extension without a taskEnvCatalog refused %q", got)
+		t.Errorf("an extension without a catalog refused %q", got)
 	}
 }
 
@@ -220,10 +220,10 @@ func TestProbeEnv_ReceivesNoSetting(t *testing.T) {
 		}
 	}
 	if taskEnvLast(env, "TOOL_LIBS") != "/opt/libs" || taskEnvLast(env, "TOOL_COLOR") != "never" || taskEnvLast(env, "TZ") != "UTC" {
-		t.Errorf("the probe lost its machine names or fixed taskEnvValues: %q", env)
+		t.Errorf("the probe lost its machine names or fixed values: %q", env)
 	}
 	if got := ProbeEnvironment(nil, taskEnvInherited); !slices.Equal(got, taskEnvInherited) {
-		t.Error("the probe of an extension without a taskEnvCatalog changed its environment")
+		t.Error("the probe of an extension without a catalog changed its environment")
 	}
 }
 
