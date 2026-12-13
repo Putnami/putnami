@@ -571,6 +571,52 @@
               "a-rewrite-names-a-keyed-project-file"
             ]
           }
+        },
+        {
+          "id": "the-environment-catalogue-requires-rung-40",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-catalogue-or-setting-or-registries-input-is-stamped-40",
+              "a-manifest-stamped-below-40-does-not-load"
+            ]
+          }
+        },
+        {
+          "id": "an-environment-catalogue-classes-each-name-once",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-name-has-one-class",
+              "a-source-or-location-states-its-evidence",
+              "a-native-file-setting-names-file-and-entry",
+              "machine-files-fixed-values-and-path-tools-are-well-formed"
+            ]
+          }
+        },
+        {
+          "id": "a-task-reads-settings-and-registries-through-its-ports",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-setting-port-names-a-catalogued-setting",
+              "a-registries-port-names-its-ecosystem",
+              "an-env-port-reads-no-setting-source-location-or-credential",
+              "the-contract-digest-holds-the-ports"
+            ]
+          }
         }
       ]
     }

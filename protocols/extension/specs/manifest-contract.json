@@ -150,6 +150,18 @@
     {
       "id": "a-task-declares-its-dependencies-and-writes",
       "text": "Contract 39 adds lockfile-verified dependencies, parameter-gated mutation and file rewrites, raising no floor."
+    },
+    {
+      "id": "the-environment-catalogue-requires-rung-40",
+      "text": "An environment catalogue or a setting or registries input requires contract 40 and does not load below it."
+    },
+    {
+      "id": "an-environment-catalogue-classes-each-name-once",
+      "text": "The catalogue classes each variable once, as setting, machine, source, location or credential; a source or a location states its evidence."
+    },
+    {
+      "id": "a-task-reads-settings-and-registries-through-its-ports",
+      "text": "A setting port names a catalogued setting without a native file and a registries port names its ecosystem; the contract digest holds both."
     }
   ],
   "decisions": [
