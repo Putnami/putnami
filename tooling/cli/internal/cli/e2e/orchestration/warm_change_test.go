@@ -59,8 +59,12 @@ var warmProvidersFiles = map[string]string{
 //     looked up, and the fixed part: the tasks whose key reads the
 //     repository's Git candidates, which any change reaches.
 //
-// A source edit that moves the provider's answer, an import of the other
-// workspace module that go.work resolves, loads and plans again. Each run
+// An edit of a project's configuration reads it again alone, plans again only
+// the units of the projects it reaches, and keys and looks up only their
+// tasks and the fixed part; every task whose key moved is keyed. An edit of
+// the workspace's configuration, and a source edit that moves the provider's
+// answer (an import of the other workspace module that go.work resolves),
+// load and plan again. Each run
 // gives the tasks, keys and exit code a run in its own process gives. A run
 // after one that executed the TypeScript build rewrites its output directory,
 // so no later run is held: each edit that ends a worker's holding is its own
@@ -69,6 +73,7 @@ func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T
 	repotest.Require(t)
 	clitest.RequireShell(t)
 	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-warm-provider-source-change-works-only-on-what-it-reaches")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-warm-project-configuration-change-keys-only-what-it-reaches")
 	// The subtests share one Putnami home, so the extension runtimes are
 	// prepared once.
 	home := t.TempDir()
@@ -109,6 +114,74 @@ func TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches(t *testing.T
 			"@putnami/go", "core")
 		w.warm("an unchanged run after an edit of core/core.go")
 		changedSource("web/src/index.ts", "export const add = (a: number, b: number): number => b + a;\n", "@putnami/typescript", "web")
+	})
+
+	// configurationEdits are edits of a project's configuration, each with
+	// the projects whose units it plans again. A run after one executes the
+	// TypeScript build, whose key reads the Git candidates and so the
+	// membership every project's configuration is part of: each edit is its
+	// subtest's last.
+	configurationEdits := []struct {
+		name, rel, content string
+		reached            []string
+	}{
+		// An option of a project reaches its tasks.
+		{"an option", "app/putnami.json", `{"name": "app", "extensions": ["@putnami/go"], "options": {"test": {"race-changed": false}}}`, []string{"/app"}},
+		// A tag moves the project's identity, which its tasks' keys fold.
+		{"a tag", "core/putnami.json", `{"name": "core", "extensions": ["@putnami/go"], "tags": ["base"]}`, []string{"/core"}},
+		// A dependency moves the project's identity and its closure, and asks
+		// the dependency for the steps the project's upstream references name.
+		{"a dependency", "app/putnami.json", `{"name": "app", "extensions": ["@putnami/go"], "dependencies": ["core"]}`, []string{"/app", "/core"}},
+		// An option of the TypeScript package.
+		{"an option of the TypeScript package", "web/putnami.json", `{ "name": "web", "extensions": ["@putnami/typescript"], "options": {"test": {"types": false}} }`, []string{"/web"}},
+	}
+	for _, edit := range configurationEdits {
+		t.Run("a project's configuration: "+edit.name, func(t *testing.T) {
+			w := newWarmProviders(t, home)
+			// A run after the edit reads that configuration again, loads no
+			// workspace, plans again only the units of the projects it
+			// reaches, and keys and looks up only its tasks and the fixed
+			// part. Every task whose key a run in its own process computes
+			// otherwise than the held run did is keyed, and every task
+			// answered from memory has the key that run computes (edited
+			// compares every key).
+			held := taskKeys(sessionTasks(t, w.root))
+			d := w.edited(edit.rel, edit.content+"\n")
+			cold := taskKeys(sessionTasks(t, w.root))
+			moved, bound := 0, 0
+			for task, key := range cold {
+				if held[task] != key {
+					moved++
+				}
+				if slices.ContainsFunc(edit.reached, func(project string) bool { return strings.HasPrefix(task, project+":") }) ||
+					slices.Contains(candidateKeyed, task) {
+					bound++
+				}
+			}
+			switch {
+			case d.ProjectsReloaded != 1 || d.WorkspaceLoads != 0 || d.PlansComputed != 0 || d.Replanned != "":
+				t.Errorf("%+v, want the configuration read again alone, and no load or plan", d)
+			case !slices.Equal(d.ProjectsReplanned, edit.reached):
+				t.Errorf("the units of %v were planned again, want those of %v", d.ProjectsReplanned, edit.reached)
+			case d.TasksKeyed < moved || d.TasksKeyed > bound || d.CacheLookups != d.TasksKeyed:
+				t.Errorf("%d tasks keyed and %d looked up, want at least the %d whose key moved "+
+					"and at most the %d of %v and the fixed part", d.TasksKeyed, d.CacheLookups, moved, bound, edit.reached)
+			}
+		})
+	}
+
+	t.Run("the workspace's configuration", func(t *testing.T) {
+		w := newWarmProviders(t, home)
+		// The workspace's configuration reaches what every unit reads: the
+		// run loads and plans again, and keys every task.
+		data, err := os.ReadFile(filepath.Join(w.root, "putnami.workspace.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := w.edited("putnami.workspace.json", string(data)+"\n")
+		if d.PlansComputed == 0 || d.ProjectsReloaded != 0 || !strings.Contains(d.Replanned, "putnami.workspace.json") || d.TasksAnswered != 0 {
+			t.Errorf("after an edit of the workspace's configuration: %+v, want the run to load, plan and key again", d)
+		}
 	})
 
 	t.Run("an answer that moves", func(t *testing.T) {
@@ -289,6 +362,18 @@ func sessionTasks(t *testing.T, root string) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// taskKeys maps each task of tasks, as sessionTasks renders them, to its
+// input digest.
+func taskKeys(tasks []string) map[string]string {
+	keys := make(map[string]string, len(tasks))
+	for _, task := range tasks {
+		if fields := strings.Fields(task); len(fields) >= 2 {
+			keys[fields[0]] = fields[1]
+		}
+	}
+	return keys
 }
 
 // projectTasks is the number of tasks of the project named name in the last

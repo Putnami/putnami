@@ -538,6 +538,7 @@ func (e *Engine) executeSession(
 	// entry used at or after it.
 	result := scheduler.RunPlan(ctx, scheduler.RunRequest{
 		Workspace:                      ws,
+		Reloaded:                       req.reload.plan(),
 		Plan:                           planned,
 		CommandParams:                  req.CommandParams,
 		ExtensionParams:                extensionParams,

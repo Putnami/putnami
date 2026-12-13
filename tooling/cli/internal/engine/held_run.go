@@ -935,6 +935,16 @@ type reloadedRun struct {
 	run *plannedRun
 }
 
+// plan is how the run's plan was planned from the held units, which the
+// scheduler weighs the held record against; nil for a run that planned none
+// from them.
+func (r *reloadedRun) plan() *scheduler.ReloadedPlan {
+	if r == nil || r.units == nil {
+		return nil
+	}
+	return &scheduler.ReloadedPlan{Configurations: r.configs, Projects: r.units.Computed()}
+}
+
 // runReloaded runs req on held's phases with configs, the changed project
 // configurations, read again; reason says why it cannot, and the caller then
 // loads and plans the run.

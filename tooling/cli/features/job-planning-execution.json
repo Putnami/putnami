@@ -272,7 +272,8 @@
             "without-it-a-changed-tree-run-keys-only-what-the-change-reaches",
             "a-changed-leaf-run-works-only-on-what-it-reaches",
             "a-warm-provider-source-change-works-only-on-what-it-reaches",
-            "a-warm-project-configuration-change-plans-only-what-it-reaches"
+            "a-warm-project-configuration-change-plans-only-what-it-reaches",
+            "a-warm-project-configuration-change-keys-only-what-it-reaches"
           ]
         }
       },

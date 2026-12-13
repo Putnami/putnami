@@ -34,8 +34,9 @@ import (
 //     held result, with no lookup.
 //
 // The run gives the tasks, keys and exit code a run in its own process gives
-// on the same tree. A changed project configuration is read again alone, and
-// plans again only the units of the projects it reaches; the workspace's
+// on the same tree. A changed project configuration is read again alone,
+// plans again only the units of the projects it reaches, and keys and looks
+// up only the tasks it reaches, the 3 whose keys read it; the workspace's
 // configuration reaches what the run loads and plans: that run loads and
 // plans again. Each gives the same keys too.
 func TestAChangedLeafRunWorksOnlyOnWhatItReaches(t *testing.T) {
@@ -145,6 +146,12 @@ func TestAChangedLeafRunWorksOnlyOnWhatItReaches(t *testing.T) {
 	if d.UnitsComputed != 0 || d.UnitsReused == 0 {
 		t.Errorf("after a configuration rewrite: %d units computed and %d reused, want every unit reused", d.UnitsComputed, d.UnitsReused)
 	}
+	// The keys of p001's 3 tasks read its configuration: they are keyed and
+	// looked up, and the 6 others answered from the held run.
+	if d.TasksKeyed != 3 || d.TasksAnswered != 6 || d.CacheLookups != 3 {
+		t.Errorf("after a configuration rewrite: %d tasks keyed, %d answered and %d looked up, want 3, 6 and 3",
+			d.TasksKeyed, d.TasksAnswered, d.CacheLookups)
+	}
 	sameAsItsOwnProcess("after a configuration rewrite", tasks)
 
 	// An option of the project plans again the units of that project alone.
@@ -155,6 +162,10 @@ func TestAChangedLeafRunWorksOnlyOnWhatItReaches(t *testing.T) {
 	if d.WorkspaceLoads != 0 || d.PlansComputed != 0 || d.ProjectsReloaded != 1 ||
 		!slices.Equal(d.ProjectsReplanned, []string{"/apps/p001"}) || d.UnitsComputed == 0 || d.UnitsReused == 0 {
 		t.Errorf("after a configuration change: %+v, want the units of /apps/p001 alone planned again", d)
+	}
+	if d.TasksKeyed != 3 || d.TasksAnswered != 6 || d.CacheLookups != 3 {
+		t.Errorf("after a configuration change: %d tasks keyed, %d answered and %d looked up, want 3, 6 and 3",
+			d.TasksKeyed, d.TasksAnswered, d.CacheLookups)
 	}
 	sameAsItsOwnProcess("after a configuration change", tasks)
 

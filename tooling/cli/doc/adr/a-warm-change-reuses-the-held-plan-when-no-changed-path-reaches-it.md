@@ -152,6 +152,38 @@ version of each would recompute the same function with more state to keep
 sound. Its cost is measured against the units' on this repository and on a
 large fixture, and reported with each slice.
 
+### What the scheduler keys
+
+The scheduler answers from the held record each task of the reloaded plan the
+change does not reach, as it does on any changed tree, and keys and looks up
+the others (`scheduler.ReloadedPlan`, `held_partial.go`). The plan may differ
+from the held one where the change reaches it, so its tasks are matched to
+the held ones by key, not by position. A task is reached when:
+
+- its project's units were computed again, which is every project whose
+  configuration, as the plan reads it, moved;
+- the record holds no task of its key, or one with other dependencies, another
+  baseline, or another definition, step or artifact inputs;
+- its key reads a changed configuration, as any changed path a key reads;
+- its project's metadata digest moved, or its dependency closure's identity
+  did: each project it depends on, transitively, by ID, path and metadata
+  digest;
+- it keys on the Git candidate cut, and the membership it folds moved: the
+  membership encodes every project's configuration;
+- or a task it depends on is computed (`computeDependents`, as before).
+
+The workspace's identity digest is not weighed on such a plan: a key folds the
+workspace only through its project's metadata digest, the files of its
+closure, the keys of its dependencies and, for a task that keys on the Git
+candidate cut, the membership, and each of them is weighed above for every
+task. Every other changed tree is weighed against the
+held plan whole, by position and with the workspace's identity, as before; a
+change the units do not account for (the workspace's configuration, a scope,
+a project added or removed) plans the whole run and keys every task. The test
+with the Go and TypeScript extensions holds that every task answered from
+memory has the key a run in its own process computes, and that every task
+whose key moved is keyed.
+
 ### What plans the whole run again
 
 | Change | Why the held units cannot answer |
@@ -213,6 +245,19 @@ plans again (`TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`).
 | One stat per answered entry, and one last-use stamp | scheduler | another session's collection may have removed an entry |
 | One session record per planned task | report | the session names every task of the run |
 | The settling run, in the background | worker | the run executed with the held values, which the worker then no longer holds untouched |
+
+On a change of a project's configuration, read again alone, these stay too:
+
+| Work | Where | Why it stays |
+|---|---|---|
+| The workspace index, one read | engine, load | the recorded provider view every load adopts before its checks; the probe may have rewritten it since the held run |
+| A copy of every held project, and the workspace rebuilt from them in memory: indexes, graph, contract bindings, checks, the recorded view adopted | engine, load | a project's identity, its dependency edges and the name and cycle checks are functions of every project and of the view |
+| The probe, as any run's | engine | a provider may read a project's configuration itself and answer otherwise for any project |
+| The selection, in memory | engine | it reads the workspace the changed configuration moved |
+| The digest of every project and of every unit's key | planner | a unit is taken only while what it read is the same |
+| Assembly, over every unit | planner | its passes (append order, shared-execution numbering, serialization order, `*` and `!` references, session prerequisites) depend on every job |
+| The definition and closure of every task, matched by key | scheduler | each is weighed to know whether the change reaches it; it reads no file |
+| The tasks that key on the Git candidate cut | scheduler | the membership they fold encodes every project's configuration |
 
 ## What would reopen it
 
