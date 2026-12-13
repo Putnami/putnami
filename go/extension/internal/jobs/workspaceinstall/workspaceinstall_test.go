@@ -589,6 +589,40 @@ func TestWorkspaceInstall_UnresolvableStandaloneGraphIsAWarning(t *testing.T) {
 	}
 }
 
+// A standalone member whose GOWORK=off graph names a go.work member that no
+// package it builds belongs to is warmed without a warning: workspace sync
+// writes no replace for that member, its placeholder version exists in this
+// repository alone, and its source is in the tree. app imports lib, lib
+// requires core, and no package app loads imports core.
+func TestWorkspaceInstall_WarmsAStandaloneMemberWhoseGraphNamesAnUnreachedMember(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "a-standalone-member-with-an-unreached-workspace-module-is-warmed-without-a-warning")
+	t.Parallel()
+	workspace := jobtest.RealTempDir(t)
+	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"projects":["app","lib","core"]}`)
+	jobtest.WriteFile(t, workspace, "go.work", "go 1.22\n\nuse (\n\t./app\n\t./lib\n\t./core\n)\n")
+	jobtest.WriteFile(t, workspace, "app/putnami.json", `{"publish":["go"]}`)
+	jobtest.WriteFile(t, workspace, "app/go.mod", "module example.com/app\n\ngo 1.22\n\n"+
+		"require example.com/lib v0.0.0\n\nreplace example.com/lib => ../lib\n")
+	jobtest.WriteFile(t, workspace, "app/main.go", "package main\n\nimport _ \"example.com/lib/b\"\n\nfunc main() {}\n")
+	jobtest.WriteFile(t, workspace, "lib/go.mod", "module example.com/lib\n\ngo 1.22\n\n"+
+		"require example.com/core v0.0.0\n\nreplace example.com/core => ../core\n")
+	jobtest.WriteFile(t, workspace, "lib/a/a.go", "package a\n\nimport _ \"example.com/core\"\n")
+	jobtest.WriteFile(t, workspace, "lib/b/b.go", "package b\n")
+	jobtest.WriteFile(t, workspace, "core/go.mod", "module example.com/core\n\ngo 1.22\n")
+	jobtest.WriteFile(t, workspace, "core/core.go", "package core\n")
+
+	i := newInstallJob(t, workspace, jobtest.FileURL(t.TempDir()), jobtest.CacheRoot(t), true)
+	if status := i.run(t, false); status != statusOK {
+		t.Fatalf("workspace-install = %s:\n%s", status, i.rec.Transcript())
+	}
+	if i.rec.Contains("Skipping the app build list") {
+		t.Errorf("the standalone member's build list was skipped:\n%s", i.rec.Transcript())
+	}
+	if got := i.rec.PhaseStatus("modules"); got != "success" {
+		t.Errorf("phase modules = %q, want success:\n%s", got, i.rec.Transcript())
+	}
+}
+
 func TestWorkspaceInstall_ForceRemovesTheMachineToolCopy(t *testing.T) {
 	t.Parallel()
 	workspace := jobtest.RealTempDir(t)

@@ -11,7 +11,6 @@ require (
 )
 
 replace (
-	go.putnami.dev/protocol/capabilities => ../capabilities
 	go.putnami.dev/protocol/diagnostic => ../diagnostic
 	go.putnami.dev/protocol/distribution => ../distribution
 	go.putnami.dev/protocol/features => ../features

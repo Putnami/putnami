@@ -7,6 +7,9 @@
   "extensions": [
     "/go/extension"
   ],
+  "dependencies": [
+    "/protocols/collaboration"
+  ],
   "disable": {
     "jobs": [
       "serve"

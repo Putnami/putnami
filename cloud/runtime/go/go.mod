@@ -92,8 +92,6 @@ replace (
 	go.putnami.dev/telemetry => ../../../go/framework/telemetry
 )
 
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
-
 replace go.putnami.dev/protocol/contracts => ../../../protocols/contracts
 
 replace go.putnami.dev/events => ../../../go/framework/events

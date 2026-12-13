@@ -311,13 +311,16 @@ type goClosureCase struct {
 	Name  string              `json:"name"`
 	Files map[string]string   `json:"files"`
 	Added map[string][]string `json:"added"`
-	Want  map[string]string   `json:"want"`
+	// Removed holds, per changed module, the modules whose replace sync
+	// removes; a case that removes nothing leaves it out.
+	Removed map[string][]string `json:"removed,omitempty"`
+	Want    map[string]string   `json:"want"`
 }
 
 // goClosureFingerprint is the canonical digest of goClosureCorpus(). This table
 // is the only place the closure codemod's byte-exact edits are asserted, so a
 // case weakened or dropped from it has to move the digest on purpose.
-const goClosureFingerprint = "369dd080ae78bef888101c00b8218c6f51acce34d9c7810a00ff95e8044cccc8"
+const goClosureFingerprint = "7c5061ba028fb0600ddb081634970a6424dacbc858e89b17080bbc4e6f6f5e95"
 
 func goClosureCorpus() []goClosureCase {
 	return []goClosureCase{
@@ -335,7 +338,10 @@ func goClosureCorpus() []goClosureCase {
 				"go/framework/config/go.mod": "module example.com/config\n\ngo 1.26\n\n" +
 					"require (\n\texample.com/protocol/config v0.0.0 // indirect\n)\n\n" +
 					"replace example.com/protocol/config => ../../../protocols/config\n",
-				"protocols/config/go.mod": "module example.com/protocol/config\n\ngo 1.26\n",
+				"protocols/config/go.mod":       "module example.com/protocol/config\n\ngo 1.26\n",
+				"go/framework/app/app.go":       "package app\n\nimport _ \"example.com/config\"\n",
+				"go/framework/config/config.go": "package config\n\nimport _ \"example.com/protocol/config\"\n",
+				"protocols/config/config.go":    "package config\n",
 			},
 			Added: map[string][]string{
 				"go/framework/app": {"example.com/config", "example.com/protocol/config"},
@@ -369,7 +375,11 @@ func goClosureCorpus() []goClosureCase {
 					"require example.com/app v0.0.1\n",
 				"app/go.mod": "module example.com/app\n\ngo 1.26\n\n" +
 					"require example.com/ctxutil v0.0.0\n",
-				"ctxutil/go.mod": "module example.com/ctxutil\n\ngo 1.26\n",
+				"ctxutil/go.mod":     "module example.com/ctxutil\n\ngo 1.26\n",
+				"client/client.go":   "package client\n\nimport _ \"example.com/app\"\n",
+				"block/block.go":     "package block\n\nimport _ \"example.com/app\"\n",
+				"app/app.go":         "package app\n\nimport _ \"example.com/ctxutil\"\n",
+				"ctxutil/ctxutil.go": "package ctxutil\n",
 			},
 			Added: map[string][]string{
 				"client": {"example.com/ctxutil"},
@@ -405,6 +415,9 @@ func goClosureCorpus() []goClosureCase {
 					"replace (\n\texample.com/b => ../b\n\texample.com/schema => ../schema\n)\n",
 				"b/go.mod": "module example.com/b\n\ngo 1.26\n",
 				"c/go.mod": "module example.com/c\n\ngo 1.26\n",
+				"a/a.go":   "package a\n\nimport (\n\t_ \"example.com/b\"\n\t_ \"example.com/c\"\n)\n",
+				"b/b.go":   "package b\n",
+				"c/c.go":   "package c\n",
 			},
 			Added: map[string][]string{"a": {"example.com/c"}},
 			Want: map[string]string{
@@ -414,6 +427,58 @@ func goClosureCorpus() []goClosureCase {
 					"replace example.com/c => ../c\n",
 				"b/go.mod": "module example.com/b\n\ngo 1.26\n",
 				"c/go.mod": "module example.com/c\n\ngo 1.26\n",
+			},
+		},
+		{
+			// A replace no import reaches goes, in each form sync reads: the
+			// api imports a package of lib that imports nothing, so core, which
+			// lib's other package imports, is in api's require graph and not in
+			// its import graph. A single line goes with the blank line before
+			// it, a block entry goes and the block stays for the replace sync
+			// does not write, a block left with one entry becomes the single
+			// line tidy writes, and a block left empty goes whole. lib, whose
+			// package imports core, keeps its replace.
+			Name: "a-replace-no-import-reaches-is-removed",
+			Files: map[string]string{
+				"go.work": "go 1.26\n\nuse (\n\t./source/api\n\t./source/lib\n\t./source/mixed\n\t./source/only\n\t./source/single\n" +
+					"\t./distribution/core\n)\n",
+				"source/api/go.mod": "module example.com/api\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+					"replace example.com/lib => ../lib\n\nreplace example.com/core => ../../distribution/core\n",
+				"source/api/api.go": "package api\n\nimport _ \"example.com/lib/b\"\n",
+				"source/lib/go.mod": "module example.com/lib\n\ngo 1.26\n\nrequire example.com/core v0.0.0\n\n" +
+					"replace example.com/core => ../../distribution/core\n",
+				"source/lib/a/a.go": "package a\n\nimport _ \"example.com/core\"\n",
+				"source/lib/b/b.go": "package b\n",
+				"source/mixed/go.mod": "module example.com/mixed\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+					"replace (\n\texample.com/lib => ../lib\n\texample.com/core => ../../distribution/core\n" +
+					"\texample.com/schema => ../schema\n)\n",
+				"source/mixed/mixed.go": "package mixed\n\nimport _ \"example.com/lib/b\"\n",
+				"source/only/go.mod": "module example.com/only\n\ngo 1.26\n\n" +
+					"replace (\n\texample.com/core => ../../distribution/core\n)\n\nrequire example.com/x v1.0.0\n",
+				"source/only/only.go": "package only\n",
+				"source/single/go.mod": "module example.com/single\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+					"replace (\n\texample.com/core => ../../distribution/core\n\texample.com/lib => ../lib\n)\n",
+				"source/single/single.go":   "package single\n\nimport _ \"example.com/lib/b\"\n",
+				"distribution/core/go.mod":  "module example.com/core\n\ngo 1.26\n",
+				"distribution/core/core.go": "package core\n",
+			},
+			Added: map[string][]string{"source/api": nil, "source/mixed": nil, "source/only": nil, "source/single": nil},
+			Removed: map[string][]string{
+				"source/api":    {"example.com/core"},
+				"source/mixed":  {"example.com/core"},
+				"source/only":   {"example.com/core"},
+				"source/single": {"example.com/core"},
+			},
+			Want: map[string]string{
+				"source/api/go.mod": "module example.com/api\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+					"replace example.com/lib => ../lib\n",
+				"source/lib/go.mod": "module example.com/lib\n\ngo 1.26\n\nrequire example.com/core v0.0.0\n\n" +
+					"replace example.com/core => ../../distribution/core\n",
+				"source/mixed/go.mod": "module example.com/mixed\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+					"replace (\n\texample.com/lib => ../lib\n\texample.com/schema => ../schema\n)\n",
+				"source/only/go.mod": "module example.com/only\n\ngo 1.26\n\nrequire example.com/x v1.0.0\n",
+				"source/single/go.mod": "module example.com/single\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+					"replace example.com/lib => ../lib\n",
 			},
 		},
 	}

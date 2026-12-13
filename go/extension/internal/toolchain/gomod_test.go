@@ -312,6 +312,44 @@ func TestParseGoMod_IgnoreForms(t *testing.T) {
 	}
 }
 
+// TestParseGoMod_ToolForms covers the `tool` directive (Go 1.24) in its
+// single-line and block forms: workspace sync reads each tool package like an
+// import of the module.
+func TestParseGoMod_ToolForms(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    []string
+	}{
+		{
+			name:    "single-line tool",
+			content: "module m\n\ntool example.com/cmd/x\n",
+			want:    []string{"example.com/cmd/x"},
+		},
+		{
+			name:    "block form with a comment, then a directive",
+			content: "module m\n\ntool (\n\texample.com/cmd/x // generator\n\texample.com/cmd/y\n)\n\nrequire foo v1\n",
+			want:    []string{"example.com/cmd/x", "example.com/cmd/y"},
+		},
+		{
+			name:    "an empty block and a malformed entry name nothing",
+			content: "module m\n\ntool ()\ntool a b\ntool(\n\tc\n)\n",
+			want:    []string{"c"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mod, err := ParseGoMod(tt.content)
+			if err != nil {
+				t.Fatalf("ParseGoMod: %v", err)
+			}
+			if !reflect.DeepEqual(mod.Tools, tt.want) {
+				t.Errorf("Tools = %q, want %q", mod.Tools, tt.want)
+			}
+		})
+	}
+}
+
 // ReplacedModules is the closure computation's oracle for "already satisfied";
 // both directive forms must feed it.
 func TestGoModFile_ReplacedModules(t *testing.T) {

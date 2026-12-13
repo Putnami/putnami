@@ -31,8 +31,6 @@ replace go.putnami.dev/protocol/events => ../../../protocols/events
 
 replace go.putnami.dev/protocol/storage => ../../../protocols/storage
 
-replace go.putnami.dev/protocol/capabilities => ../../../protocols/capabilities
-
 replace go.putnami.dev/protocol/features => ../../../protocols/features
 
 // The v0.1 series predates the open-source cut: its sources will not exist in

@@ -59,8 +59,6 @@ replace go.putnami.dev/logger => ../logger
 
 replace go.putnami.dev/migration => ../migration
 
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
-
 replace go.putnami.dev/protocol/config => ../../../protocols/config
 
 replace go.putnami.dev/protocol/contracts => ../../../protocols/contracts

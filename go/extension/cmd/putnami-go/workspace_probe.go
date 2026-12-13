@@ -668,15 +668,22 @@ var goGeneratedClientRuntime = []string{"go.putnami.dev/app", "go.putnami.dev/cl
 // clientgen.json. Every other
 // require of such a module is still judged by the scan.
 func goGeneratedClientImports(root string, c *goCandidate) []string {
-	if c.modFile == "" {
+	if c.modFile == "" || !goGeneratesClient(root, c.path) {
 		return nil
 	}
-	if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(goCandidateFile(c.path, goClientGenConfigFile)))); err == nil && info.Mode().IsRegular() {
-		return slices.Clone(goGeneratedClientRuntime)
+	return slices.Clone(goGeneratedClientRuntime)
+}
+
+// goGeneratesClient reports that the client generator writes into the project
+// at the repo-relative candidate path: it commits clientgen.json, or its
+// putnami.json names a provider in a `generatedFrom` of language go.
+func goGeneratesClient(root, candidate string) bool {
+	if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(goCandidateFile(candidate, goClientGenConfigFile)))); err == nil && info.Mode().IsRegular() {
+		return true
 	}
-	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(goProjectConfigPathFor(c.path))))
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(goProjectConfigPathFor(candidate))))
 	if err != nil {
-		return nil
+		return false
 	}
 	var document struct {
 		GeneratedFrom *struct {
@@ -685,10 +692,7 @@ func goGeneratedClientImports(root string, c *goCandidate) []string {
 	}
 	// The generator writes a Go client only for a generatedFrom whose language
 	// is go; a null or other-language generatedFrom gets no credit.
-	if json.Unmarshal(raw, &document) != nil || document.GeneratedFrom == nil || document.GeneratedFrom.Language != "go" {
-		return nil
-	}
-	return slices.Clone(goGeneratedClientRuntime)
+	return json.Unmarshal(raw, &document) == nil && document.GeneratedFrom != nil && document.GeneratedFrom.Language == "go"
 }
 
 // goModuleImportScan reads which modules the candidate's sources import, among
