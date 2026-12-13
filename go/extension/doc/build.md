@@ -446,10 +446,13 @@ the project's files, and kept until one of them changes.
      that only exists after tidy is absent from the release-set plan and
      `package~go` refuses the module. The remedy is to commit `go.mod` and run
      `putnami projects sync` so every dependent's replace closure follows.
-     The replaces and `// indirect` requires that closure adds for modules no
-     source imports are module-graph edges: they order and key the build like
-     any edge, but they are no import, so neither the visibility check nor the
-     architecture contract counts them as a project dependency.
+     The replaces sync writes cover the modules module-mode tidy reads, no
+     more: a module of the transitive require graph that no loaded package
+     belongs to gets no replace. The `// indirect` requires tidy keeps, and the
+     replaces for modules no source of the project imports, are module-graph
+     edges: they order and key the build like any edge, but they are no
+     import, so neither the visibility check nor the architecture contract
+     counts them as a project dependency.
    - Reports a `warning` diagnostic when tidy had to look up a package
      (`go: finding module for package`) or raised a requirement `go.mod`
      already names. This happens when the version `go.mod` requires lacks an

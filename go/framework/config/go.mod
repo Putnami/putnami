@@ -19,8 +19,6 @@ require (
 replace (
 	go.putnami.dev/errors => ../errors
 	go.putnami.dev/inject => ../inject
-	go.putnami.dev/protocol/capabilities => ../../../protocols/capabilities
-	go.putnami.dev/protocol/diagnostic => ../../../protocols/diagnostic
 	go.putnami.dev/protocol/features => ../../../protocols/features
 )
 

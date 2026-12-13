@@ -146,6 +146,10 @@
               "a-block-form-replace-already-satisfies-the-closure",
               "a-run-with-no-resolved-project-selection-fails-closed",
               "the-committed-repository-closure-is-complete",
+              "sync-writes-no-replace-the-import-graph-does-not-reach",
+              "sync-removes-a-replace-it-wrote-that-no-import-reaches",
+              "a-tool-a-generated-client-and-an-unbuilt-package-reach-their-modules",
+              "an-unknown-reach-keeps-the-require-closure",
               "a-module-the-closure-provides-builds-without-its-replace",
               "prepare-writes-neither-go-mod-nor-go-sum",
               "two-runs-build-the-same-bytes",
@@ -155,6 +159,7 @@
               "included-go-members-are-added-to-go-work",
               "included-members-create-no-go-work",
               "included-standalone-members-are-warmed",
+              "a-standalone-member-with-an-unreached-workspace-module-is-warmed-without-a-warning",
               "included-standalone-members-are-upgraded",
               "a-legacy-projects-member-wins-over-the-membership"
             ]

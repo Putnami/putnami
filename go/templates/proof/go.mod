@@ -15,7 +15,6 @@ require (
 require go.putnami.dev/protocol/diagnostic v0.0.0 // indirect
 
 replace (
-	go.putnami.dev/protocol/capabilities => ../../../protocols/capabilities
 	go.putnami.dev/protocol/diagnostic => ../../../protocols/diagnostic
 	go.putnami.dev/protocol/features => ../../../protocols/features
 	go.putnami.dev/protocol/template => ../../../protocols/template

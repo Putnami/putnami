@@ -544,3 +544,53 @@ func TestTheSourceBindingRefreshInvalidatesTheStamp(t *testing.T) {
 		t.Fatalf("the stamp refresh ran %d invalidations, want one", calls)
 	}
 }
+
+// A task that declares only the files it rewrites, as a tidy does, forgets
+// the memoized digests of those files alone: a digest of another file of its
+// project is still served from memory, and a rewrite of go.mod or go.sum, by
+// this run of the tidy or a later one, is still seen.
+func TestATidyForgetsOnlyTheFilesItRewrote(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
+	tidy := declaredJob("build~tidy", "tidy", &extension.TaskDeclaration{Rewrites: []string{"go.mod", "go.sum"}})
+	f := newCaptureFixture(t, tidy)
+	project := filepath.Join(f.ws.Root, captureTestProject)
+	writeFileAt(t, filepath.Join(project, "go.mod"), "module proj\n")
+	writeFileAt(t, filepath.Join(project, "go.sum"), "")
+	writeFileAt(t, filepath.Join(project, "main.go"), "package main\n")
+	digest := func(patterns ...string) string {
+		t.Helper()
+		hash, err := f.cache.HashFiles(project, patterns, nil, store.ProjectConfigScope{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hash
+	}
+	source, mod, sum := digest("*.go"), digest("go.mod"), digest("go.sum")
+
+	// An edit no write of the run names: only the memo answers the digest
+	// from before it.
+	writeFileAt(t, filepath.Join(project, "main.go"), "package main\n\nfunc main() {}\n")
+	if digest("*.go") != source {
+		t.Fatal("the memo did not hold the digest before the edit, so this test cannot prove anything")
+	}
+	tidied := func(file, content string) {
+		t.Helper()
+		writeFileAt(t, filepath.Join(project, file), content)
+		var mu sync.Mutex
+		f.sched.finalizeExecutedJob(t.Context(), tidy, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
+	}
+	tidied("go.mod", "module proj\n\ngo 1.24\n")
+	if digest("*.go") != source {
+		t.Error("the tidy forgot the digest of a file it does not rewrite")
+	}
+	if got := digest("go.mod"); got == mod {
+		t.Error("the tidy's rewrite of go.mod was not seen")
+	}
+	tidied("go.sum", "example.com/m v1.0.0 h1:x\n")
+	if got := digest("go.sum"); got == sum {
+		t.Error("a later rewrite of go.sum was not seen")
+	}
+	if digest("*.go") != source {
+		t.Error("a later tidy forgot the digest of a file it does not rewrite")
+	}
+}

@@ -255,6 +255,14 @@ func newWarmProviders(t *testing.T, home string) *warmProviders {
 		files:      warmProvidersFiles,
 	}
 	root := prepareExtensionCase(t, home, tc)
+	// The worker holds a run only while no witness outside the worktree moves,
+	// and the directories of the Putnami home under the user's home that hold
+	// extension runtimes and toolchains are witnesses (machineproc's
+	// outsideWitness). The tests of other packages write the machine's, so the
+	// runs here get a user home of their own, once the machine's tools and
+	// toolchains above are resolved: their Putnami home is PUTNAMI_HOME either
+	// way.
+	t.Setenv("HOME", t.TempDir())
 	// A copy keeps the mode of its source, an extension's prepare script
 	// included.
 	for rel := range tc.copies {

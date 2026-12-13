@@ -70,6 +70,9 @@ type GoModFile struct {
 	// matches no package pattern in an ignored directory; it still loads a
 	// package there that another package imports.
 	Ignores []string
+	// Tools are the package paths of the `tool` directives (Go 1.24), in file
+	// order. `go mod tidy` loads each one like a package the module imports.
+	Tools []string
 	// ReplaceEnd is the byte offset just past the line that ends the last
 	// replace directive: a single-line replace, the `)` of a replace block,
 	// or the last entry of a block that never closed. It is 0 when the file
@@ -107,7 +110,7 @@ func ReadGoMod(path string) (*GoModFile, error) {
 func ParseGoMod(content string) (*GoModFile, error) {
 	mod := &GoModFile{}
 	// block tracks which directive block we are inside: "", "require",
-	// "replace" or "ignore". Directives appear both as single lines and as
+	// "replace", "ignore" or "tool". Directives appear both as single lines and as
 	// parenthesized blocks; go.mod blocks do not nest, so no stack is needed.
 	block := ""
 	haveModule := false
@@ -148,6 +151,8 @@ func ParseGoMod(content string) (*GoModFile, error) {
 					}
 				case "ignore":
 					mod.recordIgnore(line)
+				case "tool":
+					mod.recordTool(line)
 				}
 				continue
 			}
@@ -198,6 +203,17 @@ func ParseGoMod(content string) (*GoModFile, error) {
 				block = "ignore"
 			default:
 				mod.recordIgnore(rest)
+			}
+		case goModVerb(line, "tool"):
+			// The same lexing as `ignore`: `tool(` opens a block, and a line
+			// names one package path.
+			rest := strings.TrimSpace(strings.TrimPrefix(line, "tool"))
+			switch {
+			case strings.Join(strings.Fields(rest), "") == "()":
+			case strings.HasPrefix(rest, "("):
+				block = "tool"
+			default:
+				mod.recordTool(rest)
 			}
 		}
 	}
@@ -364,6 +380,14 @@ func (m *GoModFile) recordIgnore(entry string) {
 		return
 	}
 	m.Ignores = append(m.Ignores, ignored)
+}
+
+// recordTool collects one `tool` package path; an entry that is not a single
+// field names no package and is dropped.
+func (m *GoModFile) recordTool(entry string) {
+	if fields := strings.Fields(entry); len(fields) == 1 {
+		m.Tools = append(m.Tools, fields[0])
+	}
 }
 
 // goModIndirect reads the marker off the RAW line, before the comment is

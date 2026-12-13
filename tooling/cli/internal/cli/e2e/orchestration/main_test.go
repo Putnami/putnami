@@ -17,8 +17,10 @@
 // it there and in the sentence of tooling/cli/specs/hot-path-budgets.json that
 // states it.
 //
-// The tests swap the process streams and the working directory, so they run
-// in their own test binary, one after another.
+// The tests swap the process streams and the working directory, and set the
+// environment of the runs they count, so no two of them share a test binary
+// at once: within a binary they run one after another, and the repository
+// suite runs each in a process of its own (markedrun's processPerTest).
 package orchestration
 
 import (
@@ -29,11 +31,17 @@ import (
 
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
+	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
 // repoRoot is the root of this repository, absolute, since the CLI runs change
 // the working directory.
 var repoRoot string
+
+// sharedCache is the directory the runner of the marked tests shares
+// (repotest.SharedCacheEnv), read before a test unsets the PUTNAMI_*
+// variables of the host (clitest.UnsetHostRunEnvironment).
+var sharedCache string
 
 func TestMain(m *testing.M) {
 	// Started as go, the binary is the fake go command of the cold-run test
@@ -50,6 +58,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	repoRoot = abs
+	sharedCache = os.Getenv(repotest.SharedCacheEnv)
 	// The first run of a process reports the process since it started; this
 	// clock takes that place, so every run a test counts reports its own share.
 	scheduler.NewOrchestrationClock()

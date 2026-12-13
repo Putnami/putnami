@@ -1,7 +1,6 @@
 package planner
 
 import (
-	"slices"
 	"sort"
 	"strings"
 
@@ -10,7 +9,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
-// serializeWriteResources adds write-serialization edges (ScheduledJob.SerializeAfter)
+// serializeResourceGroups adds write-serialization edges (ScheduledJob.SerializeAfter)
 // between jobs whose declared resource accesses conflict, so two jobs never write
 // the same resource concurrently and no reader observes a partial or overwritten
 // version of what it consumes.
@@ -48,12 +47,15 @@ import (
 // does, so these edges join the functional graph here: in the topological
 // order and in the writer a reader derives from. Without them a later writer
 // would wait for a reader already ordered after it, and close a cycle.
-func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]string, ordered map[string][]string) {
+//
+// It returns the units the edges leave to order (unitOrder), nil when no job
+// accesses a resource or the functional graph has a cycle.
+func serializeResourceGroups(jobs []*jobmodel.ScheduledJob, leaders map[string]string, ordered map[string][]string) *unitOrder {
 	pos, ok := functionalTopoOrder(jobs, leaders, ordered)
 	if !ok {
 		// The functional graph has a cycle; ValidatePlanDAG reports it. Adding
 		// edges on an inconsistent order could only make the diagnosis worse.
-		return
+		return nil
 	}
 
 	inPlan := make(map[string]bool, len(jobs))
@@ -113,6 +115,9 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 	// fixers holds the jobs that fix their project's sources in place: a
 	// formatter or a lint fix, which writes the source-fixes resource.
 	fixers := make(map[string]bool)
+	// accessed holds the conflict keys each job writes or reads, so a unit is
+	// known by every writer of what it touches (unitOrder).
+	accessed := make(map[string][]string, len(jobs))
 	for _, job := range jobs {
 		key := job.Key()
 		written := make(map[string]bool)
@@ -135,6 +140,7 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 				continue
 			}
 			written[ck] = true
+			accessed[key] = append(accessed[key], ck)
 			if groups[ck] == nil && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
 				projectGroups[ref.ID] = append(projectGroups[ref.ID], ck)
 			}
@@ -164,15 +170,17 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 			}
 			g := ensure(ck, ref.ID)
 			g.readers = append(g.readers, key)
+			accessed[key] = append(accessed[key], ck)
 		}
 	}
 	for _, read := range spanning {
 		for _, ck := range projectGroups[read.resource] {
 			groups[ck].readers = append(groups[ck].readers, read.job)
+			accessed[read.job] = append(accessed[read.job], ck)
 		}
 	}
 	if len(groups) == 0 {
-		return
+		return nil
 	}
 
 	edges := make(map[string]map[string]bool)
@@ -215,14 +223,19 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		// the highest topological position among its functional ancestors. Readers
 		// with no writer ancestor read the pre-existing tree (epoch zero), except
 		// the readers of the source tree, which read it as its rewriters leave it.
-		blockReaders := make(map[string][]string)
-		var epochZeroReaders []string
+		// block holds each reader's block as an index in writerKeys, -1 for epoch
+		// zero, and derived the block of the writer it derives from.
+		index := make(map[string]int, len(writerKeys))
+		for i, w := range writerKeys {
+			index[w] = i
+		}
+		block := make(map[string]int, len(g.readers))
+		derived := make(map[string]int, len(g.readers))
 		nearestAncestorWriter := ancestorWriters(g.writers, functionalDeps, pos)
 		for _, r := range g.readers {
+			block[r], derived[r] = -1, -1
 			if w := nearestAncestorWriter(r); w != "" {
-				blockReaders[w] = append(blockReaders[w], r)
-			} else {
-				epochZeroReaders = append(epochZeroReaders, r)
+				block[r], derived[r] = index[w], index[w]
 			}
 		}
 		// The readers of a project's source tree that derive from no writer run
@@ -235,31 +248,45 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		// for it, such as a fix that runs after the client generation it
 		// depends on, must still find it done, and a writer that does not fix
 		// the sources in place, such as a publish that records its config,
-		// keeps the reader before it, as do the writers after it. The reader
-		// derives from none of those fixers, so a direct edge orders it after
-		// each, and a pass that later removes one of them leaves it ordered.
-		// Only a project's own sources are ordered so: a workspace-scoped
-		// resource of the same id keeps its readers before its writers.
+		// keeps the reader before it, as do the writers after it. Only a
+		// project's own sources are ordered so: a workspace-scoped resource of
+		// the same id keeps its readers before its writers.
 		if g.resource == extension.ResourceIDSources && strings.HasPrefix(ck, "proj::") {
-			var before []string
-			for _, r := range epochZeroReaders {
-				block := -1
+			for _, r := range g.readers {
+				if derived[r] >= 0 {
+					continue
+				}
 				for i, w := range writerKeys {
 					if !fixers[w] || functionallyReaches(w, r, functionalDeps) {
 						break
 					}
-					block = i
-				}
-				if block < 0 {
-					before = append(before, r)
-					continue
-				}
-				blockReaders[writerKeys[block]] = append(blockReaders[writerKeys[block]], r)
-				for _, w := range writerKeys[:block+1] {
-					addEdge(w, r)
+					block[r] = i
 				}
 			}
-			epochZeroReaders = before
+		}
+		// The members of a unit that read the resource join one block, so no
+		// writer runs after one member and before another
+		// (doc/adr/a-forced-write-order-splits-no-unit.md): the latest block a
+		// member takes, or the latest block before a writer that derives from
+		// a member, never one before a writer a member derives from. When no
+		// block is left, the members keep their own and the unit is split,
+		// which unitOrder reports.
+		joinUnitBlocks(g.readers, leaders, writerKeys, functionalDeps, block, derived)
+
+		// A reader joins its block; one that derives from no writer of the
+		// block or of an earlier one waits directly for each of them, so a pass
+		// that later removes one of them leaves it ordered.
+		blockReaders := make(map[string][]string)
+		var epochZeroReaders []string
+		for _, r := range g.readers {
+			if block[r] < 0 {
+				epochZeroReaders = append(epochZeroReaders, r)
+				continue
+			}
+			blockReaders[writerKeys[block[r]]] = append(blockReaders[writerKeys[block[r]]], r)
+			for _, w := range writerKeys[derived[r]+1 : block[r]+1] {
+				addEdge(w, r)
+			}
 		}
 
 		// Serialize the blocks. Each writer waits directly for every access
@@ -308,83 +335,14 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		job.SerializeAfter = jobmodel.DedupeSorted(append(job.SerializeAfter, extra...))
 	}
 
-	// A task that may rewrite any source it reads (mutatesSources or the
-	// sources resource) may rewrite the files a task of its project names in
-	// declares.rewrites, so the two must not run together. Each is a unit with
-	// the followers that share its execution. When the plan already orders a
-	// member of one unit after a member of the other, and not the other way,
-	// or else orders the two leaders, every member of the later unit waits
-	// directly for every member of the earlier one, so a pass that removes a
-	// job in between keeps them ordered; when it does not, the earlier in
-	// topological order, then by key, goes first. An edge is added only where
-	// the waiting member does not already depend on the waited-for one and the
-	// waited-for member does not already reach the waiting one, so none repeats
-	// a dependency or closes a cycle. The pairs are walked in topological
-	// order, so the edges do not depend on the order of jobs.
-	reach := make(map[string][]string, len(jobs))
-	units := make(map[string][]*jobmodel.ScheduledJob, len(jobs))
-	for _, job := range jobs {
-		reach[job.Key()] = append(slices.Clone(functionalDeps[job.Key()]), job.SerializeAfter...)
-	}
-	sorted := slices.Clone(jobs)
-	slices.SortFunc(sorted, func(a, b *jobmodel.ScheduledJob) int {
-		if pos[a.Key()] != pos[b.Key()] {
-			return pos[a.Key()] - pos[b.Key()]
-		}
-		return strings.Compare(a.Key(), b.Key())
-	})
-	for _, job := range sorted {
-		unit := job.Key()
-		if leader, follower := leaders[unit]; follower {
-			unit = leader
-		}
-		units[unit] = append(units[unit], job)
-	}
-	for _, rewriter := range sorted {
-		if _, follower := leaders[rewriter.Key()]; follower || len(cachekey.DeclaredRewrites(rewriter)) == 0 {
-			continue
-		}
-		for _, broad := range sorted {
-			if _, follower := leaders[broad.Key()]; follower || broad == rewriter || broad.Project.ID != rewriter.Project.ID ||
-				!cachekey.RewritesSourcesAnywhere(broad) {
-				continue
-			}
-			// unitReaches reports whether a member of the unit of a already
-			// waits for a member of the unit of b.
-			unitReaches := func(a, b string) bool {
-				for _, x := range units[a] {
-					for _, y := range units[b] {
-						if functionallyReaches(x.Key(), y.Key(), reach) {
-							return true
-						}
-					}
-				}
-				return false
-			}
-			rewriterAfter, broadAfter := unitReaches(rewriter.Key(), broad.Key()), unitReaches(broad.Key(), rewriter.Key())
-			first, second := rewriter, broad
-			switch {
-			case rewriterAfter && !broadAfter:
-				first, second = broad, rewriter
-			case broadAfter && !rewriterAfter:
-			case functionallyReaches(rewriter.Key(), broad.Key(), reach):
-				first, second = broad, rewriter
-			case functionallyReaches(broad.Key(), rewriter.Key(), reach):
-			case pos[broad.Key()] < pos[rewriter.Key()] || (pos[broad.Key()] == pos[rewriter.Key()] && broad.Key() < rewriter.Key()):
-				first, second = broad, rewriter
-			}
-			for _, waiting := range units[second.Key()] {
-				for _, waited := range units[first.Key()] {
-					if waiting == waited || slices.Contains(waiting.DependsOn, waited.Key()) ||
-						functionallyReaches(waited.Key(), waiting.Key(), reach) {
-						continue
-					}
-					waiting.SerializeAfter = jobmodel.DedupeSorted(append(waiting.SerializeAfter, waited.Key()))
-					reach[waiting.Key()] = append(reach[waiting.Key()], waited.Key())
-				}
-			}
-		}
-	}
+	// Each unit, a job and the followers that share its execution, now waits
+	// as one for what it reads and writes. The pairs of units that rewrite
+	// one project's sources two ways are ordered next (orderRewriterUnits),
+	// and a unit that ends split fails the pass, so its caller orders the plan
+	// without shared executions
+	// (doc/adr/a-forced-write-order-splits-no-unit.md).
+	writers := func(ck string) map[string]bool { return groups[ck].writers }
+	return newUnitOrder(jobs, leaders, pos, functionalDeps, accessed, writers)
 }
 
 // ancestorWriters returns, for the readers of one resource group, the writer

@@ -121,7 +121,7 @@ the [support catalog](https://putnami.dev/docs/support). The
 observable promise.
 
 The contract covers the managed toolchain and pinned lint tools, the pure
-workspace probe and the append-only replace closure, restoration of module files
+workspace probe and the replace closure bounded by what module-mode tidy reads, restoration of module files
 a build mutates, a declaration-driven compile matrix, single-committer schema
 generation with checkout-relocatable manifests, host-identity scrubbing and
 per-project failure attribution in tests, batch/solo equivalence in lint, and an

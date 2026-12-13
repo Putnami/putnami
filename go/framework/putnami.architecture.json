@@ -103,11 +103,6 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/api",
-          "producerProject": "/protocols/architecture"
-        },
-        {
-          "kind": "project-dependency",
-          "consumerProject": "/go/framework/api",
           "producerProject": "/protocols/capabilities"
         },
         {
@@ -319,11 +314,6 @@
           "kind": "project-dependency",
           "consumerProject": "/go/framework/events",
           "producerProject": "/protocols/infra"
-        },
-        {
-          "kind": "project-dependency",
-          "consumerProject": "/go/framework/grpc",
-          "producerProject": "/protocols/architecture"
         },
         {
           "kind": "project-dependency",

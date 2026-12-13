@@ -20,11 +20,14 @@ import (
 // One mutation moves here from CLI core, and it is the one core could only
 // perform by knowing what a Go module is: the WORKSPACE-REPLACE CLOSURE. Every
 // go.work member's go.mod must carry its own relative `replace` for every
-// workspace module in its TRANSITIVE require graph, because `go mod tidy` runs
-// in module mode where go.work replaces do not apply and the placeholder
-// versions (v0.0.0/v0.0.1) exist only in this repository, never on a proxy. A
-// missing replace rots in silently as modules gain cross-module dependencies
-// and surfaces later as an offline-tidy 404.
+// workspace module its IMPORT GRAPH reaches, because `go mod tidy` runs in
+// module mode where go.work replaces do not apply and the placeholder versions
+// (v0.0.0/v0.0.1) exist only in this repository, never on a proxy. A missing
+// replace rots in silently as modules gain cross-module dependencies and
+// surfaces later as an offline-tidy 404. A replace of a module the import graph
+// does not reach is one no module-mode build reads, and an edge the workspace
+// probe still reports, so sync writes none and removes the ones it wrote
+// (workspace_sync_reach.go).
 //
 // THIS TASK ALONE OWNS THE CLOSURE: the CLI writes no go.mod.
 //
@@ -63,6 +66,8 @@ type workspaceSyncChange struct {
 	Field string `json:"field"`
 	// Added holds the module paths of appended replace directives, sorted.
 	Added []string `json:"added,omitempty"`
+	// Removed holds the module paths of removed replace directives, sorted.
+	Removed []string `json:"removed,omitempty"`
 }
 
 // runWorkspaceSync is the `workspace-sync` job entry point.
@@ -87,8 +92,14 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 		return "FAILED", nil, err
 	}
 	for _, change := range changes {
-		emit.Log("info", fmt.Sprintf("%s: +%d workspace replaces (%s)",
-			change.Path, len(change.Added), strings.Join(change.Added, ", ")))
+		if len(change.Added) > 0 {
+			emit.Log("info", fmt.Sprintf("%s: +%d workspace replaces (%s)",
+				change.Path, len(change.Added), strings.Join(change.Added, ", ")))
+		}
+		if len(change.Removed) > 0 {
+			emit.Log("info", fmt.Sprintf("%s: -%d workspace replaces no import reaches (%s)",
+				change.Path, len(change.Removed), strings.Join(change.Removed, ", ")))
+		}
 	}
 	for _, orphan := range unmanagedGoProjects(ctx.WorkspaceRoot, ctx.SelectedProjects) {
 		emit.Diagnostic("warning", fmt.Sprintf(
@@ -96,7 +107,7 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 				"dependencies — run `putnami deps install` to re-sync go.work", orphan), orphan+"/go.mod", 0)
 	}
 
-	// Settle the require lines and go.sum of the modules that gained replaces so
+	// Settle the require lines and go.sum of the modules whose replaces changed so
 	// the tree ends tidy-guard clean. Best effort by design: external
 	// dependencies may need the network, and a sync that failed because a proxy
 	// was unreachable would make `projects sync` — the repair command —
@@ -119,8 +130,11 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 //
 // Missing replaces are inserted as single-line directives right after the last
 // existing replace, or appended at the end of a go.mod that has none, sorted by
-// module path for a stable diff; existing directives are never removed,
-// reordered or reformatted, so manually maintained replaces survive. The computation is offline and deterministic — no go tooling is
+// module path for a stable diff. The only directives removed are the ones sync
+// writes, a workspace module replaced by the directory go.work uses for it,
+// when the import graph does not reach that module; every other directive is
+// never removed, reordered or reformatted, so manually maintained replaces
+// survive. The computation is offline and deterministic — no go tooling is
 // invoked. With dryRun set the changes are computed and reported but nothing is
 // written. A workspace without go.work (or with no members) is a no-op.
 func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
@@ -139,11 +153,11 @@ func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
 
 	var changes []workspaceSyncChange
 	for _, member := range members {
-		missing := missingWorkspaceReplaces(member, byModule)
-		if len(missing) == 0 {
+		missing, stale := plannedWorkspaceReplaces(root, member, byModule)
+		if len(missing) == 0 && len(stale) == 0 {
 			continue
 		}
-		updated, err := insertWorkspaceReplaces(member, missing, byModule)
+		updated, err := editWorkspaceReplaces(member, missing, stale, byModule)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +167,7 @@ func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
 			}
 		}
 		changes = append(changes, workspaceSyncChange{
-			Path: member.rel + "/go.mod", Field: "replace", Added: missing,
+			Path: member.rel + "/go.mod", Field: "replace", Added: missing, Removed: stale,
 		})
 	}
 	return changes, nil
@@ -162,11 +176,15 @@ func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
 // goWorkMember is one `use` directive of go.work plus the parsed pieces of its
 // go.mod that the replace-closure computation needs.
 type goWorkMember struct {
-	rel        string          // use path relative to root, slash-separated, cleaned
-	dir        string          // absolute member directory
-	module     string          // module path declared by go.mod
-	content    string          // raw go.mod content
-	requires   []string        // required module paths (block + single-line, incl. indirect)
+	rel        string   // use path relative to root, slash-separated, cleaned
+	dir        string   // absolute member directory
+	module     string   // module path declared by go.mod
+	content    string   // raw go.mod content
+	goVersion  string   // the go directive's version
+	requires   []string // required module paths (block + single-line, incl. indirect)
+	ignores    []string // the ignore directive's paths
+	tools      []string // the tool directive's package paths
+	replaces   []toolchain.GoModReplace
 	replaced   map[string]bool // LHS module paths of existing replace directives
 	replaceEnd int             // byte offset past the last replace directive, 0 when none
 }
@@ -196,7 +214,11 @@ func loadGoWorkMembers(root string) ([]*goWorkMember, error) {
 			dir:        dir,
 			module:     mod.Module,
 			content:    string(data),
+			goVersion:  mod.GoVersion,
 			requires:   mod.Requires,
+			ignores:    mod.Ignores,
+			tools:      mod.Tools,
+			replaces:   mod.Replaces,
 			replaced:   mod.ReplacedModules(),
 			replaceEnd: mod.ReplaceEnd,
 		})
@@ -204,29 +226,49 @@ func loadGoWorkMembers(root string) ([]*goWorkMember, error) {
 	return members, nil
 }
 
-// missingWorkspaceReplaces returns the workspace module paths in m's TRANSITIVE
-// require graph that have no replace directive in m's go.mod, sorted for a
-// stable diff. Reachability runs over the whole workspace graph, so a
-// not-yet-tidied module that just gained a direct edge to X still picks up X's
-// transitive workspace dependencies from X's own (tidied) require block.
-func missingWorkspaceReplaces(m *goWorkMember, byModule map[string]*goWorkMember) []string {
-	visited := map[string]bool{m.module: true}
-	queue := workspaceRequires(m, byModule)
-	var missing []string
-	for len(queue) > 0 {
-		mod := queue[0]
-		queue = queue[1:]
-		if visited[mod] {
+// plannedWorkspaceReplaces returns, sorted for a stable diff, the workspace
+// modules m's import graph reaches that have no replace directive in m's
+// go.mod, and the workspace modules m replaces with the directory go.work uses
+// for them that the graph does not reach. When the reach is unknown, the
+// modules of m's transitive require graph stand for it and nothing is removed.
+// Reachability runs over the whole workspace, so a module that just gained an
+// import of X picks up every workspace module X's imported packages reach.
+func plannedWorkspaceReplaces(root string, m *goWorkMember, byModule map[string]*goWorkMember) (missing, stale []string) {
+	reached, known := reachedWorkspaceModules(root, m, byModule)
+	if !known {
+		reached = map[string]bool{}
+		for _, module := range workspaceRequireClosure(m, byModule) {
+			reached[module] = true
+		}
+	}
+	for _, module := range sortedSet(reached) {
+		if !m.replaced[module] {
+			missing = append(missing, module)
+		}
+	}
+	if !known {
+		return missing, nil
+	}
+	seen := map[string]bool{}
+	for _, replace := range m.replaces {
+		if reached[replace.Old] || seen[replace.Old] || !syncWrites(m, replace, byModule) {
 			continue
 		}
-		visited[mod] = true
-		if !m.replaced[mod] {
-			missing = append(missing, mod)
-		}
-		queue = append(queue, workspaceRequires(byModule[mod], byModule)...)
+		seen[replace.Old] = true
+		stale = append(stale, replace.Old)
 	}
-	sort.Strings(missing)
-	return missing
+	sort.Strings(stale)
+	return missing, stale
+}
+
+// syncWrites reports that a replace directive is one sync writes: it replaces
+// another workspace module with the directory go.work uses for that module.
+func syncWrites(m *goWorkMember, replace toolchain.GoModReplace, byModule map[string]*goWorkMember) bool {
+	target, ok := byModule[replace.Old]
+	if !ok || replace.Old == m.module || !replace.NewLocal || filepath.IsAbs(replace.NewPath) {
+		return false
+	}
+	return filepath.Clean(filepath.Join(m.dir, filepath.FromSlash(replace.NewPath))) == filepath.Clean(target.dir)
 }
 
 // workspaceRequires filters m's require directives down to workspace members.
@@ -243,13 +285,158 @@ func workspaceRequires(m *goWorkMember, byModule map[string]*goWorkMember) []str
 	return out
 }
 
+// editWorkspaceReplaces returns m's go.mod with the stale replaces removed and
+// the missing ones inserted.
+func editWorkspaceReplaces(m *goWorkMember, missing, stale []string, byModule map[string]*goWorkMember) (string, error) {
+	if len(stale) == 0 {
+		return insertWorkspaceReplaces(m, missing, byModule)
+	}
+	pruned := removeWorkspaceReplaces(m, stale, byModule)
+	if len(missing) == 0 {
+		return pruned, nil
+	}
+	mod, err := toolchain.ParseGoMod(pruned)
+	if err != nil {
+		return "", fmt.Errorf("parse %s/go.mod after removing replaces: %w", m.rel, err)
+	}
+	edited := *m
+	edited.content, edited.replaceEnd = pruned, mod.ReplaceEnd
+	return insertWorkspaceReplaces(&edited, missing, byModule)
+}
+
+// removeWorkspaceReplaces removes from m's go.mod every replace directive of a
+// stale module that syncWrites recognizes, a single line or an entry of a
+// `replace (...)` block. A block left with no entry goes, and one left with a
+// single entry becomes a single-line directive, the form `go mod tidy` writes.
+// A blank line the removal leaves next to another one, or at the end of the
+// file, goes with it; every other byte is kept.
+func removeWorkspaceReplaces(m *goWorkMember, stale []string, byModule map[string]*goWorkMember) string {
+	staleSet := make(map[string]bool, len(stale))
+	for _, module := range stale {
+		staleSet[module] = true
+	}
+	removable := func(entry string) bool {
+		replace, ok := parseReplaceEntry(entry)
+		return ok && staleSet[replace.Old] && syncWrites(m, replace, byModule)
+	}
+
+	lines := strings.SplitAfter(m.content, "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	removed := make([]bool, len(lines))
+	// blockStart is the open line of the replace block being read, -1 outside
+	// one; kept lists the block's lines that stay, and pruned reports that one
+	// of its entries goes.
+	blockStart, pruned := -1, false
+	var kept []int
+	for i, raw := range lines {
+		line := strings.TrimSpace(goModLine(raw))
+		if blockStart >= 0 {
+			switch {
+			case line == ")":
+				switch {
+				case !pruned:
+				case len(kept) == 0:
+					for j := blockStart; j <= i; j++ {
+						removed[j] = true
+					}
+				case len(kept) == 1 && strings.TrimSpace(lines[blockStart]) == "replace (" && !strings.Contains(lines[kept[0]], "//"):
+					removed[blockStart], removed[i] = true, true
+					lines[kept[0]] = "replace " + strings.TrimSpace(lines[kept[0]]) + "\n"
+				}
+				blockStart = -1
+				continue
+			case !goModDirectiveLine(line):
+				switch {
+				case line != "" && removable(line):
+					removed[i], pruned = true, true
+				case strings.TrimSpace(raw) != "":
+					kept = append(kept, i)
+				}
+				continue
+			}
+			// A directive ends a block that never closed; its open line stays.
+			blockStart = -1
+		}
+		switch {
+		case line == "replace (" || strings.HasPrefix(line, "replace ("):
+			blockStart, pruned, kept = i, false, nil
+			if line != "replace (" {
+				// An entry on the open line stays with it.
+				kept = append(kept, i)
+			}
+		case strings.HasPrefix(line, "replace ") && removable(strings.TrimPrefix(line, "replace ")):
+			removed[i] = true
+		}
+	}
+
+	var b strings.Builder
+	out := make([]string, 0, len(lines))
+	for i := 0; i < len(lines); {
+		if !removed[i] {
+			out = append(out, lines[i])
+			i++
+			continue
+		}
+		j := i
+		for j < len(lines) && removed[j] {
+			j++
+		}
+		if len(out) > 0 && blankLine(out[len(out)-1]) {
+			switch {
+			case j == len(lines):
+				out = out[:len(out)-1]
+			case blankLine(lines[j]):
+				j++
+			}
+		}
+		i = j
+	}
+	for _, line := range out {
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
+// parseReplaceEntry reads one replace entry, `old [version] => new [version]`,
+// with any trailing comment.
+func parseReplaceEntry(entry string) (toolchain.GoModReplace, bool) {
+	mod, err := toolchain.ParseGoMod("module m\nreplace " + goModLine(entry) + "\n")
+	if err != nil || len(mod.Replaces) != 1 {
+		return toolchain.GoModReplace{}, false
+	}
+	return mod.Replaces[0], true
+}
+
+// goModLine is a go.mod line without its trailing `//` comment.
+func goModLine(raw string) string {
+	before, _, _ := strings.Cut(raw, "//")
+	return before
+}
+
+// goModDirectiveLine reports that a trimmed line opens a top-level go.mod
+// directive, which ends a block that never closed.
+func goModDirectiveLine(line string) bool {
+	for _, keyword := range []string{"module", "go", "toolchain", "godebug", "require", "exclude", "replace", "retract", "tool", "ignore", "use"} {
+		if rest, found := strings.CutPrefix(line, keyword); found && rest != "" && strings.ContainsRune(" \t(", rune(rest[0])) {
+			return true
+		}
+	}
+	return false
+}
+
+func blankLine(line string) bool {
+	return strings.TrimSpace(line) == ""
+}
+
 // insertWorkspaceReplaces inserts single-line replace directives for the
 // missing workspace modules right after m's last replace directive, the place
 // `go mod edit -replace` puts a new one, and appends them at the end of a
 // go.mod that has none. A replace appended after the require blocks would not
 // survive `go mod tidy`: a tidy that drops every require, as one without a
-// generated source does, writes them back after the last replace. Existing bytes are left untouched — replaces are only ever
-// added, never removed or rewritten. A subsequent `go mod tidy` settles the
+// generated source does, writes them back after the last replace. Existing
+// bytes are left untouched. A subsequent `go mod tidy` settles the
 // indirect require lines and go.sum; require directives are never emitted here.
 func insertWorkspaceReplaces(m *goWorkMember, missing []string, byModule map[string]*goWorkMember) (string, error) {
 	head, tail := m.content, ""
@@ -337,7 +524,7 @@ var goModTidy = func(goBinary, dir string) ([]byte, error) {
 	return procstat.CombinedOutput(cmd)
 }
 
-// settleGoModules tidies each module whose go.mod gained workspace replaces and
+// settleGoModules tidies each module whose workspace replaces changed and
 // returns the warnings a caller should surface. The pass is skipped entirely
 // when the Go toolchain cannot be resolved.
 func settleGoModules(root string, changes []workspaceSyncChange) []string {

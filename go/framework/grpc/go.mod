@@ -96,8 +96,6 @@ replace go.putnami.dev/protocol/platform => ../../../protocols/platform
 // versions are covered too (a prerelease sorts below its release).
 retract [v0.1.0-0, v0.1.99999] // Pre-open-source builds; public history starts at v0.2.0.
 
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
-
 replace go.putnami.dev/protocol/clientcontract => ../../../protocols/clientcontract
 
 replace go.putnami.dev/cache => ../cache

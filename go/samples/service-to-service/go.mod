@@ -78,7 +78,6 @@ replace (
 	go.putnami.dev/logger => ../../framework/logger
 	go.putnami.dev/migration => ../../framework/migration
 	go.putnami.dev/openapi => ../../framework/openapi
-	go.putnami.dev/parallel => ../../framework/parallel
 	go.putnami.dev/platform => ../../framework/platform
 	go.putnami.dev/proto => ../../framework/proto
 	go.putnami.dev/protocol/diagnostic => ../../../protocols/diagnostic
@@ -111,8 +110,6 @@ replace go.putnami.dev/protocol/http-routes => ../../../protocols/http-routes
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 
 replace go.putnami.dev/protocol/features => ../../../protocols/features
-
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
 
 replace go.putnami.dev/protocol/clientcontract => ../../../protocols/clientcontract
 

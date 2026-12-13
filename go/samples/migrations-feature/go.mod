@@ -57,7 +57,6 @@ replace (
 	go.putnami.dev/protocol/diagnostic => ../../../protocols/diagnostic
 	go.putnami.dev/protocol/migration => ../../../protocols/migration
 	go.putnami.dev/protocol/platform => ../../../protocols/platform
-	go.putnami.dev/schema => ../../framework/schema
 )
 
 replace go.putnami.dev/config => ../../framework/config
@@ -85,8 +84,6 @@ replace go.putnami.dev/protocol/http-routes => ../../../protocols/http-routes
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 
 replace go.putnami.dev/protocol/features => ../../../protocols/features
-
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
 
 replace go.putnami.dev/ctxutil => ../../framework/ctxutil
 

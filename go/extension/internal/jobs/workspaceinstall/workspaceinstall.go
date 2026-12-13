@@ -11,6 +11,7 @@ package workspaceinstall
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -63,7 +64,16 @@ const (
 // buildListTemplate resolves each module of the build list to the coordinate
 // actually built: a replacement with a version is downloaded at the
 // replacement, and a directory replacement and the main modules print nothing.
-const buildListTemplate = `{{if not .Main}}{{if .Replace}}{{if .Replace.Version}}{{.Replace.Path}}@{{.Replace.Version}}{{end}}{{else if .Version}}{{.Path}}@{{.Version}}{{end}}{{end}}`
+//
+// Listed with -e, a module the go command cannot resolve prints
+// buildListErrorPrefix, its path and its error on a line of its own instead of
+// failing the whole list (unresolvedModules).
+const buildListTemplate = `{{if not .Main}}{{if .Error}}` + buildListErrorPrefix + `{{.Path}}	{{printf "%q" .Error.Err}}{{else if .Replace}}{{if .Replace.Version}}{{.Replace.Path}}@{{.Replace.Version}}{{end}}{{else if .Version}}{{.Path}}@{{.Version}}{{end}}{{end}}`
+
+// buildListErrorPrefix starts the line of a module the build list could not
+// resolve, followed by its path, a tab and its quoted error; no module
+// coordinate starts with it.
+const buildListErrorPrefix = "!error "
 
 // downloadBatch bounds the coordinates one `go mod download` receives, so a
 // large graph cannot overflow the argument list.
@@ -537,7 +547,23 @@ func (w *install) download(label, dir, gowork string, required bool) (count int,
 func (w *install) downloadWith(env []string, label, dir string, required bool) (int, bool) {
 	// Standard output is the coordinate list and standard error the
 	// diagnostics: a notice on standard error must not read as a coordinate.
-	out, errOut, err := w.Split(env, w.GoBinary, "-C", dir, "list", "-m", "-f", buildListTemplate, "all")
+	// The GOWORK=off graph of a standalone member lists with -e, so a go.work
+	// member it cannot resolve is one line, not the whole list's failure
+	// (unresolvedModules). The workspace graph lists without it: there, the go
+	// command fails on a member required at a version no proxy serves, and
+	// -e would keep that failure from any line.
+	args := []string{"-C", dir, "list", "-m", "-f", buildListTemplate}
+	if !required {
+		args = append(args, "-e")
+	}
+	out, errOut, err := w.Split(env, w.GoBinary, append(args, "all")...)
+	if err == nil && !required {
+		var unresolved string
+		out, unresolved = w.unresolvedModules(out)
+		if unresolved != "" {
+			errOut, err = unresolved, errors.New(unresolved)
+		}
+	}
 	if err != nil {
 		if required {
 			w.Emit.Diagnostic("error", "Failed to resolve the "+label+" build list: "+failureCause(errOut, err)+w.workspaceModuleHint(errOut), "", 0)
@@ -573,6 +599,57 @@ func (w *install) downloadWith(env []string, label, dir string, required bool) (
 		}
 	}
 	return len(coordinates), true
+}
+
+// unresolvedModules splits the error lines off a build list and returns the
+// rest, with the errors of the modules that are not go.work members. It reads
+// the GOWORK=off graph of a standalone member.
+//
+// A go.work member is skipped: workspace sync writes a module-local replace
+// only for the members a module-mode build reads, so a member's GOWORK=off
+// graph can name another member, at a version that exists in this repository
+// alone, whose module no package it builds belongs to. Its source is in the
+// tree and no task downloads it, so there is nothing to warm. Any other
+// module that does not resolve still fails the list.
+func (w *install) unresolvedModules(out string) (coordinates, unresolved string) {
+	members := w.workspaceModules()
+	var kept, failed []string
+	for _, line := range strings.Split(out, "\n") {
+		rest, isError := strings.CutPrefix(line, buildListErrorPrefix)
+		if !isError {
+			kept = append(kept, line)
+			continue
+		}
+		module, quoted, _ := strings.Cut(rest, "\t")
+		if members[module] {
+			continue
+		}
+		cause, err := strconv.Unquote(quoted)
+		if err != nil {
+			cause = quoted
+		}
+		failed = append(failed, cause)
+	}
+	return strings.Join(kept, "\n"), strings.Join(failed, "\n")
+}
+
+// workspaceModules is the set of module paths go.work uses.
+func (w *install) workspaceModules() map[string]bool {
+	modules := map[string]bool{}
+	if !workspacejob.FileExists(w.goWork) {
+		return modules
+	}
+	work, err := w.ReadWorkFile(w.goWork)
+	if err != nil {
+		return modules
+	}
+	for _, use := range work.Use {
+		dir := filepath.Join(filepath.Dir(w.goWork), filepath.FromSlash(use.DiskPath))
+		if mod, err := w.ReadModFile(filepath.Join(dir, "go.mod")); err == nil && mod.Module.Path != "" {
+			modules[mod.Module.Path] = true
+		}
+	}
+	return modules
 }
 
 // failureCause is what a failed go command said or, when it said nothing, its
