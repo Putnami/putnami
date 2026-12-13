@@ -27,6 +27,7 @@
     "test": {
       "coverage": false,
       "coverage-threshold": 0,
+      "timeout": "19m",
       "filePatterns": [
         "README.md",
         "git:../cli/**",
