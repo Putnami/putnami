@@ -517,6 +517,15 @@ func TestOnlyTheBiomeFixTasksMutateSources(t *testing.T) {
 			t.Errorf("task %q mutatesSources = %t but sources write resource = %t; the two must agree",
 				name, mutates, declaresSourceWrite(task))
 		}
+		// Biome writes only under fix, the parameter the lint pipeline plans
+		// both fix phases under.
+		under := ""
+		if task.Declares != nil {
+			under = task.Declares.MutatesSourcesUnder
+		}
+		if want := map[bool]string{true: "fix"}[fixTasks[name]]; under != want {
+			t.Errorf("task %q mutatesSourcesUnder = %q, want %q", name, under, want)
+		}
 	}
 
 	lintAll, ok := m.Tasks["lint-all"]
@@ -1463,5 +1472,43 @@ func TestWithCISetLintSchedulesNoStepThatWritesSources(t *testing.T) {
 		if want := writesSources(name); keyed != want {
 			t.Errorf("%s keys on --fix = %t, want %t: only the tasks that write read the flag", name, keyed, want)
 		}
+	}
+}
+
+// TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies pins the
+// declared dependencies: every task that keys a package manager's lockfile
+// declares the packages that lockfile verifies, through the port that keys
+// it, so a changed lockfile re-keys exactly the tasks that declare it, and
+// every cached task that keys bun.lock declares it.
+func TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies(t *testing.T) {
+	m := loadExtensionManifest(t)
+	lockfiles := []string{"bun.lock", "bun.lockb", "npm-shrinkwrap.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"}
+	declaring := 0
+	for name, task := range m.Tasks {
+		declared := map[string]bool{}
+		if task.Declares != nil {
+			for _, dependency := range task.Declares.Dependencies {
+				if dependency.Ecosystem != "npm" {
+					t.Errorf("task %q declares a dependency of ecosystem %q, want npm", name, dependency.Ecosystem)
+				}
+				declared[dependency.Input+" "+dependency.Lockfile] = true
+			}
+		}
+		if len(declared) > 0 {
+			declaring++
+		}
+		for portName, port := range task.Inputs {
+			if port.From != proto.TaskInputFromProject && port.From != proto.TaskInputFromWorkspace && port.From != proto.TaskInputFromClosure {
+				continue
+			}
+			for _, lockfile := range lockfiles {
+				if slices.Contains(port.Files, lockfile) && !declared[portName+" "+lockfile] {
+					t.Errorf("task %q keys %s through input %q but does not declare the packages it verifies", name, lockfile, portName)
+				}
+			}
+		}
+	}
+	if declaring == 0 {
+		t.Fatal("no task declares a lockfile-verified dependency")
 	}
 }

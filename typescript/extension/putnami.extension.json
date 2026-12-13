@@ -1437,6 +1437,14 @@
         "sourceBound": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "gen": {
             "kind": "directory",
@@ -1647,6 +1655,14 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "lib": {
             "kind": "directory",
@@ -1731,6 +1747,14 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "types": {
             "kind": "directory",
@@ -1829,6 +1853,14 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "outDir": {
             "kind": "directory",
@@ -1943,6 +1975,14 @@
         "deterministic": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "compile": {
             "kind": "directory",
@@ -2192,7 +2232,16 @@
         "noOutput": true,
         "enabled": true
       },
-      "declares": {}
+      "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ]
+      }
     },
     "lint-format": {
       "kind": "command",
@@ -2311,6 +2360,15 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
+        "mutatesSourcesUnder": "fix",
         "mutatesSources": true
       }
     },
@@ -2351,7 +2409,16 @@
       },
       "reads": ["sources"],
       "cache": { "enabled": true, "noOutput": true, "deterministic": true },
-      "declares": {}
+      "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "parser", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "parser", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "parser", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "parser", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "parser", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "parser", "lockfile": "yarn.lock" }
+        ]
+      }
     },
     "lint-check": {
       "kind": "command",
@@ -2483,6 +2550,15 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
+        "mutatesSourcesUnder": "fix",
         "mutatesSources": true
       }
     },
@@ -2636,6 +2712,14 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "effects": [
           "toolchain-cache"
         ]
@@ -2746,6 +2830,14 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "coverage": {
             "kind": "file",
@@ -3023,6 +3115,14 @@
         "enabled": true
       },
       "declares": {
+        "dependencies": [
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lock" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "bun.lockb" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "npm-shrinkwrap.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "package-lock.json" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "pnpm-lock.yaml" },
+          { "ecosystem": "npm", "input": "workspaceConfig", "lockfile": "yarn.lock" }
+        ],
         "outputs": {
           "schema": {
             "kind": "file",
