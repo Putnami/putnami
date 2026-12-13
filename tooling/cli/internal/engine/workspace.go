@@ -33,6 +33,19 @@ import (
 // pre-install extension set — the failure this comment exists to prevent.
 // Corrected during a later integration review.
 func loadWorkspaceAndExtensions(req *Request) (*workspace.Workspace, *extension.DiscoveryResult, int) {
+	if reload := req.reload; reload != nil {
+		// The configurations that changed were read again (held_reload.go);
+		// discovery read none of them, and the worker witnessed what it read.
+		ApplyEnvOverrides(&req.Global, req.Config)
+		reportWorkspaceWarnings(req, reload.ws)
+		provider, err := resolvePlacement(req.Global.Where, reload.held.run.discovered.Extensions)
+		if err != nil {
+			iox.Fprintf(os.Stderr, "putnami: %v\n", err)
+			return nil, nil, ExitUsage
+		}
+		req.runnerProvider = provider
+		return reload.ws, reload.held.run.discovered, ExitSuccess
+	}
 	ws, err := workspace.Load(req.WorkspaceRoot)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: load workspace: %v\n", err)

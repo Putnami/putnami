@@ -4,11 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
+	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	internalworkspace "go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -62,29 +64,40 @@ func TestAChangedTreeReachesTheHeldPhasesOnlyThroughWhatTheyRead(t *testing.T) {
 	held := &heldRun{root: root, complete: true, snapshot: &git.VersionInfo{SHA: "abc", Branch: "main"}, reads: reads}
 	asked := &heldRun{root: root, snapshot: &git.VersionInfo{SHA: "abc", Branch: "main", IsDirty: true, Suffix: "x-abc-1234567"}}
 
-	if reason, probe := held.answersChanged(asked, []string{leaf}); reason != "" || probe != "" {
+	if reason, probe, _ := held.answersChanged(asked, []string{leaf}); reason != "" || probe != "" {
 		t.Errorf("a changed leaf file: %q, %q, want the held phases taken", reason, probe)
 	}
 	// A removed path may have been a link to a directory a project's
 	// includes name.
-	if reason, _ := held.answersChanged(asked, []string{filepath.Join(root, "apps", "a", "gone.go")}); !strings.Contains(reason, "no regular file") {
+	if reason, _, _ := held.answersChanged(asked, []string{filepath.Join(root, "apps", "a", "gone.go")}); !strings.Contains(reason, "no regular file") {
 		t.Errorf("a removed path: %q, want the run to plan again", reason)
 	}
 	for want, path := range paths {
-		reason, _ := held.answersChanged(asked, []string{leaf, path})
+		reason, _, _ := held.answersChanged(asked, []string{leaf, path})
 		if !strings.Contains(reason, path) {
 			t.Errorf("%s: %q, want the run to plan again for %s", want, reason, path)
 		}
 	}
+	// With the units of its plan held, a changed project configuration is
+	// read again, and planned from them, on its own.
+	withUnits := *held
+	withUnits.units = &planner.Units{}
+	config := paths["a configuration file changed"]
+	if reason, _, configs := withUnits.answersChanged(asked, []string{leaf, config}); reason != "" || !slices.Equal(configs, []string{config}) {
+		t.Errorf("a changed project configuration with units held: %q, %v, want it read again", reason, configs)
+	}
+	if reason, _, _ := withUnits.answersChanged(asked, []string{config, paths["Git's ignore file"]}); !strings.Contains(reason, ".gitignore") {
+		t.Errorf("a changed project configuration beside Git's ignore file: %q, want the run to plan again", reason)
+	}
 	for want, path := range probed {
-		if reason, probe := held.answersChanged(asked, []string{leaf, path}); reason != "" || probe != path {
+		if reason, probe, _ := held.answersChanged(asked, []string{leaf, path}); reason != "" || probe != path {
 			t.Errorf("%s: %q, %q, want the probe to answer again for %s", want, reason, probe, path)
 		}
 	}
-	if reason, _ := held.answersChanged(asked, []string{filepath.Join(root, "apps", "a")}); !strings.Contains(reason, "no regular file") {
+	if reason, _, _ := held.answersChanged(asked, []string{filepath.Join(root, "apps", "a")}); !strings.Contains(reason, "no regular file") {
 		t.Errorf("a changed directory: %q, want the run to plan again", reason)
 	}
-	if reason, _ := held.answersChanged(asked, []string{filepath.Join(filepath.Dir(root), "elsewhere.txt")}); !strings.Contains(reason, "outside") {
+	if reason, _, _ := held.answersChanged(asked, []string{filepath.Join(filepath.Dir(root), "elsewhere.txt")}); !strings.Contains(reason, "outside") {
 		t.Errorf("a path outside the workspace: %q, want the run to plan again", reason)
 	}
 
@@ -100,17 +113,17 @@ func TestAChangedTreeReachesTheHeldPhasesOnlyThroughWhatTheyRead(t *testing.T) {
 	}
 	moved := *asked
 	moved.snapshot = &git.VersionInfo{SHA: "def", Branch: "main"}
-	if reason, _ := held.answersChanged(&moved, []string{leaf}); !strings.Contains(reason, "another commit") {
+	if reason, _, _ := held.answersChanged(&moved, []string{leaf}); !strings.Contains(reason, "another commit") {
 		t.Errorf("another commit: %q, want the run to plan again", reason)
 	}
 	impacted := *held
 	impacted.resolved.Impacted = true
-	if reason, _ := impacted.answersChanged(asked, []string{leaf}); !strings.Contains(reason, "selection") {
+	if reason, _, _ := impacted.answersChanged(asked, []string{leaf}); !strings.Contains(reason, "selection") {
 		t.Errorf("an impacted selection: %q, want the run to plan again", reason)
 	}
 	unread := *held
 	unread.reads, unread.unreadable = nil, "a step activation answer read the tree without a witness"
-	if reason, _ := unread.answersChanged(asked, []string{leaf}); reason != unread.unreadable {
+	if reason, _, _ := unread.answersChanged(asked, []string{leaf}); reason != unread.unreadable {
 		t.Errorf("a hold whose reads are unknown: %q, want %q", reason, unread.unreadable)
 	}
 }

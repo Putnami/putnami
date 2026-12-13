@@ -14,7 +14,8 @@ inside the worktree:
 
 | Read | How a changed path reaches it |
 |---|---|
-| The workspace and project configuration, the extension manifests, the lock | its name starts with `putnami.` |
+| The workspace configuration, the extension manifests, the lock | its name starts with `putnami.` |
+| A project's configuration | it is the project's `putnami.json`: the project is read again alone (below) |
 | Git's ignore and attributes rules, through Git | it is `.gitignore` or `.gitattributes` |
 | A contract binding's document | it is `schema/openapi.json` |
 | The probe's metadata inputs | the probe's snapshot records it, or one of its globs matches it, and the probe, answered again, answers otherwise |
@@ -118,8 +119,10 @@ are the held run's (`ActivationReads`), and a changed path that reaches one
 plans the whole run, as before. On a changed project configuration:
 
 1. **Load.** The project's configuration is read again into a new `*Project`
-   (`workspace.ReloadProjects`); the held projects are never mutated, since
-   held jobs point at them. The workspace is rebuilt from the held projects
+   (`workspace.ReloadProjects`); the held projects are copied, never mutated,
+   since held jobs point at them. App.Run's dispatch and extension discovery
+   read no project's own `putnami.json` outside an extension's directory, so
+   both are the held ones. The workspace is rebuilt from the held projects
    and the new ones: indexes, graph, contract bindings, the global checks
    (identifiers, names, cycles) and the scope index, all in memory, with no
    other file read.

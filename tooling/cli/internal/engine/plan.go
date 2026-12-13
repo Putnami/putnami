@@ -103,8 +103,7 @@ func buildPlan(
 	// The measured diff, nil without one: a step that gates on or binds the
 	// changed files plans and keys from it, on the submitter and on the
 	// executing side of a frozen request alike (selectFrozenProjects).
-	planned, err := planner.Plan(ws, req.Commands, selectedProjects, extensions, req.CommandParams, disabledJobs, disabledExts,
-		req.selectionEvidence.changedPaths)
+	planned, err := planRun(req, ws, selectedProjects, extensions, disabledJobs, disabledExts)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: plan: %v\n", err)
 		return nil, ExitError
@@ -1116,4 +1115,34 @@ func summarizeCacheStates(planned []*scheduler.ScheduledJob, states map[string]s
 		}
 	}
 	return strings.Join(parts, " · ")
+}
+
+// planRun is the plan of the run. A run a machine worker may hold keeps the
+// units of its plan (planner.PlanWithUnits); a run on a tree where only
+// project configurations changed takes the held run's units whose keys hold.
+// The plan is the one planner.Plan computes either way.
+func planRun(
+	req *Request,
+	ws *workspace.Workspace,
+	selectedProjects []*workspace.Project,
+	extensions []*extension.ExtensionDescription,
+	disabledJobs, disabledExts []string,
+) ([]*scheduler.ScheduledJob, error) {
+	var held *planner.Units
+	if req.reload != nil {
+		held = req.reload.held.units
+	}
+	if held == nil && req.hold == nil {
+		return planner.Plan(ws, req.Commands, selectedProjects, extensions, req.CommandParams, disabledJobs, disabledExts,
+			req.selectionEvidence.changedPaths)
+	}
+	planned, units, err := planner.PlanWithUnits(held, ws, req.Commands, selectedProjects, extensions, req.CommandParams,
+		disabledJobs, disabledExts, req.selectionEvidence.changedPaths)
+	if err == nil {
+		req.planUnits = units
+		if req.reload != nil {
+			req.reload.units = units
+		}
+	}
+	return planned, err
 }

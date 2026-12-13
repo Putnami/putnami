@@ -136,6 +136,10 @@ func writeLastMemory(w io.Writer, m *machineproc.MemoryDecision) {
 		if m.Replanned != "" {
 			iox.Fprintf(w, "  Loaded and planned again: %s\n", m.Replanned)
 		}
+		if m.ProjectsReloaded > 0 {
+			iox.Fprintf(w, "  Project configurations read again: %d; units planned again: %d, for %s; units reused: %d\n",
+				m.ProjectsReloaded, m.UnitsComputed, projectsOrNone(m.ProjectsReplanned), m.UnitsReused)
+		}
 	}
 	if m.Sampled > 0 {
 		iox.Fprintf(w, "  Sampled input digests checked after it returned: %d, in %d ms\n", m.Sampled, m.SampledMillis)
@@ -162,6 +166,14 @@ func shortBuild(build string) string {
 		return build[:12]
 	}
 	return build
+}
+
+// projectsOrNone lists projects, or says there are none.
+func projectsOrNone(projects []string) string {
+	if len(projects) == 0 {
+		return "no project"
+	}
+	return strings.Join(projects, ", ")
 }
 
 // heldSteps names what an answered run took from the held run besides its

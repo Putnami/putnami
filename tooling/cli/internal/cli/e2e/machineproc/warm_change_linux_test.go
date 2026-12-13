@@ -5,6 +5,7 @@ package machineproc_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,10 +34,13 @@ import (
 //     held result, with no lookup.
 //
 // The run gives the tasks, keys and exit code a run in its own process gives
-// on the same tree. A changed configuration file reaches what the run loads
-// and plans: that run loads and plans again, and gives the same keys too.
+// on the same tree. A changed project configuration is read again alone, and
+// plans again only the units of the projects it reaches; the workspace's
+// configuration reaches what the run loads and plans: that run loads and
+// plans again. Each gives the same keys too.
 func TestAChangedLeafRunWorksOnlyOnWhatItReaches(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-changed-leaf-run-works-only-on-what-it-reaches")
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "a-warm-project-configuration-change-plans-only-what-it-reaches")
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	aHomeOfItsOwn(t)
@@ -122,7 +126,10 @@ func TestAChangedLeafRunWorksOnlyOnWhatItReaches(t *testing.T) {
 	}
 	sameAsItsOwnProcess("after a leaf change", tasks)
 
-	// A configuration file reaches what the run loads and plans.
+	// A project's configuration is read again alone: App.Run and the engine
+	// take the rest of what the held run loaded, and the plan takes the held
+	// units whose keys hold. A configuration rewritten with the same content
+	// plans no unit again.
 	settled("after the leaf change")
 	config := filepath.Join(root, "apps", "p001", "putnami.json")
 	data, err := os.ReadFile(config)
@@ -130,11 +137,39 @@ func TestAChangedLeafRunWorksOnlyOnWhatItReaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	clitest.WriteFile(t, config, string(data)+"\n")
+	tasks, d = served("after a configuration rewrite")
+	t.Logf("after a configuration rewrite: %+v", d)
+	if d.WorkspaceLoads != 0 || d.PlansComputed != 0 || !d.DispatchHeld || d.ProjectsReloaded != 1 || d.Replanned != "" {
+		t.Errorf("after a configuration rewrite: %+v, want the configuration read again alone, for %s", d, config)
+	}
+	if d.UnitsComputed != 0 || d.UnitsReused == 0 {
+		t.Errorf("after a configuration rewrite: %d units computed and %d reused, want every unit reused", d.UnitsComputed, d.UnitsReused)
+	}
+	sameAsItsOwnProcess("after a configuration rewrite", tasks)
+
+	// An option of the project plans again the units of that project alone.
+	settled("after the configuration rewrite")
+	clitest.WriteFile(t, config, `{"name":"p001","extensions":["@fixture/counts"],"options":{"test":{"edited":true}}}`)
 	tasks, d = served("after a configuration change")
-	if d.WorkspaceLoads != 2 || d.PlansComputed != 1 || !strings.Contains(d.Reason, config) {
-		t.Errorf("after a configuration change: %+v, want App.Run and the engine to load and plan, for %s", d, config)
+	t.Logf("after a configuration change: %+v", d)
+	if d.WorkspaceLoads != 0 || d.PlansComputed != 0 || d.ProjectsReloaded != 1 ||
+		!slices.Equal(d.ProjectsReplanned, []string{"/apps/p001"}) || d.UnitsComputed == 0 || d.UnitsReused == 0 {
+		t.Errorf("after a configuration change: %+v, want the units of /apps/p001 alone planned again", d)
 	}
 	sameAsItsOwnProcess("after a configuration change", tasks)
+
+	// The workspace's configuration reaches what the run loads and plans.
+	settled("after the configuration change")
+	wsConfig := filepath.Join(root, "putnami.workspace.json")
+	if data, err = os.ReadFile(wsConfig); err != nil {
+		t.Fatal(err)
+	}
+	clitest.WriteFile(t, wsConfig, string(data)+"\n")
+	tasks, d = served("after a workspace configuration change")
+	if d.WorkspaceLoads != 2 || d.PlansComputed != 1 || !strings.Contains(d.Reason, wsConfig) {
+		t.Errorf("after a workspace configuration change: %+v, want App.Run and the engine to load and plan, for %s", d, wsConfig)
+	}
+	sameAsItsOwnProcess("after a workspace configuration change", tasks)
 }
 
 // perKeyReads is what the key of a task of the fixture reads through the

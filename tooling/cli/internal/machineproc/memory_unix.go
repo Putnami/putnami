@@ -177,6 +177,12 @@ type runMemory struct {
 	// reprobed are the providers the probe asked again on a changed tree
 	// (Reprobed).
 	reprobed []string
+	// reloaded counts the project configurations an engine run read again on
+	// a changed tree, and replannedProjects, unitsComputed and unitsReused
+	// what its plan computed again and took from the held run (Reloaded).
+	reloaded                   int
+	replannedProjects          []string
+	unitsComputed, unitsReused int
 	// unentered are the directories of the worktree the watcher does not
 	// enter (Watcher.Skipped), which a changed tree weighs as changed
 	// anywhere.
@@ -417,6 +423,22 @@ func (RunMemory) Reprobed(root string, providers []string) {
 	r := &memory.run
 	if r.armed && sameRoot(r.root, root) {
 		r.reprobed = append(r.reprobed, providers...)
+	}
+}
+
+// Reloaded records that an engine run of the run in root read configurations
+// changed project configurations again on a changed tree, and planned again
+// the units of the projects computed, unitsComputed in all, taking
+// unitsReused units from the held run (engine.HeldReloading).
+func (RunMemory) Reloaded(root string, configurations int, computed []string, unitsComputed, unitsReused int) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if r.armed && sameRoot(r.root, root) {
+		r.reloaded += configurations
+		r.replannedProjects = append(r.replannedProjects, computed...)
+		r.unitsComputed += unitsComputed
+		r.unitsReused += unitsReused
 	}
 }
 
@@ -931,6 +953,8 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 	}
 	decision.Replanned = run.replanned
 	decision.Reprobed = run.reprobed
+	decision.ProjectsReloaded, decision.ProjectsReplanned = run.reloaded, run.replannedProjects
+	decision.UnitsComputed, decision.UnitsReused = run.unitsComputed, run.unitsReused
 	switch {
 	case run.withdrawn != "":
 		// A sampled answer of the run differed once the run returned: no

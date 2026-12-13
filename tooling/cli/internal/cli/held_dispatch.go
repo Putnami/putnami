@@ -58,10 +58,10 @@ func takeHeldDispatch(wsRoot string, args []string) *heldDispatch {
 	held, ok := machineproc.TakeDispatch(wsRoot).(*heldDispatch)
 	if !ok {
 		// On a changed tree, what the held run loaded is taken when no
-		// changed path reaches a file it read: the configuration files and
-		// the extensions discovery found in the worktree.
+		// changed path reaches a file it read: the configuration files but a
+		// project's own, and the extensions discovery found in the worktree.
 		record, changed := machineproc.TakeChangedDispatch(wsRoot)
-		if held, ok = record.(*heldDispatch); !ok || held == nil || engine.ChangedConfiguration(wsRoot, changed, held.extensionRoots()) != "" {
+		if held, ok = record.(*heldDispatch); !ok || held == nil || engine.ChangedDispatchConfiguration(wsRoot, changed, held.extensionRoots()) != "" {
 			return nil
 		}
 	}
