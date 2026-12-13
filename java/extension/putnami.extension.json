@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/java",
-  "cliContract": 14,
+  "cliContract": 40,
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -361,6 +361,15 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "JAVA_TOOL_OPTIONS": {
+          "from": "setting"
+        },
+        "JDK_JAVA_OPTIONS": {
+          "from": "setting"
+        },
+        "_JAVA_OPTIONS": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -455,6 +464,15 @@
             "putnami.features.json",
             "features/*.json"
           ]
+        },
+        "JAVA_TOOL_OPTIONS": {
+          "from": "setting"
+        },
+        "JDK_JAVA_OPTIONS": {
+          "from": "setting"
+        },
+        "_JAVA_OPTIONS": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -545,6 +563,15 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "JAVA_TOOL_OPTIONS": {
+          "from": "setting"
+        },
+        "JDK_JAVA_OPTIONS": {
+          "from": "setting"
+        },
+        "_JAVA_OPTIONS": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -707,6 +734,15 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "JAVA_TOOL_OPTIONS": {
+          "from": "setting"
+        },
+        "JDK_JAVA_OPTIONS": {
+          "from": "setting"
+        },
+        "_JAVA_OPTIONS": {
+          "from": "setting"
         }
       },
       "cwd": "{projectRoot}",
@@ -757,6 +793,187 @@
         "publishChannels": [
           "docker"
         ]
+      }
+    }
+  },
+  "environment": {
+    "variables": {
+      "MAVEN_OPTS": {
+        "class": "setting",
+        "file": ".mvn/jvm.config",
+        "entry": "one JVM option per line"
+      },
+      "MAVEN_ARGS": {
+        "class": "setting",
+        "file": ".mvn/maven.config",
+        "entry": "one Maven option per line"
+      },
+      "GRADLE_OPTS": {
+        "class": "setting",
+        "file": "gradle.properties",
+        "entry": "org.gradle.jvmargs"
+      },
+      "JAVA_OPTS": {
+        "class": "setting",
+        "file": "gradle.properties",
+        "entry": "org.gradle.jvmargs"
+      },
+      "JAVA_TOOL_OPTIONS": {
+        "class": "setting"
+      },
+      "JDK_JAVA_OPTIONS": {
+        "class": "setting"
+      },
+      "_JAVA_OPTIONS": {
+        "class": "setting"
+      },
+      "JAVA_HOME": {
+        "class": "machine"
+      },
+      "MAVEN_HOME": {
+        "class": "machine"
+      },
+      "M2_HOME": {
+        "class": "machine"
+      },
+      "ANDROID_HOME": {
+        "class": "machine"
+      },
+      "ANDROID_SDK_ROOT": {
+        "class": "machine"
+      },
+      "ANDROID_NDK_HOME": {
+        "class": "machine"
+      },
+      "SDKMAN_DIR": {
+        "class": "machine"
+      },
+      "JENV_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_*_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_DATA_DIR": {
+        "class": "machine"
+      },
+      "ASDF_DIR": {
+        "class": "machine"
+      },
+      "MISE_*": {
+        "class": "machine"
+      },
+      "MAVEN_REPO_LOCAL": {
+        "class": "location",
+        "evidence": "Maven's local repository holds artifacts by coordinate; the registry configuration that fills it is keyed."
+      },
+      "ORG_GRADLE_PROJECT_*Username": {
+        "class": "credential"
+      },
+      "ORG_GRADLE_PROJECT_*Password": {
+        "class": "credential"
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      },
+      "GIT_ASKPASS": {
+        "class": "credential"
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{home}/.m2/settings.xml",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "settings/servers"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{env:MAVEN_HOME}/conf/settings.xml",
+        "default": "/usr/share/maven/conf/settings.xml",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "settings/servers"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "/etc/maven/settings.xml",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "settings/servers"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{home}/.m2/toolchains.xml"
+      },
+      {
+        "path": "{env:MAVEN_HOME}/conf/toolchains.xml",
+        "default": "/usr/share/maven/conf/toolchains.xml"
+      },
+      {
+        "path": "{home}/.m2/extensions.xml"
+      },
+      {
+        "path": "{ancestors}/.mvn/maven.config"
+      },
+      {
+        "path": "{ancestors}/.mvn/jvm.config"
+      },
+      {
+        "path": "{ancestors}/.mvn/extensions.xml"
+      },
+      {
+        "path": "{ancestors}/settings.gradle"
+      },
+      {
+        "path": "{ancestors}/settings.gradle.kts"
+      },
+      {
+        "path": "{ancestors}/.editorconfig"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.java-version"
+      }
+    ],
+    "fixed": {
+      "MAVEN_SKIP_RC": "1",
+      "GRADLE_USER_HOME": "{workspaceRoot}/.putnami/gradle"
+    },
+    "pathTools": [
+      "javac",
+      "java",
+      "mvn",
+      "git"
+    ],
+    "sources": {
+      "maven": {
+        "verifies": "none"
+      },
+      "gradle": {
+        "lockfiles": [
+          "gradle.lockfile",
+          "settings-gradle.lockfile",
+          "gradle/dependency-locks/*.lockfile"
+        ],
+        "verifies": "none"
       }
     }
   }

@@ -247,7 +247,13 @@ func wrapperDistribution(root string, env []string) (string, bool) {
 	name := strings.TrimSuffix(archive, path.Ext(archive))
 	sum := md5.Sum([]byte(distributionURL)) //nolint:gosec // the wrapper's directory name
 	hash := new(big.Int).SetBytes(sum[:]).Text(36)
-	base := gradleUserHome(env)
+	// The step's environment holds the Gradle user home gradleEnv sets.
+	var base string
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, "GRADLE_USER_HOME="); ok {
+			base = value
+		}
+	}
 	if props["distributionBase"] == "PROJECT" {
 		base = root
 	}
@@ -259,13 +265,33 @@ func wrapperDistribution(root string, env []string) (string, bool) {
 	return archive, err == nil
 }
 
-// gradleUserHome is GRADLE_USER_HOME of env, else ~/.gradle.
-func gradleUserHome(env []string) string {
-	for _, entry := range env {
-		if value, ok := strings.CutPrefix(entry, "GRADLE_USER_HOME="); ok && value != "" {
-			return value
+// gradleUserHome is the Gradle user home of every Gradle step of the
+// workspace at root. The user's own ~/.gradle, its gradle.properties and its
+// init scripts, never applies.
+func gradleUserHome(root string) string {
+	return filepath.Join(root, ".putnami", "gradle")
+}
+
+// gradleUserProperties turns Gradle's JDK detection and download off: a
+// toolchain resolves to JAVA_HOME, to the JDKs the extension passes, or to
+// org.gradle.java.installations.paths of the build's committed
+// gradle.properties, never to a JDK found on the machine.
+const gradleUserProperties = "org.gradle.java.installations.auto-detect=false\norg.gradle.java.installations.auto-download=false\n"
+
+// gradleEnv prepares the Gradle user home of the workspace at root, with
+// gradleUserProperties, and returns the variables that point Gradle and
+// Maven at the workspace: GRADLE_USER_HOME, and MAVEN_SKIP_RC, which keeps
+// the mvn script from reading /etc/mavenrc and ~/.mavenrc.
+func gradleEnv(root string) ([]string, error) {
+	home := gradleUserHome(root)
+	props := filepath.Join(home, "gradle.properties")
+	if data, err := os.ReadFile(props); err != nil || string(data) != gradleUserProperties { //nolint:gosec // the workspace's own Gradle user home
+		if err := os.MkdirAll(home, 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(props, []byte(gradleUserProperties), 0o644); err != nil { //nolint:gosec // a properties file Gradle reads
+			return nil, err
 		}
 	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".gradle")
+	return []string{"GRADLE_USER_HOME=" + home, "MAVEN_SKIP_RC=1"}, nil
 }

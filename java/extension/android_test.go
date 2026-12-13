@@ -123,15 +123,15 @@ func TestAnAndroidTaskKeepsTheMachineSDK(t *testing.T) {
 		t.Fatalf("the stack sets no Env hook: %v", err)
 	}
 	for _, env := range []string{"ANDROID_HOME=/opt/android", "ANDROID_SDK_ROOT=/opt/android"} {
-		if entries, err := Env(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, false, "PATH=/bin", env)); err != nil || entries != nil {
+		if entries, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, false, "PATH=/bin", env)); err != nil || entries != nil {
 			t.Errorf("%s: %v %v", env, entries, err)
 		}
 	}
-	if _, err := Env(context.Background(), androidRequest(root, VariantAndroid, nil, false, "ANDROID_HOME=")); err == nil {
+	if _, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, nil, false, "ANDROID_HOME=")); err == nil {
 		t.Error("an empty ANDROID_HOME names no SDK")
 	}
 	stackstest.WriteFile(t, root, "local.properties", "# written by Android Studio\nsdk.dir=/Users/dev/Library/Android/sdk\n")
-	if entries, err := Env(context.Background(), androidRequest(root, VariantAndroidCoverage, nil, false)); err != nil || entries != nil {
+	if entries, err := androidEnv(context.Background(), androidRequest(root, VariantAndroidCoverage, nil, false)); err != nil || entries != nil {
 		t.Errorf("sdk.dir in local.properties: %v %v", entries, err)
 	}
 	if downloads.Load() != 0 {
@@ -157,7 +157,7 @@ func TestAnAndroidTaskInstallsTheSDKTheWorkspaceAccepts(t *testing.T) {
 	var infos []string
 	request := androidRequest(root, VariantAndroid, acceptLicenses, false)
 	request.Info = func(line string) { infos = append(infos, line) }
-	entries, err := Env(context.Background(), request)
+	entries, err := androidEnv(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestAnAndroidTaskInstallsTheSDKTheWorkspaceAccepts(t *testing.T) {
 	}
 	// Another component of the Android build gets the installed SDK, with no
 	// second download.
-	entries, err = Env(context.Background(), androidRequest(root, VariantGradle, acceptLicenses, false))
+	entries, err = androidEnv(context.Background(), androidRequest(root, VariantGradle, acceptLicenses, false))
 	if err != nil || len(entries) != 2 || downloads.Load() != 1 {
 		t.Errorf("a second task: %v %v, %d downloads", entries, err, downloads.Load())
 	}
@@ -181,7 +181,7 @@ func TestAnAndroidTaskInstallsTheSDKTheWorkspaceAccepts(t *testing.T) {
 	plain := t.TempDir()
 	stackstest.WriteFile(t, plain, "settings.gradle.kts", "include(\":core\")\n")
 	stackstest.WriteFile(t, plain, "core/build.gradle.kts", "plugins {\n    `java-library`\n}\n")
-	if entries, err := Env(context.Background(), androidRequest(plain, VariantGradle, json.RawMessage(`not json`), false)); err != nil || entries != nil {
+	if entries, err := androidEnv(context.Background(), androidRequest(plain, VariantGradle, json.RawMessage(`not json`), false)); err != nil || entries != nil {
 		t.Errorf("a plain Gradle build: %v %v", entries, err)
 	}
 	// An interrupted sdkmanager leaves an empty license file: the next online
@@ -189,17 +189,17 @@ func TestAnAndroidTaskInstallsTheSDKTheWorkspaceAccepts(t *testing.T) {
 	if err := os.WriteFile(licenseFile(sdk), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if entries, err := Env(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, false)); err != nil || len(entries) != 2 || !licensesAccepted(sdk) || downloads.Load() != 1 {
+	if entries, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, false)); err != nil || len(entries) != 2 || !licensesAccepted(sdk) || downloads.Load() != 1 {
 		t.Errorf("an empty license file: %v %v, %d downloads", entries, err, downloads.Load())
 	}
 	t.Setenv("PUTNAMI_HOME", t.TempDir())
 	hostPlatform = "linux/arm64"
 	for _, options := range []json.RawMessage{acceptLicenses, nil} {
-		_, err := Env(context.Background(), androidRequest(root, VariantAndroid, options, false))
+		_, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, options, false))
 		if err == nil || !strings.Contains(err.Error(), "pins no Android SDK command-line tools for linux/arm64: set ANDROID_HOME, or sdk.dir") || strings.Contains(err.Error(), "acceptSdkLicenses") {
 			t.Errorf("%s: a platform with no pinned archive: %v", options, err)
 		}
-		if entries, err := Env(context.Background(), androidRequest(root, VariantGradle, options, false)); err != nil || entries != nil {
+		if entries, err := androidEnv(context.Background(), androidRequest(root, VariantGradle, options, false)); err != nil || entries != nil {
 			t.Errorf("%s: another component on a platform with no pinned archive is left to Gradle: %v %v", options, entries, err)
 		}
 	}
@@ -215,7 +215,7 @@ func TestConcurrentAndroidTasksInstallTheSDKOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			results[i], errs[i] = Env(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, false))
+			results[i], errs[i] = androidEnv(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, false))
 		}()
 	}
 	wg.Wait()
@@ -249,20 +249,20 @@ func TestAnAndroidTaskWithoutTheOptionNamesIt(t *testing.T) {
 	downloads := sdkServer(t, 0)
 	root := androidWorkspace(t)
 	for _, options := range []json.RawMessage{nil, json.RawMessage(`{"android": {}}`), json.RawMessage(`{"android": {"acceptSdkLicenses": false}}`)} {
-		_, err := Env(context.Background(), androidRequest(root, VariantAndroid, options, false))
+		_, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, options, false))
 		if err == nil || !strings.Contains(err.Error(), `{"@putnami/java": {"android": {"acceptSdkLicenses": true}}}`) || !strings.Contains(err.Error(), "putnami.workspace.json") {
 			t.Errorf("%s: %v", options, err)
 		}
 	}
-	if entries, err := Env(context.Background(), androidRequest(root, VariantGradle, nil, false)); err != nil || entries != nil {
+	if entries, err := androidEnv(context.Background(), androidRequest(root, VariantGradle, nil, false)); err != nil || entries != nil {
 		t.Errorf("another component of the build is left to Gradle: %v %v", entries, err)
 	}
 	job := androidRequest(root, VariantGradle, nil, false)
 	job.Task = ""
-	if _, err := Env(context.Background(), job); err == nil || !strings.Contains(err.Error(), "acceptSdkLicenses") {
+	if _, err := androidEnv(context.Background(), job); err == nil || !strings.Contains(err.Error(), "acceptSdkLicenses") {
 		t.Errorf("a job at the stack root of the build, such as its install, names the option: %v", err)
 	}
-	if _, err := Env(context.Background(), androidRequest(root, VariantAndroid, json.RawMessage(`{"android": true}`), false)); err == nil || !strings.Contains(err.Error(), "putnami.workspace.json") {
+	if _, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, json.RawMessage(`{"android": true}`), false)); err == nil || !strings.Contains(err.Error(), "putnami.workspace.json") {
 		t.Errorf("invalid options: %v", err)
 	}
 	if downloads.Load() != 0 {
@@ -274,10 +274,10 @@ func TestAnOfflineAndroidTaskInstallsNothing(t *testing.T) {
 	spectest.Proves(t, feature, "android-sdk-is-provided", "an-offline-android-task-installs-nothing")
 	downloads := sdkServer(t, 0)
 	root := androidWorkspace(t)
-	if _, err := Env(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, true)); err == nil || !strings.Contains(err.Error(), "an offline run installs nothing") {
+	if _, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, true)); err == nil || !strings.Contains(err.Error(), "an offline run installs nothing") {
 		t.Errorf("an offline Android task with no SDK: %v", err)
 	}
-	if entries, err := Env(context.Background(), androidRequest(root, VariantGradle, acceptLicenses, true)); err != nil || entries != nil {
+	if entries, err := androidEnv(context.Background(), androidRequest(root, VariantGradle, acceptLicenses, true)); err != nil || entries != nil {
 		t.Errorf("another component is left to Gradle: %v %v", entries, err)
 	}
 	if downloads.Load() != 0 {
@@ -285,11 +285,11 @@ func TestAnOfflineAndroidTaskInstallsNothing(t *testing.T) {
 	}
 	sdk := filepath.Join(os.Getenv("PUTNAMI_HOME"), "toolchains", "android", "sdk")
 	stackstest.WriteFile(t, sdk, "licenses/android-sdk-license", "")
-	if _, err := Env(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, true)); err == nil || !strings.Contains(err.Error(), licenseFile(sdk)+" holds no accepted license") {
+	if _, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, true)); err == nil || !strings.Contains(err.Error(), licenseFile(sdk)+" holds no accepted license") {
 		t.Errorf("an offline task with an empty license file names it: %v", err)
 	}
 	stackstest.WriteFile(t, sdk, "licenses/android-sdk-license", "accepted\n")
-	if entries, err := Env(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, true)); err != nil || len(entries) != 2 || entries[0] != "ANDROID_HOME="+sdk {
+	if entries, err := androidEnv(context.Background(), androidRequest(root, VariantAndroid, acceptLicenses, true)); err != nil || len(entries) != 2 || entries[0] != "ANDROID_HOME="+sdk {
 		t.Errorf("an offline task uses the installed SDK: %v %v", entries, err)
 	}
 }

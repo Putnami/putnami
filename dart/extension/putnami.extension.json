@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/dart",
-  "cliContract": 14,
+  "cliContract": 40,
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -370,6 +370,9 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "DART_VM_OPTIONS": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -432,6 +435,9 @@
             "putnami.features.json",
             "features/*.json"
           ]
+        },
+        "DART_VM_OPTIONS": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -496,6 +502,9 @@
         },
         "hostPlatform": {
           "from": "runtime"
+        },
+        "DART_VM_OPTIONS": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -685,6 +694,9 @@
         },
         "dry-run": {
           "from": "params"
+        },
+        "DART_VM_OPTIONS": {
+          "from": "setting"
         }
       },
       "cwd": "{projectRoot}",
@@ -735,6 +747,96 @@
         "publishChannels": [
           "docker"
         ]
+      }
+    }
+  },
+  "environment": {
+    "variables": {
+      "DART_VM_OPTIONS": {
+        "class": "setting"
+      },
+      "FLUTTER_ROOT": {
+        "class": "machine"
+      },
+      "FLUTTER_STORAGE_BASE_URL": {
+        "class": "machine"
+      },
+      "JAVA_HOME": {
+        "class": "machine"
+      },
+      "ANDROID_HOME": {
+        "class": "machine"
+      },
+      "ANDROID_SDK_ROOT": {
+        "class": "machine"
+      },
+      "CHROME_EXECUTABLE": {
+        "class": "machine"
+      },
+      "ASDF_*_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_DATA_DIR": {
+        "class": "machine"
+      },
+      "ASDF_DIR": {
+        "class": "machine"
+      },
+      "MISE_*": {
+        "class": "machine"
+      },
+      "PUB_CACHE": {
+        "class": "location",
+        "evidence": "The pub cache holds packages by name, version and sha256."
+      },
+      "PUB_ENVIRONMENT": {
+        "class": "location",
+        "evidence": "Names the client to the server; the lockfile decides the packages."
+      },
+      "FLUTTER_SUPPRESS_ANALYTICS": {
+        "class": "location",
+        "evidence": "Analytics only."
+      },
+      "PUB_HOSTED_URL": {
+        "class": "source",
+        "evidence": "pubspec.lock records the sha256 of every hosted package and the extension resolves with --enforce-lockfile."
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      },
+      "GIT_ASKPASS": {
+        "class": "credential"
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{ancestors}/analysis_options.yaml"
+      },
+      {
+        "path": "{ancestors}/pubspec.yaml"
+      },
+      {
+        "path": "{xdgConfig}/flutter/settings"
+      },
+      {
+        "path": "{home}/.flutter_settings"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      }
+    ],
+    "pathTools": [
+      "dart",
+      "flutter",
+      "git",
+      "java"
+    ],
+    "sources": {
+      "pub": {
+        "lockfiles": [
+          "pubspec.lock"
+        ],
+        "verifies": "bytes"
       }
     }
   }
