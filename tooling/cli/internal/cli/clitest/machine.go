@@ -1,9 +1,12 @@
 package clitest
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -76,6 +79,16 @@ func StartMachineSupervisor(t *testing.T, keepHome bool) {
 	// Registered after the Setenv calls, so it runs before they are undone
 	// and stops this test's supervisor, not the user's.
 	t.Cleanup(func() {
+		// The workers outlive a supervisor that stops while none serves a
+		// run, and a worker may still settle a run in the test's worktree:
+		// the test waits for each to exit, so no write lands under a
+		// directory its cleanup removes.
+		var workers []int
+		if reply, err := machineproc.Query("status"); err == nil && reply.Status != nil {
+			for _, w := range reply.Status.Workers {
+				workers = append(workers, w.PID)
+			}
+		}
 		_, _ = machineproc.Query("stop")
 		deadline := time.Now().Add(10 * time.Second)
 		for time.Now().Before(deadline) {
@@ -84,6 +97,7 @@ func StartMachineSupervisor(t *testing.T, keepHome bool) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
+		awaitExit(t, workers, 30*time.Second)
 		_ = os.RemoveAll(dir)
 	})
 	if err := machineproc.Start(); err != nil {
@@ -99,6 +113,40 @@ func StartMachineSupervisor(t *testing.T, keepHome bool) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// awaitExit waits until each process of pids exited, or ended as a zombie
+// no one reaps yet, and kills those still running past wait.
+func awaitExit(t *testing.T, pids []int, wait time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(wait)
+	for _, pid := range pids {
+		for processRunning(pid) {
+			if time.Now().After(deadline) {
+				t.Errorf("the machine worker %d still runs %s after its supervisor stopped; killing it", pid, wait)
+				if p, err := os.FindProcess(pid); err == nil {
+					_ = p.Kill()
+				}
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+}
+
+// processRunning reports whether the process pid runs: it exists and, where
+// /proc tells, is no zombie.
+func processRunning(pid int) bool {
+	p, err := os.FindProcess(pid)
+	if err != nil || p.Signal(syscall.Signal(0)) != nil {
+		return false
+	}
+	stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return true
+	}
+	end := bytes.LastIndexByte(stat, ')')
+	return end < 0 || end+2 >= len(stat) || stat[end+2] != 'Z'
 }
 
 // AwaitMemoryDecision waits for the worker's decision on the run it just

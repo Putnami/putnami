@@ -198,6 +198,10 @@ candidates, which any change reaches. An import of another workspace module
 that go.work resolves moves the Go provider's answer, and the run loads and
 plans again (`TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`).
 `putnami machine status` names the providers the probe asked again.
+The run that executes the TypeScript build removes the project's `dist` and
+writes it again; the watcher enters no `dist`, so the removal breaks the
+journal of that run alone, and the unchanged run after it is held: the one
+after that writes nothing in the worktree and is answered from memory.
 
 ## The work that stays outside what the change reaches
 
