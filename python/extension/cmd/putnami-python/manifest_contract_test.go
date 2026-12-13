@@ -155,14 +155,20 @@ func TestRuntimeResolvesTheUVPin(t *testing.T) {
 
 // Ruff and pytest resolve the shared uv workspace. The root pyproject.toml and
 // uv.lock therefore belong in WorkspaceFiles, not in project-relative patterns
-// whose leading slash still resolves under each project root.
+// whose leading slash still resolves under each project root, beside the
+// workspace uv.toml and .python-version uv reads and, for the lint, the
+// workspace Ruff configuration.
 func TestCachedPythonTasksKeyUvWorkspaceFiles(t *testing.T) {
 	spectest.Proves(t, "python/experimental-workspace-integration", "workspace-scope", "cached-python-tasks-are-keyed-on-the-uv-workspace-files")
 	m := loadExtensionManifest(t)
-	want := map[string]bool{"pyproject.toml": true, "uv.lock": true}
-	for _, taskName := range []string{
-		"lint-format-fix", "lint-format-readonly", "lint-check-fix",
-		"lint-check-readonly", "test-run",
+	uvFiles := []string{".python-version", "pyproject.toml", "uv.lock", "uv.toml"}
+	lintFiles := []string{".python-version", ".ruff.toml", "pyproject.toml", "ruff.toml", "uv.lock", "uv.toml"}
+	for taskName, want := range map[string][]string{
+		"lint-format-fix":      lintFiles,
+		"lint-format-readonly": lintFiles,
+		"lint-check-fix":       lintFiles,
+		"lint-check-readonly":  lintFiles,
+		"test-run":             uvFiles,
 	} {
 		task, ok := m.Tasks[taskName]
 		if !ok {
@@ -174,15 +180,8 @@ func TestCachedPythonTasksKeyUvWorkspaceFiles(t *testing.T) {
 			t.Errorf("%s workspaceConfig = %+v, present=%t; want a workspace-scoped input", taskName, input, ok)
 			continue
 		}
-		key := proto.DeriveTaskCacheKey(task.Inputs)
-		if len(key.WorkspaceFiles) != len(want) {
-			t.Errorf("%s workspace cache files = %v, want pyproject.toml and uv.lock", taskName, key.WorkspaceFiles)
-			continue
-		}
-		for _, file := range key.WorkspaceFiles {
-			if !want[file] {
-				t.Errorf("%s workspace cache files = %v, unexpected %q", taskName, key.WorkspaceFiles, file)
-			}
+		if got := proto.DeriveTaskCacheKey(task.Inputs).WorkspaceFiles; !slices.Equal(got, want) {
+			t.Errorf("%s workspace cache files = %v, want %v", taskName, got, want)
 		}
 	}
 }

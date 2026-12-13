@@ -34,6 +34,10 @@ func LintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	if !ok {
 		return "FAILED", nil, nil
 	}
+	ruff, ok := pinnedRuff(ctx, emit, uv)
+	if !ok {
+		return "FAILED", nil, nil
+	}
 
 	packageName := ResolvePackageName(ctx)
 	cacheDir := filepath.Join(wsRoot, ".putnami/bin/extensions/putnami-python/.ruff_cache")
@@ -42,7 +46,7 @@ func LintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	if !fix {
 		ruffArgs = append(ruffArgs, "--check")
 	}
-	cmdArgs := toolchain.UVRunWithToolArgs(uv, "ruff", packageName, projectRoot, ruffArgs...)
+	cmdArgs := toolchain.UVRunWithToolArgs(uv, ruff, packageName, projectRoot, ruffArgs...)
 
 	emit.PhaseStart("format")
 	output, err := ruffSingleRun(cmdArgs[0], cmdArgs[1:], projectRoot, cpubudget.Bind(MakeEnv(wsRoot, projectRoot, nil), ruffThreadVars...))

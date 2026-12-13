@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"go.putnami.dev/python/extension/internal/toolchain"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 )
@@ -205,9 +207,7 @@ func TestSingleProjectLintFormatScopesRuffToProjectRoot(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			origSync := syncWorkspace
-			syncWorkspace = func(string, *jsonl.Emitter) (string, bool) { return stubUV, true }
-			t.Cleanup(func() { syncWorkspace = origSync })
+			stubSyncWorkspace(t)
 
 			origRun := ruffSingleRun
 			ruffSingleRun = func(name string, args []string, dir string, _ []string) ([]byte, error) {
@@ -275,9 +275,7 @@ func TestLintCheck_SoloMatchesBatchInvocationAndDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	origSync := syncWorkspace
-	syncWorkspace = func(string, *jsonl.Emitter) (string, bool) { return stubUV, true }
-	t.Cleanup(func() { syncWorkspace = origSync })
+	stubSyncWorkspace(t)
 
 	origRun := ruffSingleCheckRun
 	ruffSingleCheckRun = func(name string, args []string, dir string, env []string) (ruffCheckResult, error) {
@@ -288,8 +286,8 @@ func TestLintCheck_SoloMatchesBatchInvocationAndDiagnostics(t *testing.T) {
 			t.Fatalf("ruff command directory = %q, want workspace root %q", dir, workspaceRoot)
 		}
 		wantArgs := []string{
-			"run", "--with", "ruff", "--package", "project", "--directory", workspaceRoot,
-			"ruff", "check", "--output-format=json", "project", "--cache-dir",
+			"run", "--package", "project", "--directory", workspaceRoot,
+			stubRuff, "check", "--output-format=json", "project", "--cache-dir",
 			filepath.Join(workspaceRoot, ".putnami/bin/extensions/putnami-python/.ruff_cache"), "--fix",
 		}
 		if !slices.Equal(args, wantArgs) {
@@ -349,5 +347,149 @@ func TestLintCheck_SoloMatchesBatchInvocationAndDiagnostics(t *testing.T) {
 	}
 	if !structuredDiagnostic {
 		t.Fatalf("structured Ruff diagnostic not emitted: %#v", events)
+	}
+}
+
+// The lint installs the Ruff the extension pins, from a requirements file in
+// the job's output directory that carries the release and the sha256 of
+// every shipped wheel, and runs that program through uv run.
+func TestTheLintRunsThePinnedRuff(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "the-lint-runs-a-pinned-ruff", "the-ruff-wheel-is-verified-by-its-hash")
+	if toolchain.RuffVersion != "0.17.6" {
+		t.Fatalf("RuffVersion = %q, want 0.17.6", toolchain.RuffVersion)
+	}
+	requirements := toolchain.RuffRequirements()
+	if !strings.HasPrefix(requirements, "ruff=="+toolchain.RuffVersion+" ") {
+		t.Errorf("requirements do not pin ruff==%s:\n%s", toolchain.RuffVersion, requirements)
+	}
+	for _, platform := range []string{
+		"manylinux_2_17_x86_64", "manylinux_2_17_aarch64", "musllinux_1_2_x86_64", "musllinux_1_2_aarch64",
+		"macosx_10_12_x86_64", "macosx_11_0_arm64", "win_amd64",
+	} {
+		found := false
+		for _, wheel := range toolchain.RuffWheels {
+			if strings.HasPrefix(wheel.File, "ruff-"+toolchain.RuffVersion+"-") && strings.Contains(wheel.File, platform) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no %s wheel of Ruff %s is pinned", platform, toolchain.RuffVersion)
+		}
+	}
+	if got, want := strings.Count(requirements, "--hash=sha256:"), len(toolchain.RuffWheels); got != want {
+		t.Errorf("requirements carry %d hashes, want %d", got, want)
+	}
+	for _, wheel := range toolchain.RuffWheels {
+		if len(wheel.SHA256) != 64 || strings.Trim(wheel.SHA256, "0123456789abcdef") != "" {
+			t.Errorf("%s digest %q is no sha256", wheel.File, wheel.SHA256)
+		}
+		if !strings.Contains(requirements, "--hash=sha256:"+wheel.SHA256) {
+			t.Errorf("requirements miss the hash of %s", wheel.File)
+		}
+	}
+
+	outDir := t.TempDir()
+	path, err := toolchain.WriteRuffRequirements(outDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != requirements || path != filepath.Join(outDir, toolchain.RuffRequirementsFile) {
+		t.Fatalf("requirements file %s = %q (err=%v), want %q", path, data, err, requirements)
+	}
+	install := toolchain.RuffInstallArgs(stubUV, path, toolchain.RuffInstallDir(outDir))
+	for _, want := range [][]string{{"pip", "install"}, {"--require-hashes"}, {"--no-deps"}, {"--only-binary", ":all:"}, {"--requirements", path}, {"--target", toolchain.RuffInstallDir(outDir)}} {
+		if !containsRun(install, want) {
+			t.Errorf("install command %v lacks %v", install, want)
+		}
+	}
+
+	// The solo lint installs into the job's output directory and runs the
+	// installed program.
+	workspaceRoot := t.TempDir()
+	projectRoot := filepath.Join(workspaceRoot, "project")
+	if err := os.MkdirAll(projectRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubSyncWorkspace(t)
+	var installedInto string
+	installRuff = func(uv, wsRoot, dir string, _ []string) (string, error) {
+		installedInto = dir
+		return stubRuff, nil
+	}
+	var ran []string
+	origRun := ruffSingleCheckRun
+	ruffSingleCheckRun = func(name string, args []string, _ string, _ []string) (ruffCheckResult, error) {
+		ran = append([]string{name}, args...)
+		return ruffCheckResult{}, nil
+	}
+	t.Cleanup(func() { ruffSingleCheckRun = origRun })
+	ctx := &pctx.Context{
+		WorkspaceRoot: workspaceRoot,
+		OutputPath:    outDir,
+		Project:       pctx.Project{Name: "project", Path: "project", FullPath: projectRoot},
+	}
+	if status, _, err := LintCheck(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("LintCheck = %q, %v; want OK", status, err)
+	}
+	if installedInto != outDir {
+		t.Errorf("Ruff installed into %q, want the job output directory %q", installedInto, outDir)
+	}
+	if want := []string{stubUV, "run", "--package", "project", "--directory", workspaceRoot, stubRuff, "check"}; !slices.Equal(ran[:min(len(ran), len(want))], want) {
+		t.Errorf("lint command = %v, want it to start with %v", ran, want)
+	}
+}
+
+// containsRun reports whether want appears in args as consecutive elements.
+func containsRun(args, want []string) bool {
+	for i := 0; i+len(want) <= len(args); i++ {
+		if slices.Equal(args[i:i+len(want)], want) {
+			return true
+		}
+	}
+	return false
+}
+
+// uv installs the pinned Ruff only from a wheel whose sha256 the extension
+// ships: offline, against a local wheel of the same release whose digest is
+// not listed, the install fails on the hash, and the same wheel installs once
+// the requirements list its own digest.
+func TestThePinnedRuffInstallRefusesAnUnlistedWheel(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "the-lint-runs-a-pinned-ruff", "the-ruff-wheel-is-verified-by-its-hash")
+	uv, err := toolchain.ResolveUV(t.TempDir())
+	if err != nil {
+		t.Skipf("uv unavailable: %v", err)
+	}
+	clearUVEnv(t)
+	for _, name := range []string{"VIRTUAL_ENV", "UV_PYTHON", "UV_INDEX_URL", "UV_EXTRA_INDEX_URL", "UV_DEFAULT_INDEX", "UV_INDEX"} {
+		t.Setenv(name, "")
+		os.Unsetenv(name)
+	}
+	t.Setenv("UV_CACHE_DIR", t.TempDir())
+	wheels := t.TempDir()
+	_, digest := writeWheel(t, wheels, "ruff", toolchain.RuffVersion)
+	ws := t.TempDir()
+	env := append(MakeEnv(ws, ws, nil), "UV_NO_INDEX=1", "UV_FIND_LINKS="+wheels, "UV_OFFLINE=1", "UV_PYTHON_DOWNLOADS=never", "NO_COLOR=1")
+
+	// Control: the same wheel, listed by its own digest, installs, so the
+	// refusal below is the hash check's.
+	controlDir := t.TempDir()
+	controlRequirements := filepath.Join(controlDir, "requirements.txt")
+	if err := os.WriteFile(controlRequirements, []byte("ruff=="+toolchain.RuffVersion+" --hash=sha256:"+digest+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := toolchain.RuffInstallArgs(uv, controlRequirements, toolchain.RuffInstallDir(controlDir))
+	if out, err := runUVIn(args[0], ws, env, args[1:]...); err != nil {
+		t.Skipf("uv cannot install a local wheel here (%v):\n%s", err, out)
+	}
+	if !FileExists(filepath.Join(toolchain.RuffInstallDir(controlDir), "ruff-"+toolchain.RuffVersion+".dist-info")) {
+		t.Fatalf("control: the listed wheel was not installed into %s", toolchain.RuffInstallDir(controlDir))
+	}
+
+	_, err = installPinnedRuff(uv, ws, t.TempDir(), env)
+	if err == nil {
+		t.Fatal("a Ruff wheel whose sha256 the extension does not ship installed")
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "hash") {
+		t.Errorf("the install failed for another reason than the hash: %v", err)
 	}
 }

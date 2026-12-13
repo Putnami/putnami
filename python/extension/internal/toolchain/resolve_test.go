@@ -133,27 +133,27 @@ func TestUVRunWithToolArgs(t *testing.T) {
 	}{
 		{
 			name:          "ruff format check",
-			tool:          "ruff",
+			tool:          "/out/ruff-0.17.6/bin/ruff",
 			packageName:   "mypackage",
 			workspaceRoot: "/workspace",
 			toolArgs:      []string{"format", "--check"},
-			want:          []string{testUVProgram, "run", "--with", "ruff", "--package", "mypackage", "--directory", "/workspace", "ruff", "format", "--check"},
+			want:          []string{testUVProgram, "run", "--package", "mypackage", "--directory", "/workspace", "/out/ruff-0.17.6/bin/ruff", "format", "--check"},
 		},
 		{
 			name:          "ruff check with fix",
-			tool:          "ruff",
+			tool:          "/out/ruff",
 			packageName:   "mypkg",
 			workspaceRoot: "/ws",
 			toolArgs:      []string{"check", "--fix"},
-			want:          []string{testUVProgram, "run", "--with", "ruff", "--package", "mypkg", "--directory", "/ws", "ruff", "check", "--fix"},
+			want:          []string{testUVProgram, "run", "--package", "mypkg", "--directory", "/ws", "/out/ruff", "check", "--fix"},
 		},
 		{
 			name:          "tool without extra args",
-			tool:          "black",
+			tool:          "/out/black",
 			packageName:   "pkg",
 			workspaceRoot: "/root",
 			toolArgs:      nil,
-			want:          []string{testUVProgram, "run", "--with", "black", "--package", "pkg", "--directory", "/root", "black"},
+			want:          []string{testUVProgram, "run", "--package", "pkg", "--directory", "/root", "/out/black"},
 		},
 	}
 

@@ -8,6 +8,7 @@ import (
 	"go.putnami.dev/python/extension/internal/toolchain"
 	"go.putnami.dev/python/extension/internal/workspace"
 	pctx "go.putnami.dev/sdk/extension/context"
+	"go.putnami.dev/sdk/extension/envkeys"
 	"go.putnami.dev/sdk/extension/hostenv"
 	"go.putnami.dev/sdk/extension/jsonl"
 )
@@ -54,11 +55,18 @@ func MakeTestEnv(workspaceRoot, workingDir string, extra map[string]string) []st
 }
 
 // decorateEnv appends the standard Putnami variables, uv's workspace-local
-// directories (toolchain.UVDirEnv), and the caller's extras to a base
-// environment, never aliasing it.
+// directories (toolchain.UVDirEnv), the variables that make uv read the
+// workspace uv.toml and no other (toolchain.UVConfigEnv), and the caller's
+// extras to a base environment, never aliasing it. The inherited values of
+// the uv configuration variables are dropped, so a user's UV_CONFIG_FILE
+// never reaches uv.
 func decorateEnv(base []string, workspaceRoot, workingDir string, extra map[string]string) []string {
+	for _, name := range uvConfigVars {
+		base = envkeys.Host.Remove(base, name)
+	}
 	uvDirs := toolchain.UVDirEnv(workspaceRoot, base)
-	env := make([]string, 0, len(base)+3+len(uvDirs)+len(extra))
+	uvConfig := toolchain.UVConfigEnv(workspaceRoot)
+	env := make([]string, 0, len(base)+3+len(uvDirs)+len(uvConfig)+len(extra))
 	env = append(env, base...)
 	env = append(env,
 		"FORCE_COLOR=1",
@@ -68,11 +76,20 @@ func decorateEnv(base []string, workspaceRoot, workingDir string, extra map[stri
 	for k, v := range uvDirs {
 		env = append(env, k+"="+v)
 	}
+	for _, k := range uvConfigVars {
+		if v, ok := uvConfig[k]; ok {
+			env = append(env, k+"="+v)
+		}
+	}
 	for k, v := range extra {
 		env = append(env, k+"="+v)
 	}
 	return env
 }
+
+// uvConfigVars are the variables toolchain.UVConfigEnv sets: a job drops
+// their inherited values and sets its own.
+var uvConfigVars = []string{toolchain.UVNoConfigEnv, toolchain.UVConfigFileEnv}
 
 // ruffThreadVars bound ruff's Rayon pool: ruff takes the job's CPU budget
 // through it, unless the environment sets it. Only the lint steps that run
