@@ -4,6 +4,7 @@
   "executableRequirements": [
     "dart/stack-extension#cases-prove-checks-by-name",
     "dart/stack-extension#chooses-the-entrypoint",
+    "dart/stack-extension#environment-catalog",
     "dart/stack-extension#fetch-reads-the-credential-first",
     "dart/stack-extension#installs-the-sdk",
     "dart/stack-extension#installs-the-test-tools",
@@ -16,6 +17,7 @@
     "dart/stack-extension#refuses-what-it-cannot-cross-compile",
     "dart/stack-extension#reports-become-the-summary",
     "dart/stack-extension#runs-and-serves",
+    "dart/stack-extension#settings-re-key-the-tasks-that-run-them",
     "dart/stack-extension#tasks-run-the-profile",
     "dart/stack-extension#tools-take-the-cpu-budget",
     "dart/stack-extension#variant-follows-the-resolver",

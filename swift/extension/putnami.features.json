@@ -205,6 +205,45 @@
               "a-passed-case-named-as-a-check-proves-it"
             ]
           }
+        },
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "build-and-test-keys-read-the-host-platform",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "another-host-platform-re-keys-build-and-test"
+            ]
+          }
         }
       ]
     }

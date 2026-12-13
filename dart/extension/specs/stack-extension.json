@@ -89,6 +89,14 @@
     {
       "id": "cases-prove-checks-by-name",
       "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
+    },
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes every variable and machine file the tools read as a setting, machine value, source, location or credential."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "A configured setting re-keys exactly the tasks that run the tool reading it, and a setting's native file is an input of each of them."
     }
   ],
   "decisions": [

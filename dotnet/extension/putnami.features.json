@@ -261,6 +261,45 @@
               "a-passed-case-named-as-a-check-proves-it"
             ]
           }
+        },
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "unlocked-sources-are-keyed",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-nuget-config-source-re-keys-an-unlocked-project"
+            ]
+          }
         }
       ]
     }

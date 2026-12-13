@@ -3,29 +3,28 @@
   "protocolVersion": 1,
   "feature": "java/stack-extension",
   "outcomes": [
-    "Each Gradle project, Android included, and each Maven module that packages code is a Putnami project with edges to the components it depends on.",
-    "lint, test and build run the component's Gradle or Maven steps, and a second run over an unchanged tree is a cache hit.",
-    "A machine with no JDK, Gradle or Maven builds right after git clone: Putnami installs pinned, checksum-verified tools.",
+    "Each Gradle project, Android included, and each Maven module that packages code is a project with edges to its dependencies.",
+    "lint, test and build run the component's build steps; an unchanged tree is a cache hit.",
+    "A machine with no JDK, Gradle or Maven builds after git clone with pinned, checksum-verified tools.",
     "serve, run, package and publish start an application and ship its image."
   ],
   "nonGoals": [
     "Gradle composite builds.",
     "Android product flavors.",
     "Publishing a library to a Maven repository.",
-    "An image for builds other than the Gradle application plugin and Spring Boot.",
+    "An image beyond the Gradle application plugin and Spring Boot.",
     "A workspace-fetch, which would run repository code.",
-    "Credentials for private Maven or Gradle repositories.",
     "A deps-upgrade.",
     "Running the mvnw script."
   ],
   "requirements": [
     {
       "id": "components-become-projects",
-      "text": "Each Gradle or Maven component becomes a project with its edges, an application when it applies the application or Spring Boot plugin."
+      "text": "Each Gradle or Maven component is a project with its edges, an application with the application or Spring Boot plugin."
     },
     {
       "id": "nested-builds-are-stack-roots",
-      "text": "A build in a subdirectory is the stack root of its components, and a nested build such as buildSrc is none."
+      "text": "A build in a subdirectory is the stack root of its components; a nested build such as buildSrc is none."
     },
     {
       "id": "variants-follow-the-build",
@@ -33,7 +32,7 @@
     },
     {
       "id": "toolchain-is-provided",
-      "text": "Online, a task whose javac is missing or outside .java-version installs the pinned Temurin JDK it accepts."
+      "text": "Online, a task whose javac is missing or outside .java-version installs the accepted pinned Temurin JDK."
     },
     {
       "id": "gradle-toolchains-are-provided",
@@ -41,15 +40,15 @@
     },
     {
       "id": "android-sdk-is-provided",
-      "text": "An Android build uses the machine's SDK, else installs one once the workspace accepts its licenses, else fails naming the option; an offline run installs nothing."
+      "text": "An Android build uses the machine SDK, else installs one whose licenses the workspace accepts, else fails naming the option; offline it installs nothing."
     },
     {
       "id": "gradle-without-a-wrapper",
-      "text": "A Gradle step with no wrapper or gradle on PATH runs a pinned, checksum-verified Gradle, and fails offline when none is installed."
+      "text": "A Gradle step with no wrapper or gradle on PATH runs a pinned, checksum-verified Gradle; offline without one it fails."
     },
     {
       "id": "maven-follows-its-wrapper",
-      "text": "A Maven step runs the release the Maven wrapper properties name, verified by checksum, else the mvn on PATH."
+      "text": "A Maven step runs the checksum-verified release its wrapper names, else the mvn on PATH."
     },
     {
       "id": "workspace-install-prepares-each-build",
@@ -61,7 +60,7 @@
     },
     {
       "id": "tasks-run-the-profile",
-      "text": "After the toolchain check, each task runs its variant's Gradle or Maven steps in the component's directory."
+      "text": "After the toolchain check, each task runs its variant's steps in the component's directory."
     },
     {
       "id": "reports-become-the-summary",
@@ -77,7 +76,7 @@
     },
     {
       "id": "serve-runs-the-application",
-      "text": "serve builds and starts an application on the port flag and reports it ready; a library runs nothing."
+      "text": "serve starts an application on the port flag and reports it ready; a library runs nothing."
     },
     {
       "id": "run-runs-the-application-once",
@@ -85,11 +84,11 @@
     },
     {
       "id": "package-assembles-an-image",
-      "text": "package assembles an application's image on a digest-pinned JRE with no Docker daemon; a library packages nothing."
+      "text": "package assembles an application image on a digest-pinned JRE without a Docker daemon; a library packages nothing."
     },
     {
       "id": "publish-pushes-the-image",
-      "text": "publish pushes the packaged image through the shared publisher, and an application that publishes an image is a release-set member."
+      "text": "publish pushes the packaged image, and an application that publishes one is a release-set member."
     },
     {
       "id": "overrides-are-honored",
@@ -105,7 +104,27 @@
     },
     {
       "id": "cases-prove-checks-by-name",
-      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
+      "text": "A passed case named, as words, after a check of the project requirements proves it; a shared check proves none."
+    },
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes each variable and machine file its tools read."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "A setting re-keys exactly the tasks running its tool."
+    },
+    {
+      "id": "unlocked-sources-are-keyed",
+      "text": "Maven and Gradle tasks key their registry configuration, settings.xml without servers."
+    },
+    {
+      "id": "the-jdk-check-reads-java-home",
+      "text": "The toolchain check runs the javac of JAVA_HOME when set."
+    },
+    {
+      "id": "gradle-reads-a-workspace-user-home",
+      "text": "Gradle runs with a workspace user home, JDK detection off."
     }
   ],
   "decisions": [
