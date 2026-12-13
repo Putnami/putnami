@@ -210,7 +210,7 @@
         },
         {
           "id": "environment-catalog",
-          "stage": "modeled",
+          "stage": "coded",
           "evidenceKinds": [
             "attestation"
           ],
@@ -223,7 +223,7 @@
         },
         {
           "id": "settings-re-key-the-tasks-that-run-them",
-          "stage": "modeled",
+          "stage": "coded",
           "evidenceKinds": [
             "attestation"
           ],
@@ -236,7 +236,7 @@
         },
         {
           "id": "the-lint-runs-a-pinned-ruff",
-          "stage": "modeled",
+          "stage": "coded",
           "evidenceKinds": [
             "attestation"
           ],
@@ -249,7 +249,7 @@
         },
         {
           "id": "uv-reads-only-the-workspace-configuration",
-          "stage": "modeled",
+          "stage": "coded",
           "evidenceKinds": [
             "attestation"
           ],
