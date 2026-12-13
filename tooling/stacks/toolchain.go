@@ -662,6 +662,7 @@ func (t Toolchain) Select(ctx context.Context, dir string, expected Expected, en
 // which matches, the toolchain on PATH is a mismatch, so a pinned or provided
 // toolchain may take its place.
 func (t Toolchain) SelectWith(ctx context.Context, dir string, expected Expected, env []string, matches func(expected, machine string) bool) (Selection, error) {
+	env = t.homeFirst(env)
 	onPath := Selection{Env: env}
 	machine, machineErr := t.onPathVersion(ctx, dir, expected, env)
 	if machineErr == nil {
@@ -694,6 +695,24 @@ func (t Toolchain) SelectWith(ctx context.Context, dir string, expected Expected
 		selected = setEnv(selected, t.Home, filepath.Dir(filepath.Dir(pinned)))
 	}
 	return Selection{Env: selected, Executable: pinned, Verdict: verdict}, nil
+}
+
+// homeFirst returns env with the bin directory of the toolchain's home first
+// on PATH, when Home names a variable env sets to a directory whose bin holds
+// an executable toolchain command; env otherwise.
+func (t Toolchain) homeFirst(env []string) []string {
+	if t.Home == "" || len(t.Command) == 0 || strings.ContainsAny(t.Command[0], `/\`) {
+		return env
+	}
+	home := environmentValue(env, t.Home)
+	if !filepath.IsAbs(home) {
+		return env
+	}
+	bin := filepath.Join(home, "bin")
+	if _, ok := LookPathIn([]string{"PATH=" + bin, "PATHEXT=" + environmentValue(env, "PATHEXT")}, t.Command[0]); !ok {
+		return env
+	}
+	return prependPath(env, bin)
 }
 
 // setEnv returns env with name set to value, replacing any earlier value.
