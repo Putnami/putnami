@@ -1098,7 +1098,8 @@ extension's cached tasks and to build their environment.
 - `pathTools` are the programs the tools find on PATH outside a locked
   toolchain; the key folds the real path each one resolves to.
 - `credentialLocations` are set on a cached task that does not declare the
-  network effect.
+  network effect, and may name `{workspaceRoot}` or `{projectRoot}`, such as
+  an empty directory for a tool that reads its credentials from one.
 - `sources` name, per ecosystem, the lockfiles that pin its packages and
   whether they verify the bytes (`bytes`) or the versions only (`none`).
 
@@ -1112,8 +1113,9 @@ invocation-scoped output another task binds. Such a task receives, of what the
 CLI inherits, only:
 
 - the machine base: the user, the home, the temporary and runtime directories,
-  the terminal, `PATH`, the proxies and trust stores, the container engine's
-  address and the `PUTNAMI_*` names;
+  the terminal, `PATH`, the proxies and trust stores and the `PUTNAMI_*`
+  names; a tool's own variables, such as a container engine's address, reach
+  it only when its catalog classes them;
 - the catalog's `machine` and `location` names, and its `source` and
   `credential` names when the task declares the network effect;
 - the names its `env` ports read and the names the project declares in

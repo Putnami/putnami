@@ -9,7 +9,7 @@ import (
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionmodel "go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/taskenv"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -235,13 +235,13 @@ func DeliveredJobParams(
 	// ResolvedJobParams is the exact projection the cache-key builder hashes, so
 	// routing the endpoints through it would make a mirror change every task's
 	// key and evict a store that holds the same bytes.
-	if len(job.Project.Registries) > 0 && (!taskenv.Closes(job) || readsRegistries(job) || taskenv.ReachesNetwork(job)) {
+	if len(job.Project.Registries) > 0 && (!toolchain.ClosesTaskEnvironment(job) || readsRegistries(job) || toolchain.TaskReachesNetwork(job)) {
 		params["registries"] = job.Project.Registries
 	}
-	// A task taskenv closes receives no parameter whose value follows the CI
+	// A closed task receives no parameter whose value follows the CI
 	// variable (a flag with a ciDefault) unless its key reads it, as it
 	// receives no CI variable.
-	if taskenv.Closes(job) {
+	if toolchain.ClosesTaskEnvironment(job) {
 		for _, name := range unkeyedCIDefaultFlags(job) {
 			delete(params, name)
 			delete(params, KebabToCamel(name))

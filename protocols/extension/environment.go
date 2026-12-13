@@ -323,6 +323,13 @@ func ValidateEnvironment(m *Manifest) []diag.Diagnostic {
 						"an %q input reads a caller-supplied or machine value; the catalog classes %q %s",
 						TaskInputFromEnv, portName, variable.Class))
 				}
+				if m.Environment != nil {
+					if _, fixed := m.Environment.Fixed[portName]; fixed {
+						diags = append(diags, diag.Errorf("invalid-value", field,
+							"an %q input reads a caller-supplied or machine value; the catalog fixes %q, and its fixed value is in the catalog digest",
+							TaskInputFromEnv, portName))
+					}
+				}
 			}
 		}
 	}

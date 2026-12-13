@@ -1,4 +1,4 @@
-package taskenv
+package toolchain
 
 import (
 	"os"
@@ -38,19 +38,19 @@ func TestTheStackCatalogsRefuseTheirSettingsAndPassTheirMachineValues(t *testing
 			}
 			ext := &extensionmodel.ExtensionDescription{Name: m.Name, Environment: m.Environment}
 			if tc.setting != "" {
-				refusals := Refusals(ext, []string{tc.setting}, nil)
+				refusals := EnvironmentRefusals(ext, []string{tc.setting}, nil)
 				if len(refusals) != 1 || !strings.Contains(refusals[0], tc.want) {
 					t.Errorf("an inherited %s: refusals %v, want one naming %s", tc.setting, refusals, tc.want)
 				}
 			}
-			if refusals := Refusals(ext, []string{tc.machine}, nil); len(refusals) != 0 {
+			if refusals := EnvironmentRefusals(ext, []string{tc.machine}, nil); len(refusals) != 0 {
 				t.Errorf("a machine value is never refused: %v", refusals)
 			}
 			name, _, _ := strings.Cut(tc.machine, "=")
 			if variable, ok := m.Environment.Class(name); !ok || variable.Class != extensionproto.EnvironmentClassMachine {
 				t.Errorf("%s is no machine value of %s: %+v", name, m.Name, variable)
 			}
-			if !admits(m.Environment, false, nil, nil, name) {
+			if !admitsInherited(m.Environment, false, nil, nil, name) {
 				t.Errorf("a closed task of %s does not receive %s", m.Name, name)
 			}
 		})
