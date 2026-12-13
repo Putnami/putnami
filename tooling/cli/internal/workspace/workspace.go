@@ -147,6 +147,26 @@ func loadUncached(root string) (*Workspace, error) {
 
 	projects := discoverProjects(root, cfg)
 	resolveContractBindings(root, projects)
+	return assembleLoaded(root, cfg, projects, func() (*wsproto.ScopeIndex, error) {
+		return wsproto.ScanAllScopes(root, projectPaths(projects))
+	})
+}
+
+// projectPaths is each project's path, in order.
+func projectPaths(projects []*Project) []string {
+	paths := make([]string, len(projects))
+	for i, project := range projects {
+		paths[i] = project.Path
+	}
+	return paths
+}
+
+// assembleLoaded is the workspace a load of root makes of cfg and projects,
+// whose configuration and contract bindings are resolved: the checks, the
+// recorded provider view, the warnings, the scope index scopes returns and the
+// registries. It reads the workspace index and, through scopes, what the
+// caller has it read.
+func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scopes func() (*wsproto.ScopeIndex, error)) (*Workspace, error) {
 	if err := checkDuplicateIDs(projects); err != nil {
 		return nil, err
 	}
@@ -274,7 +294,7 @@ func loadUncached(root string) (*Workspace, error) {
 	}
 
 	// Build scope index (aggregated aliases and groups from all scopes).
-	scopeIndex, err := wsproto.ScanAllScopes(root, ws.ProjectPaths())
+	scopeIndex, err := scopes()
 	if err != nil {
 		return nil, fmt.Errorf("scan scopes: %w", err)
 	}

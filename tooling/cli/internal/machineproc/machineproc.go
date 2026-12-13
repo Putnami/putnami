@@ -174,6 +174,17 @@ type MemoryDecision struct {
 	// whose changed paths include a metadata input of theirs, before an
 	// engine run took what the held run loaded and planned.
 	Reprobed []string `json:"reprobed,omitempty"`
+	// ProjectsReloaded counts the project configurations an engine run read
+	// again on a changed tree where only project configurations moved what
+	// its phases read; it took the rest of what the held run loaded, and
+	// counts in neither WorkspaceLoads nor PlansComputed. UnitsComputed counts
+	// the per-project units its plan computed again, for the projects
+	// ProjectsReplanned names, and UnitsReused those it took from the held
+	// run.
+	ProjectsReloaded  int      `json:"projectsReloaded,omitempty"`
+	ProjectsReplanned []string `json:"projectsReplanned,omitempty"`
+	UnitsComputed     int      `json:"unitsComputed,omitempty"`
+	UnitsReused       int      `json:"unitsReused,omitempty"`
 	// CacheLookups counts the tasks whose entry the run's plans looked up in
 	// the store; a task answered from memory is not looked up.
 	CacheLookups int `json:"cacheLookups,omitempty"`

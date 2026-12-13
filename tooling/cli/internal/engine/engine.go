@@ -508,6 +508,15 @@ type Request struct {
 	// UNEXPORTED for the same reason preparation is: the engine arms it, and
 	// nothing an adapter can set replaces it.
 	hold *heldRun
+	// reload is, on a tree where only project configurations changed since
+	// the run a machine worker holds, what the held run computed and the
+	// workspace with those configurations read again (held_reload.go): phase
+	// 1 takes them, and phase 3 plans from the held run's units. Nil
+	// otherwise.
+	reload *reloadedRun
+	// planUnits are the units phase 3's plan used, which the hold keeps for a
+	// later run on a changed tree. Nil when the run may not be held.
+	planUnits *planner.Units
 	// probeSnapshot is the snapshot of the probe's metadata inputs phase 1d
 	// synchronized, empty when no provider binds: what a held run's phases
 	// read of the worktree through the probe (heldRun.answersChanged).
@@ -954,7 +963,14 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	req.preparation, req.synchronizedExtensions = &scheduler.PreparationReport{}, planningExtensions
 	clock.Phase(protocolcli.OrchestrationPhaseWorkspaceLoad, phaseStarted)
 	phaseStarted = time.Now()
-	err = scheduler.SynchronizeExtensionRuntimesForCommands(ctx, ws, planningExtensions, req.Commands, req.preparation)
+	if req.reload != nil {
+		// The held run synchronized these runtimes, and no changed path is
+		// an extension's source: they are the ones it planned with.
+		planningExtensions = req.reload.held.run.extensions
+		req.synchronizedExtensions = planningExtensions
+	} else {
+		err = scheduler.SynchronizeExtensionRuntimesForCommands(ctx, ws, planningExtensions, req.Commands, req.preparation)
+	}
 	clock.Phase(protocolcli.OrchestrationPhaseRuntimeSync, phaseStarted)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: synchronize extension runtimes: %v\n", err)
@@ -1183,6 +1199,9 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 		releaseSet: releaseSetRun, options: releaseSetOptions, unpublished: unpublished, unannounced: unannounced,
 	}
 	req.holdPlanned(computed)
+	if req.reload != nil {
+		req.reload.run = computed
+	}
 	return e.executePlanned(ctx, req, computed, cacheManager, sink), nil
 }
 

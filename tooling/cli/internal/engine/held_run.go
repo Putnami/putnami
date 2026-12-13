@@ -26,6 +26,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/inputresolve"
+	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
@@ -173,6 +174,9 @@ type heldRun struct {
 	// activation stops the collection of what the plan's step activation
 	// answers read, which a run that may be held starts before phase 1.
 	activation func() *internalworkspace.ActivationReads
+	// units are the per-project units the plan used (planner.Units), which a
+	// run on a tree where only project configurations changed plans from.
+	units *planner.Units
 }
 
 // run is the run between the before and after hooks. In a machine worker, an
@@ -218,9 +222,19 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 	if c, ok := memory.(HeldChanged); ok && asked != nil {
 		record, changed := c.TakeChangedRun(root)
 		held, _ := record.(*heldRun)
-		reason, probed := "the worker offers no held run", ""
+		reason, probed, configs := "the worker offers no held run", "", []string(nil)
 		if held != nil {
-			reason, probed = held.answersChanged(asked, changed)
+			reason, probed, configs = held.answersChanged(asked, changed)
+		}
+		if reason == "" && len(configs) > 0 {
+			result, reloadReason, err := e.runReloaded(ctx, req, held, configs, sink)
+			if reloadReason == "" {
+				memory.Reused(root, "finalizers", false)
+				memory.KeepRun(root, nil, true)
+				reportSettleable(memory, root, req, true)
+				return result, err
+			}
+			reason = reloadReason
 		}
 		if reason == "" && probed != "" {
 			reason = e.reprobed(ctx, req, held, probed)
@@ -479,6 +493,7 @@ func (req *Request) holdPlanned(run *plannedRun) {
 	h.run, h.resolved, h.renamed = run, req.Global, req.CommandParams
 	h.selection, h.evidence, h.noCacheProjects = req.selection, req.selectionEvidence, req.noCacheProjects
 	h.versions, h.versionsErr = req.versions, req.versionsErr
+	h.units = req.planUnits
 	var activation *internalworkspace.ActivationReads
 	if h.activation != nil {
 		activation = h.activation()
@@ -745,6 +760,18 @@ func ChangedConfiguration(root string, changed, roots []string) string {
 	return ""
 }
 
+// ChangedDispatchConfiguration is ChangedConfiguration for what App.Run
+// loads before it dispatches: the workspace's configuration and the
+// extensions discovery found, which read no project's own putnami.json
+// outside an extension's directory, roots.
+func ChangedDispatchConfiguration(root string, changed, roots []string) string {
+	configs, others := projectConfigurations(root, changed, roots)
+	if len(configs) > 0 && len(others) == 0 {
+		return ""
+	}
+	return ChangedConfiguration(root, others, roots)
+}
+
 // answersChanged says why h cannot answer phases 1 to 3 of asked on a tree
 // changed by changed, or "" when it can: asked asks what h was asked but the
 // version snapshot, whose commit and branch are the held ones, its selection
@@ -753,42 +780,78 @@ func ChangedConfiguration(root string, changed, roots []string) string {
 // answer read. probed names the first changed path that is a metadata input
 // of the probe, which the probe answers again before the held phases are
 // taken (reprobed); "" when none is.
-func (h *heldRun) answersChanged(asked *heldRun, changed []string) (reason, probed string) {
+//
+// configs are the changed paths that are a project's putnami.json, which
+// reach the held load and plan only through the projects they configure: when
+// no other changed path reaches what the phases read, the run reads them
+// again and plans from the held units (held_reload.go). With configs, reason
+// is "" and probed is not weighed: the run probes as any run does.
+func (h *heldRun) answersChanged(asked *heldRun, changed []string) (reason, probed string, configs []string) {
 	switch {
 	case !h.complete:
-		return "the held run left nothing its phases computed", ""
+		return "the held run left nothing its phases computed", "", nil
 	case h.root != asked.root || !slices.Equal(h.commands, asked.commands) ||
 		h.detached != asked.detached || h.ephemeral != asked.ephemeral || h.captured != asked.captured ||
 		!reflect.DeepEqual(h.flags, asked.flags) || !reflect.DeepEqual(h.params, asked.params) ||
 		!reflect.DeepEqual(h.markerParams, asked.markerParams) || !reflect.DeepEqual(h.hooks, asked.hooks) ||
 		!reflect.DeepEqual(h.config, asked.config):
-		return "the request differs from the held one", ""
+		return "the request differs from the held one", "", nil
 	case h.snapshot == nil || asked.snapshot == nil || h.snapshot.SHA != asked.snapshot.SHA ||
 		h.snapshot.Branch != asked.snapshot.Branch || h.snapshot.Line != asked.snapshot.Line:
-		return "the version snapshot names another commit", ""
+		return "the version snapshot names another commit", "", nil
 	case h.flags.Impacted || h.resolved.Impacted || h.resolved.AutoSelected || h.evidence.changedPaths != nil:
-		return "the selection reads the change", ""
+		return "the selection reads the change", "", nil
 	}
 	reads := h.reads
 	if reads == nil {
 		if h.unreadable == "" {
-			return "the held run recorded nothing of what its phases read", ""
+			return "the held run recorded nothing of what its phases read", "", nil
 		}
-		return h.unreadable, ""
+		return h.unreadable, "", nil
 	}
-	if reason := ChangedConfiguration(h.root, changed, reads.roots); reason != "" {
-		return reason, ""
+	configs, others := projectConfigurations(h.root, changed, reads.roots)
+	if len(configs) > 0 && h.units == nil {
+		return "a project configuration changed, and the held run kept no units of its plan: " + configs[0], "", nil
+	}
+	if len(others) > 0 {
+		if reason := ChangedConfiguration(h.root, others, reads.roots); reason != "" {
+			return reason, "", nil
+		}
 	}
 	if path := reads.activation.Reached(changed); path != "" {
-		return "a step activation answer read a changed path: " + path, ""
+		return "a step activation answer read a changed path: " + path, "", nil
 	}
-	for _, path := range changed {
+	for _, path := range others {
 		rel, _ := filepath.Rel(h.root, path)
 		if reads.metadata.ReadsPath(filepath.ToSlash(rel)) {
-			return "", path
+			return "", path, configs
 		}
 	}
-	return "", ""
+	return "", "", configs
+}
+
+// projectConfigurations splits changed, absolute paths of the worktree at
+// root, into the regular files named putnami.json outside the directories
+// of the extensions the run discovered, roots, which may configure a project,
+// and the others. A path that is no regular file stays with the others,
+// which ChangedConfiguration weighs.
+func projectConfigurations(root string, changed, roots []string) (configs, others []string) {
+	for _, path := range changed {
+		rel, err := filepath.Rel(root, path)
+		outside := err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel)
+		if filepath.Base(path) != wsproto.ConfigFilename || outside || slices.ContainsFunc(roots, func(dir string) bool {
+			return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
+		}) {
+			others = append(others, path)
+			continue
+		}
+		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+			others = append(others, path)
+			continue
+		}
+		configs = append(configs, path)
+	}
+	return configs, others
 }
 
 // reprobed says why the probe, answered again on held's workspace after a
@@ -829,4 +892,72 @@ func (e *Engine) reprobed(ctx context.Context, req *Request, held *heldRun, prob
 		return "a metadata input of the probe changed, and the probe answered differently: " + probed
 	}
 	return ""
+}
+
+// A run on a tree where project configurations changed since the run a
+// machine worker holds, and nothing else its phases 1 to 3 read, reads those
+// configurations again and plans again only the units they reach
+// (doc/adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md):
+//
+//   - load: the workspace is the held one with the changed configurations
+//     read again (internalworkspace.ReloadProjects), and the discovered
+//     extensions and their synchronized runtimes are the held ones, since no
+//     changed path is an extension's source or the workspace's configuration;
+//   - probe: the probe synchronizes as any run's does, since a provider may
+//     read a project's configuration itself;
+//   - selection: as any run selects, in memory;
+//   - plan: the units whose keys hold are the held ones (planner.PlanWithUnits),
+//     and assembly runs whole over them, so the plan is the one a cold run
+//     computes.
+//
+// Phase 4 then runs as in any run. Like a run that took the held phases on a
+// changed tree, it leaves the worker nothing of them to hold, and the worker
+// settles it. A change ReloadProjects cannot read alone plans the whole run.
+
+// HeldReloading is the optional half of HeldRuns a worker that reports a
+// reloaded run implements: Reloaded hands it the project configurations the
+// engine run in root read again, and the units its plan computed and took
+// from the held run.
+type HeldReloading interface {
+	Reloaded(root string, configurations int, computed []string, unitsComputed, unitsReused int)
+}
+
+// reloadedRun is what a run on a tree where only project configurations
+// changed takes from the held run, with the workspace those configurations
+// make.
+type reloadedRun struct {
+	held    *heldRun
+	ws      *internalworkspace.Workspace
+	configs []string
+	// units are the units the run's plan used, nil until it planned.
+	units *planner.Units
+	// run is what the run's phases 1 to 3 computed, nil until they did.
+	run *plannedRun
+}
+
+// runReloaded runs req on held's phases with configs, the changed project
+// configurations, read again; reason says why it cannot, and the caller then
+// loads and plans the run.
+func (e *Engine) runReloaded(ctx context.Context, req *Request, held *heldRun, configs []string, sink EventSink) (SessionResult, string, error) {
+	ws, err := internalworkspace.ReloadProjects(held.run.ws, configs)
+	if err != nil {
+		return SessionResult{}, "a changed project configuration cannot be read alone: " + err.Error(), nil
+	}
+	reload := &reloadedRun{held: held, ws: ws, configs: configs}
+	req.reload, req.hold = reload, nil
+	defer func() { req.reload = nil }()
+	result, err := e.lifecycle(ctx, req, sink)
+	heldRuns.Lock()
+	memory := heldRuns.memory
+	heldRuns.Unlock()
+	if reporting, ok := memory.(HeldReloading); ok {
+		computed, reused := reload.units.Counts()
+		reporting.Reloaded(held.root, len(configs), reload.units.Computed(), computed, reused)
+	}
+	// The settling run that follows plans the tree itself: a plan whose
+	// fingerprint differs from this one withdraws what the worker holds.
+	if planning, ok := memory.(HeldPlanning); ok && reload.run != nil {
+		planning.Planned(held.root, planFingerprint(reload.run), true)
+	}
+	return result, "", err
 }
