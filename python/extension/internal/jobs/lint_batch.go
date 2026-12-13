@@ -79,6 +79,9 @@ func runLintBatch(ctx *pctx.Context, emit *jsonl.Emitter, mode string, fix bool)
 		return "FAILED", nil, fmt.Errorf("lint batch requires at least one selected project")
 	}
 	wsRoot := ctx.WorkspaceRoot
+	if !refuseToolUVSettings(wsRoot, projectDirs(projects), emit) {
+		return "FAILED", nil, nil
+	}
 
 	// Synchronize the UV workspace exactly once for the grouped invocation.
 	uv, ok := syncWorkspace(wsRoot, emit)

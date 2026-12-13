@@ -28,6 +28,9 @@ func LintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	}
 
 	wsRoot := ctx.WorkspaceRoot
+	if !refuseToolUVSettings(wsRoot, []string{ctx.Project.FullPath}, emit) {
+		return "FAILED", nil, nil
+	}
 	projectRoot := ctx.Project.FullPath
 
 	uv, ok := syncWorkspace(wsRoot, emit)

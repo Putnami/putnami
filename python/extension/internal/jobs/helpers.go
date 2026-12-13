@@ -135,3 +135,29 @@ func SyncWorkspace(wsRoot string, emit *jsonl.Emitter) (uv string, ok bool) {
 	}
 	return uv, true
 }
+
+// refuseToolUVSettings reports, as an error diagnostic, each uv setting the
+// [tool.uv] table of the workspace's or a project's pyproject.toml holds
+// (toolchain.CheckToolUVSettings), and returns false when there is one: the
+// job runs uv under UV_NO_CONFIG, which would ignore it.
+func refuseToolUVSettings(wsRoot string, projectDirs []string, emit *jsonl.Emitter) bool {
+	if len(projectDirs) == 0 {
+		projectDirs = []string{wsRoot}
+	}
+	for _, dir := range projectDirs {
+		if err := toolchain.CheckToolUVSettings(wsRoot, dir); err != nil {
+			emit.Diagnostic("error", err.Error(), "", 0)
+			return false
+		}
+	}
+	return true
+}
+
+// projectDirs returns the absolute directories of projects.
+func projectDirs(projects []pctx.ProjectRef) []string {
+	dirs := make([]string, 0, len(projects))
+	for _, p := range projects {
+		dirs = append(dirs, p.FullPath)
+	}
+	return dirs
+}

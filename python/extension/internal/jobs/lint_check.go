@@ -28,6 +28,9 @@ func LintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, m
 	}
 
 	wsRoot := ctx.WorkspaceRoot
+	if !refuseToolUVSettings(wsRoot, []string{ctx.Project.FullPath}, emit) {
+		return "FAILED", nil, nil
+	}
 
 	uv, ok := syncWorkspace(wsRoot, emit)
 	if !ok {

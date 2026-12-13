@@ -245,11 +245,17 @@ If you set either variable yourself, the extension keeps your value.
 Every uv command the extension runs has `UV_NO_CONFIG=1`, so uv reads no
 user or system `uv.toml`, such as `~/.config/uv/uv.toml`. When the workspace
 root holds a `uv.toml`, `UV_CONFIG_FILE` names it, and uv reads that file
-alone. A `UV_CONFIG_FILE` set in your shell does not reach uv. The settings
-of a `[tool.uv]` table in `pyproject.toml` do not apply either: write them in
-the workspace `uv.toml`. The workspace members, sources and indexes that
-`[tool.uv]` declares (`[tool.uv.workspace]`, `[tool.uv.sources]`,
-`[[tool.uv.index]]`) still apply.
+alone. A `UV_CONFIG_FILE` set in your shell does not reach uv. uv does not read
+the settings of the `[tool.uv]` table of `pyproject.toml` either, so lint, test
+and package fail on one, such as `resolution`, `prerelease` or a
+`[tool.uv.pip]` table, with the line to move: write it in the workspace
+`uv.toml`, as a top-level key. The project definition stays in
+`pyproject.toml` and still applies: `workspace`, `sources`, `index`,
+`managed`, `package`, `default-groups`, `dependency-groups`,
+`dev-dependencies`, `conflicts`, `environments`, `required-environments`,
+`constraint-dependencies`, `override-dependencies`,
+`build-constraint-dependencies`, `exclude-dependencies`, `build-backend`, and
+the `required-version` the extension writes.
 
 The workspace `uv.toml` and `.python-version` are inputs of the lint, test and
 package tasks, so an edit to either re-keys them. Write the Python version in
