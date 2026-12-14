@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,10 +20,14 @@ import (
 // existed. They do, so it is gone: core knows exactly one marker, and it is its
 // own — `putnami.json`.
 //
-// Four rules stay core's alone and no adapter can override them:
+// Five rules stay core's alone and no adapter can override them:
 //
 //   - `.git` and `.putnami` are never scanned. They are repository and
 //     orchestrator state, not source.
+//   - A directory below the root that holds its own `.git` entry is never
+//     scanned: a `.git` file makes it a submodule or a linked worktree, a `.git`
+//     directory a nested clone. Either way it is another repository, foreign
+//     code the workspace does not own.
 //   - A directory git ignores entirely is never scanned. Generated output
 //     routinely contains a manifest, and discovering one as a project is exactly
 //     the failure where a build artifact becomes a build input.
@@ -75,7 +80,7 @@ func ScanProjectPathsWithProviders(root string, scopes []ProviderScope) ([]strin
 		}
 		rel = filepath.ToSlash(rel)
 
-		if coreExcluded[filepath.Base(path)] || gitIgnored[rel] {
+		if coreExcluded[filepath.Base(path)] || gitIgnored[rel] || holdsGitEntry(path) {
 			return filepath.SkipDir
 		}
 		// THE EXCLUDE UNION, and it is deliberate.
@@ -140,8 +145,8 @@ func ScanProjectPathsWithProviders(root string, scopes []ProviderScope) ([]strin
 // DetectMarkers answers, for each scope, the root-relative directory of the
 // first directory that holds one of its markers: "." for root itself, "" when
 // none does. It walks as the project scan does, in the same order, with root
-// included: it never descends into `.git`, `.putnami`, a directory git ignores,
-// or a directory any of the scopes excludes. It reads each directory once,
+// included: it never descends into `.git`, `.putnami`, a nested repository, a
+// directory git ignores, or a directory any of the scopes excludes. It reads each directory once,
 // matches names only and reads no file, and stops once every scope has a match.
 func DetectMarkers(root string, scopes []ProviderScope) []string {
 	found := make([]string, len(scopes))
@@ -154,6 +159,11 @@ func DetectMarkers(root string, scopes []ProviderScope) []string {
 	walk = func(dir, rel string) bool {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
+			return true
+		}
+		// A directory below root that holds its own .git entry is another
+		// repository: its listing already says so, with no extra stat.
+		if rel != "." && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == ".git" }) {
 			return true
 		}
 		for i, scope := range scopes {
@@ -238,6 +248,64 @@ func ExcludedByProviderScopes(scopes []ProviderScope, rel string) bool {
 		}
 	}
 	return false
+}
+
+// holdsGitEntry reports whether dir holds a `.git` entry of any kind: a file
+// for a submodule or a linked worktree, a directory for a nested clone. The
+// entry is not followed, so a dangling `.git` link counts too.
+func holdsGitEntry(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, ".git"))
+	return err == nil
+}
+
+// InsideNestedRepository reports whether the workspace-relative path rel lies
+// in or below another repository: a directory, other than root itself, that
+// holds its own `.git` entry, or a submodule path root's `.gitmodules` lists.
+// The second covers a submodule that is not initialized, an empty directory
+// with no `.git` entry, as a plain clone leaves it. The scan never enters
+// such a directory, so it says nothing about the projects there. A path
+// outside root is never inside one.
+//
+// `projects sync --prune` needs the distinction as it needs
+// ExcludedByProviderScopes: a member declared by hand under a submodule is
+// invisible to the scan while still part of the workspace.
+func InsideNestedRepository(root, rel string) bool {
+	rel = wsproto.CleanWorkspacePath(rel)
+	if rel == "" || rel == ".." || strings.HasPrefix(rel, "../") {
+		return false
+	}
+	submodules := submodulePaths(root)
+	dir := root
+	prefix := ""
+	for _, segment := range strings.Split(rel, "/") {
+		dir = filepath.Join(dir, segment)
+		prefix = path.Join(prefix, segment)
+		if submodules[prefix] || holdsGitEntry(dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// submodulePaths reads the `path` of each submodule root's `.gitmodules`
+// declares, as workspace-relative paths. A missing or unreadable file declares
+// none.
+func submodulePaths(root string) map[string]bool {
+	data, err := os.ReadFile(filepath.Join(root, ".gitmodules"))
+	if err != nil {
+		return nil
+	}
+	paths := make(map[string]bool)
+	for _, line := range strings.Split(string(data), "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok || strings.TrimSpace(key) != "path" {
+			continue
+		}
+		if clean := wsproto.CleanWorkspacePath(strings.TrimSpace(value)); clean != "" {
+			paths[clean] = true
+		}
+	}
+	return paths
 }
 
 // MarkedByConfig reports whether the directory rel of the workspace at root

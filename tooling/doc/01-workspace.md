@@ -67,6 +67,8 @@ Putnami discovers projects from the workspace includes: the root `putnami.worksp
 
 `putnami projects sync` adds directories that are not yet members to the `includes`: those with a `putnami.json` or a marker an installed extension declares (`package.json`, `go.mod`, `pyproject.toml`). With a monorepo-tool extension (turbo, nx, moon, rush, bazel, pants), only the directories that tool lists are adopted.
 
+A directory below the workspace root that holds its own `.git` entry, a submodule or a nested clone, is another repository: `putnami init` and `projects sync` register no project in or below it, and `init` detects no language there. `projects sync --prune` keeps a member you declared there by hand, and one inside a submodule `.gitmodules` lists that a plain clone left uninitialized.
+
 ## Scopes
 
 Scopes are an organizational layer between the workspace and projects. A scope is a directory with a `putnami.json` that declares its own includes, tags, extensions, and groups. This decentralizes ownership — each subtree manages its own config instead of everything living in the root.

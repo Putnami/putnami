@@ -480,8 +480,9 @@ rejected rather than truncated. The wire and the `ServeProbe` helper live in
 
 ### Core-owned exclusions
 
-Core always excludes `.git`, `.putnami`, and gitignored directories, for every
-extension. An adapter that restates one of those gets a `redundant-exclude`
+Core always excludes `.git`, `.putnami`, gitignored directories, and any
+directory below the workspace root that holds its own `.git` entry (a submodule
+or a nested clone), for every extension. An adapter that restates one of those gets a `redundant-exclude`
 warning: it is not wrong, it simply has no effect.
 
 ### Merge rules

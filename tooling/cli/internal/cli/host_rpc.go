@@ -210,7 +210,7 @@ func workspaceViewProbe(ctx context.Context, root string, extensions []*extensio
 //
 // The candidates are dir itself, as a workspace sync always asks about its
 // root, and the directories under dir that carry one of the providers'
-// markers. Nothing is written in dir: no snapshot and no lock. A provider that
+// markers, outside the nested repositories the scan skips. Nothing is written in dir: no snapshot and no lock. A provider that
 // fails or answers outside its contract is an error diagnostic, and the other
 // providers' projects stay in the answer; a merge conflict is an error
 // diagnostic on the field it leaves empty. Only a directory that cannot be

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	extproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -280,4 +281,76 @@ func mustScope(t *testing.T, name string, markers, inputs, excludes []string) wo
 		t.Fatalf("NewProviderScope(%q) rejected a valid adapter", name)
 	}
 	return scope
+}
+
+// A submodule is another repository: the scan never enters it, so its silence
+// there says nothing. A member declared by hand inside one survives --prune,
+// while a member whose directory is gone is still removed.
+func TestProjectsSync_PruneKeepsMembersInsideASubmodule(t *testing.T) {
+	spectest.Proves(t, "cli/init-a-language", "nested-repositories-are-foreign", "prune-keeps-a-member-inside-a-submodule")
+	root := t.TempDir()
+	writeProjectFile(t, filepath.Join(root, "putnami.workspace.json"),
+		`{"includes":["ext","tool","gone","spec/docs"]}`)
+	writeProjectFile(t, filepath.Join(root, "ext", "putnami.json"), `{"name":"@fixture/lang"}`)
+	writeProjectFile(t, filepath.Join(root, "ext", "putnami.extension.json"), pruneAdapterManifest)
+	writeProjectFile(t, filepath.Join(root, "tool", "putnami.json"), `{"name":"tool"}`)
+	writeProjectFile(t, filepath.Join(root, "spec", ".git"), "gitdir: ../.git/modules/spec\n")
+	writeProjectFile(t, filepath.Join(root, "spec", "docs", "putnami.json"), `{"name":"spec-docs"}`)
+	writeProjectFile(t, filepath.Join(root, "spec", "site", "putnami.json"), `{"name":"spec-site"}`)
+	workspace.InvalidateLoadCache(root)
+	t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+
+	output, err := captureStdout(t, func() error {
+		return ProjectsSync(context.Background(), root, wsproto.Load(root),
+			[]string{"--prune", "--skip-install"}, false, LifecycleEnv{})
+	})
+	if err != nil {
+		t.Fatalf("ProjectsSync: %v", err)
+	}
+	if strings.Contains(output, "--prune was ignored") {
+		t.Fatalf("a complete scan was refused a prune:\n%s", output)
+	}
+
+	membership := readText(t, filepath.Join(root, "putnami.workspace.json"))
+	if !strings.Contains(membership, "spec/docs") {
+		t.Errorf("a member declared inside a submodule was pruned:\n%s", membership)
+	}
+	if strings.Contains(membership, "spec/site") {
+		t.Errorf("a project inside a submodule was registered:\n%s", membership)
+	}
+	if strings.Contains(membership, "gone") {
+		t.Errorf("a member whose directory no longer exists was kept:\n%s", membership)
+	}
+}
+
+// A plain clone leaves a submodule uninitialized: an empty directory with no
+// .git entry, listed in .gitmodules. A member declared inside it survives
+// --prune all the same.
+func TestProjectsSync_PruneKeepsMembersInsideAnUninitializedSubmodule(t *testing.T) {
+	spectest.Proves(t, "cli/init-a-language", "nested-repositories-are-foreign", "prune-keeps-a-member-inside-a-submodule")
+	root := t.TempDir()
+	writeProjectFile(t, filepath.Join(root, "putnami.workspace.json"),
+		`{"includes":["ext","tool","gone","spec/docs"]}`)
+	writeProjectFile(t, filepath.Join(root, "ext", "putnami.json"), `{"name":"@fixture/lang"}`)
+	writeProjectFile(t, filepath.Join(root, "ext", "putnami.extension.json"), pruneAdapterManifest)
+	writeProjectFile(t, filepath.Join(root, "tool", "putnami.json"), `{"name":"tool"}`)
+	writeProjectFile(t, filepath.Join(root, ".gitmodules"),
+		"[submodule \"spec\"]\n\tpath = spec\n\turl = ../spec.git\n")
+	workspace.InvalidateLoadCache(root)
+	t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+
+	if _, err := captureStdout(t, func() error {
+		return ProjectsSync(context.Background(), root, wsproto.Load(root),
+			[]string{"--prune", "--skip-install"}, false, LifecycleEnv{})
+	}); err != nil {
+		t.Fatalf("ProjectsSync: %v", err)
+	}
+
+	membership := readText(t, filepath.Join(root, "putnami.workspace.json"))
+	if !strings.Contains(membership, "spec/docs") {
+		t.Errorf("a member declared inside an uninitialized submodule was pruned:\n%s", membership)
+	}
+	if strings.Contains(membership, "gone") {
+		t.Errorf("a member whose directory no longer exists was kept:\n%s", membership)
+	}
 }

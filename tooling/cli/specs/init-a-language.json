@@ -43,7 +43,11 @@
     },
     {
       "id": "detection-reads-names-only",
-      "text": "Detection reports, for each language, the first directory holding one of its markers, the root included; it skips .git, git-ignored directories and the directories a language excludes, and a directory named like a file marker marks nothing."
+      "text": "Detection reports, for each language, the first directory holding one of its markers, the root included; it skips .git, a nested repository, git-ignored directories and the directories a language excludes, and a directory named like a file marker marks nothing."
+    },
+    {
+      "id": "nested-repositories-are-foreign",
+      "text": "A directory below the workspace root that holds its own .git entry, a submodule or a nested clone, is another repository: init and projects sync register no project in or below it, and projects sync --prune keeps a member declared there."
     }
   ]
 }

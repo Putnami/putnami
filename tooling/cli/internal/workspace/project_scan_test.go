@@ -138,3 +138,61 @@ func TestDetectMarkersReadsNamesAndKeepsTheScanExclusions(t *testing.T) {
 		t.Errorf("DetectMarkers in an empty directory = %q, want no match", got)
 	}
 }
+
+// A directory holding its own .git entry is another repository: a submodule
+// carries a .git file, a nested clone a .git directory. Neither the scan nor
+// init's detection enters it, whatever manifest it holds.
+func TestScanProjectPaths_SkipsNestedRepositories(t *testing.T) {
+	spectest.Proves(t, "cli/init-a-language", "nested-repositories-are-foreign", "the-scan-skips-a-submodule-and-a-nested-clone")
+	root := initScanRepo(t)
+	writeFile(t, filepath.Join(root, "api", "package.json"), "{}")
+	writeFile(t, filepath.Join(root, "spec", ".git"), "gitdir: ../.git/modules/spec\n")
+	writeFile(t, filepath.Join(root, "spec", "docs", "package.json"), "{}")
+	writeFile(t, filepath.Join(root, "vendor-clone", ".git", "HEAD"), "ref: refs/heads/main\n")
+	writeFile(t, filepath.Join(root, "vendor-clone", "package.json"), "{}")
+	writeFile(t, filepath.Join(root, "vendor-clone", "web", "putnami.json"), `{"name":"web"}`)
+	// A submodule a plain clone left uninitialized: listed, with no .git entry.
+	writeFile(t, filepath.Join(root, ".gitmodules"), "[submodule \"uninit\"]\n\tpath = uninit\n\turl = ../uninit.git\n")
+
+	paths, err := ScanProjectPathsWithProviders(root, []ProviderScope{tsScanScope()})
+	if err != nil {
+		t.Fatalf("ScanProjectPathsWithProviders: %v", err)
+	}
+	if want := []string{"api"}; !slices.Equal(paths, want) {
+		t.Errorf("paths = %v, want %v", paths, want)
+	}
+
+	for rel, want := range map[string]bool{
+		"api":                 false,
+		"spec":                true,
+		"spec/docs":           true,
+		"vendor-clone/web":    true,
+		"missing/inside/repo": false,
+		"":                    false,
+		"..":                  false,
+		"../elsewhere":        false,
+		"uninit/docs":         true,
+	} {
+		if got := InsideNestedRepository(root, rel); got != want {
+			t.Errorf("InsideNestedRepository(%q) = %v, want %v", rel, got, want)
+		}
+	}
+}
+
+func TestDetectMarkersSkipsNestedRepositories(t *testing.T) {
+	spectest.Proves(t, "cli/init-a-language", "nested-repositories-are-foreign", "detection-skips-a-nested-repository")
+	root := initScanRepo(t)
+	writeFile(t, filepath.Join(root, "spec", ".git"), "gitdir: ../.git/modules/spec\n")
+	writeFile(t, filepath.Join(root, "spec", "docs", "package.json"), "{}")
+	writeFile(t, filepath.Join(root, "clone", ".git", "HEAD"), "ref: refs/heads/main\n")
+	writeFile(t, filepath.Join(root, "clone", "go.mod"), "module clone\n")
+	writeFile(t, filepath.Join(root, "svc", "go.mod"), "module svc\n")
+
+	got := DetectMarkers(root, []ProviderScope{
+		tsScanScope(),
+		{Extension: "@putnami/go", Markers: []string{"go.mod"}, Inputs: []string{"go.mod"}},
+	})
+	if want := []string{"", "svc"}; !slices.Equal(got, want) {
+		t.Errorf("DetectMarkers = %q, want %q", got, want)
+	}
+}

@@ -108,6 +108,11 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 			if workspace.ExcludedByProviderScopes(adapters.scopes(), p) {
 				continue
 			}
+			// The same holds for a member inside another repository: the scan
+			// never enters a submodule or a nested clone.
+			if workspace.InsideNestedRepository(wsRoot, p) {
+				continue
+			}
 			removed = append(removed, p)
 		}
 		sort.Strings(removed)

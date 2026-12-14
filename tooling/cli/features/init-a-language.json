@@ -124,6 +124,21 @@
             "detection-skips-excluded-and-ignored-directories"
           ]
         }
+      },
+      {
+        "id": "nested-repositories-are-foreign",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-scan-skips-a-submodule-and-a-nested-clone",
+            "detection-skips-a-nested-repository",
+            "prune-keeps-a-member-inside-a-submodule"
+          ]
+        }
       }
     ]
   }

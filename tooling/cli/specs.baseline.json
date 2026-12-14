@@ -181,6 +181,7 @@
     "cli/init-a-language#init-takes-a-template",
     "cli/init-a-language#languages-come-from-the-extensions",
     "cli/init-a-language#monorepo-tool-hint",
+    "cli/init-a-language#nested-repositories-are-foreign",
     "cli/init-a-language#project-needs-a-starter",
     "cli/init-channel#every-resolution-reads-the-channel",
     "cli/init-channel#no-choice-is-unchanged",
