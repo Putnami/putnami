@@ -31,7 +31,7 @@ function workspace(libraryManifest: Record<string, unknown> = { name: '@acme/sha
   write(join(library, 'src', 'api', 'items', 'get.ts'), 'export default 1;\n');
   write(join(library, 'src', 'app', 'page.tsx'), 'export default 1;\n');
   mkdirSync(join(app, 'node_modules', '@acme'), { recursive: true });
-  symlinkSync(library, join(app, 'node_modules', '@acme', 'shared'), 'dir');
+  symlinkSync(library, join(app, 'node_modules', '@acme', 'shared'), 'junction');
   const loader = join(app, '.gen', '@external', '2', 'libs', 'shared', 'src', 'api', '.api-application.gen.ts');
   return { root, app, library, loader };
 }
@@ -75,6 +75,33 @@ describe('packageImportSpecifier', () => {
     expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBeUndefined();
   });
 
+  it('keeps a relative import when resolving the subpath back through the map lands elsewhere', () => {
+    const get = (exports: unknown) => {
+      const { library, loader } = workspace({ name: '@acme/shared', exports });
+      return packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'));
+    };
+    // A more specific pattern excludes the path.
+    expect(get({ './*': './src/*.ts', './api/*': null })).toBeUndefined();
+    // An exact key wins over the pattern and names another file.
+    expect(get({ './api/items/get': './src/other.ts', './*': './src/*.ts' })).toBeUndefined();
+    // Only the types condition names the source; Bun and Node load dist.
+    expect(get({ './*': { types: './src/*.ts', default: './dist/*.js' } })).toBeUndefined();
+    // A more specific pattern that names the same file wins and is kept.
+    expect(get({ './*': './lib/*.js', './api/*': './src/api/*.ts' })).toBe('@acme/shared/api/items/get');
+    // An array target resolves to its first entry.
+    expect(get({ './api/*': ['./src/api/*.ts', './dist/api/*.js'] })).toBe('@acme/shared/api/items/get');
+  });
+
+  it('keeps a relative import for a package installed under node_modules', () => {
+    const { root, app, loader } = workspace();
+    const installed = join(root, 'node_modules', '@vendor', 'x');
+    write(join(installed, 'package.json'), JSON.stringify({ name: '@vendor/x' }));
+    write(join(installed, 'dist', 'api', 'get.ts'), 'export default 1;\n');
+    mkdirSync(join(app, 'node_modules', '@vendor'), { recursive: true });
+    symlinkSync(installed, join(app, 'node_modules', '@vendor', 'x'), 'junction');
+    expect(packageImportSpecifier(loader, join(installed, 'dist', 'api', 'get.ts'))).toBeUndefined();
+  });
+
   it('keeps a relative import for a file of the importing package, of no package, or that does not exist', () => {
     const { root, app, library, loader } = workspace();
     expect(packageImportSpecifier(loader, join(app, 'src', 'api', 'own', 'get.ts'))).toBeUndefined();
@@ -90,7 +117,7 @@ describe('packageImportSpecifier', () => {
     rmSync(join(app, 'node_modules', '@acme', 'shared'));
     const copy = join(root, 'copy');
     write(join(copy, 'package.json'), JSON.stringify({ name: '@acme/shared' }));
-    symlinkSync(copy, join(app, 'node_modules', '@acme', 'shared'), 'dir');
+    symlinkSync(copy, join(app, 'node_modules', '@acme', 'shared'), 'junction');
     expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBeUndefined();
   });
 

@@ -12,7 +12,7 @@
  */
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, extname, join, relative } from 'node:path';
+import { dirname, extname, join, relative, sep } from 'node:path';
 import { toPosixPath } from './path.utils';
 
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx'];
@@ -93,6 +93,9 @@ export function packageImportSpecifier(
   if (!owner) return undefined;
   const importer = lookup.owner(dirname(fromFile));
   if (importer && realPath(importer.dir) === realPath(owner.dir)) return undefined;
+  // Only a package of the workspace, linked into node_modules: an installed
+  // package keeps the relative import its bundling has always taken.
+  if (realPath(owner.dir).split(sep).includes('node_modules')) return undefined;
   if (!resolvesTo(dirname(fromFile), owner)) return undefined;
   const file = `./${toPosixPath(relative(owner.dir, target))}`;
   if (file.startsWith('./../')) return undefined;
@@ -129,6 +132,18 @@ function resolvesTo(dir: string, pkg: PackageManifest): boolean {
   }
 }
 
+/**
+ * The condition sets a loader is resolved under: the type-check, Bun, a browser
+ * bundle and Node, each for an import. A subpath counts only when every one of
+ * them resolves it to the file.
+ */
+const CONDITION_SETS: readonly (readonly string[])[] = [
+  ['types', 'import', 'default'],
+  ['bun', 'import', 'default'],
+  ['browser', 'import', 'default'],
+  ['node', 'import', 'default'],
+];
+
 /** The string targets of an `exports` value, conditions included, in their order. */
 function stringTargets(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -137,22 +152,41 @@ function stringTargets(value: unknown): string[] {
   return [];
 }
 
-/**
- * The subpath, `''` for the package root, under which an `exports` map exposes
- * `file` (`./`-relative to the package, with its extension), or undefined.
- */
-function exportedSubpath(exportsField: unknown, file: string): string | undefined {
+/** The `exports` field as a subpath map: a bare target or a condition object exports `.` alone. */
+function subpathMap(exportsField: unknown): Record<string, unknown> {
   const isSubpathMap =
     exportsField !== null &&
     typeof exportsField === 'object' &&
     !Array.isArray(exportsField) &&
     Object.keys(exportsField).some((key) => key.startsWith('.'));
-  const map: Record<string, unknown> = isSubpathMap ? (exportsField as Record<string, unknown>) : { '.': exportsField };
+  return isSubpathMap ? (exportsField as Record<string, unknown>) : { '.': exportsField };
+}
+
+/**
+ * The subpath, `''` for the package root, under which an `exports` map exposes
+ * `file` (`./`-relative to the package, with its extension), or undefined.
+ * Each candidate the map's targets suggest is resolved back through the map,
+ * as the module resolution does, and kept only when every condition set lands
+ * on `file`.
+ */
+function exportedSubpath(exportsField: unknown, file: string): string | undefined {
+  const map = subpathMap(exportsField);
+  for (const candidate of candidateSubpaths(map, file)) {
+    if (CONDITION_SETS.every((conditions) => resolveExport(map, `.${candidate}`, conditions) === file)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+/** The subpaths whose target, under some condition, names `file`. */
+function candidateSubpaths(map: Record<string, unknown>, file: string): string[] {
+  const candidates: string[] = [];
   for (const [key, value] of Object.entries(map)) {
     for (const target of stringTargets(value)) {
       const star = target.indexOf('*');
       if (star === -1) {
-        if (!key.includes('*') && target === file) return key.slice(1);
+        if (!key.includes('*') && target === file) candidates.push(key.slice(1));
         continue;
       }
       if (!key.includes('*')) continue;
@@ -162,8 +196,57 @@ function exportedSubpath(exportsField: unknown, file: string): string | undefine
       const middle = file.slice(prefix.length, file.length - suffix.length);
       // A subpath that would carry the source extension is not importable as is.
       if (SOURCE_EXTENSIONS.includes(extname(middle))) continue;
-      return key.slice(1).replace('*', middle);
+      candidates.push(key.slice(1).replace('*', middle));
     }
   }
-  return undefined;
+  return candidates;
+}
+
+/**
+ * The target `subpath` (`.` or `./…`) resolves to under `conditions`, as the
+ * package exports resolution does: an exact key first, else the matching
+ * pattern with the longest prefix; `null` when the map excludes it.
+ */
+function resolveExport(map: Record<string, unknown>, subpath: string, conditions: readonly string[]): string | null {
+  if (Object.hasOwn(map, subpath) && !subpath.includes('*')) return resolveTarget(map[subpath], conditions, undefined);
+  let best: { key: string; star: string } | undefined;
+  for (const key of Object.keys(map)) {
+    const star = key.indexOf('*');
+    if (star === -1 || key.indexOf('*', star + 1) !== -1) continue;
+    const prefix = key.slice(0, star);
+    const suffix = key.slice(star + 1);
+    if (subpath.length < key.length || !subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
+    if (!best || patternKeyCompare(key, best.key) < 0) {
+      best = { key, star: subpath.slice(prefix.length, subpath.length - suffix.length) };
+    }
+  }
+  return best ? resolveTarget(map[best.key], conditions, best.star) : null;
+}
+
+/** PATTERN_KEY_COMPARE: the longer prefix first, then the longer key. */
+function patternKeyCompare(a: string, b: string): number {
+  const aBase = a.indexOf('*') + 1;
+  const bBase = b.indexOf('*') + 1;
+  if (aBase !== bBase) return bBase - aBase;
+  return b.length - a.length;
+}
+
+/** The string a target value resolves to under `conditions`, `*` replaced; `null` when none. */
+function resolveTarget(value: unknown, conditions: readonly string[], star: string | undefined): string | null {
+  if (typeof value === 'string') return star === undefined ? value : value.replaceAll('*', star);
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const resolved = resolveTarget(item, conditions, star);
+      if (resolved !== null) return resolved;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object') {
+    for (const [condition, nested] of Object.entries(value)) {
+      if (!conditions.includes(condition)) continue;
+      const resolved = resolveTarget(nested, conditions, star);
+      if (resolved !== null) return resolved;
+    }
+  }
+  return null;
 }
