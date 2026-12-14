@@ -193,8 +193,8 @@ describe('putnami.dev', () => {
     /**
      * The served script is the public install path: whatever this site publishes
      * is what `curl -fsSL https://putnami.dev/install.sh | bash` executes on a
-     * machine with no way to audit it first. The behavior is specified in
-     * tooling/cli/doc/22-installing-the-cli.md and decided in ADR install-trust-and-release-smoke, and it
+     * machine with no way to audit it first. The behavior is decided in
+     * ADR tooling/cli/doc/adr/install-trust-and-release-smoke.md, and it
      * is pinned by tooling/install-scripts — but that suite reads the
      * repository copy. These assertions cover the publishing seam: a
      * `generate.assets` change that shipped a stale or unverifying installer

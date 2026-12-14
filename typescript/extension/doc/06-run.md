@@ -61,7 +61,7 @@ putnami run my-migrator --args=--gate; echo "exit: $?"
 `--args` is split on whitespace into the program's arguments. A one-word value
 that begins with a hyphen needs the `=` spelling (`--args=--gate`): the CLI
 reads `--args --gate` as two flags. See
-[Job-Specific Flags](../../../tooling/cli/doc/03-commands.md#job-specific-flags).
+[Job-Specific Flags](../../../tooling/doc/02-cli.md#job-specific-flags).
 
 ## Exit Codes
 

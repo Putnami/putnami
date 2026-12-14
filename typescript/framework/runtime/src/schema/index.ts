@@ -1,7 +1,7 @@
 // Schema system — canonical source is @putnami/utils.
 // Public schema-authoring facade used by framework packages, samples, and apps.
-// The implementation lives in @putnami/utils; retirement is budgeted in the
-// compatibility inventory because current consumers import this package.
+// The implementation lives in @putnami/utils; this facade stays because current
+// consumers import this package.
 
 export type {
   AotFieldValidator,

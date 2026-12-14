@@ -115,7 +115,7 @@ the graph verdict and leave retained state for
 replay validates finalized session documents up to 16 MiB, `plan.json`
 frames end at or before 16 MiB, and `spec-verification.json` frames at or
 before 8 MiB. Retention follows
-[`sessions.keep`](../../../tooling/cli/doc/16-session-reporting.md).
+[`sessions.keep`](../../../tooling/doc/02-cli.md#putnami-sessions).
 
 `PUTNAMI_SESSION_REPORTER_TOKEN` is an optional explicit provider credential.
 On a run without `--credential-fd`, the authoritative CLI captures it before

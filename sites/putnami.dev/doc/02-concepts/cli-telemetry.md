@@ -51,9 +51,11 @@ first of the week (`firstOfWeek`) and of the month (`firstOfMonth`) on this
 machine. A device identifier that an earlier CLI
 version stored is removed by the next run and never sent.
 
-The local JSONL buffer holds at most 1,000 events. You can inspect it with
-`putnami telemetry show` or remove it, with the week and month markers and the
-first-run marker, with `putnami telemetry off`.
+The local JSONL buffer holds at most 1,000 events, in
+`~/.putnami-telemetry-buffer.jsonl`. You can inspect it with
+`putnami telemetry show` (`--output=jsonl` for one record per event) or remove
+it, with the week and month markers and the first-run marker, with
+`putnami telemetry off`.
 
 ## Notice, opt-out, CI, and agents
 
@@ -92,6 +94,8 @@ The CLI sends eligible buffered events to Putnami's managed receiver at
 `https://telemetry.putnami.dev`. `PUTNAMI_TELEMETRY_ENDPOINT` remains available
 as an explicit override for controlled testing. Delivery is fail-silent and
 never changes the command result.
+
+Delivery is at-most-once: a batch that fails in flight is lost, never retried.
 
 The managed receiver keeps no event and no database, and it does not retain
 caller IP addresses. It adds each accepted event to counters whose attributes

@@ -1,5 +1,5 @@
 {
-  "$comment": "Immutable prior-release machine-result artifacts, recovered with `git show <sourceCommit>:<sourcePath>`. Checked by TestPriorReleaseResultArtifactsAreImmutable. The compatibility budget these prove is tooling/cli/doc/21-compatibility-and-migration.md.",
+  "$comment": "Immutable prior-release machine-result artifacts, recovered with `git show <sourceCommit>:<sourcePath>`. Checked by TestPriorReleaseResultArtifactsAreImmutable. The compatibility budget these prove is tooling/cli/doc/02-compatibility-and-migration.md.",
   "fixtures": [
     {
       "file": "result-v1-schema-f70fd2d44.json",

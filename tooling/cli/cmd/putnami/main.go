@@ -50,7 +50,10 @@ var shutdownNotices io.Writer = os.Stderr
 // gcPercent is the garbage collector's target for the CLI process: a run of
 // an unchanged workspace keeps a few hundred megabytes of plan, keys and
 // records live, and Go's default of 100 spent a sixth of the engine's CPU
-// collecting them (tooling/cli/doc/12-profiling-and-telemetry.md).
+// collecting them. On unchanged runs of lint,test,build,validate --all of this
+// repository the engine's CPU fell from 35.8 s to 31.3 s against Go's default,
+// and its peak resident memory rose from 474 MB to 742 MB; a machine short of
+// memory sets GOGC=100, or a GOMEMLIMIT.
 const gcPercent = 200
 
 func main() {

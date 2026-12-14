@@ -34,8 +34,8 @@ You do not need Bun first. Putnami installs Bun under `~/.putnami` when the
 machine has no version that fits. The installer checks each download and never
 asks for `sudo`. [Getting started](https://putnami.dev/docs/getting-started)
 covers what you need and what comes next.
-[Installing the CLI](tooling/cli/doc/22-installing-the-cli.md) covers every
-install option.
+[Installation](tooling/doc/02-cli.md#installation) covers every install
+option.
 
 ## A Go route, a typed TypeScript call
 
@@ -142,7 +142,7 @@ targets, with an empty home and no credentials, and sends a real HTTP request
 to the starter. On Linux, it also runs them in an image that holds only Bash,
 `curl`, `tar` and a SHA-256 tool. The installer checks each download against
 the digest the registry advertises; that is not artifact signing.
-[The release smoke](tooling/cli/doc/22-installing-the-cli.md#the-release-smoke)
+[The release smoke](RELEASE.md#the-release-smoke)
 lists what these checks cover and what they do not.
 
 ### Not covered
@@ -160,7 +160,7 @@ lists what these checks cover and what they do not.
 Before v1.0.0, the stable core may change in breaking ways. Each breaking
 release lists the changes you must make in its release notes or migration
 documentation.
-[Compatibility and Migration](tooling/cli/doc/21-compatibility-and-migration.md)
+[Compatibility and Migration](tooling/cli/doc/02-compatibility-and-migration.md)
 states, per file format, which versions the CLI reads and what migrates.
 [ADR compatibility-budget](tooling/cli/doc/adr/compatibility-budget.md) records the
 decision.
@@ -186,9 +186,8 @@ image it produces runs anywhere you deploy containers. The details are in
 ### Who decides
 
 [GOVERNANCE.md](GOVERNANCE.md) records who approves a release, a support-status
-change, or an exception. [RELEASING.md](RELEASING.md) covers the release
-cadence, checklist, patch policy, and rollback. [RELEASE.md](RELEASE.md) holds
-the release plan.
+change, or an exception. [RELEASE.md](RELEASE.md) covers the release
+cadence, checklist, patch policy, and rollback.
 
 ## Telemetry
 

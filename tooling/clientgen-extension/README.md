@@ -156,7 +156,7 @@ options, so they reach every cache key of the client's tasks. The edge orders
 no job: generation reads a committed file, so it waits for no
 provider task. Under `--impacted`, a provider change that leaves
 `schema/openapi.json` alone selects no client. See
-`tooling/cli/doc/06-workspace-and-projects.md`.
+[the workspace page](../doc/01-workspace.md#dependency-graph-and---impacted).
 
 **A contract that is empty by design.** A provider may declare its service
 identity through the document-level `x-putnami-client` marker and no first-party

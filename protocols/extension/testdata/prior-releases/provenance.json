@@ -1,5 +1,5 @@
 {
-  "$comment": "Immutable prior-release extension manifests, recovered with `git show <sourceCommit>:<sourcePath>`. Checked by TestPriorReleaseManifestsAreImmutable. The compatibility budget these prove is tooling/cli/doc/21-compatibility-and-migration.md.",
+  "$comment": "Immutable prior-release extension manifests, recovered with `git show <sourceCommit>:<sourcePath>`. Checked by TestPriorReleaseManifestsAreImmutable. The compatibility budget these prove is tooling/cli/doc/02-compatibility-and-migration.md.",
   "fixtures": [
     {
       "file": "shell-extension-contract-absent-a7dc5c956.json",

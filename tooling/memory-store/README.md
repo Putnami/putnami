@@ -45,7 +45,7 @@ A Git repository shared by every clone through a remote:
 
 Then `putnami memory checkpoint --input '{"mission":"…","precondition":{"mustNotExist":true},"idempotencyKey":"…","content":"…"}'`,
 `putnami memory mission --input '{"mission":"…"}'`, or `putnami memory context`
-([CLI guide](../cli/doc/25-collaboration-providers.md)).
+([CLI guide](../doc/04-extensions.md#providers)).
 The first call compiles the runtime from this directory (`bin/prepare`).
 
 | Setting | Backend | Default | Meaning |

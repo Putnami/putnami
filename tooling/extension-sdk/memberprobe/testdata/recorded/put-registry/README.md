@@ -4,7 +4,7 @@ Each `.http` file is one response from the production Put registry, written by
 `curl -si --http1.1` and served back by `go.putnami.dev/sdk/extension/recorded`.
 The archive probe's tests answer with these bytes. They do not author a refusal
 of their own. See
-[`tooling/cli/doc/23-testing-at-production-boundaries.md`](../../../../../cli/doc/23-testing-at-production-boundaries.md).
+[`tooling/extension-sdk/recorded`](../../../../recorded).
 
 The probe sends `HEAD`. Each response is recorded with `GET` on the same URL,
 because a `HEAD` response declares a body length and carries no body, which the

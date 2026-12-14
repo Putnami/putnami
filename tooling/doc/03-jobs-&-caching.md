@@ -41,7 +41,7 @@ A command is a user-facing operation (e.g., `putnami build`). Each command defin
 | `description` | no | Human-readable description |
 | `activationFiles` | no | File patterns that must exist for the command to activate |
 | `flags` | no | CLI flags the command accepts |
-| `priority` | no | Higher priority wins when multiple extensions provide the same command |
+| `priority` | no | Orders the contributors when several extensions provide the same command; all of them run (see [Command priority](04-extensions.md#command-priority)) |
 | `quiet` | no | Suppress from job recap |
 | `channel` | no | Execution channel for concurrency control |
 
@@ -135,8 +135,14 @@ side-effecting jobs are skipped unless `--continue-on-error` is set.
 
 A project adds `command` and `^command` dependencies of its own under
 `commands.<command>.dependsOn` of its `putnami.json`, for its jobs alone: an
-adopted monorepo keeps there the build order its tool declared. See
-[Project command order](../cli/doc/05-configuration.md#project-command-order).
+adopted monorepo keeps there the build order its tool declared.
+
+```json
+{ "commands": { "test": { "dependsOn": ["build", "^build"] } } }
+```
+
+`build` waits for the project's own build, `^build` for the builds of the
+projects it depends on. Any other form is refused when the file loads.
 
 ### Embedded flags
 
@@ -270,6 +276,18 @@ readers and only serializes against a planned writer of the same resource. Split
 mode-dependent tasks when needed: fix-mode lint can declare
 `writes: ["sources"]`, while no-fix lint declares `reads: ["sources"]`.
 
+## Resource budgets
+
+`writes` and `reads` keep two tasks from touching a resource at the same time. `resources` states how many units of a **divisible** scarce thing, such as database connections, one execution of the task holds. The caller declares the budget with the repeatable `--resource` flag: a task starts only when every resource it claims has budget left, and a resource with no budget is unlimited.
+
+```json
+"test-exec": { "kind": "command", "command": "...", "resources": { "db-connections": 230 } }
+```
+
+```bash
+putnami lint,test,build --impacted --max-parallel 8 --resource db-connections=400
+```
+
 ## Orchestration
 
 Job orchestration happens in two phases:
@@ -289,6 +307,8 @@ Job orchestration happens in two phases:
 
 Parallelism is automatic — tasks without mutual dependencies run at the same time. Use `--max-parallel auto`, `eco`, `max`, or an explicit number to tune concurrency.
 
+A project plans an extension's jobs only when its `putnami.json` lists the extension in `extensions` or `dependencies`. An explicit selection that plans nothing for that reason exits 2; an `--impacted` run exits 0.
+
 If a dependency is already in the scheduling stack, the edge is skipped to avoid cycles. Planning continues, but the cycle indicates a configuration problem.
 
 Use `--plan` to preview the execution tree without running:
@@ -297,44 +317,67 @@ Use `--plan` to preview the execution tree without running:
 putnami build --impacted --plan
 ```
 
+`--dry-run` prints the same table with a cache column (`HIT`, `MISS`, `NO-CACHE`, or `UNKNOWN: depends on <task>`), writes nothing to the store and does not ask the remote cache.
+
+A task that rewrites a committed generated file fails with `generated-output-drift` when its output differs from the committed bytes. On a terminal, a side-effect-free command refreshes the files and runs once more, and you commit them; in CI, in machine-readable output or with `--fail-on-drift` the run fails.
+
 ## Caching
 
-Caching avoids re-executing tasks whose inputs have not changed.
+Caching avoids re-executing tasks whose inputs have not changed. A hit restores the task's result and declared outputs without starting its subprocess.
 
-**How it works:**
+### What the key holds
 
-1. Tasks declare `inputs` with file globs (`from: "project"`, `files: [...]`)
-2. The runner computes a hash from matched files
-3. Cache keys combine:
-   - Task identity (extension, task name, project)
-   - Task parameters
-   - Dependent task hashes
-   - Project file hash
+A task's key is a SHA-256 over its identity (extension, task, project), the extension's implementation and toolchain, its parameters and the command's flags, the content of the files its `inputs` declare, the environment variables it declares, and the keys of the tasks it depends on. No input names the checkout directory, and none names the commit, so a branch and its merge share entries; the exception is a task whose output embeds the publish version (a package, an archive, an image): its manifest declares `cache.versionAware: true` (or a build parameter carries `version-var`), and its key varies with the version's commit suffix.
 
-If any file matched by the input declaration changes, the hash changes and the cache is invalidated.
+The environment a key reads is the one the task receives. An extension that declares an environment catalog keys its cached tasks on the settings configured in `options["<extension>"].environment`, the project's `registries` entry, and the machine variables, files and PATH programs the catalog names, with paths under the workspace or the home written relative to them so checkouts and users share keys; `options.test.capabilities` adds which listed capabilities are present, never their values. Every cached task runs in a closed environment, whatever its extension declares: an undeclared variable neither reaches it nor moves its key, a task of an extension without a catalog receives a defined minimum (the machine base, its declared inputs, `TZ=UTC`, `LANG=C.UTF-8`), and an inherited value that contradicts the configured one fails the run with the line to write. A key also folds the project's registry entry and each flag that has a `ciDefault`. A result that carries a `service-unavailable` diagnostic, such as tests skipped because their database did not answer, is not stored, so the next run executes the task again. The test database mode is the `infra` parameter (`auto`, `require` on CI), not the `CI` variable. The catalog is specified in [the extension protocol](../../protocols/extension/doc/02-commands-and-tasks.md#the-environment-catalog-environment).
 
-**Flags:**
+The store is machine-global and per repository: every worktree shares `~/.putnami/store/<repo-id>` (`PUTNAMI_STORE_DIR` moves it). `putnami cache clean` clears the repository's entries and `putnami cache gc` collects down to the budget (`PUTNAMI_STORE_MAX_BYTES`, default 10 GiB; `PUTNAMI_STORE_MAX_IDLE_BUILDS`, default 100; `PUTNAMI_STORE_GC_GRACE`, default `1h`, which should exceed your longest build).
 
-- `--no-cache` — Skip cache reads and writes for this run. A successful run does not replace the entry stored at its key
-- `putnami cache clean` — Delete all cached data
+### Declared outputs
+
+A task caches what its manifest declares as outputs, and a restore writes exactly that set. Before a task executes, the engine empties each directory output it owns, except subpaths the declaration cedes (`excludes`) or preserves (`preserves`), so write a hook's files outside declared directory outputs.
+
+### Source-bound tasks
+
+A task whose outputs embed the project's source binding, such as the feature evidence of Go `build-describe` and TypeScript `build-generate`, declares `cache.sourceBound`: the binding stays out of its key, so a dependent's key does not move when only the binding does. The manifest requires CLI contract 10.
+
+### Controlling the cache
+
+```bash
+putnami build --no-cache                      # skip reads and writes for this run
+putnami build --no-cache-projects /services/catalog   # same, for these projects and their planned dependents
+putnami test --retry-failed                   # run tasks whose identical failure is cached
+putnami build --cache-trust=none              # ignore the remote cache, keep the local one
+```
+
+A failed task is recorded under its key, and a later run with the same key replays the failure, marked `replayed`, until `--retry-failed`, an input change or a success clears it.
+
+`--cache-trust` falls back to `PUTNAMI_CACHE_TRUST`, then `options.<command>.cache-trust`, then `ci` in CI or `any` locally. To see why a task missed, use `--dry-run` or `--output=jsonl`.
+
+### Remote cache
+
+The remote cache shares results across machines and CI runs. It applies only when an installed extension declares the `cache-provider` command, such as `@putnami/cloud`; the provider owns the configuration, and a remote failure falls back to the local cache. [Remote cache trust](/docs/concepts/remote-cache-trust) explains which entries a run may read, and [the cache protocol](../../protocols/cache/README.md#provider-rpc-out-of-process-cache-provider) the provider contract.
+
+The provider's materialization mode decides when a remote hit's files are fetched: `full` (the local default) always, `toplevel` for the projects the run selected, `minimal` only when a planned job reads them. A status-only hit leaves the task's output files as they are, possibly absent or stale: when a step outside Putnami reads them after the run, such as a CI step that ships a binary, run in `full` mode, or in `toplevel` mode with that task's project selected.
 
 ## Watch mode
 
-The `--watch` flag enables pipeline-aware file watching. When files change, running tasks are aborted and the pipeline is re-executed. Watch mode forces `--no-cache` to ensure fresh results on every iteration.
+The `--watch` flag enables pipeline-aware file watching. The full plan runs once; when files change, running tasks are aborted and only the affected tasks run again.
 
 ```bash
 putnami test . --watch
 putnami build --all --watch
-putnami serve my-app --watch
+putnami serve my-app
 ```
 
 **Behavior:**
 
-- Polling-based file system monitoring (100ms intervals)
-- 150ms debounce for rapid edits
-- Automatically excluded: `.git/`, `node_modules/`, `.putnami/`, `dist/`, `build/`, `__pycache__/`, `.venv/`
-- Changed files are mapped to projects, and only affected tasks re-run
-- Dependencies propagate transitively — if a library changes, dependent apps re-run
+- Putnami polls the workspace and coalesces edits within 150 ms.
+- `.git/`, `node_modules/`, `.putnami/`, `__pycache__/` and `.venv/` are never watched; `dist/` and `build/` are skipped when Git ignores them. A change to any Git-ignored path re-runs nothing, except dotenv files (`.env*`).
+- Changed files are mapped to projects and tasks through declared inputs, and dependencies propagate transitively. A change to a workspace-level input, such as a lockfile, re-runs every selected project.
+- Outside `serve`, every iteration runs with `--no-cache`. Watch never uses the remote cache.
+
+`serve` watches by default: `--no-watch` runs the server once, with no restarts.
 
 ### Multi-service sessions
 
@@ -346,6 +389,31 @@ putnami serve web-app --exclude @acme/items  # all but @acme/items
 ```
 
 The projects you select watch: a change to one of them restarts that service behind the same address, and the others keep running. The services they bring run without watch. [Run your system locally](/docs/how-to/run-your-system-locally) covers tags, addresses, names and databases.
+
+## Options
+
+`options` in `putnami.workspace.json`, a scope or a project's `putnami.json` gives jobs default parameter values under a key that names where they apply: `"*"` (every command), `"build"` (that command of any extension), `"@putnami/typescript"` (any command of that extension) or `"@putnami/typescript:build"`. Values merge from the least to the most specific key. Two reserved options set run-wide policy: `cache-trust` (see [Controlling the cache](#controlling-the-cache)) and `cpu-policy`. `options.generate.schema=false` keeps a project's generated config schema in the git-ignored `.gen/config-schema.json`; set it for apps.
+
+A project can tune the scheduler for an expensive task, keyed by pipeline step or command, without changing a cache key: `cpuWeight` multiplies its CPU budget and `timeoutMs` is a positive deadline in milliseconds.
+
+```json
+{ "tasks": { "lint": { "cpuWeight": 4 }, "lint~golangci-lint": { "timeoutMs": 900000 } } }
+```
+
+## Workspace hooks
+
+`hooks` in `putnami.workspace.json` or `~/.putnami/config.json` runs shell commands around a whole `putnami` invocation: `hooks.cli` brackets every run, `hooks.commands.<name>` the runs that include that command (`"*"` for all).
+
+```json
+{
+  "hooks": {
+    "cli": { "before": ["./scripts/preflight.sh"], "timeoutMs": 30000 },
+    "commands": { "build": { "before": ["nvm use && npm run codegen"], "loginShell": true } }
+  }
+}
+```
+
+Each hook runs under `sh -c` from the workspace root and fails the run after `timeoutMs` (120 000 by default). Set `loginShell` only for a binary a version manager puts on `PATH`: it makes the repository behave differently per developer. A failing `before` hook aborts the run, and `after` hooks also run on Ctrl-C. Across config scopes the `before` and `after` lists accumulate; `timeoutMs` and `loginShell` come from the later scope.
 
 ## Disabling jobs
 
@@ -377,27 +445,9 @@ Jobs can be disabled at workspace or project level. Disabled jobs are excluded d
 
 Unqualified names (e.g., `"lint"`) disable all jobs with that name. Qualified names (e.g., `"@putnami/typescript:lint"`) disable only that extension's job.
 
-## Overriding extension jobs
+## Project-level jobs
 
-A project can override extension-provided jobs in its `putnami.json` under the `jobs` key:
-
-```json
-{
-  "name": "my-custom-app",
-  "extensions": ["@putnami/typescript"],
-  "jobs": {
-    "build": {
-      "kind": "command",
-      "command": "bun",
-      "args": ["run", "{projectRoot}/scripts/build.ts"],
-      "cwd": "{projectRoot}",
-      "dependsOn": ["^build"]
-    }
-  }
-}
-```
-
-Overrides only affect the specific project. The project acts as its own job provider — `{extensionRoot}` resolves to `{projectRoot}`. You can also define entirely new job names that don't exist in any extension.
+A project cannot define or override jobs. A `jobs` key in `putnami.json` is parsed so older files load, then ignored with a warning that names the project. Jobs come from extensions; a project controls which of them run (`disable.jobs`) and how they are scheduled (`options` and `tasks`).
 
 ## Job status
 

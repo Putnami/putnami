@@ -217,7 +217,7 @@ func (r *machineV2Renderer) BatchMemberJobEvent(_ *jobs.ScheduledJob, _ jobs.Raw
 //
 // The projection is TaskResultOf, WITH the structured records. The contract
 // says task:end carries the task's diagnostics (protocols/cli/doc/02-result-v2.md,
-// doc/08-output-and-rendering.md § Record fields), and session.json's record for
+// spec cli/diagnostics-results#located-diagnostics), and session.json's record for
 // the same task carries them because RunTasks projects with TaskResultOf — so
 // the counting-only TaskSummaryOf here made the streamed record disagree with
 // the file describing the same run, and a jsonl consumer lost every diagnostic

@@ -18,7 +18,7 @@
         "../../putnami.support.json",
         "../*/README.md",
         "../*/go.mod",
-        "../../tooling/cli/doc/21-compatibility-and-migration.md"
+        "../../tooling/cli/doc/02-compatibility-and-migration.md"
       ]
     },
     "sdd": {

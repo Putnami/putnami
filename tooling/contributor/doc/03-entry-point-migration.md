@@ -75,7 +75,7 @@ A clone that already materialized the old artifacts keeps their ownership
 records after it pulls the switch, and every command refuses the contributor
 opt-in until they are deleted. Delete the records the refusal names, then run
 `./putnamiw install` in this repository. See
-[Replacing separate artifacts](../../cli/doc/18-agent-workflows.md#replacing-separate-artifacts-with-an-extensions-content).
+[Install and update agent workflows](../../../sites/putnami.dev/doc/13-labs/02-agent-workflows.md#install-and-update-agent-workflows).
 
 ## Publication and compatibility window
 

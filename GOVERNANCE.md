@@ -7,8 +7,8 @@ does not restate the product promise.
 | For | Read |
 |---|---|
 | What is supported, on which platforms, under which license | [First Public-Release Contract](README.md#first-public-release-contract) |
-| Which artifact versions a build reads, and what migrates | [Compatibility and Migration](tooling/cli/doc/21-compatibility-and-migration.md) |
-| Release cadence, the release checklist, rollback | [RELEASING.md](RELEASING.md) |
+| Which artifact versions a build reads, and what migrates | [Compatibility and Migration](tooling/cli/doc/02-compatibility-and-migration.md) |
+| Release cadence, the release checklist, rollback | [RELEASE.md](RELEASE.md) |
 | Reporting a vulnerability and what happens next | [SECURITY.md](SECURITY.md) |
 | Building, testing, and opening a pull request | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
@@ -41,7 +41,7 @@ not happen: the release does not ship, the status does not change, the exception
 does not apply. Any maintainer may stop a release in progress without approval,
 because stopping restores the state the project was already in.
 From the first approval of a release until its promotion ends, `main` is
-[frozen](RELEASING.md#main-is-frozen-between-the-approvals): no maintainer
+[frozen](RELEASE.md#main-is-frozen-between-the-approvals): no maintainer
 merges a pull request other than the release pull request.
 
 ## How decisions are made
@@ -49,7 +49,7 @@ merges a pull request other than the release pull request.
 | Decision | Approver | Where it is recorded |
 |---|---|---|
 | An ordinary change | Any maintainer, on the pull request | The pull request, with a green `putnami lint,test,build` gate |
-| Cutting a release | Release owner, in [two approvals](RELEASING.md#two-approvals): prepare and publish, then promote | The completed [release checklist](RELEASING.md#release-checklist) in the release notes, with the six install-test results of its item 9 |
+| Cutting a release | Release owner, in [two approvals](RELEASE.md#two-approvals): prepare and publish, then promote | The completed [release checklist](RELEASE.md#release-checklist) in the release notes, with the six install-test results of its item 9 |
 | Rolling a release back | Release owner; any maintainer may stop one in progress | The release notes of the superseding release |
 | Promoting or demoting a support status | Release owner | The entry in [`putnami.support.json`](putnami.support.json) |
 | Waiving a rule | Release owner | The register that owns the rule, listed below |

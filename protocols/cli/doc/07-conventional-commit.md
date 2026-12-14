@@ -89,4 +89,4 @@ The reading has no document and no schema. Go is its only runtime:
 
 The bump policy is not here: which type advances which number, the pre-1.0
 rule and the support-catalog rule belong to the CLI. See
-[version management](../../../tooling/cli/doc/14-version-management.md).
+[version lines](../../../tooling/doc/01-workspace.md#version-lines).

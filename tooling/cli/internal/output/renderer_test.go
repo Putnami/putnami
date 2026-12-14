@@ -394,7 +394,7 @@ func dockerPushPhase(action string) scheduler.RawJobEvent {
 // TestJSONLRenderer_TaskEndCarriesTheTasksDiagnostics pins the one thing a
 // task:end record exists to report beyond a count: the diagnostics the task
 // produced. The contract requires them (protocols/cli/doc/02-result-v2.md,
-// doc/08-output-and-rendering.md § Record fields) and session.json's record for
+// spec cli/diagnostics-results#located-diagnostics) and session.json's record for
 // the SAME task carries them, so a streamed record built from the counting-only
 // projection made two documents describing one run disagree — silently, because
 // diagnostics is an omitempty member and an empty one looks exactly like a task

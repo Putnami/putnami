@@ -61,7 +61,11 @@ my-workspace/
 
 ## Project discovery
 
+The workspace root is the nearest `putnami.workspace.json` above the current directory; a `package.json` `workspaces` field marks no root.
+
 Putnami discovers projects from the workspace includes: the root `putnami.workspace.json` entries that resolve to direct projects or autonomous scopes. A root `package.json` `workspaces` field is not a discovery source.
+
+`putnami projects sync` adds directories that are not yet members to the `includes`: those with a `putnami.json` or a marker an installed extension declares (`package.json`, `go.mod`, `pyproject.toml`). With a monorepo-tool extension (turbo, nx, moon, rush, bazel, pants), only the directories that tool lists are adopted.
 
 ## Scopes
 
@@ -127,9 +131,27 @@ another line is refused when the workspace loads, because a project cannot be
 versioned by two tags. `putnami scopes list` prints each scope's pattern in a
 `LINE` column.
 
-Versions are derived from git — the line's last tag advanced by the conventional
-commits that touch the line — and are never declared in a configuration file.
-See [Version Management](../cli/doc/14-version-management.md).
+Versions are never declared: the next version advances from the line's last
+release tag by the conventional commits that touch the line. A breaking commit
+advances the minor before 1.0 and the major after, `feat` the patch before 1.0
+and the minor after, `fix` and `perf` the patch; other commits advance nothing,
+and a commit that touches only `preview` or `experimental` projects of
+[`putnami.support.json`](../../protocols/support/README.md) a patch at most. A
+commit with no release tag is a pre-release, `<next>-<yyyymmddHHMMSS>-<sha>`.
+A shallow clone is refused: run `git fetch --unshallow --tags`.
+
+`putnami version tag --scope <line> --dry-run` prints the proposed tag and
+changelog; `--yes` writes the changelog in a release commit and tags it.
+Publish on the tagged commit, then push the tag:
+
+```bash
+git push origin HEAD                  # the release commit, without its tag
+putnami publish --scope <line>        # on the tagged commit, with a clean tree
+git push origin <tag>                 # once the publish succeeds
+```
+
+`--scope` is required when `HEAD` carries the tags of several lines. To start a
+line at another version, tag a commit by hand once.
 
 ### Registries
 
@@ -147,10 +169,37 @@ is the single source of truth for every registry endpoint the workspace uses:
 }
 ```
 
-The shape of each entry is owned by the extension that owns that ecosystem, and
-the native files bun and Go read are generated from these entries. A project
-overrides one entry in its own `putnami.json`, replacing it whole for that
-ecosystem. See [Configuration](../cli/doc/05-configuration.md#registries).
+A project overrides one entry in its own `putnami.json`, replacing it whole (it
+does not inherit the workspace's `scopes` map). `DOCKER_REGISTRY`
+and `PUTNAMI_REGISTRY_URL` override an entry for one run; the Go entry has no
+variable, since the Go tools read `registries.go` alone.
+
+### Activated scopes
+
+A scope is not a project: only its `includes` run jobs. Set `activate: true` to
+make the scope directory a project too, for scope-shaped artifacts such as
+workspace-level infrastructure:
+
+```json
+// cloud/putnami.json
+{
+  "name": "cloud",
+  "activate": true,
+  "includes": ["workloads/api", "workloads/worker"],
+  "extensions": ["/cloud/extension"]
+}
+```
+
+The scope's ID is its path (`/cloud`); its `tags`, `extensions` and `options`
+apply to it as well as to its children, and its jobs run before theirs. A scope
+that declares a `line` cannot set `activate`.
+
+### Distribution visibility
+
+`distribution.visibility` (`internal`, `private` or `public`) states who may pull
+what a project publishes, and is not the import-boundary `visibility` above. A
+project takes its own level, else the deepest scope's, else the last matching
+`distribution.members[]` rule of `putnami.ci.json`.
 
 ### Scope inheritance
 
@@ -204,7 +253,7 @@ Selection is task-level. A changed file selects the TASKS whose declared inputs 
 
 Impact then propagates over task edges: a project that depends on a selected one runs the tasks whose `^` step reference names a task the other runs, plus the tasks that depend on those inside it. `^generate` in a step of `build` names the `build~generate` of every dependency, so a changed source reaches every importer's `generate` and what sits behind it, while a changed `_test.go` reaches no importer — nothing references a `test` step. A claim Putnami cannot attribute to a task keeps its whole project, and every task of it runs.
 
-`tooling/cli/doc/06-workspace-and-projects.md` states the full rule.
+A generated client (`generatedFrom`) is selected by a provider change only when it touches the provider's `schema/openapi.json`. A file a task reads but its project never declared as an input is in neither the cache key nor the selection: declare it (see [Declared file inputs](#declared-file-inputs)).
 
 ```bash
 # Build only what changed
@@ -215,6 +264,30 @@ putnami build --impacted --plan
 ```
 
 When `--baseline` is omitted, Putnami resolves the baseline from workspace `baseline`, the nearest `epicBranches` branch, the trunk (`origin/HEAD`, `origin/main`, `origin/master`), local `main` or `master`, then the branch upstream unless it is the branch's own counterpart. If none resolve, `--impacted` falls back to `--all`; use `--impacted-strict` to fail instead.
+
+When nothing is impacted, Putnami prints `No impacted projects found against <baseline>` and exits 0.
+
+`disable.tags` drops matching projects from every default run and `disable.jobs` removes a job, so a green `--impacted` gate can run less than it looks. Name such projects with `--projects` or `--tag` to gate them.
+
+`--verbose` or `--plan` shows why a selection is as large as it is.
+
+### Declared file inputs
+
+A project declares the files its commands read as `options.<layer>.filePatterns` in `putnami.json`:
+
+```json
+{
+  "options": {
+    "test": { "filePatterns": ["src/**", "../../.agents/skills/**", "!**/*.snap"] }
+  }
+}
+```
+
+The build cache hashes the files a declaration selects, and `--impacted` selects the declaring project when one changes. `*` matches inside a segment, `**` any number of segments, a leading `!` excludes, and only a literal `../` reaches outside the project. Prefix a pattern with `git:` to read only tracked, non-ignored files, as in `git:../sibling/doc/**`. A pattern stops at the root of every project nested in the one it reads, so an edit inside a nested project keys and selects that project alone; a pattern whose literal prefix names the nested root, such as `clients/ts/src/**`, reads below it.
+
+## Declared dependencies
+
+A `dependencies` entry in `putnami.json` that no import backs widens `--impacted` and the cache key for nothing. `options.workspace.declaredEdges` (`off`, `report` by default, or `enforce`) decides whether it warns or is refused; `putnami deps prune` removes it.
 
 ## Aliases and groups
 
@@ -233,7 +306,7 @@ Define shortcuts in `putnami.workspace.json` for frequently used targets:
 }
 ```
 
-Aliases and groups can also be defined in scope-level `putnami.json` files.
+Aliases and groups can also be defined in scope-level `putnami.json` files. A name declared twice is an error.
 
 ## Introspection commands
 

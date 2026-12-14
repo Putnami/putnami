@@ -2,7 +2,7 @@
 
 The dry-run npm probe's tests answer with what the other side sent. They do not
 author a refusal of their own. See
-[`tooling/cli/doc/23-testing-at-production-boundaries.md`](../../../../../../tooling/cli/doc/23-testing-at-production-boundaries.md).
+[`tooling/extension-sdk/recorded`](../../../../../../tooling/extension-sdk/recorded).
 
 ## `npm-registry/`: HTTP responses
 

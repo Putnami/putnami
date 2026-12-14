@@ -28,7 +28,7 @@ stay on GitHub:
 
 Set `LINEAR_API_KEY` to a Linear API key (Linear settings → Security & access
 → Personal API keys), then call `putnami tasks <operation>`
-([CLI guide](../cli/doc/25-collaboration-providers.md)):
+([CLI guide](../doc/04-extensions.md#providers)):
 
 ```bash
 export LINEAR_API_KEY=lin_api_...

@@ -13,6 +13,8 @@ The `--template` flag is required. Options:
 - `--template <name>` — Template to scaffold from (required)
 - `--path <path>` — Custom project path (default: determined by workspace scopes)
 
+After rendering, `projects create` runs the extension's `project-setup` job when it declares one (for Go: adds the module to `go.work` and runs `go mod tidy`). If it fails, the project is kept and create names the command to rerun with `--force`.
+
 ## Official templates
 
 Each language extension ships its own templates:
