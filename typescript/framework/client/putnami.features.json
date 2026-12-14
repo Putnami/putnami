@@ -629,6 +629,15 @@
             "kind": "acceptance",
             "checks": ["the-generated-guard-narrows-an-error-by-status", "an-unread-body-fails-the-guard"]
           }
+        },
+        {
+          "id": "the-formatter-ignores-biome-binary",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["biome-binary-does-not-choose-the-formatter"]
+          }
         }
       ]
     }

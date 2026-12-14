@@ -25,6 +25,7 @@
     "tooling/cross-language-rest-clients#runtime-capability-gate",
     "tooling/cross-language-rest-clients#spec-mediated-generation",
     "tooling/cross-language-rest-clients#strict-provider-discovery",
+    "tooling/cross-language-rest-clients#the-generator-declares-its-environment",
     "tooling/cross-language-rest-clients#transport-detection-precision",
     "tooling/cross-language-rest-clients#unclaimed-outputs-are-declared-unclaimed"
   ]

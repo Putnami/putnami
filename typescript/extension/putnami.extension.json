@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/typescript",
-  "cliContract": 32,
+  "cliContract": 40,
   "extensionDependencies": {"@putnami/dev": ""},
   "agentContent": {
     "path": "agent-content",
@@ -139,6 +139,339 @@
   "uses": [
     "oci"
   ],
+  "environment": {
+    "variables": {
+      "NODE_OPTIONS": {
+        "class": "machine"
+      },
+      "ESLINT_USE_FLAT_CONFIG": {
+        "class": "setting"
+      },
+      "BABEL_ENV": {
+        "class": "setting"
+      },
+      "BUN_OPTIONS": {
+        "class": "machine"
+      },
+      "YARN_NODE_LINKER": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "nodeLinker"
+      },
+      "YARN_PNP_MODE": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "pnpMode"
+      },
+      "YARN_NM_HOISTING_LIMITS": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "nmHoistingLimits"
+      },
+      "YARN_ENABLE_SCRIPTS": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "enableScripts"
+      },
+      "YARN_ENABLE_IMMUTABLE_INSTALLS": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "enableImmutableInstalls"
+      },
+      "YARN_CHECKSUM_BEHAVIOR": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "checksumBehavior"
+      },
+      "YARN_RC_FILENAME": {
+        "class": "setting",
+        "file": ".yarnrc.yml",
+        "entry": "the file name .yarnrc.yml"
+      },
+      "npm_config_node_linker": {
+        "class": "setting",
+        "file": ".npmrc",
+        "entry": "node-linker"
+      },
+      "npm_config_shamefully_hoist": {
+        "class": "setting",
+        "file": ".npmrc",
+        "entry": "shamefully-hoist"
+      },
+      "npm_config_public_hoist_pattern": {
+        "class": "setting",
+        "file": ".npmrc",
+        "entry": "public-hoist-pattern"
+      },
+      "npm_config_hoist_pattern": {
+        "class": "setting",
+        "file": ".npmrc",
+        "entry": "hoist-pattern"
+      },
+      "npm_config_ignore_scripts": {
+        "class": "setting",
+        "file": ".npmrc",
+        "entry": "ignore-scripts"
+      },
+      "npm_config_frozen_lockfile": {
+        "class": "setting",
+        "file": ".npmrc",
+        "entry": "frozen-lockfile"
+      },
+      "NODE_PATH": {
+        "class": "machine"
+      },
+      "BUN_INSTALL": {
+        "class": "machine"
+      },
+      "GIT_CONFIG_GLOBAL": {
+        "class": "machine"
+      },
+      "DOCKER_HOST": {
+        "class": "machine"
+      },
+      "DOCKER_CONTEXT": {
+        "class": "machine"
+      },
+      "DOCKER_CERT_PATH": {
+        "class": "machine"
+      },
+      "DOCKER_TLS_VERIFY": {
+        "class": "machine"
+      },
+      "TESTCONTAINERS_*": {
+        "class": "machine"
+      },
+      "DOCKER_CONFIG": {
+        "class": "credential"
+      },
+      "BUN_RUNTIME_TRANSPILER_CACHE_PATH": {
+        "class": "location",
+        "evidence": "Bun's transpiler cache is keyed by source content and Bun version."
+      },
+      "BUN_INSTALL_CACHE_DIR": {
+        "class": "location",
+        "evidence": "The package cache holds tarballs the lockfile's integrity hashes verify."
+      },
+      "BUN_INSTALL_GLOBAL_DIR": {
+        "class": "location",
+        "evidence": "Only bun add --global writes there; no task runs it."
+      },
+      "BUN_INSTALL_BIN": {
+        "class": "location",
+        "evidence": "Only bun add --global writes there; no task runs it."
+      },
+      "BUN_CONFIG_MAX_HTTP_REQUESTS": {
+        "class": "location",
+        "evidence": "A download concurrency budget: it changes timing only."
+      },
+      "BUN_CONFIG_VERBOSE_FETCH": {
+        "class": "location",
+        "evidence": "Logs network requests to stderr; what Bun produces is unchanged."
+      },
+      "DO_NOT_TRACK": {
+        "class": "location",
+        "evidence": "Turns telemetry off; what the tools produce is unchanged."
+      },
+      "FORCE_COLOR": {
+        "class": "location",
+        "evidence": "Terminal escape codes only; the extension reads JSON reporters."
+      },
+      "NO_COLOR": {
+        "class": "location",
+        "evidence": "Terminal escape codes only; the extension reads JSON reporters."
+      },
+      "COREPACK_HOME": {
+        "class": "location",
+        "evidence": "Corepack stores package manager releases there by name and version."
+      },
+      "COREPACK_ENABLE_DOWNLOAD_PROMPT": {
+        "class": "location",
+        "evidence": "Answers an interactive prompt; the release Corepack runs is the one package.json pins."
+      },
+      "PNPM_HOME": {
+        "class": "location",
+        "evidence": "Locates pnpm's global store, content-addressed by integrity hash."
+      },
+      "YARN_CACHE_FOLDER": {
+        "class": "location",
+        "evidence": "Yarn's cache holds archives the lockfile checksums verify; workspace-fetch sets it."
+      },
+      "YARN_GLOBAL_FOLDER": {
+        "class": "location",
+        "evidence": "Locates Yarn's global folder; workspace-fetch sets it."
+      },
+      "YARN_ENABLE_GLOBAL_CACHE": {
+        "class": "location",
+        "evidence": "Chooses where verified archives are kept; workspace-fetch sets it."
+      },
+      "BUN_CONFIG_REGISTRY": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "NPM_CONFIG_REGISTRY": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "npm_config_registry": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "YARN_NPM_REGISTRY_SERVER": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "COREPACK_NPM_REGISTRY": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "GIT_SSH_COMMAND": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "YARN_HTTP_PROXY": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "YARN_HTTPS_PROXY": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "npm_config_proxy": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "npm_config_https_proxy": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "npm_config_noproxy": {
+        "class": "source",
+        "evidence": "The lockfile records the integrity hash of every package (bun.lock, package-lock.json, pnpm-lock.yaml, yarn.lock) and the install refuses a mismatch."
+      },
+      "YARN_NETWORK_CONCURRENCY": {
+        "class": "location",
+        "evidence": "A download concurrency budget: it changes timing only."
+      },
+      "BUN_CONFIG_TOKEN": {
+        "class": "credential"
+      },
+      "NPM_CONFIG_TOKEN": {
+        "class": "credential"
+      },
+      "NPM_TOKEN": {
+        "class": "credential"
+      },
+      "NODE_AUTH_TOKEN": {
+        "class": "credential"
+      },
+      "YARN_NPM_AUTH_TOKEN": {
+        "class": "credential"
+      },
+      "YARN_NPM_AUTH_IDENT": {
+        "class": "credential"
+      },
+      "NPM_CONFIG_USERCONFIG": {
+        "class": "credential"
+      },
+      "npm_config_userconfig": {
+        "class": "credential"
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{env:XDG_CONFIG_HOME}/.bunfig.toml",
+        "default": "{home}/.bunfig.toml"
+      },
+      {
+        "path": "{ancestors}/eslint.config.js"
+      },
+      {
+        "path": "{ancestors}/eslint.config.mjs"
+      },
+      {
+        "path": "{ancestors}/eslint.config.cjs"
+      },
+      {
+        "path": "{ancestors}/eslint.config.ts"
+      },
+      {
+        "path": "{ancestors}/eslint.config.mts"
+      },
+      {
+        "path": "{ancestors}/eslint.config.cts"
+      },
+      {
+        "path": "{env:GIT_CONFIG_GLOBAL}",
+        "default": "{home}/.gitconfig",
+        "exclude": [
+          {
+            "kind": "ini",
+            "match": [
+              "credential*",
+              "http*extraheader",
+              "url*"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{xdgConfig}/git/config",
+        "exclude": [
+          {
+            "kind": "ini",
+            "match": [
+              "credential*",
+              "http*extraheader",
+              "url*"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "/etc/gitconfig",
+        "exclude": [
+          {
+            "kind": "ini",
+            "match": [
+              "credential*",
+              "http*extraheader",
+              "url*"
+            ]
+          }
+        ]
+      }
+    ],
+    "pathTools": [
+      "node",
+      "npm",
+      "pnpm",
+      "yarn",
+      "corepack",
+      "git"
+    ],
+    "credentialLocations": {
+      "DOCKER_CONFIG": "{workspaceRoot}/.putnami/no-credentials",
+      "NPM_CONFIG_USERCONFIG": "/dev/null",
+      "npm_config_userconfig": "/dev/null"
+    },
+    "sources": {
+      "npm": {
+        "lockfiles": [
+          "bun.lock",
+          "bun.lockb",
+          "package-lock.json",
+          "npm-shrinkwrap.json",
+          "pnpm-lock.yaml",
+          "yarn.lock"
+        ],
+        "verifies": "bytes"
+      }
+    }
+  },
   "commands": {
     "build": {
       "dependsOn": ["client-generate"],
@@ -1346,6 +1679,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "sources": {
           "from": "project",
           "files": [
@@ -1493,7 +1831,7 @@
       }
     },
     "build-emit": {
-      "description": "Write the emit manifest of the project's dependency closure, the project included: each TypeScript module keyed on the SHA-256 of the JavaScript Bun's transpiler emits for it, under the compiler options of the tsconfig that governs it, and every other file Git does not ignore, the closure's .gen trees included, on the SHA-256 of its bytes. A dependency member's test files, putnami.features.json, features, specs, decisions and Markdown are left out unless a module, a JSON file or a bunfig.toml the manifest holds or the workspace root's bunfig.toml names them in a string literal, or a tsconfig's paths does, the root's included, since no dependent's test reaches them otherwise; the project's own files all stay, and so does the nearest package.json of each held module, whose imports map Bun resolves its #name imports through. Every file of the closure stays when the member of a held module holds no package.json on its path, when the tsconfig.json or jsconfig.json of a held module declares paths or baseUrl, when its search for one would look between its member and the workspace root or above the root, or under a BUN_OPTIONS argument other than the kept flags. A declaration file is left out unless such a BUN_OPTIONS argument holds every file, since Bun never runs one otherwise, and so are each .gen tree's build stamp and the .gen paths its generate cedes to other tasks, which write them in no order this task waits for. Its key reads each closure member's own files, not the rest of the workspace, and BUN_OPTIONS by name, not the machine's whole environment. Every narrowing falls back to bytes: a module that does not transpile, whose tsconfig chain reaches a package or a config outside this key, or whose search for a tsconfig leaves its closure member below the workspace root, keys on its bytes, a closure in which the project's own or the workspace's bunfig.toml preload, a BUN_OPTIONS argument other than --smol, --silent or --define=<value>, such as a preload, or a Bun plugin that a TypeScript or JavaScript module of the closure registers, can transform modules before Bun runs them keys every module on its bytes (a dependency's bunfig.toml is not read by Bun in this project's test run), and so does a project whose tests run under Vitest or Jest, the runner test-run resolves from the runner parameter or the project's package.json test script, since their transforms are not Bun's. test-run folds the manifest's digest instead of its dependencies' sources, so a type-only or comment-only change in a dependency reruns no dependent test of a Bun project.",
+      "description": "Write the emit manifest of the project's dependency closure, the project included: each TypeScript module keyed on the SHA-256 of the JavaScript Bun's transpiler emits for it, under the compiler options of the tsconfig that governs it, and every other file Git does not ignore, the closure's .gen trees included, on the SHA-256 of its bytes. A dependency member's test files, putnami.features.json, features, specs, decisions and Markdown are left out unless a module, a JSON file or a bunfig.toml the manifest holds or the workspace root's bunfig.toml names them in a string literal, or a tsconfig's paths does, the root's included, since no dependent's test reaches them otherwise; the project's own files all stay, and so does the nearest package.json of each held module, whose imports map Bun resolves its #name imports through. Every file of the closure stays when the member of a held module holds no package.json on its path, when the tsconfig.json or jsconfig.json of a held module declares paths or baseUrl, when its search for one would look between its member and the workspace root or above the root, or under a BUN_OPTIONS argument other than the kept flags. A declaration file is left out unless such a BUN_OPTIONS argument holds every file, since Bun never runs one otherwise, and so are each .gen tree's build stamp and the .gen paths its generate cedes to other tasks, which write them in no order this task waits for. Its key reads each closure member's own files, not the rest of the workspace, and BUN_OPTIONS by name. Every narrowing falls back to bytes: a module that does not transpile, whose tsconfig chain reaches a package or a config outside this key, or whose search for a tsconfig leaves its closure member below the workspace root, keys on its bytes, a closure in which the project's own or the workspace's bunfig.toml preload, a BUN_OPTIONS argument other than --smol, --silent or --define=<value>, such as a preload, or a Bun plugin that a TypeScript or JavaScript module of the closure registers, can transform modules before Bun runs them keys every module on its bytes (a dependency's bunfig.toml is not read by Bun in this project's test run), and so does a project whose tests run under Vitest or Jest, the runner test-run resolves from the runner parameter or the project's package.json test script, since their transforms are not Bun's. test-run folds the manifest's digest instead of its dependencies' sources, so a type-only or comment-only change in a dependency reruns no dependent test of a Bun project.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1502,6 +1840,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "closure": {
           "from": "closure",
           "files": [
@@ -1578,6 +1921,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "compiler": {
           "from": "params"
         },
@@ -1688,6 +2036,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "compiler": {
           "from": "params"
         },
@@ -1781,6 +2134,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 600000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "sources": {
           "from": "project",
           "files": [
@@ -1897,6 +2255,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "sources": {
           "from": "project",
           "files": [
@@ -2120,6 +2483,12 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
+        "ESLINT_USE_FLAT_CONFIG": { "from": "setting" },
         "sources": {
           "from": "project",
           "files": [
@@ -2254,6 +2623,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "sources": {
           "from": "project",
           "files": [
@@ -2431,6 +2805,12 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
+        "ESLINT_USE_FLAT_CONFIG": { "from": "setting" },
         "sources": {
           "from": "project",
           "files": [
@@ -2655,6 +3035,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "sources": {
           "from": "project",
           "files": [
@@ -2736,6 +3121,14 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 600000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
+        "BABEL_ENV": { "from": "setting" },
+        "infra": { "from": "params" },
+        "require-test-db": { "from": "params" },
         "emitManifest": { "from": "task", "fold": "artifact" },
         "gen": { "from": "task", "fold": "artifact" },
         "dependencyOutDir": { "from": "task", "fold": "artifact", "optional": true },
@@ -3064,6 +3457,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.test", ".env.development", ".env.production"]
+        },
         "sources": {
           "from": "project",
           "files": [

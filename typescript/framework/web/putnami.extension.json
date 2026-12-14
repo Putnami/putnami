@@ -1,7 +1,33 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
-  "cliContract": 8,
+  "cliContract": 40,
   "name": "@putnami/web",
+  "environment": {
+    "variables": {
+      "BUN_INSTALL": {
+        "class": "machine"
+      },
+      "BUN_OPTIONS": {
+        "class": "machine"
+      },
+      "BUN_RUNTIME_TRANSPILER_CACHE_PATH": {
+        "class": "location",
+        "evidence": "Bun's transpiler cache is keyed by source content and Bun version."
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{home}/.bunfig.toml"
+      },
+      {
+        "path": "{xdgConfig}/.bunfig.toml"
+      }
+    ],
+    "fixed": {
+      "NODE_ENV": "development"
+    },
+    "pathTools": ["bun"]
+  },
   "extensionDependencies": ["@putnami/application"],
   "hooks": {
     "preBuild": {
@@ -113,6 +139,11 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 120000,
       "inputs": {
+        "projectBunfig": { "from": "project", "files": ["bunfig.toml"] },
+        "dotenv": {
+          "from": "project",
+          "files": [".env", ".env.local", ".env.development"]
+        },
         "messages": {
           "from": "project",
           "files": ["src/**/*.messages.ts", "src/**/*.messages.tsx"]

@@ -672,3 +672,43 @@ func sortedTaskNames(manifest *proto.Manifest) []string {
 	sort.Strings(names)
 	return names
 }
+
+// The manifest catalogs what the generator's tools read from the environment:
+// Bun's install root and options, machine values; its transpiler cache and
+// Biome's thread budget, locations; the Git and Bun configuration files outside
+// the workspace, Git's without its credentials; and the programs workspace
+// discovery and the formatter find on PATH.
+func TestTheGeneratorDeclaresItsEnvironment(t *testing.T) {
+	spectest.Proves(t, clientgenFeature, "the-generator-declares-its-environment", "the-manifest-declares-the-generator-environment")
+	manifest := loadExtensionManifest(t)
+	gitCredentials := []proto.MachineFileExclude{{Kind: "ini", Match: []string{"credential*", "http*extraheader", "url*"}}}
+	want := &proto.EnvironmentCatalog{
+		Variables: map[string]proto.EnvironmentVariable{
+			"BUN_INSTALL": {Class: "machine"},
+			"BUN_OPTIONS": {Class: "machine"},
+			"BUN_RUNTIME_TRANSPILER_CACHE_PATH": {
+				Class:    "location",
+				Evidence: "Bun's transpiler cache is keyed by source content and Bun version.",
+			},
+			"RAYON_NUM_THREADS": {
+				Class:    "location",
+				Evidence: "A thread budget of the formatter: Biome writes the same bytes at every thread count.",
+			},
+		},
+		MachineFiles: []proto.MachineFile{
+			{Path: "{home}/.gitconfig", Exclude: gitCredentials},
+			{Path: "{xdgConfig}/git/config", Exclude: gitCredentials},
+			{Path: "/etc/gitconfig", Exclude: gitCredentials},
+			{Path: "{xdgConfig}/git/ignore"},
+			{Path: "{home}/.bunfig.toml"},
+			{Path: "{xdgConfig}/.bunfig.toml"},
+		},
+		PathTools: []string{"git", "ldd"},
+	}
+	if !reflect.DeepEqual(manifest.Environment, want) {
+		t.Errorf("environment = %+v, want %+v", manifest.Environment, want)
+	}
+	if manifest.CLIContract < 40 {
+		t.Errorf("cliContract = %d, want at least 40, the contract of the environment catalog", manifest.CLIContract)
+	}
+}

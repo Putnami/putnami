@@ -38,6 +38,7 @@
     "typescript/service-clients#streamed-binary-payloads",
     "typescript/service-clients#strict-generation",
     "typescript/service-clients#success-body",
+    "typescript/service-clients#the-formatter-ignores-biome-binary",
     "typescript/service-clients#transport-safety",
     "typescript/service-clients#websocket-stream-emission",
     "typescript/service-clients#websocket-streams"

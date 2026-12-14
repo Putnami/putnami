@@ -321,7 +321,7 @@ Unhandled errors between tests (module-level crashes) are extracted and reported
 | `--type-checker` | `string` | `bun` on Bun 1.4.4 or later, else `tsc` | Checker of the `types` step: `tsc`, or `bun` for `bun check` (see [Checking with `bun check`](#checking-with-bun-check)) |
 | `--test-verbose` | `boolean` | `false` | Show the complete Bun transcript at info level; changes visibility only, never the invocation or verdict |
 | `--require-test-db` | `boolean` | `false` | Put the `require` mode on the database test binding `test-env-up` provisions, so a suite whose test database does not answer fails instead of skipping. A binding provisioned on CI carries it already. The run still starts the local test database it may start: a Docker container, or the PostgreSQL installed on the machine when no Docker daemon answers |
-| `--infra` | `string` | `require` on CI, `auto` otherwise | How `test-env-up` provisions the test database of a project that declares one in `infra/requirements.json`: `auto` starts a local server, `require` consumes the binding the environment supplies and fails without one, `skip` provisions nothing. The `test.infra` option sets it too |
+| `--infra` | `string` | `auto`; `require` on CI | How `test-env-up` provisions the test database of a project that declares one in `infra/requirements.json`: `auto` starts a local server, `require` consumes the binding the environment supplies and fails without one, `skip` provisions nothing. The `test.infra` option sets it too. It is a parameter of `test-env-up` and of the test run, both of which key on it, as on `--require-test-db` |
 | `--infra-down` | `boolean` | `false` | Stop every test database server this workspace started, and provision none for this run. It acts in the `auto` mode, which a CI run resolves only when asked, through a selected project whose closure declares a database in `infra/requirements.json`; elsewhere it does nothing. That project's tests run under keys of their own, since their keys fold the test environment's inputs; every other task keeps its cache entry |
 
 ### Activation
@@ -351,6 +351,26 @@ credential variables, `GOOGLE_CLOUD_PROJECT` and `DATABASE_TEST_BINDINGS` all
 survive, so an integration test that talks to a real backend still can. The
 scrub applies to the inherited environment only: `FORCE_COLOR=1` and the
 resolved database binding are set afterwards and still win.
+
+A cached test task runs in the closed environment the CLI gives it: `TZ=UTC`,
+`LANG=C.UTF-8`, the machine variables the extension's catalog names, the
+settings the workspace configures, and nothing else of your shell. A variable a
+test reads reaches it through the task's `envInputs`, whose value is in the
+key, or through a capability the project declares in
+`options.test.capabilities`, which the key reads by presence only, as a
+credential the test needs does. `BABEL_ENV` is a setting: write it in
+`options["@putnami/typescript"].environment`; a different value in your shell
+stops the run and names the line to write. `NODE_OPTIONS`, `BUN_OPTIONS` and
+`NODE_PATH` are machine values: they reach the test run, and their digest is
+in its key, so a different value runs the tests again and never stops the run.
+The `.env`, `.env.local`, `.env.test`, `.env.development` and `.env.production`
+files Bun loads from the project key the test run, ignored ones included, and
+so does the project's `bunfig.toml`.
+`DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+the `TESTCONTAINERS_*` variables are machine values too, so the test database
+and the containers a test starts reach your Docker daemon. `DOCKER_CONFIG`, which
+locates registry credentials, reaches only a task that declares the network
+effect.
 
 `BUN_OPTIONS` reaches `bun test` too, and the test run's key and the emit
 step's key read it by name: a flag such as `--define` changes what runs, and

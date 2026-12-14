@@ -2,6 +2,12 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "typescript/typescript-environment#dotenv-files-key-the-bun-tasks",
+    "typescript/typescript-environment#environment-catalog",
+    "typescript/typescript-environment#hooks-run-in-a-fixed-environment",
+    "typescript/typescript-environment#per-machine-options-key-every-task",
+    "typescript/typescript-environment#settings-re-key-the-tasks-that-run-them",
+    "typescript/typescript-environment#test-database-mode-is-a-parameter",
     "typescript/typescript-project-toolchain#api-compatibility-marker",
     "typescript/typescript-project-toolchain#app-skills",
     "typescript/typescript-project-toolchain#batched-phases",

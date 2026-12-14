@@ -27,7 +27,22 @@ func TestTestDeclaresTheInfraFlags(t *testing.T) {
 	}
 	infra := command.Flags["infra"]
 	if infra.Type != "string" || !slices.Equal(infra.Choices, []string{"auto", "require", "skip"}) || infra.Default != "auto" || infra.CIDefault != "require" {
-		t.Errorf("--infra = %+v, want a string of auto, require or skip whose default is auto, and require on CI", infra)
+		t.Errorf("--infra = %+v, want a string of auto, require or skip whose default is auto, require on CI", infra)
+	}
+}
+
+// The test database mode is a parameter: test-env-up and test-run key on the
+// infra mode and on require-test-db, so a run in another mode keys apart.
+func TestTheInfraModeReKeysTestRun(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-environment", "test-database-mode-is-a-parameter", "the-infra-mode-re-keys-test-run")
+	manifest := loadExtensionManifest(t)
+	for _, task := range []string{"test-env-up", "test-run"} {
+		params := proto.DeriveTaskCacheKey(manifest.Tasks[task].Inputs).Params
+		for _, param := range []string{"infra", "require-test-db"} {
+			if !slices.Contains(params, param) {
+				t.Errorf("%s does not key on the %s parameter: %v", task, param, params)
+			}
+		}
 	}
 }
 

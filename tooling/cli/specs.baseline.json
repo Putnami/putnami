@@ -294,6 +294,7 @@
     "cli/task-environment#a-key-reads-the-environment-its-catalog-names",
     "cli/task-environment#a-toolchain-probe-and-runtime-build-read-no-setting",
     "cli/task-environment#an-inherited-setting-that-contradicts-the-configuration-fails",
+    "cli/task-environment#an-unchanged-typescript-workspace-with-settings-executes-no-task",
     "cli/toolchain-lock#extensions-answer-pins",
     "cli/toolchain-lock#failed-answers-stop-the-install",
     "cli/toolchain-lock#hosted-runs-write-no-pins",

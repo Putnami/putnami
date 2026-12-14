@@ -186,10 +186,12 @@ func runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bun
 
 	result, err := execRunFunc(bunBin, args,
 		exec.Dir(projectPath),
+		hookUnsetEnv(),
 		exec.Env(map[string]string{
 			"PUTNAMI_PROJECT_ROOT":   projectPath,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
 			"PUTNAMI_PROJECT_NAME":   projectName,
+			"NODE_ENV":               hookNodeEnv,
 		}),
 		exec.Timeout(runnerTimeout(found)),
 	)
