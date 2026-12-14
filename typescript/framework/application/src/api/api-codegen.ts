@@ -13,6 +13,7 @@ import {
   joinPath,
   joinPosixPath,
   relativePath,
+  scanRootGenDir,
   toPosixPath,
 } from '@putnami/utils';
 import type { GenerateResult } from '../application';
@@ -51,36 +52,16 @@ export const FILE_METHOD_MAP: Record<string, HttpMethod | 'ws' | 'multi'> = {
  */
 const API_LOADER_KEY = 'api-loader';
 
-/** Folder under `.gen/` that holds the loaders of scan roots outside the project. */
-const EXTERNAL_SCAN_ROOTS = '@external';
-
 /**
  * The generated route loader of an absolute scan root: the generate step writes
- * it there and the runtime looks it up there, so both derive it here. A scan
- * root inside the project keeps its path under `.gen/`, but a first folder
- * whose name starts with `@` takes one more, so no project folder lands in
- * `@external`. A root outside the project, such as a workspace library's
- * `src/api`, goes under `.gen/@external/<n>/`, `n` being the count of `..` of
- * its project-relative path, followed by the rest of that path; a root on
- * another drive, which has no relative path, under `.gen/@external/drive/`
- * followed by its absolute path without the drive's colon. Distinct scan roots
- * get distinct loaders, and no loader leaves `.gen/`.
+ * it there and the runtime looks it up there, so both derive it here, in the
+ * folder `scanRootGenDir` gives the scan root under the project's `.gen/`. A
+ * root outside the project, such as a workspace library's `src/api`, goes under
+ * `.gen/@external/`, so distinct scan roots get distinct loaders and no loader
+ * leaves `.gen/`.
  */
 export function apiLoaderPathOf(scanPath: string): string {
-  const root = getProjectRoot();
-  const relative = toPosixPath(relativePath(root, scanPath));
-  const segments = relative.split('/').filter((segment) => segment !== '' && segment !== '.');
-  let key: string[];
-  if (isAbsolute(relative)) {
-    key = [EXTERNAL_SCAN_ROOTS, 'drive', ...segments.map((segment) => segment.replace(/:$/, ''))];
-  } else if (segments[0] === '..') {
-    const ups = segments.findIndex((segment) => segment !== '..');
-    const count = ups === -1 ? segments.length : ups;
-    key = [EXTERNAL_SCAN_ROOTS, String(count), ...segments.slice(count)];
-  } else {
-    key = segments[0]?.startsWith('@') ? [`@${segments[0]}`, ...segments.slice(1)] : segments;
-  }
-  return joinPath(root, '.gen', ...key, '.api-application.gen.ts');
+  return joinPath(scanRootGenDir(getProjectRoot(), scanPath), '.api-application.gen.ts');
 }
 
 /**

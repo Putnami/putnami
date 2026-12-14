@@ -152,6 +152,7 @@ const MessagingSchema = {
 | `normalizePath(path)` | Normalize path |
 | `isAbsolutePath(path)` | Check if absolute |
 | `toPosixPath(path)` | Convert separators to forward slashes |
+| `scanRootGenDir(projectRoot, scanPath)` | Folder under `.gen/` of a scan root's generated files |
 | `joinPosixPath(...paths)` | Join path segments with forward slashes on every platform |
 
 ### Workspace Utilities (Server Only)

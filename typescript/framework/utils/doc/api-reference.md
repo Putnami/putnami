@@ -938,6 +938,34 @@ toPosixPath('..\\..\\src\\api\\get');
 
 ---
 
+### `scanRootGenDir(projectRoot, scanPath)`
+
+The folder under the project's `.gen/` that holds the files generated for a scan root, such as a route or handler loader. The generate step that writes them and the runtime that looks them up both derive it with this function. A scan root inside the project keeps its path under `.gen/`; a first folder whose name starts with `@` takes one more `@`. A root outside the project, such as a workspace library's `src/app`, goes under `.gen/@external/<n>/`, `n` being the count of `..` of its project-relative path, followed by the rest of that path. No folder it returns leaves `.gen/`.
+
+**Type:**
+```typescript
+function scanRootGenDir(projectRoot: string, scanPath: string): string
+```
+
+**Parameters:**
+- `projectRoot` - The absolute project root
+- `scanPath` - The scan root, absolute or relative to the project root
+
+**Returns:** The absolute folder under `<projectRoot>/.gen/`
+
+**Example:**
+```typescript
+import { scanRootGenDir } from '@putnami/utils';
+
+scanRootGenDir('/ws/apps/app', '/ws/apps/app/src/app');
+// '/ws/apps/app/.gen/src/app'
+
+scanRootGenDir('/ws/apps/app', '/ws/lib/src/app');
+// '/ws/apps/app/.gen/@external/2/lib/src/app'
+```
+
+---
+
 ### `joinPosixPath(...paths)`
 
 Joins path segments with forward slashes on every platform. Segments in native Windows form are converted first. Use it to build generated source text; use `joinPath` for filesystem paths.
