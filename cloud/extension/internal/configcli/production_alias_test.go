@@ -116,7 +116,7 @@ func TestPublishAndDriftReadProductionAsProd(t *testing.T) {
 	if target, err := publishEnvPath(root, "my-app", publish.environment); err != nil || filepath.Base(target) != "env.prod.yaml" {
 		t.Fatalf("placeholder target = %q, %v; want conf/env.prod.yaml", target, err)
 	}
-	drift, err := driftCtxWithBearer(map[string]any{"env": "Production"}, root, nil, clicore.IO{}, clicore.NewBearer(""))
+	drift, err := driftCtxWithBearer(map[string]any{"env": "Production", "app": "my-app"}, root, nil, clicore.IO{}, clicore.NewBearer(""))
 	if err != nil || drift.environment != "prod" {
 		t.Fatalf("drift environment = %v, %v; want prod", drift, err)
 	}

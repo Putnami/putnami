@@ -427,13 +427,11 @@ func configMemberSourceFixture(t *testing.T) string {
 		}
 	}
 	writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{
-		"name": "my-app",
-		"options": map[string]any{
-			"publish": map[string]any{"namespace": "workspace-native"},
-			"@putnami/cloud": map[string]any{"workspace": map[string]any{
-				"version": 1, "workspace_id": "ws-acme", "environment": "prod", "control_plane_url": "https://control.test",
-			}},
-		},
+		"name":    "my-app",
+		"options": map[string]any{"publish": map[string]any{"namespace": "workspace-native"}},
+	})
+	writeManifestLink(t, root, map[string]any{
+		"version": 1, "workspace_id": "ws-acme", "environment": "prod", "control_plane_url": "https://control.test",
 	})
 	writeJSONFile(t, filepath.Join(root, "schema", "config.json"), map[string]any{
 		"appName": "my-app",

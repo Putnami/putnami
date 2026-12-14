@@ -21,8 +21,10 @@ func TestPublishMigrationDryRunBindsTheSelectedMemberFromACachedBundle(t *testin
 	app := "apps/example-api"
 	project := filepath.Join(root, filepath.FromSlash(app))
 	bundle := filepath.Join(root, ".putnami", "out", filepath.FromSlash(app), "~build", "migration-bundle")
-	if err := os.MkdirAll(filepath.Join(bundle, "payload", "sql", "default", "core"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{filepath.Join(bundle, "payload", "sql", "default", "core"), project} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	digest := strings.Repeat("a", 64)
 	manifest := `{"protocol":"migration-bundle.v1","appName":"` + app + `","version":"0.9.0","digest":"` + digest + `"}`

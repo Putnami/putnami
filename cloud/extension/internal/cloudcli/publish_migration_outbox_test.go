@@ -27,8 +27,10 @@ func validMigrationBundle(t *testing.T) (string, map[string][]byte) {
 	root := t.TempDir()
 	project := filepath.Join(root, filepath.FromSlash(outboxMigrationApp))
 	bundle := filepath.Join(root, ".putnami", "out", filepath.FromSlash(outboxMigrationApp), "~build", "migration-bundle")
-	if err := os.MkdirAll(filepath.Join(bundle, "payload"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{filepath.Join(bundle, "payload"), project} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(project, "putnami.json"), []byte(`{"name":"`+outboxMigrationApp+`"}`), 0o600); err != nil {
 		t.Fatal(err)

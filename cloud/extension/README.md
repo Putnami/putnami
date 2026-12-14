@@ -16,7 +16,9 @@ Migration selection binds its exact Put coordinate as well as its project,
 so the workload's Config member cannot be mistaken for its migration bundle.
 Declare `@putnami/cloud:publish-migration.namespace` explicitly in the workload's
 project options. Its migration member uses the Go `package` command's `describe`
-step or the TypeScript `generate` step, which emit `.gen/migration-bundle`.
+step or the TypeScript `generate` step, whose build stages the bundle under its
+command output, `.putnami/out/<project>/~build/migration-bundle`; that staged
+copy is the only one the publish step reads.
 Acceptance compares the bundle's bare hexadecimal semantic digest separately
 from the `sha256:` blob and manifest digests returned by Data.
 
@@ -912,7 +914,7 @@ For app projects that publish a Docker artifact and expose a config schema,
 `@putnami/cloud` contributes a `publish~cloud-publish-config` task to
 `putnami publish --docker`; pass `--skip-publish-config` to publish the other
 channels without registering the config schema and values. Projects whose build
-emits a migration bundle (`.gen/migration-bundle`) likewise get a
+stages a migration bundle (`.putnami/out/<project>/~build/migration-bundle`) likewise get a
 `publish~cloud-publish-migration` task that uploads the bundle to the Put
 registry (put-server). It does nothing when no bundle was built; pass
 `--skip-publish-migration` to skip it. Migrations run only through the

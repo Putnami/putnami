@@ -184,7 +184,10 @@ func TestDeployPublishV2_WaitPollBudgetResetAfterSubmit(t *testing.T) {
 	if got := calls(); got < 2 {
 		t.Fatalf("poll never ran (calls=%d): the readiness budget was not reset after submit", got)
 	}
-	if !strings.Contains(strings.Join(cap.stdout, "\n"), "rev-2") {
-		t.Fatalf("expected the converged Ready render, got:\n%s", strings.Join(cap.stdout, "\n"))
+	// The release table names the converged state and the project's URL; the
+	// revision is in the JSON result's projects, not in the table.
+	rendered := strings.Join(cap.stdout, "\n")
+	if !strings.Contains(rendered, "— Ready") || !strings.Contains(rendered, "https://a.example") {
+		t.Fatalf("expected the converged Ready render, got:\n%s", rendered)
 	}
 }

@@ -32,21 +32,29 @@ const testBaseURL = "https://control.test"
 // CLI flags, applies the IO defaults the handler relies on, resolves the
 // workspace root from PUTNAMI_WORKSPACE_ROOT, and dispatches Config.
 func runConfig(ioctx clicore.IO, args []string) error {
-	return runDomain(Config, ioctx, args)
+	return runDomain(Config, ioctx, args, true)
 }
 
 func runSecrets(ioctx clicore.IO, args []string) error {
-	return runDomain(Secrets, ioctx, args)
+	return runDomain(Secrets, ioctx, args, true)
 }
 
 func runPublishConfig(ioctx clicore.IO, args []string) error {
-	return runDomain(PublishConfig, ioctx, args)
+	return runDomain(PublishConfig, ioctx, args, true)
 }
 
-func runDomain(handler func(map[string]any, []string, string, map[string]string, clicore.IO) error, ioctx clicore.IO, args []string) error {
+// runDomain runs handler like the aggregator. With nameRootApp, the one app
+// the fixtures keep at the workspace root, which the run's working directory
+// is not inside, is named the way a user passes the app.
+func runDomain(handler func(map[string]any, []string, string, map[string]string, clicore.IO) error, ioctx clicore.IO, args []string, nameRootApp bool) error {
 	env := ioctx.Env
 	params := clicore.MergeParams(clicore.ParseFlags(args))
 	workspaceRoot := clicore.EnvGet(env, "PUTNAMI_WORKSPACE_ROOT")
+	if nameRootApp && clicore.StringParam(params, "app", "appName") == "" {
+		if name, _ := clicore.ProjectNameAt(workspaceRoot); name != "" {
+			params["app"] = name
+		}
+	}
 	if ioctx.Stdout == nil {
 		ioctx.Stdout = func(string) {}
 	}

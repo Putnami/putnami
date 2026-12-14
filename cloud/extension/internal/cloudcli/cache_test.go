@@ -556,26 +556,38 @@ func TestCloudTokenForCacheFailsClosedAndCleansUpEphemeralKey(t *testing.T) {
 	}
 }
 
+// TestCloudTokenForCacheCompatibilityFlagIsRemoved pins that --for-cache no
+// longer selects the cache purpose. The CLI refuses a flag that the command's
+// manifest entry does not declare (TestExtensionManifestRegistersCacheSurface
+// pins the entry), so the handler carries no refusal of its own: reaching it with
+// the flag must never mint a cache key or print a bare cache bearer.
 func TestCloudTokenForCacheCompatibilityFlagIsRemoved(t *testing.T) {
 	home := t.TempDir()
 	workspaceRoot := t.TempDir()
 	writeTestAuth(t, home)
 	writeLinkFile(t, workspaceRoot)
+	fake := newFakeTransport(t)
+	var output []string
 
 	err := RunCommand("token", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
 		}),
-		Stdout: func(string) {},
+		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
-		Client: newFakeTransport(t).client(),
+		Client: fake.client(),
 		Now:    fixedNow,
 	}, []string{"--for-cache"})
-	if err == nil {
-		t.Fatalf("expected --for-cache to be rejected")
+	if err != nil {
+		t.Fatalf("cloud token --for-cache: %v", err)
 	}
-	assertContains(t, err.Error(), "--for cache")
+	if len(fake.mintedKeys) != 0 {
+		t.Fatalf("--for-cache minted %d cache keys, want none", len(fake.mintedKeys))
+	}
+	if len(output) != 1 || !strings.Contains(output[0], "Minted cloud token for workspace ws-acme") {
+		t.Fatalf("--for-cache output = %q, want the ordinary workspace token result, not a bare cache bearer", output)
+	}
 }
 
 // TestCacheStatusReportsConfig proves `cloud cache status` surfaces the
