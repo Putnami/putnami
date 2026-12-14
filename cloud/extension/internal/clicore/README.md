@@ -18,7 +18,7 @@ neutral package instead of on the aggregator.
 
 The package has one sub-package, a test helper. Files group by concern:
 
-- **Contract:** `clicore.go` (default endpoints, the `.putnami/auth.json` and `.putnami/cloud-link.json` paths, and `ExitError` with its exit codes) and `io.go` (the `IO` struct: output and event callbacks, HTTP client, environment, clock, and prompts).
+- **Contract:** `clicore.go` (default endpoints, the `.putnami/auth.json` path, and `ExitError` with its exit codes) and `io.go` (the `IO` struct: output and event callbacks, HTTP client, environment, clock, and prompts).
 - **Credentials and sessions:** `auth.go` (active auth, workspace-scoped token minting, refresh with retry), `authlock.go` (the `auth.json.lock` file next to the stored token: one process refreshes the session at a time, and a process that waited reuses the token the holder wrote), `credentials.go` (reads and writes the stored token under the Putnami home directory), `oauth_token.go`, `oidc.go` (auth and control-plane base URLs), `jwt.go`, `browser.go`, and `apikeys.go` (auth-server's generated client, bound to the issuer of the signed-in session, for API key calls).
 - **Workspace resolution:** `workspace.go` (`WorkspaceContext`, the per-invocation seam with the workspace id, base URL, and bearer), `resolve.go` (the cloud link, workspace config, and app lookup), and `project_id.go` (the project ID the framework derives from a project's workspace-relative path).
 - **Root manifest edits:** `manifestjson.go`. `ManifestPath` finds the root manifest a setup command edits, and `UpsertJSONField` sets one field and leaves every other byte as written.

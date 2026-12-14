@@ -2,18 +2,13 @@
 // writes and folds it into the delivery report batch (tests, coverage, builds)
 // that `putnami cloud ci report` submits to the records ingest.
 //
-// TWO PUTNAMI CONTRACTS ARE SPOKEN, detected per line:
-//
-//   - v1 — the frozen protocols/runtime session stream: job:start / job:event /
-//     job:end / session:end, discriminated by an "event" member and carrying no
-//     version. Fixture: testdata/lint-test-build.jsonl.
-//   - v2 — protocols/cli's SessionStreamRecord: a "record" member of
-//     task:start / task:event / task:end / session:end plus
-//     "protocolVersion": 2, with a TYPED identity per task record. It is the CLI
-//     default. Fixture:
-//     testdata/v2-lint-test-build.jsonl, with the same run captured under
-//     PUTNAMI_MACHINE_OUTPUT=v1 in testdata/v1-twin-lint-test-build.jsonl so the
-//     two mappings are pinned against each other.
+// ONE PUTNAMI CONTRACT IS SPOKEN: protocols/cli's SessionStreamRecord, a
+// "record" member of task:start / task:event / task:end / session:end plus
+// "protocolVersion": 2, with a TYPED identity per task record. Fixture:
+// testdata/v2-lint-test-build.jsonl. A line without a "record" member is not a
+// session record; unless it is runner framing it is counted as malformed, which
+// includes the retired envelope of the earlier job:start / job:event / job:end
+// stream.
 //
 // `ci report` is how CI that runs outside Putnami's hosted runners submits
 // these reports. A bounded v2 stdout drops ordinary records once its live
@@ -22,7 +17,7 @@
 // events.jsonl that the stream's final session:end names, and falls back to
 // the stdout fold, with a note, when that file is absent or does not verify.
 //
-// The parser is tolerant and versioned against those real captured streams:
+// The parser is tolerant and pinned against real captured streams:
 // unknown event and record types are skipped and counted, malformed or oversized
 // lines are skipped and counted, and nothing is ever fatal — a broken stream
 // yields a smaller batch plus honest stream stats, never an error. Only
@@ -47,12 +42,11 @@ import (
 // ContractVersion identifies the revision of THIS PARSER's contract — not the
 // version of the stream it happened to read. It travels with the batch as parse
 // provenance so the server can tell which client contract produced the
-// summaries. Revision "3" adds task start/finish clocks while retaining the v1
-// and v2 stream mappings; the server treats it as an opaque string.
+// summaries. Revision "3" adds task start/finish clocks; the server treats it as
+// an opaque string.
 const ContractVersion = "3"
 
-// putnamiProtocolVersionV2 is the protocolVersion stamp this parser maps onto
-// the v1 fold. A line carrying a "record" member with any other stamp is a
+// putnamiProtocolVersionV2 is the one protocolVersion stamp this parser folds. A line carrying a "record" member with any other stamp is a
 // versioned session record from a contract revision we do not speak: it is
 // counted as an unknown event and skipped, never guessed at.
 const putnamiProtocolVersionV2 = 2
@@ -76,9 +70,9 @@ type Stats struct {
 	// MalformedLines counts lines that were not a JSON event object.
 	MalformedLines int
 	// UnknownEvents counts recognized-shaped lines this contract version does
-	// not know: an unknown v1 event or job:event type, an unknown v2 record, or
-	// a versioned record stamped with a protocolVersion other than
-	// putnamiProtocolVersionV2. They are skipped, never fatal.
+	// not know: an unknown record or task:event type, or a versioned record
+	// stamped with a protocolVersion other than putnamiProtocolVersionV2. They
+	// are skipped, never fatal.
 	UnknownEvents int
 	// OversizedLines counts lines discarded for exceeding the parser's line
 	// cap: MaxLineBytes, or maxArtifactLineBytes for a session artifact.
@@ -191,7 +185,7 @@ type Parser struct {
 	tasks    []TaskBuild
 	starts   map[string]time.Time
 
-	// projectNames maps a v2 identity's project id to its report name. A batch
+	// projectNames maps an identity's project id to its report name. A batch
 	// result names its members by project id only (batchMemberResult).
 	projectNames map[string]string
 	// pendingMembers holds batch member summaries whose project id no record has
@@ -205,7 +199,7 @@ type Parser struct {
 	directCoverage map[string]bool
 	directFailing  map[string]bool
 
-	// sessionEnds counts the v2 session:end records; lastSessionEnd is the most
+	// sessionEnds counts the session:end records; lastSessionEnd is the most
 	// recent one. endsOnSessionEnd reports whether the last line seen was that
 	// session:end. FoldRun reads them to find and verify the session artifact.
 	sessionEnds      int
@@ -215,7 +209,7 @@ type Parser struct {
 	elidedRecords int
 }
 
-// sessionEnd is what FoldRun needs from a v2 session:end record: the exact line,
+// sessionEnd is what FoldRun needs from a session:end record: the exact line,
 // which the session artifact must end with, and its bounded machineOutput.
 type sessionEnd struct {
 	line          []byte
@@ -326,37 +320,32 @@ func (p *Parser) completeLine() {
 	p.buf.Reset()
 }
 
-// streamLine is the loose top-level shape of one v1 JSONL event, and the shape
-// v2 task records are mapped onto (parseV2Record) so both contracts share one
-// fold. Every field is optional by design — tolerance is the contract.
-type streamLine struct {
-	Event    string          `json:"event"`
-	Kind     string          `json:"kind"`
-	Package  string          `json:"package"`
-	Job      string          `json:"job"`
-	Status   string          `json:"status"`
-	Duration int64           `json:"duration"`
-	Cache    bool            `json:"cache"`
-	Type     string          `json:"type"`
-	Data     json.RawMessage `json:"data"`
-	Time     time.Time       `json:"time"`
+// taskEvent is the report-relevant view of one task:event record: the report
+// keys of its identity and the inner runtime event object. Every field is
+// optional by design — tolerance is the contract.
+type taskEvent struct {
+	Project string
+	Task    string
+	Type    string
+	Data    json.RawMessage
 }
 
-// versionProbe peeks the putnami v2 discriminators off a line WITHOUT touching
-// the rest of it. It has to run first because the two contracts disagree on the
-// type of the "event" member: v1 spells the envelope name there as a string,
-// while a v2 task:event carries the inner runtime event OBJECT. Decoding a v2
-// line into streamLine would therefore fail as malformed, so the probe routes
-// before the v1 decode ever runs. A mixed file is not a real case, but it costs
-// nothing to make it a per-line decision.
-type versionProbe struct {
+// recordProbe peeks the discriminators off a line WITHOUT touching the rest of
+// it, so the routing decision never depends on the shape of the record's other
+// members. Kind is the runner's own framing marker, which carries no record.
+type recordProbe struct {
 	Record          string `json:"record"`
 	ProtocolVersion int    `json:"protocolVersion"`
+	Kind            string `json:"kind"`
 }
 
 func (p *Parser) parseLine(raw []byte) {
-	var probe versionProbe
-	if json.Unmarshal(raw, &probe) == nil && probe.Record != "" {
+	var probe recordProbe
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		p.stats.MalformedLines++
+		return
+	}
+	if probe.Record != "" {
 		if probe.ProtocolVersion == putnamiProtocolVersionV2 {
 			p.parseV2Record(raw)
 		} else {
@@ -364,47 +353,15 @@ func (p *Parser) parseLine(raw []byte) {
 		}
 		return
 	}
-	var line streamLine
-	if err := json.Unmarshal(raw, &line); err != nil {
-		p.stats.MalformedLines++
-		return
-	}
 	// The runner owns its own marker kinds around the Putnami event stream. A known,
 	// minimally valid marker is framing, not a malformed Putnami event and not
-	// report data. An unknown kind or an incomplete payload stays malformed so a
+	// report data. Every other line carries no record stamp: an unknown kind, an
+	// incomplete payload or the retired job:* envelope stays malformed, so a
 	// broken runner envelope cannot suppress the honest partial-stream signal.
-	if line.Event == "" {
-		if validRunnerFraming(raw, line.Kind) {
-			return
-		}
-		p.stats.MalformedLines++
+	if validRunnerFraming(raw, probe.Kind) {
 		return
 	}
-	switch line.Event {
-	case "job:start":
-		p.starts[taskTimingKey(line.Package, line.Job)] = line.Time
-	case "session:end":
-		// Recognized; the batch is built from job:end and job:event records.
-	case "job:end":
-		started := p.starts[taskTimingKey(line.Package, line.Job)]
-		delete(p.starts, taskTimingKey(line.Package, line.Job))
-		if started.IsZero() && !line.Time.IsZero() && line.Duration > 0 {
-			started = line.Time.Add(-time.Duration(line.Duration) * time.Millisecond)
-		}
-		p.tasks = append(p.tasks, TaskBuild{
-			Project:    line.Package,
-			Task:       line.Job,
-			Status:     line.Status,
-			DurationMS: line.Duration,
-			CacheHit:   line.Cache,
-			StartedAt:  started,
-			FinishedAt: line.Time,
-		})
-	case "job:event":
-		p.parseJobEvent(line)
-	default:
-		p.stats.UnknownEvents++
-	}
+	p.stats.MalformedLines++
 }
 
 // v2Record is the loose local twin of protocols/cli SessionStreamRecord. Like
@@ -470,32 +427,24 @@ type v2TaskRecord struct {
 // reportedDurationMS keeps the two protocol clocks honest. durationMs is the
 // task execution clock, so it is correctly zero when no task executed. A cache
 // hit instead reports the wall time spent materializing its result in
-// taskWallMs. Older v2 producers put the replay cost in durationMs and omitted
-// taskWallMs, hence the compatibility fallback.
+// taskWallMs.
 func (t *v2TaskRecord) reportedDurationMS(cacheHit bool) int64 {
-	if cacheHit && t.TaskWallMs > 0 {
+	if cacheHit {
 		return t.TaskWallMs
 	}
 	return t.DurationMs
 }
 
 // v2 task reuse provenance. CacheHit is local-or-remote cache ONLY: coalescing
-// is reuse but not a hit, which is exactly the predicate v1's boolean "cache"
-// member encoded (putnami jobs.ReuseKind.CacheHit).
+// is reuse but not a hit (putnami jobs.ReuseKind.CacheHit).
 const (
 	v2ReuseLocalCache  = "local-cache"
 	v2ReuseRemoteCache = "remote-cache"
 )
 
-// projectName is the report's project key for a v2 task.
+// projectName is the report's project key for a task.
 //
-// IT IS identity.project.name, NOT identity.key. v1's job:end put
-// job.Project.Name in "package" and job.JobDef.Name in "job" (putnami
-// internal/output/jsonl.go, JobComplete), so the clean identity members restore
-// the v1 strings byte-for-byte. The plan-key-in-both-fields quirk v2's contract
-// calls out belongs to v1's session:end failures array (jsonl.go, Finish), and
-// this parser has always skipped session:end — the quirk never reached a batch,
-// so there is nothing to preserve.
+// IT IS identity.project.name, NOT identity.key.
 //
 // The choice is forced by what the ingest keys on, not by taste: the records
 // reports feature joins coverage across runs on this exact
@@ -503,10 +452,10 @@ const (
 // — and the tests/coverage entries are keyed from task:event records by the same
 // helper. A key ("/protocols/cli:build~tidy") would be per-TASK, not per-project,
 // so it would fragment tests/coverage and break the baseline join against every
-// report a v1-era CLI already stored.
+// report already stored.
 //
-// validReportKey confirms the identity carries the exact v1-compatible strings
-// this parser keys reports on. The v2 contract requires both; accepting a
+// validReportKey confirms the identity carries the exact strings this parser
+// keys reports on. The v2 contract requires both; accepting a
 // partial identity would put data under an id (or an empty task) and silently
 // fragment report history.
 func (i *v2Identity) validReportKey() bool {
@@ -515,13 +464,10 @@ func (i *v2Identity) validReportKey() bool {
 
 func (i *v2Identity) projectName() string { return i.Project.Name }
 
-// taskName is the report's task key: the canonical plan name, which is the same
-// string v1's job:end put in "job".
+// taskName is the report's task key: the canonical plan name.
 func (i *v2Identity) taskName() string { return i.Task.Name }
 
-// parseV2Record folds one putnami v2 session record onto the v1 fold. The two
-// contracts carry the same report inputs under different names, so v2 is mapped
-// rather than given a second aggregation path — one fold, two wire spellings.
+// parseV2Record folds one putnami v2 session record into the report aggregates.
 func (p *Parser) parseV2Record(raw []byte) {
 	var rec v2Record
 	if json.Unmarshal(raw, &rec) != nil {
@@ -537,7 +483,7 @@ func (p *Parser) parseV2Record(raw []byte) {
 			p.starts[taskTimingKey(rec.Identity.projectName(), rec.Identity.taskName())] = rec.Time
 		}
 	case "session:end":
-		// v2's session:end carries a run summary, but the batch is
+		// session:end carries a run summary, but the batch is
 		// per-project/per-task report data and has nowhere to put a run
 		// verdict; the conclusion travels on the run submission instead.
 		// FoldRun reads the record to find the session's complete artifact.
@@ -587,9 +533,8 @@ func (p *Parser) parseV2Record(raw []byte) {
 			p.stats.MalformedLines++
 			return
 		}
-		// The v2 "event" member IS v1's "data" member: the same protocols/runtime
-		// subprocess event object, with the type v1 also hoisted to the envelope
-		// still inside it. Rebuilding the v1 line is therefore lossless.
+		// The "event" member is the protocols/runtime subprocess event object; its
+		// type is read from inside it.
 		var inner struct {
 			Type string `json:"type"`
 		}
@@ -597,9 +542,9 @@ func (p *Parser) parseV2Record(raw []byte) {
 			p.stats.MalformedLines++
 			return
 		}
-		p.parseJobEvent(streamLine{
-			Package: rec.Identity.projectName(),
-			Job:     rec.Identity.taskName(),
+		p.parseTaskEvent(taskEvent{
+			Project: rec.Identity.projectName(),
+			Task:    rec.Identity.taskName(),
 			Type:    inner.Type,
 			Data:    rec.Event,
 		})
@@ -610,13 +555,13 @@ func (p *Parser) parseV2Record(raw []byte) {
 
 func taskTimingKey(project, task string) string { return project + "\x00" + task }
 
-// v2BatchTaskSuffix ends the task name of the workspace-scoped identity a v2
+// v2BatchTaskSuffix ends the task name of the workspace-scoped identity the
 // stream records a shared batch subprocess under (putnami
 // machine.BatchTaskEvent). Every member of one batch shares the task, so the
 // name without the suffix is each member's task name.
 const v2BatchTaskSuffix = "-batch"
 
-// learnProject records the report name of a v2 project id, then folds the batch
+// learnProject records the report name of a project id, then folds the batch
 // member summaries that were waiting for it. The first name seen for an id
 // wins.
 func (p *Parser) learnProject(id, name string) {
@@ -747,7 +692,7 @@ func validRunnerFraming(raw []byte, kind string) bool {
 	}
 }
 
-func (p *Parser) parseJobEvent(line streamLine) {
+func (p *Parser) parseTaskEvent(line taskEvent) {
 	switch line.Type {
 	case "meta", "phase", "progress", "log", "summary", "artifact":
 		// Recognized, intentionally not folded: logs and artifact contents are
@@ -762,7 +707,7 @@ func (p *Parser) parseJobEvent(line streamLine) {
 			p.stats.MalformedLines++
 			return
 		}
-		p.applyMetric(line.Package, metric.Name, metric.Value)
+		p.applyMetric(line.Project, metric.Name, metric.Value)
 	case "result":
 		var result struct {
 			Data resultData `json:"data"`
@@ -771,7 +716,7 @@ func (p *Parser) parseJobEvent(line streamLine) {
 			p.stats.MalformedLines++
 			return
 		}
-		p.foldResult(line.Package, line.Job, result.Data)
+		p.foldResult(line.Project, line.Task, result.Data)
 	case "diagnostic":
 		var diag struct {
 			Code     string `json:"code"`
@@ -789,9 +734,9 @@ func (p *Parser) parseJobEvent(line streamLine) {
 		// Error-severity diagnostics are the failing-case references; warnings
 		// (e.g. UNCOVERED_FILE) are already represented in the coverage data.
 		if diag.Severity == "error" {
-			p.directFailing[taskTimingKey(line.Package, line.Job)] = true
-			agg := p.agg(line.Package)
-			agg.failing = append(agg.failing, failingCase{task: line.Job, FailingCase: FailingCase{
+			p.directFailing[taskTimingKey(line.Project, line.Task)] = true
+			agg := p.agg(line.Project)
+			agg.failing = append(agg.failing, failingCase{task: line.Task, FailingCase: FailingCase{
 				Name:    diag.Code,
 				Message: diag.Message,
 				File:    diag.Location.File,
@@ -860,7 +805,7 @@ type batchDiagnostic struct {
 // diagnostic as a runtime diagnostic event: the category as its code, the
 // description as its message, and a location only when there is a file, so a
 // line without a file is dropped (extension-sdk jsonl, DiagnosticWithCode).
-// parseJobEvent then maps that event to a FailingCase.
+// parseTaskEvent then maps that event to a FailingCase.
 func (m batchMemberResult) memberFailingCases() []FailingCase {
 	var cases []FailingCase
 	for _, d := range m.Diagnostics {
@@ -888,7 +833,7 @@ type pendingMember struct {
 // project and task. A batch result's entries belong to each member, under the
 // batch task name without v2BatchTaskSuffix.
 //
-// A v2 stream records no task:event for a batch member: the member's attributed
+// The stream records no task:event for a batch member: the member's attributed
 // result and its diagnostics travel only in this entry, and its task:end
 // carries no summary. A member whose project id no record has named yet waits
 // in pendingMembers. When no record ever names it, it folds nowhere: keying a

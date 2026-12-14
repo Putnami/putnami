@@ -31,45 +31,19 @@ func ReadCloudManifestOptions(workspaceRoot string) (map[string]any, error) {
 var ErrWorkspaceNotConfigured = NewError("workspace not configured; run `putnami cloud setup --workspace <id>` first", ExitUsage)
 
 // ReadCloudWorkspaceConfig resolves the workspace's Cloud link and returns the
-// decoded @putnami/cloud options in the same pass. It prefers the link committed
-// to putnami.workspace.json / putnami.json and falls back to the cached
-// .putnami/cloud-link.json, erroring when neither is present or the cached link
-// is missing required fields.
+// decoded @putnami/cloud options in the same pass. The link is the one
+// committed to putnami.workspace.json / putnami.json; without one the
+// workspace is not configured.
 func ReadCloudWorkspaceConfig(workspaceRoot string) (CloudWorkspaceConfig, error) {
 	options, err := readManifestCloudOptions(workspaceRoot)
 	if err != nil {
 		return CloudWorkspaceConfig{}, err
 	}
-	if link, ok, linkErr := manifestLink(options); ok || linkErr != nil {
-		return CloudWorkspaceConfig{Link: link, Options: options}, linkErr
-	}
-	file := LinkPath(workspaceRoot)
-	data, err := os.ReadFile(file)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return CloudWorkspaceConfig{}, ErrWorkspaceNotConfigured
-		}
-		return CloudWorkspaceConfig{}, err
-	}
-	var link map[string]any
-	// The manifest link is primary; this file is a regenerable cache. An
-	// empty/whitespace-only or otherwise malformed cache (e.g. a partial file
-	// left by a killed `install`/`setup` on a pre-atomic CLI) is treated as
-	// "no link" so the user gets the actionable not-configured message and
-	// fails fast, rather than a cryptic parse error or a hang.
-	if len(strings.TrimSpace(string(data))) == 0 {
+	link, ok, err := manifestLink(options)
+	if !ok && err == nil {
 		return CloudWorkspaceConfig{}, ErrWorkspaceNotConfigured
 	}
-	if err := json.Unmarshal(data, &link); err != nil {
-		return CloudWorkspaceConfig{}, ErrWorkspaceNotConfigured
-	}
-	if StringValue(link["workspace_id"]) == "" {
-		return CloudWorkspaceConfig{}, NewError("cloud-link.json missing workspace_id; run `putnami cloud setup --workspace <id>`", ExitUsage)
-	}
-	if StringValue(link["control_plane_url"]) == "" {
-		return CloudWorkspaceConfig{}, NewError("cloud-link.json missing control_plane_url; run `putnami cloud setup --workspace <id>`", ExitUsage)
-	}
-	return CloudWorkspaceConfig{Link: link, Options: options}, nil
+	return CloudWorkspaceConfig{Link: link, Options: options}, err
 }
 
 // ReadCloudLink resolves only the workspace link. Callers that also need
@@ -83,8 +57,7 @@ func ReadCloudLink(workspaceRoot string) (map[string]any, error) {
 // ResolveApp resolves the target project name. An explicit --app/--appName wins
 // (normalized to the canonical putnami.json `name`); otherwise it walks up from
 // cwd to the nearest workload putnami.json the same way the native putnami CLI
-// resolves projects, then falls back to a lone putnami.json at the workspace
-// root for single-project layouts.
+// resolves projects.
 func ResolveApp(params map[string]any, workspaceRoot string) (string, error) {
 	if app := StringParam(params, "app", "appName"); app != "" {
 		// Accept the unqualified tail (`api`) as well as the full
@@ -110,13 +83,6 @@ func ResolveApp(params map[string]any, workspaceRoot string) (string, error) {
 		if name, ok := FindActiveProject(cwd, workspaceRoot); ok {
 			return name, nil
 		}
-	}
-	// Legacy fallback for single-project workspaces that keep their lone
-	// putnami.json at the workspace root. This repo uses putnami.workspace.json
-	// at the root so the fallback no-ops here, but other repos may still rely
-	// on it.
-	if name, _ := ProjectNameAt(workspaceRoot); name != "" {
-		return name, nil
 	}
 	return "", NewError("could not determine app; pass it as the first positional (`putnami cloud <command> <app>`) or cd into a workload directory", ExitUsage)
 }
@@ -451,9 +417,4 @@ func SamePath(a, b string) bool {
 		return false
 	}
 	return aa == bb
-}
-
-// LinkPath returns the path of the cached Cloud link file under workspaceRoot.
-func LinkPath(workspaceRoot string) string {
-	return filepath.Join(workspaceRoot, LinkFileRelative)
 }

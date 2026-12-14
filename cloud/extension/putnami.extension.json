@@ -815,10 +815,6 @@
           "type": "string",
           "default": "openid profile email apikeys:write agency.read agency.audit",
           "description": "OAuth scopes to request. apikeys:write enables registry token minting; agency.read enables the hosted Agency reads; agency.audit enables the shared audit attestations."
-        },
-        "workspace": {
-          "type": "string",
-          "description": "Deprecated and ignored. Use `putnami cloud setup --workspace <id>`."
         }
       },
       "run": [
@@ -3149,7 +3145,7 @@
         "manifest": {"from": "project", "files": ["putnami.jso[n]"]},
         "schema": {"from": "project", "files": ["schema/config.json", "schema/config-authored-fields.json", ".gen/config-schema.json"]},
         "values": {"from": "project", "files": ["conf/env.yaml", "conf/.env.yaml", "conf/env.prod.yaml", "conf/.env.prod.yaml", ".gen/conf/env.prod.yaml", ".gen/conf/.env.prod.yaml"]},
-        "cloud-link": {"from": "workspace", "files": ["putnami.workspace.json", "putnami.json", ".putnami/cloud-link.json"]},
+        "cloud-link": {"from": "workspace", "files": ["putnami.workspace.json", "putnami.json"]},
         "app": {"from": "params"},
         "appName": {"from": "params"},
         "schema-from": {"from": "params"},

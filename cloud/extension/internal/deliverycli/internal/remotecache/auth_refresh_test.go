@@ -132,15 +132,15 @@ func negotiateOnce(c *Client) error {
 func TestTokenClass_OnlyReMintableSourcesAreRenewable(t *testing.T) {
 	renewable := []TokenClass{TokenClassCommand, TokenClassURL, TokenClassMetadata}
 	for _, class := range renewable {
-		if !class.Renewable() {
-			t.Errorf("%s.Renewable() = false; the runner can re-invoke this source", class)
+		if !class.renewable() {
+			t.Errorf("%s.renewable() = false; the runner can re-invoke this source", class)
 		}
 	}
 	// A credential the runner holds as opaque bytes cannot be re-derived, so
 	// "refreshing" it would resend the rejected bytes — a fake refresh.
 	for _, class := range []TokenClass{TokenClassNone, TokenClassEnv, TokenClassStatic, TokenClassCloudEnv} {
-		if class.Renewable() {
-			t.Errorf("%s.Renewable() = true; this source cannot be re-minted by the runner", class)
+		if class.renewable() {
+			t.Errorf("%s.renewable() = true; this source cannot be re-minted by the runner", class)
 		}
 	}
 }

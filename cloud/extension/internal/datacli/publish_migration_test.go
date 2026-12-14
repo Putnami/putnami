@@ -159,7 +159,7 @@ func TestPublishPreparedMigrationMakesOneBoundedDataCall(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(PublishedMigration{
 			MigrationRef: "mig_accepted", BundleDigest: strings.Repeat("a", 64), BlobDigest: digest("b"), ArtifactDigest: digest("c"),
-			Member: MigrationMember{Ecosystem: "put", Coordinate: "workspace-native/apps-example-api", Version: "1.2.3", ArtifactDigest: digest("c"), SourceRevision: "revision", SelectionFingerprint: "fingerprint"},
+			Member: migrationMember{Ecosystem: "put", Coordinate: "workspace-native/apps-example-api", Version: "1.2.3", ArtifactDigest: digest("c"), SourceRevision: "revision", SelectionFingerprint: "fingerprint"},
 		})
 	}))
 	defer server.Close()
@@ -196,7 +196,7 @@ func TestMigrationAcceptancePreservesProtocolDigestEncodings(t *testing.T) {
 	accepted := PublishedMigration{
 		MigrationRef: "mig_accepted", BundleDigest: bundleDigest,
 		BlobDigest: "sha256:" + strings.Repeat("b", 64), ArtifactDigest: "sha256:" + strings.Repeat("c", 64),
-		Member: MigrationMember{Ecosystem: "put", Coordinate: "owner/app", Version: "1", ArtifactDigest: "sha256:" + strings.Repeat("c", 64), SourceRevision: "revision", SelectionFingerprint: "fingerprint"},
+		Member: migrationMember{Ecosystem: "put", Coordinate: "owner/app", Version: "1", ArtifactDigest: "sha256:" + strings.Repeat("c", 64), SourceRevision: "revision", SelectionFingerprint: "fingerprint"},
 	}
 	if err := validateAcceptedMigration(&accepted, prepared, selection); err != nil {
 		t.Fatal(err)
@@ -459,7 +459,7 @@ func TestPublishNestedMigrationSendsThePathAndKeepsThePathMember(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				_ = json.NewEncoder(w).Encode(PublishedMigration{
 					MigrationRef: "mig_accepted", BundleDigest: strings.Repeat("a", 64), BlobDigest: digest("b"), ArtifactDigest: digest("c"),
-					Member: MigrationMember{Ecosystem: "put", Coordinate: test.returned, Version: "1.2.3", ArtifactDigest: digest("c"), SourceRevision: "revision", SelectionFingerprint: "fingerprint"},
+					Member: migrationMember{Ecosystem: "put", Coordinate: test.returned, Version: "1.2.3", ArtifactDigest: digest("c"), SourceRevision: "revision", SelectionFingerprint: "fingerprint"},
 				})
 			}))
 			defer server.Close()

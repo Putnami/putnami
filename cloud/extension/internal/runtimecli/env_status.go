@@ -110,7 +110,7 @@ func envStatusName(params map[string]any, args []string) (string, error) {
 	return positionals[0], nil
 }
 
-// envLinkedEnvironment is the environment .putnami/cloud-link.json records,
+// envLinkedEnvironment is the environment the workspace link records,
 // empty when there is none.
 func envLinkedEnvironment(workspaceRoot string) string {
 	link, err := clicore.ReadCloudLink(workspaceRoot)

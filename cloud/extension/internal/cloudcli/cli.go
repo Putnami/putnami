@@ -744,7 +744,7 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		return autoFail(auto, params, ioctx, err)
 	}
 
-	result := map[string]any{"configured": true, "workspace": linkData, "path": clicore.LinkPath(workspaceRoot)}
+	result := map[string]any{"configured": true, "workspace": linkData, "path": manifestLinkPath(workspaceRoot)}
 	message := fmt.Sprintf("Configured Putnami Cloud workspace %s (%s).", workspaceID, linkData["environment"])
 
 	// Setup is the one-stop "configure this repository for Cloud" entrypoint:
@@ -793,9 +793,6 @@ func install(params map[string]any, workspaceRoot string, env map[string]string,
 	}
 
 	linkData := normalizedManifestLink(link)
-	if err := writeLinkCache(workspaceRoot, linkData); err != nil {
-		return err
-	}
 	cacheWritten := false
 	if clicore.BoolParam(params, true, "cache") {
 		cacheCfg, err := deliverycli.ReadCacheConfig(workspaceRoot)
@@ -821,7 +818,7 @@ func install(params map[string]any, workspaceRoot string, env map[string]string,
 	result := map[string]any{
 		"configured":       true,
 		"workspace":        linkData,
-		"path":             clicore.LinkPath(workspaceRoot),
+		"path":             manifestLinkPath(workspaceRoot),
 		"cache_configured": cacheWritten,
 		"registries":       distributioncli.RegistriesSummary(state),
 	}
@@ -932,9 +929,6 @@ func workspaceToken(params map[string]any, workspaceRoot string, env map[string]
 	if purpose == "" && clicore.Truthy(clicore.Param(params, "for-registry", "forRegistry")) {
 		purpose = "registry"
 	}
-	if clicore.Param(params, "for-cache", "forCache") != nil {
-		return clicore.NewError("unknown cloud token flag --for-cache; use `--for cache`", clicore.ExitUsage)
-	}
 	// The unscoped operator bearer (--global) left the public CLI for
 	// `putnami operator token --global`.
 	if clicore.Truthy(clicore.Param(params, "global")) {
@@ -1040,18 +1034,8 @@ func workspaceSetupFollowup(workspaceRoot string) string {
 }
 
 func hasWorkspaceLink(workspaceRoot string) bool {
-	if link, ok, err := clicore.ReadManifestLink(workspaceRoot); err == nil && ok {
-		return clicore.StringValue(link["workspace_id"]) != ""
-	}
-	data, err := os.ReadFile(clicore.LinkPath(workspaceRoot))
-	if err != nil {
-		return false
-	}
-	var link map[string]any
-	if err := json.Unmarshal(data, &link); err != nil {
-		return false
-	}
-	return clicore.StringValue(link["workspace_id"]) != "" && clicore.StringValue(link["control_plane_url"]) != ""
+	link, ok, err := clicore.ReadManifestLink(workspaceRoot)
+	return err == nil && ok && clicore.StringValue(link["workspace_id"]) != ""
 }
 
 type stagedSetupFile struct {
@@ -1063,9 +1047,8 @@ type stagedSetupFile struct {
 	existed      bool
 }
 
-// prepareSetupLink validates and renders the manifest and compatibility link
-// cache without mutating the repository. The returned commit writes both
-// atomically per file and restores the manifest if the second write fails.
+// prepareSetupLink validates and renders the manifest link without mutating
+// the repository. The returned commit writes it atomically.
 func prepareSetupLink(workspaceRoot string, linkData map[string]any) (func() error, error) {
 	manifest := manifestLinkPath(workspaceRoot)
 	if manifest == "" {
@@ -1079,13 +1062,8 @@ func prepareSetupLink(workspaceRoot string, linkData map[string]any) (func() err
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", manifest, err)
 	}
-	linkDataJSON, err := json.MarshalIndent(linkData, "", "  ")
-	if err != nil {
-		return nil, err
-	}
 	files := []stagedSetupFile{
 		{path: manifest, data: manifestOut, mode: 0o644},
-		{path: clicore.LinkPath(workspaceRoot), data: append(linkDataJSON, '\n'), mode: 0o644},
 	}
 	for index := range files {
 		current, readErr := os.ReadFile(files[index].path)
@@ -1129,19 +1107,6 @@ func prepareSetupLink(workspaceRoot string, linkData map[string]any) (func() err
 	}, nil
 }
 
-func writeLinkCache(workspaceRoot string, linkData map[string]any) error {
-	file := clicore.LinkPath(workspaceRoot)
-	data, err := json.MarshalIndent(linkData, "", "  ")
-	if err != nil {
-		return err
-	}
-	// Write atomically (temp file + fsync + rename): a killed `install`/`setup`
-	// must never leave a partial cloud-link.json for the cache provider's token
-	// command to choke on. WriteFileAtomic does the MkdirAll. Non-secret file,
-	// 0644.
-	return clicore.WriteFileAtomic(file, append(data, '\n'), 0o644)
-}
-
 func manifestLinkPath(workspaceRoot string) string {
 	return clicore.ManifestPath(workspaceRoot)
 }
@@ -1178,8 +1143,8 @@ func marshalManifestWorkspaceLink(linkData map[string]any) ([]byte, error) {
 	}, "", "  ")
 }
 
-// findCloudLinkRoot walks up from start until it finds a directory containing
-// .putnami/cloud-link.json (i.e. a linked workspace root). Returns the
+// findCloudLinkRoot walks up from start until it finds a directory whose
+// manifest carries the Cloud link (i.e. a linked workspace root). Returns the
 // directory + true on hit; "" + false when the filesystem root is reached
 // without finding one. Lets `cd <subdir> && putnami cloud …` work the same
 // way `cd <subdir> && putnami build` does — anchored on the workspace, not
@@ -1190,9 +1155,6 @@ func findCloudLinkRoot(start string) (string, bool) {
 	}
 	dir := start
 	for {
-		if _, err := os.Stat(filepath.Join(dir, clicore.LinkFileRelative)); err == nil {
-			return dir, true
-		}
 		if _, ok, err := clicore.ReadManifestLink(dir); err == nil && ok {
 			return dir, true
 		}

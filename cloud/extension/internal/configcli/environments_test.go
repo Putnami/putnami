@@ -169,7 +169,7 @@ func TestPackageAuthoredConfigWritesAMemberPerEnvironment(t *testing.T) {
 		t.Fatalf("packaged %d members, want prod and staging", len(packaged))
 	}
 	prod, staging := packaged[0], packaged[1]
-	if prod.Environment != "prod" || prod.Coordinate != "workspace-native/my-app-config" || prod.PackagedMemberPath != AuthoredConfigMemberPath(root, "my-app") {
+	if prod.Environment != "prod" || prod.Coordinate != "workspace-native/my-app-config" || prod.PackagedMemberPath != authoredConfigMemberPath(root, "my-app") {
 		t.Fatalf("prod member = %s %s at %s", prod.Environment, prod.Coordinate, prod.PackagedMemberPath)
 	}
 	if staging.Environment != "staging" || staging.Coordinate != "workspace-native/my-app-config-staging" ||

@@ -114,7 +114,6 @@ remote source: `config-server` and `secrets-server` stay off.
   a `401`, `403`, `404` or `resolved: false` included, the source keeps the
   tree it holds, logs a warning for each new failure, and tries again after
   the next period. A config pinned by `CONFIG_VERSION` never refreshes.
-  `RefreshPeriod` sets the period on a source built by hand.
 - **Cancellation.** Every source implements `config.ContextSource`.
   `config.LoadContext` stops requests, retry waits and the snapshot fallback
   when its context ends, and returns an error that wraps `ctx.Err()`.
@@ -146,8 +145,7 @@ remote source: `config-server` and `secrets-server` stay off.
 The prepared boot source that discovery builds sets `workloadToken: true` in
 its request, and holds the `workloadToken` object (`token`, `expiresAt`) a
 boot answer carries in `DefaultWorkloadTokens()`, in memory only. Every boot
-refresh replaces it. A source built by hand asks only when its
-`PreparedBootSourceConfig.WorkloadTokens` is set.
+refresh replaces it.
 
 - **Boot fallback.** The token never fails a boot. Within one boot fetch, an
   attempt that asked for the token and failed for an outage (`5xx`, timeout,

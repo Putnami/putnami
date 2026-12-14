@@ -11,7 +11,7 @@ import (
 
 // errPartialRead marks a read that returned a JSON object missing the required
 // workspace_id — a truncation-adjacent failure the concurrency test guards against.
-var errPartialRead = errors.New("read a cloud-link with no workspace_id")
+var errPartialRead = errors.New("read a record with no workspace_id")
 
 // TestWriteFileAtomicWritesContentAndPerm asserts the happy path: the requested
 // bytes land at the target, the requested perm is applied, and the parent dir is
@@ -19,7 +19,7 @@ var errPartialRead = errors.New("read a cloud-link with no workspace_id")
 func TestWriteFileAtomicWritesContentAndPerm(t *testing.T) {
 	t.Parallel()
 	// Nested path so MkdirAll has to create the parent directory.
-	path := filepath.Join(t.TempDir(), "sub", "dir", "cloud-link.json")
+	path := filepath.Join(t.TempDir(), "sub", "dir", "record.json")
 	want := []byte("{\"workspace_id\":\"w\"}\n")
 
 	if err := WriteFileAtomic(path, want, 0o644); err != nil {
@@ -77,14 +77,14 @@ func TestWriteFileAtomicOverwrites(t *testing.T) {
 	}
 }
 
-// TestWriteFileAtomicConcurrentReadNeverTruncated reproduces the install race:
-// a killed writer must never leave a partial cloud-link.json for a concurrent
-// reader (the cache provider's token command) to choke on. With the atomic
+// TestWriteFileAtomicConcurrentReadNeverTruncated reproduces the writer/reader
+// race: a killed writer must never leave a partial record.json for a
+// concurrent reader to choke on. With the atomic
 // temp+rename write, every read observes either the old or a complete new JSON,
 // never a truncated one.
 func TestWriteFileAtomicConcurrentReadNeverTruncated(t *testing.T) {
 	t.Parallel()
-	path := filepath.Join(t.TempDir(), "cloud-link.json")
+	path := filepath.Join(t.TempDir(), "record.json")
 
 	payload := func(marker string) []byte {
 		data, err := json.Marshal(map[string]any{

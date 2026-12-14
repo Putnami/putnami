@@ -4,19 +4,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
-	"slices"
-	"sort"
 	"strings"
 	"testing"
 )
 
-// parseFixture streams the golden capture (a trimmed, REAL `putnami test
-// --output=jsonl` stream) through the parser in small chunks, so line
+// parseFixture streams the multi-project golden stream (a trimmed `putnami
+// lint,test,build --output=jsonl` capture, see testdata/README.md) through the parser in small chunks, so line
 // reassembly across Write boundaries is exercised too.
 func parseFixture(t *testing.T) *Batch {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", "lint-test-build.jsonl"))
+	data, err := os.ReadFile(filepath.Join("testdata", "multi-project-run.jsonl"))
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
@@ -70,8 +67,26 @@ func parseNamedFixture(t *testing.T, name string) *Batch {
 	return p.Batch()
 }
 
+// testIdentity renders the identity member of a v2 task record for a project
+// whose id is its name prefixed with "/".
+func testIdentity(project, task string) string {
+	return fmt.Sprintf(`"identity":{"key":"/%[1]s:%[2]s","scope":"project","project":{"id":"/%[1]s","name":"%[1]s"},"task":{"name":"%[2]s"}}`, project, task)
+}
+
+// testEventLine renders one task:event record around an inner runtime event
+// object.
+func testEventLine(project, task, event string) string {
+	return `{"protocolVersion":2,"record":"task:event",` + testIdentity(project, task) + `,"event":` + event + `}`
+}
+
+// testEndLine renders one task:end record.
+func testEndLine(project, task, status, reuse string, durationMS, taskWallMS int) string {
+	return fmt.Sprintf(`{"protocolVersion":2,"record":"task:end",%s,"task":{"status":"%s","reuse":"%s","exitCode":0,"durationMs":%d,"taskWallMs":%d}}`,
+		testIdentity(project, task), status, reuse, durationMS, taskWallMS)
+}
+
 // TestGoldenFixtureStats pins the parse provenance of the real capture: every
-// line is a recognized v1 event — nothing malformed, nothing unknown.
+// line is a recognized v2 session record — nothing malformed, nothing unknown.
 func TestGoldenFixtureStats(t *testing.T) {
 	batch := parseFixture(t)
 	if batch.Version != ContractVersion {
@@ -136,7 +151,7 @@ func TestGoldenFixtureCoverage(t *testing.T) {
 	}
 }
 
-// TestGoldenFixtureBuilds pins the builds report: one task per job:end with
+// TestGoldenFixtureBuilds pins the builds report: one task per task:end with
 // status, duration, and cache hit/miss.
 func TestGoldenFixtureBuilds(t *testing.T) {
 	batch := parseFixture(t)
@@ -144,7 +159,7 @@ func TestGoldenFixtureBuilds(t *testing.T) {
 		t.Fatal("no builds report folded from the capture")
 	}
 	if len(batch.Builds.Tasks) != 8 {
-		t.Fatalf("builds tasks = %d, want 8 job:end records", len(batch.Builds.Tasks))
+		t.Fatalf("builds tasks = %d, want 8 task:end records", len(batch.Builds.Tasks))
 	}
 	byStatus := map[string]int{}
 	for _, task := range batch.Builds.Tasks {
@@ -261,27 +276,50 @@ func TestWarmFixturePinsCachedResultContractGap(t *testing.T) {
 func TestMalformedLinesSkippedNotFatal(t *testing.T) {
 	p := NewParser()
 	_, _ = p.Write([]byte("this is not json\n"))
-	_, _ = p.Write([]byte(`{"no_event_key":true}` + "\n"))
-	_, _ = p.Write([]byte(`{"event":"job:end","package":"a","job":"test~test","status":"success","duration":5,"cache":true}` + "\n"))
+	_, _ = p.Write([]byte(`{"no_record_key":true}` + "\n"))
+	_, _ = p.Write([]byte(testEndLine("a", "test~test", "success", "local-cache", 0, 5) + "\n"))
 	batch := p.Batch()
 	if batch.Stats.MalformedLines != 2 {
 		t.Fatalf("malformed = %d, want 2", batch.Stats.MalformedLines)
 	}
 	if batch.Builds == nil || len(batch.Builds.Tasks) != 1 {
-		t.Fatalf("builds = %+v, want the surviving job:end folded", batch.Builds)
+		t.Fatalf("builds = %+v, want the surviving task:end folded", batch.Builds)
 	}
 	if !batch.Builds.Tasks[0].CacheHit {
-		t.Fatal("cache=true must fold to CacheHit")
+		t.Fatal("reuse local-cache must fold to CacheHit")
 	}
 }
 
-// Unknown events and unknown job:event types are skipped and counted, never
+// A line of the retired job:start / job:event / job:end / session:end envelope
+// carries no record stamp and is not runner framing, so each one is a malformed
+// line — never an unknown event and never folded — and the stream is annotated
+// as damaged rather than silently producing an empty batch.
+func TestRetiredEnvelopeLinesAreMalformed(t *testing.T) {
+	p := NewParser()
+	for _, line := range []string{
+		`{"event":"job:start","package":"a","job":"test~test","time":"2026-07-03T13:21:14.537476421Z"}`,
+		`{"event":"job:event","package":"a","job":"test~test","type":"metric","data":{"name":"tests-total","unit":"count","value":7}}`,
+		`{"event":"job:end","package":"a","job":"test~test","status":"success","duration":5,"cache":true}`,
+		`{"event":"session:end","success":true,"succeeded":1,"failed":0,"canceled":0,"skipped":0,"cached":0,"total":1,"duration":5,"failures":[]}`,
+	} {
+		_, _ = p.Write([]byte(line + "\n"))
+	}
+	batch := p.Batch()
+	if batch.Stats != (Stats{Lines: 4, MalformedLines: 4}) {
+		t.Fatalf("stats = %+v, want four malformed lines", batch.Stats)
+	}
+	if batch.HasReports() {
+		t.Fatalf("retired envelope lines folded reports: %+v", batch)
+	}
+}
+
+// Unknown records and unknown task:event types are skipped and counted, never
 // fatal (forward compatibility with future stream revisions).
 func TestUnknownEventTypesSkippedAndCounted(t *testing.T) {
 	p := NewParser()
-	_, _ = p.Write([]byte(`{"event":"job:teleport","package":"a"}` + "\n"))
-	_, _ = p.Write([]byte(`{"event":"job:event","package":"a","job":"test~test","type":"hologram","data":{"type":"hologram"}}` + "\n"))
-	_, _ = p.Write([]byte(`{"event":"job:event","package":"a","job":"test~test","type":"metric","data":{"name":"generate-hash","unit":"count","value":1}}` + "\n"))
+	_, _ = p.Write([]byte(`{"protocolVersion":2,"record":"task:teleport",` + testIdentity("a", "test~test") + `}` + "\n"))
+	_, _ = p.Write([]byte(testEventLine("a", "test~test", `{"type":"hologram"}`) + "\n"))
+	_, _ = p.Write([]byte(testEventLine("a", "test~test", `{"type":"metric","name":"generate-hash","unit":"count","value":1}`) + "\n"))
 	batch := p.Batch()
 	if batch.Stats.UnknownEvents != 2 {
 		t.Fatalf("unknown = %d, want 2 (unknown metric NAMES are not unknown events)", batch.Stats.UnknownEvents)
@@ -295,9 +333,9 @@ func TestUnknownEventTypesSkippedAndCounted(t *testing.T) {
 // bounded memory and keeps parsing subsequent lines.
 func TestOversizedLineSkippedAndCounted(t *testing.T) {
 	p := NewParser()
-	huge := `{"event":"job:event","data":"` + strings.Repeat("x", MaxLineBytes) + `"}` + "\n"
+	huge := `{"protocolVersion":2,"record":"task:event","event":"` + strings.Repeat("x", MaxLineBytes) + `"}` + "\n"
 	_, _ = p.Write([]byte(huge))
-	_, _ = p.Write([]byte(`{"event":"job:end","package":"a","job":"test~test","status":"success","duration":1,"cache":false}` + "\n"))
+	_, _ = p.Write([]byte(testEndLine("a", "test~test", "success", "none", 1, 1) + "\n"))
 	batch := p.Batch()
 	if batch.Stats.OversizedLines != 1 {
 		t.Fatalf("oversized = %d, want 1", batch.Stats.OversizedLines)
@@ -310,7 +348,7 @@ func TestOversizedLineSkippedAndCounted(t *testing.T) {
 // A trailing line without a newline is flushed by Batch().
 func TestTrailingUnterminatedLineFlushed(t *testing.T) {
 	p := NewParser()
-	_, _ = p.Write([]byte(`{"event":"job:end","package":"a","job":"test~test","status":"success","duration":1,"cache":false}`))
+	_, _ = p.Write([]byte(testEndLine("a", "test~test", "success", "none", 1, 1)))
 	batch := p.Batch()
 	if batch.Builds == nil || len(batch.Builds.Tasks) != 1 {
 		t.Fatalf("builds = %+v, want the unterminated final line folded", batch.Builds)
@@ -326,13 +364,13 @@ func TestMetricFallbackAndResultPrecedence(t *testing.T) {
 	p := NewParser()
 	// Metrics only for package a.
 	for _, line := range []string{
-		`{"event":"job:event","package":"a","job":"test~test","type":"metric","data":{"name":"tests-total","unit":"count","value":7}}`,
-		`{"event":"job:event","package":"a","job":"test~test","type":"metric","data":{"name":"tests-passed","unit":"count","value":6}}`,
-		`{"event":"job:event","package":"a","job":"test~test","type":"metric","data":{"name":"tests-failed","unit":"count","value":1}}`,
-		`{"event":"job:event","package":"a","job":"test~test","type":"metric","data":{"name":"coverage","unit":"percent","value":81.5}}`,
+		testEventLine("a", "test~test", `{"type":"metric","name":"tests-total","unit":"count","value":7}`),
+		testEventLine("a", "test~test", `{"type":"metric","name":"tests-passed","unit":"count","value":6}`),
+		testEventLine("a", "test~test", `{"type":"metric","name":"tests-failed","unit":"count","value":1}`),
+		testEventLine("a", "test~test", `{"type":"metric","name":"coverage","unit":"percent","value":81.5}`),
 		// Package b: metric says 1 test, result summary corrects to 3.
-		`{"event":"job:event","package":"b","job":"test~test","type":"metric","data":{"name":"tests-total","unit":"count","value":1}}`,
-		`{"event":"job:event","package":"b","job":"test~test","type":"result","data":{"data":{"testSummary":{"passed":3,"failed":0,"skipped":0,"total":3}},"status":"OK","type":"result"}}`,
+		testEventLine("b", "test~test", `{"type":"metric","name":"tests-total","unit":"count","value":1}`),
+		testEventLine("b", "test~test", `{"data":{"testSummary":{"passed":3,"failed":0,"skipped":0,"total":3}},"status":"OK","type":"result"}`),
 	} {
 		_, _ = p.Write([]byte(line + "\n"))
 	}
@@ -358,8 +396,8 @@ func TestMetricFallbackAndResultPrecedence(t *testing.T) {
 func TestErrorDiagnosticsBecomeFailingCases(t *testing.T) {
 	p := NewParser()
 	for _, line := range []string{
-		`{"event":"job:event","package":"a","job":"test~test","type":"diagnostic","data":{"code":"TEST_FAIL","severity":"error","message":"TestBoom failed","location":{"file":"a/boom_test.go","line":42},"type":"diagnostic"}}`,
-		`{"event":"job:event","package":"a","job":"test~test","type":"diagnostic","data":{"code":"UNCOVERED_FILE","severity":"warning","message":"0% coverage","location":{"file":"a/cold.go"},"type":"diagnostic"}}`,
+		testEventLine("a", "test~test", `{"code":"TEST_FAIL","severity":"error","message":"TestBoom failed","location":{"file":"a/boom_test.go","line":42},"type":"diagnostic"}`),
+		testEventLine("a", "test~test", `{"code":"UNCOVERED_FILE","severity":"warning","message":"0% coverage","location":{"file":"a/cold.go"},"type":"diagnostic"}`),
 	} {
 		_, _ = p.Write([]byte(line + "\n"))
 	}
@@ -379,14 +417,10 @@ func TestErrorDiagnosticsBecomeFailingCases(t *testing.T) {
 // ---------------------------------------------------------------------------
 // putnami v2 session records
 //
-// Both v2 fixtures are REAL captures of the SAME command run twice against the
-// same tree, one per contract — see testdata/README.md for provenance.
+// The v2 fixture is a REAL capture — see testdata/README.md for provenance.
 // ---------------------------------------------------------------------------
 
-const (
-	v2Fixture     = "v2-lint-test-build.jsonl"
-	v1TwinFixture = "v1-twin-lint-test-build.jsonl"
-)
+const v2Fixture = "v2-lint-test-build.jsonl"
 
 // TestV2GoldenFixtureStats pins the parse provenance of the real v2 capture:
 // every one of its task:start / task:event / task:end / session:end records is
@@ -405,7 +439,7 @@ func TestV2GoldenFixtureStats(t *testing.T) {
 
 // TestV2GoldenFixtureBuilds pins the task:end fold: one build task per record,
 // keyed by the identity's project NAME and canonical task name (never the
-// derived identity key), with the reuse provenance collapsed onto v1's cache
+// derived identity key), with the reuse provenance collapsed onto the cacheHit
 // boolean.
 func TestV2GoldenFixtureBuilds(t *testing.T) {
 	batch := parseNamedFixture(t, v2Fixture)
@@ -439,8 +473,7 @@ func TestV2GoldenFixtureBuilds(t *testing.T) {
 }
 
 // TestV2GoldenFixtureTests pins the task:event fold: the rich result
-// testSummary reaches the tests report through the v2 record exactly as it did
-// through job:event.
+// testSummary reaches the tests report through the task:event record.
 func TestV2GoldenFixtureTests(t *testing.T) {
 	batch := parseNamedFixture(t, v2Fixture)
 	if batch.Tests == nil || len(batch.Tests.Projects) != 1 {
@@ -458,61 +491,9 @@ func TestV2GoldenFixtureTests(t *testing.T) {
 	}
 }
 
-// TestV2BatchEquivalentToV1Twin is the contract test: the same run captured
-// under both contracts must fold to the same report batch. It compares
-// field-for-field on everything both wires can express — durations excluded,
-// because the two captures are two real executions and their wall times legitimately
-// differ. This is what fails if the task:end or task:event mapping is dropped
-// or rekeyed.
-func TestV2BatchEquivalentToV1Twin(t *testing.T) {
-	v2 := parseNamedFixture(t, v2Fixture)
-	v1 := parseNamedFixture(t, v1TwinFixture)
-
-	if v1.Stats.Lines != v2.Stats.Lines {
-		t.Fatalf("twin captures disagree on line count: v1=%d v2=%d", v1.Stats.Lines, v2.Stats.Lines)
-	}
-	if (v1.Stats != Stats{Lines: v1.Stats.Lines}) {
-		t.Fatalf("v1 twin stats = %+v, want a clean parse", v1.Stats)
-	}
-
-	gotBuilds, wantBuilds := buildKeys(v2), buildKeys(v1)
-	if !slices.Equal(gotBuilds, wantBuilds) {
-		t.Fatalf("v2 builds differ from the v1 twin:\n v2 = %v\n v1 = %v", gotBuilds, wantBuilds)
-	}
-	if len(gotBuilds) == 0 {
-		t.Fatal("both twins folded zero builds — the equivalence assertion would be vacuous")
-	}
-
-	if !reflect.DeepEqual(v2.Tests, v1.Tests) {
-		t.Fatalf("v2 tests differ from the v1 twin:\n v2 = %+v\n v1 = %+v", v2.Tests, v1.Tests)
-	}
-	if v2.Tests == nil {
-		t.Fatal("both twins folded zero tests — the tests equivalence assertion would be vacuous")
-	}
-	if !reflect.DeepEqual(v2.Coverage, v1.Coverage) {
-		t.Fatalf("v2 coverage differs from the v1 twin:\n v2 = %+v\n v1 = %+v", v2.Coverage, v1.Coverage)
-	}
-}
-
-// buildKeys renders a batch's build tasks as sorted, duration-free comparison
-// keys. Sorting is required, not laziness: the scheduler is concurrent, so two
-// independent runs legitimately terminate equal-cost tasks in different orders.
-func buildKeys(batch *Batch) []string {
-	if batch.Builds == nil {
-		return nil
-	}
-	keys := make([]string, 0, len(batch.Builds.Tasks))
-	for _, task := range batch.Builds.Tasks {
-		keys = append(keys, fmt.Sprintf("%s|%s|%s|%t", task.Project, task.Task, task.Status, task.CacheHit))
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// A v2 cache hit folds CacheHit exactly where v1's boolean did and reports its
-// materialization wall time rather than its correctly-zero execution time.
-// Coalescing is reuse but NOT a cache hit, and older v2 producers that omitted
-// taskWallMs retain their durationMs replay measurement.
+// A cache hit folds CacheHit and reports its materialization wall time rather
+// than its correctly-zero execution time. Coalescing is reuse but NOT a cache
+// hit, and keeps its execution time.
 func TestV2ReuseFoldsOntoCacheHit(t *testing.T) {
 	p := NewParser()
 	for _, task := range []struct {
@@ -524,18 +505,17 @@ func TestV2ReuseFoldsOntoCacheHit(t *testing.T) {
 		{reuse: "local-cache", taskWallMS: 42},
 		{reuse: "remote-cache", taskWallMS: 43},
 		{reuse: "coalesced", durationMS: 8, taskWallMS: 44},
-		{reuse: "local-cache", durationMS: 9}, // pre-taskWallMs producer
 	} {
 		line := fmt.Sprintf(`{"protocolVersion":2,"record":"task:end","identity":{"key":"/a:test~test","scope":"project","project":{"id":"/a","name":"pkg/a"},"task":{"name":"test~test","command":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"task":{"identity":{"key":"/a:test~test"},"status":"success","reuse":"%s","exitCode":0,"durationMs":%d,"taskWallMs":%d}}`, task.reuse, task.durationMS, task.taskWallMS)
 		_, _ = p.Write([]byte(line + "\n"))
 	}
 	batch := p.Batch()
-	if batch.Builds == nil || len(batch.Builds.Tasks) != 5 {
-		t.Fatalf("builds = %+v, want 5 tasks", batch.Builds)
+	if batch.Builds == nil || len(batch.Builds.Tasks) != 4 {
+		t.Fatalf("builds = %+v, want 4 tasks", batch.Builds)
 	}
-	wantHits := []bool{false, true, true, false, true}
-	wantDurations := []int64{7, 42, 43, 8, 9}
-	wantReuse := []string{"none", "local-cache", "remote-cache", "coalesced", "local-cache"}
+	wantHits := []bool{false, true, true, false}
+	wantDurations := []int64{7, 42, 43, 8}
+	wantReuse := []string{"none", "local-cache", "remote-cache", "coalesced"}
 	for i, task := range batch.Builds.Tasks {
 		if task.CacheHit != wantHits[i] {
 			t.Fatalf("task %d (%+v) cacheHit = %t, want %t", i, task, task.CacheHit, wantHits[i])
@@ -549,8 +529,7 @@ func TestV2ReuseFoldsOntoCacheHit(t *testing.T) {
 	}
 }
 
-// v2 metric, result and diagnostic events fold through the same aggregation the
-// v1 job:event path uses — the inner runtime event object is identical, so the
+// Metric, result and diagnostic events fold through one aggregation, so the
 // coverage and failing-case shapes the green capture never exercises are pinned
 // here instead.
 func TestV2TaskEventsFoldCoverageAndDiagnostics(t *testing.T) {
@@ -592,7 +571,7 @@ func TestV2TaskEventsFoldCoverageAndDiagnostics(t *testing.T) {
 		t.Fatalf("coverage files = %+v", coverage.Files)
 	}
 	// session:end carries the run verdict in v2, but the batch is report data:
-	// it must not fabricate a build task out of it, exactly as v1 did not.
+	// it must not fabricate a build task out of it.
 	if batch.Builds != nil {
 		t.Fatalf("builds = %+v, want none (no task:end in this stream)", batch.Builds)
 	}
@@ -644,36 +623,5 @@ func TestV2IncompleteRecordsAreMalformed(t *testing.T) {
 	}
 	if batch.HasReports() {
 		t.Fatalf("incomplete v2 records fabricated reports: %+v", batch)
-	}
-}
-
-// Version detection is per line, so a file that interleaves both contracts (not
-// a real case, but reachable through a concatenated capture) folds both halves
-// and never panics.
-func TestMixedVersionStreamFoldsBothAndNeverPanics(t *testing.T) {
-	p := NewParser()
-	for _, line := range []string{
-		`{"kind":"ci.runner.start","runId":"run_1","workspaceId":"ws_1","sha":"abc123","cacheUrl":"https://cache.test"}`,
-		`{"event":"job:end","package":"pkg/v1","job":"test~test","status":"success","duration":5,"cache":true}`,
-		`{"protocolVersion":2,"record":"task:end","identity":{"key":"/b:test~test","project":{"id":"/b","name":"pkg/v2"},"task":{"name":"test~test"}},"task":{"status":"failed","reuse":"none","exitCode":1,"durationMs":9}}`,
-		`{"event":"session:end","success":true,"succeeded":1,"failed":0,"canceled":0,"skipped":0,"cached":0,"total":1,"duration":5,"failures":[]}`,
-		`{"protocolVersion":2,"record":"session:end","run":{"outcome":"failure","exitCode":1,"counts":{"total":1,"succeeded":0,"failed":1,"canceled":0,"skipped":0},"reuse":{"localCache":0,"remoteCache":0,"coalesced":0},"durationMs":9}}`,
-	} {
-		_, _ = p.Write([]byte(line + "\n"))
-	}
-	batch := p.Batch()
-	if batch.Stats != (Stats{Lines: 5}) {
-		t.Fatalf("stats = %+v, want five recognized lines across both contracts", batch.Stats)
-	}
-	if batch.Builds == nil || len(batch.Builds.Tasks) != 2 {
-		t.Fatalf("builds = %+v, want one task from each contract", batch.Builds)
-	}
-	if got := batch.Builds.Tasks[0]; got.Project != "pkg/v1" || !got.CacheHit || got.Status != "success" {
-		t.Fatalf("v1 half = %+v", got)
-	} else if got.Reuse != "" {
-		t.Fatalf("v1 half reuse = %q, want empty because v1 cannot prove exact provenance", got.Reuse)
-	}
-	if got := batch.Builds.Tasks[1]; got.Project != "pkg/v2" || got.CacheHit || got.Status != "failed" || got.DurationMS != 9 {
-		t.Fatalf("v2 half = %+v", got)
 	}
 }

@@ -189,11 +189,11 @@ func TestValidateConfigProjectCacheContract(t *testing.T) {
 			}
 		}
 	}
+	// The link is the one committed to the manifest: the port names the two
+	// manifests and nothing else.
 	link := task.Inputs["cloud-link"].Files
-	for _, want := range []string{"putnami.workspace.json", "putnami.json", clicore.LinkFileRelative} {
-		if !slices.Contains(link, want) {
-			t.Fatalf("cloud-link port %v misses %s", link, want)
-		}
+	if !slices.Equal(link, []string{"putnami.workspace.json", "putnami.json"}) {
+		t.Fatalf("cloud-link port = %v, want the workspace and root manifests only", link)
 	}
 }
 
@@ -213,7 +213,7 @@ func TestValidateConfigProjectReadsOnlyKeyedFiles(t *testing.T) {
 	}{
 		{name: "link in putnami.workspace.json", link: "putnami.workspace.json"},
 		{name: "link in the root putnami.json", link: "putnami.json"},
-		{name: "cached link and generated schema", link: clicore.LinkFileRelative, generatedSchema: true},
+		{name: "generated schema", link: "putnami.workspace.json", generatedSchema: true},
 	} {
 		t.Run(variant.name, func(t *testing.T) {
 			full := validateConfigKeyFixture(t, variant.link, variant.generatedSchema)
@@ -325,10 +325,6 @@ func validateConfigKeyFixture(t *testing.T, link string, generatedSchema bool) s
 		writeFixtureJSON(t, filepath.Join(root, "putnami.workspace.json"), map[string]any{"name": "acme", "options": linkOptions})
 	case "putnami.json":
 		writeFixtureJSON(t, filepath.Join(root, "putnami.json"), map[string]any{"name": "acme", "options": linkOptions})
-	case clicore.LinkFileRelative:
-		writeFixtureJSON(t, filepath.Join(root, clicore.LinkFileRelative), map[string]any{
-			"version": 1, "workspace_id": "ws-acme", "environment": "prod", "control_plane_url": "https://control.test",
-		})
 	default:
 		t.Fatalf("unknown link location %q", link)
 	}

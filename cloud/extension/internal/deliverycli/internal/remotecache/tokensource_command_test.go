@@ -13,67 +13,8 @@ import (
 	cache "go.putnami.dev/protocol/cache"
 )
 
-// TestMigrateLegacyTokenCommand: the superseded combined --for-cache flag is
-// rewritten to the canonical --for cache; canonical and third-party/custom
-// commands pass through untouched.
-func TestMigrateLegacyTokenCommand(t *testing.T) {
-	tests := []struct {
-		name string
-		in   []string
-		want []string
-	}{
-		{
-			"legacy --for-cache migrates to --for cache",
-			[]string{"putnami", "cloud", "token", "--for-cache"},
-			[]string{"putnami", "cloud", "token", "--for", "cache"},
-		},
-		{
-			"canonical form unchanged",
-			[]string{"putnami", "cloud", "token", "--for", "cache"},
-			[]string{"putnami", "cloud", "token", "--for", "cache"},
-		},
-		{
-			"third-party/custom command preserved",
-			[]string{"my-token-helper", "--scope", "cache"},
-			[]string{"my-token-helper", "--scope", "cache"},
-		},
-		{"nil unchanged", nil, nil},
-		{"empty unchanged", []string{}, []string{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := migrateLegacyTokenCommand(tt.in); !slices.Equal(got, tt.want) {
-				t.Errorf("migrateLegacyTokenCommand(%v) = %v, want %v", tt.in, got, tt.want)
-			}
-		})
-	}
-}
-
-// TestLoadConfig_MigratesLegacyForCacheCommand: a persisted cache.json carrying
-// the old --for-cache recipe is migrated on read, and the rest of the config
-// (URL) is preserved.
-func TestLoadConfig_MigratesLegacyForCacheCommand(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cache.json")
-	body := `{"url":"https://cache.putnami.cloud","token":{"command":["putnami","cloud","token","--for-cache"]}}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := LoadConfig(path)
-	if err != nil {
-		t.Fatalf("LoadConfig: %v", err)
-	}
-	want := []string{"putnami", "cloud", "token", "--for", "cache"}
-	if !slices.Equal(cfg.Token.Command, want) {
-		t.Errorf("migrated command = %v, want %v", cfg.Token.Command, want)
-	}
-	if cfg.URL != "https://cache.putnami.cloud" {
-		t.Errorf("URL = %q, want it preserved", cfg.URL)
-	}
-}
-
 // TestLoadConfig_PreservesThirdPartyCommand: a non-Putnami token recipe is read
-// back verbatim (no migration, no rewrite).
+// back verbatim, with no rewrite.
 func TestLoadConfig_PreservesThirdPartyCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cache.json")
 	body := `{"url":"https://cache.example.com","token":{"command":["corp-cache-token","--audience","build"]}}`

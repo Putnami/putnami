@@ -153,7 +153,7 @@ func TestFetchFallsBackToSnapshot(t *testing.T) {
 	stub := newSnapshotStub(t, object)
 	defer stub.restore()
 
-	src := NewRemoteConfigSource(RemoteSourceConfig{
+	src := newRemoteConfigSource(remoteSourceConfig{
 		// A server URL that fails immediately (connection refused).
 		ServerURL:      "http://127.0.0.1:1",
 		AppName:        "orders",
@@ -178,7 +178,7 @@ func TestFetchFallsBackToSnapshot(t *testing.T) {
 // required source with no snapshot configured fails exactly as before.
 func TestFetchNoSnapshotStillFails(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "snapshot-fallback", "required-source-without-snapshot-fails")
-	src := NewRemoteConfigSource(RemoteSourceConfig{
+	src := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   "http://127.0.0.1:1",
 		AppName:     "orders",
 		Environment: "prod",
@@ -193,7 +193,7 @@ func TestFetchNoSnapshotStillFails(t *testing.T) {
 
 func TestSnapshotFallbackDisabledWhenURIEmpty(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "snapshot-fallback", "empty-snapshot-uri-turns-fallback-off")
-	src := NewRemoteConfigSource(RemoteSourceConfig{SnapshotURI: ""})
+	src := newRemoteConfigSource(remoteSourceConfig{SnapshotURI: ""})
 	if _, ok := src.loadSnapshotFallback(context.Background(), terminalRemoteFailure("x", nil)); ok {
 		t.Fatal("loadSnapshotFallback should return ok=false when SnapshotURI is empty")
 	}
@@ -205,7 +205,7 @@ func TestSnapshotFallbackDisabledWhenURIEmpty(t *testing.T) {
 // feature. The snapshot is only for outage-class (retryable) failures.
 func TestSnapshotFallbackSkippedOnTerminalFailure(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "snapshot-fallback", "terminal-failure-skips-snapshot-read")
-	src := NewRemoteConfigSource(RemoteSourceConfig{
+	src := newRemoteConfigSource(remoteSourceConfig{
 		SnapshotURI:    "gs://snapshots/config-snapshots/ws1/orders/rev.json.enc",
 		SnapshotKMSKey: "projects/p/locations/l/keyRings/putnami/cryptoKeys/ws1",
 	})
@@ -230,7 +230,7 @@ func TestFetchTerminalFailureDoesNotFallBack(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	src := NewRemoteConfigSource(RemoteSourceConfig{
+	src := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:      srv.URL,
 		AppName:        "orders",
 		Environment:    "prod",

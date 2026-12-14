@@ -283,10 +283,10 @@ func TestApplyLinkedCacheDefault_EnvTokenWins(t *testing.T) {
 	writeLinkedManifest(t, root)
 
 	cfg := &remotecache.Config{}
-	linkedCacheDefault(cfg, root, DefaultCacheURL)
+	linkedCacheDefault(cfg, root, defaultCacheURL)
 
-	if cfg.URL != DefaultCacheURL {
-		t.Fatalf("synthesized URL = %q, want %q", cfg.URL, DefaultCacheURL)
+	if cfg.URL != defaultCacheURL {
+		t.Fatalf("synthesized URL = %q, want %q", cfg.URL, defaultCacheURL)
 	}
 	if got, want := strings.Join(cfg.Token.Command, " "), strings.Join(cacheTokenCommand(), " "); got != want {
 		t.Fatalf("synthesized token command = %q, want %q", got, want)
@@ -1328,8 +1328,7 @@ func TestProviderWiresClassAwareBearerResolution(t *testing.T) {
 	if injected.Token != "pkt_injected" {
 		t.Fatalf("token = %q; the env override must win over the configured recipe", injected.Token)
 	}
-	if injected.Class != remotecache.TokenClassEnv || injected.Class.Renewable() {
-		t.Fatalf("class = %q (renewable=%t); an injected machine token must not be re-mintable",
-			injected.Class, injected.Class.Renewable())
+	if injected.Class != remotecache.TokenClassEnv {
+		t.Fatalf("class = %q; an injected machine token must be the env class, which is not re-mintable", injected.Class)
 	}
 }

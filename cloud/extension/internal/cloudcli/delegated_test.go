@@ -41,7 +41,7 @@ func delegatedLogsWorkspace(t *testing.T, delegated bool) (map[string]string, st
 	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writeJSONFile(t, filepath.Join(root, ".putnami", "cloud-link.json"), map[string]any{
+	writeManifestLink(t, root, map[string]any{
 		"workspace_id": "ws-acme", "control_plane_url": controlPlane.URL, "environment": "prod", "version": 1,
 	})
 	home := t.TempDir()
@@ -111,10 +111,10 @@ func TestStatusEntriesOnARefusedRouteAreUnknownForADelegatedSession(t *testing.T
 	if whoami.State != clicore.StatusOK || !strings.Contains(whoami.Detail, "through an MCP connection (agent-cli)") {
 		t.Fatalf("whoami = %+v", whoami)
 	}
-	for _, id := range []string{"ci", "db"} {
+	for id, tool := range map[string]string{"ci": "list_runs or get_run", "db": "list_databases"} {
 		node := byID[id]
 		if node.State != clicore.StatusUnknown || !strings.Contains(node.Detail, "admits only the routes delegated") ||
-			!strings.Contains(node.Detail, clicore.DelegatedReadTool(id)) {
+			!strings.Contains(node.Detail, tool) {
 			t.Fatalf("%s = %+v", id, node)
 		}
 	}

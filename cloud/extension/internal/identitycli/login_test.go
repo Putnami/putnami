@@ -352,23 +352,6 @@ func TestLoginTimesOut(t *testing.T) {
 	}
 }
 
-func TestLoginWorkspaceFlagIsDeprecated(t *testing.T) {
-	srv := newAuthServer(t)
-	srv.deviceOK()
-	srv.tokenSuccess(t)
-	srv.userinfoOK()
-
-	home := t.TempDir()
-	ioctx, _, _, stderr := captureIO(t, srv.srv, home)
-
-	if _, err := Login(map[string]any{"open": false, "workspace": "ws-old"}, ioctx.Env, ioctx); err != nil {
-		t.Fatalf("Login: %v", err)
-	}
-	if !strings.Contains(strings.Join(*stderr, "\n"), "deprecated") {
-		t.Fatalf("expected deprecation warning on stderr, got: %v", *stderr)
-	}
-}
-
 func TestLoginFallsBackToClaimsWhenUserinfoFails(t *testing.T) {
 	srv := newAuthServer(t)
 	srv.deviceOK()

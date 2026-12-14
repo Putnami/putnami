@@ -3,8 +3,6 @@ package cloudcli
 import (
 	"path/filepath"
 	"testing"
-
-	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 // The config, secrets and `config publish` command tests live with their sources
@@ -27,12 +25,5 @@ func writeLinkFile(t *testing.T, workspaceRoot string) {
 				},
 			},
 		},
-	})
-	mustMkdir(t, filepath.Join(workspaceRoot, ".putnami"))
-	writeJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), map[string]any{
-		"version":           1,
-		"control_plane_url": testBaseURL,
-		"workspace_id":      "ws-acme",
-		"environment":       "prod",
 	})
 }

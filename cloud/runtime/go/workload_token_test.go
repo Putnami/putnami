@@ -134,7 +134,7 @@ func bootWithToken(token string, expiresAt time.Time) string {
 }
 
 func newTokenBootSource(serverURL string, holder *WorkloadTokens) *PreparedBootSource {
-	return NewPreparedBootSource(PreparedBootSourceConfig{
+	return newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: serverURL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "google-id-token", Timeout: time.Second, RetryBudget: -1, WorkloadTokens: holder,
 	})
@@ -153,7 +153,7 @@ func TestBootAsksForTheWorkloadToken(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_URL", srv.URL)
 	t.Setenv("CONFIG_SERVER_AUDIENCE", "https://config.example.test")
 	t.Setenv("CONFIG_SERVER_TOKEN", "google-id-token")
-	discovered := DiscoverPreparedBootSource()
+	discovered := discoverPreparedBootSource()
 	if discovered.config.WorkloadTokens != DefaultWorkloadTokens() {
 		t.Fatal("the discovered boot source does not fill the process-wide holder")
 	}
@@ -594,7 +594,7 @@ func TestATransientFailureAfterTheRefusedMemberStillBoots(t *testing.T) {
 	}))
 	defer server.Close()
 	holder, clock := newFakeHolder(tokenTestStart)
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "google-id-token", Timeout: time.Second, RetryBudget: 5 * time.Second, WorkloadTokens: holder,
 	})
@@ -635,7 +635,7 @@ func TestASigningOutageBootsWithoutTheTokenAndRecovers(t *testing.T) {
 	}))
 	defer server.Close()
 	holder, clock := newFakeHolder(tokenTestStart)
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "google-id-token", Timeout: time.Second, RetryBudget: 5 * time.Second, WorkloadTokens: holder,
 	})
@@ -753,7 +753,7 @@ func TestTheRefreshUsesTheConfigServerTimeout(t *testing.T) {
 	var budget time.Duration
 	double := &configDouble{bootAnswers: []string{bootWithToken(testWorkloadToken, tokenTestStart.Add(15*time.Minute))}}
 	srv := double.server(t)
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: srv.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "google-id-token", Timeout: 2500 * time.Millisecond, RetryBudget: -1, WorkloadTokens: holder,
 	})
@@ -797,7 +797,7 @@ func TestASigningOutageBootsWithRetriesOff(t *testing.T) {
 	}))
 	defer server.Close()
 	holder, clock := newFakeHolder(tokenTestStart)
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "google-id-token", Timeout: time.Second, RetryBudget: -1, WorkloadTokens: holder,
 	})

@@ -130,8 +130,8 @@ func TestConfig_ResolveBearerClassifiesTheRunnerMetadataPath(t *testing.T) {
 	if got.Token != "metadata-id-token" {
 		t.Fatalf("token = %q, want the minted metadata ID token", got.Token)
 	}
-	if got.Class != TokenClassMetadata || !got.Class.Renewable() {
-		t.Fatalf("class = %q (renewable=%t), want a renewable metadata class", got.Class, got.Class.Renewable())
+	if got.Class != TokenClassMetadata || !got.Class.renewable() {
+		t.Fatalf("class = %q (renewable=%t), want a renewable metadata class", got.Class, got.Class.renewable())
 	}
 }
 
@@ -150,9 +150,9 @@ func TestConfig_ResolveBearerInjectedTokenIsNotRenewable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveBearer: %v", err)
 	}
-	if got.Token != "pkt_injected" || got.Class != TokenClassEnv || got.Class.Renewable() {
+	if got.Token != "pkt_injected" || got.Class != TokenClassEnv || got.Class.renewable() {
 		t.Fatalf("bearer = %+v (renewable=%t), want the injected token classed env and non-renewable",
-			got, got.Class.Renewable())
+			got, got.Class.renewable())
 	}
 }
 
@@ -186,9 +186,9 @@ func TestConfig_MachineTokenReplacesTheCanonicalRecipe(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ResolveBearer: %v", err)
 			}
-			if got.Token != "pkt_workspace_read" || got.Class != TokenClassCloudEnv || got.Class.Renewable() {
+			if got.Token != "pkt_workspace_read" || got.Class != TokenClassCloudEnv || got.Class.renewable() {
 				t.Fatalf("bearer class = %q (renewable=%t), want the machine token classed cloud-env and non-renewable",
-					got.Class, got.Class.Renewable())
+					got.Class, got.Class.renewable())
 			}
 			if metadataRan {
 				t.Fatal("the metadata source ran while a machine token is the bearer")

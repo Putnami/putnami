@@ -33,7 +33,7 @@ func TestRemoteConfigSource(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -97,7 +97,7 @@ func TestRemoteConfigSourceSendsConfigVersion(t *testing.T) {
 	t.Run("exact URL GET appends version and pinned query", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "resolve-requests", "pinned-version-in-exact-url-query")
 		gotVersionQ, gotPinnedQ = "", ""
-		source := NewRemoteConfigSource(RemoteSourceConfig{
+		source := newRemoteConfigSource(remoteSourceConfig{
 			URL:         ts.URL + "/api/configs/resolve?appName=a&environment=prod&secretsMode=reveal",
 			AppName:     "a",
 			Environment: "prod",
@@ -116,7 +116,7 @@ func TestRemoteConfigSourceSendsConfigVersion(t *testing.T) {
 	t.Run("POST body carries version and pinned", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "resolve-requests", "pinned-version-in-post-body")
 		gotBodyVersion, gotBodyPinned = "", false
-		source := NewRemoteConfigSource(RemoteSourceConfig{
+		source := newRemoteConfigSource(remoteSourceConfig{
 			ServerURL:   ts.URL,
 			AppName:     "a",
 			Environment: "prod",
@@ -135,7 +135,7 @@ func TestRemoteConfigSourceSendsConfigVersion(t *testing.T) {
 	t.Run("a bare version without Pinned is additive (no pinned sent)", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "resolve-requests", "bare-version-is-not-pinned")
 		gotBodyVersion, gotBodyPinned = "", false
-		source := NewRemoteConfigSource(RemoteSourceConfig{
+		source := newRemoteConfigSource(remoteSourceConfig{
 			ServerURL:   ts.URL,
 			AppName:     "a",
 			Environment: "prod",
@@ -164,12 +164,12 @@ func TestDiscoverRemoteSourceUsesConfigVersionOnly(t *testing.T) {
 	t.Setenv("APP_VERSION", "1.2.3")
 
 	t.Setenv("CONFIG_VERSION", "rel_pin")
-	if src := DiscoverRemoteSource(); src == nil || src.config.Version != "rel_pin" || !src.config.Pinned {
+	if src := discoverRemoteSource(); src == nil || src.config.Version != "rel_pin" || !src.config.Pinned {
 		t.Fatalf("CONFIG_VERSION must be used and marked pinned: got %+v", src)
 	}
 
 	t.Setenv("CONFIG_VERSION", "")
-	if src := DiscoverRemoteSource(); src == nil || src.config.Version != "" || src.config.Pinned {
+	if src := discoverRemoteSource(); src == nil || src.config.Version != "" || src.config.Pinned {
 		t.Fatalf("unset CONFIG_VERSION must leave the source unpinned (not APP_VERSION): got %+v", src)
 	}
 }
@@ -202,7 +202,7 @@ func TestRemoteConfigSourceExactURL(t *testing.T) {
 	defer ts.Close()
 
 	exactURL := ts.URL + "/api/configs/resolve?appName=shop%2Fserver&environment=prod&secretsMode=reveal"
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		URL:         exactURL,
 		AppName:     "shop/server",
 		Environment: "prod",
@@ -275,7 +275,7 @@ func TestRemoteConfigSourceServerCanonicalizesProductionAlias(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -295,7 +295,7 @@ func TestRemoteConfigSourceServerCanonicalizesProductionAlias(t *testing.T) {
 
 	// A genuinely different environment still fails — server-side
 	// canonicalization is alias mapping, not authorization widening.
-	staging := NewRemoteConfigSource(RemoteSourceConfig{
+	staging := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "staging",
@@ -308,7 +308,7 @@ func TestRemoteConfigSourceServerCanonicalizesProductionAlias(t *testing.T) {
 
 func TestRemoteConfigSourceUnreachable(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "source-failure", "optional-source-returns-no-values-when-unreachable")
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   "http://127.0.0.1:1", // unreachable port
 		AppName:     "test-app",
 		Environment: "local",
@@ -326,7 +326,7 @@ func TestRemoteConfigSourceUnreachable(t *testing.T) {
 
 func TestRemoteConfigSourceUnreachableRequired(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "source-failure", "required-source-fails-when-unreachable")
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		URL:         "http://127.0.0.1:1/api/configs/resolve?appName=test-app&environment=prod&secretsMode=reveal",
 		AppName:     "test-app",
 		Environment: "prod",
@@ -369,7 +369,7 @@ func TestRemoteConfigSourceRetriesStaleRawURLThroughAudienceAfterNotFound(t *tes
 	}))
 	defer fallback.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		URL:              stale.URL + "/api/configs/resolve?appName=surfaces%2Fworkloads%2Fconsole&environment=prod&secretsMode=reveal",
 		AudienceFallback: fallback.URL,
 		AppName:          "surfaces/workloads/console",
@@ -408,7 +408,7 @@ func TestRemoteConfigSourceRetriesRequiredUntilReady(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "prod",
@@ -444,7 +444,7 @@ func TestRemoteConfigSourceNotResolved(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "unknown-app",
 		Environment: "local",
@@ -470,7 +470,7 @@ func TestRemoteConfigSourceEmptySchemaMatch(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "empty-app",
 		Environment: "prod",
@@ -502,7 +502,7 @@ func TestRemoteConfigSourceCaching(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test",
 		Environment: "local",
@@ -533,7 +533,7 @@ func TestRemoteConfigSourceLogsServerWarnings(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",

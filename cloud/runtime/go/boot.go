@@ -66,10 +66,10 @@ type PreparedBootSource struct {
 	tokenRefused atomic.Bool
 }
 
-// NewPreparedBootSource fixes the request to ServerURL's origin and the one
+// newPreparedBootSource fixes the request to ServerURL's origin and the one
 // boot path. Any path, query, fragment or redirect is incapable of selecting a
 // credential destination.
-func NewPreparedBootSource(cfg PreparedBootSourceConfig) *PreparedBootSource {
+func newPreparedBootSource(cfg PreparedBootSourceConfig) *PreparedBootSource {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = defaultRemoteSourceTimeout
 	}
@@ -303,8 +303,8 @@ func (s *PreparedBootSource) resolveToken(ctx context.Context) (string, error) {
 	return token, nil
 }
 
-// DiscoverPreparedBootSource builds the boot source from the workload environment.
-func DiscoverPreparedBootSource() *PreparedBootSource {
+// discoverPreparedBootSource builds the boot source from the workload environment.
+func discoverPreparedBootSource() *PreparedBootSource {
 	reference := strings.TrimSpace(os.Getenv(PreparedBootBindingEnv))
 	if reference == "" {
 		return nil
@@ -314,17 +314,17 @@ func DiscoverPreparedBootSource() *PreparedBootSource {
 	var tokenSource TokenSource
 	for _, name := range configServerTokenEnvNames {
 		if strings.TrimSpace(os.Getenv(name)) != "" {
-			tokenSource = NewEnvVarTokenSource(name)
+			tokenSource = newEnvVarTokenSource(name)
 			break
 		}
 	}
 	if tokenSource == nil && onGCP() {
-		tokenSource = NewGcpMetadataTokenSource(audience)
+		tokenSource = newGcpMetadataTokenSource(audience)
 	}
 	if tokenSource == nil {
-		tokenSource = NewEnvVarTokenSource("CONFIG_SERVER_TOKEN")
+		tokenSource = newEnvVarTokenSource("CONFIG_SERVER_TOKEN")
 	}
-	return NewPreparedBootSource(PreparedBootSourceConfig{
+	return newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: serverURL, Audience: audience, Reference: reference,
 		TokenSource: tokenSource, Timeout: configServerTimeoutFromEnv(), RetryBudget: configServerRetryBudgetFromEnv(),
 		RefreshPeriod: configServerRefreshFromEnv(), WorkloadTokens: DefaultWorkloadTokens(),

@@ -63,7 +63,7 @@ func (r *setupSlugRun) created() map[string]any {
 
 // linked reports whether setup wrote the link of the repository.
 func (r *setupSlugRun) linked() bool {
-	_, err := os.Stat(filepath.Join(r.workspaceRoot, clicore.LinkFileRelative))
+	_, err := clicore.ReadCloudLink(r.workspaceRoot)
 	return err == nil
 }
 
@@ -292,8 +292,10 @@ func TestSetupLinksAnExistingWorkspaceThatHasTheSlug(t *testing.T) {
 			if body := run.created(); body != nil {
 				t.Fatalf("setup created a workspace: %v", body)
 			}
-			var link map[string]any
-			readJSONFile(t, filepath.Join(run.workspaceRoot, clicore.LinkFileRelative), &link)
+			link, err := clicore.ReadCloudLink(run.workspaceRoot)
+			if err != nil {
+				t.Fatalf("ReadCloudLink: %v", err)
+			}
 			if link["workspace_id"] != "ws-acme" {
 				t.Fatalf("linked workspace = %v, want ws-acme", link["workspace_id"])
 			}

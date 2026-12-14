@@ -27,15 +27,15 @@ import (
 // The prepared boot source is always required; the others follow required.
 func cancelTestSources(serverURL string, required bool) map[string]config.ContextSource {
 	return map[string]config.ContextSource{
-		"config": NewRemoteConfigSource(RemoteSourceConfig{
+		"config": newRemoteConfigSource(remoteSourceConfig{
 			ServerURL: serverURL, AppName: "test-app", Environment: "prod",
 			Timeout: time.Second, RetryBudget: time.Minute, Required: required,
 		}),
-		"secrets": NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+		"secrets": newRemoteSecretsSource(remoteSecretsSourceConfig{
 			ServerURL: serverURL, AppName: "test-app", Environment: "prod",
 			Timeout: time.Second, RetryBudget: time.Minute, Required: required,
 		}),
-		"prepared-boot": NewPreparedBootSource(PreparedBootSourceConfig{
+		"prepared-boot": newPreparedBootSource(PreparedBootSourceConfig{
 			ServerURL: serverURL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 			Token: "signed-workload-token", Timeout: time.Second, RetryBudget: time.Minute,
 		}),
@@ -194,7 +194,7 @@ func TestRemoteConfigSourceSkipsSnapshotFallbackWhenCanceled(t *testing.T) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	}))
 	defer server.Close()
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "test-app", Environment: "prod",
 		Timeout: time.Second, RetryBudget: time.Minute, Required: true,
 		SnapshotURI: "gs://bucket/object", SnapshotKMSKey: "projects/p/locations/l/keyRings/r/cryptoKeys/k",
@@ -232,7 +232,7 @@ func TestRemoteConfigSourceCanceledSnapshotReadLogsNoOutage(t *testing.T) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	}))
 	defer server.Close()
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "test-app", Environment: "prod",
 		Timeout: time.Second, RetryBudget: -1, Required: true,
 		SnapshotURI: "gs://bucket/object", SnapshotKMSKey: "projects/p/locations/l/keyRings/r/cryptoKeys/k",
@@ -251,7 +251,7 @@ func TestConfigLoadContextCancelsRemoteSource(t *testing.T) {
 		http.Error(w, "warming up", http.StatusServiceUnavailable)
 	}))
 	defer server.Close()
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "test-app", Environment: "prod",
 		Timeout: time.Second, RetryBudget: time.Minute, Required: true,
 	})

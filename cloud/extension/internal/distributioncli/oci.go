@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -18,9 +17,9 @@ import (
 
 // Capability strings the Putnami OCI registry advertises on
 // GET /v2/_putnami/capabilities. They mirror the server-side constants of the
-// OCI registry (oci-server); the probe-and-fall-back protocol means an older
-// registry that advertises neither keeps working through the standard
-// distribution API.
+// OCI registry (oci-server). copy, retag and revert each require their
+// capability: a registry that does not advertise it is refused, never driven
+// through the standard distribution API.
 const (
 	ociCapabilityTagDigestV1 = "tag-digest/v1"
 	ociCapabilityCopyV1      = "copy/v1"
@@ -80,8 +79,8 @@ type OCICopyResult struct {
 	Digest      string   `json:"digest"`
 	Destination string   `json:"destination"`
 	Tags        []string `json:"tags,omitempty"`
-	// FastPath is true when the server-side copy endpoint handled the copy
-	// (zero blob bytes moved), false when the standard-API fallback ran.
+	// FastPath is always true: the server-side copy endpoint handles every copy
+	// (zero blob bytes moved). The field is kept for output compatibility.
 	FastPath bool `json:"fast_path"`
 }
 
@@ -111,12 +110,10 @@ type OCIRevertResult struct {
 //	putnami cloud packages retag <ref> <tag...>
 //	putnami cloud packages revert <repo>:<tag>
 //
-// copy and retag probe GET /v2/_putnami/capabilities once and use the advertised
-// fast path (POST /v2/_putnami/copy / /v2/_putnami/tag-digest); a registry that
-// does not advertise the capability is driven through the standard OCI
-// distribution API instead. revert has no such fallback: restoring a tag's prior
-// target requires the registry's recorded move history, which the standard API
-// does not expose. Credentials come exclusively from the registry token seam
+// Each verb probes GET /v2/_putnami/capabilities and uses the advertised fast
+// path (POST /v2/_putnami/copy, /v2/_putnami/tag-digest, /v2/_putnami/revert); a
+// registry that does not advertise the capability is refused, and nothing is
+// written to it. Credentials come exclusively from the registry token seam
 // (`cloud login` / `cloud registries setup`); provider credentials are never
 // consulted.
 //
@@ -174,12 +171,8 @@ func ociRunCopy(params map[string]any, rest []string, env map[string]string, ioc
 		return err
 	}
 
-	how := "server-side (metadata only)"
-	if !res.FastPath {
-		how = "via the standard distribution API"
-	}
 	clicore.WriteResult(res, params, ioctx,
-		fmt.Sprintf("Copied %s@%s to %s %s on %s.", res.Source, clicore.ShortDigest(res.Digest), res.Destination, how, baseURL))
+		fmt.Sprintf("Copied %s@%s to %s server-side (metadata only) on %s.", res.Source, clicore.ShortDigest(res.Digest), res.Destination, baseURL))
 	return nil
 }
 
@@ -242,16 +235,14 @@ func ociRunRevert(params map[string]any, rest []string, env map[string]string, i
 }
 
 // ociRevertTag restores a tag to the target the registry recorded before its
-// last move. There is no standard-distribution-API fallback: the prior target
-// lives in the registry's append-only move log, so a registry that does not
-// advertise revert/v1 simply cannot do this — say so rather than pretend.
+// last move. The prior target lives in the registry's append-only move log, so a
+// registry that does not advertise revert/v1 cannot do this — say so rather than
+// pretend.
 func ociRevertTag(ctx context.Context, client *http.Client, baseURL, token string, ref ociRef, sourceRef string) (OCIRevertResult, error) {
 	if !ociServerAdvertises(ctx, client, baseURL, ociCapabilityRevertV1) {
-		return OCIRevertResult{}, clicore.NewError(
-			"this registry does not advertise revert/v1: reverting a tag needs the registry's recorded "+
-				"channel-move history, which the standard distribution API does not expose — "+
-				"retag the intended digest explicitly instead",
-			clicore.ExitAPI)
+		return OCIRevertResult{}, ociCapabilityRefusal(ociCapabilityRevertV1,
+			"reverting a tag needs the registry's recorded channel-move history, which the standard distribution API does not expose",
+			"retag the intended digest explicitly instead")
 	}
 	body := map[string]any{"repository": ref.Repo, "tag": ref.Tag}
 	raw, err := postOCIFastPathJSON(ctx, client, baseURL, token, "revert", body, sourceRef)
@@ -271,22 +262,22 @@ func ociRevertTag(ctx context.Context, client *http.Client, baseURL, token strin
 	return decoded, nil
 }
 
-// ociCopyImage copies src to dst within one Putnami OCI registry. When the
-// registry advertises copy/v1 the whole copy is one server-side call. The
-// fallback drives the standard distribution API against the same registry: a
-// cross-repo blob mount per referenced blob (still zero byte movement inside
-// one registry) plus a manifest PUT. When the registry refuses a mount, the
-// blob is pulled from the source repo and re-pushed monolithically — the only
-// leg that moves bytes, kept as a last resort. Copying between two different
-// registries is out of scope: both refs resolve against the single configured
-// Putnami OCI endpoint.
+// ociCopyImage copies src to dst within one Putnami OCI registry through the
+// copy/v1 server-side call. A registry that does not advertise copy/v1 is
+// refused before anything is read or written: there is no standard-distribution-
+// API fallback. Copying between two different registries is out of scope: both
+// refs resolve against the single configured Putnami OCI endpoint.
 func ociCopyImage(ctx context.Context, client *http.Client, baseURL, token string, src, dst ociRef, sourceRef string) (OCICopyResult, error) {
+	if !ociServerAdvertises(ctx, client, baseURL, ociCapabilityCopyV1) {
+		return OCICopyResult{}, ociCapabilityRefusal(ociCapabilityCopyV1,
+			"copying an image needs the registry's server-side copy, which the standard distribution API does not offer "+
+				"(it cannot copy a multi-arch index's child manifests)",
+			"copy the image with an OCI client such as crane or skopeo instead")
+	}
 	digest := src.Digest
-	var payload []byte
-	var mediaType string
-	var err error
 	if digest == "" {
-		digest, mediaType, payload, err = fetchOCIManifest(ctx, client, baseURL, token, src.Repo, src.reference())
+		var err error
+		digest, err = resolveOCIDigest(ctx, client, baseURL, token, src.Repo, src.reference())
 		if err != nil {
 			return OCICopyResult{}, err
 		}
@@ -295,101 +286,54 @@ func ociCopyImage(ctx context.Context, client *http.Client, baseURL, token strin
 	if dst.Tag != "" {
 		tags = append(tags, dst.Tag)
 	}
-	result := OCICopyResult{Source: src.Repo, Digest: digest, Destination: dst.Repo, Tags: tags}
-
-	if ociServerAdvertises(ctx, client, baseURL, ociCapabilityCopyV1) {
-		body := map[string]any{
-			"source":      src.Repo,
-			"digest":      digest,
-			"destination": dst.Repo,
-			"tags":        tags,
-		}
-		if err := postOCIFastPath(ctx, client, baseURL, token, "copy", body, sourceRef); err != nil {
-			return OCICopyResult{}, err
-		}
-		result.FastPath = true
-		return result, nil
+	body := map[string]any{
+		"source":      src.Repo,
+		"digest":      digest,
+		"destination": dst.Repo,
+		"tags":        tags,
 	}
-
-	// Fallback: standard OCI distribution API against the same registry.
-	if payload == nil {
-		_, mediaType, payload, err = fetchOCIManifest(ctx, client, baseURL, token, src.Repo, digest)
-		if err != nil {
-			return OCICopyResult{}, err
-		}
-	}
-	// The fallback mounts config+layer blobs and re-PUTs one manifest; it does
-	// not chase an index's child manifests, so it would produce a destination
-	// that resolves the index digest but 404s every platform. Refuse it up front
-	// rather than write a broken copy — the copy/v1 fast path (which the Putnami
-	// registry advertises) handles multi-arch; against a registry that does not,
-	// copy each platform manifest by digest.
-	if ociManifestIsIndex(payload) {
-		return OCICopyResult{}, clicore.NewError(
-			"copying a multi-arch image index requires a registry that advertises copy/v1; "+
-				"this registry offers only the standard distribution API, which cannot copy an "+
-				"index's child manifests — copy each platform manifest by digest instead",
-			clicore.ExitAPI)
-	}
-	for _, d := range ociManifestBlobDigests(payload) {
-		if err := mountOrTransferOCIBlob(ctx, client, baseURL, token, src.Repo, dst.Repo, d); err != nil {
-			return OCICopyResult{}, err
-		}
-	}
-	// The manifest PUT creates the destination version; a tagged destination
-	// also moves the tag, a bare one is addressed by digest only.
-	reference := dst.Tag
-	if reference == "" {
-		reference = digest
-	}
-	if err := putOCIManifest(ctx, client, baseURL, token, dst.Repo, reference, mediaType, payload, sourceRef); err != nil {
+	if err := postOCIFastPath(ctx, client, baseURL, token, "copy", body, sourceRef); err != nil {
 		return OCICopyResult{}, err
 	}
-	return result, nil
+	return OCICopyResult{Source: src.Repo, Digest: digest, Destination: dst.Repo, Tags: tags, FastPath: true}, nil
 }
 
-// ociRetagImage assigns tags to the digest ref resolves to. With the
-// tag-digest/v1 fast path all tags land in one digest-addressed call; the
-// fallback re-PUTs the manifest bytes under each tag, which converges to the
-// same end state.
+// ociRetagImage assigns tags to the digest ref resolves to, all in one
+// digest-addressed tag-digest/v1 call. A registry that does not advertise
+// tag-digest/v1 is refused before anything is read or written.
 func ociRetagImage(ctx context.Context, client *http.Client, baseURL, token string, ref ociRef, tags []string, sourceRef string) (OCIRetagResult, error) {
+	if !ociServerAdvertises(ctx, client, baseURL, ociCapabilityTagDigestV1) {
+		return OCIRetagResult{}, ociCapabilityRefusal(ociCapabilityTagDigestV1,
+			"retagging needs the registry's server-side digest tagging, which the standard distribution API does not offer "+
+				"(it can only re-push manifest bytes tag by tag)",
+			"tag the image with an OCI client such as crane or skopeo instead")
+	}
 	digest := ref.Digest
-	var payload []byte
-	var mediaType string
-	var err error
 	if digest == "" {
-		digest, mediaType, payload, err = fetchOCIManifest(ctx, client, baseURL, token, ref.Repo, ref.reference())
+		var err error
+		digest, err = resolveOCIDigest(ctx, client, baseURL, token, ref.Repo, ref.reference())
 		if err != nil {
 			return OCIRetagResult{}, err
 		}
 	}
-	result := OCIRetagResult{Repository: ref.Repo, Digest: digest, Tags: tags}
+	body := map[string]any{
+		"repository": ref.Repo,
+		"digest":     digest,
+		"tags":       tags,
+	}
+	if err := postOCIFastPath(ctx, client, baseURL, token, "tag-digest", body, sourceRef); err != nil {
+		return OCIRetagResult{}, err
+	}
+	return OCIRetagResult{Repository: ref.Repo, Digest: digest, Tags: tags, FastPath: true}, nil
+}
 
-	if ociServerAdvertises(ctx, client, baseURL, ociCapabilityTagDigestV1) {
-		body := map[string]any{
-			"repository": ref.Repo,
-			"digest":     digest,
-			"tags":       tags,
-		}
-		if err := postOCIFastPath(ctx, client, baseURL, token, "tag-digest", body, sourceRef); err != nil {
-			return OCIRetagResult{}, err
-		}
-		result.FastPath = true
-		return result, nil
-	}
-
-	if payload == nil {
-		_, mediaType, payload, err = fetchOCIManifest(ctx, client, baseURL, token, ref.Repo, digest)
-		if err != nil {
-			return OCIRetagResult{}, err
-		}
-	}
-	for _, tag := range tags {
-		if err := putOCIManifest(ctx, client, baseURL, token, ref.Repo, tag, mediaType, payload, sourceRef); err != nil {
-			return OCIRetagResult{}, err
-		}
-	}
-	return result, nil
+// ociCapabilityRefusal is the error a verb returns when the registry does not
+// advertise the capability it needs: it names the missing capability, why the
+// standard distribution API cannot stand in, and what to do instead.
+func ociCapabilityRefusal(capability, why, instead string) error {
+	return clicore.NewError(
+		"this registry does not advertise "+capability+": "+why+" — "+instead,
+		clicore.ExitAPI)
 }
 
 // resolveOCICredentials returns the Putnami OCI registry base URL and bearer
@@ -424,8 +368,7 @@ func resolveOCICredentials(params map[string]any, env map[string]string, ioctx c
 // ociServerAdvertises probes the unauthenticated capabilities route through
 // oci-server's generated client. Any failure — a transport error, a refusal, an
 // older registry without the route, an answer outside the provider contract —
-// means baseline-only, and the caller falls back to the standard distribution
-// API. The probe stays credential-free: the binding declares no credential, so
+// means the capability is not advertised, and the caller refuses the verb. The probe stays credential-free: the binding declares no credential, so
 // this request cannot carry the registry bearer the fast-path calls it gates
 // use.
 func ociServerAdvertises(ctx context.Context, httpClient *http.Client, baseURL, capability string) bool {
@@ -441,10 +384,8 @@ func ociServerAdvertises(ctx context.Context, httpClient *http.Client, baseURL, 
 }
 
 // postOCIFastPath posts a JSON body to /v2/_putnami/<api>. Unlike the probe,
-// a fast-path rejection is surfaced as an error rather than silently retried
-// through the fallback: the registry advertised the capability, so a 4xx here
-// is a real validation/authorization verdict that the fallback would only
-// repeat with more round trips.
+// a fast-path rejection is surfaced as an error: the registry advertised the
+// capability, so a 4xx here is a real validation/authorization verdict.
 func postOCIFastPath(ctx context.Context, client *http.Client, baseURL, token, api string, body map[string]any, sourceRef string) error {
 	_, err := postOCIFastPathJSON(ctx, client, baseURL, token, api, body, sourceRef)
 	return err
@@ -485,161 +426,29 @@ func setSourceRef(req *http.Request, sourceRef string) {
 	}
 }
 
-// fetchOCIManifest resolves a manifest reference (tag or digest) and returns
-// its content digest, media type, and raw payload bytes (never re-encoded, so
-// the digest stays valid).
-func fetchOCIManifest(ctx context.Context, client *http.Client, baseURL, token, repo, reference string) (digest, mediaType string, payload []byte, err error) {
+// resolveOCIDigest resolves a manifest reference (tag or digest) to its content
+// digest.
+func resolveOCIDigest(ctx context.Context, client *http.Client, baseURL, token, repo, reference string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		strings.TrimRight(baseURL, "/")+"/v2/"+repo+"/manifests/"+clicore.URLPathEscape(reference), nil)
 	if err != nil {
-		return "", "", nil, clicore.NewError("build manifest request: "+err.Error(), clicore.ExitAPI)
+		return "", clicore.NewError("build manifest request: "+err.Error(), clicore.ExitAPI)
 	}
 	setBearer(req, token)
 	req.Header.Set("Accept", ociManifestAcceptHeader)
 	resp, body, err := doJSON(client, req)
 	if err != nil {
-		return "", "", nil, err
+		return "", err
 	}
 	if resp.StatusCode >= 400 {
-		return "", "", nil, clicore.NewError(
+		return "", clicore.NewError(
 			fmt.Sprintf("resolve manifest %s/%s: %s: %s", repo, reference, resp.Status, string(body)), clicore.ExitAPI)
 	}
-	digest = resp.Header.Get("Docker-Content-Digest")
-	if digest == "" {
-		sum := sha256.Sum256(body)
-		digest = "sha256:" + hex.EncodeToString(sum[:])
+	if digest := resp.Header.Get("Docker-Content-Digest"); digest != "" {
+		return digest, nil
 	}
-	mediaType = resp.Header.Get("Content-Type")
-	if mediaType == "" {
-		mediaType = "application/vnd.oci.image.manifest.v1+json"
-	}
-	return digest, mediaType, body, nil
-}
-
-// mountOrTransferOCIBlob makes digest readable through dstRepo. It first asks
-// for a cross-repo mount (POST ?mount=&from=), which is metadata-only inside
-// one registry. A 202 means the registry refused the mount and opened a
-// regular upload session instead (the spec-prescribed fallback); only then are
-// the bytes pulled from the source repo and re-pushed monolithically.
-func mountOrTransferOCIBlob(ctx context.Context, client *http.Client, baseURL, token, srcRepo, dstRepo, digest string) error {
-	mountURL := strings.TrimRight(baseURL, "/") + "/v2/" + dstRepo + "/blobs/uploads?" + url.Values{
-		"mount": {digest},
-		"from":  {srcRepo},
-	}.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, mountURL, nil)
-	if err != nil {
-		return clicore.NewError("build blob mount request: "+err.Error(), clicore.ExitAPI)
-	}
-	setBearer(req, token)
-	resp, body, err := doJSON(client, req)
-	if err != nil {
-		return err
-	}
-	switch {
-	case resp.StatusCode == http.StatusCreated:
-		return nil // mounted — no bytes moved
-	case resp.StatusCode == http.StatusAccepted:
-		// Mount refused; pull the blob through the source repo and push it.
-	default:
-		return clicore.NewError(fmt.Sprintf("mount blob %s into %s: %s: %s", digest, dstRepo, resp.Status, string(body)), clicore.ExitAPI)
-	}
-
-	getReq, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		strings.TrimRight(baseURL, "/")+"/v2/"+srcRepo+"/blobs/"+clicore.URLPathEscape(digest), nil)
-	if err != nil {
-		return clicore.NewError("build blob request: "+err.Error(), clicore.ExitAPI)
-	}
-	setBearer(getReq, token)
-	getResp, blobBody, err := doJSON(client, getReq)
-	if err != nil {
-		return err
-	}
-	if getResp.StatusCode >= 400 {
-		return clicore.NewError(fmt.Sprintf("pull blob %s from %s: %s", digest, srcRepo, getResp.Status), clicore.ExitAPI)
-	}
-
-	putURL := strings.TrimRight(baseURL, "/") + "/v2/" + dstRepo + "/blobs/uploads?" + url.Values{
-		"digest": {digest},
-	}.Encode()
-	putReq, err := http.NewRequestWithContext(ctx, http.MethodPost, putURL, bytes.NewReader(blobBody))
-	if err != nil {
-		return clicore.NewError("build blob upload request: "+err.Error(), clicore.ExitAPI)
-	}
-	setBearer(putReq, token)
-	putReq.Header.Set("Content-Type", "application/octet-stream")
-	putResp, putBody, err := doJSON(client, putReq)
-	if err != nil {
-		return err
-	}
-	if putResp.StatusCode >= 400 {
-		return clicore.NewError(fmt.Sprintf("push blob %s to %s: %s: %s", digest, dstRepo, putResp.Status, string(putBody)), clicore.ExitAPI)
-	}
-	return nil
-}
-
-// putOCIManifest pushes the raw manifest payload under reference (tag or
-// digest), preserving the source media type so the content digest holds.
-func putOCIManifest(ctx context.Context, client *http.Client, baseURL, token, repo, reference, mediaType string, payload []byte, sourceRef string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut,
-		strings.TrimRight(baseURL, "/")+"/v2/"+repo+"/manifests/"+clicore.URLPathEscape(reference), bytes.NewReader(payload))
-	if err != nil {
-		return clicore.NewError("build manifest push request: "+err.Error(), clicore.ExitAPI)
-	}
-	setBearer(req, token)
-	req.Header.Set("Content-Type", mediaType)
-	setSourceRef(req, sourceRef)
-	resp, body, err := doJSON(client, req)
-	if err != nil {
-		return err
-	}
-	if resp.StatusCode >= 400 {
-		return clicore.NewError(fmt.Sprintf("push manifest %s/%s: %s: %s", repo, reference, resp.Status, string(body)), clicore.ExitAPI)
-	}
-	return nil
-}
-
-// ociManifestBlobDigests extracts the content-addressed blobs a manifest
-// references (config + layers). Child manifests of an image index are not
-// blobs and are not returned; the fallback rejects an index up front (see
-// ociManifestIsIndex) because it cannot chase those children, while the
-// copy/v1 fast path copies the whole tree server-side.
-func ociManifestBlobDigests(payload []byte) []string {
-	var m struct {
-		Config *struct {
-			Digest string `json:"digest"`
-		} `json:"config"`
-		Layers []struct {
-			Digest string `json:"digest"`
-		} `json:"layers"`
-	}
-	if err := json.Unmarshal(payload, &m); err != nil {
-		return nil
-	}
-	out := make([]string, 0, len(m.Layers)+1)
-	if m.Config != nil && m.Config.Digest != "" {
-		out = append(out, m.Config.Digest)
-	}
-	for _, layer := range m.Layers {
-		if layer.Digest != "" {
-			out = append(out, layer.Digest)
-		}
-	}
-	return out
-}
-
-// ociManifestIsIndex reports whether payload is an image index / manifest list
-// — one that references child platform manifests rather than config + layers.
-// The standard-API fallback cannot copy an index's children, so it refuses one.
-func ociManifestIsIndex(payload []byte) bool {
-	var m struct {
-		Manifests []struct {
-			Digest string `json:"digest"`
-		} `json:"manifests"`
-	}
-	if err := json.Unmarshal(payload, &m); err != nil {
-		return false
-	}
-	return len(m.Manifests) > 0
+	sum := sha256.Sum256(body)
+	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
 // parseOCIRef parses a registry-relative reference: "repo", "repo:tag", or

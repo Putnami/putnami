@@ -214,7 +214,7 @@ func TestValidateConfigUsesLocalArtifactsWithoutPackagingOrNetwork(t *testing.T)
 	if requests != 0 || artifacts != 0 {
 		t.Fatalf("validation requests=%d artifacts=%d", requests, artifacts)
 	}
-	memberPath := configcli.AuthoredConfigMemberPath(root, "my-app")
+	memberPath := filepath.Join(root, ".putnami", "out", "my-app", "config-member", "member.json")
 	if _, statErr := os.Stat(memberPath); !os.IsNotExist(statErr) {
 		t.Fatalf("validation created package artifact %s: %v", memberPath, statErr)
 	}
@@ -245,7 +245,7 @@ func TestValidateConfigRejectsUndeclaredOpaqueDescendants(t *testing.T) {
 	if requests != 0 {
 		t.Fatalf("validation made %d HTTP requests before rejecting opaque descendants", requests)
 	}
-	if _, statErr := os.Stat(configcli.AuthoredConfigMemberPath(root, "my-app")); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(root, ".putnami", "out", "my-app", "config-member", "member.json")); !os.IsNotExist(statErr) {
 		t.Fatalf("rejected validation created a package artifact: %v", statErr)
 	}
 }
@@ -338,7 +338,7 @@ func TestValidateConfigProjectChecksDeclaredMemberAndSkipsUnrelatedProjects(t *t
 		if err := validateConfigProject(map[string]any{"env": "dev"}, []string{"my-app"}, root, clicore.IO{Stdout: func(string) {}}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := os.Stat(configcli.AuthoredConfigMemberPath(root, "my-app")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(root, ".putnami", "out", "my-app", "config-member", "member.json")); !os.IsNotExist(err) {
 			t.Fatalf("validation wrote an artifact: %v", err)
 		}
 	})
@@ -427,11 +427,13 @@ func configMemberSourceFixture(t *testing.T) string {
 		}
 	}
 	writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{
-		"name":    "my-app",
-		"options": map[string]any{"publish": map[string]any{"namespace": "workspace-native"}},
-	})
-	writeJSONFile(t, filepath.Join(root, ".putnami", "cloud-link.json"), map[string]any{
-		"version": 1, "workspace_id": "ws-acme", "environment": "prod", "control_plane_url": "https://control.test",
+		"name": "my-app",
+		"options": map[string]any{
+			"publish": map[string]any{"namespace": "workspace-native"},
+			"@putnami/cloud": map[string]any{"workspace": map[string]any{
+				"version": 1, "workspace_id": "ws-acme", "environment": "prod", "control_plane_url": "https://control.test",
+			}},
+		},
 	})
 	writeJSONFile(t, filepath.Join(root, "schema", "config.json"), map[string]any{
 		"appName": "my-app",

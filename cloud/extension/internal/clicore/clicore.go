@@ -15,13 +15,12 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 )
 
-// Default Putnami Cloud endpoints and the workspace-relative paths of the
-// credential and link files the CLI reads and writes.
+// Default Putnami Cloud endpoints and the workspace-relative path of the
+// credential file the CLI reads and writes.
 const (
 	DefaultAuthURL         = "https://auth.putnami.cloud"
 	DefaultControlPlaneURL = "https://api.putnami.cloud"
 	AuthFileRelative       = ".putnami/auth.json"
-	LinkFileRelative       = ".putnami/cloud-link.json"
 )
 
 // ExitSuccess and related constants alias the shared protocol CLI exit-code

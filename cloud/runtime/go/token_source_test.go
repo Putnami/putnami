@@ -19,7 +19,7 @@ func TestEnvVarTokenSource(t *testing.T) {
 	t.Run("returns env value", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "token-sources", "env-token-source-returns-value")
 		t.Setenv("CONFIG_TEST_TOKEN", "abc123")
-		ts := NewEnvVarTokenSource("CONFIG_TEST_TOKEN")
+		ts := newEnvVarTokenSource("CONFIG_TEST_TOKEN")
 		got, err := ts.Token(context.Background())
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -32,7 +32,7 @@ func TestEnvVarTokenSource(t *testing.T) {
 	t.Run("errors when unset", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "token-sources", "env-token-source-errors-when-unset")
 		t.Setenv("CONFIG_TEST_TOKEN", "")
-		ts := NewEnvVarTokenSource("CONFIG_TEST_TOKEN")
+		ts := newEnvVarTokenSource("CONFIG_TEST_TOKEN")
 		if _, err := ts.Token(context.Background()); err == nil {
 			t.Fatal("expected error when env unset, got nil")
 		}
@@ -40,7 +40,7 @@ func TestEnvVarTokenSource(t *testing.T) {
 
 	t.Run("errors when name empty", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "token-sources", "env-token-source-errors-when-name-empty")
-		ts := NewEnvVarTokenSource("")
+		ts := newEnvVarTokenSource("")
 		if _, err := ts.Token(context.Background()); err == nil {
 			t.Fatal("expected error when name empty, got nil")
 		}
@@ -49,7 +49,7 @@ func TestEnvVarTokenSource(t *testing.T) {
 	t.Run("trims whitespace", func(t *testing.T) {
 		spectest.Proves(t, "cloud/go-runtime-destination", "token-sources", "env-token-source-trims-whitespace")
 		t.Setenv("CONFIG_TEST_TOKEN", "  spaced  ")
-		ts := NewEnvVarTokenSource("CONFIG_TEST_TOKEN")
+		ts := newEnvVarTokenSource("CONFIG_TEST_TOKEN")
 		got, _ := ts.Token(context.Background())
 		if got != "spaced" {
 			t.Errorf("expected trimmed value, got %q", got)
