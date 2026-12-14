@@ -37,6 +37,10 @@
         "With --output=json, impact-plan writes one result envelope whose command is impact-plan and whose data is the ImpactPlan, which ValidateImpactPlan accepts.",
         "The human output is a short summary."
       ]
+    },
+    {
+      "id": "a-mistyped-command-suggests-the-closest",
+      "text": "An undeclared command close to a job or core command is unknown and suggests the closest; else, add an extension."
     }
   ],
   "decisions": [

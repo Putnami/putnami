@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -39,14 +41,15 @@ func printJobCommandHelpForWorkspace(
 // help: it returns the usage error a run of it ends with
 // (engine.UndeclaredCommandsError).
 func printDeclaredJobCommandHelp(command string, extensions []*extension.ExtensionDescription, scope *helpScope) error {
+	requested := strings.Split(command, ",")
 	var undeclared []string
-	for _, name := range strings.Split(command, ",") {
+	for _, name := range requested {
 		if !scope.declares(name) {
 			undeclared = append(undeclared, name)
 		}
 	}
 	if len(undeclared) > 0 {
-		return engine.UndeclaredCommandsError(undeclared)
+		return engine.UndeclaredCommandsError(requested, undeclared, slices.Sorted(maps.Keys(extension.BuildJobMap(extensions))))
 	}
 	printCommandHelp(command, jobCommandFlags(command, extensions), scope)
 	return nil

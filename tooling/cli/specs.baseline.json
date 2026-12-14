@@ -169,6 +169,7 @@
     "cli/hot-path-budgets#planning-processes",
     "cli/hot-path-budgets#selection-allocations",
     "cli/hot-path-budgets#selection-processes",
+    "cli/impact-plan#a-mistyped-command-suggests-the-closest",
     "cli/impact-plan#named-commands",
     "cli/impact-plan#one-projection",
     "cli/impact-plan#one-structured-result",

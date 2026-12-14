@@ -68,6 +68,24 @@
             "the-command-writes-one-envelope"
           ]
         }
+      },
+      {
+        "id": "a-mistyped-command-suggests-the-closest",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-mistyped-job-command-suggests-the-closest-job-command",
+            "a-mistyped-core-command-suggests-the-core-command",
+            "a-command-close-to-none-keeps-the-extension-remedy",
+            "several-mistyped-commands-suggest-the-corrected-run",
+            "the-suggestion-prints-as-try-and-travels-in-error-next",
+            "help-of-a-mistyped-command-suggests-the-same"
+          ]
+        }
       }
     ]
   }

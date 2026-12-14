@@ -15,6 +15,7 @@ import (
 	"go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	internalextension "go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
@@ -385,14 +386,21 @@ func missingRegistryExtensions(cfg *wsproto.Config, extensions []*extension.Exte
 	return missing
 }
 
-// UndeclaredCommandsError is the usage error of a command that no loaded
-// extension declares as a job. It names the commands, comma-joined in the
-// order given, and how to add an extension. Help returns it for the help of
-// such a command, so both say the same thing.
-func UndeclaredCommandsError(commands []string) error {
+// UndeclaredCommandsError is the usage error of a run of requested whose
+// undeclared commands no loaded extension declares as a job. When each of
+// them sits close to a job command of jobCommands or to a core command, it
+// names them as unknown with their closest commands and suggests the
+// corrected command line (commandmeta.MistypedCommands). Otherwise it names
+// the undeclared commands, comma-joined in the order given, and how to add an
+// extension. Help returns it for the help of such a command, so both say the
+// same thing.
+func UndeclaredCommandsError(requested, undeclared, jobCommands []string) error {
+	if err := commandmeta.MistypedCommands(requested, undeclared, jobCommands); err != nil {
+		return err
+	}
 	return protocolcli.Usagef(
 		"no extension of this workspace declares %s; name a language extension in putnami.workspace.json, then run: putnami extensions install",
-		strings.Join(commands, ", "))
+		strings.Join(undeclared, ", "))
 }
 
 // refuseUndeclaredCommands returns the error of a run that names a command no
@@ -426,7 +434,7 @@ func refuseUndeclaredCommands(req *Request, discovered *internalextension.Discov
 		return nil
 	}
 	if len(discovered.Skipped) == 0 {
-		return UndeclaredCommandsError(undeclared)
+		return UndeclaredCommandsError(req.Commands, undeclared, slices.Sorted(maps.Keys(jobs)))
 	}
 	reasons := make([]string, 0, len(discovered.Skipped))
 	for _, skip := range discovered.Skipped {

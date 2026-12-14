@@ -3,6 +3,7 @@ package engine
 import (
 	"io"
 	"os"
+	"strings"
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -146,7 +147,17 @@ func loadRunWorkspace(req *Request) (*workspace.Workspace, *extension.DiscoveryR
 		return nil, nil, protocolcli.ExitCodeForError(err), err
 	}
 	if err := refuseUndeclaredCommands(req, discovered); err != nil {
+		// A structured run writes the failure envelope, whose error.next
+		// carries a suggested command line; a terminal run prints it under
+		// the message as "  Try: <next>", as a structured command does.
 		iox.Fprintf(req.ErrorOut, "putnami: %v\n", err)
+		if machineOutputRequested(req) {
+			result := protocolcli.NewResultV2(strings.Join(req.Commands, ","), protocolcli.ResultData(err), err)
+			result.WorkspaceWarnings = req.workspaceWarnings.Envelope()
+			_, _ = protocolcli.WriteResultV2(req.stdout(), protocolcli.OutputMode(req.Global.Output), result)
+		} else if next := protocolcli.SuggestedNext(err); next != "" {
+			iox.Fprintf(req.ErrorOut, "  Try: %s\n", next)
+		}
 		return nil, nil, protocolcli.ExitCodeForError(err), err
 	}
 	if req.Portable != nil {

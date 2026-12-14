@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"strings"
@@ -253,6 +254,29 @@ func TestJobCommandHelpRefusesAnUndeclaredCommand(t *testing.T) {
 			!strings.Contains(err.Error(), "putnami extensions install") {
 			t.Errorf("help of %s = %v, want a usage error containing %q", tc.command, err, tc.want)
 		}
+	}
+}
+
+// TestJobCommandHelpSuggestsTheClosestCommand pins that the help of a mistyped
+// command says what a run of it says: the command is unknown, the closest
+// declared command is suggested.
+func TestJobCommandHelpSuggestsTheClosestCommand(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/impact-plan", "a-mistyped-command-suggests-the-closest", "help-of-a-mistyped-command-suggests-the-same")
+	exts := []*extension.ExtensionDescription{{
+		Name: "@acme/lang",
+		Jobs: map[string]*extension.JobDefinition{"lint": {Name: "lint"}, "test": {Name: "test"}},
+	}}
+	err := printDeclaredJobCommandHelp("tset", exts, scopeOf("lint", "test"))
+	if err == nil || err.Error() != "unknown command tset (did you mean test?)" ||
+		protocolcli.SuggestedNext(err) != "putnami test" || protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage {
+		t.Fatalf("help of tset = %v (next %q), want the unknown-command usage error suggesting putnami test",
+			err, protocolcli.SuggestedNext(err))
+	}
+	var stderr bytes.Buffer
+	printCommandError(&stderr, err)
+	if want := "putnami: unknown command tset (did you mean test?)\n  Try: putnami test\n"; stderr.String() != want {
+		t.Errorf("help of tset prints %q, want %q", stderr.String(), want)
 	}
 }
 
