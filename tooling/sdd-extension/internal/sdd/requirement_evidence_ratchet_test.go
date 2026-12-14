@@ -14,7 +14,7 @@ import (
 func workspaceConfigWithEvidenceDebt(t *testing.T, debt []string) string {
 	t.Helper()
 	encoded, err := json.MarshalIndent(map[string]any{"name": "w", "options": map[string]any{"sdd": map[string]any{
-		RequirementEvidenceOption: map[string]any{"debt": debt},
+		requirementEvidenceOption: map[string]any{"debt": debt},
 	}}}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func evidenceDebtOptions(debt ...string) map[string]map[string]any {
 	for _, entry := range debt {
 		entries = append(entries, entry)
 	}
-	return map[string]map[string]any{"sdd": {RequirementEvidenceOption: map[string]any{"debt": entries}}}
+	return map[string]map[string]any{"sdd": {requirementEvidenceOption: map[string]any{"debt": entries}}}
 }
 
 // The requirement-evidence debt list only shrinks: a new entry fails naming
@@ -43,7 +43,7 @@ func TestANewEvidenceDebtEntryFailsNamingIt(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "1 new debt entry") {
 		t.Fatalf("err = %v, want one new debt entry", err)
 	}
-	want := []string{ErrorCodeGrownEvidenceDebt + " putnami.workspace.json#options.sdd.requirementEvidence.debt[1]"}
+	want := []string{errorCodeGrownEvidenceDebt + " putnami.workspace.json#options.sdd.requirementEvidence.debt[1]"}
 	if got := coverageRatchetFindings(report); !reflect.DeepEqual(got, want) {
 		t.Fatalf("findings = %v, want %v", got, want)
 	}
@@ -65,7 +65,7 @@ func TestAnUnadoptedMergeBaseAdoptsTheEvidenceGate(t *testing.T) {
 	repo, root := coverageRatchetRepository(t, "", nil)
 	commitFile(t, repo, "putnami.workspace.json", workspaceConfigWithEvidenceDebt(t, []string{"a/f#x"}), "chore: adopt")
 	report, err := BuildFeatureCoverageRatchetResult(root, evidenceDebtOptions("a/f#x"), "main")
-	if err != nil || !strings.Contains(report.Note, "adopts the gate") || !strings.Contains(report.Note, RequirementEvidenceOption) {
+	if err != nil || !strings.Contains(report.Note, "adopts the gate") || !strings.Contains(report.Note, requirementEvidenceOption) {
 		t.Fatalf("report = %+v, err = %v; want a note that the change adopts the evidence gate", report, err)
 	}
 }

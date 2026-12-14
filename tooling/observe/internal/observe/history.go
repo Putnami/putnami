@@ -153,7 +153,7 @@ func RunHistory(ctx context.Context, opts HistoryOptions) History {
 		h.Diagnostics = append(h.Diagnostics, diag.Diagnostic{Severity: diag.Info, Code: CodeHistoryParentMissing, Field: "history",
 			Message: fmt.Sprintf("%s of the window %s no parent in this clone and %s skipped: a root commit, or the edge of a shallow clone", count(skipped, "commit"), hasHave(skipped), isAre(skipped))})
 	}
-	sampled := SampleCommits(withParent, limit)
+	sampled := sampleCommits(withParent, limit)
 	if len(sampled) == 0 {
 		return h
 	}
@@ -200,9 +200,9 @@ func RunHistory(ctx context.Context, opts HistoryOptions) History {
 	return h
 }
 
-// SampleCommits keeps at most limit commits, evenly spread from the first to
+// sampleCommits keeps at most limit commits, evenly spread from the first to
 // the last.
-func SampleCommits(commits []gitbase.Commit, limit int) []gitbase.Commit {
+func sampleCommits(commits []gitbase.Commit, limit int) []gitbase.Commit {
 	if len(commits) <= limit {
 		return commits
 	}
@@ -291,14 +291,14 @@ func observeCommit(ctx context.Context, opts Options, c gitbase.Commit, branch s
 	opts.Overrides = ci.Overrides{Base: c.Parent, Head: c.SHA}
 	o := Run(ctx, opts)
 	o.Subject.Branch = branch
-	o.CI.RunID = HistoryRunID(c.SHA)
+	o.CI.RunID = historyRunID(c.SHA)
 	return o
 }
 
-// HistoryRunID is the run id of a commit's evidence document: the evidence
+// historyRunID is the run id of a commit's evidence document: the evidence
 // reporter derives its submission id from it, so every upload of a commit
 // carries the same one.
-func HistoryRunID(sha string) string {
+func historyRunID(sha string) string {
 	return HistoryRunPrefix + sha
 }
 

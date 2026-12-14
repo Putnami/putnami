@@ -16,11 +16,11 @@ import (
 	"fmt"
 )
 
-// PlanProtocolVersion is the version of the plan format.
-const PlanProtocolVersion = 1
+// planProtocolVersion is the version of the plan format.
+const planProtocolVersion = 1
 
-// PlanSchemaFile is the JSON Schema of the plan format, in schemas/.
-const PlanSchemaFile = "change-plan.v1.json"
+// planSchemaFile is the JSON Schema of the plan format, in schemas/.
+const planSchemaFile = "change-plan.v1.json"
 
 //go:embed schemas/*.json
 var schemaFiles embed.FS
@@ -41,12 +41,12 @@ type Slice struct {
 	Endpoints      int      `json:"endpoints"`
 	Screens        int      `json:"screens"`
 	SensitiveZones []string `json:"sensitiveZones"`
-	Effort         *Effort  `json:"effort,omitempty"`
+	Effort         *effort  `json:"effort,omitempty"`
 }
 
-// Effort is the model and the reasoning level a slice is planned for. Both
+// effort is the model and the reasoning level a slice is planned for. Both
 // are free tokens: the estimate does not read them.
-type Effort struct {
+type effort struct {
 	Model     string `json:"model"`
 	Reasoning string `json:"reasoning"`
 }
@@ -62,7 +62,7 @@ const (
 // planRules is the plan format. schemas/change-plan.v1.json states the same
 // members and bounds; a test fails when the two differ.
 var planRules = []rule{
-	{name: "protocolVersion", kind: kindInteger, required: true, min: PlanProtocolVersion, max: PlanProtocolVersion},
+	{name: "protocolVersion", kind: kindInteger, required: true, min: planProtocolVersion, max: planProtocolVersion},
 	{name: "issue", kind: kindString, required: true, min: 1, max: 64, pattern: issuePattern},
 	{name: "slices", kind: kindObjectList, required: true, min: 1, max: 50, fields: sliceRules},
 }
@@ -86,11 +86,11 @@ func init() {
 	compileRules(tableRules)
 }
 
-// ParsePlan reads a plan strictly: valid UTF-8, one JSON object, no repeated
+// parsePlan reads a plan strictly: valid UTF-8, one JSON object, no repeated
 // member, no member the format does not name, and every value within its
 // bounds. Slice keys are unique. An error names the path of the first value
 // it refuses.
-func ParsePlan(data []byte) (Plan, error) {
+func parsePlan(data []byte) (Plan, error) {
 	value, err := decodeStrict(data, "plan")
 	if err != nil {
 		return Plan{}, err

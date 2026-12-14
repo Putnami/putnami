@@ -626,11 +626,11 @@ func TestAggregatePinsMissingStaleContradictedAndContiguousMaturity(t *testing.T
 	if feature.Current != featureproto.MaturityCoded {
 		t.Fatalf("Current = %q, want coded", feature.Current)
 	}
-	states := make(map[string]VerificationState)
+	states := make(map[string]verificationState)
 	for _, requirement := range feature.Requirements {
 		states[requirement.ID] = requirement.State
 	}
-	want := map[string]VerificationState{
+	want := map[string]verificationState{
 		"implementation": VerificationVerified,
 		"integration":    VerificationStale,
 		"default":        VerificationMissing,

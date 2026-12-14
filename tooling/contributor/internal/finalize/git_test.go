@@ -18,7 +18,7 @@ import (
 
 func TestNativeGitReadBoundaryRejectsWritingVerbs(t *testing.T) {
 	t.Parallel()
-	g := NativeGit{Root: t.TempDir()}
+	g := nativeGit{Root: t.TempDir()}
 	for _, verb := range []string{"commit", "push", "config"} {
 		if _, err := g.run(verb); err == nil || !strings.Contains(err.Error(), "unsupported read-only git operation") {
 			t.Fatalf("read boundary accepted %q: %v", verb, err)
@@ -66,7 +66,7 @@ func TestNativeGitPushThatHangsTimesOut(t *testing.T) {
 	t.Cleanup(func() { gitWriteTimeout = previous })
 	root := hangingPushRepo(t)
 	started := time.Now()
-	err := (NativeGit{Root: root}).Push(context.Background(), "fix/hang")
+	err := (nativeGit{Root: root}).Push(context.Background(), "fix/hang")
 	if err == nil || !strings.Contains(err.Error(), "timed out after 200ms") {
 		t.Fatalf("hanging push: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestNativeGitCommitMessagesNeverRunsConfiguredVerifier(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
-	messages, err := (NativeGit{Root: root}).CommitMessages(base)
+	messages, err := (nativeGit{Root: root}).CommitMessages(base)
 	if err != nil || len(messages) != 1 || messages[0].Text != "feat: English title\n\nBody kept exactly" {
 		t.Fatalf("commit body changed: messages=%+v err=%v", messages, err)
 	}
@@ -195,7 +195,7 @@ func rebaseFixture(t *testing.T) (root, origin, pushed string, run func(string, 
 	run(root, "push", "-q", "origin", "main")
 	run(root, "switch", "-q", "-c", "fix/rebase")
 	run(root, "commit", "-q", "--allow-empty", "-m", "fix: first slice")
-	if err := (NativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
+	if err := (nativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
 		t.Fatalf("first push: %v", err)
 	}
 	pushed = run(root, "rev-parse", "HEAD")
@@ -232,7 +232,7 @@ func pushFromElsewhere(t *testing.T, origin string, run func(string, ...string) 
 func TestNativeGitPushPublishesARebasedBranch(t *testing.T) {
 	t.Parallel()
 	root, origin, _, run := rebaseFixture(t)
-	if err := (NativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
+	if err := (nativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
 		t.Fatalf("push of the rebased branch: %v", err)
 	}
 	if got, want := run(origin, "rev-parse", "refs/heads/fix/rebase"), run(root, "rev-parse", "HEAD"); got != want {
@@ -240,7 +240,7 @@ func TestNativeGitPushPublishesARebasedBranch(t *testing.T) {
 	}
 	// The next rebase leases on the head this push wrote.
 	run(root, "commit", "-q", "--amend", "--allow-empty", "-m", "fix: first slice, amended")
-	if err := (NativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
+	if err := (nativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
 		t.Fatalf("push of the amended branch: %v", err)
 	}
 	if got, want := run(origin, "rev-parse", "refs/heads/fix/rebase"), run(root, "rev-parse", "HEAD"); got != want {
@@ -257,8 +257,8 @@ func TestNativeGitPushRefusesToReplaceAnotherPush(t *testing.T) {
 			// A fetch moves the remote-tracking ref without a push from here.
 			run(root, "fetch", "-q", "origin")
 		}
-		err := (NativeGit{Root: root}).Push(context.Background(), "fix/rebase")
-		refused := (*PushRefusedError)(nil)
+		err := (nativeGit{Root: root}).Push(context.Background(), "fix/rebase")
+		refused := (*pushRefusedError)(nil)
 		if !errors.As(err, &refused) || refused.Pushed != pushed {
 			t.Fatalf("fetched=%v: the push did not refuse another push: %v", fetched, err)
 		}
@@ -274,7 +274,7 @@ func TestNativeGitPushPublishesAfterIntegratingAnotherPush(t *testing.T) {
 	pushFromElsewhere(t, origin, run)
 	run(root, "pull", "-q", "--rebase", "origin", "fix/rebase")
 	run(root, "commit", "-q", "--allow-empty", "-m", "fix: second slice")
-	if err := (NativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
+	if err := (nativeGit{Root: root}).Push(context.Background(), "fix/rebase"); err != nil {
 		t.Fatalf("push after integrating another push: %v", err)
 	}
 	if got, want := run(origin, "rev-parse", "refs/heads/fix/rebase"), run(root, "rev-parse", "HEAD"); got != want {
@@ -288,8 +288,8 @@ func TestNativeGitPushWithoutARecordedPushOnlyFastForwards(t *testing.T) {
 	// Expire the reflog: this checkout keeps no record of its push.
 	run(root, "reflog", "expire", "--expire=all", "refs/remotes/origin/fix/rebase")
 	before := run(origin, "rev-parse", "refs/heads/fix/rebase")
-	err := (NativeGit{Root: root}).Push(context.Background(), "fix/rebase")
-	if refused := (*PushRefusedError)(nil); !errors.As(err, &refused) || refused.Pushed != "" || !strings.Contains(err.Error(), "records no push") {
+	err := (nativeGit{Root: root}).Push(context.Background(), "fix/rebase")
+	if refused := (*pushRefusedError)(nil); !errors.As(err, &refused) || refused.Pushed != "" || !strings.Contains(err.Error(), "records no push") {
 		t.Fatalf("push without a recorded push: %v", err)
 	}
 	if got := run(origin, "rev-parse", "refs/heads/fix/rebase"); got != before {

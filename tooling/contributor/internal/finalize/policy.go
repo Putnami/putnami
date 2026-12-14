@@ -35,7 +35,7 @@ type Policy struct {
 			// MergeQueue lists the base branches that merge through a merge
 			// queue whose run is the hosted gate: --gate ci toward one of
 			// them waits for no check on the head.
-			MergeQueue MergeQueueBases `json:"mergeQueue"`
+			MergeQueue mergeQueueBases `json:"mergeQueue"`
 		} `json:"ciGate"`
 	} `json:"verification"`
 	Publication struct {
@@ -65,13 +65,13 @@ func (a *AutoMerge) UnmarshalJSON(data []byte) error {
 	return fmt.Errorf(`publication.autoMerge must be "squash" or false, not %s`, data)
 }
 
-// MergeQueueBases is verification.ciGate.mergeQueue: the base branches that
+// mergeQueueBases is verification.ciGate.mergeQueue: the base branches that
 // merge through a merge queue. Absent, null or empty names none.
-type MergeQueueBases []string
+type mergeQueueBases []string
 
 // UnmarshalJSON accepts null or a list of distinct nonempty branch names with
 // no surrounding space, and refuses any other value.
-func (m *MergeQueueBases) UnmarshalJSON(data []byte) error {
+func (m *mergeQueueBases) UnmarshalJSON(data []byte) error {
 	if strings.TrimSpace(string(data)) == "null" {
 		*m = nil
 		return nil
@@ -91,7 +91,7 @@ func (m *MergeQueueBases) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func ReadPolicy(root string) (Policy, error) {
+func readPolicy(root string) (Policy, error) {
 	var document struct {
 		Options map[string]json.RawMessage `json:"options"`
 	}
@@ -150,7 +150,7 @@ var (
 	closingDirective = regexp.MustCompile(`(?im)(^|\s)(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)[:,]?\s+(([^\s#]+/)?[^\s#]+#|#|https?://[^\s]+/issues/)[[:alnum:]_-]+`)
 )
 
-func ValidateTitle(title string, paths []string) error {
+func validateTitle(title string, paths []string) error {
 	if !titlePattern.MatchString(title) {
 		return errors.New("title must use Conventional Commits")
 	}
@@ -172,9 +172,9 @@ func ValidateTitle(title string, paths []string) error {
 	return nil
 }
 
-// NormalizeBody joins wrapped prose while keeping blank lines, list items,
+// normalizeBody joins wrapped prose while keeping blank lines, list items,
 // fenced blocks and indented code at their original boundaries.
-func NormalizeBody(input string) string {
+func normalizeBody(input string) string {
 	var output []string
 	held := ""
 	flush := func() {
@@ -235,7 +235,7 @@ func listItem(line string) bool {
 	return trim[i+1] == ' ' || trim[i+1] == '\t'
 }
 
-func ValidatePublicationText(title, body, proof string, policy Policy) error {
+func validatePublicationText(title, body, proof string, policy Policy) error {
 	if heading.MatchString(body) {
 		return errors.New("proposal body must have no Markdown headings")
 	}
@@ -255,9 +255,9 @@ func ValidatePublicationText(title, body, proof string, policy Policy) error {
 	return nil
 }
 
-func PartialClosing(text string) bool { return closingDirective.MatchString(text) }
+func partialClosing(text string) bool { return closingDirective.MatchString(text) }
 
-func TaskReference(policy Policy, task collab.Task, partial bool) (string, error) {
+func taskReference(policy Policy, task collab.Task, partial bool) (string, error) {
 	if task.Ref.Source == "" || task.Ref.ID == "" {
 		return "", errors.New("task reference is incomplete")
 	}
@@ -289,16 +289,16 @@ func TaskReference(policy Policy, task collab.Task, partial bool) (string, error
 	return "", errors.New("taskReference must contain {url} or {id}")
 }
 
-// BoundTaskReference allows an id-only closing template only when the
+// boundTaskReference allows an id-only closing template only when the
 // resolved proposals binding itself proves it publishes where the task lives.
 // Policy text alone cannot establish where the provider will publish.
-func BoundTaskReference(policy Policy, task collab.Task, partial bool, proposals, tasks collab.Capabilities) (string, error) {
+func boundTaskReference(policy Policy, task collab.Task, partial bool, proposals, tasks collab.Capabilities) (string, error) {
 	if !partial && strings.Contains(policy.Publication.TaskReference, "{id}") {
 		if !strings.EqualFold(task.Ref.Source, policy.Proposals.Source) || !bindingLocates(proposals, tasks, task.Ref.Source) {
 			return "", errors.New("id-only taskReference requires the actual proposal binding and task to serve the same source; use {url}")
 		}
 	}
-	return TaskReference(policy, task, partial)
+	return taskReference(policy, task, partial)
 }
 
 // bindingLocates reports whether the proposals binding publishes in source. It

@@ -89,30 +89,30 @@ func KindOf(file string) (Kind, bool) {
 	case YarnLock:
 		return Kind{EcosystemNPM, ReadYarnLock}, true
 	case BunLock:
-		return Kind{EcosystemNPM, ReadBunLock}, true
+		return Kind{EcosystemNPM, readBunLock}, true
 	case ComposerLock:
-		return Kind{EcosystemComposer, ReadComposerLock}, true
+		return Kind{EcosystemComposer, readComposerLock}, true
 	case UVLock:
-		return Kind{EcosystemPyPI, ReadUVLock}, true
+		return Kind{EcosystemPyPI, readUVLock}, true
 	case PoetryLock:
-		return Kind{EcosystemPyPI, ReadPoetryLock}, true
+		return Kind{EcosystemPyPI, readPoetryLock}, true
 	case GradleLock, SettingsLock:
-		return Kind{EcosystemMaven, ReadGradleLockfile}, true
+		return Kind{EcosystemMaven, readGradleLockfile}, true
 	case PackageResolved:
-		return Kind{EcosystemSwift, ReadPackageResolved}, true
+		return Kind{EcosystemSwift, readPackageResolved}, true
 	case PodfileLock:
-		return Kind{EcosystemCocoaPods, ReadPodfileLock}, true
+		return Kind{EcosystemCocoaPods, readPodfileLock}, true
 	case PubspecLock:
-		return Kind{EcosystemPub, ReadPubspecLock}, true
+		return Kind{EcosystemPub, readPubspecLock}, true
 	case NuGetLock:
-		return Kind{EcosystemNuGet, ReadNuGetLock}, true
+		return Kind{EcosystemNuGet, readNuGetLock}, true
 	case GemfileLock:
-		return Kind{EcosystemGem, ReadGemfileLock}, true
+		return Kind{EcosystemGem, readGemfileLock}, true
 	case CargoLock:
-		return Kind{EcosystemCargo, ReadCargoLock}, true
+		return Kind{EcosystemCargo, readCargoLock}, true
 	}
 	if strings.HasSuffix(path.Base(file), VersionCatalogSuffix) && path.Base(path.Dir(file)) == "gradle" {
-		return Kind{EcosystemMaven, ReadVersionCatalog}, true
+		return Kind{EcosystemMaven, readVersionCatalog}, true
 	}
 	return Kind{}, false
 }

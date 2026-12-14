@@ -119,9 +119,9 @@ func TestDerive_SelectsExactPublicGetRoutesSortedAndCapped(t *testing.T) {
 	}
 	validContract(t, contract)
 
-	// Capped at MaxRequests, keeping the first paths in sorted order.
+	// Capped at maxRequests, keeping the first paths in sorted order.
 	var many []httproutes.Route
-	for i := 0; i < MaxRequests+5; i++ {
+	for i := 0; i < maxRequests+5; i++ {
 		many = append(many, route(httproutes.MatchExact, fmt.Sprintf("/r%02d", i), true, "GET"))
 	}
 	ws, project = fixtureProject(t, ".gen/schema", many)
@@ -129,7 +129,7 @@ func TestDerive_SelectsExactPublicGetRoutesSortedAndCapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(capped.Requests) != MaxRequests || capped.Requests[0].Path != "/r00" || capped.Requests[MaxRequests-1].Path != "/r24" {
+	if len(capped.Requests) != maxRequests || capped.Requests[0].Path != "/r00" || capped.Requests[maxRequests-1].Path != "/r24" {
 		t.Errorf("capped contract = %v", requestIDs(capped))
 	}
 	if capped.DerivedFrom[0].Path != "app/.gen/schema/http-routes.json" {
@@ -274,7 +274,7 @@ func TestDerive_RefusesAnInvalidInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, err := Derive(ws, project, "")
-	var invalid *InvalidInventoryError
+	var invalid *invalidInventoryError
 	if !errors.As(err, &invalid) || invalid.Path != "app/schema/http-routes.json" || !strings.Contains(err.Error(), "invalid") {
 		t.Fatalf("err = %v, want an InvalidInventoryError naming the file", err)
 	}
@@ -340,7 +340,7 @@ func TestResolvePlatform_ReadsTheInventory(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			ws, project := fixtureProject(t, ".gen/schema", tc.routes)
-			got, err := ResolvePlatform(ws, project, tc.explicit)
+			got, err := resolvePlatform(ws, project, tc.explicit)
 			if err != nil || got != tc.want {
 				t.Fatalf("ResolvePlatform = %+v, %v; want %+v", got, err, tc.want)
 			}
@@ -350,21 +350,21 @@ func TestResolvePlatform_ReadsTheInventory(t *testing.T) {
 	// No inventory: the root without a readiness route, and Derive reports the
 	// missing inventory.
 	ws, project := fixtureProject(t, "schema", nil)
-	if got, err := ResolvePlatform(ws, project, ""); err != nil || got != (Platform{}) {
+	if got, err := resolvePlatform(ws, project, ""); err != nil || got != (Platform{}) {
 		t.Fatalf("no inventory = %+v, %v; want the root without a readiness route", got, err)
 	}
 
 	// The pair under two prefixes is a guess qualification refuses to make.
 	ws, project = fixtureProject(t, "schema", append(append(platformUnder(""), platformUnder("/_")...), app))
-	_, err := ResolvePlatform(ws, project, "")
-	var ambiguous *AmbiguousPlatformPrefixError
+	_, err := resolvePlatform(ws, project, "")
+	var ambiguous *ambiguousPlatformPrefixError
 	if !errors.As(err, &ambiguous) || strings.Join(ambiguous.Prefixes, ",") != ",/_" {
 		t.Fatalf("error = %v, want an AmbiguousPlatformPrefixError naming the root and /_", err)
 	}
 	if !strings.Contains(err.Error(), "(/, /_)") || !strings.Contains(err.Error(), "--platform-prefix") {
 		t.Fatalf("error %q must name both prefixes and the flag", err)
 	}
-	if got, err := ResolvePlatform(ws, project, "/_"); err != nil || got != (Platform{Prefix: "/_", ReadinessRoute: true}) {
+	if got, err := resolvePlatform(ws, project, "/_"); err != nil || got != (Platform{Prefix: "/_", ReadinessRoute: true}) {
 		t.Fatalf("the flag must resolve an ambiguous inventory: %+v, %v", got, err)
 	}
 }

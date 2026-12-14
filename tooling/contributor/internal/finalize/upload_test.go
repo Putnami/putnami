@@ -18,9 +18,9 @@ import (
 const finalizeUploads = "finalize-uploads-screenshots"
 
 // twoWebProjects touches one page of apps/admin and one of apps/web.
-func twoWebProjects(context.Context, string, string, []string) ([]TouchedProject, error) {
+func twoWebProjects(context.Context, string, string, []string) ([]touchedProject, error) {
 	page := []screens.Page{{File: "src/app/tasks/page.tsx", Route: "/tasks", Before: true, After: true}}
-	return []TouchedProject{{Project: "apps/admin", Pages: page}, {Project: "apps/web", Pages: page}}, nil
+	return []touchedProject{{Project: "apps/admin", Pages: page}, {Project: "apps/web", Pages: page}}, nil
 }
 
 // uploadFixture is a ready publication of a web change with a manifest of
@@ -69,7 +69,7 @@ func TestFinalizeUploadsEachAcceptedManifestBeforeTheVerificationComment(t *test
 		t.Fatalf("writes ran in the order %v, want the uploads between the publication and the verification comment", order)
 	}
 	// Both manifests hold the same eight images, so the second sends none.
-	uploaded := &ScreenshotsUpload{Manifests: []UploadedManifest{{Project: "apps/admin", Captures: 8, Uploaded: 8}, {Project: "apps/web", Captures: 8, Uploaded: 0}}}
+	uploaded := &screenshotsUpload{Manifests: []uploadedManifest{{Project: "apps/admin", Captures: 8, Uploaded: 8}, {Project: "apps/web", Captures: 8, Uploaded: 0}}}
 	if got := result.ScreenshotsUpload; got == nil || got.Skipped != "" || !slices.Equal(got.Manifests, uploaded.Manifests) {
 		t.Fatalf("report = %+v, want %+v", got, uploaded)
 	}

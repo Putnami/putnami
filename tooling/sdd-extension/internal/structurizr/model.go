@@ -92,9 +92,9 @@ func Read(path string) (*Workspace, error) {
 		return nil, err
 	}
 	if strings.EqualFold(filepath.Ext(path), ".json") {
-		return ParseJSON(data, filepath.Base(path))
+		return parseJSON(data, filepath.Base(path))
 	}
-	return ParseDSL(data, filepath.Base(path))
+	return parseDSL(data, filepath.Base(path))
 }
 
 // Error is a read failure at a source position.

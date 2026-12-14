@@ -561,7 +561,7 @@ func readFeatureDocuments(reader Reader, root string, diagnostics *[]diag.Diagno
 	if len(names) == 0 {
 		return nil, false
 	}
-	if len(names) > MaxFeatureDocuments {
+	if len(names) > maxFeatureDocuments {
 		*diagnostics = append(*diagnostics, diag.Errorf(featureproto.ErrorCodeSensitiveContent, directoryPath,
 			"feature directory exceeds the bounded document limit"))
 		return nil, true

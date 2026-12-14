@@ -625,7 +625,7 @@ func TestAnXCResultBundleIsATestAndCoverageReport(t *testing.T) {
 	if !reflect.DeepEqual(reports, want) {
 		t.Fatalf("reports:\n got %+v\nwant %+v", reports, want)
 	}
-	if IsXCResultBundle(filepath.Join(root, "notes", "plain.xcresult")) || !IsXCResultBundle(filepath.Join(root, "build", "Test.xcresult")) {
+	if isXCResultBundle(filepath.Join(root, "notes", "plain.xcresult")) || !isXCResultBundle(filepath.Join(root, "build", "Test.xcresult")) {
 		t.Error("a bundle is a .xcresult directory with an Info.plist")
 	}
 }

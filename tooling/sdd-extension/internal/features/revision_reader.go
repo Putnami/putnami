@@ -21,17 +21,17 @@ import (
 
 const maxGitSymlinkHops = 40
 
-// GitTreeReader reads one immutable commit directly from Git's object database.
+// gitTreeReader reads one immutable commit directly from Git's object database.
 // It never checks out a path, creates a worktree, or consults index/worktree
 // bytes for repository content.
-type GitTreeReader struct {
+type gitTreeReader struct {
 	repoRoot string
 	commit   string
 }
 
-// NewGitTreeReader resolves revision once and pins every subsequent read to the
+// newGitTreeReader resolves revision once and pins every subsequent read to the
 // resulting immutable commit object ID.
-func NewGitTreeReader(repoRoot, revision string) (*GitTreeReader, error) {
+func newGitTreeReader(repoRoot, revision string) (*gitTreeReader, error) {
 	absolute, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, fmt.Errorf("resolve repository root: %w", err)
@@ -48,17 +48,17 @@ func NewGitTreeReader(repoRoot, revision string) (*GitTreeReader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &GitTreeReader{repoRoot: filepath.Clean(resolvedRoot), commit: commit}, nil
+	return &gitTreeReader{repoRoot: filepath.Clean(resolvedRoot), commit: commit}, nil
 }
 
 // Revision returns the reader's immutable, lower-case commit metadata.
-func (reader *GitTreeReader) Revision() Revision {
+func (reader *gitTreeReader) Revision() Revision {
 	return Revision{Kind: RevisionKindGit, Commit: "git:" + reader.commit}
 }
 
 // ReadFile reads one contained regular/executable blob, following only relative
 // symlinks that remain inside the selected discovery root.
-func (reader *GitTreeReader) ReadFile(root, relative string) ([]byte, error) {
+func (reader *gitTreeReader) ReadFile(root, relative string) ([]byte, error) {
 	if code := validateRelativePath(relative, false); code != "" {
 		return nil, newReaderError(code, nil)
 	}
@@ -84,7 +84,7 @@ func (reader *GitTreeReader) ReadFile(root, relative string) ([]byte, error) {
 }
 
 // ReadDir lists direct tree members without walking descendants.
-func (reader *GitTreeReader) ReadDir(root, relative string) ([]DirEntry, error) {
+func (reader *gitTreeReader) ReadDir(root, relative string) ([]DirEntry, error) {
 	if code := validateRelativePath(relative, false); code != "" {
 		return nil, newReaderError(code, nil)
 	}
@@ -114,7 +114,7 @@ func (reader *GitTreeReader) ReadDir(root, relative string) ([]DirEntry, error) 
 }
 
 // SourceBinding computes source-v1 from the selected immutable tree.
-func (reader *GitTreeReader) SourceBinding(root string) (string, error) {
+func (reader *gitTreeReader) SourceBinding(root string) (string, error) {
 	rootPath, err := reader.resolveRoot(root)
 	if err != nil {
 		return "", err
@@ -122,7 +122,7 @@ func (reader *GitTreeReader) SourceBinding(root string) (string, error) {
 	return internalgit.CommitSourceBinding(reader.repoRoot, reader.commit, rootPath)
 }
 
-func (reader *GitTreeReader) directoryExists(relative string) (bool, error) {
+func (reader *gitTreeReader) directoryExists(relative string) (bool, error) {
 	if code := validateRelativePath(relative, false); code != "" {
 		return false, newReaderError(code, nil)
 	}
@@ -136,7 +136,7 @@ func (reader *GitTreeReader) directoryExists(relative string) (bool, error) {
 	return entry.Type == "tree", nil
 }
 
-func (reader *GitTreeReader) resolveRoot(root string) (string, error) {
+func (reader *gitTreeReader) resolveRoot(root string) (string, error) {
 	if code := validateRelativePath(root, true); code != "" {
 		return "", newReaderError(code, nil)
 	}
@@ -153,7 +153,7 @@ func (reader *GitTreeReader) resolveRoot(root string) (string, error) {
 	return resolved, nil
 }
 
-func (reader *GitTreeReader) resolvePath(repoPath, boundary string, hops int) (internalgit.TreeEntry, string, error) {
+func (reader *gitTreeReader) resolvePath(repoPath, boundary string, hops int) (internalgit.TreeEntry, string, error) {
 	if hops > maxGitSymlinkHops {
 		return internalgit.TreeEntry{}, "", newReaderError(ReaderErrorUnsupportedFile, nil)
 	}
@@ -237,7 +237,7 @@ type RevisionEvaluation struct {
 // and feature inputs, then evaluates them through the same aggregation engine
 // as the current-worktree commands.
 func EvaluateGitRevision(repoRoot, revision string) (RevisionEvaluation, error) {
-	reader, err := NewGitTreeReader(repoRoot, revision)
+	reader, err := newGitTreeReader(repoRoot, revision)
 	if err != nil {
 		return RevisionEvaluation{}, err
 	}
@@ -262,12 +262,12 @@ type revisionPutnamiConfig struct {
 }
 
 type revisionWorkspaceLoader struct {
-	reader      *GitTreeReader
+	reader      *gitTreeReader
 	configs     map[string]revisionPutnamiConfig
 	diagnostics []diag.Diagnostic
 }
 
-func loadRevisionWorkspace(reader *GitTreeReader) (*workspace.Workspace, []diag.Diagnostic) {
+func loadRevisionWorkspace(reader *gitTreeReader) (*workspace.Workspace, []diag.Diagnostic) {
 	loader := &revisionWorkspaceLoader{reader: reader, configs: make(map[string]revisionPutnamiConfig)}
 	data, err := reader.ReadFile("", workspaceproto.WorkspaceConfigFilename)
 	if err != nil {

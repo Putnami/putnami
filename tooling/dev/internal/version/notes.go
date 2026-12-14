@@ -173,7 +173,7 @@ func (c Command) prepareNotes(ctx context.Context, lines []wire.VersionLine, req
 	if changelogHolds(string(existing), release.version) {
 		return lineNotes{}, protocolcli.InvalidConfigf("%s already holds a section for %s", changelog, release.version)
 	}
-	release.notes = RenderChangelog(name, release.version, release.line.Commits)
+	release.notes = renderChangelog(name, release.version, release.line.Commits)
 	return release, nil
 }
 
@@ -207,7 +207,7 @@ func (c Command) commitNotes(ctx context.Context, releases []lineNotes) error {
 	message := "chore(release): prepare the release notes\n"
 	for _, release := range releases {
 		scopePath := release.line.Line
-		if err := PrependChangelog(c.changelogPath(scopePath), changelogTitle(scopePath), release.notes); err != nil {
+		if err := prependChangelog(c.changelogPath(scopePath), changelogTitle(scopePath), release.notes); err != nil {
 			return err
 		}
 		add = append(add, changelogRelPath(scopePath))

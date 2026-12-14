@@ -24,9 +24,9 @@ import (
 	"go.putnami.dev/tooling/dev/internal/compose"
 )
 
-// MaxRequests caps a derived contract: the smoke proves a workload serves real
+// maxRequests caps a derived contract: the smoke proves a workload serves real
 // requests, not that every route does.
-const MaxRequests = 25
+const maxRequests = 25
 
 // Unsupported reasons.
 const (
@@ -64,16 +64,16 @@ func (u *Unsupported) Diagnostic() diag.Diagnostic {
 	return diag.Errorf(code, u.Source, "%s", u.Remedy)
 }
 
-// InvalidInventoryError reports a route inventory that exists but fails the
+// invalidInventoryError reports a route inventory that exists but fails the
 // strict http-routes parser. Qualification refuses to guess past it.
-type InvalidInventoryError struct {
+type invalidInventoryError struct {
 	// Path is the workspace-relative inventory path.
 	Path string
 	// Diagnostics are the parser's findings.
 	Diagnostics []diag.Diagnostic
 }
 
-func (e *InvalidInventoryError) Error() string {
+func (e *invalidInventoryError) Error() string {
 	messages := make([]string, 0, len(e.Diagnostics))
 	for _, d := range e.Diagnostics {
 		messages = append(messages, d.String())
@@ -87,7 +87,7 @@ func (e *InvalidInventoryError) Error() string {
 // publicEdge, is none of the platform canonical paths (bare or under
 // platformPrefix) and is not under /debug/pprof or /_putnami/. Eligible routes
 // become one request per path (GET preferred), sorted by path and capped at
-// MaxRequests. An empty contract comes with an Unsupported explaining why; the
+// maxRequests. An empty contract comes with an Unsupported explaining why; the
 // contract itself stays valid and printable.
 func Derive(ws *compose.Workspace, p *compose.Project, platformPrefix string) (*qualifyproto.Contract, *Unsupported, error) {
 	contract := &qualifyproto.Contract{
@@ -109,7 +109,7 @@ func Derive(ws *compose.Workspace, p *compose.Project, platformPrefix string) (*
 	}
 	manifest, diags := httproutes.ParseAndValidateManifest(data)
 	if diag.HasErrors(diags) {
-		return nil, nil, &InvalidInventoryError{Path: relative, Diagnostics: diag.Errors(diags)}
+		return nil, nil, &invalidInventoryError{Path: relative, Diagnostics: diag.Errors(diags)}
 	}
 	contract.DerivedFrom = append(contract.DerivedFrom, qualifyproto.Source{
 		Kind:   qualifyproto.SourceHTTPRoutes,
@@ -128,17 +128,17 @@ func Derive(ws *compose.Workspace, p *compose.Project, platformPrefix string) (*
 	return contract, nil, nil
 }
 
-// AmbiguousPlatformPrefixError reports a route inventory that declares the
+// ambiguousPlatformPrefixError reports a route inventory that declares the
 // platform readiness and version endpoints under more than one prefix. Probing
 // either would be a guess, so qualification asks for --platform-prefix instead.
-type AmbiguousPlatformPrefixError struct {
+type ambiguousPlatformPrefixError struct {
 	// Path is the workspace-relative inventory path.
 	Path string
 	// Prefixes are the normalized candidates, sorted; "" is the root.
 	Prefixes []string
 }
 
-func (e *AmbiguousPlatformPrefixError) Error() string {
+func (e *ambiguousPlatformPrefixError) Error() string {
 	shown := make([]string, 0, len(e.Prefixes))
 	for _, prefix := range e.Prefixes {
 		if prefix == "" {
@@ -163,7 +163,7 @@ type Platform struct {
 	ReadinessRoute bool
 }
 
-// ResolvePlatform returns where p serves its platform endpoints. An explicit
+// resolvePlatform returns where p serves its platform endpoints. An explicit
 // prefix, the --platform-prefix value, wins and states that the readiness route
 // is served there. Otherwise the route inventory Derive reads decides: the
 // prefix is the one under which the inventory declares both GET
@@ -175,8 +175,8 @@ type Platform struct {
 //
 // No inventory or an invalid one is the root without a readiness route; Derive
 // reports both. Pairs under two or more prefixes are an
-// AmbiguousPlatformPrefixError.
-func ResolvePlatform(ws *compose.Workspace, p *compose.Project, explicit string) (Platform, error) {
+// ambiguousPlatformPrefixError.
+func resolvePlatform(ws *compose.Workspace, p *compose.Project, explicit string) (Platform, error) {
 	if strings.TrimSpace(explicit) != "" {
 		return Platform{Prefix: explicit, ReadinessRoute: true}, nil
 	}
@@ -196,7 +196,7 @@ func ResolvePlatform(ws *compose.Workspace, p *compose.Project, explicit string)
 	case 1:
 		return Platform{Prefix: prefixes[0], ReadinessRoute: true}, nil
 	}
-	return Platform{}, &AmbiguousPlatformPrefixError{Path: relative, Prefixes: prefixes}
+	return Platform{}, &ambiguousPlatformPrefixError{Path: relative, Prefixes: prefixes}
 }
 
 // exactGETPaths is the set of paths the routes declare as exact GET routes.
@@ -279,8 +279,8 @@ func eligibleRequests(routes []httproutes.Route, platformPrefix string) []qualif
 		paths = append(paths, routePath)
 	}
 	sort.Strings(paths)
-	if len(paths) > MaxRequests {
-		paths = paths[:MaxRequests]
+	if len(paths) > maxRequests {
+		paths = paths[:maxRequests]
 	}
 	requests := make([]qualifyproto.Request, 0, len(paths))
 	for _, routePath := range paths {

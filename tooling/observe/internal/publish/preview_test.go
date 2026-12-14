@@ -159,7 +159,7 @@ func TestTheStatusSaysWhatLevel3WouldHaveHeld(t *testing.T) {
 		allKnown(0, 0, 0, 0, 2)[:len(allKnown(0, 0, 0, 0, 2))-2] + `,"notCompared":["a"]}}`: "level 3 would have held it on 1 signal",
 		allKnown(0, 0, 0, 0, 0)[:len(allKnown(0, 0, 0, 0, 0))-2] + `,"notCompared":["a"]}}`: "level 3 preview: 0 held, 1 partial",
 	} {
-		if got := StatusDescription(o, preview(t, raw)); got != base+"; "+want {
+		if got := statusDescription(o, preview(t, raw)); got != base+"; "+want {
 			t.Errorf("status %q, want %q", got, base+"; "+want)
 		}
 	}
@@ -180,7 +180,7 @@ func TestTheStatusSaysWhatLevel3WouldHaveHeld(t *testing.T) {
 	if len([]rune(want+"; "+level3Compact(*none))) <= maxDescription {
 		t.Fatalf("the long description %q leaves room for the preview", want)
 	}
-	if got := StatusDescription(long, none); got != want {
+	if got := statusDescription(long, none); got != want {
 		t.Fatalf("status %q, want the description alone %q", got, want)
 	}
 }
@@ -228,7 +228,7 @@ func TestTheStatusCountsPartlyComparedSignalsApart(t *testing.T) {
 		notCompared(2, level3.MaxNotCompared): "level 3 would have held it on 1 signal",
 		apart:                                 "level 3 preview: 1 held, 1 unknown, 1 partial",
 	} {
-		got := StatusDescription(o, preview(t, raw))
+		got := statusDescription(o, preview(t, raw))
 		if got != base+"; "+want {
 			t.Errorf("status %q, want %q", got, base+"; "+want)
 		}
@@ -256,7 +256,7 @@ func TestWithoutAPreviewTheNoteIsUnchanged(t *testing.T) {
 	if got := Note(pullRequest(), "", nil); got != string(golden) || strings.Contains(got, "Level 3") {
 		t.Fatalf("note\n%s\nwant\n%s", got, golden)
 	}
-	if got := StatusDescription(pullRequest(), nil); got != Description(pullRequest()) {
+	if got := statusDescription(pullRequest(), nil); got != Description(pullRequest()) {
 		t.Fatalf("status %q, want %q", got, Description(pullRequest()))
 	}
 	// The status stays success whatever the preview holds: the preview

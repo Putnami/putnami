@@ -39,7 +39,7 @@ func TestExternalInventorySchemaMatchesStrictParser(t *testing.T) {
 		contract := definitions["contract"].(map[string]any)
 		assertJSONFieldNames(t, contract["properties"].(map[string]any), entry)
 		callsite := definitions["callsite"].(map[string]any)
-		assertJSONFieldNames(t, callsite["properties"].(map[string]any), reflect.TypeOf(ExternalCallsite{}))
+		assertJSONFieldNames(t, callsite["properties"].(map[string]any), reflect.TypeOf(externalCallsite{}))
 	}
 }
 

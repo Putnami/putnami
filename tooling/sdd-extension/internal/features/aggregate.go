@@ -46,7 +46,7 @@ func Aggregate(request Request) Result {
 		request.Revision.Kind = RevisionKindWorktree
 	}
 	discovered := discover(request)
-	summary := ScopeSummary{
+	summary := scopeSummary{
 		Scoped:           request.Scope.Active(),
 		SelectedRoots:    request.Scope.Roots(),
 		SelectedFeatures: discovered.selected,

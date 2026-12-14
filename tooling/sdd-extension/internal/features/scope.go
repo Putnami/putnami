@@ -40,7 +40,7 @@ type Scope struct {
 	features map[string]bool
 }
 
-// NewScope builds a scope from the workspace-relative roots of the selected
+// newScope builds a scope from the workspace-relative roots of the selected
 // projects.
 //
 // The workspace root ("") is always a seed. It is exactly one root — bounded,
@@ -48,7 +48,7 @@ type Scope struct {
 // itself rather than an unrelated project, and a workspace-level manifest is
 // authority every project's features may relate to. Dropping it would make a
 // scoped run silently blind to workspace-level intent.
-func NewScope(roots []string) *Scope {
+func newScope(roots []string) *Scope {
 	scope := &Scope{
 		roots:    map[string]bool{"": true},
 		features: make(map[string]bool),
@@ -59,7 +59,7 @@ func NewScope(roots []string) *Scope {
 	return scope
 }
 
-// NewProjectScope is NewScope over an already-resolved project selection.
+// NewProjectScope is newScope over an already-resolved project selection.
 func NewProjectScope(projects []*workspace.Project) *Scope {
 	roots := make([]string, 0, len(projects))
 	for _, project := range projects {
@@ -67,7 +67,7 @@ func NewProjectScope(projects []*workspace.Project) *Scope {
 			roots = append(roots, project.Path)
 		}
 	}
-	return NewScope(roots)
+	return newScope(roots)
 }
 
 // SelectFeatures records the authored feature identities this selection owns.

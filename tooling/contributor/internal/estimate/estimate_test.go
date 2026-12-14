@@ -20,7 +20,7 @@ func exampleResult(path string) Result {
 	return Result{ProtocolVersion: 1, Plan: path, Issue: "42", Size: SizeL,
 		Tokens:  Range{35_200_000, 97_000_000},
 		Minutes: Range{88, 288},
-		Slices: []SliceEstimate{
+		Slices: []sliceEstimate{
 			{Key: "plan-format", Files: 6, Size: SizeM, Tokens: bucket.Tokens, Minutes: bucket.Minutes},
 			{Key: "estimate-command", Files: 11, Size: SizeM, Tokens: bucket.Tokens, Minutes: bucket.Minutes},
 		}}
@@ -38,7 +38,7 @@ func onePlan(files, endpoints, screens int, zones ...string) Plan {
 // and that the order of its members changes nothing.
 func TestTheSamePlanGetsTheSameEstimate(t *testing.T) {
 	t.Parallel()
-	plan, err := ParsePlan(readExample(t))
+	plan, err := parsePlan(readExample(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestTheSamePlanGetsTheSameEstimate(t *testing.T) {
 		t.Fatalf("estimate %+v, want %+v", first, want)
 	}
 	reordered := mutate(t, func(map[string]any) {})
-	again, err := ParsePlan(reordered)
+	again, err := parsePlan(reordered)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,13 +210,13 @@ func TestThePolicyReplacesTheMembersItSets(t *testing.T) {
 	if len(table.Files) != 2 || *table.Files[0].UpTo != 20 || table.Files[1].UpTo != nil || table.Files[1].Minutes.High != 500 {
 		t.Fatalf("files %+v, want the policy's two buckets", table.Files)
 	}
-	if table.SizeMinutes != (SizeMinutes{S: 4, M: 400}) {
+	if table.SizeMinutes != (sizeMinutes{S: 4, M: 400}) {
 		t.Fatalf("size minutes %+v, want the policy's", table.SizeMinutes)
 	}
 	if table.EndpointFiles != defaults.EndpointFiles || table.ScreenFiles != defaults.ScreenFiles {
 		t.Fatalf("allowances %d and %d, want the defaults", table.EndpointFiles, table.ScreenFiles)
 	}
-	plan, _ := ParsePlan(readExample(t))
+	plan, _ := parsePlan(readExample(t))
 	if result := Estimate(plan, table, "p"); result.Size != SizeM || result.Minutes != (Range{6, 8}) {
 		t.Fatalf("estimate %+v, want M over 6 to 8 minutes", result)
 	}

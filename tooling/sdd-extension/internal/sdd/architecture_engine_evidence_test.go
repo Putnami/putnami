@@ -67,7 +67,7 @@ func TestDetectFrameworkEvidenceAttributesAggregatedRowsToTheirIdentityOwner(t *
 			capabilityManifestOwnedBy(t, root, "consumer", testCase.owner,
 				"producer.aggregated-reference.v1", "reference")
 
-			records, diagnostics := DetectFrameworkEvidence(ws, sources)
+			records, diagnostics := detectFrameworkEvidence(ws, sources)
 			if len(diagnostics) != 0 {
 				t.Fatalf("diagnostics = %+v, want none", diagnostics)
 			}
@@ -111,7 +111,7 @@ func TestDetectFrameworkEvidenceReadsCommittedManifests(t *testing.T) {
 	sources := evidenceSources(t, root)
 	ws := evidenceWorkspace(t, root)
 
-	if records, diagnostics := DetectFrameworkEvidence(ws, sources); len(records) != 0 || len(diagnostics) != 0 {
+	if records, diagnostics := detectFrameworkEvidence(ws, sources); len(records) != 0 || len(diagnostics) != 0 {
 		t.Fatalf("records = %+v, diagnostics = %+v; a project with no manifest implements nothing", records, diagnostics)
 	}
 
@@ -120,7 +120,7 @@ func TestDetectFrameworkEvidenceReadsCommittedManifests(t *testing.T) {
 	// it would mean guessing the domain from a path.
 	capabilityManifestWith(t, root, "unmapped", "unmapped.something.v1", "reference")
 
-	records, diagnostics := DetectFrameworkEvidence(ws, sources)
+	records, diagnostics := detectFrameworkEvidence(ws, sources)
 	if len(diagnostics) != 0 {
 		t.Fatalf("diagnostics = %+v, want none", diagnostics)
 	}
@@ -143,7 +143,7 @@ func TestDetectFrameworkEvidenceReportsAnUnreadableManifest(t *testing.T) {
 	sources := evidenceSources(t, root)
 	writeArchitectureTestFile(t, filepath.Join(root, "consumer", "schema", "capabilities.json"), `{"protocolVersion": 2`)
 
-	records, diagnostics := DetectFrameworkEvidence(evidenceWorkspace(t, root), sources)
+	records, diagnostics := detectFrameworkEvidence(evidenceWorkspace(t, root), sources)
 	if len(records) != 0 {
 		t.Errorf("records = %+v, want none from a manifest that does not parse", records)
 	}
@@ -166,7 +166,7 @@ func TestEvaluateWorkspaceJoinsEvidenceToDeclarations(t *testing.T) {
 
 	// Nothing implemented: the domain is outside evidence coverage, so its
 	// declaration is not held to an implementation and the tier stays absent.
-	result := EvaluateWorkspace(ws, EvaluationOptions{Today: architectureEngineTestDate()})
+	result := EvaluateWorkspace(ws, evaluationOptions{Today: architectureEngineTestDate()})
 	if result.Snapshot == nil || len(result.Snapshot.Findings) != 0 {
 		t.Fatalf("findings = %+v, want none before any project implements anything", result.Snapshot)
 	}
@@ -176,7 +176,7 @@ func TestEvaluateWorkspaceJoinsEvidenceToDeclarations(t *testing.T) {
 
 	// The declaration implemented: still clean, and the tier moves.
 	capabilityManifestWith(t, root, "consumer", "consumer.producer-reference.v1", "reference")
-	result = EvaluateWorkspace(ws, EvaluationOptions{Today: architectureEngineTestDate()})
+	result = EvaluateWorkspace(ws, evaluationOptions{Today: architectureEngineTestDate()})
 	if result.Snapshot == nil || len(result.Snapshot.Findings) != 0 {
 		t.Fatalf("findings = %+v, want none when the implementation matches the declaration", result.Snapshot.Findings)
 	}
@@ -189,7 +189,7 @@ func TestEvaluateWorkspaceJoinsEvidenceToDeclarations(t *testing.T) {
 
 	// An implementation nobody declared always fails, whatever else is true.
 	capabilityManifestWith(t, root, "consumer", "consumer.invented.v1", "projection")
-	result = EvaluateWorkspace(ws, EvaluationOptions{Today: architectureEngineTestDate()})
+	result = EvaluateWorkspace(ws, evaluationOptions{Today: architectureEngineTestDate()})
 	codes := map[string]int{}
 	for _, finding := range result.Snapshot.Findings {
 		codes[finding.Code]++
@@ -220,7 +220,7 @@ func TestEvaluateWorkspaceReadsNoGitForEvidence(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".git")); !os.IsNotExist(err) {
 		t.Fatalf("the fixture root has a git repository; this test is no longer proving anything")
 	}
-	result := EvaluateWorkspace(ws, EvaluationOptions{WorktreeOnly: true, Today: architectureEngineTestDate()})
+	result := EvaluateWorkspace(ws, evaluationOptions{WorktreeOnly: true, Today: architectureEngineTestDate()})
 	if result.Snapshot == nil || len(result.Snapshot.Evidence) != 1 {
 		t.Fatalf("result = %+v, want the evidence read without git", result)
 	}
@@ -251,7 +251,7 @@ func TestDetectFrameworkEvidenceReadsTheTypeScriptProducersOutput(t *testing.T) 
 	}
 	writeArchitectureTestFile(t, filepath.Join(root, "consumer", "schema", "capabilities.json"), string(emitted))
 
-	records, diagnostics := DetectFrameworkEvidence(ws, sources)
+	records, diagnostics := detectFrameworkEvidence(ws, sources)
 	if len(diagnostics) != 0 {
 		t.Fatalf("the detector refused the TypeScript producer's own output: %+v", diagnostics)
 	}

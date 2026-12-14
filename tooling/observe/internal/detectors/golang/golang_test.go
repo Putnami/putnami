@@ -464,7 +464,7 @@ func TestTheDetectionIsAValidProbeAnswer(t *testing.T) {
 	if problems := wsproto.ValidateProbeResult(&answer); len(problems) != 0 {
 		t.Fatalf("probe answer does not validate: %v", problems)
 	}
-	if answer.Extension != ProbeExtension || !reflect.DeepEqual(answer.WatchedFiles, []string{"go.work"}) {
+	if answer.Extension != probeExtension || !reflect.DeepEqual(answer.WatchedFiles, []string{"go.work"}) {
 		t.Fatalf("answer %+v", answer)
 	}
 	var api wsproto.ProbeProject

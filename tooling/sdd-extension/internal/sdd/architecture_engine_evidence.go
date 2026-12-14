@@ -39,12 +39,12 @@ import (
 // `observed` — because a coverage report that overstated itself would be worse
 // than one that detects nothing.
 
-// CapabilityManifestRelativePath is where a project commits its capability
+// capabilityManifestRelativePath is where a project commits its capability
 // manifest. The path is exact and project-relative, which is what lets the
 // cached task name it as a file pattern.
-var CapabilityManifestRelativePath = path.Join("schema", capabilityproto.ManifestFilename)
+var capabilityManifestRelativePath = path.Join("schema", capabilityproto.ManifestFilename)
 
-// DetectFrameworkEvidence reads each mapped project's committed capability
+// detectFrameworkEvidence reads each mapped project's committed capability
 // manifest and projects its domain-access rows onto the protocol's evidence
 // records. The manifest is only a container: an aggregated dependency row is
 // attributed to the workspace project its contribution identity owns.
@@ -57,7 +57,7 @@ var CapabilityManifestRelativePath = path.Join("schema", capabilityproto.Manifes
 // A manifest that does not parse is reported as a diagnostic rather than
 // silently skipped. Treating an unreadable producer artifact as "no evidence"
 // would turn a broken build into a clean architecture verdict.
-func DetectFrameworkEvidence(ws *workspace.Workspace, sources []archproto.ManifestSource) ([]archproto.EvidenceRecord, []diag.Diagnostic) {
+func detectFrameworkEvidence(ws *workspace.Workspace, sources []archproto.ManifestSource) ([]archproto.EvidenceRecord, []diag.Diagnostic) {
 	if ws == nil {
 		return nil, nil
 	}
@@ -82,7 +82,7 @@ func DetectFrameworkEvidence(ws *workspace.Workspace, sources []archproto.Manife
 		if _, mapped := domainByProject[project.ID]; !mapped {
 			continue
 		}
-		relative := path.Join(filepath.ToSlash(project.Path), CapabilityManifestRelativePath)
+		relative := path.Join(filepath.ToSlash(project.Path), capabilityManifestRelativePath)
 		data, err := readOptionalBoundedRegularFile(filepath.Join(ws.Root, filepath.FromSlash(relative)))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue

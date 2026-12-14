@@ -8,9 +8,9 @@ import (
 	qualifyproto "go.putnami.dev/protocol/qualify"
 )
 
-// RenderVerdictText writes the human verdict: one line per phase, one line per
+// renderVerdictText writes the human verdict: one line per phase, one line per
 // request, then the final `verdict:` line a reader can grep for.
-func RenderVerdictText(w io.Writer, verdict *qualifyproto.Verdict) error {
+func renderVerdictText(w io.Writer, verdict *qualifyproto.Verdict) error {
 	var b strings.Builder
 	for _, phase := range verdict.Phases {
 		fmt.Fprintf(&b, "%s %s%s %dms\n", symbol(phase.State), phase.Name, stateSuffix(phase.State), phase.DurationMs)
@@ -34,9 +34,9 @@ func RenderVerdictText(w io.Writer, verdict *qualifyproto.Verdict) error {
 	return err
 }
 
-// RenderContractText writes the human contract: its identity, its sources, and
+// renderContractText writes the human contract: its identity, its sources, and
 // one line per request with the route fact it came from.
-func RenderContractText(w io.Writer, contract *qualifyproto.Contract, unsupported *Unsupported) error {
+func renderContractText(w io.Writer, contract *qualifyproto.Contract, unsupported *Unsupported) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "contract: %s (%s)\n", contract.Project, contract.Digest)
 	for _, source := range contract.DerivedFrom {

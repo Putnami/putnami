@@ -17,11 +17,11 @@ import (
 // verify.Verifier.RecoverReport does.
 type RecoverReport func(root string, report features.VerificationReportRef) ([]byte, error)
 
-// DossierVerify checks a dossier with the verifier of `change verify`, and
+// dossierVerify checks a dossier with the verifier of `change verify`, and
 // reads its verdict as the core reads its own verifier's verdict. Every
 // argument is read as a flag or a value, so a dossier named -h is checked
 // like any other.
-func DossierVerify(root string, recoverReport RecoverReport) Verify {
+func dossierVerify(root string, recoverReport RecoverReport) Verify {
 	return func(_ context.Context, file, base string) (Verified, error) {
 		var buffer bytes.Buffer
 		verifier := verify.Verifier{Dir: root, Stdout: &buffer, RecoverReport: recoverReport}
@@ -55,9 +55,9 @@ func DossierVerify(root string, recoverReport RecoverReport) Verify {
 	}
 }
 
-// HostedWorkflowVerify checks a workflow record against the hosted checks
+// hostedWorkflowVerify checks a workflow record against the hosted checks
 // with the verifier of `change verify`.
-func HostedWorkflowVerify(root string, recoverReport RecoverReport) HostedWorkflow {
+func hostedWorkflowVerify(root string, recoverReport RecoverReport) hostedWorkflow {
 	return func(ctx context.Context, request HostedWorkflowRequest) (HostedWorkflowResult, error) {
 		verifier := verify.Verifier{Dir: root, RecoverReport: recoverReport}
 		projection, err := verifier.CheckHostedWorkflow(ctx, verify.HostedWorkflowRequest{

@@ -53,7 +53,7 @@ func TestCutReaderReadsOnlyTheCandidateCut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, ok := opened.(*CutReader)
+	reader, ok := opened.(*cutReader)
 	if !ok {
 		t.Fatalf("NewTaskReader in a work tree = %T, want the candidate cut", opened)
 	}
@@ -175,7 +175,7 @@ func TestCutReaderFromTheContextBindsTheSourceWithoutGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, ok := opened.(*CutReader)
+	reader, ok := opened.(*cutReader)
 	if !ok {
 		t.Fatalf("NewTaskReaderFrom = %T, want the candidate cut", opened)
 	}
@@ -193,7 +193,7 @@ func TestCutReaderFromTheContextBindsTheSourceWithoutGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := opened.(*CutReader).SourceBinding("billing"); err == nil {
+	if _, err := opened.(*cutReader).SourceBinding("billing"); err == nil {
 		t.Error("an unmerged candidate was bound")
 	}
 }

@@ -37,7 +37,7 @@ func TestRecipesAbsentIndexIsAdoption(t *testing.T) {
 // TestRecipesResolvingIndexPasses keeps the gate from being vacuously red.
 func TestRecipesResolvingIndexPasses(t *testing.T) {
 	root := decisionsWorkspace(t)
-	writeFixtureFile(t, filepath.Join(root, "go", "samples", RecipeIndexFilename), migrationRecipeIndex)
+	writeFixtureFile(t, filepath.Join(root, "go", "samples", recipeIndexFilename), migrationRecipeIndex)
 	if err := os.MkdirAll(filepath.Join(root, "go", "samples", "migrations-feature"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestRecipesResolvingIndexPasses(t *testing.T) {
 func TestRecipesDanglingSampleFailsNamingIt(t *testing.T) {
 	spectest.Proves(t, "tooling/specification-driven-development", "recipe-indexes-are-checked", "a-dangling-sample-fails-naming-it")
 	root := decisionsWorkspace(t)
-	writeFixtureFile(t, filepath.Join(root, "go", "samples", RecipeIndexFilename), migrationRecipeIndex)
+	writeFixtureFile(t, filepath.Join(root, "go", "samples", recipeIndexFilename), migrationRecipeIndex)
 	// A file is not a sample directory.
 	writeFixtureFile(t, filepath.Join(root, "go", "samples", "migrations-feature"), "not a directory")
 
@@ -81,7 +81,7 @@ func TestRecipesDuplicateIntentionFails(t *testing.T) {
 	index := `{"protocolVersion":1,"recipes":[` +
 		strings.Replace(entry, "%s", "Add a database migration", 1) + `,` +
 		strings.Replace(entry, "%s", "add a database migration ", 1) + `]}`
-	writeFixtureFile(t, filepath.Join(root, "typescript", "samples", RecipeIndexFilename), index)
+	writeFixtureFile(t, filepath.Join(root, "typescript", "samples", recipeIndexFilename), index)
 	if err := os.MkdirAll(filepath.Join(root, "typescript", "samples", "06-database"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestRecipesMalformedIndexFailsClosed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := decisionsWorkspace(t)
-			writeFixtureFile(t, filepath.Join(root, "python", "samples", RecipeIndexFilename), contents)
+			writeFixtureFile(t, filepath.Join(root, "python", "samples", recipeIndexFilename), contents)
 			if err := os.MkdirAll(filepath.Join(root, "a"), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -142,7 +142,7 @@ func TestRecipesInlineFileOutsideItsSampleFails(t *testing.T) {
 		`"files":["src/post.ts","src/missing.ts","src/long.ts","../escape.ts"],` +
 		`"references":["node_modules/@putnami/application/AI.md","node_modules/@putnami/application/README.md",` +
 		`"node_modules/@putnami/unpublished-package/AI.md","docs/AI.md"]}]}`
-	writeFixtureFile(t, filepath.Join(root, "typescript", "samples", RecipeIndexFilename), index)
+	writeFixtureFile(t, filepath.Join(root, "typescript", "samples", recipeIndexFilename), index)
 
 	report, err := BuildRecipesResult(fixtureWorkspace("w", root, appProject("app", "libs/app")))
 	if err == nil {

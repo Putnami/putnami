@@ -2,14 +2,14 @@ package language
 
 import "strings"
 
-// ExcludedLanguagePath matches fixtures and test files where quoted signals
+// excludedLanguagePath matches fixtures and test files where quoted signals
 // are expected rather than public prose. The exact source path of this
 // package's evaluator is also excluded: its signal vocabulary is the
 // detector's own data. So is a translation catalog of a locale other than
 // English (`locales/fr.json`, or `locales/fr/home.json` with one file per
 // namespace): its text is that locale's by design, while the English catalog
 // and every default message stay in scope.
-func ExcludedLanguagePath(path string) bool {
+func excludedLanguagePath(path string) bool {
 	path = strings.ReplaceAll(path, `\`, "/")
 	if path == "tooling/contributor/internal/language/evaluate.go" {
 		return true

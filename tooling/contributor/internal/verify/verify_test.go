@@ -1153,8 +1153,8 @@ func TestVerifierHelpWorksOutsideAGitCheckout(t *testing.T) {
 			if err := (Verifier{Dir: t.TempDir(), Stdout: &stdout}).Run([]string{flag}); err != nil {
 				t.Fatalf("Run(%s) = %v, want nil", flag, err)
 			}
-			if stdout.String() != VerifyUsage {
-				t.Fatalf("help = %q, want %q", stdout.String(), VerifyUsage)
+			if stdout.String() != verifyUsage {
+				t.Fatalf("help = %q, want %q", stdout.String(), verifyUsage)
 			}
 		})
 	}

@@ -81,7 +81,7 @@ func (c Command) estimate(opts options, shown, file string) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("%s: %w", shown, err)
 	}
-	plan, err := ParsePlan(data)
+	plan, err := parsePlan(data)
 	if err != nil {
 		return Result{}, fmt.Errorf("%s: %w", shown, err)
 	}

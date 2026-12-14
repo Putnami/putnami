@@ -51,7 +51,7 @@ func TestReadBigBankDSL(t *testing.T) {
 }
 
 func TestDSLRelationshipsInsideAnElement(t *testing.T) {
-	workspace, err := ParseDSL([]byte(`workspace {
+	workspace, err := parseDSL([]byte(`workspace {
     !identifiers hierarchical
     model {
         a = softwareSystem "A" {
@@ -97,7 +97,7 @@ func TestDSLRefusesWhatItCannotRead(t *testing.T) {
 		"unclosed": "w.dsl:4:", "allman": "w.dsl:3:", "textblock": "w.dsl:3:",
 	}
 	for name, source := range cases {
-		_, err := ParseDSL([]byte(source), "w.dsl")
+		_, err := parseDSL([]byte(source), "w.dsl")
 		if err == nil {
 			t.Errorf("%s: no error", name)
 			continue
@@ -109,14 +109,14 @@ func TestDSLRefusesWhatItCannotRead(t *testing.T) {
 }
 
 func TestDSLAcceptsAByteOrderMark(t *testing.T) {
-	workspace, err := ParseDSL([]byte("\uFEFFworkspace {\n  model {\n    a = softwareSystem \"A\"\n  }\n}\n"), "bom.dsl")
+	workspace, err := parseDSL([]byte("\uFEFFworkspace {\n  model {\n    a = softwareSystem \"A\"\n  }\n}\n"), "bom.dsl")
 	if err != nil || len(workspace.Elements) != 1 {
 		t.Fatalf("workspace = %+v, err = %v", workspace, err)
 	}
 }
 
 func TestReadJSONWorkspace(t *testing.T) {
-	workspace, err := ParseJSON([]byte(`{
+	workspace, err := parseJSON([]byte(`{
   "name": "Small",
   "model": {
     "people": [{"id": "1", "name": "User", "relationships": [{"sourceId": "1", "destinationId": "2", "description": "Uses"}]}],
@@ -150,12 +150,12 @@ func TestReadJSONWorkspace(t *testing.T) {
 	if got := elementByName(t, workspace, "Shop").Tags; len(got) != 2 {
 		t.Errorf("tags = %v", got)
 	}
-	if _, err := ParseJSON([]byte(`{"model": {"softwareSystems": [{"id": "1"}, {"id": "1"}]}}`), "dup.json"); err == nil ||
+	if _, err := parseJSON([]byte(`{"model": {"softwareSystems": [{"id": "1"}, {"id": "1"}]}}`), "dup.json"); err == nil ||
 		!strings.HasPrefix(err.Error(), "dup.json:") {
 		t.Errorf("a duplicate id: %v", err)
 	}
 	dangling := `{"model": {"softwareSystems": [{"id": "1", "relationships": [{"sourceId": "1", "destinationId": "9"}]}]}}`
-	if _, err := ParseJSON([]byte(dangling), "d.json"); err == nil {
+	if _, err := parseJSON([]byte(dangling), "d.json"); err == nil {
 		t.Error("a relationship to an undeclared element is dropped silently")
 	}
 }

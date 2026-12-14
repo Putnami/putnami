@@ -153,7 +153,7 @@ func TestGitTreeReaderFollowsOnlyContainedSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	commitFeatureRepo(t, repo, "symlinks")
-	reader, err := NewGitTreeReader(repo, "HEAD")
+	reader, err := newGitTreeReader(repo, "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}

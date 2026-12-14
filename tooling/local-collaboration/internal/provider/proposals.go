@@ -20,7 +20,7 @@ func repositoryOf(change collab.Change, settings Settings) string {
 	case settings.Repository != "":
 		return settings.Repository
 	}
-	return DefaultRepository
+	return defaultRepository
 }
 
 // reported is a proposal as every answer carries it. The store keeps no

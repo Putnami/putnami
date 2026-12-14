@@ -78,8 +78,8 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 	if len(emptySections) != 0 || string(empty) != "{}" {
 		t.Errorf("provider document = %s, sections %v; want an empty document", empty, emptySections)
 	}
-	if _, set := memberEnv(true, nil)[ConfigDataEnv]; set {
-		t.Errorf("an empty document still set %s", ConfigDataEnv)
+	if _, set := memberEnv(true, nil)[configDataEnv]; set {
+		t.Errorf("an empty document still set %s", configDataEnv)
 	}
 
 	// The status a composition prints carries section and datasource names only.
@@ -106,7 +106,7 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal status: %v", err)
 	}
-	for _, secret := range []string{fakePassword, "55432", ConfigDataEnv, "compose_0123456789abcdef__consumer_default"} {
+	for _, secret := range []string{fakePassword, "55432", configDataEnv, "compose_0123456789abcdef__consumer_default"} {
 		if strings.Contains(string(status), secret) {
 			t.Errorf("status leaks %q: %s", secret, status)
 		}
@@ -126,10 +126,10 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 // (serve.prepare_failed).
 func TestConfigData_RefusesAnEnvironmentThatAlreadyCarriesConfigData(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
-	t.Setenv(ConfigDataEnv, `{"clients":{}}`)
+	t.Setenv(configDataEnv, `{"clients":{}}`)
 	_, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"])}, fixture.deps(nil))
 	if err == nil || composeError(t, err).Code != CodeConfigDataConflict {
-		t.Fatalf("Up with an inherited %s = %v, want serve.config_data_conflict", ConfigDataEnv, err)
+		t.Fatalf("Up with an inherited %s = %v, want serve.config_data_conflict", configDataEnv, err)
 	}
 	if dirs := leaseDirs(t, fixture.root); len(dirs) != 0 {
 		t.Errorf("a refused start left leases behind: %v", dirs)

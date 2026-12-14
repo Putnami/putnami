@@ -176,7 +176,7 @@ func Run(ctx context.Context, req Request) []diag.Diagnostic {
 	if sha := h.statusSHA(); sha == "" {
 		diags = append(diags, diag.Warningf(CodeFailed, "publish",
 			"the CI names no commit of %s, so no commit status was set", h.requestLabel()))
-	} else if err := h.setStatus(ctx, sha, status{Description: StatusDescription(o, req.Preview), TargetURL: target(req.ReportURL, o)}); err != nil {
+	} else if err := h.setStatus(ctx, sha, status{Description: statusDescription(o, req.Preview), TargetURL: target(req.ReportURL, o)}); err != nil {
 		diags = append(diags, fail("setting the commit status "+StatusName, err))
 	} else {
 		fmt.Fprintf(output, "putnami observe: set the commit status %s on %s\n", StatusName, short(sha))

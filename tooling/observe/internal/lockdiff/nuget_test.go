@@ -34,7 +34,7 @@ func TestAPackagesLockIsANuGetLockfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(t, "packages.lock.json", got, map[string][]string{"Newtonsoft.Json": {"13.0.1", "13.0.2"}, "System.Runtime": {"4.3.0"}, "xunit": {"2.4.2"}})
-	if _, err := ReadNuGetLock([]byte("<Project/>")); err == nil {
+	if _, err := readNuGetLock([]byte("<Project/>")); err == nil {
 		t.Error("an XML packages.lock.json reads without error")
 	}
 }

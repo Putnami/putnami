@@ -17,7 +17,7 @@ func TestFrameworkInventorySchemaMatchesStrictParser(t *testing.T) {
 	// Version 2 is a project's file; version 1 is the older workspace-root
 	// layout, whose entries also name their project.
 	for version, entry := range map[int]reflect.Type{
-		1: reflect.TypeOf(FrameworkTransport{}),
+		1: reflect.TypeOf(frameworkTransport{}),
 		2: reflect.TypeOf(frameworkTransportV2{}),
 	} {
 		name := fmt.Sprintf("clientgen-framework-v%d.json", version)
@@ -35,7 +35,7 @@ func TestFrameworkInventorySchemaMatchesStrictParser(t *testing.T) {
 		assertJSONFieldNames(t, schema["properties"].(map[string]any), reflect.TypeOf(frameworkInventoryV2{}))
 		definitions := schema["$defs"].(map[string]any)
 		assertJSONFieldNames(t, definitions["transport"].(map[string]any)["properties"].(map[string]any), entry)
-		assertJSONFieldNames(t, definitions["callsite"].(map[string]any)["properties"].(map[string]any), reflect.TypeOf(ExternalCallsite{}))
+		assertJSONFieldNames(t, definitions["callsite"].(map[string]any)["properties"].(map[string]any), reflect.TypeOf(externalCallsite{}))
 	}
 }
 
@@ -46,9 +46,9 @@ func TestFrameworkRuntimeAuthorityRequiresIndexedRuntimeIdentity(t *testing.T) {
 	writeTestFile(t, root, "runtime/http.ts", `export const request = () => fetch(url);`)
 	writeTestFile(t, root, "runtime/http.test.ts", "// runtime transport test\n")
 	calls := tsTransportCallsites("runtime/http.ts", `export const request = () => fetch(url);`)
-	writeFrameworkInventory(t, root, []FrameworkTransport{{
+	writeFrameworkInventory(t, root, []frameworkTransport{{
 		Project: "runtime", Runtime: "@putnami/client", Status: "framework-runtime", Adapter: "runtime/http.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "framework",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "framework",
 		Tests: []string{"runtime/http.test.ts"}, Reason: "implements generated client bindings",
 	}})
 	_, findings := loadAndValidateFrameworkInventory(indexedView(root))
@@ -67,9 +67,9 @@ func TestFrameworkCallsiteValidationUsesFrameworkDiagnostics(t *testing.T) {
 	writeTestFile(t, root, "runtime/putnami.json", `{"name":"@putnami/client"}`)
 	writeTestFile(t, root, "runtime/http.ts", `export const request = () => fetch(url);`)
 	writeTestFile(t, root, "runtime/http.test.ts", "// runtime transport test\n")
-	writeFrameworkInventory(t, root, []FrameworkTransport{{
+	writeFrameworkInventory(t, root, []frameworkTransport{{
 		Project: "runtime", Runtime: "@putnami/client", Status: "framework-runtime", Adapter: "runtime/http.ts",
-		Callsites: []ExternalCallsite{{Path: "runtime/http.ts", Transport: "http", Symbol: "fetch", Fingerprint: "invalid"}},
+		Callsites: []externalCallsite{{Path: "runtime/http.ts", Transport: "http", Symbol: "fetch", Fingerprint: "invalid"}},
 		Owner:     "framework", Tests: []string{"runtime/http.test.ts"}, Reason: "implements generated client bindings",
 	}})
 	_, findings := loadAndValidateFrameworkInventory(indexedView(root))
@@ -150,9 +150,9 @@ func TestFrameworkAuthorityOwnsOnlyExistingCallAndBlocksNewRuntimeCall(t *testin
 	source := "export const existing = () => fetch(existingURL);\nexport const added = () => fetch(addedURL);\n"
 	writeTestFile(t, root, "runtime/http.ts", source)
 	calls := tsTransportCallsites("runtime/http.ts", source)
-	report := Report{FrameworkTransports: []FrameworkTransport{{
+	report := Report{FrameworkTransports: []frameworkTransport{{
 		Project: "runtime", Runtime: "@putnami/client", Status: "framework-runtime", Adapter: "runtime/http.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "framework",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "framework",
 		Tests: []string{"runtime/http.test.ts"}, Reason: "implements generated client bindings",
 	}}}
 	adaptations, findings := scanManualClientsFromWorkspace(t, root, nil, report)
@@ -164,7 +164,7 @@ func TestFrameworkAuthorityOwnsOnlyExistingCallAndBlocksNewRuntimeCall(t *testin
 
 // writeFrameworkInventory writes each entry into the version 2 inventory file
 // of the project it names.
-func writeFrameworkInventory(t *testing.T, root string, transports []FrameworkTransport) {
+func writeFrameworkInventory(t *testing.T, root string, transports []frameworkTransport) {
 	t.Helper()
 	byProject := map[string][]frameworkTransportV2{}
 	for _, transport := range transports {
@@ -187,16 +187,16 @@ func TestFrameworkInventoryIsReadPerProject(t *testing.T) {
 	root := t.TempDir()
 	projects := []string{"primitive", "web"}
 	writeSourceIndex(t, root, projects...)
-	entries := make([]FrameworkTransport, 0, len(projects))
+	entries := make([]frameworkTransport, 0, len(projects))
 	for _, project := range projects {
 		source := "export const load = (url: string) => fetch(url);\n"
 		writeTestFile(t, root, project+"/putnami.json", `{"name":"@putnami/`+project+`"}`)
 		writeTestFile(t, root, project+"/form.ts", source)
 		writeTestFile(t, root, project+"/form.test.ts", "// primitive transport test\n")
 		calls := tsTransportCallsites(project+"/form.ts", source)
-		entries = append(entries, FrameworkTransport{
+		entries = append(entries, frameworkTransport{
 			Project: project, Runtime: "@putnami/" + project, Status: StatusTransportPrimitive, Adapter: project + "/form.ts",
-			Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/" + project,
+			Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/" + project,
 			Tests: []string{project + "/form.test.ts"}, Reason: "the caller supplies the URL",
 		})
 	}
@@ -208,7 +208,7 @@ func TestFrameworkInventoryIsReadPerProject(t *testing.T) {
 
 	rootLayout, err := json.Marshal(struct {
 		ProtocolVersion int                  `json:"protocolVersion"`
-		Transports      []FrameworkTransport `json:"transports"`
+		Transports      []frameworkTransport `json:"transports"`
 	}{ProtocolVersion: 1, Transports: entries})
 	if err != nil {
 		t.Fatal(err)

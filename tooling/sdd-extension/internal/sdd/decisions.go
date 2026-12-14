@@ -78,7 +78,7 @@ type DecisionsReport struct {
 	// in sorted order.
 	Registries []string `json:"registries,omitempty"`
 	// Summary is the deterministic accounting of the run.
-	Summary DecisionsSummary `json:"summary"`
+	Summary decisionsSummary `json:"summary"`
 	// Findings are the violations, one per violating file, each anchored on
 	// that file's workspace-relative path.
 	Findings []DecisionFinding `json:"findings,omitempty"`
@@ -90,8 +90,8 @@ type DecisionsReport struct {
 	checked map[string]string
 }
 
-// DecisionsSummary is what a run states about the registries it read.
-type DecisionsSummary struct {
+// decisionsSummary is what a run states about the registries it read.
+type decisionsSummary struct {
 	// Decisions counts the committed entries across every registry.
 	Decisions int `json:"decisions"`
 	// Enforced counts the entries validate proved.
@@ -168,9 +168,9 @@ func unusableDecisions(report DecisionsReport) (DecisionsReport, error) {
 		protocolcli.ErrInvalidConfig), report)
 }
 
-// SDDExtensionName is this extension's manifest name: a project whose
+// sddExtensionName is this extension's manifest name: a project whose
 // extensions resolve to it runs validate, which checks its decisions.
-const SDDExtensionName = "@putnami/sdd"
+const sddExtensionName = "@putnami/sdd"
 
 // BuildWorkspaceDecisionsResult is the decision step of validate-workspace.
 //
@@ -243,10 +243,10 @@ func BuildWorkspaceDecisionsResult(ws *workspace.Workspace) (DecisionsReport, er
 		if project == nil {
 			continue
 		}
-		if !slices.Contains(names.resolveRefs(project.Extensions), SDDExtensionName) {
+		if !slices.Contains(names.resolveRefs(project.Extensions), sddExtensionName) {
 			report.Diagnostics = append(report.Diagnostics, diag.Errorf(featureproto.ErrorCodeInvalidDecisionRegistry, scoped.Location,
 				"%s holds decisions of project %s, which does not run %s, so no validate ever checks them; add %s to the project's extensions",
-				scoped.Location, project.ID, SDDExtensionName, SDDExtensionName))
+				scoped.Location, project.ID, sddExtensionName, sddExtensionName))
 			continue
 		}
 		if disabled := validateDisabled(ws, project); disabled != "" {
@@ -348,7 +348,7 @@ func nestedProjectFiles(ws *workspace.Workspace, project *workspace.Project, che
 // validate, or returns "": the project's own disable.jobs or the workspace's.
 func validateDisabled(ws *workspace.Workspace, project *workspace.Project) string {
 	disables := func(jobs []string) bool {
-		return slices.Contains(jobs, "validate") || slices.Contains(jobs, SDDExtensionName+":validate")
+		return slices.Contains(jobs, "validate") || slices.Contains(jobs, sddExtensionName+":validate")
 	}
 	if project.Config != nil && project.Config.Disable != nil && disables(project.Config.Disable.Jobs) {
 		return "its putnami.json"
@@ -502,8 +502,8 @@ func (n extensionNames) resolveRefs(refs []string) []string {
 	return names
 }
 
-// ErrorCodeReviewOnlyDecision is the warning a decision no check holds draws.
-const ErrorCodeReviewOnlyDecision = "sdd.review_only_decision"
+// errorCodeReviewOnlyDecision is the warning a decision no check holds draws.
+const errorCodeReviewOnlyDecision = "sdd.review_only_decision"
 
 // reviewOnlyWarning is the one warning a review-only decision draws.
 //
@@ -514,7 +514,7 @@ const ErrorCodeReviewOnlyDecision = "sdd.review_only_decision"
 // minor refuses the mark.
 func reviewOnlyWarning(sourced featureproto.SourcedDecision) diag.Diagnostic {
 	decision := sourced.Decision
-	return diag.Warningf(ErrorCodeReviewOnlyDecision,
+	return diag.Warningf(errorCodeReviewOnlyDecision,
 		documentField(sourced.Source, decisionMember(sourced, "reviewOnly")),
 		"decision %s %q is review-only: no check holds it, so nothing stops a change that breaks it. "+
 			"Give it a check, or delete it: "+
@@ -536,7 +536,7 @@ func reviewOnlyWarning(sourced featureproto.SourcedDecision) diag.Diagnostic {
 func ReviewOnlyNotice(report DecisionsReport) string {
 	var lines []string
 	for _, diagnostic := range report.Diagnostics {
-		if diagnostic.Code != ErrorCodeReviewOnlyDecision {
+		if diagnostic.Code != errorCodeReviewOnlyDecision {
 			continue
 		}
 		lines = append(lines, "  "+diagnostic.Field+": warning: "+diagnostic.Message)

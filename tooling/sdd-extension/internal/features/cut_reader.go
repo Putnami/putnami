@@ -18,7 +18,7 @@ import (
 	putnamigit "go.putnami.dev/tooling/sdd/extension/internal/gitread"
 )
 
-// CutReader reads the workspace's Git candidate cut and nothing else: the
+// cutReader reads the workspace's Git candidate cut and nothing else: the
 // tracked files and the untracked files no ignore rule excludes, which is what
 // the task input `git:**` keys. The cached `validate`
 // step reads through it, so its verdict is never about a file its key does not
@@ -31,7 +31,7 @@ import (
 // text, and executable bit, which the key holds too. A
 // submodule and an unmerged path produce no key, so a run that meets one is
 // never served from the cache.
-type CutReader struct {
+type cutReader struct {
 	// root is the physical workspace root the source binding reads.
 	root string
 	tree *gitcandidate.Tree
@@ -65,12 +65,12 @@ func NewTaskReaderFrom(tree *job.Tree, root string) (Reader, error) {
 		return reader, nil
 	}
 	files, _ := gitcandidate.ContextCut(ctx, reader.root)
-	return &CutReader{root: reader.root, tree: cut, cut: files}, nil
+	return &cutReader{root: reader.root, tree: cut, cut: files}, nil
 }
 
 // ReadFile reads one bounded regular candidate, following only candidate
 // symbolic links that stay inside the discovery root.
-func (reader *CutReader) ReadFile(root, relative string) ([]byte, error) {
+func (reader *cutReader) ReadFile(root, relative string) ([]byte, error) {
 	target, kind, err := reader.resolve(root, relative)
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func (reader *CutReader) ReadFile(root, relative string) ([]byte, error) {
 // candidate path continues with below it. An entry is a directory when a
 // candidate lies beneath it; a symbolic link is not one, as os.ReadDir reports
 // it.
-func (reader *CutReader) ReadDir(root, relative string) ([]DirEntry, error) {
+func (reader *cutReader) ReadDir(root, relative string) ([]DirEntry, error) {
 	target, kind, err := reader.resolve(root, relative)
 	if err != nil {
 		return nil, err
@@ -141,7 +141,7 @@ func (reader *CutReader) ReadDir(root, relative string) ([]DirEntry, error) {
 
 // SourceBinding recomputes source-v1 over one exact workspace-relative root of
 // the cut.
-func (reader *CutReader) SourceBinding(root string) (string, error) {
+func (reader *cutReader) SourceBinding(root string) (string, error) {
 	resolved := reader.root
 	if root != "" {
 		target, kind, err := reader.resolve("", root)
@@ -164,7 +164,7 @@ func (reader *CutReader) SourceBinding(root string) (string, error) {
 // each candidate under the root that exists, with the index mode the cut
 // records. ok is false without that cut, or when a candidate under the root
 // is a submodule, whose visible commit only Git reads.
-func (reader *CutReader) cutSourceBinding(projectRoot string) (binding string, ok bool, err error) {
+func (reader *cutReader) cutSourceBinding(projectRoot string) (binding string, ok bool, err error) {
 	if reader.cut == nil {
 		return "", false, nil
 	}
@@ -209,7 +209,7 @@ func (reader *CutReader) cutSourceBinding(projectRoot string) (binding string, o
 // resolve validates root and relative as OSReader does, then resolves them in
 // the cut: a path that is not a candidate, nor a directory holding one, does
 // not exist, whatever the disk holds.
-func (reader *CutReader) resolve(root, relative string) (string, gitcandidate.Kind, error) {
+func (reader *cutReader) resolve(root, relative string) (string, gitcandidate.Kind, error) {
 	if code := validateRelativePath(root, true); code != "" {
 		return "", gitcandidate.Missing, newReaderError(code, nil)
 	}

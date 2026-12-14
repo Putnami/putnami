@@ -14,13 +14,13 @@ import (
 	collab "go.putnami.dev/protocol/collaboration"
 )
 
-// MissionsFormatVersion is the newest version of the missions document this
+// missionsFormatVersion is the newest version of the missions document this
 // package reads and writes. Version 2 adds the runs: a document without runs
 // is written as version 1, which an older provider still reads, and a
 // document with runs as version 2, which an older provider refuses rather
 // than drop its runs on its next write. A document of another version is
 // refused, never reinterpreted.
-const MissionsFormatVersion = 2
+const missionsFormatVersion = 2
 
 // formatOf is the version a missions document is written as.
 func formatOf(missions *Missions) int {
@@ -55,7 +55,7 @@ const RefusalSuffix = ".refused"
 // messages of one store directory. Ids only grow and are never reused.
 type Missions struct {
 	Version   int             `json:"version"`
-	Next      MissionCounters `json:"next"`
+	Next      missionCounters `json:"next"`
 	Missions  []Mission       `json:"missions"`
 	Sessions  []Session       `json:"sessions"`
 	Decisions []Decision      `json:"decisions"`
@@ -64,8 +64,8 @@ type Missions struct {
 	Runs []Run `json:"runs,omitempty"`
 }
 
-// MissionCounters allocate decision and message ids; they only grow.
-type MissionCounters struct {
+// missionCounters allocate decision and message ids; they only grow.
+type missionCounters struct {
 	Decision int `json:"decision"`
 	Message  int `json:"message"`
 	Run      int `json:"run,omitempty"`
@@ -193,8 +193,8 @@ func (s *Store) readMissions() (*Missions, error) {
 	if err := json.Unmarshal(data, missions); err != nil {
 		return nil, fmt.Errorf("the local missions %s are not a valid missions document: %w", path, err)
 	}
-	if missions.Version < 1 || missions.Version > MissionsFormatVersion {
-		return nil, fmt.Errorf("%w (missions format %d, this provider reads 1 to %d)", ErrUnsupportedFormat, missions.Version, MissionsFormatVersion)
+	if missions.Version < 1 || missions.Version > missionsFormatVersion {
+		return nil, fmt.Errorf("%w (missions format %d, this provider reads 1 to %d)", errUnsupportedFormat, missions.Version, missionsFormatVersion)
 	}
 	if missions.Version == 1 && len(missions.Runs) > 0 {
 		return nil, fmt.Errorf("the local missions %s are format 1 and hold runs, which format 2 adds", path)

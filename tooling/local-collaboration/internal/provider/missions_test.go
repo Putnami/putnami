@@ -30,7 +30,7 @@ type missionsHarness struct {
 
 func newMissionsHarness(t *testing.T) *missionsHarness {
 	h := newHarness(t, "")
-	return &missionsHarness{harness: h, store: store.Open(filepath.Join(h.workspace, filepath.FromSlash(DefaultRoot)))}
+	return &missionsHarness{harness: h, store: store.Open(filepath.Join(h.workspace, filepath.FromSlash(defaultRoot)))}
 }
 
 // sync sends a sync of the harness session to issue-7, observed after

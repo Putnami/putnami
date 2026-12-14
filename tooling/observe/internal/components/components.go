@@ -19,8 +19,8 @@ import (
 	"go.putnami.dev/protocol/evidence"
 )
 
-// FallbackEcosystem is the ecosystem of the fallback component.
-const FallbackEcosystem = "unknown"
+// fallbackEcosystem is the ecosystem of the fallback component.
+const fallbackEcosystem = "unknown"
 
 // Component is one component a detector found.
 type Component struct {

@@ -167,7 +167,7 @@ func TestWriteStatus_StructuredAndHuman(t *testing.T) {
 		ID:       "0123456789abcdef",
 		Selected: []string{"/apps/web"},
 		Skipped:  []string{},
-		Members: []MemberStatus{{
+		Members: []memberStatus{{
 			Project: "/apps/web", Address: "http://127.0.0.1:3000", BackendPort: 51234, State: StateReady, Selected: true,
 			Databases: []string{"default"}, ConfigSections: []string{"clients", "database"}, ReadyMs: 412,
 		}},
@@ -298,31 +298,31 @@ func TestRun_AResetComesFromTheCommandLineOnly(t *testing.T) {
 func TestWriteStatus_EndsWithTheAddressToOpen(t *testing.T) {
 	spectest.Proves(t, "tooling/local-system", "the-start-document-names-addresses-and-urls",
 		"the-human-start-output-ends-with-the-address-to-open")
-	web := MemberStatus{
+	web := memberStatus{
 		Project: "/apps/web", Address: "http://127.0.0.1:25796", BackendPort: 34063, State: StateReady, Selected: true,
 		URLs: []string{"http://web.apps.localhost:3000/", "http://web.localhost:3000/"},
 	}
-	provider := MemberStatus{
+	provider := memberStatus{
 		Project: "/apps/api", Address: "http://127.0.0.1:20473", State: StateReady,
 		URLs: []string{"http://api.localhost:3000/"},
 	}
-	down := MemberStatus{Project: "/apps/admin", Address: "http://127.0.0.1:28685", State: StateDown, Selected: true,
+	down := memberStatus{Project: "/apps/admin", Address: "http://127.0.0.1:28685", State: StateDown, Selected: true,
 		URLs: []string{"http://admin.localhost:3000/"}}
-	secondary := MemberStatus{Project: "/apps/web", Address: "http://127.0.0.1:41000", State: StateReady, Selected: true}
-	docs := MemberStatus{Project: "/apps/docs", Address: "http://127.0.0.1:28700", State: StateReady, Selected: true,
+	secondary := memberStatus{Project: "/apps/web", Address: "http://127.0.0.1:41000", State: StateReady, Selected: true}
+	docs := memberStatus{Project: "/apps/docs", Address: "http://127.0.0.1:28700", State: StateReady, Selected: true,
 		URLs: []string{"http://docs.localhost:3000/"}}
 	for _, test := range []struct {
 		name    string
 		front   string
-		members []MemberStatus
+		members []memberStatus
 		want    []string
 	}{
-		{"one member", "http://localhost:3000/", []MemberStatus{provider, web}, []string{"  open http://web.localhost:3000/"}},
-		{"a member that is down", "http://localhost:3000/", []MemberStatus{web, down}, []string{"  open http://web.localhost:3000/"}},
-		{"several members", "http://localhost:3000/", []MemberStatus{web, docs},
+		{"one member", "http://localhost:3000/", []memberStatus{provider, web}, []string{"  open http://web.localhost:3000/"}},
+		{"a member that is down", "http://localhost:3000/", []memberStatus{web, down}, []string{"  open http://web.localhost:3000/"}},
+		{"several members", "http://localhost:3000/", []memberStatus{web, docs},
 			[]string{"  open http://web.localhost:3000/  (/apps/web)", "  open http://docs.localhost:3000/  (/apps/docs)"}},
-		{"a secondary run", "", []MemberStatus{secondary}, []string{"  open http://127.0.0.1:41000"}},
-		{"nothing ready", "http://localhost:3000/", []MemberStatus{down}, nil},
+		{"a secondary run", "", []memberStatus{secondary}, []string{"  open http://127.0.0.1:41000"}},
+		{"nothing ready", "http://localhost:3000/", []memberStatus{down}, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var human bytes.Buffer
@@ -350,7 +350,7 @@ func TestWriteStatus_EndsWithTheAddressToOpen(t *testing.T) {
 		})
 	}
 	var exit bytes.Buffer
-	_ = writeStatus(&exit, "", Status{ID: "0123456789abcdef", Members: []MemberStatus{web}, Cleanup: &CleanupReport{State: CleanupClean}}, nil)
+	_ = writeStatus(&exit, "", Status{ID: "0123456789abcdef", Members: []memberStatus{web}, Cleanup: &CleanupReport{State: CleanupClean}}, nil)
 	if strings.Contains(exit.String(), "open ") {
 		t.Errorf("the exit output names an address to open: %q", exit.String())
 	}

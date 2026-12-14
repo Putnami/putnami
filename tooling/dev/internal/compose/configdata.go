@@ -16,10 +16,10 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 )
 
-// ConfigDataEnv is the environment variable both runtimes read inline
+// configDataEnv is the environment variable both runtimes read inline
 // configuration from, at priority 60 (above every file source). Compose never
 // logs, prints or records its value.
-const ConfigDataEnv = "CONFIG_DATA"
+const configDataEnv = "CONFIG_DATA"
 
 // Configuration sections compose injects.
 const (

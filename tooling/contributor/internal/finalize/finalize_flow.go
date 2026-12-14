@@ -35,11 +35,11 @@ type publicationCandidate struct {
 	taskReference string
 	// delivery is the record a hosted gate wrote for a task it delivers
 	// without a workflow record, and deliveryRef its exact bytes.
-	delivery    *DeliveryRecord
-	deliveryRef *FileRef
+	delivery    *deliveryRecord
+	deliveryRef *fileRef
 	// stripped lists the lines that named an agent and that the body lost
 	// before publication.
-	stripped []StrippedLine
+	stripped []strippedLine
 	// screenshots is the verification line of the web pages a ready
 	// publication touches.
 	screenshots string
@@ -126,7 +126,7 @@ func (f Finalizer) prepare(ctx context.Context, opts Options) (publicationCandid
 	if err := f.prepareProviders(ctx, &candidate); err != nil {
 		return candidate, err
 	}
-	if err := ValidatePublicationText(opts.Title, candidate.body, opts.Proof, policy); err != nil {
+	if err := validatePublicationText(opts.Title, candidate.body, opts.Proof, policy); err != nil {
 		return candidate, err
 	}
 	if err := f.prepareBinding(ctx, &candidate); err != nil {
@@ -168,7 +168,7 @@ func (f Finalizer) optionsPolicy(opts Options) (Policy, error) {
 	if !opts.Draft && (opts.VerificationFile == "") == (opts.Gate != "ci") {
 		return Policy{}, errors.New("ready publication needs exactly one of --verification-file or --gate ci")
 	}
-	policy, err := ReadPolicy(f.Root)
+	policy, err := readPolicy(f.Root)
 	if err != nil {
 		return policy, err
 	}
@@ -208,7 +208,7 @@ func (f Finalizer) prepareLocal(c *publicationCandidate) error {
 	if err != nil {
 		return err
 	}
-	if err := ValidateTitle(c.opts.Title, paths); err != nil {
+	if err := validateTitle(c.opts.Title, paths); err != nil {
 		return err
 	}
 	c.originalBody, err = os.ReadFile(c.opts.BodyFile)
@@ -220,13 +220,13 @@ func (f Finalizer) prepareLocal(c *publicationCandidate) error {
 	}
 	body, removed := attribution.Strip(string(c.originalBody))
 	for _, line := range removed {
-		c.stripped = append(c.stripped, StrippedLine{Field: "body", Line: line.Line, Kind: line.Kind, Text: line.Text})
+		c.stripped = append(c.stripped, strippedLine{Field: "body", Line: line.Line, Kind: line.Kind, Text: line.Text})
 	}
 	if len(strings.TrimSpace(body)) == 0 {
 		return errors.New("body file holds nothing but lines that name an agent")
 	}
-	c.body = NormalizeBody(body)
-	if c.opts.PartialDelivery && (PartialClosing(c.opts.Title) || PartialClosing(c.body)) {
+	c.body = normalizeBody(body)
+	if c.opts.PartialDelivery && (partialClosing(c.opts.Title) || partialClosing(c.body)) {
 		return errors.New("partial delivery refuses a closing directive in the title or body")
 	}
 	return f.checkBranchMessages(c)
@@ -246,7 +246,7 @@ func (f Finalizer) checkBranchMessages(c *publicationCandidate) error {
 		return err
 	}
 	for _, commit := range commits {
-		if c.opts.PartialDelivery && !commit.Empty && PartialClosing(commit.Text) {
+		if c.opts.PartialDelivery && !commit.Empty && partialClosing(commit.Text) {
 			return errors.New("partial delivery refuses a closing directive in a nonempty branch commit")
 		}
 	}
@@ -284,7 +284,7 @@ func (f Finalizer) prepareProviders(ctx context.Context, c *publicationCandidate
 		return errors.New("tasks.get returned a different task reference")
 	}
 	c.task = found.Task
-	line, err := BoundTaskReference(c.policy, c.task, c.opts.PartialDelivery, c.proposalCaps, c.taskCaps)
+	line, err := boundTaskReference(c.policy, c.task, c.opts.PartialDelivery, c.proposalCaps, c.taskCaps)
 	if err != nil {
 		return err
 	}
@@ -514,7 +514,7 @@ func (f Finalizer) publish(ctx context.Context, c *publicationCandidate) (Result
 		return Result{}, err
 	}
 	if err := f.Git.Push(ctx, c.opts.Branch); err != nil {
-		if refused := (*PushRefusedError)(nil); errors.As(err, &refused) {
+		if refused := (*pushRefusedError)(nil); errors.As(err, &refused) {
 			return Result{}, err
 		}
 		return Result{}, fmt.Errorf("push may have happened; inspect origin before resuming: %w", err)
@@ -568,8 +568,8 @@ func (f Finalizer) publish(ctx context.Context, c *publicationCandidate) (Result
 // confirmHostedReady reads again, or the merge queue, which gates the merge
 // once auto-merge enters the proposal into it. Whatever happens is reported, never
 // returned: the proposal stays published and ready.
-func (f Finalizer) requestAutoMerge(ctx context.Context, c *publicationCandidate, result Result) *AutoMergeReport {
-	report := &AutoMergeReport{Method: collab.MergeMethod(c.policy.Publication.AutoMerge)}
+func (f Finalizer) requestAutoMerge(ctx context.Context, c *publicationCandidate, result Result) *autoMergeReport {
+	report := &autoMergeReport{Method: collab.MergeMethod(c.policy.Publication.AutoMerge)}
 	if result.State != collab.ProposalStateOpen {
 		report.Refusal = fmt.Sprintf("not sent: the proposal is %s, not open", result.State)
 		return report
@@ -653,7 +653,7 @@ func (f Finalizer) publicationEvidence(ctx context.Context, c *publicationCandid
 		result.WorkflowSHA256 = c.workflowSHA
 		result.ReadyUnits = c.readyUnits
 		if c.opts.TaskID != "" && len(c.readyUnits) > 0 {
-			receipt := &HostedWorkflowReceipt{
+			receipt := &hostedWorkflowReceipt{
 				BaseSHA: c.baseSHA, HeadSHA: c.head, Fingerprint: c.fingerprint,
 				ProposalRef:    result.ProposalRef,
 				RequiredChecks: append([]string(nil), c.policy.Verification.CIGate.Checks...),

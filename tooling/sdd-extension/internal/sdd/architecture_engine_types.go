@@ -27,9 +27,9 @@ const (
 	WarningCodeFindingIDsNotPromised = "architecture.finding_ids_not_promised"
 )
 
-// EvaluationOptions selects the immutable baseline used for the shrink-only
+// evaluationOptions selects the immutable baseline used for the shrink-only
 // check and the explicit date used to evaluate waiver expiry.
-type EvaluationOptions struct {
+type evaluationOptions struct {
 	BaselineRef string
 	Today       time.Time
 	// WorktreeOnly evaluates the current worktree and reads NO git history: the

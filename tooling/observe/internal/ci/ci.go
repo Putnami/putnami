@@ -386,9 +386,9 @@ func firstOf(values ...string) string {
 	return ""
 }
 
-// EventWorkflowRun is the GITHUB_EVENT_NAME of a job that a workflow_run
+// eventWorkflowRun is the GITHUB_EVENT_NAME of a job that a workflow_run
 // event started: another workflow's run of the same repository completed.
-const EventWorkflowRun = "workflow_run"
+const eventWorkflowRun = "workflow_run"
 
 // WorkflowRun is the run a workflow_run event names: the run that triggered
 // the job, which may have built a pull request from a fork.
@@ -409,11 +409,11 @@ type WorkflowRun struct {
 	HeadRepositoryID string
 	// PullRequests are the pull requests of the job's repository the run
 	// built, as the payload lists them: GitHub lists none for a fork.
-	PullRequests []WorkflowRunPullRequest
+	PullRequests []workflowRunPullRequest
 }
 
-// WorkflowRunPullRequest is one pull request of a workflow_run payload.
-type WorkflowRunPullRequest struct {
+// workflowRunPullRequest is one pull request of a workflow_run payload.
+type workflowRunPullRequest struct {
 	Number int
 	// HeadSHA is the pull request's head commit.
 	HeadSHA string
@@ -461,8 +461,8 @@ func ReadWorkflowRun(env Env, readFile ReadFile) (WorkflowRun, error) {
 	if system, _ := evidence.DetectCISystem(env); system != SystemGitHubActions {
 		return WorkflowRun{}, errors.New("this job does not run in GitHub Actions")
 	}
-	if name := env("GITHUB_EVENT_NAME"); name != EventWorkflowRun {
-		return WorkflowRun{}, fmt.Errorf("this job runs for the event %s, not %s", strconv.Quote(name), EventWorkflowRun)
+	if name := env("GITHUB_EVENT_NAME"); name != eventWorkflowRun {
+		return WorkflowRun{}, fmt.Errorf("this job runs for the event %s, not %s", strconv.Quote(name), eventWorkflowRun)
 	}
 	path := env("GITHUB_EVENT_PATH")
 	if path == "" {
@@ -501,7 +501,7 @@ func ReadWorkflowRun(env Env, readFile ReadFile) (WorkflowRun, error) {
 		if pr.Number <= 0 {
 			continue
 		}
-		run.PullRequests = append(run.PullRequests, WorkflowRunPullRequest{
+		run.PullRequests = append(run.PullRequests, workflowRunPullRequest{
 			Number:           pr.Number,
 			HeadSHA:          strings.ToLower(pr.Head.SHA),
 			BaseRepositoryID: pr.Base.Repo.ID.String(),

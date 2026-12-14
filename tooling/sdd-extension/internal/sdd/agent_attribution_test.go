@@ -12,7 +12,7 @@ const agentAttributionRequirement = "squash-names-no-agent"
 
 // forbid is the options.sdd block of a workspace that forbids agent
 // attribution.
-var forbid = map[string]any{AgentAttributionOption: AgentAttributionForbid}
+var forbid = map[string]any{agentAttributionOption: AgentAttributionForbid}
 
 // Each form an agent's signature takes fails the step, which names the line,
 // its number and its form.
@@ -94,7 +94,7 @@ func TestAgentAttributionPassesWithANoteUnlessTheWorkspaceForbidsIt(t *testing.T
 	for name, options := range map[string]map[string]any{
 		"no options": nil,
 		"unset":      {"owners": []any{"@owner"}},
-		"allow":      {AgentAttributionOption: AgentAttributionAllow},
+		"allow":      {agentAttributionOption: AgentAttributionAllow},
 	} {
 		report, err := BuildAgentAttributionResult(message, options)
 		if err != nil {
@@ -123,7 +123,7 @@ func TestAgentAttributionPassesWithANoteWithoutAMessage(t *testing.T) {
 func TestAgentAttributionRefusesAnInvalidOption(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, agentAttributionRequirement, "an-invalid-option-fails")
 	for _, value := range []any{"Forbid", "deny", true, 1} {
-		report, err := BuildAgentAttributionResult("fix(cli): stop the leak", map[string]any{AgentAttributionOption: value})
+		report, err := BuildAgentAttributionResult("fix(cli): stop the leak", map[string]any{agentAttributionOption: value})
 		if err == nil {
 			t.Errorf("value %v: the step accepted an invalid option", value)
 			continue
@@ -131,8 +131,8 @@ func TestAgentAttributionRefusesAnInvalidOption(t *testing.T) {
 		if code := protocolcli.ExitCodeForError(err); code != protocolcli.ExitUsage {
 			t.Errorf("value %v: exit code = %d, want %d", value, code, protocolcli.ExitUsage)
 		}
-		if len(report.Diagnostics) != 1 || report.Diagnostics[0].Code != ErrorCodeInvalidAgentAttribution {
-			t.Errorf("value %v: diagnostics = %+v, want one %s", value, report.Diagnostics, ErrorCodeInvalidAgentAttribution)
+		if len(report.Diagnostics) != 1 || report.Diagnostics[0].Code != errorCodeInvalidAgentAttribution {
+			t.Errorf("value %v: diagnostics = %+v, want one %s", value, report.Diagnostics, errorCodeInvalidAgentAttribution)
 		}
 	}
 }

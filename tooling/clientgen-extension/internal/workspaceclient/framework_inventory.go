@@ -14,7 +14,7 @@ type frameworkTransportV2 struct {
 	Runtime     string             `json:"runtime"`
 	Status      string             `json:"status"`
 	Adapter     string             `json:"adapter"`
-	Callsites   []ExternalCallsite `json:"callsites"`
+	Callsites   []externalCallsite `json:"callsites"`
 	Owner       string             `json:"owner"`
 	Tests       []string           `json:"tests"`
 	Reason      string             `json:"reason"`
@@ -27,7 +27,7 @@ type frameworkInventoryV2 struct {
 	Transports      []frameworkTransportV2 `json:"transports"`
 }
 
-func loadAndValidateFrameworkInventory(view workspaceView) ([]FrameworkTransport, []Finding) {
+func loadAndValidateFrameworkInventory(view workspaceView) ([]frameworkTransport, []Finding) {
 	indexed, indexErr := view.members()
 	if indexErr != nil {
 		return nil, []Finding{{Code: "clientgen.invalid-framework-inventory", Path: frameworkInventoryFile, Message: indexErr.Error()}}
@@ -35,7 +35,7 @@ func loadAndValidateFrameworkInventory(view workspaceView) ([]FrameworkTransport
 	files, findings := readProjectInventories(view.workspaceFiles, indexed, frameworkInventoryFile,
 		"clientgen.framework-inventory-read", "clientgen.invalid-framework-inventory")
 	seen, claimed := map[string]bool{}, map[string]bool{}
-	validated := []FrameworkTransport{}
+	validated := []frameworkTransport{}
 	for _, file := range files {
 		var inventory frameworkInventoryV2
 		if err := decodeStrictInventory(file.data, &inventory); err != nil {
@@ -50,7 +50,7 @@ func loadAndValidateFrameworkInventory(view workspaceView) ([]FrameworkTransport
 		}
 		last := ""
 		for index, entry := range inventory.Transports {
-			transport := FrameworkTransport{Project: file.project, Runtime: entry.Runtime, Status: entry.Status,
+			transport := frameworkTransport{Project: file.project, Runtime: entry.Runtime, Status: entry.Status,
 				Adapter: entry.Adapter, Callsites: entry.Callsites, Owner: entry.Owner, Tests: entry.Tests,
 				Reason: entry.Reason, Operations: entry.Operations, PendingWork: entry.PendingWork}
 			before := len(findings)
@@ -111,7 +111,7 @@ func loadAndValidateFrameworkInventory(view workspaceView) ([]FrameworkTransport
 // validateFrameworkStatus binds each status to the identity it is allowed to
 // claim. Every status requires the runtime to be the declared project's exact
 // indexed identity, so an entry names one package and never a directory.
-func validateFrameworkStatus(files workspaceFiles, file inventoryFile, field string, transport FrameworkTransport) []Finding {
+func validateFrameworkStatus(files workspaceFiles, file inventoryFile, field string, transport frameworkTransport) []Finding {
 	var findings []Finding
 	switch transport.Status {
 	case StatusFrameworkRuntime:
@@ -152,7 +152,7 @@ func validateFrameworkStatus(files workspaceFiles, file inventoryFile, field str
 }
 
 // sortExternalCallsites puts callsites in the canonical inventory order.
-func sortExternalCallsites(callsites []ExternalCallsite) {
+func sortExternalCallsites(callsites []externalCallsite) {
 	sort.Slice(callsites, func(i, j int) bool {
 		return externalCallsiteKey(callsites[i]) < externalCallsiteKey(callsites[j])
 	})

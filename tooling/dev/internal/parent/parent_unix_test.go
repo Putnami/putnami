@@ -26,7 +26,7 @@ const (
 )
 
 // A real child whose parent is killed sees the loss: its watched context ends
-// with ErrGone, and a write to the stdout whose reader is gone fails instead of
+// with errGone, and a write to the stdout whose reader is gone fails instead of
 // ending it, both before the loss is seen and after.
 func TestWatchSeesARealParentKilled(t *testing.T) {
 	spectest.Proves(t, workloadFeature, parentRequirement, "a-killed-parent-cancels-a-real-command-that-outlives-a-closed-stdout")
@@ -61,7 +61,7 @@ func TestWatchSeesARealParentKilled(t *testing.T) {
 	}
 	_ = parent.Wait()
 	got := waitForResult(t, result, "survived")
-	if !strings.Contains(got, "gone: "+ErrGone.Error()) {
+	if !strings.Contains(got, "gone: "+errGone.Error()) {
 		t.Errorf("the helper reported %q, want its context ended by ErrGone", got)
 	}
 	for _, write := range []string{"early write: ", "late write: "} {

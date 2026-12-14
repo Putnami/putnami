@@ -110,7 +110,7 @@ func TestAnUnknownOrBrokenDocumentIsRefused(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, stateFile), []byte(`{"version":9}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(root).Read(); !errors.Is(err, ErrUnsupportedFormat) {
+	if _, err := Open(root).Read(); !errors.Is(err, errUnsupportedFormat) {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := Open(root).Update(func(*State) error { return nil }); err == nil {

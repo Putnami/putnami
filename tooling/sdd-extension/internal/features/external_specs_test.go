@@ -222,7 +222,7 @@ func TestScopedRunKeepsItsExternalSpec(t *testing.T) {
 	writeDiscoveryFixture(t, filepath.Join(ws.Root, "zed", "putnami.features.json"),
 		strings.ReplaceAll(strings.ReplaceAll(externalManifest, "billing", "other"), "other/invoice-export", "other/late"))
 	ws.Projects = append(ws.Projects, &workspace.Project{Name: "zed", Path: "zed", Config: ws.Projects[0].Config})
-	scope := NewScope([]string{"app"})
+	scope := newScope([]string{"app"})
 	reader, err := NewOSReader(ws.Root)
 	if err != nil {
 		t.Fatal(err)

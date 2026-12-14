@@ -41,8 +41,8 @@ import (
 // lists (spec_inputs.go), the listing of the cut and the workspace
 // membership, configs included, so declaring a featureAuthority moves it.
 
-// FeatureCoverageOption is the key of options.sdd that adopts the gate.
-const FeatureCoverageOption = "featureCoverage"
+// featureCoverageOption is the key of options.sdd that adopts the gate.
+const featureCoverageOption = "featureCoverage"
 
 // featureCoverageDebtMember is the one member of options.sdd.featureCoverage.
 const featureCoverageDebtMember = "debt"
@@ -106,7 +106,7 @@ func BuildFeatureCoverageResult(ws *workspace.Workspace, workspaceOptions map[st
 	if len(findings) > 0 {
 		report.Diagnostics = findings
 		return report, protocolcli.WithResultData(protocolcli.Classify(
-			fmt.Errorf("feature coverage: options.sdd.%s is invalid", FeatureCoverageOption),
+			fmt.Errorf("feature coverage: options.sdd.%s is invalid", featureCoverageOption),
 			protocolcli.ErrInvalidConfig), report)
 	}
 	report.Adopted = adopted
@@ -151,13 +151,13 @@ func BuildFeatureCoverageResult(ws *workspace.Workspace, workspaceOptions map[st
 	}
 	if !adopted {
 		report.Note = fmt.Sprintf("not adopted (no options.sdd.%s), %d project(s) carry no feature, spec or featureAuthority",
-			FeatureCoverageOption, len(report.Uncovered))
+			featureCoverageOption, len(report.Uncovered))
 		return report, nil
 	}
 
 	for i, id := range debt {
 		field := fmt.Sprintf("%s#options.sdd.%s.%s[%d]", wsproto.WorkspaceConfigFilename,
-			FeatureCoverageOption, featureCoverageDebtMember, i)
+			featureCoverageOption, featureCoverageDebtMember, i)
 		kind, member := kinds[id]
 		switch {
 		case !member:
@@ -184,11 +184,11 @@ func BuildFeatureCoverageResult(ws *workspace.Workspace, workspaceOptions map[st
 // without the member has not adopted the gate. Anything else this step cannot
 // read is a finding, never a fallback: the list decides which projects fail.
 func featureCoverageDebt(block map[string]any) ([]string, bool, []diag.Diagnostic) {
-	value, found := block[FeatureCoverageOption]
+	value, found := block[featureCoverageOption]
 	if !found {
 		return nil, false, nil
 	}
-	field := wsproto.WorkspaceConfigFilename + "#options.sdd." + FeatureCoverageOption
+	field := wsproto.WorkspaceConfigFilename + "#options.sdd." + featureCoverageOption
 	object, ok := value.(map[string]any)
 	if !ok {
 		return nil, false, []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidFeatureCoverage, field,
@@ -413,11 +413,11 @@ func uncoveredProjectDiagnostic(project *workspace.Project, unresolved string) d
 	if unresolved != "" {
 		return diag.Errorf(ErrorCodeUncoveredProject, field,
 			"project %s %s; give an answer that resolves, or list the project in options.sdd.%s.%s",
-			project.ID, unresolved, FeatureCoverageOption, featureCoverageDebtMember)
+			project.ID, unresolved, featureCoverageOption, featureCoverageDebtMember)
 	}
 	return diag.Errorf(ErrorCodeUncoveredProject, field,
 		"project %s carries no feature of its own, no spec under specs/ and no featureAuthority; add one, or list the project in options.sdd.%s.%s",
-		project.ID, FeatureCoverageOption, featureCoverageDebtMember)
+		project.ID, featureCoverageOption, featureCoverageDebtMember)
 }
 
 // sortedMembers returns the workspace members in id order, so the report and

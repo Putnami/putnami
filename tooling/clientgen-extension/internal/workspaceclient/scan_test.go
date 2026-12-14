@@ -265,9 +265,9 @@ func TestSourceScanFailureDoesNotInventDrift(t *testing.T) {
 	writeTestFile(t, root, "runtime/http.ts", `export const request = () => fetch(url);`)
 	writeTestFile(t, root, "runtime/http.test.ts", "// runtime transport test\n")
 	calls := tsTransportCallsites("runtime/http.ts", `export const request = () => fetch(url);`)
-	writeFrameworkInventory(t, root, []FrameworkTransport{{
+	writeFrameworkInventory(t, root, []frameworkTransport{{
 		Project: "runtime", Runtime: "@putnami/client", Status: "framework-runtime", Adapter: "runtime/http.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "framework",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "framework",
 		Tests: []string{"runtime/http.test.ts"}, Reason: "implements generated client bindings",
 	}})
 	// The fixture must be clean while the scan works, or the assertion below

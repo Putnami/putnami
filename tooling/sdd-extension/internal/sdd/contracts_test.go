@@ -318,7 +318,7 @@ func TestCompareManifests_RenamedEnumWire(t *testing.T) {
   ]
 }`
 	current := parseManifest(t, renamed)
-	changes := CompareManifests(prior, current)
+	changes := compareManifests(prior, current)
 	if len(changes) != 1 {
 		t.Fatalf("changes = %d, want 1: %#v", len(changes), changes)
 	}
@@ -334,7 +334,7 @@ func TestCompareManifests_AdditionsAreCompatible(t *testing.T) {
 	spectest.Proves(t, "contracts/contract-ir", "committed-lowerings", "the-cli-check-refuses-drift-and-breaking-changes")
 	prior := parseManifest(t, baseManifest)
 	current := parseManifest(t, priorManifest) // priorManifest is a superset of base
-	if changes := CompareManifests(prior, current); len(changes) != 0 {
+	if changes := compareManifests(prior, current); len(changes) != 0 {
 		t.Fatalf("additions should be compatible, got %#v", changes)
 	}
 }

@@ -33,19 +33,19 @@ type Route struct {
 	} `json:"provenance"`
 	// Proves lists the feature requirements the page proves, each with a
 	// concrete path that renders it with fixture data.
-	Proves []RouteProof `json:"proves,omitempty"`
+	Proves []routeProof `json:"proves,omitempty"`
 }
 
-// RouteProof is one requirement a page route proves, and the path, at, that
+// routeProof is one requirement a page route proves, and the path, at, that
 // renders the page with fixture data.
-type RouteProof struct {
+type routeProof struct {
 	Feature     string `json:"feature"`
 	Requirement string `json:"requirement"`
 	At          string `json:"at"`
 }
 
 // Key returns the requirement the proof names.
-func (p RouteProof) Key() Requirement {
+func (p routeProof) Key() Requirement {
 	return Requirement{Feature: p.Feature, Requirement: p.Requirement}
 }
 
@@ -298,9 +298,9 @@ func Instantiate(route string, values map[string]string) (string, []string) {
 	return strings.Join(segments, "/"), lacking
 }
 
-// ParseFixtures reads a fixtures document: an object keyed by template route
+// parseFixtures reads a fixtures document: an object keyed by template route
 // path, each an object of parameter values.
-func ParseFixtures(data []byte) (map[string]map[string]string, error) {
+func parseFixtures(data []byte) (map[string]map[string]string, error) {
 	var fixtures map[string]map[string]string
 	if err := json.Unmarshal(data, &fixtures); err != nil {
 		return nil, fmt.Errorf("the fixtures are not an object of route templates to parameter values: %w", err)

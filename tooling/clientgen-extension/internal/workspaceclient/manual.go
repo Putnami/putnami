@@ -35,7 +35,7 @@ type sourceRecord struct {
 }
 
 type detectedTransport struct {
-	callsite   TransportCallsite
+	callsite   transportCallsite
 	evidence   string
 	expression string
 }
@@ -182,13 +182,13 @@ func scanManualClients(files workspaceFiles, providers []provider, records []sou
 	return adaptations, findings
 }
 
-func externalIdentity(callsite TransportCallsite) ExternalCallsite {
-	return ExternalCallsite{Path: callsite.Path, Transport: callsite.Transport,
+func externalIdentity(callsite transportCallsite) externalCallsite {
+	return externalCallsite{Path: callsite.Path, Transport: callsite.Transport,
 		Symbol: callsite.Symbol, Fingerprint: callsite.Fingerprint}
 }
 
 func manualAdaptation(record sourceRecord, call detectedTransport, serviceID string, evidence []string,
-	bindings []AdaptationBinding, reason string,
+	bindings []adaptationBinding, reason string,
 ) Adaptation {
 	return Adaptation{
 		Path: record.path, Language: record.language, ServiceID: serviceID, Callsite: &call.callsite,
@@ -196,7 +196,7 @@ func manualAdaptation(record sourceRecord, call detectedTransport, serviceID str
 	}
 }
 
-func manualFinding(code string, callsite TransportCallsite, serviceID, message string) Finding {
+func manualFinding(code string, callsite transportCallsite, serviceID, message string) Finding {
 	return Finding{Code: code, Path: callsite.Path, Line: callsite.Line, Column: callsite.Column,
 		ServiceID: serviceID, Message: fmt.Sprintf("%s (transport=%s symbol=%s fingerprint=%s)",
 			message, callsite.Transport, callsite.Symbol, callsite.Fingerprint)}
@@ -254,16 +254,16 @@ func projectDependencies(files workspaceFiles, project string) map[string]bool {
 	return result
 }
 
-func adaptationBindingsForServices(report Report, language string, serviceIDs []string) []AdaptationBinding {
-	bindings := make([]AdaptationBinding, 0, len(serviceIDs))
+func adaptationBindingsForServices(report Report, language string, serviceIDs []string) []adaptationBinding {
+	bindings := make([]adaptationBinding, 0, len(serviceIDs))
 	for _, serviceID := range serviceIDs {
 		bindings = append(bindings, adaptationBindings(report, language, serviceID)...)
 	}
 	return bindings
 }
 
-func adaptationBindings(report Report, language, serviceID string) []AdaptationBinding {
-	var bindings []AdaptationBinding
+func adaptationBindings(report Report, language, serviceID string) []adaptationBinding {
+	var bindings []adaptationBinding
 	for _, provider := range report.Providers {
 		if provider.Classification != ClassificationFirstParty || provider.ServiceID != serviceID {
 			continue
@@ -273,7 +273,7 @@ func adaptationBindings(report Report, language, serviceID string) []AdaptationB
 				continue
 			}
 			for _, binding := range client.Bindings {
-				bindings = append(bindings, AdaptationBinding{
+				bindings = append(bindings, adaptationBinding{
 					ProviderProject: provider.Project,
 					ImportPath:      client.ImportPath,
 					Service:         binding.Service,
@@ -298,7 +298,7 @@ func adaptationBindings(report Report, language, serviceID string) []AdaptationB
 // data payload when the job fails — which is exactly when the guard finds a
 // handwritten transport — so the diagnostic text is the only channel that
 // reaches the developer.
-func bindingAdvice(report Report, consumerProject, language, serviceID string, bindings []AdaptationBinding) string {
+func bindingAdvice(report Report, consumerProject, language, serviceID string, bindings []adaptationBinding) string {
 	if len(bindings) > 0 {
 		advice := make([]string, 0, len(bindings))
 		for _, binding := range bindings {
@@ -546,7 +546,7 @@ func goTransportCallsites(relative, path string, content []byte) []detectedTrans
 		ordinalKey := kind + "\x00" + evidence + "\x00" + expression
 		ordinal := callOrdinals[ordinalKey]
 		callOrdinals[ordinalKey]++
-		calls = append(calls, detectedTransport{callsite: TransportCallsite{
+		calls = append(calls, detectedTransport{callsite: transportCallsite{
 			Path: relative, Line: position.Line, Column: position.Column, Transport: kind,
 			Symbol: evidence, Fingerprint: sourceCallsiteFingerprint(callsiteBindingContext(string(content), expression), expression, ordinal),
 		}, evidence: evidence, expression: expression})
@@ -890,7 +890,7 @@ func tsPatternCallsites(relative, content, code string, pattern *regexp.Regexp, 
 		end := tsCallExpressionEnd(code, index[0], index[1])
 		expression := normalizeSourceExpression(content[identifierStart:end])
 		fingerprint := sourceCallsiteFingerprint(callsiteBindingContext(content, expression), expression, ordinal)
-		calls = append(calls, detectedTransport{callsite: TransportCallsite{
+		calls = append(calls, detectedTransport{callsite: transportCallsite{
 			Path: relative, Line: line, Column: column, Transport: kind, Symbol: evidence, Fingerprint: fingerprint,
 		}, evidence: evidence, expression: expression})
 	}
@@ -981,7 +981,7 @@ func tsGlobalTransportReferences(relative, content, code string) []detectedTrans
 		expression := normalizeSourceExpression(content[index[0]:index[1]])
 		ordinal := ordinals[expression]
 		ordinals[expression]++
-		calls = append(calls, detectedTransport{callsite: TransportCallsite{
+		calls = append(calls, detectedTransport{callsite: transportCallsite{
 			Path: relative, Line: line, Column: column, Transport: tsGlobalTransportKind(name),
 			Symbol: expression, Fingerprint: sourceCallsiteFingerprint(callsiteBindingContext(content, expression), expression, ordinal),
 		}, evidence: expression, expression: expression})
@@ -1201,7 +1201,7 @@ func tsTracedFetchReference(relative, content, code string, start, end int, ordi
 	expression := normalizeSourceExpression(content[start:end])
 	ordinal := ordinals[expression]
 	ordinals[expression]++
-	return detectedTransport{callsite: TransportCallsite{
+	return detectedTransport{callsite: transportCallsite{
 		Path: relative, Line: line, Column: column, Transport: "http",
 		Symbol: expression, Fingerprint: sourceCallsiteFingerprint(callsiteBindingContext(content, expression), expression, ordinal),
 	}, evidence: expression, expression: expression}

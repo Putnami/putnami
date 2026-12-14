@@ -83,9 +83,9 @@ type ArchitectureSyncRefusal struct {
 	Message         string `json:"message"`
 }
 
-// ArchitectureSyncManifest is one manifest's suggestion: what sync would change
+// architectureSyncManifest is one manifest's suggestion: what sync would change
 // and the exact canonical bytes it would leave behind.
-type ArchitectureSyncManifest struct {
+type architectureSyncManifest struct {
 	Path            string                    `json:"path"`
 	Domain          string                    `json:"domain"`
 	Changed         bool                      `json:"changed"`
@@ -99,8 +99,8 @@ type ArchitectureSyncManifest struct {
 	Contents string `json:"contents,omitempty"`
 }
 
-// ArchitectureSyncSummary is the compact projection both renderings share.
-type ArchitectureSyncSummary struct {
+// architectureSyncSummary is the compact projection both renderings share.
+type architectureSyncSummary struct {
 	Manifests       int `json:"manifests"`
 	Changed         int `json:"changed"`
 	Written         int `json:"written"`
@@ -113,8 +113,8 @@ type ArchitectureSyncSummary struct {
 // ArchitectureSyncReport is what one sync run decided.
 type ArchitectureSyncReport struct {
 	Applied     bool                       `json:"applied"`
-	Summary     ArchitectureSyncSummary    `json:"summary"`
-	Manifests   []ArchitectureSyncManifest `json:"manifests"`
+	Summary     architectureSyncSummary    `json:"summary"`
+	Manifests   []architectureSyncManifest `json:"manifests"`
 	Refusals    []ArchitectureSyncRefusal  `json:"refusals"`
 	Diagnostics []diag.Diagnostic          `json:"diagnostics"`
 }
@@ -132,7 +132,7 @@ type ArchitectureSyncReport struct {
 func BuildArchitectureSyncResult(ws *workspace.Workspace, apply bool) (ArchitectureSyncReport, error) {
 	report := ArchitectureSyncReport{
 		Applied:     apply,
-		Manifests:   []ArchitectureSyncManifest{},
+		Manifests:   []architectureSyncManifest{},
 		Refusals:    []ArchitectureSyncRefusal{},
 		Diagnostics: []diag.Diagnostic{},
 	}
@@ -160,7 +160,7 @@ func BuildArchitectureSyncResult(ws *workspace.Workspace, apply bool) (Architect
 			"architecture sync needs valid declarations; fix the reported errors first"), report)
 	}
 
-	observed := observedBindingKeys(DetectProjectDependencies(ws, discovery.Sources))
+	observed := observedBindingKeys(detectProjectDependencies(ws, discovery.Sources))
 	authorized := authorizedBindingKeys(discovery.Sources)
 	for _, source := range discovery.Sources {
 		if source.Manifest == nil {
@@ -185,9 +185,9 @@ func syncOneManifest(
 	observed map[string]archproto.ObservedEdge,
 	authorized map[string]string,
 	apply bool,
-) (ArchitectureSyncManifest, []ArchitectureSyncRefusal, error) {
+) (architectureSyncManifest, []ArchitectureSyncRefusal, error) {
 	manifest := archproto.CanonicalManifest(source.Manifest)
-	row := ArchitectureSyncManifest{
+	row := architectureSyncManifest{
 		Path:            source.Path,
 		Domain:          manifest.Domain,
 		RemovedProjects: []string{},
@@ -378,8 +378,8 @@ func syncBindingKey(consumerProject, producerProject string) string {
 	return consumerProject + "\x00" + producerProject
 }
 
-func summarizeArchitectureSync(report ArchitectureSyncReport) ArchitectureSyncSummary {
-	summary := ArchitectureSyncSummary{
+func summarizeArchitectureSync(report ArchitectureSyncReport) architectureSyncSummary {
+	summary := architectureSyncSummary{
 		Manifests: len(report.Manifests),
 		Refusals:  len(report.Refusals),
 	}

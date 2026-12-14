@@ -10,10 +10,10 @@ import (
 // TokenEnv is the Putnami Cloud token a CI job uploads with.
 const TokenEnv = "PUTNAMI_CLOUD_TOKEN"
 
-// OrganizationEnv names the Putnami organization a GitHub Actions job, or a
+// organizationEnv names the Putnami organization a GitHub Actions job, or a
 // GitLab CI job of gitlab.com, exchanges its ID token for, when it holds no
 // TokenEnv.
-const OrganizationEnv = "PUTNAMI_ORGANIZATION"
+const organizationEnv = "PUTNAMI_ORGANIZATION"
 
 // ActionEnv is true in a run of Putnami/observe-action, which takes the
 // token as its token input and runs no ID token exchange.
@@ -23,9 +23,9 @@ const ActionEnv = "PUTNAMI_OBSERVE_ACTION"
 // takes the organization as its organization input and uploads by itself.
 const ComponentEnv = "PUTNAMI_OBSERVE_COMPONENT"
 
-// IDTokenEnv is the id_tokens entry a GitLab CI job of gitlab.com declares
+// idTokenEnv is the id_tokens entry a GitLab CI job of gitlab.com declares
 // for the ID token exchange.
-const IDTokenEnv = "PUTNAMI_ID_TOKEN" //nolint:gosec // G101: the name of a variable, not a credential
+const idTokenEnv = "PUTNAMI_ID_TOKEN" //nolint:gosec // G101: the name of a variable, not a credential
 
 // gitlabCom is the GitLab instance whose ID tokens Putnami Cloud verifies.
 const gitlabCom = "gitlab.com"
@@ -72,10 +72,10 @@ func Next(s Step) string {
 		return "Next: pass a token from " + tokenCreate + " as this action's token input to keep the full report"
 	}
 	if system, _ := evidence.DetectCISystem(s.Getenv); system == evidence.CISystemGitHubActions {
-		if strings.TrimSpace(s.Getenv(OrganizationEnv)) != "" {
+		if strings.TrimSpace(s.Getenv(organizationEnv)) != "" {
 			return "Next: add --upload to keep the full report"
 		}
-		return "Next: set " + OrganizationEnv + " to your organization id with `permissions: id-token: write`, or " + TokenEnv + " to a token from " + tokenCreate + ", then add --upload to keep the full report"
+		return "Next: set " + organizationEnv + " to your organization id with `permissions: id-token: write`, or " + TokenEnv + " to a token from " + tokenCreate + ", then add --upload to keep the full report"
 	}
 	if system, _ := evidence.DetectCISystem(s.Getenv); system == evidence.CISystemGitLabCI {
 		if line := gitlabNext(s.Getenv); line != "" {
@@ -99,8 +99,8 @@ func gitlabNext(getenv func(string) string) string {
 		return "Next: set " + TokenEnv + " in this CI to a token from " + tokenCreate + " to keep the full report"
 	case !onGitLabCom:
 		return ""
-	case strings.TrimSpace(getenv(OrganizationEnv)) != "":
+	case strings.TrimSpace(getenv(organizationEnv)) != "":
 		return "Next: add --upload to keep the full report"
 	}
-	return "Next: set " + OrganizationEnv + " to your organization id with an id_tokens entry " + IDTokenEnv + ", or " + TokenEnv + " to a token from " + tokenCreate + ", then add --upload to keep the full report"
+	return "Next: set " + organizationEnv + " to your organization id with an id_tokens entry " + idTokenEnv + ", or " + TokenEnv + " to a token from " + tokenCreate + ", then add --upload to keep the full report"
 }

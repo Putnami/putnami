@@ -144,7 +144,7 @@ func (c *Credential) Token(ctx context.Context) (Token, *Error) {
 }
 
 func (c *Credential) resolve(ctx context.Context) (Token, *Error) {
-	if value := strings.TrimSpace(c.getenv(TokenVariable)); value != "" && SameHost(hostOf(c.getenv(HostVariable)), c.host) {
+	if value := strings.TrimSpace(c.getenv(TokenVariable)); value != "" && sameHost(hostOf(c.getenv(HostVariable)), c.host) {
 		return c.accept(value, TokenVariable, Bearer)
 	}
 	tried := TokenVariable + " for " + c.host
@@ -164,7 +164,7 @@ func (c *Credential) resolve(ctx context.Context) (Token, *Error) {
 	}
 	if c.getenv(CIVariable) == "true" {
 		ciHost := c.getenv(CIHostVariable)
-		if SameHost(ciHost, c.host) || SameHost(c.getenv(CIFQDNVariable), c.host) {
+		if sameHost(ciHost, c.host) || sameHost(c.getenv(CIFQDNVariable), c.host) {
 			if value := strings.TrimSpace(c.getenv(JobKeyVariable)); value != "" {
 				return c.accept(value, JobKeyVariable, JobToken)
 			}
@@ -197,8 +197,8 @@ func hostOf(value string) string {
 	return host
 }
 
-// SameHost compares two host names, ignoring case.
-func SameHost(a, b string) bool {
+// sameHost compares two host names, ignoring case.
+func sameHost(a, b string) bool {
 	return a != "" && strings.EqualFold(a, b)
 }
 

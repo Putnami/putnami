@@ -21,12 +21,12 @@ type Result struct {
 	Size            Size            `json:"size"`
 	Tokens          Range           `json:"tokens"`
 	Minutes         Range           `json:"minutes"`
-	Slices          []SliceEstimate `json:"slices"`
+	Slices          []sliceEstimate `json:"slices"`
 }
 
-// SliceEstimate is the estimate of one slice. Files is the count the table
+// sliceEstimate is the estimate of one slice. Files is the count the table
 // reads: the slice's files plus the allowance of its endpoints and screens.
-type SliceEstimate struct {
+type sliceEstimate struct {
 	Key     string `json:"key"`
 	Files   int    `json:"files"`
 	Size    Size   `json:"size"`
@@ -40,12 +40,12 @@ type SliceEstimate struct {
 // M threshold M, and L above; a slice or a plan that touches a sensitive zone
 // is never S.
 func Estimate(plan Plan, table Table, path string) Result {
-	result := Result{ProtocolVersion: ResultProtocolVersion, Plan: path, Issue: plan.Issue, Slices: []SliceEstimate{}}
+	result := Result{ProtocolVersion: ResultProtocolVersion, Plan: path, Issue: plan.Issue, Slices: []sliceEstimate{}}
 	sensitive := false
 	for _, slice := range plan.Slices {
 		files := slice.Files + slice.Endpoints*table.EndpointFiles + slice.Screens*table.ScreenFiles
 		bucket := table.bucket(files)
-		result.Slices = append(result.Slices, SliceEstimate{
+		result.Slices = append(result.Slices, sliceEstimate{
 			Key:     slice.Key,
 			Files:   files,
 			Size:    table.size(bucket.Minutes, len(slice.SensitiveZones) > 0),

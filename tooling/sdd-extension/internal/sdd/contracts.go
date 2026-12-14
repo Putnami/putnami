@@ -96,24 +96,24 @@ type CheckReport struct {
 	Outcome string `json:"outcome"`
 	// Drift lists artifacts whose committed bytes differ from a fresh
 	// generation, in generation order.
-	Drift []DriftArtifact `json:"drift,omitempty"`
+	Drift []driftArtifact `json:"drift,omitempty"`
 	// BreakingChanges lists backwards-incompatible changes from the committed
 	// prior IR to the current IR, in prior source order.
-	BreakingChanges []CompatChange `json:"breakingChanges,omitempty"`
+	BreakingChanges []compatChange `json:"breakingChanges,omitempty"`
 }
 
-// DriftArtifact records one committed artifact that no longer matches a fresh
+// driftArtifact records one committed artifact that no longer matches a fresh
 // generation from the current manifest.
-type DriftArtifact struct {
+type driftArtifact struct {
 	// Path is the project-relative artifact path.
 	Path string `json:"path"`
 	// Reason is "stale" (bytes differ) or "missing" (never generated).
 	Reason string `json:"reason"`
 }
 
-// CompatChange is one classified backwards-incompatible change between the
+// compatChange is one classified backwards-incompatible change between the
 // committed prior IR and the current IR.
-type CompatChange struct {
+type compatChange struct {
 	// Category is compatEnumValue, compatScope, compatClaim, or compatGrant.
 	Category string `json:"category"`
 	// Kind is compatRemoved (identity gone from current — covers a rename of the
@@ -297,19 +297,19 @@ func ContractsCheck(projectDir, label string, loadPrior PriorLoader) (CheckRepor
 
 // detectDrift compares each freshly generated artifact against its committed
 // bytes, in generation order. A missing committed artifact is drift.
-func detectDrift(projectDir string, arts []genArtifact) ([]DriftArtifact, error) {
-	var drift []DriftArtifact
+func detectDrift(projectDir string, arts []genArtifact) ([]driftArtifact, error) {
+	var drift []driftArtifact
 	for _, a := range arts {
 		committed, err := os.ReadFile(filepath.Join(projectDir, a.path))
 		if err != nil {
 			if os.IsNotExist(err) {
-				drift = append(drift, DriftArtifact{Path: a.path, Reason: "missing"})
+				drift = append(drift, driftArtifact{Path: a.path, Reason: "missing"})
 				continue
 			}
 			return nil, fmt.Errorf("read committed artifact %s: %w", a.path, err)
 		}
 		if !bytes.Equal(committed, a.bytes) {
-			drift = append(drift, DriftArtifact{Path: a.path, Reason: "stale"})
+			drift = append(drift, driftArtifact{Path: a.path, Reason: "stale"})
 		}
 	}
 	return drift, nil
@@ -319,7 +319,7 @@ func detectDrift(projectDir string, arts []genArtifact) ([]DriftArtifact, error)
 // current. No prior (a new contract or no VCS history) yields no changes; a
 // prior that fails to parse is skipped rather than fatal, since it predates the
 // current shape and cannot be meaningfully compared.
-func detectBreaking(loadPrior PriorLoader, current *contracts.Manifest) ([]CompatChange, error) {
+func detectBreaking(loadPrior PriorLoader, current *contracts.Manifest) ([]compatChange, error) {
 	if loadPrior == nil {
 		return nil, nil
 	}
@@ -334,10 +334,10 @@ func detectBreaking(loadPrior PriorLoader, current *contracts.Manifest) ([]Compa
 	if prior == nil {
 		return nil, nil
 	}
-	return CompareManifests(prior, current), nil
+	return compareManifests(prior, current), nil
 }
 
-// CompareManifests classifies the backwards-incompatible changes from prior to
+// compareManifests classifies the backwards-incompatible changes from prior to
 // current: an enum value, scope, claim, or grant that is present in prior but
 // gone from current is a breaking removal (a rename manifests as the old
 // identity disappearing), and an enum value whose wire representation changed
@@ -350,11 +350,11 @@ func detectBreaking(loadPrior PriorLoader, current *contracts.Manifest) ([]Compa
 // its type, or a grant repointing its capability — is also backwards-incompatible
 // but is not yet detected here; that coverage is deferred to the
 // identity-vocabulary adoption slice.
-func CompareManifests(prior, current *contracts.Manifest) []CompatChange {
+func compareManifests(prior, current *contracts.Manifest) []compatChange {
 	if prior == nil || current == nil {
 		return nil
 	}
-	var changes []CompatChange
+	var changes []compatChange
 
 	// Enum values: keyed by enum name then value (constant) name.
 	curEnums := make(map[string]map[string]string, len(current.Enums))
@@ -370,7 +370,7 @@ func CompareManifests(prior, current *contracts.Manifest) []CompatChange {
 		for _, v := range e.Values {
 			id := e.Name + "." + v.Name
 			if !enumPresent {
-				changes = append(changes, CompatChange{
+				changes = append(changes, compatChange{
 					Category: compatEnumValue, Kind: compatRemoved, Name: id,
 					Detail: fmt.Sprintf("enum %q was removed or renamed", e.Name),
 				})
@@ -378,14 +378,14 @@ func CompareManifests(prior, current *contracts.Manifest) []CompatChange {
 			}
 			curWire, valuePresent := curVals[v.Name]
 			if !valuePresent {
-				changes = append(changes, CompatChange{
+				changes = append(changes, compatChange{
 					Category: compatEnumValue, Kind: compatRemoved, Name: id,
 					Detail: fmt.Sprintf("enum value %q was removed or renamed", id),
 				})
 				continue
 			}
 			if curWire != v.Value {
-				changes = append(changes, CompatChange{
+				changes = append(changes, compatChange{
 					Category: compatEnumValue, Kind: compatRenamed, Name: id,
 					Detail: fmt.Sprintf("enum value %q wire value changed from %q to %q", id, v.Value, curWire),
 				})
@@ -406,10 +406,10 @@ func CompareManifests(prior, current *contracts.Manifest) []CompatChange {
 
 // appendRemovals reports each prior identity (in order) that is absent from
 // current as a breaking removal in the given category.
-func appendRemovals(changes []CompatChange, category string, priorNames []string, current map[string]bool) []CompatChange {
+func appendRemovals(changes []compatChange, category string, priorNames []string, current map[string]bool) []compatChange {
 	for _, name := range priorNames {
 		if !current[name] {
-			changes = append(changes, CompatChange{
+			changes = append(changes, compatChange{
 				Category: category, Kind: compatRemoved, Name: name,
 				Detail: fmt.Sprintf("%s %q was removed or renamed", category, name),
 			})
@@ -438,7 +438,7 @@ func nameSet[T any](items []T, name func(T) string) map[string]bool {
 
 // outcomeFor derives the report outcome. A breaking change is the strongest
 // signal and takes precedence over drift; both still return exit 2.
-func outcomeFor(drift []DriftArtifact, breaking []CompatChange) string {
+func outcomeFor(drift []driftArtifact, breaking []compatChange) string {
 	switch {
 	case len(breaking) > 0:
 		return OutcomeBreaking

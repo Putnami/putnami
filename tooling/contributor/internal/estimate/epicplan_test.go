@@ -61,7 +61,7 @@ func TestAnEpicPlanInTheFormatIsReadWhole(t *testing.T) {
 	if plan.Envelope != (Envelope{Tokens: 330_000_000, ActiveMinutes: 640, Sessions: 2}) {
 		t.Fatalf("envelope %+v", plan.Envelope)
 	}
-	want := EpicIssue{
+	want := epicPlanIssue{
 		Key: "read-contract", Title: "The missions contract gains a read operation",
 		Task: &TaskRef{Source: "github:acme/app", ID: "41"}, DependsOn: []string{},
 		Slices: []Slice{{Key: "status-operation", Title: "missions.status reads a mission's sessions",
@@ -126,7 +126,7 @@ func TestAnInvalidEpicPlanNamesTheValueItRefuses(t *testing.T) {
 // members and bounds.
 func TestTheEpicSchemaStatesWhatTheDecoderApplies(t *testing.T) {
 	t.Parallel()
-	data, err := schemaFiles.ReadFile("schemas/" + EpicSchemaFile)
+	data, err := schemaFiles.ReadFile("schemas/" + epicSchemaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestTheEpicSchemaStatesWhatTheDecoderApplies(t *testing.T) {
 	}{
 		{reflect.TypeOf(EpicPlan{}), epicRules},
 		{reflect.TypeOf(Envelope{}), epicRules[4].fields},
-		{reflect.TypeOf(EpicIssue{}), epicIssueRules},
+		{reflect.TypeOf(epicPlanIssue{}), epicIssueRules},
 		{reflect.TypeOf(TaskRef{}), epicIssueRules[2].fields},
 	} {
 		if got, want := jsonMembers(tc.typ), ruleNames(tc.rules); !slices.Equal(got, want) {

@@ -124,7 +124,7 @@ func requirementlessFinalizer(t *testing.T, extra map[string]string) (Finalizer,
 		t.Fatal(err)
 	}
 	git.head, git.baseSHA, git.fingerprint, git.paths = head, base, tree.Fingerprint, paths
-	f.Workflow = HostedWorkflowVerify(f.Root, nil)
+	f.Workflow = hostedWorkflowVerify(f.Root, nil)
 	opts.Title = "docs: settle a choice"
 	opts.Gate, opts.VerificationFile, opts.WorkflowFile = "ci", "", ".context/workflow.json"
 	opts.TaskSource, opts.TaskID = provider.task.Ref.Source, provider.task.Ref.ID

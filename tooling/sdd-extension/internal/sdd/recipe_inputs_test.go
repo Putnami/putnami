@@ -99,7 +99,7 @@ func TestRecipeKeyFollowsWhatTheIndexesName(t *testing.T) {
 // node_modules/.
 func TestRecipeSelectorListsPackagesOnlyForPublishedReferences(t *testing.T) {
 	root := decisionsWorkspace(t)
-	writeFixtureFile(t, filepath.Join(root, "go", "samples", RecipeIndexFilename), migrationRecipeIndex)
+	writeFixtureFile(t, filepath.Join(root, "go", "samples", recipeIndexFilename), migrationRecipeIndex)
 	writeFixtureFile(t, filepath.Join(root, "web", "package.json"), `{"name":"@putnami/web"}`)
 	writeFixtureFile(t, filepath.Join(root, "web", "AI.md"), "# web\n")
 	answer := ResolveRecipeInputs(root, wsproto.InputResolveQuery{Project: ".", Selector: RecipesWorkspaceSelector})
@@ -110,7 +110,7 @@ func TestRecipeSelectorListsPackagesOnlyForPublishedReferences(t *testing.T) {
 		t.Fatalf("files = %v, want %v", answer.Files, want)
 	}
 
-	writeFixtureFile(t, filepath.Join(root, "go", "samples", RecipeIndexFilename), keyedRecipeIndex)
+	writeFixtureFile(t, filepath.Join(root, "go", "samples", recipeIndexFilename), keyedRecipeIndex)
 	writeFixtureFile(t, filepath.Join(root, "node_modules", "@putnami", "web", "package.json"), `{"name":"@putnami/web"}`)
 	writeFixtureFile(t, filepath.Join(root, "node_modules", "@putnami", "web", "AI.md"), "# web\n")
 	writeFixtureFile(t, filepath.Join(root, "lib", "package.json"), `{"name":"lib"}`)
@@ -128,7 +128,7 @@ func TestRecipeReferenceIgnoresAProjectTheSelectorDoesNotWalk(t *testing.T) {
 	root := candidateWorkspace(t)
 	index := `{"protocolVersion":1,"recipes":[{"intention":"Use a tool","sample":"go/samples/tool",` +
 		`"primitives":["p"],"antiPatterns":["a"],"since":"1","references":["node_modules/@putnami/tool/AI.md"]}]}`
-	writeFixtureFile(t, filepath.Join(root, "go", "samples", RecipeIndexFilename), index)
+	writeFixtureFile(t, filepath.Join(root, "go", "samples", recipeIndexFilename), index)
 	writeFixtureFile(t, filepath.Join(root, "go", "samples", "tool", "main.go"), "package main\n")
 	writeFixtureFile(t, filepath.Join(root, ".tools", "pub", "package.json"), `{"name":"@putnami/tool"}`)
 	writeFixtureFile(t, filepath.Join(root, ".tools", "pub", "AI.md"), "# tool\n")
@@ -151,7 +151,7 @@ func TestRecipeBasisWalkStaysUnderTheNamedDirectories(t *testing.T) {
 	root := decisionsWorkspace(t)
 	index := `{"protocolVersion":1,"recipes":[{"intention":"Serve a page","sample":"web/app","files":["tasks/[id]/page.tsx"],` +
 		`"primitives":["p"],"antiPatterns":["a"],"since":"1"}]}`
-	writeFixtureFile(t, filepath.Join(root, "typescript", "samples", RecipeIndexFilename), index)
+	writeFixtureFile(t, filepath.Join(root, "typescript", "samples", recipeIndexFilename), index)
 	writeFixtureFile(t, filepath.Join(root, "web", "app", "tasks", "[id]", "page.tsx"), "export {}\n")
 	writeFixtureFile(t, filepath.Join(root, "node_modules", "bulk", "index.js"), "x\n")
 	writeFixtureFile(t, filepath.Join(root, "services", "api", "main.go"), "package main\n")
@@ -186,7 +186,7 @@ func TestAnEscapedRootPathStaysSelected(t *testing.T) {
 			t.Fatalf("%s: not listed", rel)
 		}
 		files, basis := reads.answer()
-		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 			Inputs: []wsproto.InputResolveAnswer{{Project: ".", Selector: RecipesWorkspaceSelector, Files: files, Basis: basis}}}
 		if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 			t.Errorf("%s: the answer breaks the contract: %v", rel, diags)
@@ -221,7 +221,7 @@ func TestLiteralBasisPatternSelectsOnlyItsPath(t *testing.T) {
 		"plain/file.go",
 	} {
 		pattern := literalBasisPattern(rel)
-		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 			Inputs: []wsproto.InputResolveAnswer{{Project: ".", Selector: RecipesWorkspaceSelector, Files: []string{rel},
 				Basis: wsproto.InputBasis{Listing: [][]string{{pattern}}}}}}
 		if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {

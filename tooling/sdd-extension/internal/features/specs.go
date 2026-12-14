@@ -12,14 +12,14 @@ import (
 	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
 )
 
-// MaxSpecFiles bounds the direct JSON children one specs/ directory may carry.
+// maxSpecFiles bounds the direct JSON children one specs/ directory may carry.
 // A spec is a reviewed prose artifact, so an unbounded directory is a defect
 // rather than a scale requirement.
-const MaxSpecFiles = 1024
+const maxSpecFiles = 1024
 
-// MaxFeatureDocuments bounds the direct JSON children one features/ directory
+// maxFeatureDocuments bounds the direct JSON children one features/ directory
 // may carry.
-const MaxFeatureDocuments = 1024
+const maxFeatureDocuments = 1024
 
 // DiscoveredSpec is one strictly parsed durable specification together with the
 // provenance the protocol deliberately does not carry: the exact
@@ -134,16 +134,10 @@ func DiscoverSpecsFrom(ws *workspace.Workspace, scope *Scope, manifests []featur
 	return discoverSpecsFor(ws, scope, reader, external, featureproto.SpecReaderFor, manifests)
 }
 
-// DiscoverSpecsWith is DiscoverSpecs through reader. A step cached on the input
-// `git:**` passes the candidate cut (NewTaskReader), so a spec its key does
-// not hold is never read.
-func DiscoverSpecsWith(ws *workspace.Workspace, scope *Scope, reader Reader) SpecDiscoveryResult {
-	external := func() (Reader, error) { return reader, nil }
-	return discoverSpecs(ws, scope, reader, external, featureproto.SpecReaderFor)
-}
-
-// DiscoverSpecsWithManifests is DiscoverSpecsWith for a caller that already
-// holds DiscoverAuthoredManifestsWith(ws, reader).Manifests.
+// DiscoverSpecsWithManifests is DiscoverSpecs through reader for a caller that
+// already holds DiscoverAuthoredManifestsWith(ws, reader).Manifests. A step
+// cached on the input `git:**` passes the candidate cut (NewTaskReader), so a
+// spec its key does not hold is never read.
 func DiscoverSpecsWithManifests(ws *workspace.Workspace, scope *Scope, reader Reader,
 	manifests []featureproto.ManifestSource) SpecDiscoveryResult {
 	external := func() (Reader, error) { return reader, nil }
@@ -186,7 +180,7 @@ func discoverSpecsFor(ws *workspace.Workspace, scope *Scope, reader Reader, open
 			}
 			continue
 		}
-		if len(entries) > MaxSpecFiles {
+		if len(entries) > maxSpecFiles {
 			markOutOfScopeSpec(outOfScope, seed, directoryPath)
 			diagnostics = append(diagnostics, diag.Errorf(featureproto.ErrorCodeSensitiveContent, directoryPath,
 				"spec directory exceeds the bounded document limit"))

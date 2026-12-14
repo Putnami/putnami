@@ -206,7 +206,7 @@ func collectNamed(req Request, kind string, patterns []string) ([]Report, []diag
 				diags = append(diags, diag.Warningf(CodeDiscoveryBounded, kind,
 					"the --%s pattern %q stopped after %d entries or %d reports: name the reports more narrowly", kind, pattern, MaxWalkedEntries, MaxReports))
 			}
-		} else if info, err := os.Stat(abs); err == nil && (info.Mode().IsRegular() || info.IsDir() && IsXCResultBundle(abs)) {
+		} else if info, err := os.Stat(abs); err == nil && (info.Mode().IsRegular() || info.IsDir() && isXCResultBundle(abs)) {
 			files = []string{abs}
 		}
 		if len(files) == 0 {
@@ -253,7 +253,7 @@ func discoverReports(root string, kinds map[string]bool) ([]Report, []diag.Diagn
 			if file == root {
 				return nil
 			}
-			if IsXCResultBundle(file) {
+			if isXCResultBundle(file) {
 				for _, kind := range []string{KindJUnit, KindCoverage} {
 					if kinds[kind] {
 						reports = append(reports, Report{Path: relative(root, file), Kind: kind, Format: FormatXCResult, Source: SourceDiscovered})
@@ -265,7 +265,7 @@ func discoverReports(root string, kinds map[string]bool) ([]Report, []diag.Diagn
 				return filepath.SkipDir
 			}
 			target := isCargoTarget(file)
-			if cargoTargets[filepath.Dir(file)] && entry.Name() != NextestStore && !target {
+			if cargoTargets[filepath.Dir(file)] && entry.Name() != nextestStore && !target {
 				return filepath.SkipDir
 			}
 			if target {
@@ -389,9 +389,9 @@ const (
 	xcresultInfo   = "Info.plist"
 )
 
-// IsXCResultBundle reports whether dir is an Xcode result bundle: a directory
+// isXCResultBundle reports whether dir is an Xcode result bundle: a directory
 // named *.xcresult that holds an Info.plist.
-func IsXCResultBundle(dir string) bool {
+func isXCResultBundle(dir string) bool {
 	if !strings.HasSuffix(strings.ToLower(filepath.Base(dir)), xcresultSuffix) {
 		return false
 	}
@@ -401,7 +401,7 @@ func IsXCResultBundle(dir string) bool {
 
 // formatOf returns the report format of a file, or of an .xcresult bundle.
 func formatOf(file string) (string, error) {
-	if info, err := os.Stat(file); err == nil && info.IsDir() && IsXCResultBundle(file) {
+	if info, err := os.Stat(file); err == nil && info.IsDir() && isXCResultBundle(file) {
 		return FormatXCResult, nil
 	}
 	return sniffFile(file)
@@ -702,7 +702,7 @@ func glob(pattern string) ([]string, bool) {
 			if file != walk && skippedDirs[entry.Name()] {
 				return filepath.SkipDir
 			}
-			if file != walk && IsXCResultBundle(file) {
+			if file != walk && isXCResultBundle(file) {
 				// A bundle is one report: it matches whole, and its own
 				// files are none.
 				if rel, err := filepath.Rel(walk, file); err == nil && matchSegments(rest, strings.Split(filepath.ToSlash(rel), "/")) {
@@ -770,9 +770,9 @@ func within(root, file string) (string, bool) {
 	return filepath.ToSlash(rel), true
 }
 
-// NextestStore is the directory of a Cargo target directory where
+// nextestStore is the directory of a Cargo target directory where
 // cargo-nextest writes its JUnit reports, as nextest/<profile>/junit.xml.
-const NextestStore = "nextest"
+const nextestStore = "nextest"
 
 // cargoTag is the line cargo writes in the CACHEDIR.TAG of each target
 // directory it creates.

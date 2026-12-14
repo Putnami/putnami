@@ -45,7 +45,7 @@ type Options struct {
 	// the workspace the composition runs in.
 	Workspace *Workspace
 	// Selection is what the composition serves: its members are the selected
-	// serveable projects and their upstream (PlanSystem).
+	// serveable projects and their upstream (planSystem).
 	Selection Selection
 	// Home is the Putnami home whose serve state the composition uses. With a
 	// home, the run that takes the worktree's serve lock is
@@ -185,15 +185,15 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 	if opts.Concurrency <= 0 {
 		opts.Concurrency = runtime.NumCPU()
 	}
-	if os.Getenv(ConfigDataEnv) != "" {
+	if os.Getenv(configDataEnv) != "" {
 		return nil, newError(CodeConfigDataConflict, "", PhasePlan,
-			ConfigDataEnv+" is already set in this environment; putnami injects it and refuses to merge or replace a value it does not own")
+			configDataEnv+" is already set in this environment; putnami injects it and refuses to merge or replace a value it does not own")
 	}
 
 	root := opts.Workspace.Root
 	reaped = deps.reap(root)
 
-	plan, err := PlanSystem(opts.Workspace, opts.Selection)
+	plan, err := planSystem(opts.Workspace, opts.Selection)
 	if err != nil {
 		return nil, err
 	}
@@ -581,17 +581,17 @@ const (
 	StateDown = "down"
 )
 
-// MemberFailure is why a member failed its start: the code, the phase and
+// memberFailure is why a member failed its start: the code, the phase and
 // the message of its error, never its output.
-type MemberFailure struct {
+type memberFailure struct {
 	Code    string `json:"code"`
 	Phase   string `json:"phase"`
 	Message string `json:"message"`
 }
 
-// MemberStatus is one member as a composition reports it. It carries no
+// memberStatus is one member as a composition reports it. It carries no
 // configuration value, connection string or password.
-type MemberStatus struct {
+type memberStatus struct {
 	Project string `json:"project"`
 	// Address is the member's stable address, for programs.
 	Address string `json:"address"`
@@ -605,14 +605,14 @@ type MemberStatus struct {
 	Databases      []string       `json:"databases"`
 	ConfigSections []string       `json:"configSections"`
 	ReadyMs        int64          `json:"readyMs"`
-	Failure        *MemberFailure `json:"failure,omitempty"`
+	Failure        *memberFailure `json:"failure,omitempty"`
 	Notes          []string       `json:"notes,omitempty"`
 }
 
-// ExcludedStatus is an excluded project upstream of a member: its address,
+// excludedStatus is an excluded project upstream of a member: its address,
 // which its dependants receive, its front URLs, and the command that serves
 // it there.
-type ExcludedStatus struct {
+type excludedStatus struct {
 	Project string   `json:"project"`
 	Address string   `json:"address"`
 	URLs    []string `json:"urls"`
@@ -631,8 +631,8 @@ type Status struct {
 	// excluded projects upstream of a member.
 	Selected  []string         `json:"selected"`
 	Skipped   []string         `json:"skipped"`
-	Excluded  []ExcludedStatus `json:"excluded"`
-	Members   []MemberStatus   `json:"members"`
+	Excluded  []excludedStatus `json:"excluded"`
+	Members   []memberStatus   `json:"members"`
 	Isolation string           `json:"isolation"`
 	Cleanup   *CleanupReport   `json:"cleanup,omitempty"`
 	Reaped    []ReapedLease    `json:"reaped,omitempty"`
@@ -646,13 +646,13 @@ func (c *Composition) Status() Status {
 		Front:     c.addresses.frontURL(),
 		Selected:  c.plan.SelectedIDs(),
 		Skipped:   append([]string{}, c.plan.Skipped...),
-		Excluded:  make([]ExcludedStatus, 0, len(c.plan.Excluded)),
-		Members:   make([]MemberStatus, 0, len(c.plan.Members)),
+		Excluded:  make([]excludedStatus, 0, len(c.plan.Excluded)),
+		Members:   make([]memberStatus, 0, len(c.plan.Members)),
 		Isolation: c.Isolation(),
 		Reaped:    c.reaped,
 	}
 	for _, excluded := range c.plan.Excluded {
-		status.Excluded = append(status.Excluded, ExcludedStatus{
+		status.Excluded = append(status.Excluded, excludedStatus{
 			Project: excluded.Project.ID,
 			Address: excluded.Address,
 			URLs:    c.addresses.urls(excluded.Project.ID),
@@ -660,7 +660,7 @@ func (c *Composition) Status() Status {
 		})
 	}
 	for i, member := range c.plan.Members {
-		entry := MemberStatus{
+		entry := memberStatus{
 			Project:        member.Project.ID,
 			Address:        member.Address,
 			URLs:           c.addresses.urls(member.Project.ID),
@@ -683,7 +683,7 @@ func (c *Composition) Status() Status {
 			entry.ReadyMs = rt.readyMs.Load()
 			entry.ConfigSections = append(entry.ConfigSections, rt.sections...)
 			if err := rt.startError(); err != nil {
-				entry.Failure = &MemberFailure{Code: err.Code, Phase: err.Phase, Message: err.Message}
+				entry.Failure = &memberFailure{Code: err.Code, Phase: err.Phase, Message: err.Message}
 			}
 		}
 		status.Members = append(status.Members, entry)

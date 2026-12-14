@@ -25,9 +25,9 @@ type Bucket struct {
 	Minutes Range `json:"minutes"`
 }
 
-// SizeMinutes are the size thresholds on the high bound of an estimate's
+// sizeMinutes are the size thresholds on the high bound of an estimate's
 // minutes: S up to S, M up to M, L above.
-type SizeMinutes struct {
+type sizeMinutes struct {
 	S int `json:"S"`
 	M int `json:"M"`
 }
@@ -39,7 +39,7 @@ type Table struct {
 	Files         []Bucket    `json:"files"`
 	EndpointFiles int         `json:"endpointFiles"`
 	ScreenFiles   int         `json:"screenFiles"`
-	SizeMinutes   SizeMinutes `json:"sizeMinutes"`
+	SizeMinutes   sizeMinutes `json:"sizeMinutes"`
 }
 
 func upTo(n int) *int { return &n }
@@ -62,7 +62,7 @@ func DefaultTable() Table {
 		},
 		EndpointFiles: 2,
 		ScreenFiles:   3,
-		SizeMinutes:   SizeMinutes{S: 90, M: 240},
+		SizeMinutes:   sizeMinutes{S: 90, M: 240},
 	}
 }
 
@@ -141,7 +141,7 @@ func overrideTable(table Table, raw []byte) (Table, error) {
 		Files         []Bucket     `json:"files"`
 		EndpointFiles *int         `json:"endpointFiles"`
 		ScreenFiles   *int         `json:"screenFiles"`
-		SizeMinutes   *SizeMinutes `json:"sizeMinutes"`
+		SizeMinutes   *sizeMinutes `json:"sizeMinutes"`
 	}
 	if err := json.Unmarshal(raw, &set); err != nil {
 		return Table{}, fmt.Errorf("%s: %w", root, err)

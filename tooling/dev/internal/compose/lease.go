@@ -55,14 +55,14 @@ type Lease struct {
 	// of the process that led each one when it was recorded. A pgid without an
 	// entry (a lease written before the field existed, or a leader whose start
 	// time could not be read) has no identity and is never signaled.
-	Groups            []ProcessGroup `json:"groups,omitempty"`
+	Groups            []processGroup `json:"groups,omitempty"`
 	Databases         []string       `json:"databases"`
 	ProvisionerDigest string         `json:"provisionerDigest"`
 	ProxyPorts        []int          `json:"proxyPorts"`
 }
 
-// ProcessGroup is a recorded process group and the start time of its leader.
-type ProcessGroup struct {
+// processGroup is a recorded process group and the start time of its leader.
+type processGroup struct {
 	PGID        int    `json:"pgid"`
 	LeaderStart string `json:"leaderStart"`
 }
@@ -72,9 +72,9 @@ func (l *Lease) recordGroup(pgid int, leaderStart string) {
 	if !slices.Contains(l.PGIDs, pgid) {
 		l.PGIDs = append(l.PGIDs, pgid)
 	}
-	l.Groups = slices.DeleteFunc(l.Groups, func(g ProcessGroup) bool { return g.PGID == pgid })
+	l.Groups = slices.DeleteFunc(l.Groups, func(g processGroup) bool { return g.PGID == pgid })
 	if leaderStart != "" {
-		l.Groups = append(l.Groups, ProcessGroup{PGID: pgid, LeaderStart: leaderStart})
+		l.Groups = append(l.Groups, processGroup{PGID: pgid, LeaderStart: leaderStart})
 	}
 }
 
@@ -86,7 +86,7 @@ func (l *Lease) forgetGroup(pgid int) {
 // keepGroups keeps the recorded groups keep accepts and drops the others.
 func (l *Lease) keepGroups(keep func(pgid int) bool) {
 	l.PGIDs = slices.DeleteFunc(l.PGIDs, func(pgid int) bool { return !keep(pgid) })
-	l.Groups = slices.DeleteFunc(l.Groups, func(g ProcessGroup) bool { return !keep(g.PGID) })
+	l.Groups = slices.DeleteFunc(l.Groups, func(g processGroup) bool { return !keep(g.PGID) })
 	if l.PGIDs == nil {
 		l.PGIDs = []int{}
 	}
@@ -187,7 +187,7 @@ func (h *leaseHandle) snapshot() Lease {
 	defer h.mu.Unlock()
 	lease := h.lease
 	lease.PGIDs = append([]int{}, h.lease.PGIDs...)
-	lease.Groups = append([]ProcessGroup(nil), h.lease.Groups...)
+	lease.Groups = append([]processGroup(nil), h.lease.Groups...)
 	lease.Databases = append([]string{}, h.lease.Databases...)
 	lease.ProxyPorts = append([]int{}, h.lease.ProxyPorts...)
 	return lease

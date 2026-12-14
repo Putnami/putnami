@@ -32,15 +32,15 @@ import (
 // (recipe_inputs.go) and on the listing of that cut, so renaming, emptying or
 // deleting a sample directory moves the key, and an edit elsewhere does not.
 
-// RecipeIndexFilename is the index file inside a language samples directory.
-const RecipeIndexFilename = "recipes.json"
+// recipeIndexFilename is the index file inside a language samples directory.
+const recipeIndexFilename = "recipes.json"
 
-// RecipeIndexProtocolVersion selects the exact index wire contract.
-const RecipeIndexProtocolVersion = 1
+// recipeIndexProtocolVersion selects the exact index wire contract.
+const recipeIndexProtocolVersion = 1
 
-// RecipeIndexDirectories are the language samples directories an index may
+// recipeIndexDirectories are the language samples directories an index may
 // live in, in the order they are validated and rendered.
-var RecipeIndexDirectories = []string{"typescript/samples", "go/samples", "python/samples"}
+var recipeIndexDirectories = []string{"typescript/samples", "go/samples", "python/samples"}
 
 // Recipe diagnostic codes.
 const (
@@ -67,8 +67,8 @@ const recipeReferenceFilename = "AI.md"
 // into agent guidance, so a field is a line, not a document.
 const recipeLineMaxLength = 256
 
-// RecipeIndex is one committed `<lang>/samples/recipes.json`.
-type RecipeIndex struct {
+// recipeIndex is one committed `<lang>/samples/recipes.json`.
+type recipeIndex struct {
 	ProtocolVersion int      `json:"protocolVersion"`
 	Recipes         []Recipe `json:"recipes"`
 }
@@ -105,8 +105,8 @@ func BuildRecipesResult(ws *workspace.Workspace) (RecipesReport, error) {
 	if err != nil {
 		return report, fmt.Errorf("recipes: %w", err)
 	}
-	for _, dir := range RecipeIndexDirectories {
-		relative := path.Join(dir, RecipeIndexFilename)
+	for _, dir := range recipeIndexDirectories {
+		relative := path.Join(dir, recipeIndexFilename)
 		data, err := tree.readRegular(relative)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -138,17 +138,17 @@ func BuildRecipesResult(ws *workspace.Workspace) (RecipesReport, error) {
 
 // parseRecipeIndex strictly decodes one index and validates every entry. It
 // fails closed: an index with an unknown member returns nil.
-func parseRecipeIndex(file string, data []byte) (*RecipeIndex, []diag.Diagnostic) {
+func parseRecipeIndex(file string, data []byte) (*recipeIndex, []diag.Diagnostic) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	var index RecipeIndex
+	var index recipeIndex
 	if err := decoder.Decode(&index); err != nil {
 		return nil, []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidRecipeIndex, file, "parse recipe index: %v", err)}
 	}
 	var findings []diag.Diagnostic
-	if index.ProtocolVersion != RecipeIndexProtocolVersion {
+	if index.ProtocolVersion != recipeIndexProtocolVersion {
 		findings = append(findings, diag.Errorf(ErrorCodeInvalidRecipeIndex, file+"#protocolVersion",
-			"protocolVersion %d is not supported (want %d)", index.ProtocolVersion, RecipeIndexProtocolVersion))
+			"protocolVersion %d is not supported (want %d)", index.ProtocolVersion, recipeIndexProtocolVersion))
 	}
 	seen := make(map[string]int, len(index.Recipes))
 	for i, recipe := range index.Recipes {
@@ -202,7 +202,7 @@ func validateRecipe(field string, recipe Recipe) []diag.Diagnostic {
 // file of the worktree nor, for node_modules/<package>/AI.md, the AI.md of the
 // workspace project whose package.json names that package. A project under
 // node_modules, vendor or a dot directory publishes nothing here.
-func missingRecipeReferences(tree *worktree, ws *workspace.Workspace, file string, index *RecipeIndex) []diag.Diagnostic {
+func missingRecipeReferences(tree *worktree, ws *workspace.Workspace, file string, index *recipeIndex) []diag.Diagnostic {
 	var published map[string]bool
 	publishes := func(pkg string) bool {
 		if published == nil {
@@ -251,7 +251,7 @@ func missingRecipeReferences(tree *worktree, ws *workspace.Workspace, file strin
 // invalidRecipeFiles reports every inline file that is not a regular file of
 // its recipe's sample in this worktree, or that is longer than
 // recipeFileMaxLines lines.
-func invalidRecipeFiles(tree *worktree, file string, index *RecipeIndex) []diag.Diagnostic {
+func invalidRecipeFiles(tree *worktree, file string, index *recipeIndex) []diag.Diagnostic {
 	var findings []diag.Diagnostic
 	for i, recipe := range index.Recipes {
 		if !validRecipeSample(recipe.Sample) {
@@ -301,7 +301,7 @@ func validateRecipeLine(field, value string) []diag.Diagnostic {
 
 // missingRecipeSamples reports every recipe whose sample is not a directory in
 // this worktree. A symlink is not followed: a sample is committed content.
-func missingRecipeSamples(tree *worktree, file string, index *RecipeIndex) []diag.Diagnostic {
+func missingRecipeSamples(tree *worktree, file string, index *recipeIndex) []diag.Diagnostic {
 	var findings []diag.Diagnostic
 	for i, recipe := range index.Recipes {
 		if !validRecipeSample(recipe.Sample) {

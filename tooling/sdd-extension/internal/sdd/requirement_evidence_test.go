@@ -63,7 +63,7 @@ func requirementEvidenceWorkspace(t *testing.T, baselined, debt []string) *works
 		for _, entry := range debt {
 			entries = append(entries, entry)
 		}
-		config.Options = map[string]map[string]any{"sdd": {RequirementEvidenceOption: map[string]any{"debt": entries}}}
+		config.Options = map[string]map[string]any{"sdd": {requirementEvidenceOption: map[string]any{"debt": entries}}}
 	}
 	return workspace.NewWorkspace(root, config, []*workspace.Project{{ID: "/billing", Name: "@acme/billing", Path: "billing", Extensions: []string{"@putnami/sdd"}}})
 }
@@ -222,7 +222,7 @@ func TestAContradictedRequirementAlwaysFails(t *testing.T) {
 	index.byIdentity[proved.identity] = proved
 	contradicted := evidence.Fragment{
 		ProtocolVersion: evidence.FragmentProtocolVersion, Kind: evidence.FragmentKindFinding,
-		Source: evidence.FragmentSource{Format: FeatureFindingsFormat}, Subject: subject,
+		Source: evidence.FragmentSource{Format: featureFindingsFormat}, Subject: subject,
 		Rule: featureproto.WarningCodeContradictedEvidence, Severity: evidence.FindingWarning, Message: `requirement "issue" has active contradictory evidence`,
 	}
 	judged := judgeRequirementEvidence([]evidence.Fragment{contradicted}, index, []string{"billing/invoicing#issue"}, true, true)

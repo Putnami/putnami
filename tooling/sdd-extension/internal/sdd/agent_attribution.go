@@ -29,10 +29,10 @@ import (
 // The verdict reads an environment variable and one workspace option, so the
 // task's key holds both: its env input and its workspace config input.
 
-// AgentAttributionOption is the key of options.sdd that sets the policy.
-const AgentAttributionOption = "agentAttribution"
+// agentAttributionOption is the key of options.sdd that sets the policy.
+const agentAttributionOption = "agentAttribution"
 
-// The values AgentAttributionOption accepts. Unset reads as allow.
+// The values agentAttributionOption accepts. Unset reads as allow.
 const (
 	AgentAttributionAllow  = "allow"
 	AgentAttributionForbid = "forbid"
@@ -42,9 +42,9 @@ const (
 // that names an agent.
 const ErrorCodeAgentAttribution = "sdd.agent_attribution"
 
-// ErrorCodeInvalidAgentAttribution is the finding for an option value the
+// errorCodeInvalidAgentAttribution is the finding for an option value the
 // step does not accept.
-const ErrorCodeInvalidAgentAttribution = "sdd.invalid_agent_attribution"
+const errorCodeInvalidAgentAttribution = "sdd.invalid_agent_attribution"
 
 // AgentAttributionReport is the typed data of one agent-attribution judgment.
 type AgentAttributionReport struct {
@@ -57,26 +57,21 @@ type AgentAttributionReport struct {
 	// Subject is the squash commit's subject.
 	Subject string `json:"subject,omitempty"`
 	// Lines lists every line of the message that names an agent, in order.
-	Lines []AgentAttributionLine `json:"lines,omitempty"`
+	Lines []attribution.Line `json:"lines,omitempty"`
 	// Diagnostics carries one finding per such line, or the invalid option.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
 }
-
-// AgentAttributionLine is one line of the squash message that names an agent:
-// its 1-based number, its kind (generated-footer, co-author-trailer or
-// session-link) and its trimmed text.
-type AgentAttributionLine = attribution.Line
 
 // BuildAgentAttributionResult reads the proposed squash message for lines that
 // name an agent. message is the value of ProposalMessageEnv, and sddOptions the
 // workspace's options.sdd block; either may be empty.
 func BuildAgentAttributionResult(message string, sddOptions map[string]any) (AgentAttributionReport, error) {
 	report := AgentAttributionReport{Policy: AgentAttributionAllow}
-	field := wsproto.WorkspaceConfigFilename + "#options.sdd." + AgentAttributionOption
-	if raw, set := sddOptions[AgentAttributionOption]; set {
+	field := wsproto.WorkspaceConfigFilename + "#options.sdd." + agentAttributionOption
+	if raw, set := sddOptions[agentAttributionOption]; set {
 		value, ok := raw.(string)
 		if !ok || (value != AgentAttributionAllow && value != AgentAttributionForbid) {
-			report.Diagnostics = append(report.Diagnostics, diag.Errorf(ErrorCodeInvalidAgentAttribution, field,
+			report.Diagnostics = append(report.Diagnostics, diag.Errorf(errorCodeInvalidAgentAttribution, field,
 				"must be %q or %q, got %v", AgentAttributionAllow, AgentAttributionForbid, raw))
 			return report, protocolcli.WithResultData(protocolcli.Classify(fmt.Errorf(
 				"agent attribution: %s must be %q or %q, got %v", field, AgentAttributionAllow, AgentAttributionForbid, raw),
@@ -85,7 +80,7 @@ func BuildAgentAttributionResult(message string, sddOptions map[string]any) (Age
 		report.Policy = value
 	}
 	if report.Policy != AgentAttributionForbid {
-		report.Note = "the workspace allows agent attribution: set options.sdd." + AgentAttributionOption + " to \"forbid\" to check the squash message"
+		report.Note = "the workspace allows agent attribution: set options.sdd." + agentAttributionOption + " to \"forbid\" to check the squash message"
 		return report, nil
 	}
 	if strings.TrimSpace(message) == "" {
@@ -107,7 +102,7 @@ func BuildAgentAttributionResult(message string, sddOptions map[string]any) (Age
 		report.Diagnostics = append(report.Diagnostics, diag.Errorf(ErrorCodeAgentAttribution, "",
 			"line %d of the squash commit %q names an agent (%s): %s", line.Line, report.Subject, line.Kind, line.Text))
 	}
-	failure.WriteString("Remove each line from the title or the body: the workspace sets options.sdd." + AgentAttributionOption +
+	failure.WriteString("Remove each line from the title or the body: the workspace sets options.sdd." + agentAttributionOption +
 		" to \"forbid\". A path such as .claude/ and a human co-author stay allowed.")
 	return report, protocolcli.WithResultData(protocolcli.Classify(errors.New(failure.String()), protocolcli.ErrInvalidConfig), report)
 }

@@ -66,7 +66,7 @@ func (c Command) tag(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	notes := RenderChangelog(printableLine(line.Line), version, line.Commits)
+	notes := renderChangelog(printableLine(line.Line), version, line.Commits)
 
 	if parsed.DryRun || c.DryRun {
 		fmt.Fprintf(c.Stdout, "  Would release %s %s as %s\n", printableLine(line.Line), version, tagName)
@@ -92,7 +92,7 @@ func (c Command) tag(ctx context.Context, args []string) error {
 // release writes the changelog, commits it, tags the commit and, with push,
 // pushes HEAD and the tag to origin.
 func (c Command) release(ctx context.Context, scopePath, version, tagName, notes string, push bool) error {
-	if err := PrependChangelog(c.changelogPath(scopePath), changelogTitle(scopePath), notes); err != nil {
+	if err := prependChangelog(c.changelogPath(scopePath), changelogTitle(scopePath), notes); err != nil {
 		return err
 	}
 	if err := c.runGit(ctx, "add", "--", changelogRelPath(scopePath)); err != nil {

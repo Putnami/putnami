@@ -357,7 +357,7 @@ func TestProposals_EveryAnswerReportsNoLabelsAndNoAssignees(t *testing.T) {
 			t.Errorf("%s answered %s", name, result)
 		}
 	}
-	stored, err := os.ReadFile(filepath.Join(h.workspace, filepath.FromSlash(DefaultRoot), "state.json"))
+	stored, err := os.ReadFile(filepath.Join(h.workspace, filepath.FromSlash(defaultRoot), "state.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestSettings(t *testing.T) {
 	}
 	defaults := newHarness(t, "")
 	defaults.ok("tasks", "create", `{"title":"t","idempotencyKey":"k"}`, &created)
-	if _, err := os.Stat(filepath.Join(defaults.workspace, filepath.FromSlash(DefaultRoot), "state.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(defaults.workspace, filepath.FromSlash(defaultRoot), "state.json")); err != nil {
 		t.Fatalf("the default root was not used: %v", err)
 	}
 	unknown := newHarness(t, `{"token":"x"}`)
@@ -403,7 +403,7 @@ func TestAStoreThatCannotBeWrittenIsUnavailable(t *testing.T) {
 		t.Fatalf("failure %+v", failure)
 	}
 	broken := newHarness(t, "")
-	root := filepath.Join(broken.workspace, filepath.FromSlash(DefaultRoot))
+	root := filepath.Join(broken.workspace, filepath.FromSlash(defaultRoot))
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
 	}

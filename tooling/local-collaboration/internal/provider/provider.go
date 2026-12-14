@@ -26,13 +26,13 @@ import (
 	"go.putnami.dev/tooling/local-collaboration/internal/store"
 )
 
-// DefaultRoot is the store directory, relative to the workspace root, when
+// defaultRoot is the store directory, relative to the workspace root, when
 // the binding's settings name none.
-const DefaultRoot = ".putnami/collaboration/local"
+const defaultRoot = ".putnami/collaboration/local"
 
-// DefaultRepository is the repository a proposal belongs to when neither the
+// defaultRepository is the repository a proposal belongs to when neither the
 // request nor the settings name one.
-const DefaultRepository = "local"
+const defaultRepository = "local"
 
 // Settings is the binding's settings object this provider reads.
 type Settings struct {
@@ -124,7 +124,7 @@ func storeOf(call collab.Call) (*store.Store, Settings, *collab.Failure) {
 	}
 	root := settings.Root
 	if root == "" {
-		root = DefaultRoot
+		root = defaultRoot
 	}
 	if !filepath.IsAbs(root) {
 		if call.Request.WorkspaceRoot == "" {

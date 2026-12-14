@@ -157,7 +157,7 @@ func TestHistorySamplesAtMost100CommitsEvenly(t *testing.T) {
 		for i := range commits {
 			commits[i] = gitbase.Commit{SHA: fmt.Sprint(i)}
 		}
-		sampled := SampleCommits(commits, MaxHistoryCommits)
+		sampled := sampleCommits(commits, MaxHistoryCommits)
 		if want := min(n, MaxHistoryCommits); len(sampled) != want {
 			t.Fatalf("%d commits: %d sampled, want %d", n, len(sampled), want)
 		}

@@ -199,7 +199,7 @@ func TestTheWorkspaceTaskStatesEveryProjectsFindings(t *testing.T) {
 		t.Fatalf("ParseFragments = %d fragment(s), %v", len(parsed), diagnostics)
 	}
 	for _, fragment := range parsed {
-		if fragment.Kind != evidence.FragmentKindFinding || fragment.Source.Format != FeatureFindingsFormat ||
+		if fragment.Kind != evidence.FragmentKindFinding || fragment.Source.Format != featureFindingsFormat ||
 			filepath.IsAbs(fragment.Subject.Path) || strings.Contains(fragment.Subject.Path, ws.Root) {
 			t.Errorf("fragment = %+v, want a putnami-sdd finding at a workspace-relative path", fragment)
 		}

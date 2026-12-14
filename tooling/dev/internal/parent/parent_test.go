@@ -20,7 +20,7 @@ type fakeParent struct{ pid atomic.Int64 }
 
 func (p *fakeParent) getppid() int { return int(p.pid.Load()) }
 
-// A change of the parent pid cancels the watched context with ErrGone.
+// A change of the parent pid cancels the watched context with errGone.
 func TestWatchCancelsOnceTheParentPIDChanges(t *testing.T) {
 	spectest.Proves(t, workloadFeature, parentRequirement, "a-changed-parent-pid-cancels-the-command")
 	parent := &fakeParent{}
@@ -39,12 +39,12 @@ func TestWatchCancelsOnceTheParentPIDChanges(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the watch did not cancel once the parent pid changed")
 	}
-	if cause := context.Cause(ctx); !errors.Is(cause, ErrGone) {
+	if cause := context.Cause(ctx); !errors.Is(cause, errGone) {
 		t.Errorf("cause = %v, want ErrGone", cause)
 	}
 }
 
-// Ending the watch cancels its context without ErrGone, and a canceled parent
+// Ending the watch cancels its context without errGone, and a canceled parent
 // context cancels the watch the same way.
 func TestWatchEndsWithoutALoss(t *testing.T) {
 	for _, tc := range []struct {
@@ -63,7 +63,7 @@ func TestWatchEndsWithoutALoss(t *testing.T) {
 			defer stop()
 			tc.end(stop, cancelParent)
 			<-ctx.Done()
-			if cause := context.Cause(ctx); errors.Is(cause, ErrGone) || !errors.Is(cause, context.Canceled) {
+			if cause := context.Cause(ctx); errors.Is(cause, errGone) || !errors.Is(cause, context.Canceled) {
 				t.Errorf("cause = %v, want context.Canceled", cause)
 			}
 		})

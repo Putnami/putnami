@@ -240,9 +240,9 @@ func handwritten() { _, _ = client.NewBuilder().BaseURL(service).Build() }
 	}
 	report := Report{Providers: []ProviderReport{{
 		Project: "services/catalog", Classification: ClassificationFirstParty, ServiceID: "catalog",
-		Clients: []ClientReport{{Project: "services/catalog", Language: clientcontract.GeneratedLanguageGo,
+		Clients: []clientReport{{Project: "services/catalog", Language: clientcontract.GeneratedLanguageGo,
 			ImportPath: "example.dev/catalog/clients/go",
-			Bindings:   []ClientBinding{{Service: "catalog", ClientSymbol: "Client", BindingSymbol: "RegisterClient"}}}},
+			Bindings:   []clientBinding{{Service: "catalog", ClientSymbol: "Client", BindingSymbol: "RegisterClient"}}}},
 	}}}
 	adaptations, findings := scanManualClientsFromWorkspace(t, root, []provider{item}, report)
 	if len(adaptations) != 1 || len(findings) != 1 {
@@ -304,9 +304,9 @@ func catalog() { _, _ = client.NewBuilder().BaseURL(catalogURL).Build() }
 func TestAdaptationQueueUsesEveryActualGeneratedBindingSymbol(t *testing.T) {
 	report := Report{Providers: []ProviderReport{{
 		Project: "providers/catalog", Classification: ClassificationFirstParty, ServiceID: "catalog-service",
-		Clients: []ClientReport{{
+		Clients: []clientReport{{
 			Project: "clients/catalog", Language: clientcontract.GeneratedLanguageTypeScript, ImportPath: "@acme/catalog-client",
-			Bindings: []ClientBinding{
+			Bindings: []clientBinding{
 				{Service: "CatalogAdminService", ClientSymbol: "CatalogAdminClient", BindingSymbol: "registerCatalogAdminClient"},
 				{Service: "CatalogPublicService", ClientSymbol: "CatalogPublicClient", BindingSymbol: "registerCatalogPublicClient"},
 			},
@@ -379,7 +379,7 @@ func TestValidatedExternalAdapterOwnsOpaqueLowLevelTransport(t *testing.T) {
 	}
 	report := Report{ExternalContracts: []ExternalContract{{
 		Project: "consumer", Adapter: "consumer/vendor.ts", Authority: "vendor SDK", Owner: "integrations",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Tests: []string{"consumer/vendor.test.ts"}, Reason: "external service",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Tests: []string{"consumer/vendor.test.ts"}, Reason: "external service",
 	}}}
 	adaptations, findings := scanManualClientsFromWorkspace(t, root, []provider{item}, report)
 	if len(adaptations) != 0 || len(findings) != 0 {
@@ -419,7 +419,7 @@ func TestExternalAuthorityOwnsOnlyItsExactCallsite(t *testing.T) {
 	}
 	report := Report{ExternalContracts: []ExternalContract{{
 		Project: "consumer", Authority: "vendor SDK", Adapter: "consumer/vendor.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "integrations",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "integrations",
 		Tests: []string{"consumer/vendor.test.ts"}, Reason: "external service",
 	}}}
 	adaptations, findings := scanManualClientsFromWorkspace(t, root, nil, report)
@@ -444,7 +444,7 @@ func TestExternalAuthorityRejectsExpressionSubstitutionAtSamePosition(t *testing
 	writeTestFile(t, root, "consumer/vendor.ts", replaced)
 	report := Report{ExternalContracts: []ExternalContract{{
 		Project: "consumer", Authority: "vendor SDK", Adapter: "consumer/vendor.ts",
-		Callsites: []ExternalCallsite{externalIdentity(originalCall)}, Owner: "integrations",
+		Callsites: []externalCallsite{externalIdentity(originalCall)}, Owner: "integrations",
 		Tests: []string{"consumer/vendor.test.ts"}, Reason: "external service",
 	}}}
 	_, findings := scanManualClientsFromWorkspace(t, root, nil, report)
@@ -463,7 +463,7 @@ func TestDirectFirstPartyLiteralCannotUseExternalCallsiteAuthority(t *testing.T)
 	}, operations: []clientcontract.GeneratedOperation{{OperationID: "catalog.get", Stream: clientcontract.StreamUnary,
 		Transports: []clientcontract.Transport{{Protocol: clientcontract.TransportRESTJSON, Path: "/catalog/items", Encoding: clientcontract.EncodingJSON}}}}}
 	report := Report{ExternalContracts: []ExternalContract{{Project: "consumer", Authority: "claimed external",
-		Adapter: "consumer/vendor.ts", Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "integrations",
+		Adapter: "consumer/vendor.ts", Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "integrations",
 		Tests: []string{"consumer/vendor.test.ts"}, Reason: "claimed external"}}}
 	_, findings := scanManualClientsFromWorkspace(t, root, []provider{item}, report)
 	assertFindingCodeList(t, findings, "clientgen.handwritten-first-party-client", "clientgen.stale-external-callsite")
@@ -482,7 +482,7 @@ func TestExternalAuthorityWinsOverProviderRouteAndShortIDSubstringCoincidences(t
 	}, operations: []clientcontract.GeneratedOperation{{OperationID: "items.list", Stream: clientcontract.StreamUnary,
 		Transports: []clientcontract.Transport{{Protocol: clientcontract.TransportRESTJSON, Path: "/items", Encoding: clientcontract.EncodingJSON}}}}}
 	report := Report{ExternalContracts: []ExternalContract{{Project: "consumer", Authority: "vendor SDK",
-		Adapter: "consumer/vendor.ts", Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "integrations",
+		Adapter: "consumer/vendor.ts", Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "integrations",
 		Tests: []string{"consumer/vendor.test.ts"}, Reason: "external resource happens to share a route segment"}}}
 	adaptations, findings := scanManualClientsFromWorkspace(t, root, []provider{item}, report)
 	if len(adaptations) != 0 || len(findings) != 0 {
@@ -515,7 +515,7 @@ func TestCallsiteAssociationDoesNotClaimAnUnrelatedTransportInTheSameFile(t *tes
 	}, operations: []clientcontract.GeneratedOperation{{OperationID: "catalog.get", Stream: clientcontract.StreamUnary,
 		Transports: []clientcontract.Transport{{Protocol: clientcontract.TransportRESTJSON, Path: "/catalog/items", Encoding: clientcontract.EncodingJSON}}}}}
 	report := Report{ExternalContracts: []ExternalContract{{Project: "consumer", Authority: "vendor SDK",
-		Adapter: "consumer/clients.ts", Callsites: []ExternalCallsite{externalIdentity(vendorCall.callsite)}, Owner: "integrations",
+		Adapter: "consumer/clients.ts", Callsites: []externalCallsite{externalIdentity(vendorCall.callsite)}, Owner: "integrations",
 		Tests: []string{"consumer/clients.test.ts"}, Reason: "external service"}}}
 	adaptations, findings := scanManualClientsFromWorkspace(t, root, []provider{item}, report)
 	if len(adaptations) != 1 || adaptations[0].Callsite.Fingerprint != catalogCall.callsite.Fingerprint ||
@@ -579,9 +579,9 @@ func call() { _, _ = http.Get("catalog-service") }
 	}
 	providerReport := ProviderReport{
 		Project: "providers/catalog", Classification: ClassificationFirstParty, ServiceID: "catalog-service",
-		Clients: []ClientReport{{
+		Clients: []clientReport{{
 			Project: "clients/catalog-ts", Language: clientcontract.GeneratedLanguageTypeScript, ImportPath: "@acme/catalog-client",
-			Bindings: []ClientBinding{{Service: "CatalogService", ClientSymbol: "CatalogClient", BindingSymbol: "registerCatalogClient"}},
+			Bindings: []clientBinding{{Service: "CatalogService", ClientSymbol: "CatalogClient", BindingSymbol: "registerCatalogClient"}},
 		}},
 	}
 	messages := func(report Report) map[string]string {

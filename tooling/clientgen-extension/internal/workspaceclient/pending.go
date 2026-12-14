@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// PendingTransportCensusFile is the workspace-root census of handwritten
+// pendingTransportCensusFile is the workspace-root census of handwritten
 // transport callsites that predate this guard.
 //
 // WHY IT EXISTS, AND WHY IT GOES AWAY. Wiring the check into `validate` turns
@@ -37,7 +37,7 @@ import (
 //
 // The migration that classifies every remaining entry in the owning project's
 // clientgen.framework.json or clientgen.external.json brings it to zero.
-const PendingTransportCensusFile = "clientgen.pending.json"
+const pendingTransportCensusFile = "clientgen.pending.json"
 
 // pendingCensusVersion is the census document version. A document written for
 // a different version is refused rather than read leniently: a census that
@@ -49,7 +49,7 @@ type pendingCensus struct {
 	Version  int                `json:"version"`
 	Reason   string             `json:"reason"`
 	ClosedBy string             `json:"closedBy"`
-	Entries  []PendingTransport `json:"entries"`
+	Entries  []pendingTransport `json:"entries"`
 
 	counts   map[string]int
 	observed map[string]int
@@ -57,9 +57,9 @@ type pendingCensus struct {
 	invalid  []Finding
 }
 
-// PendingTransport is one censused callsite class and how many of it the
+// pendingTransport is one censused callsite class and how many of it the
 // workspace had when the guard landed.
-type PendingTransport struct {
+type pendingTransport struct {
 	Code      string `json:"code"`
 	Path      string `json:"path"`
 	Transport string `json:"transport"`
@@ -81,14 +81,14 @@ func pendingKey(code, path, transport, symbol string) string {
 	return code + "\x00" + path + "\x00" + transport + "\x00" + symbol
 }
 
-func (p PendingTransport) key() string { return pendingKey(p.Code, p.Path, p.Transport, p.Symbol) }
+func (p pendingTransport) key() string { return pendingKey(p.Code, p.Path, p.Transport, p.Symbol) }
 
 // loadPendingCensus reads and validates the census. An absent document is a
 // valid empty census: a workspace that never had a bypass must not have to
 // declare one, and every handwritten callsite then fails.
 func loadPendingCensus(files workspaceFiles) *pendingCensus {
-	census := &pendingCensus{counts: map[string]int{}, observed: map[string]int{}, source: PendingTransportCensusFile}
-	data, err := files.Read(PendingTransportCensusFile)
+	census := &pendingCensus{counts: map[string]int{}, observed: map[string]int{}, source: pendingTransportCensusFile}
+	data, err := files.Read(pendingTransportCensusFile)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			census.invalid = append(census.invalid, Finding{Code: "clientgen.invalid-pending-census", Path: census.source,
@@ -157,7 +157,7 @@ func validatePendingCensus(census *pendingCensus) []Finding {
 // exemption behind.
 func classifyPendingTransports(
 	findings []Finding,
-	callsites map[string]TransportCallsite,
+	callsites map[string]transportCallsite,
 	census *pendingCensus,
 ) (blocking, pending []Finding) {
 	blocking = append(blocking, census.invalid...)
@@ -203,8 +203,8 @@ func callsiteKey(path string, line, column int) string {
 // callsiteIndex maps the coordinates a finding reports back to the callsite the
 // scanner detected, so the census can be keyed by transport and symbol rather
 // than by a line number that moves with every unrelated edit above it.
-func callsiteIndex(adaptations []Adaptation) map[string]TransportCallsite {
-	index := make(map[string]TransportCallsite, len(adaptations))
+func callsiteIndex(adaptations []Adaptation) map[string]transportCallsite {
+	index := make(map[string]transportCallsite, len(adaptations))
 	for _, adaptation := range adaptations {
 		if adaptation.Callsite == nil {
 			continue

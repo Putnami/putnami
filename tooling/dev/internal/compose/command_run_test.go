@@ -270,7 +270,7 @@ func assertHoldsNoDocument(t *testing.T, path string) {
 	if err != nil {
 		return
 	}
-	for _, needle := range []string{ConfigDataEnv, `"clients":{"services"`} {
+	for _, needle := range []string{configDataEnv, `"clients":{"services"`} {
 		if bytes.Contains(data, []byte(needle)) {
 			t.Errorf("%s holds %s of the environment document", path, needle)
 		}

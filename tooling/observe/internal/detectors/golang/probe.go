@@ -6,9 +6,9 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
-// ProbeExtension is the extension the probe answer names: the detector runs
+// probeExtension is the extension the probe answer names: the detector runs
 // inside @putnami/observe until it moves into its own extension.
-const ProbeExtension = "@putnami/observe"
+const probeExtension = "@putnami/observe"
 
 // probeMetadata is the provider-owned metadata of one probe project.
 type probeMetadata struct {
@@ -21,7 +21,7 @@ type probeMetadata struct {
 func (d Detection) Probe() wsproto.ProbeResult {
 	result := wsproto.ProbeResult{
 		Version:     wsproto.ProbeProtocolVersion,
-		Extension:   ProbeExtension,
+		Extension:   probeExtension,
 		Diagnostics: d.Diagnostics,
 	}
 	if d.Workspace != "" {

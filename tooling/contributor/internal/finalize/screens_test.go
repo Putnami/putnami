@@ -23,12 +23,12 @@ const (
 	finalizeScreens = "finalize-asks-for-screenshots"
 )
 
-// noScreens is the TouchedScreens of a change that touches no web page.
-func noScreens(context.Context, string, string, []string) ([]TouchedProject, error) { return nil, nil }
+// noScreens is the touchedScreens of a change that touches no web page.
+func noScreens(context.Context, string, string, []string) ([]touchedProject, error) { return nil, nil }
 
 // webScreens touches one page of apps/web, on both sides.
-func webScreens(context.Context, string, string, []string) ([]TouchedProject, error) {
-	return []TouchedProject{{Project: "apps/web", Pages: []screens.Page{
+func webScreens(context.Context, string, string, []string) ([]touchedProject, error) {
+	return []touchedProject{{Project: "apps/web", Pages: []screens.Page{
 		{File: "src/app/tasks/page.tsx", Route: "/tasks", Before: true, After: true},
 		{File: "src/app/old/page.tsx", Route: "/old", Before: true},
 	}}}, nil
@@ -141,8 +141,8 @@ func TestAStaleOrIncompleteManifestIsRefused(t *testing.T) {
 			_ = os.WriteFile(file, []byte(strings.Replace(string(data), `"side": "after"`, `"side": "later"`, 1)), 0o644)
 		}, "--screenshots shots/screenshots.json: not a screenshots manifest:\n  - [error] captures[4].side: side \"later\" is not in the set: before, after (screenshots.invalid_side)"},
 		{"a page it misses", func(t *testing.T, _, _ string, f *Finalizer) {
-			f.Screens = func(context.Context, string, string, []string) ([]TouchedProject, error) {
-				return []TouchedProject{{Project: "apps/web", Pages: []screens.Page{
+			f.Screens = func(context.Context, string, string, []string) ([]touchedProject, error) {
+				return []touchedProject{{Project: "apps/web", Pages: []screens.Page{
 					{File: "src/app/tasks/page.tsx", Route: "/tasks", After: true},
 					{File: "src/app/new/page.tsx", Route: "/new", After: true}}}}, nil
 			}
@@ -179,8 +179,8 @@ func TestAStaleOrIncompleteManifestIsRefused(t *testing.T) {
 func TestAManifestMissingATouchedRequirementIsRefused(t *testing.T) {
 	filters := screens.Proof{Feature: "acme/tasks", Requirement: "filters-by-owner"}
 	lists := screens.Proof{Feature: "acme/tasks", Requirement: "lists-open-tasks"}
-	touched := func(context.Context, string, string, []string) ([]TouchedProject, error) {
-		return []TouchedProject{{Project: "apps/web", Pages: []screens.Page{
+	touched := func(context.Context, string, string, []string) ([]touchedProject, error) {
+		return []touchedProject{{Project: "apps/web", Pages: []screens.Page{
 			{File: "src/app/tasks/page.tsx", Route: "/tasks", Before: true, After: true, Proves: []screens.Proof{lists, filters}}},
 			Touched: map[screens.Requirement]bool{{Feature: filters.Feature, Requirement: filters.Requirement}: true}}}, nil
 	}
@@ -329,7 +329,7 @@ func TestHostScreensReadsTheInventoriesOfTheOwningProjects(t *testing.T) {
 		"apps/tasks/features/tasks.json": {{ID: "@acme/tasks", Path: "apps/tasks"}},
 	}, nil)
 	channel := h.channel(t)
-	touched, err := HostScreens(filepath.Join(repo, "ws"), channel.Owners)(context.Background(), base, head,
+	touched, err := hostScreens(filepath.Join(repo, "ws"), channel.Owners)(context.Background(), base, head,
 		[]string{"ws/apps/web/src/app/page.tsx", "ws/lib/src/x.ts", "other/README.md"})
 	if err != nil {
 		t.Fatal(err)
@@ -364,7 +364,7 @@ func TestHostScreensReadsTheInventoriesOfTheOwningProjects(t *testing.T) {
 	writeFile("ws/apps/tasks/features/tasks.json", feature("operated"))
 	run("commit", "-qam", "requirement")
 	head = run("rev-parse", "HEAD")
-	touched, err = HostScreens(filepath.Join(repo, "ws"), channel.Owners)(context.Background(), base, head,
+	touched, err = hostScreens(filepath.Join(repo, "ws"), channel.Owners)(context.Background(), base, head,
 		[]string{"ws/apps/tasks/features/tasks.json"})
 	if err != nil {
 		t.Fatal(err)

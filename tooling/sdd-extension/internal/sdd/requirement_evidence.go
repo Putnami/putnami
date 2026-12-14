@@ -39,8 +39,8 @@ import (
 // Without the option the missing, stale and contradicted findings stay
 // warnings, and the baseline still proves the requirements it lists.
 
-// RequirementEvidenceOption is the key of options.sdd that adopts the gate.
-const RequirementEvidenceOption = "requirementEvidence"
+// requirementEvidenceOption is the key of options.sdd that adopts the gate.
+const requirementEvidenceOption = "requirementEvidence"
 
 // requirementEvidenceDebtMember is the one member of
 // options.sdd.requirementEvidence.
@@ -71,11 +71,11 @@ var evidenceAssessmentRules = map[string]bool{
 // the options.sdd object of the workspace config. adopted is false when the
 // option is absent; a malformed option returns findings and is not adopted.
 func requirementEvidenceDebt(block map[string]any) ([]string, bool, []diag.Diagnostic) {
-	value, found := block[RequirementEvidenceOption]
+	value, found := block[requirementEvidenceOption]
 	if !found {
 		return nil, false, nil
 	}
-	field := wsproto.WorkspaceConfigFilename + "#options.sdd." + RequirementEvidenceOption
+	field := wsproto.WorkspaceConfigFilename + "#options.sdd." + requirementEvidenceOption
 	object, ok := value.(map[string]any)
 	if !ok {
 		return nil, false, []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidRequirementEvidence, field,
@@ -309,7 +309,7 @@ func judgeRequirementEvidence(fragments []evidence.Fragment, index requirementEv
 			continue
 		}
 		judged = append(judged, requirementEvidenceFinding(ErrorCodeUnknownEvidenceDebt,
-			evidence.FragmentSubject{Path: wsproto.WorkspaceConfigFilename, Symbol: fmt.Sprintf("options.sdd.%s.%s[%d]", RequirementEvidenceOption, requirementEvidenceDebtMember, i)},
+			evidence.FragmentSubject{Path: wsproto.WorkspaceConfigFilename, Symbol: fmt.Sprintf("options.sdd.%s.%s[%d]", requirementEvidenceOption, requirementEvidenceDebtMember, i)},
 			fmt.Sprintf("%s names no requirement a validated project declares; remove the entry", identity)))
 	}
 	sort.SliceStable(judged, func(i, j int) bool { return lessFinding(judged[i], judged[j]) })
@@ -321,7 +321,7 @@ func requirementEvidenceFinding(rule string, subject evidence.FragmentSubject, m
 	return evidence.Fragment{
 		ProtocolVersion: evidence.FragmentProtocolVersion,
 		Kind:            evidence.FragmentKindFinding,
-		Source:          evidence.FragmentSource{Format: FeatureFindingsFormat},
+		Source:          evidence.FragmentSource{Format: featureFindingsFormat},
 		Subject:         subject,
 		Rule:            rule,
 		Severity:        evidence.FindingError,

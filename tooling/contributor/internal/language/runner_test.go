@@ -18,26 +18,26 @@ import (
 func TestLanguageFileExclusions(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"src/a_test.go", "src/a.test.ts", "fixtures/sample.md", "testdata/file.md"} {
-		if !ExcludedLanguagePath(path) {
+		if !excludedLanguagePath(path) {
 			t.Errorf("fixture %s was not excluded", path)
 		}
 	}
-	if !ExcludedLanguagePath("tooling/contributor/internal/language/evaluate.go") ||
-		!ExcludedLanguagePath(`tooling\contributor\internal\language\evaluate.go`) {
+	if !excludedLanguagePath("tooling/contributor/internal/language/evaluate.go") ||
+		!excludedLanguagePath(`tooling\contributor\internal\language\evaluate.go`) {
 		t.Fatal("the native detector's signal vocabulary was scanned as public prose")
 	}
 	for _, path := range []string{"tooling/contributor/internal/language/runner.go", "somewhere/else/language.go"} {
-		if ExcludedLanguagePath(path) {
+		if excludedLanguagePath(path) {
 			t.Errorf("unrelated source %s was excluded", path)
 		}
 	}
 	for _, path := range []string{"sites/putnami.dev/locales/fr.json", "app/locales/pt-BR.json", `app\locales\de.json`, "sites/putnami.dev/locales/fr/home.json", "app/locales/pt-BR/docs/sidebar.json", "sites/putnami.dev/locales/fr.glossary.json"} {
-		if !ExcludedLanguagePath(path) {
+		if !excludedLanguagePath(path) {
 			t.Errorf("translation catalog %s was scanned as English prose", path)
 		}
 	}
 	for _, path := range []string{"app/locales/en.json", "app/locales/en-GB.json", "app/locales/fr.md", "app/fr.json", "app/locales/notes.json", "app/locales/en/home.json", "app/locales/fr/notes.md", "app/locales/readme/fr.json", "app/locales/en.glossary.json"} {
-		if ExcludedLanguagePath(path) {
+		if excludedLanguagePath(path) {
 			t.Errorf("%s left the English rule", path)
 		}
 	}

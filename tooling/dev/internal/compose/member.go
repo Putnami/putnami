@@ -942,7 +942,7 @@ func memberEnv(production bool, document []byte) map[string]string {
 		}
 	}
 	if len(document) > 0 {
-		env[ConfigDataEnv] = string(document)
+		env[configDataEnv] = string(document)
 	}
 	return env
 }

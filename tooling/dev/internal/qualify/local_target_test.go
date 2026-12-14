@@ -383,7 +383,7 @@ func (f *localFixture) project(t *testing.T, name string) *compose.Project {
 // target is the local target of the app workload.
 func (f *localFixture) target(t *testing.T, readyTimeout time.Duration) Target {
 	t.Helper()
-	target, err := NewLocalTarget(LocalOptions{
+	target, err := newLocalTarget(LocalOptions{
 		Workspace:    f.ws,
 		Project:      f.project(t, "app"),
 		ReadyTimeout: readyTimeout,
@@ -664,10 +664,10 @@ func TestNewLocalTarget_RefusesAWorktreeItCannotFingerprint(t *testing.T) {
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(root))
 	project := &compose.Project{ID: "/app", Name: "app", Path: "app"}
 	ws := &compose.Workspace{Root: root, Projects: []*compose.Project{project}}
-	if _, err := NewLocalTarget(LocalOptions{Workspace: ws, Project: project}); err == nil || !strings.Contains(err.Error(), "cannot be fingerprinted") {
+	if _, err := newLocalTarget(LocalOptions{Workspace: ws, Project: project}); err == nil || !strings.Contains(err.Error(), "cannot be fingerprinted") {
 		t.Errorf("a directory outside any git worktree: %v, want a refusal naming the fingerprint", err)
 	}
-	if _, err := NewLocalTarget(LocalOptions{Workspace: ws}); err == nil {
+	if _, err := newLocalTarget(LocalOptions{Workspace: ws}); err == nil {
 		t.Error("a local target without a project was accepted")
 	}
 }
@@ -677,7 +677,7 @@ func TestNewLocalTarget_RefusesAWorktreeItCannotFingerprint(t *testing.T) {
 func derivedRun(t *testing.T, fixture *localFixture, name string) (*qualifyproto.Contract, Options) {
 	t.Helper()
 	project := fixture.project(t, name)
-	platform, err := ResolvePlatform(fixture.ws, project, "")
+	platform, err := resolvePlatform(fixture.ws, project, "")
 	if err != nil {
 		t.Fatalf("ResolvePlatform: %v", err)
 	}

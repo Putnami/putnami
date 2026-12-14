@@ -14,8 +14,8 @@ func censusFinding(path string, line int) Finding {
 		Message: "transport callsite must be associated with a generated binding or an explicit external authority"}
 }
 
-func censusCallsites(entries ...TransportCallsite) map[string]TransportCallsite {
-	index := map[string]TransportCallsite{}
+func censusCallsites(entries ...transportCallsite) map[string]transportCallsite {
+	index := map[string]transportCallsite{}
 	for _, entry := range entries {
 		index[callsiteKey(entry.Path, entry.Line, entry.Column)] = entry
 	}
@@ -24,7 +24,7 @@ func censusCallsites(entries ...TransportCallsite) map[string]TransportCallsite 
 
 func writeCensus(t *testing.T, root, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(root, PendingTransportCensusFile), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, pendingTransportCensusFile), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -50,15 +50,15 @@ func TestACensusedCallsiteReportsAndANewOneBlocks(t *testing.T) {
 	old := censusFinding("svc/legacy.go", 10)
 	fresh := censusFinding("svc/legacy.go", 42)
 	callsites := censusCallsites(
-		TransportCallsite{Path: "svc/legacy.go", Line: 10, Column: 3, Transport: "http", Symbol: "http.Get"},
-		TransportCallsite{Path: "svc/legacy.go", Line: 42, Column: 3, Transport: "http", Symbol: "http.Get"},
+		transportCallsite{Path: "svc/legacy.go", Line: 10, Column: 3, Transport: "http", Symbol: "http.Get"},
+		transportCallsite{Path: "svc/legacy.go", Line: 42, Column: 3, Transport: "http", Symbol: "http.Get"},
 	)
 
 	blocking, pending := classifyPendingTransports([]Finding{old, fresh}, callsites, loadPendingCensus(workspaceFiles{root: root}))
 	if len(pending) != 1 || pending[0].Line != 10 {
 		t.Fatalf("pending = %+v, want exactly the censused callsite", pending)
 	}
-	if !strings.Contains(pending[0].Message, PendingTransportCensusFile) {
+	if !strings.Contains(pending[0].Message, pendingTransportCensusFile) {
 		t.Fatalf("a pending finding must say where its exemption comes from: %q", pending[0].Message)
 	}
 	if len(blocking) != 1 || blocking[0].Line != 42 {
@@ -77,8 +77,8 @@ func TestTheCensusIsNotAFileOrTransportAllowlist(t *testing.T) {
 	otherSymbol := censusFinding("svc/legacy.go", 11)
 	otherFile := censusFinding("svc/other.go", 12)
 	callsites := censusCallsites(
-		TransportCallsite{Path: "svc/legacy.go", Line: 11, Column: 3, Transport: "http", Symbol: "http.Post"},
-		TransportCallsite{Path: "svc/other.go", Line: 12, Column: 3, Transport: "http", Symbol: "http.Get"},
+		transportCallsite{Path: "svc/legacy.go", Line: 11, Column: 3, Transport: "http", Symbol: "http.Post"},
+		transportCallsite{Path: "svc/other.go", Line: 12, Column: 3, Transport: "http", Symbol: "http.Get"},
 	)
 	blocking, pending := classifyPendingTransports([]Finding{otherSymbol, otherFile}, callsites, loadPendingCensus(workspaceFiles{root: root}))
 	if len(pending) != 0 {
@@ -111,7 +111,7 @@ func TestTheCensusOnlyShrinks(t *testing.T) {
 func TestAnAbsentCensusBlocksEverything(t *testing.T) {
 	root := t.TempDir()
 	finding := censusFinding("svc/legacy.go", 10)
-	callsites := censusCallsites(TransportCallsite{Path: "svc/legacy.go", Line: 10, Column: 3, Transport: "http", Symbol: "http.Get"})
+	callsites := censusCallsites(transportCallsite{Path: "svc/legacy.go", Line: 10, Column: 3, Transport: "http", Symbol: "http.Get"})
 	blocking, pending := classifyPendingTransports([]Finding{finding}, callsites, loadPendingCensus(workspaceFiles{root: root}))
 	if len(pending) != 0 || len(blocking) != 1 {
 		t.Fatalf("blocking = %+v pending = %+v, want the callsite to fail", blocking, pending)

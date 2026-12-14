@@ -188,10 +188,10 @@ func ReadYarnLock(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadComposerLock reads the packages and packages-dev of a composer.lock.
+// readComposerLock reads the packages and packages-dev of a composer.lock.
 // A package installed from a path repository is the repository's own code
 // and is left out.
-func ReadComposerLock(data []byte) (Packages, error) {
+func readComposerLock(data []byte) (Packages, error) {
 	type pkg struct {
 		Name    string `json:"name"`
 		Version string `json:"version"`
@@ -216,10 +216,10 @@ func ReadComposerLock(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadUVLock reads the [[package]] entries of a uv.lock. A package whose
+// readUVLock reads the [[package]] entries of a uv.lock. A package whose
 // source is editable, virtual, a directory or a path, such as a workspace
 // member, is the repository's own code and is left out.
-func ReadUVLock(data []byte) (Packages, error) {
+func readUVLock(data []byte) (Packages, error) {
 	return readPythonLock(UVLock, data, func(p toml.Table) bool {
 		source, _ := p["source"].(toml.Table)
 		for _, local := range []string{"editable", "virtual", "directory", "path"} {
@@ -231,10 +231,10 @@ func ReadUVLock(data []byte) (Packages, error) {
 	})
 }
 
-// ReadPoetryLock reads the [[package]] entries of a poetry.lock. A package
+// readPoetryLock reads the [[package]] entries of a poetry.lock. A package
 // whose [package.source] is a directory or a local file, or that is installed
 // in develop mode, is the repository's own code and is left out.
-func ReadPoetryLock(data []byte) (Packages, error) {
+func readPoetryLock(data []byte) (Packages, error) {
 	return readPythonLock(PoetryLock, data, func(p toml.Table) bool {
 		typ := toml.String(p, "source", "type")
 		return typ == "directory" || typ == "file" || p["develop"] == true
@@ -299,10 +299,10 @@ func ReadPEXLock(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadGradleLockfile reads a gradle.lockfile or settings-gradle.lockfile:
+// readGradleLockfile reads a gradle.lockfile or settings-gradle.lockfile:
 // each group:artifact:version=configurations line gives the package
 // group:artifact at its version. The empty= line and comments are no package.
-func ReadGradleLockfile(data []byte) (Packages, error) {
+func readGradleLockfile(data []byte) (Packages, error) {
 	out := Packages{}
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	scanner.Buffer(make([]byte, 64<<10), 16<<20)
@@ -329,13 +329,13 @@ func ReadGradleLockfile(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadVersionCatalog reads a Gradle version catalog, such as
+// readVersionCatalog reads a Gradle version catalog, such as
 // gradle/libs.versions.toml: each library is the package group:artifact and
 // each plugin the package of its id, at the version the entry states, its
 // version.ref names in [versions], or the strictly, require or prefer member
 // of a rich version. An entry without a version, such as one a platform
 // manages, is no package.
-func ReadVersionCatalog(data []byte) (Packages, error) {
+func readVersionCatalog(data []byte) (Packages, error) {
 	doc, err := toml.Parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("the version catalog does not parse: %w", err)
@@ -385,11 +385,11 @@ func ReadVersionCatalog(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadPackageResolved reads a Package.resolved of Swift Package Manager: each
+// readPackageResolved reads a Package.resolved of Swift Package Manager: each
 // pin of format versions 2 and 3 by its identity, and of version 1 by its
 // package name, at its state's version, else at its revision for a pin on a
 // branch or a commit.
-func ReadPackageResolved(data []byte) (Packages, error) {
+func readPackageResolved(data []byte) (Packages, error) {
 	type state struct {
 		Version  string `json:"version"`
 		Revision string `json:"revision"`
@@ -430,11 +430,11 @@ func ReadPackageResolved(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadPodfileLock reads the PODS section of a Podfile.lock: each top-level
+// readPodfileLock reads the PODS section of a Podfile.lock: each top-level
 // entry "Name (version)" by its root pod, so the subspecs of one pod are one
 // package. A pod that EXTERNAL SOURCES installs from a :path: is the
 // repository's own code and is left out.
-func ReadPodfileLock(data []byte) (Packages, error) {
+func readPodfileLock(data []byte) (Packages, error) {
 	pods := map[string][]string{}
 	local := map[string]bool{}
 	section, external, seenPods := "", "", false
@@ -512,10 +512,10 @@ func richVersion(value any) string {
 	return ""
 }
 
-// ReadPubspecLock reads the packages of a pubspec.lock. A package of source
+// readPubspecLock reads the packages of a pubspec.lock. A package of source
 // path is the repository's own code, and one of source sdk, such as flutter,
 // comes with the SDK: both are left out.
-func ReadPubspecLock(data []byte) (Packages, error) {
+func readPubspecLock(data []byte) (Packages, error) {
 	doc, err := yaml.Parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("pubspec.lock is not YAML: %w", err)
@@ -539,12 +539,12 @@ func ReadPubspecLock(data []byte) (Packages, error) {
 // its version and platform in parentheses.
 var gemSpec = regexp.MustCompile(`^ {4}([^ (]+) \(([^)]+)\)$`)
 
-// ReadGemfileLock reads the specs of the GEM and GIT sources of a
+// readGemfileLock reads the specs of the GEM and GIT sources of a
 // Gemfile.lock. A spec's version is what precedes the first - in its
 // parentheses, as Bundler reads it, so the variants of one version for several
 // platforms are one version. The specs of a PATH source, the repository's own
 // gems, are left out.
-func ReadGemfileLock(data []byte) (Packages, error) {
+func readGemfileLock(data []byte) (Packages, error) {
 	out := Packages{}
 	section, specs, sections := "", false, 0
 	scanner := bufio.NewScanner(bytes.NewReader(data))
@@ -577,10 +577,10 @@ func ReadGemfileLock(data []byte) (Packages, error) {
 	return out, nil
 }
 
-// ReadCargoLock reads the [[package]] entries of a Cargo.lock. A package with
+// readCargoLock reads the [[package]] entries of a Cargo.lock. A package with
 // no source, a crate of the workspace or a path dependency, is the
 // repository's own code and is left out; a registry or git package is kept.
-func ReadCargoLock(data []byte) (Packages, error) {
+func readCargoLock(data []byte) (Packages, error) {
 	doc, err := toml.Parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s is not TOML: %w", CargoLock, err)

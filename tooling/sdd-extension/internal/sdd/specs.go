@@ -89,8 +89,8 @@ type SpecSummary struct {
 	Valid bool `json:"valid"`
 }
 
-// SpecCatalogCounts is the compact discovery summary.
-type SpecCatalogCounts struct {
+// specCatalogCounts is the compact discovery summary.
+type specCatalogCounts struct {
 	Specs               int `json:"specs"`
 	AuthoredFeatures    int `json:"authoredFeatures"`
 	FeaturesWithoutSpec int `json:"featuresWithoutSpec"`
@@ -100,16 +100,16 @@ type SpecCatalogCounts struct {
 type SpecCatalogReport struct {
 	Revision    featureengine.Revision `json:"revision"`
 	Selection   SelectionReport        `json:"selection"`
-	Counts      SpecCatalogCounts      `json:"counts"`
+	Counts      specCatalogCounts      `json:"counts"`
 	Specs       []SpecSummary          `json:"specs"`
 	Diagnostics []diag.Diagnostic      `json:"diagnostics"`
 }
 
-// SpecDecisionLink is one durable decision record a spec links to, resolved
+// specDecisionLink is one durable decision record a spec links to, resolved
 // against the current worktree. The protocol guarantees only that the link is
 // contained and well-formed; whether the file exists is a filesystem fact, so
 // the CLI answers it here rather than pretending the wire could.
-type SpecDecisionLink struct {
+type specDecisionLink struct {
 	Path string `json:"path"`
 	// Exists reports whether the record is a file in the current worktree.
 	Exists bool `json:"exists"`
@@ -125,10 +125,10 @@ type SpecContextReport struct {
 	// Source is the exact document provenance; empty when no spec exists yet.
 	Source SpecSourceRef `json:"source"`
 	// Declarations are the durable authored declarations that mint the feature.
-	Declarations []FeatureAuthorityDeclaration `json:"declarations"`
+	Declarations []featureAuthorityDeclaration `json:"declarations"`
 	// Spec is the canonical parsed document, absent when the feature has none.
 	Spec      *featureproto.Spec `json:"spec,omitempty"`
-	Decisions []SpecDecisionLink `json:"decisions"`
+	Decisions []specDecisionLink `json:"decisions"`
 	// NativeGaps lists what a native rewrite of an external spec adds. They
 	// are information: they never change the exit code. A native spec has none.
 	NativeGaps  []featureproto.SpecGap `json:"nativeGaps,omitempty"`
@@ -151,10 +151,10 @@ type SpecValidationSummary struct {
 	PublishableProjects int `json:"publishableProjects"`
 }
 
-// SpecCompleteness lists the gaps that are reported but never fail the run.
+// specCompleteness lists the gaps that are reported but never fail the run.
 // A gap is authoring work the repository owner schedules; only a broken spec
 // contract fails validation.
-type SpecCompleteness struct {
+type specCompleteness struct {
 	FeaturesWithoutSpec    []string `json:"featuresWithoutSpec"`
 	ProjectsWithoutSupport []string `json:"projectsWithoutSupport"`
 	ProjectsWithoutFeature []string `json:"projectsWithoutFeature"`
@@ -170,9 +170,9 @@ type SpecValidationReport struct {
 	Revision     featureengine.Revision  `json:"revision"`
 	Selection    SelectionReport         `json:"selection"`
 	Summary      SpecValidationSummary   `json:"summary"`
-	Completeness SpecCompleteness        `json:"completeness"`
+	Completeness specCompleteness        `json:"completeness"`
 	Diagnostics  []diag.Diagnostic       `json:"diagnostics"`
-	Counts       FeatureDiagnosticCounts `json:"diagnosticCounts"`
+	Counts       featureDiagnosticCounts `json:"diagnosticCounts"`
 }
 
 // SpecInitReport describes exactly what `specs init` did or would do. Contents
@@ -190,7 +190,7 @@ type SpecInitReport struct {
 	From     *featureproto.SpecReference `json:"from,omitempty"`
 	Contents string                      `json:"contents,omitempty"`
 	// Declarations are the durable declarations the skeleton was derived from.
-	Declarations []FeatureAuthorityDeclaration `json:"declarations"`
+	Declarations []featureAuthorityDeclaration `json:"declarations"`
 	Diagnostics  []diag.Diagnostic             `json:"diagnostics"`
 }
 
@@ -315,8 +315,8 @@ func scopeManifestDiagnostics(scope *featureengine.Scope, findings []diag.Diagno
 }
 
 // declarationsFor returns every durable declaration that mints one feature.
-func (repository *specRepository) declarationsFor(feature string) []FeatureAuthorityDeclaration {
-	declarations := make([]FeatureAuthorityDeclaration, 0, 1)
+func (repository *specRepository) declarationsFor(feature string) []featureAuthorityDeclaration {
+	declarations := make([]featureAuthorityDeclaration, 0, 1)
 	for _, entry := range repository.declarations {
 		if entry.id == feature {
 			declarations = append(declarations, entry.declaration)
@@ -407,7 +407,7 @@ func BuildSpecCatalogResult(ws *workspace.Workspace, selection Selection) (SpecC
 	report := SpecCatalogReport{
 		Revision:  repository.revision,
 		Selection: repository.selection,
-		Counts: SpecCatalogCounts{
+		Counts: specCatalogCounts{
 			Specs:               len(summaries),
 			AuthoredFeatures:    len(repository.authored),
 			FeaturesWithoutSpec: len(featuresWithoutSpec(repository)),
@@ -434,7 +434,7 @@ func BuildSpecContextResult(ws *workspace.Workspace, selector string) (SpecConte
 		Revision:     repository.revision,
 		Feature:      selector,
 		Declarations: repository.declarationsFor(selector),
-		Decisions:    []SpecDecisionLink{},
+		Decisions:    []specDecisionLink{},
 		Diagnostics:  []diag.Diagnostic{},
 	}
 	if len(report.Declarations) == 0 {
@@ -738,8 +738,8 @@ func joinSpecPath(root, relative string) string {
 // worktree through the contained feature reader. The protocol guarantees the
 // link is well-formed and inside the workspace; only the filesystem knows
 // whether the record is actually there.
-func resolveSpecDecisions(ws *workspace.Workspace, discovered featureengine.DiscoveredSpec) ([]SpecDecisionLink, []diag.Diagnostic) {
-	links := make([]SpecDecisionLink, 0)
+func resolveSpecDecisions(ws *workspace.Workspace, discovered featureengine.DiscoveredSpec) ([]specDecisionLink, []diag.Diagnostic) {
+	links := make([]specDecisionLink, 0)
 	var diagnostics []diag.Diagnostic
 	if discovered.Spec == nil {
 		return links, diagnostics
@@ -747,7 +747,7 @@ func resolveSpecDecisions(ws *workspace.Workspace, discovered featureengine.Disc
 	canonical := featureproto.CanonicalSpec(discovered.Spec)
 	resolved := featureengine.ResolveDecisionRecords(ws, canonical.Decisions)
 	for _, link := range canonical.Decisions {
-		links = append(links, SpecDecisionLink{Path: link, Exists: resolved[link]})
+		links = append(links, specDecisionLink{Path: link, Exists: resolved[link]})
 	}
 	// A warning names the link by its position in the file, the index the
 	// protocol's own spec diagnostics use, not by its canonical order.
@@ -792,8 +792,8 @@ func containedDecisionLink(link string) bool {
 // Every finding is a warning: an unwritten spec or an unclassified project is
 // scheduled work, while a broken document is a contract violation. The two must
 // not share an exit code.
-func assessSpecCompleteness(repository *specRepository) (SpecCompleteness, int, []diag.Diagnostic) {
-	completeness := SpecCompleteness{
+func assessSpecCompleteness(repository *specRepository) (specCompleteness, int, []diag.Diagnostic) {
+	completeness := specCompleteness{
 		FeaturesWithoutSpec:    featuresWithoutSpec(repository),
 		ProjectsWithoutSupport: []string{},
 		ProjectsWithoutFeature: []string{},
