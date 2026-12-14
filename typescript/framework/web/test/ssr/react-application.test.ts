@@ -15,6 +15,7 @@ import {
 } from '@putnami/application';
 import { resolve } from 'node:path';
 import React from 'react';
+import { Outlet } from '../../src/client/bindings/provider';
 import { nativeEndpoints, type RegisteredRoute } from '../../../application/src/http/native-endpoints';
 import { composeMiddlewareChain } from '../../../application/src/http/route-scope';
 import { runInContext } from '../../../runtime/src/context/context.utils';
@@ -612,7 +613,8 @@ describe('ReactApplication', () => {
       app.reactLayout('/dashboard', { layout: layoutMock });
       app.reactError('/dashboard', { error: errorMock });
 
-      const router = (app as unknown as { reactRouter: unknown[] }).reactRouter;
+      // The routes take the boundaries their layouts declare when the server reads them.
+      const router = (app as unknown as { renderedRoutes: () => unknown[] }).renderedRoutes();
       const root = router[0] as { children: any[] };
       const dashboardNode = root.children.find((c) => c.path === 'dashboard');
 
@@ -1412,7 +1414,9 @@ describe('ReactApplication', () => {
       );
 
       appWithMock.reactLayout('/docs', {
-        layout: { default: layout().render(() => 'Docs layout') },
+        layout: {
+          default: layout().render(() => React.createElement('main', null, 'Docs layout', React.createElement(Outlet))),
+        },
       });
       appWithMock.reactPage('/docs/item', {
         page: { default: () => 'Item page' },
@@ -1432,7 +1436,7 @@ describe('ReactApplication', () => {
       const html = await response.get().text();
 
       expect(response.status).toBe(404);
-      expect(html).toContain('Docs not found');
+      expect(html).toContain('<main>Docs layout<!-- -->Docs not found</main>');
     });
 
     it('renders lazy not-found components for 404 loader errors', async () => {
@@ -1446,7 +1450,11 @@ describe('ReactApplication', () => {
       );
 
       appWithMock.reactLayout('/guides', {
-        layout: { default: layout().render(() => 'Guides layout') },
+        layout: {
+          default: layout().render(() =>
+            React.createElement('main', null, 'Guides layout', React.createElement(Outlet)),
+          ),
+        },
       });
       appWithMock.reactPage('/guides/item', {
         page: { default: () => 'Guide page' },
@@ -1466,6 +1474,7 @@ describe('ReactApplication', () => {
       const html = await response.get().text();
 
       expect(response.status).toBe(404);
+      expect(html).toContain('Guides layout');
       expect(html).toContain('Lazy guides not found');
     });
   });

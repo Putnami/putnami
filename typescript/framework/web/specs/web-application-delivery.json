@@ -74,6 +74,10 @@
       "text": "A loader throw answers alike on page load and client navigation."
     },
     {
+      "id": "loader-errors-render-inside-layouts",
+      "text": "A loader error renders the nearest not-found or error page in place of its route."
+    },
+    {
       "id": "loaders-span-status",
       "text": "The loaders span is errored only for server errors."
     },
