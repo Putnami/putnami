@@ -16,7 +16,7 @@ import { specTest } from '@putnami/spectest';
 import type { SQL } from 'bun';
 import { QueryAbortError } from '../src/abort';
 import { closeAllDatabases, database } from '../src/factory';
-import { Column, entityHelper, Key, Repository, Table } from '../src/index';
+import { Column, entityHelper, Key, Repository, RepositoryError, RepositoryErrorCode, Table } from '../src/index';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
 import {
   createDriverPool,
@@ -1428,5 +1428,127 @@ describe('the entities of a driver result', () => {
     calls.length = 0;
     expect(driverEntity(entityHelper(Counted), result([{ label: 'c' }]))).toEqual({ label: 'got c' } as never);
     expect(calls).toEqual(['c']);
+  });
+});
+
+describe('a compiled save on the pool client', () => {
+  /** The template the save of an entity of Items with these properties, in order, sends. */
+  /** The properties of a saved item, its label left out: the null the driver returns reads as null. */
+  const SAVED = { ownerId: 'o1', isDone: false, label: undefined, createdAt: CREATED.toISOString() };
+  const SAVE_TEXT =
+    'INSERT INTO "now_items" ("id", "owner_id", "is_done", "label", "created_at") VALUES ($1 , $2 , $3 , $4 , $5 ) ON CONFLICT ("id") DO UPDATE SET "owner_id" = EXCLUDED."owner_id", "is_done" = EXCLUDED."is_done", "label" = EXCLUDED."label", "created_at" = EXCLUDED."created_at" RETURNING *';
+
+  it('sends its compiled template in the turn it is called, straight to the member, and reads the returned row', async () => {
+    await primed();
+    const saved = new Repository(Items).save({ id: 'i1', ...SAVED });
+
+    const [query] = statements();
+    expect(query?.strings).toBeUndefined();
+    expect(query?.text).toBe(SAVE_TEXT);
+    expect(query?.params).toEqual(['i1', 'o1', false, null, CREATED.toISOString()]);
+    expect(query?.executed).toBe(true);
+
+    query?.settle(result([itemRow('i1')]));
+    expect<unknown>(await saved).toEqual({ id: 'i1', ...ITEM });
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('rejects with the RepositoryError of the client path when the driver fails, records it, and gives the member back', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+    const saved = new Repository(Items).save({ id: 'i1', ...SAVED });
+    statements()[0]?.fail(Object.assign(new Error('duplicate key'), { errno: '23505' }));
+
+    const error = (await saved.catch((reason: unknown) => reason)) as RepositoryError;
+    expect(error).toBeInstanceOf(RepositoryError);
+    expect(error.message).toBe('Failed to save entity');
+    expect(error.code).toBe(RepositoryErrorCode.UniqueViolation);
+    expect(memberIsFree()).toBe(true);
+    const bucket = drainMetrics(collector);
+    expect(bucket.counters['sql.save.now_items.error']).toBe(1);
+  });
+
+  it('rejects a statement that returned no row as the client path does', async () => {
+    await primed();
+    const saved = new Repository(Items).save({ id: 'i1', ...SAVED });
+    statements()[0]?.settle(result([]));
+
+    const error = (await saved.catch((reason: unknown) => reason)) as RepositoryError;
+    expect(error).toBeInstanceOf(RepositoryError);
+    expect(error.message).toBe('Failed to save entity');
+    expect((error.cause as RepositoryError).code).toBe(RepositoryErrorCode.SaveFailed);
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('records the metrics of a save', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+    const saved = new Repository(Items).save({ id: 'i1', ...SAVED });
+    statements()[0]?.settle(result([itemRow('i1')]));
+    await saved;
+    const bucket = drainMetrics(collector);
+    expect(bucket.counters['sql.save.now_items']).toBe(1);
+    expect(bucket.histograms['sql.save.now_items.duration']?.count).toBe(1);
+  });
+
+  it('refuses an entity that fails validation, or holds no key, before anything is sent', async () => {
+    await primed();
+    const repository = new Repository(Items);
+    const invalid = await repository.save({ id: 'i1', isDone: 'no' } as never).catch((reason: unknown) => reason);
+    expect((invalid as RepositoryError).code).toBe(RepositoryErrorCode.ValidationError);
+    const keyless = await repository.save({ ownerId: 'o1' }).catch((reason: unknown) => reason);
+    expect((keyless as RepositoryError).code).toBe(RepositoryErrorCode.MissingPrimaryKey);
+    const empty = await repository.save({}).catch((reason: unknown) => reason);
+    expect((empty as RepositoryError).code).toBe(RepositoryErrorCode.EmptyEntity);
+    const unknown = await repository.save({ id: 'i1', nope: 1 } as never).catch((reason: unknown) => reason);
+    expect(unknown).toBeInstanceOf(Error);
+    expect(statements()).toEqual([]);
+  });
+
+  it('sends nothing once the request was aborted', async () => {
+    await primed();
+    const controller = new AbortController();
+    controller.abort();
+    const saved = runInContext({ signal: controller.signal }, () =>
+      new Repository(Items).save({ id: 'i1', ...SAVED }),
+    ) as Promise<unknown>;
+    expect(await saved.catch((reason: unknown) => reason)).toBeInstanceOf(QueryAbortError);
+    expect(statements()).toEqual([]);
+  });
+
+  it('unwinds at the abort, as the client path does, and cancels the statement', async () => {
+    await primed();
+    const controller = new AbortController();
+    const saved = runInContext({ signal: controller.signal }, () =>
+      new Repository(Items).save({ id: 'i1', ...SAVED }),
+    ) as Promise<unknown>;
+    const [query] = statements();
+    controller.abort();
+    const error = (await saved.catch((reason: unknown) => reason)) as RepositoryError;
+    expect(error).toBeInstanceOf(RepositoryError);
+    expect(error.cause).toBeInstanceOf(QueryAbortError);
+    expect(query?.cancels).toBe(1);
+  });
+
+  it('runs on the connection of a subclass that overrides conn()', async () => {
+    await primed();
+    const answered: unknown[] = [];
+    const own = Object.assign(
+      (strings: TemplateStringsArray, ...params: unknown[]) => {
+        answered.push(params);
+        return Promise.resolve(result([{ id: 'i9', ownerId: 'o9' }]));
+      },
+      { unsafe: () => Promise.resolve(result([])) },
+    ) as unknown as SqlClient;
+    class Routed extends Repository<typeof Items> {
+      override conn(): Promise<SqlClient> {
+        return Promise.resolve(own);
+      }
+    }
+    expect<unknown>(await new Routed(Items).save({ id: 'i9', ownerId: 'o9' })).toEqual({ id: 'i9', ownerId: 'o9' });
+    expect(answered).toEqual([['i9', 'o9']]);
+    expect(statements()).toEqual([]);
   });
 });

@@ -46,6 +46,9 @@ export class EntityHelper<T extends TableDefinition> {
   private fieldChecks: ReadonlyMap<string, AcceptedInput | undefined> | undefined;
   /** The check of the full schema, `null` when it holds a field none compiles; built on the first full validation. */
   private fullCheck: AcceptedInput | null | undefined;
+  /** The sequences of own keys the entities validated held, each with its check: see acceptsFields. */
+  private keySequences: KeySequence | undefined;
+  private keySequenceCount = 0;
 
   constructor(private tableDef: T) {
     assertSafeIdentifier(tableDef.tableName, 'tableName');
@@ -197,13 +200,57 @@ export class EntityHelper<T extends TableDefinition> {
 
   /**
    * Whether {@link validateEntity} reports no error for `entity`, read from a
-   * check compiled once per field: the fields it validates are the entity's
-   * own keys the schema holds, each on its own. False as soon as one fails its
-   * check or has none, and for a key the schema object only inherits
-   * (`constructor`, …), which `validateEntity` also reads: `validateEntity`
-   * then validates and reports as it always did.
+   * check compiled once per sequence of the entity's own keys: the fields it
+   * validates are the entity's own keys the schema holds, checked together in
+   * one pass, as `validateEntity` checks them each on its own. False as soon
+   * as one fails, for a field no check compiles, and for a key the schema
+   * object only inherits (`constructor`, …), which `validateEntity` also
+   * reads: `validateEntity` then validates and reports as it always did.
    */
   private acceptsFields(entity: Record<string, unknown>): boolean {
+    let node = this.keySequences ?? this.keySequenceRoot();
+    for (const key in entity) {
+      if (!Object.hasOwn(entity, key)) continue;
+      let next = node.next.get(key);
+      if (next === undefined) {
+        next = this.nextKeySequence(node, key);
+        if (next === undefined) return this.acceptsEachField(entity);
+      }
+      node = next;
+    }
+    if (node.refused) return false;
+    if (node.fields.length === 0) return true;
+    if (node.check === undefined) {
+      const partial: SchemaDefinition = {};
+      for (const field of node.fields) partial[field] = (this.tableDef.schema[field] as TableField).type;
+      node.check = compileAcceptedInput(partial) ?? null;
+    }
+    return node.check !== null && node.check(entity) !== undefined;
+  }
+
+  private keySequenceRoot(): KeySequence {
+    this.keySequences = { next: new Map(), fields: [], refused: false, check: undefined };
+    return this.keySequences;
+  }
+
+  /** The sequence `node` followed by `key`, kept while the table holds fewer than {@link MAX_KEY_SEQUENCES}. */
+  private nextKeySequence(node: KeySequence, key: string): KeySequence | undefined {
+    if (this.keySequenceCount >= MAX_KEY_SEQUENCES) return undefined;
+    const checks = this.fieldChecks ?? this.buildFieldChecks();
+    const inSchema = checks.has(key);
+    const next: KeySequence = {
+      next: new Map(),
+      fields: inSchema ? [...node.fields, key] : node.fields,
+      refused: node.refused || (inSchema ? checks.get(key) === undefined : key in Object.prototype),
+      check: undefined,
+    };
+    node.next.set(key, next);
+    this.keySequenceCount++;
+    return next;
+  }
+
+  /** {@link acceptsFields} with each field checked on its own: the entity of a table past its kept sequences. */
+  private acceptsEachField(entity: Record<string, unknown>): boolean {
     const checks = this.fieldChecks ?? this.buildFieldChecks();
     for (const key of Object.keys(entity)) {
       const check = checks.get(key);
@@ -689,6 +736,19 @@ function sameColumns(kept: readonly string[], columns: readonly string[]): boole
     if (kept[j] !== columns[j]) return false;
   }
   return true;
+}
+
+/** The sequences of own keys one table keeps the check of; past it, each field is checked on its own. */
+const MAX_KEY_SEQUENCES = 256;
+
+/** A sequence of an entity's own keys: the schema fields it names, in order, and their check. */
+interface KeySequence {
+  readonly next: Map<string, KeySequence>;
+  readonly fields: readonly string[];
+  /** Whether a key of it has no check: a field none compiles, or a key the schema only inherits. */
+  readonly refused: boolean;
+  /** The check of its fields together, `null` when none compiles; built at its first validation. */
+  check: AcceptedInput | null | undefined;
 }
 
 /** The helper of each table definition: a repository built per request reuses it. */

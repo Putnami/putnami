@@ -24,7 +24,7 @@ import { validateSchema } from './validate';
 import { extractResponseBody } from './response-body';
 import { validatingStandardSchemas } from './standard-validation';
 import { validatingCookies } from './typed-cookies';
-import { applyInputValidation } from './validation';
+import { applyInputValidation, prepareInputs } from './validation';
 import { isFormContentType } from './uploaded-files';
 import { isConcreteBinaryContentType } from './binary';
 
@@ -357,8 +357,9 @@ function validatingInput(
   aot?: AotValidators,
 ): RouteHandler | undefined {
   if (schemas?.returnsBinary?.streamed || (DEV_MODE && schemas?.returns)) return undefined;
+  const prepared = prepareInputs(schemas, aot);
   return (ctx: HttpRequestContext) => {
-    applyInputValidation(ctx, schemas, aot);
+    applyInputValidation(ctx, schemas, aot, prepared);
     return handler(ctx);
   };
 }
@@ -369,9 +370,10 @@ function wrapWithValidation(
   aot?: AotValidators,
 ): RouteHandler {
   const shouldValidateResponse = DEV_MODE && !!schemas?.returns;
+  const prepared = prepareInputs(schemas, aot);
 
   return async (ctx: HttpRequestContext) => {
-    applyInputValidation(ctx, schemas, aot);
+    applyInputValidation(ctx, schemas, aot, prepared);
 
     const result = await handler(ctx);
     if (schemas?.returnsBinary?.streamed && (!(result instanceof HttpResponse) || (result.status ?? 200) < 300)) {

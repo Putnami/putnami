@@ -738,14 +738,18 @@ the budgets come from: `bare list` 21 539 bytes against 20 810, `bare check`
 fails a change that adds more than 8 % to a shape on the host the budgets come
 from, and about 4 % on the CI runner.
 
-Today's, on the generated routes, from the committed tree `b61d77cd` (the
-request path of `main` at `d5bee3ed` with the cuts of this change), on a linux x64
-host, 4 CPUs (Intel Xeon @ 2.10 GHz), Bun 1.4.5, allocation pass
-`pinned-1-cpu`, load1 4.2 at the end. No window of the 5 runs had a collection
-that logged no bytes, none was measured again, and the spread of each shape
-over the runs is at most 1.3 % (`matched get`). The budgets before them were
-measured on the compiled routes at `66ccb877`: `bare get` 5 628 bytes,
-`bare list` 22 475.
+Today's, on the generated routes, from the committed tree `81860109` (the
+request path of `main` at `c18d480e` with the cuts of the writes and
+validation of 0.7), on a linux x64 host, 4 CPUs (Intel Xeon @ 2.10 GHz),
+Bun 1.4.5, allocation pass `pinned-1-cpu`, load1 5.0 at the end. No window of
+the 5 runs had a collection that logged no bytes, none was measured again,
+and the spread of each shape over the runs is at most 1.0 %. Budgets only
+go down: this measure rewrote the shapes the writes and validation change
+(`get`, `list`, `insert`, `check`); `health`, which they do not touch, keeps
+its runs, measure and budget from `b61d77cd`, so no budget rises on the noise
+of a shape this change does not touch. The
+budgets before them were measured at `b61d77cd`: `bare insert` 7 815 bytes,
+`bare check` 2 948.
 
 The floor column is not a budget measure: it is `plain` in the full bench's
 baseline above, uncorrected, measured at `42900a78`, at the default cadence;
@@ -755,10 +759,10 @@ bytes compared with plain Bun go through `--equal-cadence` (above). `plain probe
 | Shape | `bare` measured | `bare` budget | `matched` measured | `matched` budget | `plain` floor |
 | --- | --- | --- | --- | --- | --- |
 | health | 965 | 1 043 | 968 | 1 046 | 995 |
-| get | 4 366 | 4 716 | 4 711 | 5 088 | 3 068 |
-| list | 15 151 | 16 364 | 15 479 | 16 718 | 11 417 |
-| insert | 7 236 | 7 815 | 7 564 | 8 170 | 3 814 |
-| check | 2 729 | 2 948 | 3 137 | 3 388 | 1 528 |
+| get | 4 284 | 4 627 | 4 631 | 5 002 | 3 068 |
+| list | 14 863 | 16 053 | 15 213 | 16 431 | 11 417 |
+| insert | 5 499 | 5 939 | 5 784 | 6 247 | 3 814 |
+| check | 2 584 | 2 791 | 2 975 | 3 213 | 1 528 |
 
 The budgets file records `budgetsDigest`, a digest of its budgets, and the
 decision's check equals it: raising a budget changes the decision file, in the
@@ -768,3 +772,70 @@ A change that lowers the bytes of a shape rewrites the budgets with
 `--write-budgets`, from a committed tree, and commits them with the change:
 the budgets follow the code down. A change that raises them over a budget
 fails the gate.
+
+## What a write and a validation still cost
+
+The body read, the input checks and the save path of `insert`, `check`, and
+the validation share of `get` and `list`, as profiled on `bare` for 0.7, on the
+4-vCPU host of the CPU mode, Bun 1.4.5.
+
+Cut for 0.7:
+
+- `Repository.save` sends its compiled statement in the turn of the call,
+  as a find does, and reads the returned row into the entity in the
+  continuation of the driver's result: no await for the connection and no
+  async frame of its own. A save in a transaction, on a subclass that
+  overrides `conn()`, or with a value that is a query of the client takes
+  the connection path, as before, with the same errors and metrics.
+- The validation of a saved entity runs one check compiled per sequence of
+  the entity's keys, not one check and one object per field: 0.20 to
+  0.145 µs per entity of the `users` table, in process.
+- A query string that needs no decoding is read in place, not through
+  `URLSearchParams` and `Object.fromEntries`: 0.73 to 0.27 µs for
+  `limit=20`, in process; a name or value with `%` or `+`, and the name
+  `__proto__`, still take `URLSearchParams`.
+- The generic validator each compiled input check falls back to, and the
+  check of a body read in one frame, are built once per endpoint, not per
+  request.
+- A `Content-Type` of exactly `application/json` is compared as sent.
+
+What stays, and why:
+
+- **The content type of a JSON body is read.** A body is parsed as JSON
+  only under a JSON content type: a cross-site form can send `text/plain`
+  without a preflight, so a JSON endpoint must not read it. `plain` reads no
+  header; the first header read of a request makes Bun build them all, about
+  0.44 µs, which this read pays when nothing read a header before it. No
+  type the route declares can replace it: the check is on what the client
+  sent.
+- **What `check` costs over `plain` is outside the body read.** On the real
+  server, 7 interleaved rounds, medians in µs per request: `bare` 14.84,
+  `bare` without its compiled body check 14.06, `bare` reading the body with
+  `req.json()` alone 15.15, `bare` whose handler reads no body 11.38,
+  `plain` 12.31 (quartiles about 1.5 µs apart). The compiled check costs
+  0.040 µs in process, the hand check of `plain` 0.041; the async frame of
+  the read against a `.then` chain, 0.80 and 0.79 µs. The rest is the route
+  context, the async context and the answer, outside this section.
+- **The body is read as text, then parsed.** `req.json()` would parse in
+  one call, but a failed read and a malformed body would then look alike:
+  only the malformed body is the caller's fault, which answers 400, and an
+  empty or blank body reads as no body.
+- **A save validates its entity again.** The endpoint's schema and the
+  table's are two contracts: a repository is called from jobs, consumers
+  and other services as well as from a validated handler, so it checks the
+  `Uuid` and `Email` constraints of what it writes (the 0.145 µs above,
+  most of it the two patterns).
+- **Each validated input is a new object.** The handler reads the checked
+  value, with its defaults applied and its strings coerced, never the raw
+  input the client sent.
+- **`ctx.body` and `ctx.queryParams` are functions built per request.** They
+  are public accessors a handler may take off the context and call on their
+  own, so each must hold its request; a shared method would need its
+  `this`.
+- **The answer of `insert`.** `HttpResponse.json` measured at the cost of
+  `Response.json`: the answer is inherent, measured with the request path.
+- **The database share outside `save`.** The datasource resolution, the
+  disabled debug log and the clock reads of each statement are named with
+  their reasons with the database reads.
+- **The query reads `req.url`.** The query string is part of the URL Bun
+  builds on the first read; `plain` reads it too.

@@ -1876,7 +1876,11 @@ const parseBody =
     }
 
     const contentTypeHeader = req.headers.get('Content-Type');
-    const contentType = contentTypeHeader?.split(';')[0]?.trim().toLowerCase() ?? '';
+    // The common JSON type is compared as sent: no parameter to split off, no case to fold.
+    const contentType =
+      contentTypeHeader === 'application/json'
+        ? contentTypeHeader
+        : (contentTypeHeader?.split(';')[0]?.trim().toLowerCase() ?? '');
     if (contentType === 'application/x-www-form-urlencoded' || contentType === 'multipart/form-data') {
       let form: FormData;
       try {

@@ -84,7 +84,34 @@ export function buildUrlWithParams(baseUrl: string, params?: Record<string, unkn
  * ```
  */
 export function parseQueryString(query: string): Record<string, string> {
-  return Object.fromEntries(new URLSearchParams(query));
+  // Read in place while no name or value needs decoding: what URLSearchParams
+  // reads, with no native object and no list of entries in between.
+  const params: Record<string, string> = {};
+  const length = query.length;
+  let start = length > 0 && query.charCodeAt(0) === 63 /* ? */ ? 1 : 0;
+  while (start <= length) {
+    let end = query.indexOf('&', start);
+    if (end === -1) end = length;
+    if (end > start) {
+      const equals = query.indexOf('=', start);
+      const split = equals !== -1 && equals < end ? equals : end;
+      const key = query.slice(start, split);
+      const value = split < end ? query.slice(split + 1, end) : '';
+      // A name or value to decode, and a name an assignment would not define
+      // as an own property, take URLSearchParams' own reading.
+      if (needsDecoding(key) || needsDecoding(value) || key === '__proto__') {
+        return Object.fromEntries(new URLSearchParams(query));
+      }
+      params[key] = value;
+    }
+    start = end + 1;
+  }
+  return params;
+}
+
+/** Whether URLSearchParams reads `text` as other than itself: it holds a percent escape or a plus. */
+function needsDecoding(text: string): boolean {
+  return text.includes('%') || text.includes('+');
 }
 
 /**

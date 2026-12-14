@@ -38,9 +38,10 @@ export function runValidator(
   raw: unknown,
   options: { coerce: boolean; label: string },
   aot?: AotFieldValidator,
+  fallback?: (raw: unknown) => Record<string, unknown>,
 ): Record<string, unknown> {
   if (aot) {
-    return aot(raw, (r) => validateSchema(schema, r, options));
+    return aot(raw, fallback ?? ((r) => validateSchema(schema, r, options)));
   }
   return validateSchema(schema, raw, options);
 }
@@ -62,6 +63,46 @@ function planUploads(schema: SchemaDefinition): UploadPlan | null {
 }
 
 /**
+ * What the validation of one endpoint's inputs builds once rather than per
+ * request: the generic validator each compiled validator falls back to, and
+ * the check of a body read in one frame. Each reads the endpoint's compiled
+ * validators when it runs, so a validator installed later is the one it
+ * calls.
+ */
+export interface PreparedInputs {
+  readonly params?: (raw: unknown) => Record<string, unknown>;
+  readonly query?: (raw: unknown) => Record<string, unknown>;
+  readonly headers?: (raw: unknown) => Record<string, unknown>;
+  /** The check of a body with no upload plan, read from the request's own reader. */
+  readonly body?: (raw: unknown) => Record<string, unknown>;
+}
+
+/**
+ * The {@link PreparedInputs} of an endpoint whose schemas and compiled
+ * validators do not change: {@link applyInputValidation} then builds no
+ * function per request.
+ */
+export function prepareInputs(schemas: ValidationSchemas | undefined, aot?: AotValidators): PreparedInputs | undefined {
+  if (schemas === undefined) return undefined;
+  const fallback = (schema: SchemaDefinition | undefined, options: { coerce: boolean; label: string }) =>
+    schema === undefined ? undefined : (raw: unknown) => validateSchema(schema, raw, options);
+  const prepared: {
+    -readonly [K in keyof PreparedInputs]: PreparedInputs[K];
+  } = {
+    params: fallback(schemas.params, PARAMS_OPTIONS),
+    query: fallback(schemas.query, QUERY_OPTIONS),
+    headers: fallback(schemas.headers, HEADERS_OPTIONS),
+  };
+  const bodySchema = schemas.body;
+  if (bodySchema !== undefined && schemas.bodyBinary === undefined) {
+    const options = isFormContentType(schemas.bodyContentType) ? FORM_BODY_OPTIONS : BODY_OPTIONS;
+    const bodyFallback = fallback(bodySchema, options) as (raw: unknown) => Record<string, unknown>;
+    prepared.body = (raw) => runValidator(bodySchema, raw, options, aot?.body, bodyFallback);
+  }
+  return prepared;
+}
+
+/**
  * Validate and replace `ctx.params` / `ctx.queryParams` / `ctx.body` in place,
  * per the declared schemas, using compiled validators when available.
  */
@@ -69,14 +110,21 @@ export function applyInputValidation(
   ctx: HttpRequestContext,
   schemas: ValidationSchemas | undefined,
   aot?: AotValidators,
+  prepared?: PreparedInputs,
 ): void {
   if (schemas?.params) {
-    ctx.params = runValidator(schemas.params, ctx.params ?? {}, PARAMS_OPTIONS, aot?.params) as Record<string, string>;
+    ctx.params = runValidator(
+      schemas.params,
+      ctx.params ?? {},
+      PARAMS_OPTIONS,
+      aot?.params,
+      prepared?.params,
+    ) as Record<string, string>;
   }
 
   if (schemas?.query) {
     const rawQuery = ctx.queryParams();
-    const validatedQuery = runValidator(schemas.query, rawQuery, QUERY_OPTIONS, aot?.query);
+    const validatedQuery = runValidator(schemas.query, rawQuery, QUERY_OPTIONS, aot?.query, prepared?.query);
     ctx.queryParams = () => validatedQuery as Record<string, string>;
   }
 
@@ -116,7 +164,7 @@ export function applyInputValidation(
     const plan = cached === undefined ? planUploads(bodySchema) : cached;
     const aotBody = aot?.body;
     if (plan === null) {
-      const check = (raw: unknown) => runValidator(bodySchema, raw, options, aotBody);
+      const check = prepared?.body ?? ((raw: unknown) => runValidator(bodySchema, raw, options, aotBody));
       // The request's own reader checks the body in the frame that reads it.
       if (!checkRequestBody(ctx, check)) {
         const originalBody = ctx.body;
@@ -149,7 +197,7 @@ export function applyInputValidation(
         raw[key] = value;
       }
     }
-    const validatedHeaders = runValidator(schemas.headers, raw, HEADERS_OPTIONS, aot?.headers);
+    const validatedHeaders = runValidator(schemas.headers, raw, HEADERS_OPTIONS, aot?.headers, prepared?.headers);
     (ctx as unknown as { headerParams: () => Record<string, unknown> }).headerParams = () => validatedHeaders;
   }
 }
