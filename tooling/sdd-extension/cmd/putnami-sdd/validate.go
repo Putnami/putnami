@@ -663,6 +663,30 @@ func runVerdictPolicyValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string
 	return finish(report, verdict)
 }
 
+// runVersionPinsValidate is the twelfth step of the workspace-scoped
+// `validate-workspace` command: every Putnami version pin of the workspace
+// names one version. An extension or template putnami.workspace.json pins to
+// an exact release must be the release putnami.lock.json records, an
+// @putnami/* npm package one version across every package.json, and a
+// go.putnami.dev module one replace version across go.work and the go.mod of
+// each module it uses. A failure says that pins move only through
+// `putnami upgrade`.
+//
+// The step reads no project graph, only the files that hold pins, which its
+// cache key names, and the candidate cut it lists package.json files from.
+func runVersionPinsValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
+	ws, _ := wsview.FromContext(ctx)
+	if ws == nil {
+		return "", nil, protocolcli.Classify(fmt.Errorf("the job context carries no workspace"), protocolcli.ErrInvalidConfig)
+	}
+	report, verdict := sdd.BuildVersionPinsResult(ws)
+	publishDiagnostics(emit, report.Diagnostics)
+	if verdict == nil {
+		emit.Summary(fmt.Sprintf("version pins: %d pin(s) in %d file(s) agree", report.Pins, len(report.Files)))
+	}
+	return finish(report, verdict)
+}
+
 // projectValidationView builds the membership and the projection a PROJECT-
 // SCOPED validation task runs over.
 //

@@ -8,7 +8,7 @@ contract.
 | Command | Activation | Steps | Cached |
 |---|---|---|---|
 | `validate` | project-scoped, on `putnami.features.json`, `features/*.json`, `specs/*.json`, `decisions.json` or `decisions/*.json` | `specs-validate`, `project-decisions-validate` | yes: specs on their documents, the project's decisions on what the `decisions:project` selector lists |
-| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. Every cached step but features declares `extensionPins: none`: it keys `putnami.workspace.json` and `putnami.lock.json` without the extension pins, so moving a pin replays it. The breaking marker and the feature-coverage ratchet are keyed on the change history since the impacted baseline, the marker also on the squash message |
+| `validate-workspace` | `workspace-once` | `architecture-validate`, `specs-ratchet-validate`, `decisions-validate`, `recipes-validate`, `codeowners-sync`, `docs-links-validate`, `breaking-marker-validate`, `agent-attribution-validate`, `feature-coverage-validate`, `feature-coverage-ratchet-validate`, `verdict-policy-validate`, `version-pins-validate`, `features-validate` | yes: architecture, ratchet and verdict policies on their documents, verdict policies also on the listing of the candidate cut; version pins on the files that hold a pin and the listing of the cut; decisions and recipes on what the `decisions:workspace` and `recipes:workspace` selectors list; CODEOWNERS, docs links, feature coverage and features on the Git candidate cut. The agent attribution is keyed on the squash message and `putnami.workspace.json`. Every cached step but features and version pins declares `extensionPins: none`: it keys `putnami.workspace.json` and `putnami.lock.json` without the extension pins, so moving a pin replays it. The breaking marker and the feature-coverage ratchet are keyed on the change history since the impacted baseline, the marker also on the squash message |
 
 Two commands rather than one, because one command carries one activation and
 these two have different subjects. A project's specs are a per-project
@@ -487,6 +487,57 @@ the verdict.
   scope manifest. A misplaced file is still parsed, so one run reports both
   its place and its content. The step is cached (see
   [Caching](#verdict-policy-validate--cached-on-the-policy-and-layout-files)).
+
+- **`version-pins-validate`** — the version pin gate. A workspace writes the
+  Putnami version it builds with in several files. `putnami upgrade` writes
+  the workspace file with the lock, the root `package.json` and `go.work`; a
+  pin moved by hand, or a copy in a member manifest that upgrade never moves,
+  leaves them apart. The step fails when one pin names more than one version:
+
+  | Pin | Places compared |
+  |---|---|
+  | An extension or template that `putnami.workspace.json` pins to an exact release | That release and the one `putnami.lock.json` records |
+  | An `@putnami/*` npm package pinned to an exact version | `dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`, `overrides`, `resolutions`, `catalog` and `catalogs` (also under `workspaces`) of every `package.json` |
+  | A `go.putnami.dev` module replaced with a version | The `replace` of `go.work` and of the `go.mod` of each module `go.work` uses |
+
+  | Situation | Result |
+  |---|---|
+  | Every pin names one version, or the workspace pins nothing | Passes |
+  | A range, a channel, `latest`, an empty constraint, a local path, `workspace:*` or `catalog:` | Not a pin: passes, so a source workspace passes |
+  | An exact pin the lock does not record yet | Passes: `putnami install` records it |
+  | Two packages or modules at two different builds | Passes: a channel resolves each one on its own |
+  | A `go.mod` `require` that differs from the `go.work` replace | Passes: in a `go.work` workspace the replace decides |
+  | One pin at two versions | Fails with `sdd.version_pins_disagree` at the first file, naming each place and version |
+  | A file that holds pins and does not parse | Fails with `sdd.version_pins_unreadable` at the file, without the rule |
+
+  Each conflict names the step that aligns its kind of pin, and the failure
+  ends with the rule:
+
+  | Pin | Step |
+  |---|---|
+  | Extension | `putnami extensions install <name>@<version>`, or `putnami upgrade --extensions` |
+  | Template | `putnami templates update`, or `putnami upgrade --extensions` |
+  | npm package | Reference it with `catalog:` in the member manifests, or drop their pin: `putnami upgrade --deps` moves the root pin only |
+  | Go module | Drop its replace from each `go.mod`: `go.work` overrides it, and `putnami upgrade --deps` moves the `go.work` replace only |
+
+  ```text
+  version pins: 1 pin(s) name more than one version:
+    extension @putnami/go: putnami.lock.json#extensions pins 0.6.3-20261209155402-4bc47363c, putnami.workspace.json#extensions pins 0.6.3-20261211102706-996340e23
+      Run `putnami extensions install @putnami/go@<version>` to keep one release, or `putnami upgrade --extensions`: each writes putnami.workspace.json and putnami.lock.json together.
+  Pins move only through `putnami upgrade`; do not edit a pin by hand.
+  ```
+
+  An npm version with fewer than three numeric parts, such as `0.7`, is a
+  range, not a pin. A `package.json` that does not parse fails only when it
+  names an `@putnami/` package; a symbolic link is not read. Catalogs in
+  `pnpm-workspace.yaml` are not read.
+
+  The step reads no network. The listing of `package.json` files never
+  enters `testdata`, nor the directories the next section names. The rule is
+  the requirement `version-pins-agree` of the
+  [specification](../specs/specification-driven-development.json). The step
+  is cached (see
+  [Caching](#version-pins-validate--cached-on-the-files-that-hold-a-pin)).
 
 Selection narrows what a run **owns**, never what it **reads**: durable
 manifests and canonical spec documents are read at every root under any
@@ -1256,6 +1307,27 @@ walk skips, so the key holds every file the step reads. Both file ports are
 workspace ports. The project side of the key is
 therefore empty, and the CLI keys an empty project side on every file under
 the root, so most edits re-run the step. It reads a few small files.
+
+### `version-pins-validate` — cached on the files that hold a pin
+
+```json
+"inputs": {
+  "root": { "from": "project", "files": ["putnami.workspace.json"] },
+  "candidateFiles": { "from": "runtime" },
+  "pins": { "from": "workspace", "files": ["putnami.workspace.json", "putnami.lock.json", "go.work", "package.json", "**/package.json", "**/go.mod", "!**/.gen/**"] }
+}
+```
+
+The step compares the extension pins, so it does not declare
+`extensionPins: none`: its key holds `putnami.workspace.json` and
+`putnami.lock.json` whole, and moving a pin runs it again. Each pattern
+spells out the file name. Inside a Git work tree the step lists the
+`package.json` files from the candidate cut its context carries, as
+`verdict-policy-validate` does, so an ignored manifest is neither read nor
+judged, and the key folds the cut's listing. The `root` port names the root's
+own manifest only so that the project side of the key is not empty: an empty
+side keys every file under the root, so a README or spec edit would re-run the
+step.
 
 ## Exit codes
 

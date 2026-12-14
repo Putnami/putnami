@@ -26,6 +26,7 @@
 //	feature-coverage-validate         Check that every project carries a feature, a spec or a featureAuthority
 //	feature-coverage-ratchet-validate Check that the feature-coverage debt list holds no entry its merge base lacks
 //	verdict-policy-validate           Check every putnami.verdict-policy.json and the directory it sits in
+//	version-pins-validate             Check that every Putnami version pin of the workspace names one version
 //
 // Command groups (the interactive surface):
 //
@@ -90,6 +91,7 @@ func commandHandlers() map[string]cli.JobFunc {
 		"feature-coverage-validate":         runFeatureCoverageValidate,
 		"feature-coverage-ratchet-validate": runFeatureCoverageRatchetValidate,
 		"verdict-policy-validate":           runVerdictPolicyValidate,
+		"version-pins-validate":             runVersionPinsValidate,
 	}
 }
 

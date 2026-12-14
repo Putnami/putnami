@@ -207,11 +207,12 @@ func TestAPinMoveReKeysOnlyTheFirstPartyTasksThatReadIt(t *testing.T) {
 		sdd, cloud  string
 		wantReKeyed []string
 	}{
-		// The two tasks that read a pin: features-validate binds evidence
-		// sources that may hold the workspace root's files, and the image
-		// layer check verifies the warm store the lock's extensions pin.
-		{"@putnami/sdd", after, before, []string{"@putnami/cloud:cloud-image-layers-check", "@putnami/sdd:features-validate"}},
-		{"@putnami/cloud", after, after, []string{"@putnami/cloud:cloud-image-layers-check", "@putnami/sdd:features-validate"}},
+		// The three tasks that read a pin: features-validate binds evidence
+		// sources that may hold the workspace root's files, the image layer
+		// check verifies the warm store the lock's extensions pin, and the
+		// version pin gate compares the pins themselves.
+		{"@putnami/sdd", after, before, []string{"@putnami/cloud:cloud-image-layers-check", "@putnami/sdd:features-validate", "@putnami/sdd:version-pins-validate"}},
+		{"@putnami/cloud", after, after, []string{"@putnami/cloud:cloud-image-layers-check", "@putnami/sdd:features-validate", "@putnami/sdd:version-pins-validate"}},
 	} {
 		previous, previousWhole := keys(false), keys(true)
 		write("putnami.workspace.json", workspaceConfig(move.sdd, move.cloud))

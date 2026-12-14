@@ -606,6 +606,23 @@
               "import-leaves-an-unmodeled-edge-a-violation"
             ]
           }
+        },
+        {
+          "id": "version-pins-agree",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-extension-pin-that-differs-from-the-lock-fails",
+              "an-npm-package-pinned-twice-fails",
+              "a-go-mod-replace-that-differs-from-go-work-fails",
+              "aligned-and-source-pins-pass",
+              "the-failure-names-putnami-upgrade"
+            ]
+          }
         }
       ],
       "surface": {
