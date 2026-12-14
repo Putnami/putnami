@@ -32,9 +32,9 @@ func TestNewWorkspace_AProviderReportedRunsWithComposesItsProvider(t *testing.T)
 		t.Fatalf("app = %+v, want a project whose putnami.json authors no runsWith", app)
 	}
 
-	plan, err := PlanFor(ws, app)
+	plan, err := planSystem(ws, Selection{Selected: []string{app.ID}})
 	if err != nil {
-		t.Fatalf("PlanFor: %v", err)
+		t.Fatalf("planSystem: %v", err)
 	}
 	if got, want := plan.ProjectIDs(), []string{"/ts/provider", "/ts/app"}; !slices.Equal(got, want) {
 		t.Errorf("members = %v, want %v: the provider the app's package.json names, then the app", got, want)

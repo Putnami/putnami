@@ -80,7 +80,7 @@ func TestBuildJobContext_WorkspaceRunOmitsUserScope(t *testing.T) {
 // what it reads: the caller directory is the working directory and the value
 // of PUTNAMI_CALLER_DIR, even when the environment inherited another value.
 func TestJobInvocation_UserScopeRunsInCallerDir(t *testing.T) {
-	t.Setenv(CallerDirEnv, "/inherited/outer/caller")
+	t.Setenv(callerDirEnv, "/inherited/outer/caller")
 	callerDir := t.TempDir()
 	ws, job := userScopeTestJob(t, callerDir)
 
@@ -88,8 +88,8 @@ func TestJobInvocation_UserScopeRunsInCallerDir(t *testing.T) {
 	if inv.cwd != callerDir {
 		t.Fatalf("cwd = %q, want the caller directory %q", inv.cwd, callerDir)
 	}
-	if got := envValues(inv.env, CallerDirEnv); len(got) != 1 || got[0] != callerDir {
-		t.Fatalf("%s values = %q, want exactly [%q]", CallerDirEnv, got, callerDir)
+	if got := envValues(inv.env, callerDirEnv); len(got) != 1 || got[0] != callerDir {
+		t.Fatalf("%s values = %q, want exactly [%q]", callerDirEnv, got, callerDir)
 	}
 }
 
@@ -111,12 +111,12 @@ func TestJobInvocation_UserScopeKeepsDeclaredCwd(t *testing.T) {
 // workspace job never reads as a user-scope one: a value inherited from an
 // outer user-scope run is removed and the job runs in its project root.
 func TestJobInvocation_WorkspaceRunStripsInheritedCallerDir(t *testing.T) {
-	t.Setenv(CallerDirEnv, "/inherited/outer/caller")
+	t.Setenv(callerDirEnv, "/inherited/outer/caller")
 	ws, job := userScopeTestJob(t, "")
 
 	inv := buildJobInvocation(ws, job, BuildJobContext(ws, job, nil, nil, nil), nil, "")
-	if got := envValues(inv.env, CallerDirEnv); len(got) != 0 {
-		t.Fatalf("%s reaches a workspace job: %q", CallerDirEnv, got)
+	if got := envValues(inv.env, callerDirEnv); len(got) != 0 {
+		t.Fatalf("%s reaches a workspace job: %q", callerDirEnv, got)
 	}
 	if want := filepath.Join(ws.Root, "."); inv.cwd != want {
 		t.Fatalf("cwd = %q, want the project root %q", inv.cwd, want)
@@ -185,17 +185,17 @@ func TestBuildJobContext_PlannedJobOmitsInvocationDir(t *testing.T) {
 // in its own directory.
 func TestJobInvocation_InteractiveSetsInvocationDirAndKeepsTheCwd(t *testing.T) {
 	spectest.Proves(t, invocationDirFeature, invocationDirRequirement, "the-context-and-environment-carry-the-typed-directory")
-	t.Setenv(InvocationDirEnv, "/inherited/outer/invocation")
-	t.Setenv(CallerDirEnv, "/inherited/outer/caller")
+	t.Setenv(invocationDirEnv, "/inherited/outer/invocation")
+	t.Setenv(callerDirEnv, "/inherited/outer/caller")
 	typedIn := t.TempDir()
 	ws, job := interactiveTestJob(t, typedIn)
 
 	inv := buildJobInvocation(ws, job, BuildJobContext(ws, job, nil, nil, nil), nil, "")
-	if got := envValues(inv.env, InvocationDirEnv); len(got) != 1 || got[0] != typedIn {
-		t.Fatalf("%s values = %q, want exactly [%q]", InvocationDirEnv, got, typedIn)
+	if got := envValues(inv.env, invocationDirEnv); len(got) != 1 || got[0] != typedIn {
+		t.Fatalf("%s values = %q, want exactly [%q]", invocationDirEnv, got, typedIn)
 	}
-	if got := envValues(inv.env, CallerDirEnv); len(got) != 0 {
-		t.Fatalf("%s reaches a workspace job: %q", CallerDirEnv, got)
+	if got := envValues(inv.env, callerDirEnv); len(got) != 0 {
+		t.Fatalf("%s reaches a workspace job: %q", callerDirEnv, got)
 	}
 	if want := filepath.Join(ws.Root, "."); inv.cwd != want {
 		t.Fatalf("cwd = %q, want the project root %q", inv.cwd, want)
@@ -207,12 +207,12 @@ func TestJobInvocation_InteractiveSetsInvocationDirAndKeepsTheCwd(t *testing.T) 
 // outer command's directory.
 func TestJobInvocation_PlannedJobStripsInheritedInvocationDir(t *testing.T) {
 	spectest.Proves(t, invocationDirFeature, invocationDirRequirement, "an-inherited-value-is-stripped")
-	t.Setenv(InvocationDirEnv, "/inherited/outer/invocation")
+	t.Setenv(invocationDirEnv, "/inherited/outer/invocation")
 	ws, job := interactiveTestJob(t, "")
 
 	inv := buildJobInvocation(ws, job, BuildJobContext(ws, job, nil, nil, nil), nil, "")
-	if got := envValues(inv.env, InvocationDirEnv); len(got) != 0 {
-		t.Fatalf("%s reaches a planned job: %q", InvocationDirEnv, got)
+	if got := envValues(inv.env, invocationDirEnv); len(got) != 0 {
+		t.Fatalf("%s reaches a planned job: %q", invocationDirEnv, got)
 	}
 }
 
@@ -227,7 +227,7 @@ func TestJobInvocation_UserScopeLaunchCarriesBothDirectories(t *testing.T) {
 	job.InvocationDir = callerDir
 
 	inv := buildJobInvocation(ws, job, BuildJobContext(ws, job, nil, nil, nil), nil, "")
-	for _, name := range []string{CallerDirEnv, InvocationDirEnv} {
+	for _, name := range []string{callerDirEnv, invocationDirEnv} {
 		if got := envValues(inv.env, name); len(got) != 1 || got[0] != callerDir {
 			t.Fatalf("%s values = %q, want exactly [%q]", name, got, callerDir)
 		}

@@ -87,7 +87,7 @@ func normalizeProfile(envProfile string) doctor.Profile {
 	return p
 }
 
-// DoctorRun evaluates the committed artifacts of every project under profile and
+// doctorRun evaluates the committed artifacts of every project under profile and
 // returns the deterministic report plus, when the report contains a blocking
 // (high/critical) finding, an exit-2 error carrying the report for the failure
 // envelope. Projects are evaluated in ID order and the aggregate findings are
@@ -102,13 +102,10 @@ func normalizeProfile(envProfile string) doctor.Profile {
 // report, an expired or unknown-code waiver becomes a hygiene finding of its
 // own, and a malformed waiver file fails closed via a blocking error rather
 // than silently weakening the gate.
-func DoctorRun(wsRoot string, projects []*workspace.Project, profile doctor.Profile, now time.Time) (doctor.Report, error) {
-	return doctorRun(wsRoot, projects, profile, now, nil)
-}
-
-// doctorRun is DoctorRun plus findings evaluated outside the committed tree
-// (the workstation checks), which go through the same waivers, ordering, and
-// summary as the artifact findings.
+//
+// extra holds findings evaluated outside the committed tree (the workstation
+// checks), which go through the same waivers, ordering, and summary as the
+// artifact findings.
 func doctorRun(wsRoot string, projects []*workspace.Project, profile doctor.Profile, now time.Time, extra []doctor.Finding) (doctor.Report, error) {
 	ordered := append([]*workspace.Project(nil), projects...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })

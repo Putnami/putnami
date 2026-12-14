@@ -68,7 +68,7 @@ func assertValidReport(t *testing.T, report doctor.Report) {
 // exercises path-form waiver scope ("app" → "/app").
 func TestDoctorWaivers_LiveSuppresses(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "putnami-doctor-applies-waivers-by-the-contract", "a-live-waiver-suppresses-with-provenance")
-	report, err := DoctorRun("testdata/doctor/waivers-live", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"))
+	report, err := doctorRun("testdata/doctor/waivers-live", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"), nil)
 	if err != nil {
 		t.Fatalf("a live waiver over the only blocking finding must clear the gate (exit 0), got: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestDoctorWaivers_LiveSuppresses(t *testing.T) {
 // its own; the underlying finding stays at full severity and still blocks.
 func TestDoctorWaivers_ExpiredStillBlocks(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "putnami-doctor-applies-waivers-by-the-contract", "a-stale-waiver-becomes-a-finding")
-	report, err := DoctorRun("testdata/doctor/waivers-expired", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"))
+	report, err := doctorRun("testdata/doctor/waivers-expired", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"), nil)
 	if err == nil {
 		t.Fatal("an expired waiver must not suppress its finding; the gate must still block (exit 2)")
 	}
@@ -136,7 +136,7 @@ func TestDoctorWaivers_ExpiredStillBlocks(t *testing.T) {
 // finding it never covered still blocks.
 func TestDoctorWaivers_UnknownCode(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "putnami-doctor-applies-waivers-by-the-contract", "a-stale-waiver-becomes-a-finding")
-	report, err := DoctorRun("testdata/doctor/waivers-unknown", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"))
+	report, err := doctorRun("testdata/doctor/waivers-unknown", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"), nil)
 	if err == nil {
 		t.Fatal("an unknown-code waiver suppresses nothing; the underlying finding must still block")
 	}
@@ -166,7 +166,7 @@ func TestDoctorWaivers_UnknownCode(t *testing.T) {
 // blocking. This is the fail-closed fix for over-broad (code, project) waivers.
 func TestDoctorWaivers_FieldScopedSuppressesOnlyItsField(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "putnami-doctor-applies-waivers-by-the-contract", "a-field-narrows-a-waiver")
-	report, err := DoctorRun("testdata/doctor/waivers-field-scoped", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"))
+	report, err := doctorRun("testdata/doctor/waivers-field-scoped", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"), nil)
 	if err == nil {
 		t.Fatal("a server.port-scoped waiver must not clear the sibling critical database.password; the gate must still block")
 	}
@@ -198,7 +198,7 @@ func TestDoctorWaivers_FieldScopedSuppressesOnlyItsField(t *testing.T) {
 // the project — so the existing (code, project) form is unchanged.
 func TestDoctorWaivers_FieldlessWaivesEverySameCodeFinding(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "putnami-doctor-applies-waivers-by-the-contract", "a-field-narrows-a-waiver")
-	report, err := DoctorRun("testdata/doctor/waivers-broad-code", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"))
+	report, err := doctorRun("testdata/doctor/waivers-broad-code", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, "2027-01-01T00:00:00Z"), nil)
 	if err != nil {
 		t.Fatalf("a field-less waiver accepts every missing-config finding, clearing the gate: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestDoctorWaivers_FieldlessWaivesEverySameCodeFinding(t *testing.T) {
 func TestDoctorWaivers_MalformedFailsClosed(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "putnami-doctor-applies-waivers-by-the-contract", "an-invalid-waiver-file-waives-nothing")
 	for _, profile := range []doctor.Profile{doctor.ProfileProduction, doctor.ProfileDev} {
-		report, err := DoctorRun("testdata/doctor/waivers-malformed", []*workspace.Project{waiverApp()}, profile, atClock(t, "2027-01-01T00:00:00Z"))
+		report, err := doctorRun("testdata/doctor/waivers-malformed", []*workspace.Project{waiverApp()}, profile, atClock(t, "2027-01-01T00:00:00Z"), nil)
 		if err == nil {
 			t.Fatalf("profile %s: a malformed waiver file must fail closed (exit 2), even when findings alone would not block", profile)
 		}
@@ -273,7 +273,7 @@ func TestDoctorWaivers_UnreadableFailsClosed(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		report, err := DoctorRun(wsRoot, []*workspace.Project{waiverApp()}, profile, atClock(t, "2027-01-01T00:00:00Z"))
+		report, err := doctorRun(wsRoot, []*workspace.Project{waiverApp()}, profile, atClock(t, "2027-01-01T00:00:00Z"), nil)
 		if err == nil {
 			t.Fatalf("profile %s: an unreadable %s must fail closed, not degrade to running with no waivers", profile, doctor.WaiverFilename)
 		}
@@ -306,7 +306,7 @@ func TestDoctorWaivers_DateOnlyBoundary(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			report, err := DoctorRun("testdata/doctor/waivers-dateonly", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, tt.clock))
+			report, err := doctorRun("testdata/doctor/waivers-dateonly", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, atClock(t, tt.clock), nil)
 			assertValidReport(t, report)
 			f := findingByCode(t, report.Findings, doctor.CheckMissingRequiredConfig)
 			if tt.waived {
@@ -372,13 +372,13 @@ func TestWaiverExpired(t *testing.T) {
 // those inputs — no map iteration or wall-clock leaks in.
 func TestDoctorWaivers_Deterministic(t *testing.T) {
 	clock := atClock(t, "2027-01-01T00:00:00Z")
-	first, _ := DoctorRun("testdata/doctor/waivers-expired", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, clock)
+	first, _ := doctorRun("testdata/doctor/waivers-expired", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, clock, nil)
 	want, err := json.MarshalIndent(first, "", "  ")
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	for i := range 20 {
-		got, _ := DoctorRun("testdata/doctor/waivers-expired", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, clock)
+		got, _ := doctorRun("testdata/doctor/waivers-expired", []*workspace.Project{waiverApp()}, doctor.ProfileProduction, clock, nil)
 		data, _ := json.MarshalIndent(got, "", "  ")
 		if !bytes.Equal(data, want) {
 			t.Fatalf("iteration %d not byte-stable:\n--- got:\n%s\n--- want:\n%s", i, data, want)

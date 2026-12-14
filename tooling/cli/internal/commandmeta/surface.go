@@ -53,7 +53,7 @@ func surfaceCommand(path string) protocolcli.CommandSurfaceCommand {
 	return entry
 }
 
-func surfaceFlagType(flagType FlagType) string {
+func surfaceFlagType(flagType flagShape) string {
 	if flagType == FlagValue {
 		return protocolcli.CommandFlagValue
 	}

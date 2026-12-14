@@ -57,8 +57,8 @@ func TestServeBindingBindsEveryDatasourceOnTheServeServer(t *testing.T) {
 		`{"protocolVersion":2,"databases":[`+
 			`{"name":"default","engine":"postgres","schemas":["public"]},`+
 			`{"name":"orders","engine":"postgres","schemas":["sales"]}]}`)
-	defaultDB := ServeDatabaseName(f.ctx.WorkspaceRoot, "svc", "default")
-	ordersDB := ServeDatabaseName(f.ctx.WorkspaceRoot, "svc", "orders")
+	defaultDB := serveDatabaseName(f.ctx.WorkspaceRoot, "svc", "default")
+	ordersDB := serveDatabaseName(f.ctx.WorkspaceRoot, "svc", "orders")
 	fd := &fakeDocker{respond: existingDatabases(ordersDB)}
 
 	result := ServeBinding(f.ctx, serveProvisioner(fd))
@@ -152,24 +152,24 @@ func TestServeBindingStartsNothingItIsNotAskedFor(t *testing.T) {
 
 func TestServeDatabaseNameKeepsCheckoutsAndNamesApart(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
-	name := ServeDatabaseName(a, "@example/api", "default")
+	name := serveDatabaseName(a, "@example/api", "default")
 	if !strings.HasPrefix(name, "example_api__default_") || len(name) > maxIdentifierBytes {
 		t.Fatalf("name = %q", name)
 	}
 	for _, other := range []string{
-		ServeDatabaseName(b, "@example/api", "default"),
-		ServeDatabaseName(a, "example-api", "default"),
-		ServeDatabaseName(a, "@example/api", "default.db"),
+		serveDatabaseName(b, "@example/api", "default"),
+		serveDatabaseName(a, "example-api", "default"),
+		serveDatabaseName(a, "@example/api", "default.db"),
 	} {
 		if other == name {
 			t.Fatalf("%q is shared by two checkouts, projects or datasources", name)
 		}
 	}
-	if again := ServeDatabaseName(a, "@example/api", "default"); again != name {
+	if again := serveDatabaseName(a, "@example/api", "default"); again != name {
 		t.Fatalf("the name moved: %q then %q", name, again)
 	}
-	long := ServeDatabaseName(a, strings.Repeat("p", 80), "default")
-	if len(long) > maxIdentifierBytes || long == ServeDatabaseName(a, strings.Repeat("p", 81), "default") {
+	long := serveDatabaseName(a, strings.Repeat("p", 80), "default")
+	if len(long) > maxIdentifierBytes || long == serveDatabaseName(a, strings.Repeat("p", 81), "default") {
 		t.Fatalf("long name %q is not bounded and distinct", long)
 	}
 }
@@ -180,7 +180,7 @@ func TestServeBindingToleratesAConcurrentCreate(t *testing.T) {
 	clearServeEnv(t)
 	f := newFixture(t, nil)
 	f.declareDatabases(t, "svc", `{"protocolVersion":2,"databases":[{"name":"default","engine":"postgres"}]}`)
-	physical := ServeDatabaseName(f.ctx.WorkspaceRoot, "svc", "default")
+	physical := serveDatabaseName(f.ctx.WorkspaceRoot, "svc", "default")
 	created := false
 	fd := &fakeDocker{respond: func(args []string) (string, error) {
 		switch {

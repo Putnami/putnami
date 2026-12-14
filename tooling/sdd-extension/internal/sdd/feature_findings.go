@@ -44,7 +44,7 @@ type FeatureFindingsReport struct {
 
 // BuildFeatureFindingsResult validates the features of every project of ws
 // that `validate` activates on (featureValidatedProjects), each exactly as
-// BuildFeatureTaskValidationResult validates a selection of that one project,
+// buildFeatureTaskValidationResult validates a selection of that one project,
 // and states what each evaluation reports as finding fragments located in the
 // workspace (featureFindingSubject). The fragments are deduplicated and
 // sorted, so the same tree gives the same bytes, and they hold every

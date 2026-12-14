@@ -40,7 +40,7 @@ func TestReadCredentialAnswersTheReadPurpose(t *testing.T) {
 	refusing := NewBroker([]string{registry.PurposeRead}, inProcess(t, fakeConfig{refuse: "account_suspended"}, &opens), WithSource("--providers"))
 	t.Cleanup(func() { _ = refusing.Close() })
 	credential, err = refusing.ReadCredential(context.Background())
-	var refusal *RefusalError
+	var refusal *refusalError
 	if credential != nil || !errors.As(err, &refusal) || !strings.HasPrefix(err.Error(), "--providers: ") {
 		t.Fatalf("refusal: %v, %v", credential, err)
 	}

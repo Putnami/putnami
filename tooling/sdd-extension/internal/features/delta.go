@@ -1,7 +1,6 @@
 package features
 
 import (
-	"encoding/json"
 	"sort"
 
 	featureproto "go.putnami.dev/protocol/features"
@@ -136,16 +135,6 @@ func CompareSnapshots(base, head *Snapshot) *Delta {
 		delta.NewlyUnclassified = append(delta.NewlyUnclassified, canonicalContribution(contribution))
 	}
 	return canonicalDelta(delta)
-}
-
-// MarshalDelta emits canonical two-space-indented JSON with one trailing
-// newline, mirroring MarshalSnapshot's deterministic test surface.
-func MarshalDelta(delta *Delta) ([]byte, error) {
-	data, err := json.MarshalIndent(canonicalDelta(delta), "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return append(data, '\n'), nil
 }
 
 func canonicalDelta(input *Delta) *Delta {

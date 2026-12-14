@@ -48,12 +48,12 @@ const (
 	KindStructured Kind = iota + 1
 )
 
-// FlagType is the argument shape of a command flag.
-type FlagType int
+// flagShape is the argument shape of a command flag.
+type flagShape int
 
 const (
 	// FlagBool is a flag that takes no value ("--dry-run").
-	FlagBool FlagType = iota
+	FlagBool flagShape = iota
 	// FlagValue is a flag that takes a value ("--project <selector>").
 	FlagValue
 )
@@ -65,7 +65,7 @@ type Flag struct {
 	// Short is the single-dash alias ("-g"), or "" when the flag has none.
 	Short string
 	// Type is the argument shape. FlagValue flags carry a ValueName.
-	Type FlagType
+	Type flagShape
 	// ValueName is the metavariable shown in help ("<selector>"); empty for
 	// FlagBool.
 	ValueName string
@@ -97,7 +97,7 @@ type GlobalFlag struct {
 	// Short is the single-dash alias ("-v"), or "" when there is none.
 	Short string
 	// Type is the argument shape. FlagValue flags carry a ValueName.
-	Type FlagType
+	Type flagShape
 	// ValueName is the metavariable shown in help ("<format>"); empty for
 	// FlagBool.
 	ValueName string

@@ -407,7 +407,7 @@ func buildExtensionCommandParams(parsed *ParsedArgs, flags map[string]extension.
 	renames, _ := shortAliasRenames(parsed.RawJobArgs, flags)
 	params := renameParams(buildCommandParams(parsed.RawJobArgs), renames)
 	// Extension command groups such as `putnami cloud config publish` use
-	// command-local flags, but ParseArgs consumes globally-known flags before
+	// command-local flags, but parseArgs consumes globally-known flags before
 	// dispatch. Preserve the common dry-run flag only for commands whose
 	// effective flag surface (flat command ⊕ group ⊕ subcommand) declares it so
 	// unrelated structured commands do not receive stray params.

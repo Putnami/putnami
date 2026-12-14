@@ -9,7 +9,7 @@ import (
 // that App.Run later resolves into --output=json.
 func TestParseArgs_JSONFlag(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--json"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--json"}, commandAliases{}, nil)
 	if !parsed.Global.JSON {
 		t.Error("--json should set Global.JSON")
 	}

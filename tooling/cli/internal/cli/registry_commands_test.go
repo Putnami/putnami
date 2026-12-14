@@ -103,7 +103,7 @@ func TestCmdCacheCleanAllUsesParsedGlobalFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	parsed := ParseArgs([]string{"cache", "clean", "--all"}, nil, nil)
+	parsed := parseArgs([]string{"cache", "clean", "--all"}, commandAliases{}, nil)
 	if !parsed.Global.All {
 		t.Fatal("cache clean --all did not set the parsed global All flag")
 	}
@@ -138,12 +138,12 @@ func TestCacheDryRunIsRefusedAtParse(t *testing.T) {
 		{"cache", "verify", "--dry-run"},
 		{"cache", "--dry-run"},
 	} {
-		parsed := ParseArgs(args, nil, nil)
+		parsed := parseArgs(args, commandAliases{}, nil)
 		if !errors.Is(parsed.Err, cmderr.ErrUsage) {
-			t.Fatalf("ParseArgs(%v) error = %v, want ErrUsage-classified", args, parsed.Err)
+			t.Fatalf("parseArgs(%v) error = %v, want ErrUsage-classified", args, parsed.Err)
 		}
 		if !strings.Contains(parsed.Err.Error(), "--dry-run") {
-			t.Errorf("ParseArgs(%v) error = %q, want it to name --dry-run", args, parsed.Err)
+			t.Errorf("parseArgs(%v) error = %q, want it to name --dry-run", args, parsed.Err)
 		}
 	}
 }
@@ -192,9 +192,9 @@ func TestBareCacheListsItsSubcommandsAndTouchesNoStore(t *testing.T) {
 				t.Fatalf("seed cache entry: %v", err)
 			}
 
-			parsed := ParseArgs(args, nil, nil)
+			parsed := parseArgs(args, commandAliases{}, nil)
 			if parsed.Err != nil {
-				t.Fatalf("ParseArgs(%v): %v", args, parsed.Err)
+				t.Fatalf("parseArgs(%v): %v", args, parsed.Err)
 			}
 			registered, ok := lookupCommand("cache")
 			if !ok {

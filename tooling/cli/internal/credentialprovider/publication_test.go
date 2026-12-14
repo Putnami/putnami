@@ -34,7 +34,7 @@ const (
 )
 
 // providerOpener serves provider over in-process pipes, one session per open.
-func providerOpener(provider *providertest.Provider) Opener {
+func providerOpener(provider *providertest.Provider) sessionOpener {
 	return func(ctx context.Context) (*Session, error) {
 		session := Connect(provider.Pipes())
 		if _, err := session.Initialize(ctx, ""); err != nil {

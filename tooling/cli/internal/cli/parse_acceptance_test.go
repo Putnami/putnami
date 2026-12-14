@@ -290,7 +290,7 @@ func TestParseAcceptance_ValidInvocations(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed := ParseArgs(tc.args, tc.userAliases, tc.extensionGroups)
+			parsed := parseArgs(tc.args, commandAliases{user: tc.userAliases}, tc.extensionGroups)
 
 			assertStrings(t, "Commands", parsed.Commands, tc.wantCommands)
 			assertStrings(t, "RawJobArgs", parsed.RawJobArgs, tc.wantRawJobArgs)

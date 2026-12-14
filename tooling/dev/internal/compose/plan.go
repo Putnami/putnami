@@ -155,16 +155,6 @@ func (p *Plan) SelectedIDs() []string {
 	return ids
 }
 
-// PlanFor resolves the composition of one target, as `putnami qualify
-// --target local` composes it: planSystem of a selection of target alone,
-// under compose's own serveable rule. A target that rule refuses is an error.
-func PlanFor(ws *Workspace, target *Project) (*Plan, error) {
-	if ws == nil || target == nil {
-		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace or target project")
-	}
-	return planSystem(ws, Selection{Selected: []string{target.ID}})
-}
-
 // planSystem resolves the members of a selection: the
 // selected serveable projects and the transitive closure of their upstream
 // within the serveable set, minus the excluded projects. A member's upstream

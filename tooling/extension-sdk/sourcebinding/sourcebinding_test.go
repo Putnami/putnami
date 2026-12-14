@@ -265,3 +265,61 @@ func TestRecordThroughADigestFileIsTheRecordOfARead(t *testing.T) {
 		t.Fatal("a digest that is not a SHA-256 was accepted")
 	}
 }
+
+// Project hashes the records of the paths under the project, counts a path
+// both tracked and untracked once, leaves out a deleted file and every path
+// outside the project, and is the binding the protocol computes over them.
+func TestProjectBindsThePathsUnderTheProjectOnce(t *testing.T) {
+	repo := t.TempDir()
+	project := filepath.Join(repo, "project")
+	writeFile(t, filepath.Join(project, "a.txt"), "a\n", 0o644)
+	writeFile(t, filepath.Join(project, "new.txt"), "new\n", 0o644)
+	writeFile(t, filepath.Join(repo, "project-other", "b.txt"), "b\n", 0o644)
+	writeFile(t, filepath.Join(repo, "outside.txt"), "outside\n", 0o644)
+	tracked := []IndexEntry{
+		{Mode: "100644", Stage: "0", Path: "project/a.txt"},
+		{Mode: "100644", Stage: "0", Path: "project/deleted.txt"},
+		{Mode: "100644", Stage: "0", Path: "project-other/b.txt"},
+		{Mode: "100644", Stage: "2", Path: "outside.txt"},
+	}
+	untracked := []string{"project/new.txt", "project/a.txt", "outside.txt"}
+	got, err := Project(nil, noGit, repo, project, tracked, untracked, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := protocaps.ComputeSourceBinding([]protocaps.SourceBindingFile{
+		{Path: "a.txt", Mode: protocaps.SourceModeRegular, Digest: protocaps.SourceDigest([]byte("a\n"))},
+		{Path: "new.txt", Mode: protocaps.SourceModeRegular, Digest: protocaps.SourceDigest([]byte("new\n"))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("Project = %s, want %s", got, want)
+	}
+	whole, err := Project(nil, noGit, repo, repo, tracked[:3], nil, true)
+	if err != nil || whole == got {
+		t.Fatalf("Project of the repository root = %s, %v; want the binding of every tracked path", whole, err)
+	}
+}
+
+// Project refuses an unmerged entry under the project and a project root
+// outside the repository or missing from it.
+func TestProjectRefusesAnUnmergedEntryAndAnUnusableRoot(t *testing.T) {
+	repo := t.TempDir()
+	project := filepath.Join(repo, "project")
+	writeFile(t, filepath.Join(project, "a.txt"), "a\n", 0o644)
+	if _, err := Project(nil, noGit, repo, project, []IndexEntry{{Mode: "100644", Stage: "1", Path: "project/a.txt"}}, nil, true); err == nil {
+		t.Fatal("Project accepted an unmerged index entry")
+	}
+	if _, err := Project(nil, noGit, project, repo, nil, nil, true); err == nil {
+		t.Fatal("Project accepted a project root outside the repository")
+	}
+	if _, err := Project(nil, noGit, repo, filepath.Join(repo, "missing"), nil, nil, true); err == nil {
+		t.Fatal("Project accepted a missing project root")
+	}
+	root, rel, err := Roots(repo, project)
+	if err != nil || root != project || rel != "project" {
+		t.Fatalf("Roots = %q, %q, %v; want %q, project", root, rel, err, project)
+	}
+}

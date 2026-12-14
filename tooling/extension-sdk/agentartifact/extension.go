@@ -135,7 +135,7 @@ func PackageExtension(extensionRoot, version string) (*ExtensionPackage, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckUserScopeSkills(name, contribution.UserScope, content); err != nil {
+	if err := checkUserScopeSkills(name, contribution.UserScope, content); err != nil {
 		return nil, err
 	}
 
@@ -252,18 +252,18 @@ func formatDiagnosticList(diags []diag.Diagnostic) string {
 	return strings.Join(parts, "; ")
 }
 
-// UserScopeSkillHosts are the host directories a built skill lands in, the
+// userScopeSkillHosts are the host directories a built skill lands in, the
 // ones agent hosts also read from the user's home.
-var UserScopeSkillHosts = []string{".claude/skills", ".agents/skills"}
+var userScopeSkillHosts = []string{".claude/skills", ".agents/skills"}
 
-// CheckUserScopeSkills refuses a user-scope skill the built content does not
+// checkUserScopeSkills refuses a user-scope skill the built content does not
 // ship: each name must be a skill of the content, built for every host that
 // reads skills from the user's home. The manifest alone cannot see the files,
 // so the package step, which built them, holds the rule.
-func CheckUserScopeSkills(name string, skills []string, content *Result) error {
+func checkUserScopeSkills(name string, skills []string, content *Result) error {
 	var missing []string
 	for _, skill := range skills {
-		for _, host := range UserScopeSkillHosts {
+		for _, host := range userScopeSkillHosts {
 			if _, ok := content.Files[host+"/"+skill+"/SKILL.md"]; !ok {
 				missing = append(missing, skill)
 				break

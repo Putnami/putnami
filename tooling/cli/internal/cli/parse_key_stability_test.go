@@ -13,7 +13,7 @@ import (
 // The parser rewrite must not move a
 // single job cache key or run marker for a currently-valid invocation.
 //
-// buildCommandParams turns the tokens ParseArgs did not consume into the
+// buildCommandParams turns the tokens parseArgs did not consume into the
 // untyped param map that reaches TWO hashes with DIFFERENT sensitivity:
 //
 //   - internal/store's hashParams (via CacheKey.ComputeHashUsing, exercised
@@ -388,9 +388,9 @@ var keyStabilityCorpus = []keyStabilityCase{
 func corpusHashes(t *testing.T, tc keyStabilityCase) (rendered, cacheKey, marker string) {
 	t.Helper()
 
-	parsed := ParseArgs(tc.args, tc.userAliases, tc.extensionGroups)
+	parsed := parseArgs(tc.args, commandAliases{user: tc.userAliases}, tc.extensionGroups)
 	if parsed.Err != nil {
-		t.Fatalf("ParseArgs(%v) rejected a currently-valid invocation: %v", tc.args, parsed.Err)
+		t.Fatalf("parseArgs(%v) rejected a currently-valid invocation: %v", tc.args, parsed.Err)
 	}
 	params := buildCommandParams(parsed.RawJobArgs)
 

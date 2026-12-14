@@ -289,10 +289,10 @@ func buildJobInvocation(
 	// The caller directory is present exactly when THIS job runs outside any
 	// workspace. A workspace run nested under a user-scope job would otherwise
 	// inherit the outer value and read as a run without a workspace.
-	env = removeEnvKey(env, CallerDirEnv)
+	env = removeEnvKey(env, callerDirEnv)
 	// The invocation directory belongs to the interactive launch that typed the
 	// command. A job that is not one, or a nested run, must not inherit it.
-	env = removeEnvKey(env, InvocationDirEnv)
+	env = removeEnvKey(env, invocationDirEnv)
 	// The credential-provider choice belongs to the process that made it.
 	env = removeEnvKey(env, ProvidersEnv)
 	// A task that reads no selection gets none in its context, and its key

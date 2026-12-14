@@ -66,7 +66,7 @@ import (
 // path, the real job context, the real subprocess — with a manifest that is the
 // shipped putnami.extension.json with `{extensionRuntime}` replaced by a binary
 // this test compiles. Nothing about it is a stand-in except the runtime's
-// location. The group name is supplied to ParseArgs as an extension group,
+// location. The group name is supplied to parseArgs as an extension group,
 // which is what discovery now does for real, since Task 8 removed the built-in
 // that used to shadow it.
 
@@ -344,7 +344,7 @@ func parityHumanCases() [][]string {
 // runParityExtension runs one invocation through the extension dispatch path —
 // the one `putnami features list` takes now that Task 8 removed the built-in.
 //
-// The group name is supplied to ParseArgs as an extension group, which is what
+// The group name is supplied to parseArgs as an extension group, which is what
 // discovery does for real: it selects the same parse (a structured command's
 // leading positional is its subcommand, not a project selector) and skips the
 // built-in flag validation that a manifest-served command does not get.
@@ -356,7 +356,7 @@ func runParityExtension(
 ) (stdout, stderr string, code int) {
 	t.Helper()
 	groups := map[string]bool{args[0]: true}
-	parsed := ParseArgs(args, nil, groups)
+	parsed := parseArgs(args, commandAliases{}, groups)
 	if parsed.Err != nil {
 		t.Fatalf("the parser rejected %v: %v", args, parsed.Err)
 	}

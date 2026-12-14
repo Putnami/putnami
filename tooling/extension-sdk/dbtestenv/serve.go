@@ -135,7 +135,7 @@ func (p *Provisioner) serveBinding(digest, workspace, project string, databases 
 		if db.Engine != infra.EnginePostgres {
 			return "", nil, fmt.Errorf("datasource %q engine %q is not supported (postgres only)", db.Name, db.Engine)
 		}
-		physical := ServeDatabaseName(workspace, project, db.Name)
+		physical := serveDatabaseName(workspace, project, db.Name)
 		if err := p.ensureDatabase(ctx, digest, physical); err != nil {
 			return "", nil, err
 		}
@@ -177,13 +177,13 @@ func (p *Provisioner) ensureDatabase(ctx context.Context, digest, name string) e
 
 var nonIdentifier = regexp.MustCompile(`[^a-z0-9_]+`)
 
-// ServeDatabaseName is the physical database of a project's datasource on the
+// serveDatabaseName is the physical database of a project's datasource on the
 // development server: "<project>__<datasource>_<digest>", lowercased to
 // [a-z0-9_] for a reader, and suffixed with a digest of the workspace root,
 // the project and the datasource as given. Two checkouts, two workspaces, and
 // two names that clean to the same text never share a database. The readable
 // part is cut so the whole stays within Postgres's 63 bytes.
-func ServeDatabaseName(workspace, project, datasource string) string {
+func serveDatabaseName(workspace, project, datasource string) string {
 	if resolved, err := filepath.EvalSymlinks(workspace); err == nil {
 		workspace = resolved
 	}

@@ -74,9 +74,9 @@ func TestStructuredCommandsWriteOneResult(t *testing.T) {
 			var jsonResult protocolcli.ResultV2
 			for _, format := range []string{"json", "jsonl"} {
 				args := append(append([]string{}, tt.args...), "--output="+format)
-				parsed := ParseArgs(args, cfg.Aliases, nil)
+				parsed := parseArgs(args, commandAliases{user: cfg.Aliases}, nil)
 				if parsed.Err != nil {
-					t.Fatalf("ParseArgs(%v): %v", args, parsed.Err)
+					t.Fatalf("parseArgs(%v): %v", args, parsed.Err)
 				}
 
 				app := &App{}
@@ -150,9 +150,9 @@ func TestRunStructuredCommandForwardsARawContractDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	parsed := ParseArgs([]string{"report", "--output=json"}, cfg.Aliases, nil)
+	parsed := parseArgs([]string{"report", "--output=json"}, commandAliases{user: cfg.Aliases}, nil)
 	if parsed.Err != nil {
-		t.Fatalf("ParseArgs: %v", parsed.Err)
+		t.Fatalf("parseArgs: %v", parsed.Err)
 	}
 	app := &App{}
 	code := ExitError
@@ -168,9 +168,9 @@ func TestRunStructuredCommandForwardsARawContractDocument(t *testing.T) {
 
 	// The failure path keeps the shared envelope: only the success payload is
 	// exempt, so an agent still reads status/exitCode/error the same way.
-	missing := ParseArgs([]string{"report", "--session", "20260807-999999-zzzzzz", "--output=json"}, cfg.Aliases, nil)
+	missing := parseArgs([]string{"report", "--session", "20260807-999999-zzzzzz", "--output=json"}, commandAliases{user: cfg.Aliases}, nil)
 	if missing.Err != nil {
-		t.Fatalf("ParseArgs: %v", missing.Err)
+		t.Fatalf("parseArgs: %v", missing.Err)
 	}
 	failure := captureStdout(t, func() {
 		code = app.runStructuredCommand(context.Background(), missing, cfg, wsRoot)
@@ -559,9 +559,9 @@ func assertFailureCarriesWarnings(t *testing.T, cfg *wsproto.Config, wsRoot stri
 		return errors.New("plan failed")
 	}
 
-	parsed := ParseArgs([]string{"impact-plan", "lint", "--output=json"}, cfg.Aliases, nil)
+	parsed := parseArgs([]string{"impact-plan", "lint", "--output=json"}, commandAliases{user: cfg.Aliases}, nil)
 	if parsed.Err != nil {
-		t.Fatalf("ParseArgs: %v", parsed.Err)
+		t.Fatalf("parseArgs: %v", parsed.Err)
 	}
 	code := ExitSuccess
 	out := captureStdout(t, func() {

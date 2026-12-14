@@ -168,7 +168,7 @@ func serveFake(in io.Reader, out io.Writer, config fakeConfig) int {
 
 // inProcess returns an opener that serves config over pipes and counts how
 // many times the provider was opened.
-func inProcess(t *testing.T, config fakeConfig, opens *atomic.Int32) Opener {
+func inProcess(t *testing.T, config fakeConfig, opens *atomic.Int32) sessionOpener {
 	t.Helper()
 	return func(ctx context.Context) (*Session, error) {
 		opens.Add(1)
@@ -394,7 +394,7 @@ func TestRefusalSurfacesItsCodeAndAbsenceServesNothing(t *testing.T) {
 	target := mustURL(t, "https://put.putnami.dev/x")
 	for _, raw := range []string{"https://put.putnami.dev/x", "https://third-party.example/archive.tgz", "https://put.putnami.dev/y"} {
 		_, served, err := refusing.Bearer(context.Background(), registry.PurposeRead, mustURL(t, raw))
-		var refusal *RefusalError
+		var refusal *refusalError
 		if served || !errors.As(err, &refusal) || refusal.Code != "account_suspended" || !strings.Contains(err.Error(), "account_suspended") {
 			t.Fatalf("refusal for %s: served=%v err=%v", raw, served, err)
 		}
@@ -501,7 +501,7 @@ func TestAuthorizeRegistryRequestUsesTheReadCredentialOnlyForItsHosts(t *testing
 	refused := request("https://put.putnami.dev/putnami/cli/download")
 	missing, err := internalextension.AuthorizeRegistryRequest(refused)
 	restoreRefusing()
-	var refusal *RefusalError
+	var refusal *refusalError
 	if !errors.As(err, &refusal) || refusal.Code != "account_suspended" || missing != "" || refused.Header.Get("Authorization") != "" {
 		t.Fatalf("refusal: missing=%q err=%v header=%q", missing, err, refused.Header.Get("Authorization"))
 	}

@@ -6,8 +6,8 @@ import (
 	"strconv"
 )
 
-// DefaultPort is the default port for serve mode.
-const DefaultPort = 3000
+// defaultServePort is the default port for serve mode.
+const defaultServePort = 3000
 
 // isPortAvailable checks if a TCP port is available for binding.
 func isPortAvailable(port int) bool {

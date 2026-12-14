@@ -50,8 +50,8 @@ func TestProvidersFlagParsesASortedUniqueList(t *testing.T) {
 
 func TestProvidersNeverBecomeACommandParameter(t *testing.T) {
 	t.Parallel()
-	base := ParseArgs([]string{"build", "--projects", "app"}, nil, nil)
-	parsed := ParseArgs([]string{"build", "--projects", "app", "--providers", "install,publish"}, nil, nil)
+	base := parseArgs([]string{"build", "--projects", "app"}, commandAliases{}, nil)
+	parsed := parseArgs([]string{"build", "--projects", "app", "--providers", "install,publish"}, commandAliases{}, nil)
 	if parsed.Err != nil || !reflect.DeepEqual(parsed.RawJobArgs, base.RawJobArgs) || !reflect.DeepEqual(parsed.JobFlags, base.JobFlags) {
 		t.Fatalf("--providers changed task parameters: err=%v args=%v flags=%v", parsed.Err, parsed.RawJobArgs, parsed.JobFlags)
 	}

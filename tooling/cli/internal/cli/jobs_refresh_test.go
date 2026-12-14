@@ -102,7 +102,7 @@ func TestCIAHostedRunAndFailOnDriftKeepTheFailure(t *testing.T) {
 	}
 	// The flag is execution policy: the global parser consumes it, so it
 	// never reaches a job argument or a cache key.
-	parsed := ParseArgs([]string{"build", "--fail-on-drift"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--fail-on-drift"}, commandAliases{}, nil)
 	if !parsed.Global.FailOnDrift {
 		t.Fatal("--fail-on-drift did not reach the run-shaping flags")
 	}

@@ -243,7 +243,7 @@ func TestNativeCredentialEnv_NamesNoHostForAnUnsupportedOrFailedCall(t *testing.
 
 func TestNativeCredentialChildEnv_DropsTheFactsOfThisRunsSpawns(t *testing.T) {
 	for _, key := range []string{
-		ProvidersEnv, CallerDirEnv, InvocationDirEnv,
+		ProvidersEnv, callerDirEnv, invocationDirEnv,
 		cache.ObjectCacheSocketEnv, cache.CacheTrustEnv,
 		hostrpcproto.SocketEnv, hostrpcproto.TokenEnv,
 		extensionproto.JobCredentialFDEnv, extensionproto.NativeRegistryCredentialsEnv,

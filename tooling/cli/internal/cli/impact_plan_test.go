@@ -35,17 +35,17 @@ func runImpactPlan(t *testing.T, env *commandEnv) error {
 // keep it there.
 func TestParseArgs_PositionalLeafKeepsItsArgument(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"impact-plan", "test,build", "--output=json"}, nil, nil)
+	parsed := parseArgs([]string{"impact-plan", "test,build", "--output=json"}, commandAliases{}, nil)
 	if parsed.Err != nil || parsed.Subcommand != "" || len(parsed.RawJobArgs) == 0 || parsed.RawJobArgs[0] != "test,build" {
 		t.Fatalf("impact-plan parsed as sub %q args %v err %v", parsed.Subcommand, parsed.RawJobArgs, parsed.Err)
 	}
 	if code, rejected := rejectStructuredIfUnsupported("json", "impact-plan", parsed.Subcommand); rejected {
 		t.Errorf("--output=json refused for impact-plan (exit %d)", code)
 	}
-	if pin := ParseArgs([]string{"pin", "1.2.3"}, nil, nil); pin.Subcommand != "1.2.3" {
+	if pin := parseArgs([]string{"pin", "1.2.3"}, commandAliases{}, nil); pin.Subcommand != "1.2.3" {
 		t.Errorf("pin sub = %q, want the version (its handler reads it there)", pin.Subcommand)
 	}
-	if help := ParseArgs([]string{"help", "build"}, nil, nil); help.Subcommand != "build" {
+	if help := parseArgs([]string{"help", "build"}, commandAliases{}, nil); help.Subcommand != "build" {
 		t.Errorf("help sub = %q, want build", help.Subcommand)
 	}
 	for root, want := range map[string]bool{"impact-plan": true, "pin": false, "help": false, "sessions": false, "missing": false} {

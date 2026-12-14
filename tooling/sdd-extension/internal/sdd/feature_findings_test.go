@@ -116,7 +116,7 @@ func perProjectFindings(t *testing.T, ws *workspace.Workspace, projects ...strin
 	t.Helper()
 	seen := map[statedFinding]bool{}
 	for _, project := range projects {
-		report, _ := BuildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{project}})
+		report, _ := buildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{project}})
 		for _, finding := range report.Diagnostics {
 			path, symbol, _ := strings.Cut(finding.Field, "#")
 			seen[statedFinding{path, symbol, finding.Code, string(finding.Severity), finding.Message}] = true
@@ -241,7 +241,7 @@ func TestWorkspaceWideFindingsAreStatedOnceAtTheFileTheyName(t *testing.T) {
 	})
 
 	// billing's own task reported both, though neither names a file of it.
-	billing, _ := BuildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"}})
+	billing, _ := buildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"}})
 	var fields []string
 	for _, finding := range billing.Diagnostics {
 		if finding.Severity == diag.Error {

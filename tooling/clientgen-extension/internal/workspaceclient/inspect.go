@@ -100,21 +100,21 @@ func inspect(view workspaceView) (report Report) {
 
 // providerReports reports every discovered provider with the clients
 // discoverClients found for its service.
-func providerReports(providers []provider, clients map[string][]clientReport) []ProviderReport {
-	reports := make([]ProviderReport, 0, len(providers))
+func providerReports(providers []provider, clients map[string][]clientReport) []providerReport {
+	reports := make([]providerReport, 0, len(providers))
 	for _, item := range providers {
-		providerReport := ProviderReport{
+		report := providerReport{
 			Project: item.rel, Classification: item.classification, ContractSHA256: item.contractHash,
 			EmptyContract: item.emptyFirstPartyContract(),
 		}
 		if item.document != nil {
-			providerReport.ServiceID = item.document.Service.ID
-			providerReport.Audience = item.document.Service.Audience
+			report.ServiceID = item.document.Service.ID
+			report.Audience = item.document.Service.Audience
 			if item.classification == ClassificationFirstParty {
-				providerReport.Clients = clients[item.rel]
+				report.Clients = clients[item.rel]
 			}
 		}
-		reports = append(reports, providerReport)
+		reports = append(reports, report)
 	}
 	return reports
 }

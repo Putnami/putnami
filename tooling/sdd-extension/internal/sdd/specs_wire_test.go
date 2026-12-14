@@ -197,13 +197,13 @@ func TestFeatureVerdictMatchesTheLoaderOnAProjectScopedJob(t *testing.T) {
 	loaded := workspace.NewWorkspace(root, nil, []*workspace.Project{
 		{ID: "/billing", Name: "@acme/billing", Path: "billing"},
 	})
-	loadedReport, loadedErr := BuildFeatureValidationResult(loaded, Selection{Mode: pctx.SelectionModeAll})
+	loadedReport, loadedErr := BuildFeatureValidationResultWithOptions(loaded, workspaceSDDBlock(loaded), Selection{Mode: pctx.SelectionModeAll})
 	if loadedErr != nil {
 		t.Fatalf("the loader-built evaluation failed: %v", loadedErr)
 	}
 
 	wired, _ := workspace.FromContext(projectScopedContext(root))
-	wiredReport, wiredErr := BuildFeatureValidationResult(wired, Selection{Mode: pctx.SelectionModeAll})
+	wiredReport, wiredErr := BuildFeatureValidationResultWithOptions(wired, workspaceSDDBlock(wired), Selection{Mode: pctx.SelectionModeAll})
 	if wiredErr != nil {
 		t.Fatalf("the wire-built evaluation failed: %v", wiredErr)
 	}
@@ -281,7 +281,7 @@ func TestFeatureRelationsResolveAcrossProjects(t *testing.T) {
 		Path: "platform", FullPath: filepath.Join(root, "platform"),
 	}
 	blind, _ := workspace.FromContext(projectScopedContext(root))
-	blindReport, blindErr := BuildFeatureValidationResult(blind, Selection{
+	blindReport, blindErr := BuildFeatureValidationResultWithOptions(blind, workspaceSDDBlock(blind), Selection{
 		Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"},
 	})
 	if blindErr == nil || blindReport.Valid {
@@ -292,7 +292,7 @@ func TestFeatureRelationsResolveAcrossProjects(t *testing.T) {
 	}
 
 	seeing, _ := workspace.FromContext(projectScopedContext(root, sibling))
-	seeingReport, seeingErr := BuildFeatureValidationResult(seeing, Selection{
+	seeingReport, seeingErr := BuildFeatureValidationResultWithOptions(seeing, workspaceSDDBlock(seeing), Selection{
 		Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"},
 	})
 	if seeingErr != nil || !seeingReport.Valid {

@@ -389,14 +389,14 @@ const EnvTestDBMode = "PUTNAMI_TEST_DB_MODE"
 // steers the test process only: whether the run may start a server stays the
 // resolved mode's decision.
 func BindingMode(ctx *pctx.Context, resolved pdb.TestMode) pdb.TestMode {
-	if RequiresTestDatabase(ctx) {
+	if requiresTestDatabase(ctx) {
 		return pdb.TestModeRequire
 	}
 	return resolved
 }
 
-// RequiresTestDatabase reports whether the run passed `--require-test-db`.
-func RequiresTestDatabase(ctx *pctx.Context) bool {
+// requiresTestDatabase reports whether the run passed `--require-test-db`.
+func requiresTestDatabase(ctx *pctx.Context) bool {
 	return ctx != nil && ctx.Params.Bool(ParamRequireTestDB, false, "requireTestDb")
 }
 

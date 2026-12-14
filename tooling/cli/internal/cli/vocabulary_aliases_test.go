@@ -54,7 +54,7 @@ func TestVocabularyAliasesResolveFirstAndNeverShadowACommand(t *testing.T) {
 
 	// Without a vocabulary, only the workspace's aliases apply: the core
 	// declares none.
-	if got := ParseArgs([]string{"b,u"}, map[string]string{"u": "test"}, nil).Commands; !slices.Equal(got, []string{"b", "test"}) {
+	if got := parseArgs([]string{"b,u"}, commandAliases{user: map[string]string{"u": "test"}}, nil).Commands; !slices.Equal(got, []string{"b", "test"}) {
 		t.Errorf("commands = %v, want [b test]", got)
 	}
 }

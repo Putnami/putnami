@@ -105,7 +105,7 @@ func takesNextAsValue(args []string, i int) bool {
 }
 
 // promoteProjectSelector is the ONE positional-promotion implementation, shared
-// by the job-command path (ParseArgs) and the extension-alias path
+// by the job-command path (parseArgs) and the extension-alias path
 // (runPlannedExtensionAlias). It moves a leading positional argument into the
 // project selector and returns the remaining arguments.
 //

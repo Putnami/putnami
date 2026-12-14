@@ -92,7 +92,7 @@ func TestAppRun_ExtensionAlias_RunMarkerPolicyAndKey(t *testing.T) {
 		t.Fatalf("head sha: %v", err)
 	}
 	// The two candidate keys. rawArgsKey is what buildCommandParams(RawJobArgs)
-	// produces for `demo deploy --dry-run` (ParseArgs consumes --dry-run as a
+	// produces for `demo deploy --dry-run` (parseArgs consumes --dry-run as a
 	// global, so nothing reaches the raw args); jobParamsKey is what the JOB saw
 	// after buildExtensionCommandParams re-synthesized it. Only the first may key
 	// the marker.

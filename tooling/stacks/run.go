@@ -439,13 +439,13 @@ func (s Stack) Selected(ctx *pctx.Context, emit *jsonl.Emitter) (RootStep, error
 	return root, err
 }
 
-// MissingToolchain is what a workspace job does at a stack root whose
+// missingToolchain is what a workspace job does at a stack root whose
 // toolchain the machine does not have.
-type MissingToolchain int
+type missingToolchain int
 
 const (
 	// FailOnMissingToolchain fails the job.
-	FailOnMissingToolchain MissingToolchain = iota
+	FailOnMissingToolchain missingToolchain = iota
 	// WarnOnMissingToolchain reports a warning and moves on to the next root.
 	WarnOnMissingToolchain
 )
@@ -454,7 +454,7 @@ const (
 // the workspace's components, in path order. It leaves out the projects of
 // another extension and the projects whose authored tags the workspace's
 // disable.tags names.
-func (s Stack) WorkspaceRootJob(missing MissingToolchain, step func(context.Context, RootStep, *jsonl.Emitter) error) cli.JobFunc {
+func (s Stack) WorkspaceRootJob(missing missingToolchain, step func(context.Context, RootStep, *jsonl.Emitter) error) cli.JobFunc {
 	return func(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 		background := context.Background()
 		components, manifests, err := s.workspaceComponents(ctx)

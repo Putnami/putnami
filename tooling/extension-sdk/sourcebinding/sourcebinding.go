@@ -170,3 +170,93 @@ func sameResolvedPath(left, right string) bool {
 	}
 	return filepath.Clean(left) == filepath.Clean(right)
 }
+
+// IndexEntry is one entry git ls-files --stage lists: its mode, object, stage
+// and repository-relative slash path.
+type IndexEntry struct {
+	Mode, ObjectID, Stage, Path string
+}
+
+// Roots resolves repoRoot and projectRoot to absolute paths and returns the
+// project root with its slash path relative to the repository. It refuses a
+// project root outside the repository, or one that cannot be inspected.
+func Roots(repoRoot, projectRoot string) (absProjectRoot, projectRel string, err error) {
+	repoRoot, err = filepath.Abs(repoRoot)
+	if err != nil {
+		return "", "", fmt.Errorf("resolve repository root: %w", err)
+	}
+	projectRoot, err = filepath.Abs(projectRoot)
+	if err != nil {
+		return "", "", fmt.Errorf("resolve project root: %w", err)
+	}
+	rel, err := filepath.Rel(repoRoot, projectRoot)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", "", fmt.Errorf("project root %q is outside repository root", projectRoot)
+	}
+	if _, err := os.Stat(projectRoot); err != nil {
+		return "", "", fmt.Errorf("inspect project root: %w", err)
+	}
+	return projectRoot, filepath.ToSlash(rel), nil
+}
+
+// Project computes the source-v1 binding of the project at projectRoot in the
+// current worktree of repoRoot, from what Git enumerated there: tracked, the
+// index entries, and untracked, the non-ignored untracked paths. Entries
+// outside the project are ignored, so a caller may pass the enumeration of
+// the whole repository. Working bytes win over index bytes, deleted files are
+// absent, a path both tracked and untracked counts once, and an unmerged
+// index entry under the project is refused. digest and runGit are passed to
+// RecordThrough for each path; pass HostStatsExecBit as statsExecBit.
+//
+// The CLI and the extensions compute a worktree binding through this one
+// function, so that a binding one of them records is the binding the other
+// computes.
+func Project(digest DigestFile, runGit RunGit, repoRoot, projectRoot string, tracked []IndexEntry, untracked []string, statsExecBit bool) (string, error) {
+	projectRoot, projectRel, err := Roots(repoRoot, projectRoot)
+	if err != nil {
+		return "", err
+	}
+	repoRoot, err = filepath.Abs(repoRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolve repository root: %w", err)
+	}
+	contains := func(repoPath string) bool {
+		return projectRel == "." || repoPath == projectRel || strings.HasPrefix(repoPath, projectRel+"/")
+	}
+	records := make([]protocaps.SourceBindingFile, 0)
+	seen := make(map[string]bool)
+	for _, entry := range tracked {
+		if !contains(entry.Path) {
+			continue
+		}
+		if entry.Stage != "0" {
+			return "", fmt.Errorf("enumerate tracked project source: unmerged index stage %s for %q", entry.Stage, entry.Path)
+		}
+		record, exists, err := RecordThrough(digest, runGit, repoRoot, projectRoot, entry.Path, entry.Mode, entry.ObjectID, statsExecBit)
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			records = append(records, record)
+			seen[record.Path] = true
+		}
+	}
+	for _, repoPath := range untracked {
+		if !contains(repoPath) {
+			continue
+		}
+		record, exists, err := RecordThrough(digest, runGit, repoRoot, projectRoot, repoPath, "", "", statsExecBit)
+		if err != nil {
+			return "", err
+		}
+		if exists && !seen[record.Path] {
+			records = append(records, record)
+			seen[record.Path] = true
+		}
+	}
+	binding, err := protocaps.ComputeSourceBinding(records)
+	if err != nil {
+		return "", fmt.Errorf("compute project source binding: %w", err)
+	}
+	return binding, nil
+}

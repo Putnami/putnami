@@ -103,7 +103,7 @@ func TestFeaturesDiffCarriesSafeTypedRevisionAndStructuralFailures(t *testing.T)
 func TestFeatureEnginesExposeWarningOnlyAssessmentAndProvisionalSnapshot(t *testing.T) {
 	ws := featureCommandsWorkspace(t, false)
 
-	validateData, err := BuildFeatureValidationResult(ws, Selection{})
+	validateData, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{})
 	if err != nil {
 		t.Fatalf("features validate: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestFeatureEnginesExposeWarningOnlyAssessmentAndProvisionalSnapshot(t *test
 
 func TestFeaturesValidateCarriesTypedFailureData(t *testing.T) {
 	ws := featureCommandsWorkspace(t, true)
-	returned, err := BuildFeatureValidationResult(ws, Selection{})
+	returned, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{})
 	if !errors.Is(err, protocolcli.ErrInvalidConfig) {
 		t.Fatalf("features validate error = %v, want ErrInvalidConfig", err)
 	}
@@ -188,7 +188,7 @@ func TestFeaturesValidateNamesAnEntryByItsFilePosition(t *testing.T) {
   }]
 }`)
 
-	_, err := BuildFeatureValidationResult(ws, Selection{})
+	_, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{})
 	if !errors.Is(err, protocolcli.ErrInvalidConfig) {
 		t.Fatalf("features validate error = %v, want ErrInvalidConfig", err)
 	}
@@ -236,7 +236,7 @@ func TestFeaturesValidateNamesAnEntryByItsFilePosition(t *testing.T) {
     "requirements": [{"id":"implementation","stage":"coded","evidenceKinds":["capability"]}]
   }]
 }`)
-	valid, err := BuildFeatureValidationResult(ws, Selection{})
+	valid, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{})
 	if err != nil {
 		t.Fatalf("features validate: %v", err)
 	}

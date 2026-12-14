@@ -99,7 +99,7 @@ func StageExtensionContent(extensionRoot, stageDir, name, version string) (*Resu
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckUserScopeSkills(identity, contribution.UserScope, content); err != nil {
+	if err := checkUserScopeSkills(identity, contribution.UserScope, content); err != nil {
 		return nil, err
 	}
 	rewritten, err := packagedManifest(staged, contribution, content.ManifestSHA256)

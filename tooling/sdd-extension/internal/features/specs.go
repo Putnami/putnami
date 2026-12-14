@@ -87,7 +87,7 @@ func (result SpecDiscoveryResult) Sources() []featureproto.SpecSource {
 	return sources
 }
 
-// DiscoverSpecs reads only the direct JSON children of the canonical specs/
+// discoverOSSpecs reads only the direct JSON children of the canonical specs/
 // directory at the workspace root and at exact project roots, exactly as
 // features.SpecDirectory defines them. It deliberately does not walk source
 // trees, generated directories, or nested folders, and it reads no evidence,
@@ -102,7 +102,7 @@ func (result SpecDiscoveryResult) Sources() []featureproto.SpecSource {
 // workspace-wide guarantee and a subset cannot prove it. A document is inside
 // the selection when it sits at a seed root or details a selected feature; the
 // rest is reported through OutOfScope so its findings fail nobody's scoped run.
-func DiscoverSpecs(ws *workspace.Workspace, scope *Scope) SpecDiscoveryResult {
+func discoverOSSpecs(ws *workspace.Workspace, scope *Scope) SpecDiscoveryResult {
 	if ws == nil {
 		return SpecDiscoveryResult{Diagnostics: []diag.Diagnostic{
 			diag.Errorf(featureproto.ErrorCodeParseError, "workspace", "workspace is required"),
@@ -118,23 +118,23 @@ func DiscoverSpecs(ws *workspace.Workspace, scope *Scope) SpecDiscoveryResult {
 	return discoverSpecs(ws, scope, reader, external, featureproto.SpecReaderFor)
 }
 
-// DiscoverSpecsFrom is DiscoverSpecs for a caller that already holds the
+// DiscoverSpecsFrom is discoverOSSpecs for a caller that already holds the
 // authored manifests DiscoverAuthoredManifests(ws) returned: the external spec
 // references are resolved against them instead of discovering and parsing
 // every manifest of the workspace a second time.
 func DiscoverSpecsFrom(ws *workspace.Workspace, scope *Scope, manifests []featureproto.ManifestSource) SpecDiscoveryResult {
 	if ws == nil {
-		return DiscoverSpecs(ws, scope)
+		return discoverOSSpecs(ws, scope)
 	}
 	reader, err := NewOSReader(ws.Root)
 	if err != nil {
-		return DiscoverSpecs(ws, scope)
+		return discoverOSSpecs(ws, scope)
 	}
 	external := func() (Reader, error) { return NewTaskReaderFrom(ws.Tree, ws.Root) }
 	return discoverSpecsFor(ws, scope, reader, external, featureproto.SpecReaderFor, manifests)
 }
 
-// DiscoverSpecsWithManifests is DiscoverSpecs through reader for a caller that
+// DiscoverSpecsWithManifests is discoverOSSpecs through reader for a caller that
 // already holds DiscoverAuthoredManifestsWith(ws, reader).Manifests. A step
 // cached on the input `git:**` passes the candidate cut (NewTaskReader), so a
 // spec its key does not hold is never read.

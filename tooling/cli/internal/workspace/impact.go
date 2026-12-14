@@ -444,12 +444,9 @@ func scopeSuffix(scope []string) string {
 	return suffix
 }
 
-// SessionEventData is a session event's data: a record's JSON members, so the
+// EventData is the record as a session event's data: its JSON members, so the
 // live stream and the retained event log carry exactly the documented shape.
-type SessionEventData = map[string]any
-
-// EventData is the record as a session event's data.
-func (r ImpactTraceRecord) EventData() (data SessionEventData) {
+func (r ImpactTraceRecord) EventData() (data map[string]any) {
 	// Strings and string slices only: the round trip cannot fail.
 	encoded, _ := json.Marshal(r)
 	_ = json.Unmarshal(encoded, &data)

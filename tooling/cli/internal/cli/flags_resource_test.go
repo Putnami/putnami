@@ -49,9 +49,9 @@ func TestParseArgs_ResourceBudgets(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed := ParseArgs(tt.args, nil, nil)
+			parsed := parseArgs(tt.args, commandAliases{}, nil)
 			if parsed.Err != nil {
-				t.Fatalf("ParseArgs(%v) = %v, want no error", tt.args, parsed.Err)
+				t.Fatalf("parseArgs(%v) = %v, want no error", tt.args, parsed.Err)
 			}
 			got := parsed.Global.ResourceBudgets
 			if len(got) != len(tt.want) {
@@ -82,8 +82,8 @@ func TestParseArgs_RejectsMalformedResourceBudgets(t *testing.T) {
 		{"test", "--resource", "db-connections=lots"}, // non-numeric units
 		{"test", "--resource", "db-connections=-1"},   // negative budget
 	} {
-		if parsed := ParseArgs(args, nil, nil); parsed.Err == nil {
-			t.Errorf("ParseArgs(%v) should be a usage error", args)
+		if parsed := parseArgs(args, commandAliases{}, nil); parsed.Err == nil {
+			t.Errorf("parseArgs(%v) should be a usage error", args)
 		}
 	}
 }

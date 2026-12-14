@@ -1381,7 +1381,7 @@ func TestResolveRunsThroughTheSessionNotTheNestedProvider(t *testing.T) {
 		return nil, fmt.Errorf("the credential provider failed to start")
 	})
 	defer failing()
-	if _, err := PrepareReleaseSet(ctx, releaseSetE2EAllOptions(), ws, []*workspace.Project{upstream, downstream},
+	if _, err := prepareListedReleaseSet(ctx, releaseSetE2EAllOptions(), ws, []*workspace.Project{upstream, downstream},
 		releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws)); err == nil || nested != 0 {
 		t.Fatalf("a failed provider: %v, nested provider started %d times", err, nested)
 	}

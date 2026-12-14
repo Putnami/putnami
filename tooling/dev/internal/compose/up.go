@@ -125,13 +125,13 @@ type CleanupReport struct {
 // upDeps are the effects Up acts through, replaceable in tests.
 type upDeps struct {
 	provider func() databaseProvider
-	reap     func(workspaceRoot string) []ReapedLease
+	reap     func(workspaceRoot string) []reapedLease
 }
 
 func defaultUpDeps() upDeps {
 	return upDeps{
 		provider: func() databaseProvider { return dbtestenv.SelectProvider() },
-		reap:     ReapOrphans,
+		reap:     func(root string) []reapedLease { return reapOrphans(root, defaultReapDeps()) },
 	}
 }
 
@@ -144,7 +144,7 @@ type Composition struct {
 	databases *databaseSet
 	addresses *addresses
 	runtimes  []*memberRuntime
-	reaped    []ReapedLease
+	reaped    []reapedLease
 
 	// pgMu orders every change to the recorded process groups, in memory and
 	// in the lease, so a release never removes a record made after its check.
@@ -171,7 +171,7 @@ func Up(ctx context.Context, opts Options) (*Composition, error) {
 }
 
 func up(ctx context.Context, opts Options, deps upDeps) (composition *Composition, err error) {
-	var reaped []ReapedLease
+	var reaped []reapedLease
 	defer func() {
 		var composeErr *Error
 		if err != nil && errors.As(err, &composeErr) {
@@ -637,7 +637,7 @@ type Status struct {
 	Members   []memberStatus   `json:"members"`
 	Isolation string           `json:"isolation"`
 	Cleanup   *CleanupReport   `json:"cleanup,omitempty"`
-	Reaped    []ReapedLease    `json:"reaped,omitempty"`
+	Reaped    []reapedLease    `json:"reaped,omitempty"`
 }
 
 // Status reports the composition's members as they are now.

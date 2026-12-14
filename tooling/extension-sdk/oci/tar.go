@@ -28,7 +28,7 @@ func writeLayerTar(w io.Writer, layer Layer) error {
 // writePlannedLayerTar verifies planned source fingerprints while the same
 // bytes flow into the tar. This closes the plan/build mutation window without
 // adding a separate verification read.
-func writePlannedLayerTar(w io.Writer, layer Layer, plan *LayerPlan) error {
+func writePlannedLayerTar(w io.Writer, layer Layer, plan *layerPlanEntry) error {
 	files := append([]File(nil), layer.Files...)
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	var expected map[string]SourceFingerprint

@@ -318,7 +318,7 @@ func TestDevVersionParityHelperProcess(t *testing.T) {
 	// App.Run's dispatch of an extension group: the parse with the group
 	// known, the output mode resolved from --output and --json, then the
 	// extension command.
-	parsed := ParseArgs(request.Args, nil, map[string]bool{request.Args[0]: true})
+	parsed := parseArgs(request.Args, commandAliases{}, map[string]bool{request.Args[0]: true})
 	if parsed.Err != nil {
 		t.Fatalf("the parser rejected %v: %v", request.Args, parsed.Err)
 	}

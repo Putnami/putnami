@@ -143,7 +143,7 @@ func CompareExtensionRuntimes(
 // answers unchanged when the two locked digests are equal, and otherwise looks
 // both up in the artifact store, the head's under hostedHeadDigest, and
 // prepares neither: it compares only the runtimes `putnami extensions
-// prepare` admitted before the run (PrepareComparisonRuntimes).
+// prepare` admitted before the run (prepareComparisonRuntimes).
 func compareOneRuntime(
 	ctx context.Context,
 	ws, baseWS *workspace.Workspace,
@@ -356,29 +356,7 @@ func runtimeContentsDigest(dir string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// PrepareComparisonRuntimes admits into the artifact store, before a hosted
-// run, the runtimes CompareExtensionRuntimes looks up in it: for each
-// in-workspace extension that prepares its runtime from source and exists at
-// diffBase, whose runtime inputs differ between this tree and the base, the
-// runtime of this tree and the runtime of the base, each under the digest a
-// hosted run computes from its own lock (sourceBuiltRuntimeDigest). An
-// extension whose inputs are the same at the base needs nothing in the store:
-// the hosted comparison answers it unchanged from the two digests alone.
-//
-// It is best effort and returns one note per extension it could not prepare:
-// a runtime it leaves out only keeps that extension's edge in the hosted run.
-// It runs repository code, the prepare commands of both trees, so it refuses
-// to run under the run credential, as `putnami extensions prepare` does.
-func PrepareComparisonRuntimes(
-	ctx context.Context,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
-	diffBase string,
-) ([]string, error) {
-	return prepareComparisonRuntimes(ctx, ws, extensions, diffBase, nil)
-}
-
-// PrepareReachedComparisonRuntimes is PrepareComparisonRuntimes for the
+// PrepareReachedComparisonRuntimes is prepareComparisonRuntimes for the
 // extensions a diff can reach: changed lists the paths
 // the diff from diffBase changes, relative to the root of the Git work tree
 // that holds the workspace. The runtime input digest of an extension reads
@@ -407,6 +385,22 @@ func PrepareReachedComparisonRuntimes(
 	return prepareComparisonRuntimes(ctx, ws, extensions, diffBase, changed)
 }
 
+// prepareComparisonRuntimes admits into the artifact store, before a hosted
+// run, the runtimes CompareExtensionRuntimes looks up in it: for each
+// in-workspace extension that prepares its runtime from source and exists at
+// diffBase, whose runtime inputs differ between this tree and the base, the
+// runtime of this tree and the runtime of the base, each under the digest a
+// hosted run computes from its own lock (sourceBuiltRuntimeDigest). An
+// extension whose inputs are the same at the base needs nothing in the store:
+// the hosted comparison answers it unchanged from the two digests alone.
+//
+// It is best effort and returns one note per extension it could not prepare:
+// a runtime it leaves out only keeps that extension's edge in the hosted run.
+// It runs repository code, the prepare commands of both trees, so it refuses
+// to run under the run credential, as `putnami extensions prepare` does.
+//
+// A nil changed prepares every extension; a non-nil one skips the extensions
+// the diff cannot reach (PrepareReachedComparisonRuntimes).
 func prepareComparisonRuntimes(
 	ctx context.Context,
 	ws *workspace.Workspace,

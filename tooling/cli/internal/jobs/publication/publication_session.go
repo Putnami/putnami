@@ -36,20 +36,20 @@ type PublicationProvider interface {
 	Upload(ctx context.Context, params *registryproto.UploadParams) (*registryproto.UploadResult, error)
 }
 
-// PublicationSource answers the run's publication provider. A nil provider
+// publicationSourceFunc answers the run's publication provider. A nil provider
 // with a nil error means the run has none: no source is installed, or the
 // provider did not negotiate publication-v1. An error is a provider failure,
 // and the publish fails rather than falling back to another authority.
-type PublicationSource func(ctx context.Context) (PublicationProvider, error)
+type publicationSourceFunc func(ctx context.Context) (PublicationProvider, error)
 
 // publicationSource is the installed source; nil without one.
-var publicationSource atomic.Pointer[PublicationSource]
+var publicationSource atomic.Pointer[publicationSourceFunc]
 
 // InstallPublicationProvider makes source the run's publication provider, and
 // returns the function that restores the previous source. A nil source
 // removes it.
-func InstallPublicationProvider(source PublicationSource) (restore func()) {
-	var next *PublicationSource
+func InstallPublicationProvider(source publicationSourceFunc) (restore func()) {
+	var next *publicationSourceFunc
 	if source != nil {
 		next = &source
 	}

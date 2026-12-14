@@ -618,7 +618,7 @@ func readDiagnostic(workspacePath string, err error) diag.Diagnostic {
 	return diag.Errorf(featureproto.ErrorCodeParseError, workspacePath, "feature artifact could not be read")
 }
 
-func pathDiagnostic(kind ReaderErrorKind, field, message string) diag.Diagnostic {
+func pathDiagnostic(kind readerErrorCode, field, message string) diag.Diagnostic {
 	code := featureproto.ErrorCodeInvalidPath
 	if kind == ReaderErrorPathEscape {
 		code = featureproto.ErrorCodePathEscape

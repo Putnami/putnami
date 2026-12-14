@@ -24,7 +24,7 @@ package doctor
 //     doctorError uses), the report attached for the failure envelope.
 //
 // Expiry is evaluated here, not in the protocol package: the injected clock
-// (DoctorRun's now) keeps the decision deterministic and testable.
+// (doctorRun's now) keeps the decision deterministic and testable.
 
 import (
 	"fmt"

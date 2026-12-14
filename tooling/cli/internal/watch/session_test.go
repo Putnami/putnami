@@ -255,8 +255,8 @@ func TestWaitForServePortRelease_EphemeralPortWaitsOnTheAnnouncedPort(t *testing
 			t.Errorf("pinned %#v: port to release = %d, %v, want the pinned 4310", pinned, port, ok)
 		}
 	}
-	if port, ok := newIterationSession(SessionConfig{ServeMode: true}).servePortToRelease(); !ok || port != DefaultPort {
-		t.Errorf("no port param: port to release = %d, %v, want DefaultPort", port, ok)
+	if port, ok := newIterationSession(SessionConfig{ServeMode: true}).servePortToRelease(); !ok || port != defaultServePort {
+		t.Errorf("no port param: port to release = %d, %v, want defaultServePort", port, ok)
 	}
 }
 

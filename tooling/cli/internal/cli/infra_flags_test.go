@@ -72,7 +72,7 @@ func TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown(t *testing.T) {
 				{args: []string{"test", "--no-infra-down"}, infraDown: false, pruneable: true},
 				{args: []string{"test", "--infra", "require"}},
 			} {
-				parsed := ParseArgs(c.args, nil, nil)
+				parsed := parseArgs(c.args, commandAliases{}, nil)
 				if parsed.Err != nil {
 					t.Fatalf("%v: %v", c.args, parsed.Err)
 				}

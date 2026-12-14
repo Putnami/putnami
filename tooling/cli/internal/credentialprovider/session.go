@@ -46,16 +46,16 @@ type LaunchSpec struct {
 	Env     []string
 }
 
-// RefusalError is a provider's refusal to issue a purpose's credential. The
+// refusalError is a provider's refusal to issue a purpose's credential. The
 // work that needed the credential fails with it; nothing retries on another
 // credential.
-type RefusalError struct {
+type refusalError struct {
 	Purpose string
 	Code    string
 	Message string
 }
 
-func (e *RefusalError) Error() string {
+func (e *refusalError) Error() string {
 	if e.Message == "" {
 		return fmt.Sprintf("the credential provider refused the %s credential (%s)", e.Purpose, e.Code)
 	}
@@ -511,14 +511,14 @@ func publicationCall[R any](
 }
 
 // Credential asks for the credential of one purpose. A nil credential with a
-// nil error is absence; a refusal is a *RefusalError.
+// nil error is absence; a refusal is a *refusalError.
 func (s *Session) Credential(ctx context.Context, purpose string) (*registry.Credential, error) {
 	response, err := s.call(ctx, registry.CredentialOpCredential, &registry.CredentialParams{Purpose: purpose})
 	if err != nil {
 		return nil, err
 	}
 	if !response.OK {
-		return nil, &RefusalError{Purpose: purpose, Code: response.Error.Code, Message: response.Error.Message}
+		return nil, &refusalError{Purpose: purpose, Code: response.Error.Code, Message: response.Error.Message}
 	}
 	result, err := registry.ParseCredentialResult(response.Payload)
 	if err != nil {

@@ -77,7 +77,7 @@ func TestAHostedRunRefusesToWatch(t *testing.T) {
 func TestAHostedRunRefusesQualifyWithTheRemedy(t *testing.T) {
 	spectest.Proves(t, "cli/credential-custody", "hostile-process-finds-nothing", "no-credential-after-repository-code")
 	groups := map[string]bool{"qualify": true}
-	parsed := ParseArgs([]string{"qualify", "/apps/web", "--target", "https://pr-1.example"}, nil, groups)
+	parsed := parseArgs([]string{"qualify", "/apps/web", "--target", "https://pr-1.example"}, commandAliases{}, groups)
 	if parsed.Err != nil || len(parsed.Commands) == 0 || parsed.Commands[0] != "qualify" {
 		t.Fatalf("parse = %+v, %v; want the qualify group", parsed.Commands, parsed.Err)
 	}

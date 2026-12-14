@@ -21,7 +21,7 @@ func TestNoCacheProjectsIsAnExecutionPolicyFlag(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"no-cache-projects-is-execution-policy-only")
 
-	parsed := ParseArgs([]string{"build", "--no-cache-projects", "/go/samples/service-to-service"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--no-cache-projects", "/go/samples/service-to-service"}, commandAliases{}, nil)
 	if parsed.Global.NoCacheProjects != "/go/samples/service-to-service" {
 		t.Fatalf("--no-cache-projects did not reach the run-shaping flags: %q", parsed.Global.NoCacheProjects)
 	}
@@ -52,11 +52,11 @@ func TestNoCacheProjectsIsAnExecutionPolicyFlag(t *testing.T) {
 
 	// The inline spelling reaches the same field, and the value is not eaten by
 	// the adjacent --no-cache token.
-	inline := ParseArgs([]string{"build", "--no-cache-projects=/lib,@scope/app"}, nil, nil)
+	inline := parseArgs([]string{"build", "--no-cache-projects=/lib,@scope/app"}, commandAliases{}, nil)
 	if inline.Global.NoCacheProjects != "/lib,@scope/app" {
 		t.Errorf("--no-cache-projects=<list> = %q", inline.Global.NoCacheProjects)
 	}
-	if both := ParseArgs([]string{"build", "--no-cache", "--no-cache-projects", "/lib"}, nil, nil); !both.Global.NoCache ||
+	if both := parseArgs([]string{"build", "--no-cache", "--no-cache-projects", "/lib"}, commandAliases{}, nil); !both.Global.NoCache ||
 		both.Global.NoCacheProjects != "/lib" {
 		t.Errorf("--no-cache and --no-cache-projects did not survive together: %+v", both.Global)
 	}
@@ -85,7 +85,7 @@ func TestNoCacheProjectsIsAnExecutionPolicyFlag(t *testing.T) {
 	}
 
 	// Without the flag the default stands: the whole run may use the cache.
-	if ParseArgs([]string{"build"}, nil, nil).Global.NoCacheProjects != "" {
+	if parseArgs([]string{"build"}, commandAliases{}, nil).Global.NoCacheProjects != "" {
 		t.Error("--no-cache-projects defaulted to a non-empty selector")
 	}
 }

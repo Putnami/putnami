@@ -42,35 +42,35 @@ type Reader interface {
 	SourceBinding(root string) (string, error)
 }
 
-// ReaderErrorKind classifies containment and bounded-read failures without
+// readerErrorCode classifies containment and bounded-read failures without
 // exposing host paths through error strings.
-type ReaderErrorKind string
+type readerErrorCode string
 
 const (
-	ReaderErrorInvalidPath       ReaderErrorKind = "invalid-path"
-	ReaderErrorPathEscape        ReaderErrorKind = "path-escape"
-	ReaderErrorSymlinkEscape     ReaderErrorKind = "symlink-escape"
-	ReaderErrorOutsideWorkspace  ReaderErrorKind = "outside-workspace"
-	ReaderErrorUnsupportedFile   ReaderErrorKind = "unsupported-file"
-	ReaderErrorReadLimit         ReaderErrorKind = "read-limit"
-	ReaderErrorEvidenceFileLimit ReaderErrorKind = "evidence-file-limit"
+	ReaderErrorInvalidPath       readerErrorCode = "invalid-path"
+	ReaderErrorPathEscape        readerErrorCode = "path-escape"
+	ReaderErrorSymlinkEscape     readerErrorCode = "symlink-escape"
+	ReaderErrorOutsideWorkspace  readerErrorCode = "outside-workspace"
+	ReaderErrorUnsupportedFile   readerErrorCode = "unsupported-file"
+	ReaderErrorReadLimit         readerErrorCode = "read-limit"
+	ReaderErrorEvidenceFileLimit readerErrorCode = "evidence-file-limit"
 )
 
 // readerError is intentionally redaction-safe. The underlying host error is
 // retained for errors.Is but never rendered by the feature engine.
 type readerError struct {
-	Kind ReaderErrorKind
+	Kind readerErrorCode
 	err  error
 }
 
 func (err *readerError) Error() string { return "feature reader: " + string(err.Kind) }
 func (err *readerError) Unwrap() error { return err.err }
 
-func newReaderError(kind ReaderErrorKind, err error) error {
+func newReaderError(kind readerErrorCode, err error) error {
 	return &readerError{Kind: kind, err: err}
 }
 
-func readerErrorKind(err error) (ReaderErrorKind, bool) {
+func readerErrorKind(err error) (readerErrorCode, bool) {
 	var target *readerError
 	if errors.As(err, &target) {
 		return target.Kind, true
@@ -211,7 +211,7 @@ func pathContained(root, target string) bool {
 
 var pathSchemePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 
-func validateRelativePath(value string, allowEmpty bool) ReaderErrorKind {
+func validateRelativePath(value string, allowEmpty bool) readerErrorCode {
 	if value == "" {
 		if allowEmpty {
 			return ""

@@ -271,9 +271,9 @@ func TestPrepareComparisonRuntimes_LetsAHostedRunCompare(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "a-hosted-run-compares-runtimes-prepared-before-it", "extensions-prepare-admits-the-runtimes-a-hosted-comparison-looks-up")
 	ws, ext, base := runtimeComparisonRepo(t)
 	writeRuntimeFile(t, ext.Path, "cmd/source", "source, edited")
-	notes, err := PrepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base)
+	notes, err := prepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, nil)
 	if err != nil || len(notes) != 0 {
-		t.Fatalf("PrepareComparisonRuntimes: notes %v, err %v", notes, err)
+		t.Fatalf("prepareComparisonRuntimes: notes %v, err %v", notes, err)
 	}
 
 	restore := runcredential.SetForTest("bearer")
@@ -290,8 +290,8 @@ func TestPrepareComparisonRuntimes_LetsAHostedRunCompare(t *testing.T) {
 	if err := runcredential.RequireCustody("test"); err != nil {
 		t.Errorf("the hosted comparison recorded repository code: %v", err)
 	}
-	if _, err := PrepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base); err == nil {
-		t.Error("PrepareComparisonRuntimes ran under the run credential")
+	if _, err := prepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, nil); err == nil {
+		t.Error("prepareComparisonRuntimes ran under the run credential")
 	}
 }
 
@@ -390,9 +390,9 @@ func TestPrepareReachedComparisonRuntimes_FollowsReplacementsAndTheLock(t *testi
 // a hosted run answers it unchanged from the two digests alone.
 func TestPrepareComparisonRuntimes_SkipsAnUnchangedExtension(t *testing.T) {
 	ws, ext, base := runtimeComparisonRepo(t)
-	notes, err := PrepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base)
+	notes, err := prepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, nil)
 	if err != nil || len(notes) != 0 {
-		t.Fatalf("PrepareComparisonRuntimes: notes %v, err %v", notes, err)
+		t.Fatalf("prepareComparisonRuntimes: notes %v, err %v", notes, err)
 	}
 	entries, err := os.ReadDir(os.Getenv("PUTNAMI_ARTIFACT_DIR"))
 	if err != nil && !os.IsNotExist(err) {

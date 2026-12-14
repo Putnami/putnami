@@ -44,7 +44,9 @@ func writeTaskFixture(t *testing.T, page string) string {
 // packTask runs `context pack` with args and returns what it printed and its
 // error.
 func packTask(root string, args []string, output string) (string, error) {
-	return iox.CaptureStdout(func() error { return ContextPackCommand(root, args, output, fixtureVersion) })
+	return iox.CaptureStdout(func() error {
+		return ContextPackCommandWith(root, args, output, fixtureVersion, ContextPackSelection{})
+	})
 }
 
 func TestTaskPackPrintsThePageThenItsReferences(t *testing.T) {

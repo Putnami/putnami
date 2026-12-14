@@ -192,7 +192,7 @@ func TestLinkIntercalls_RefusesToGuess(t *testing.T) {
 			sortEntries(entries)
 			linkIntercalls(entries)
 
-			var got []Intercall
+			var got []intercallEdge
 			for _, e := range entries {
 				if e.ID == "/svc/caller" {
 					got = e.Intercalls

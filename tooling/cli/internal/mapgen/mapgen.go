@@ -108,7 +108,7 @@ type ProjectEntry struct {
 	Dependents []string `json:"dependents,omitempty"`
 	// Intercalls are the outbound RUNTIME edges derived from this project's
 	// URL-shaped config keys, resolved against the live project set, sorted by To.
-	Intercalls []Intercall `json:"intercalls,omitempty"`
+	Intercalls []intercallEdge `json:"intercalls,omitempty"`
 	// CalledBy is the reverse intercall edge, computed by the reduce exactly like
 	// Dependents — it is what makes "who calls X at runtime" a lookup.
 	CalledBy []string `json:"calledBy,omitempty"`
@@ -122,7 +122,7 @@ type ProjectEntry struct {
 	Schemas []string `json:"schemas,omitempty"`
 }
 
-// Intercall is one outbound runtime edge: this project addresses another
+// intercallEdge is one outbound runtime edge: this project addresses another
 // workspace project through configuration.
 //
 // It carries the EVIDENCE and nothing else. The retired repo-local generator
@@ -130,7 +130,7 @@ type ProjectEntry struct {
 // edge; every one of those was a hardcoded guess keyed on substrings, and a
 // guess rendered as a fact is worse than an absence. A reader gets the target
 // and the config key(s) that imply it, and judges the edge itself.
-type Intercall struct {
+type intercallEdge struct {
 	// To is the callee's workspace project id.
 	To string `json:"to"`
 	// ConfigKeys are the URL-shaped keys that resolved to To, sorted.

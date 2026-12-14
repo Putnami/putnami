@@ -29,17 +29,17 @@ func TestParseArgs_FlagBeforeTheCommandIsRefused(t *testing.T) {
 		{[]string{"--port", "3000"}, "--port"},
 	}
 	for _, tc := range refused {
-		parsed := ParseArgs(tc.args, nil, nil)
+		parsed := parseArgs(tc.args, commandAliases{}, nil)
 		if !errors.Is(parsed.Err, cmderr.ErrUsage) {
-			t.Errorf("ParseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
+			t.Errorf("parseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
 			continue
 		}
 		if parsed.Global.Help {
-			t.Errorf("ParseArgs(%v) prints help, want the usage error", tc.args)
+			t.Errorf("parseArgs(%v) prints help, want the usage error", tc.args)
 		}
 		for _, want := range []string{tc.flag + " comes before the command", "putnami <command>"} {
 			if !strings.Contains(parsed.Err.Error(), want) {
-				t.Errorf("ParseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
+				t.Errorf("parseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
 			}
 		}
 	}
@@ -55,13 +55,13 @@ func TestParseArgs_FlagBeforeTheCommandIsRefused(t *testing.T) {
 		{"--", "build"},
 	}
 	for _, args := range helped {
-		parsed := ParseArgs(args, nil, nil)
+		parsed := parseArgs(args, commandAliases{}, nil)
 		if parsed.Err != nil || !parsed.Global.Help {
-			t.Errorf("ParseArgs(%v): err = %v, help = %v, want help with no error", args, parsed.Err, parsed.Global.Help)
+			t.Errorf("parseArgs(%v): err = %v, help = %v, want help with no error", args, parsed.Err, parsed.Global.Help)
 		}
 	}
 
-	if parsed := ParseArgs([]string{"--version"}, nil, nil); parsed.Err != nil || !parsed.Global.Version {
+	if parsed := parseArgs([]string{"--version"}, commandAliases{}, nil); parsed.Err != nil || !parsed.Global.Version {
 		t.Errorf("--version: err = %v, version = %v, want the version", parsed.Err, parsed.Global.Version)
 	}
 }

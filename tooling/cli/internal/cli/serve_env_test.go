@@ -24,7 +24,7 @@ func TestServeEnvFlagReadsStdinOnly(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/supervised-serve-run", "serve-env-reaches-only-serve-steps", "the-flag-is-execution-only")
 
-	parsed := ParseArgs([]string{"serve", "--serve-env", "-", "--port", "0"}, nil, nil)
+	parsed := parseArgs([]string{"serve", "--serve-env", "-", "--port", "0"}, commandAliases{}, nil)
 	if parsed.Err != nil {
 		t.Fatalf("--serve-env - was refused: %v", parsed.Err)
 	}
@@ -39,12 +39,12 @@ func TestServeEnvFlagReadsStdinOnly(t *testing.T) {
 	if _, leaked := buildCommandParams(parsed.RawJobArgs)["serve-env"]; leaked {
 		t.Errorf("--serve-env became a command parameter: %v", buildCommandParams(parsed.RawJobArgs))
 	}
-	if ParseArgs([]string{"serve", "--serve-env=-"}, nil, nil).Global.ServeEnv != "-" {
+	if parseArgs([]string{"serve", "--serve-env=-"}, commandAliases{}, nil).Global.ServeEnv != "-" {
 		t.Error("--serve-env=- did not bind")
 	}
 
 	for _, value := range []string{"env.json", "/dev/stdin", "--"} {
-		parsed := ParseArgs([]string{"serve", "--serve-env=" + value}, nil, nil)
+		parsed := parseArgs([]string{"serve", "--serve-env=" + value}, commandAliases{}, nil)
 		if parsed.Err == nil || !errors.Is(parsed.Err, cmderr.ErrUsage) {
 			t.Errorf("--serve-env=%s: err = %v, want a usage error", value, parsed.Err)
 		}
@@ -63,7 +63,7 @@ func TestServeEnvFlagReadsStdinOnly(t *testing.T) {
 	if found.Type != commandmeta.FlagValue || !found.JobOnly || found.Category != "Execution" || !slices.Equal(found.Values, []string{"-"}) {
 		t.Errorf("--serve-env catalog row = %+v, want a job-only Execution value flag accepting only -", *found)
 	}
-	if ParseArgs([]string{"serve"}, nil, nil).Global.ServeEnv != "" {
+	if parseArgs([]string{"serve"}, commandAliases{}, nil).Global.ServeEnv != "" {
 		t.Error("--serve-env defaulted to on")
 	}
 }

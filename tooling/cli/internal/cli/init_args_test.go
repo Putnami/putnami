@@ -15,7 +15,7 @@ func TestParseArgs_InitKeepsItsProjectArgument(t *testing.T) {
 	if !commandmeta.PositionalLeaf("init") {
 		t.Fatal("init does not keep its first bare argument")
 	}
-	parsed := ParseArgs([]string{"init", "webapp", "--template", "web"}, nil, nil)
+	parsed := parseArgs([]string{"init", "webapp", "--template", "web"}, commandAliases{}, nil)
 	if parsed.Err != nil || parsed.Subcommand != "" || len(parsed.RawJobArgs) == 0 || parsed.RawJobArgs[0] != "webapp" {
 		t.Fatalf("init webapp parsed as sub %q args %v err %v", parsed.Subcommand, parsed.RawJobArgs, parsed.Err)
 	}
@@ -24,7 +24,7 @@ func TestParseArgs_InitKeepsItsProjectArgument(t *testing.T) {
 		{"init", "webapp", "--templates", "web"},
 		{"init", "webapp", "--plan"},
 	} {
-		if parsed := ParseArgs(args, nil, nil); parsed.Err == nil {
+		if parsed := parseArgs(args, commandAliases{}, nil); parsed.Err == nil {
 			t.Errorf("%q parsed without an error; its flag is not init's", args)
 		}
 	}

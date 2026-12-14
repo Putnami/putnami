@@ -244,7 +244,7 @@ func (c ChangeShape) Record() ChangeShapeRecord {
 }
 
 // EventData is the record as a session event's data.
-func (r ChangeShapeRecord) EventData() (data SessionEventData) {
+func (r ChangeShapeRecord) EventData() (data map[string]any) {
 	// Strings, integers and booleans only: the round trip cannot fail.
 	encoded, _ := json.Marshal(r)
 	_ = json.Unmarshal(encoded, &data)

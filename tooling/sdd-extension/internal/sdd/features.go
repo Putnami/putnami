@@ -220,20 +220,16 @@ type featureAuthorityDeclaration struct {
 	Provenance   *featureproto.DesignProvenance `json:"provenance,omitempty"`
 }
 
-// BuildFeatureValidationResult validates the selected projection and reports
-// every structural diagnostic and assessment warning it owns. Warnings never
-// fail the run, and neither does an error wholly outside the selection.
+// BuildFeatureValidationResultWithOptions validates the selected projection
+// and reports every structural diagnostic and assessment warning it owns,
+// judging requirement evidence under sddOptions, the options.sdd block of the
+// workspace config, which a job context carries apart from the workspace view.
+// Warnings never fail the run, and neither does an error wholly outside the
+// selection.
 //
 // Extracted from core's `FeaturesValidateCommand`, which was this body plus a
 // renderer. The split is the engine/command seam: what the run DECIDED lives
 // here, how it is shown is the command group's.
-func BuildFeatureValidationResult(ws *workspace.Workspace, selection Selection) (FeatureValidationReport, error) {
-	return BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), selection)
-}
-
-// BuildFeatureValidationResultWithOptions is BuildFeatureValidationResult
-// judging requirement evidence under sddOptions, the options.sdd block of the
-// workspace config, which a job context carries apart from the workspace view.
 func BuildFeatureValidationResultWithOptions(ws *workspace.Workspace, sddOptions map[string]any, selection Selection) (FeatureValidationReport, error) {
 	if ws == nil {
 		return FeatureValidationReport{}, protocolcli.Classify(
@@ -254,7 +250,7 @@ func BuildFeatureValidationResultWithOptions(ws *workspace.Workspace, sddOptions
 // build stamp records for a capability package.
 const treeBaseVersion = "0.0.0"
 
-// BuildFeatureTaskValidationResult is BuildFeatureValidationResult for a
+// buildFeatureTaskValidationResult is BuildFeatureValidationResultWithOptions for a
 // cached task whose key is the input `git:**`. The features step of
 // `validate-workspace` runs the same evaluation once per project
 // (BuildFeatureFindingsResult). Its verdict is a function of the candidate cut
@@ -271,7 +267,7 @@ const treeBaseVersion = "0.0.0"
 //   - The revision names the worktree and no commit. The HEAD commit labels
 //     the run, a replayed entry would report it for another commit, and the
 //     key reads no commit.
-func BuildFeatureTaskValidationResult(ws *workspace.Workspace, selection Selection) (FeatureValidationReport, error) {
+func buildFeatureTaskValidationResult(ws *workspace.Workspace, selection Selection) (FeatureValidationReport, error) {
 	if ws == nil {
 		return FeatureValidationReport{}, protocolcli.Classify(
 			errors.New("workspace is required to evaluate features"),
@@ -288,7 +284,7 @@ func BuildFeatureTaskValidationResult(ws *workspace.Workspace, selection Selecti
 	return featureValidationResult(selection, result, revision)
 }
 
-// evaluateFeatureTask is the evaluation BuildFeatureTaskValidationResult
+// evaluateFeatureTask is the evaluation buildFeatureTaskValidationResult
 // reports, over a view already at the tree base version and a reader of the
 // candidate cut. documents, when set, is shared by the evaluations of one
 // tree.

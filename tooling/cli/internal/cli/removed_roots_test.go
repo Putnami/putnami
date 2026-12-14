@@ -92,8 +92,8 @@ func TestRefuseRemovedDevRootNamesTheNewSpellings(t *testing.T) {
 		}
 	}
 	for _, spelling := range [][]string{{"extensions", "validate"}, {"templates", "validate"}, {"templates", "test"}, {"templates", "package"}} {
-		if parsed := ParseArgs(spelling, nil, nil); parsed.Err != nil || parsed.Commands[0] != spelling[0] || parsed.Subcommand != spelling[1] {
-			t.Errorf("ParseArgs(%v) = %v, %q, %v", spelling, parsed.Commands, parsed.Subcommand, parsed.Err)
+		if parsed := parseArgs(spelling, commandAliases{}, nil); parsed.Err != nil || parsed.Commands[0] != spelling[0] || parsed.Subcommand != spelling[1] {
+			t.Errorf("parseArgs(%v) = %v, %q, %v", spelling, parsed.Commands, parsed.Subcommand, parsed.Err)
 		}
 	}
 }
@@ -116,8 +116,8 @@ func TestRefuseRemovedContributorRootNamesDoctorMachine(t *testing.T) {
 	if strings.Contains(err.Error(), "change language") {
 		t.Errorf("message = %q names a command only an extension serves", err.Error())
 	}
-	if parsed := ParseArgs([]string{"doctor", "--machine"}, nil, nil); parsed.Err != nil || parsed.Commands[0] != "doctor" {
-		t.Errorf("ParseArgs(doctor --machine) = %v, %v", parsed.Commands, parsed.Err)
+	if parsed := parseArgs([]string{"doctor", "--machine"}, commandAliases{}, nil); parsed.Err != nil || parsed.Commands[0] != "doctor" {
+		t.Errorf("parseArgs(doctor --machine) = %v, %v", parsed.Commands, parsed.Err)
 	}
 }
 
@@ -146,13 +146,13 @@ func TestRefuseRemovedCoreSubcommandRefusesTreeVerify(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"tree", "verify"}, {"tree", "verify", "--help"}, {"tree", "verify", "--record", "dossier.json"}} {
-		parsed := ParseArgs(args, nil, nil)
+		parsed := parseArgs(args, commandAliases{}, nil)
 		if parsed.Commands[0] != "tree" || parsed.Subcommand != "verify" {
-			t.Errorf("ParseArgs(%v) = %v, %q; the refusal reads the command and its subcommand", args, parsed.Commands, parsed.Subcommand)
+			t.Errorf("parseArgs(%v) = %v, %q; the refusal reads the command and its subcommand", args, parsed.Commands, parsed.Subcommand)
 		}
 	}
-	if parsed := ParseArgs([]string{"tree", "fingerprint"}, nil, nil); parsed.Err != nil || parsed.Subcommand != "fingerprint" {
-		t.Errorf("ParseArgs(tree fingerprint) = %q, %v", parsed.Subcommand, parsed.Err)
+	if parsed := parseArgs([]string{"tree", "fingerprint"}, commandAliases{}, nil); parsed.Err != nil || parsed.Subcommand != "fingerprint" {
+		t.Errorf("parseArgs(tree fingerprint) = %q, %v", parsed.Subcommand, parsed.Err)
 	}
 }
 
@@ -186,16 +186,16 @@ func TestRefuseRemovedCoreSubcommandRefusesProposalsFinalize(t *testing.T) {
 	contracts := map[string]bool{"proposals": true}
 	for _, args := range [][]string{{"proposals", "finalize"}, {"proposals", "finalize", "--help"}, {"proposals", "finalize", "--draft", "--base", "main"}} {
 		for _, groups := range []map[string]bool{contracts, nil} {
-			parsed := ParseArgs(args, nil, groups)
+			parsed := parseArgs(args, commandAliases{}, groups)
 			if parsed.Commands[0] != "proposals" || typedSubcommand(parsed) != "finalize" {
-				t.Errorf("ParseArgs(%v) with groups %v = %v, %q; the refusal reads the command and its subcommand",
+				t.Errorf("parseArgs(%v) with groups %v = %v, %q; the refusal reads the command and its subcommand",
 					args, groups, parsed.Commands, typedSubcommand(parsed))
 			}
 		}
 	}
 	for _, args := range [][]string{{"proposals", "--help"}, {"proposals"}, {"lint,proposals", "finalize"}} {
-		if sub := typedSubcommand(ParseArgs(args, nil, nil)); sub == "finalize" {
-			t.Errorf("ParseArgs(%v) names the subcommand %q", args, sub)
+		if sub := typedSubcommand(parseArgs(args, commandAliases{}, nil)); sub == "finalize" {
+			t.Errorf("parseArgs(%v) names the subcommand %q", args, sub)
 		}
 	}
 }
@@ -205,7 +205,7 @@ func TestRefuseRemovedCoreSubcommandRefusesProposalsFinalize(t *testing.T) {
 func TestRemovedCoreRootIsReadAfterAliases(t *testing.T) {
 	t.Parallel()
 	for _, target := range []string{"lint", "lint,test,build"} {
-		parsed := ParseArgs([]string{"ci", "--all"}, map[string]string{"ci": target}, nil)
+		parsed := parseArgs([]string{"ci", "--all"}, commandAliases{user: map[string]string{"ci": target}}, nil)
 		if parsed.Err != nil || len(parsed.Commands) == 0 || parsed.Commands[0] == "ci" {
 			t.Fatalf("alias ci=%s: parsed commands = %v, %v; want the alias expanded", target, parsed.Commands, parsed.Err)
 		}
@@ -213,7 +213,7 @@ func TestRemovedCoreRootIsReadAfterAliases(t *testing.T) {
 			t.Fatalf("alias ci=%s is refused: %v", target, err)
 		}
 	}
-	parsed := ParseArgs([]string{"ci", "validate"}, nil, nil)
+	parsed := parseArgs([]string{"ci", "validate"}, commandAliases{}, nil)
 	if len(parsed.Commands) == 0 || parsed.Commands[0] != "ci" {
 		t.Fatalf("parsed commands = %v, want ci as the root", parsed.Commands)
 	}

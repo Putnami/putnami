@@ -288,13 +288,13 @@ func TestScopedSpecDiscoveryKeepsUniquenessAndDropsUnrelatedFailures(t *testing.
 			{ID: "/shipping", Name: "shipping", SourceName: "shipping", Type: "application", Path: "shipping"},
 			{ID: "/unrelated", Name: "unrelated", SourceName: "unrelated", Type: "application", Path: "unrelated"},
 		})
-	if unscoped := DiscoverSpecs(ws, nil); !diag.HasErrors(unscoped.Diagnostics) {
+	if unscoped := discoverOSSpecs(ws, nil); !diag.HasErrors(unscoped.Diagnostics) {
 		t.Fatalf("unscoped discovery = %#v, want the broken document to be reported", unscoped.Diagnostics)
 	}
 
 	scope := scopeFor(ws, "billing")
 	scope.SelectFeatures([]string{"billing/invoice", "billing/invoice-detail"})
-	scoped := DiscoverSpecs(ws, scope)
+	scoped := discoverOSSpecs(ws, scope)
 	if diag.HasErrors(scoped.Diagnostics) {
 		t.Fatalf("scoped discovery failed on a document outside the selection: %#v", scoped.Diagnostics)
 	}

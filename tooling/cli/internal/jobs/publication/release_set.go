@@ -1120,7 +1120,7 @@ func prepareDependentReleaseSet(
 		return nil, nil
 	}
 	options.PlannedPublish = true
-	return PrepareReleaseSet(ctx, options, ws, projects, discovered, options.Fingerprints)
+	return prepareListedReleaseSet(ctx, options, ws, projects, discovered, options.Fingerprints)
 }
 
 // AttachBarrier makes the provider release an ordinary, visible DAG boundary
@@ -1218,7 +1218,7 @@ func (run *ReleaseSetRun) attachDeployBarrier(planned []*jobmodel.ScheduledJob) 
 	}, nil
 }
 
-// PrepareReleaseSet resolves every listed channel exactly once and builds the
+// prepareListedReleaseSet resolves every listed channel exactly once and builds the
 // one plan every publish shares. --all selects every member; --impacted selects
 // the members whose selection fingerprint differs from the baseline head's
 // record plus every member that depends on a selected one. An empty channel is
@@ -1230,7 +1230,7 @@ func (run *ReleaseSetRun) attachDeployBarrier(planned []*jobmodel.ScheduledJob) 
 // for membership, because the head, not a git baseline, decides impact; a
 // dependent publish (options.PlannedPublish) is bounded by it, because only
 // those projects have publish jobs in the plan.
-func PrepareReleaseSet(
+func prepareListedReleaseSet(
 	ctx context.Context,
 	options ReleaseSetOptions,
 	ws *workspace.Workspace,
@@ -1547,7 +1547,7 @@ func PrepareReleaseSetRun(
 	prepared := &ReleaseSetPreparation{
 		Projects: selected, Extensions: planning, Selection: selection, Options: options,
 	}
-	run, err := PrepareReleaseSet(ctx, options, ws, selected, discovered, options.Fingerprints)
+	run, err := prepareListedReleaseSet(ctx, options, ws, selected, discovered, options.Fingerprints)
 	if err != nil {
 		return nil, err
 	}

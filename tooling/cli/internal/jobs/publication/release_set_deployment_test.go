@@ -119,7 +119,7 @@ func prepareDeploymentReleaseSet(
 			fingerprints[key] = override
 		}
 	}
-	run, err := PrepareReleaseSet(context.Background(), options, ws, ws.Projects, providerDiscovery(), fingerprints)
+	run, err := prepareListedReleaseSet(context.Background(), options, ws, ws.Projects, providerDiscovery(), fingerprints)
 	if err != nil || run == nil || run.plan == nil {
 		t.Fatalf("prepare release set = %+v, %v", run, err)
 	}

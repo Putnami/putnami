@@ -384,7 +384,7 @@ type failureDocument struct {
 	Member  string         `json:"member,omitempty"`
 	Phase   string         `json:"phase"`
 	Cleanup *CleanupReport `json:"cleanup,omitempty"`
-	Reaped  []ReapedLease  `json:"reaped,omitempty"`
+	Reaped  []reapedLease  `json:"reaped,omitempty"`
 }
 
 // writeDetail prints the last lines of a failed member's output on stderr, in

@@ -30,7 +30,7 @@ func TestReleaseSetReleasesAPlannedImageMember(t *testing.T) {
 
 // Build @putnami/go through ./putnamiw first, then bind that exact executable.
 // This additional proof includes the real source probe; the ordinary test
-// above starts from a member declaration fixture and still runs PrepareReleaseSet.
+// above starts from a member declaration fixture and still runs prepareListedReleaseSet.
 // PUTNAMI_IMAGE_SDK_PROJECT_FILE optionally binds an authored runner manifest
 // verbatim instead of the minimal source fixture. PUTNAMI_IMAGE_SDK_WORKSPACE_FILE
 // binds its workspace name and registries plus the sibling putnami.ci.json policy.

@@ -18,7 +18,7 @@ func TestRetryFailedIsAnExecutionPolicyFlag(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"retry-failed-is-execution-policy-only")
 
-	parsed := ParseArgs([]string{"test", "--retry-failed"}, nil, nil)
+	parsed := parseArgs([]string{"test", "--retry-failed"}, commandAliases{}, nil)
 	if !parsed.Global.RetryFailed {
 		t.Fatal("--retry-failed did not reach the run-shaping flags")
 	}
@@ -57,7 +57,7 @@ func TestRetryFailedIsAnExecutionPolicyFlag(t *testing.T) {
 	}
 
 	// Without the flag the default stands: a recorded failure is replayed.
-	if ParseArgs([]string{"test"}, nil, nil).Global.RetryFailed {
+	if parseArgs([]string{"test"}, commandAliases{}, nil).Global.RetryFailed {
 		t.Error("--retry-failed defaulted to on")
 	}
 }

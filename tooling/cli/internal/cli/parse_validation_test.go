@@ -162,15 +162,15 @@ func TestParseArgs_BuiltInRejectsUnreadPassthrough(t *testing.T) {
 		{"projects", "sync", "--", "--prune"},
 		{"help", "--", "--man"},
 	} {
-		parsed := ParseArgs(args, nil, nil)
+		parsed := parseArgs(args, commandAliases{}, nil)
 		if !errors.Is(parsed.Err, cmderr.ErrUsage) || !strings.Contains(parsed.Err.Error(), "takes no arguments after --") {
-			t.Errorf("ParseArgs(%q).Err = %v, want the passthrough usage error", args, parsed.Err)
+			t.Errorf("parseArgs(%q).Err = %v, want the passthrough usage error", args, parsed.Err)
 		}
 	}
 	extension := []string{"change", "language", "files", "--", "--not-a-flag"}
-	parsed := ParseArgs(extension, nil, map[string]bool{"change": true})
+	parsed := parseArgs(extension, commandAliases{}, map[string]bool{"change": true})
 	if parsed.Err != nil || !slices.Equal(parsed.RawJobArgs, []string{"files", "--", "--not-a-flag"}) {
-		t.Errorf("ParseArgs(%q) = %q, %v; an extension command keeps its passthrough", extension, parsed.RawJobArgs, parsed.Err)
+		t.Errorf("parseArgs(%q) = %q, %v; an extension command keeps its passthrough", extension, parsed.RawJobArgs, parsed.Err)
 	}
 }
 
@@ -187,20 +187,20 @@ func TestValidateStructuredFlags_IgnoresNegativeNumbers(t *testing.T) {
 // real entry point, and proves --help still works on the same bad invocation.
 func TestParseArgs_RejectsUndeclaredStructuredFlag(t *testing.T) {
 	t.Parallel()
-	if parsed := ParseArgs([]string{"projects", "create", "app", "--bogus"}, nil, nil); parsed.Err == nil {
+	if parsed := parseArgs([]string{"projects", "create", "app", "--bogus"}, commandAliases{}, nil); parsed.Err == nil {
 		t.Fatal("an undeclared built-in flag should be a usage error")
 	}
-	if parsed := ParseArgs([]string{"projects", "create", "app", "--bogus", "--help"}, nil, nil); parsed.Err != nil {
+	if parsed := parseArgs([]string{"projects", "create", "app", "--bogus", "--help"}, commandAliases{}, nil); parsed.Err != nil {
 		t.Fatalf("--help must survive a malformed invocation: %v", parsed.Err)
 	}
 }
 
 // TestParseArgs_JobCommandFlagsStayLenient is the counterweight: a job command's
-// flags come from manifests, so ParseArgs must not reject them. The warning
+// flags come from manifests, so parseArgs must not reject them. The warning
 // window is applied later, where the manifests are known.
 func TestParseArgs_JobCommandFlagsStayLenient(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--some-extension-flag", "value"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--some-extension-flag", "value"}, commandAliases{}, nil)
 	if parsed.Err != nil {
 		t.Fatalf("job command flags must not be rejected at parse time: %v", parsed.Err)
 	}
@@ -210,7 +210,7 @@ func TestParseArgs_JobCommandFlagsStayLenient(t *testing.T) {
 }
 
 // TestParseArgs_RejectsUnparseableGlobalValues threads the two demonstrated
-// silent failures through ParseArgs itself.
+// silent failures through parseArgs itself.
 func TestParseArgs_RejectsUnparseableGlobalValues(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
@@ -218,18 +218,18 @@ func TestParseArgs_RejectsUnparseableGlobalValues(t *testing.T) {
 		{"build", "--max-parallel", "bogus"},
 		{"build", "--max-parallel"},
 	} {
-		if parsed := ParseArgs(args, nil, nil); parsed.Err == nil {
-			t.Errorf("ParseArgs(%v) should be a usage error", args)
+		if parsed := parseArgs(args, commandAliases{}, nil); parsed.Err == nil {
+			t.Errorf("parseArgs(%v) should be a usage error", args)
 		}
 	}
 }
 
 // TestParseArgs_EmptyCommandListIsAUsageError covers a spelling that used to
-// panic: every comma segment blank left ParseArgs indexing commands[0].
+// panic: every comma segment blank left parseArgs indexing commands[0].
 func TestParseArgs_EmptyCommandListIsAUsageError(t *testing.T) {
 	t.Parallel()
-	if parsed := ParseArgs([]string{","}, nil, nil); parsed.Err == nil {
-		t.Fatal(`ParseArgs(",") should be a usage error`)
+	if parsed := parseArgs([]string{","}, commandAliases{}, nil); parsed.Err == nil {
+		t.Fatal(`parseArgs(",") should be a usage error`)
 	}
 }
 
@@ -345,7 +345,7 @@ func TestARunWithoutAReleaseSetConsumerRefusesTheReleaseSetFlags(t *testing.T) {
 			Name: "@test/rollout", Jobs: map[string]*extension.JobDefinition{"deploy": {Traits: traits}},
 		}}}
 	}
-	parsed := ParseArgs([]string{"deploy", "--env", "production"}, nil, nil)
+	parsed := parseArgs([]string{"deploy", "--env", "production"}, commandAliases{}, nil)
 	if parsed.Err != nil {
 		t.Fatal(parsed.Err)
 	}
@@ -591,7 +591,7 @@ func TestJobFlagTokens_SkipEachValueTheBindingTakes(t *testing.T) {
 }
 
 // TestParseArgs_HyphenValueSpellingsBindAndRefuse drives each spelling of a
-// hyphen-leading `--args` value through ParseArgs, the binding, and the
+// hyphen-leading `--args` value through parseArgs, the binding, and the
 // undeclared-flag check, against a `run` that declares only args.
 func TestParseArgs_HyphenValueSpellingsBindAndRefuse(t *testing.T) {
 	t.Parallel()
@@ -613,12 +613,12 @@ func TestParseArgs_HyphenValueSpellingsBindAndRefuse(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			parsed := ParseArgs(tc.argv, nil, nil)
+			parsed := parseArgs(tc.argv, commandAliases{}, nil)
 			if parsed.Err != nil {
-				t.Fatalf("ParseArgs(%q): %v", tc.argv, parsed.Err)
+				t.Fatalf("parseArgs(%q): %v", tc.argv, parsed.Err)
 			}
 			if parsed.Global.DryRun {
-				t.Errorf("ParseArgs(%q) read --dry-run inside the value as the global flag", tc.argv)
+				t.Errorf("parseArgs(%q) read --dry-run inside the value as the global flag", tc.argv)
 			}
 			if got := renderParams(parsed.RawJobArgs); got != tc.wantParams {
 				t.Errorf("params = %s, want %s", got, tc.wantParams)
@@ -768,9 +768,9 @@ func TestCommandListBindsEachCommandsOwnDefault(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.argv, " "), func(t *testing.T) {
 			t.Parallel()
-			parsed := ParseArgs(tc.argv, nil, nil)
+			parsed := parseArgs(tc.argv, commandAliases{}, nil)
 			if parsed.Err != nil {
-				t.Fatalf("ParseArgs: %v", parsed.Err)
+				t.Fatalf("parseArgs: %v", parsed.Err)
 			}
 			var stderr strings.Builder
 			if err := commandFlagValidator(parsed, &stderr)(discovered, parsed.Global); err != nil {
@@ -845,9 +845,9 @@ func TestTemplateGuidanceCommandsPassTheParser(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.argv, " "), func(t *testing.T) {
 			t.Parallel()
-			parsed := ParseArgs(tc.argv, nil, nil)
+			parsed := parseArgs(tc.argv, commandAliases{}, nil)
 			if parsed.Err != nil {
-				t.Fatalf("ParseArgs: %v", parsed.Err)
+				t.Fatalf("parseArgs: %v", parsed.Err)
 			}
 			var stderr strings.Builder
 			if err := commandFlagValidator(parsed, &stderr)(discovered, parsed.Global); err != nil {
@@ -945,14 +945,14 @@ func TestStructuredCommandRefusesAJobFlagItDoesNotRead(t *testing.T) {
 		{[]string{"doctor", "--max-parallel", "2"}, "--max-parallel"},
 	}
 	for _, tc := range refused {
-		parsed := ParseArgs(tc.args, nil, nil)
+		parsed := parseArgs(tc.args, commandAliases{}, nil)
 		if !errors.Is(parsed.Err, cmderr.ErrUsage) {
-			t.Errorf("ParseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
+			t.Errorf("parseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
 			continue
 		}
 		for _, want := range []string{tc.flag, "does not take", "putnami help "} {
 			if !strings.Contains(parsed.Err.Error(), want) {
-				t.Errorf("ParseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
+				t.Errorf("parseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
 			}
 		}
 	}
@@ -972,12 +972,12 @@ func TestStructuredCommandRefusesAJobFlagItDoesNotRead(t *testing.T) {
 		{"projects", "list", "--output", "json"},
 	}
 	for _, args := range accepted {
-		if parsed := ParseArgs(args, nil, nil); parsed.Err != nil {
-			t.Errorf("ParseArgs(%v) error = %v, want none", args, parsed.Err)
+		if parsed := parseArgs(args, commandAliases{}, nil); parsed.Err != nil {
+			t.Errorf("parseArgs(%v) error = %v, want none", args, parsed.Err)
 		}
 	}
 
-	helped := ParseArgs([]string{"projects", "list", "--dry-run", "--help"}, nil, nil)
+	helped := parseArgs([]string{"projects", "list", "--dry-run", "--help"}, commandAliases{}, nil)
 	if helped.Err != nil || !helped.Global.Help {
 		t.Errorf("projects list --dry-run --help: err = %v, help = %v, want help with no error", helped.Err, helped.Global.Help)
 	}
@@ -1013,14 +1013,14 @@ func TestStructuredCommandRefusesASelectionFlagItDoesNotRead(t *testing.T) {
 		{[]string{"context", "pack", "--projects", "api"}, "--projects"},
 	}
 	for _, tc := range refused {
-		parsed := ParseArgs(tc.args, nil, nil)
+		parsed := parseArgs(tc.args, commandAliases{}, nil)
 		if !errors.Is(parsed.Err, cmderr.ErrUsage) {
-			t.Errorf("ParseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
+			t.Errorf("parseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
 			continue
 		}
 		for _, want := range []string{tc.flag, "does not take", "putnami help "} {
 			if !strings.Contains(parsed.Err.Error(), want) {
-				t.Errorf("ParseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
+				t.Errorf("parseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
 			}
 		}
 	}
@@ -1049,8 +1049,8 @@ func TestStructuredCommandRefusesASelectionFlagItDoesNotRead(t *testing.T) {
 		{"projects", "list", "--providers", "install"},
 	}
 	for _, args := range accepted {
-		if parsed := ParseArgs(args, nil, nil); parsed.Err != nil {
-			t.Errorf("ParseArgs(%v) error = %v, want none", args, parsed.Err)
+		if parsed := parseArgs(args, commandAliases{}, nil); parsed.Err != nil {
+			t.Errorf("parseArgs(%v) error = %v, want none", args, parsed.Err)
 		}
 	}
 }
@@ -1063,8 +1063,8 @@ func TestParseArgs_ExtensionsInstallAcceptsChannel(t *testing.T) {
 		{"extensions", "install", "--channel", "canary", "@putnami/observe"},
 		{"extensions", "install", "@putnami/observe", "--channel=canary"},
 	} {
-		if parsed := ParseArgs(args, nil, nil); parsed.Err != nil {
-			t.Errorf("ParseArgs(%v) = %v, want --channel accepted", args, parsed.Err)
+		if parsed := parseArgs(args, commandAliases{}, nil); parsed.Err != nil {
+			t.Errorf("parseArgs(%v) = %v, want --channel accepted", args, parsed.Err)
 		}
 	}
 }

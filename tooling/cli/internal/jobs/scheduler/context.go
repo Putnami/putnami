@@ -536,17 +536,17 @@ func writeContextFile(ctx *JobCommandContext, cacheRoot string) (string, error) 
 	return f.Name(), nil
 }
 
-// CallerDirEnv mirrors userScope.callerDir. It is set only for a job that runs
+// callerDirEnv mirrors userScope.callerDir. It is set only for a job that runs
 // outside any workspace, and the runner strips an inherited value, so its
 // presence tells a shell extension that no workspace exists.
-const CallerDirEnv = "PUTNAMI_CALLER_DIR"
+const callerDirEnv = "PUTNAMI_CALLER_DIR"
 
-// InvocationDirEnv mirrors invocationDir. It is set only for an interactive
+// invocationDirEnv mirrors invocationDir. It is set only for an interactive
 // extension command launch, inside a workspace or outside one, and the runner
 // strips an inherited value, so a planned job or a nested run never reads the
-// outer command's directory. Unlike CallerDirEnv it says nothing about whether
+// outer command's directory. Unlike callerDirEnv it says nothing about whether
 // a workspace exists.
-const InvocationDirEnv = "PUTNAMI_INVOCATION_DIR"
+const invocationDirEnv = "PUTNAMI_INVOCATION_DIR"
 
 // SupervisorEnv is set to the verb on the launch of a verb's supervisor,
 // and on no other job: the launch restates it
@@ -602,10 +602,10 @@ func BuildEnvVars(ctx *JobCommandContext) []string {
 		)
 	}
 	if ctx.UserScope != nil {
-		vars = append(vars, CallerDirEnv+"="+ctx.UserScope.CallerDir)
+		vars = append(vars, callerDirEnv+"="+ctx.UserScope.CallerDir)
 	}
 	if ctx.InvocationDir != "" {
-		vars = append(vars, InvocationDirEnv+"="+ctx.InvocationDir)
+		vars = append(vars, invocationDirEnv+"="+ctx.InvocationDir)
 	}
 	if len(ctx.SelectedProjects) > 0 {
 		vars = append(vars,

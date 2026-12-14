@@ -129,7 +129,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 	t.Run("a readiness claim reports a success, sends it, and the end reports nothing", func(t *testing.T) {
 		armedTelemetryHome(t)
 		drains := stubTelemetryDrain(t)
-		parsed := ParseArgs([]string{"serve"}, nil, nil)
+		parsed := parseArgs([]string{"serve"}, commandAliases{}, nil)
 		if !reportsFirstServe(parsed) || !reportsFirstServeFailure(parsed) {
 			t.Fatal("a serve run does not report the first serve")
 		}
@@ -160,7 +160,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 
 	t.Run("a serve that ends before a step is ready reports a failure", func(t *testing.T) {
 		armedTelemetryHome(t)
-		parsed := ParseArgs([]string{"serve"}, nil, nil)
+		parsed := parseArgs([]string{"serve"}, commandAliases{}, nil)
 		cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 			CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 		}}
@@ -176,7 +176,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 
 	t.Run("a supervised member reports only its readiness", func(t *testing.T) {
 		spectest.Proves(t, "cli/first-use-path", "first-runs-are-reported", "a-supervised-member-reports-only-its-readiness")
-		parsed := ParseArgs([]string{"serve", "--serve-env", "-", "--output", "jsonl"}, nil, nil)
+		parsed := parseArgs([]string{"serve", "--serve-env", "-", "--output", "jsonl"}, commandAliases{}, nil)
 		if !reportsFirstServe(parsed) || reportsFirstServeFailure(parsed) {
 			t.Fatal("a supervised member run must report its readiness and not its failure")
 		}
@@ -216,7 +216,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 	t.Run("a run that is not a serve reports no serve", func(t *testing.T) {
 		armedTelemetryHome(t)
 		for _, args := range [][]string{{"run"}, {"serve", "--dry-run"}, {"serve", "--plan"}} {
-			parsed := ParseArgs(args, nil, nil)
+			parsed := parseArgs(args, commandAliases{}, nil)
 			if reportsFirstServe(parsed) {
 				t.Fatalf("%v reports the first serve", args)
 			}

@@ -69,7 +69,7 @@ type Error struct {
 	Detail  []string
 	// Reaped are the orphaned compositions released before this failure: the
 	// reap happens first, so a failed start still reports it.
-	Reaped []ReapedLease
+	Reaped []reapedLease
 	// Cleanup is the teardown report of what the failed start had already
 	// acquired (lease, databases, proxies, members). Nil when Up failed before
 	// acquiring anything, which leaves nothing to release.

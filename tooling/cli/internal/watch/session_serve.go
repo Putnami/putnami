@@ -165,17 +165,17 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 
 // servePortToRelease is the port the serve loop waits on between restarts,
 // and false when there is none. A pinned port (the "port" param, else
-// DefaultPort) is that port, whatever the workload announced. Port 0 is not a
+// defaultServePort) is that port, whatever the workload announced. Port 0 is not a
 // listener: the port is the one the previous iteration's last ready claim
 // announced (watchRenderer.BoundPort), and none announced means nothing to
 // release.
 func (s *Session) servePortToRelease() (int, bool) {
 	raw, ok := s.cfg.CommandParams["port"]
 	if !ok {
-		return DefaultPort, true
+		return defaultServePort, true
 	}
 	if !isEphemeralPort(raw) {
-		return parsePortValue(raw, DefaultPort), true
+		return parsePortValue(raw, defaultServePort), true
 	}
 	port := s.watchRend.BoundPort()
 	return port, port > 0

@@ -39,7 +39,7 @@ func TestANewEvidenceDebtEntryFailsNamingIt(t *testing.T) {
 	gitIn(t, repo, "branch", "-f", "main", "HEAD")
 
 	commitFile(t, repo, "putnami.workspace.json", workspaceConfigWithEvidenceDebt(t, []string{"a/f#y", "a/f#z"}), "chore: defer z")
-	report, err := BuildFeatureCoverageRatchetResult(root, evidenceDebtOptions("a/f#y", "a/f#z"), "main")
+	report, err := BuildFeatureCoverageRatchetResultFrom(nil, root, evidenceDebtOptions("a/f#y", "a/f#z"), "main")
 	if err == nil || !strings.Contains(err.Error(), "1 new debt entry") {
 		t.Fatalf("err = %v, want one new debt entry", err)
 	}
@@ -53,7 +53,7 @@ func TestANewEvidenceDebtEntryFailsNamingIt(t *testing.T) {
 
 	for name, current := range map[string][]string{"removed": {"a/f#y"}, "kept": {"a/f#x", "a/f#y"}, "emptied": {}} {
 		t.Run(name, func(t *testing.T) {
-			if report, err := BuildFeatureCoverageRatchetResult(root, evidenceDebtOptions(current...), "main"); err != nil {
+			if report, err := BuildFeatureCoverageRatchetResultFrom(nil, root, evidenceDebtOptions(current...), "main"); err != nil {
 				t.Fatalf("a %s list failed: %v (%v)", name, err, coverageRatchetFindings(report))
 			}
 		})
@@ -64,7 +64,7 @@ func TestANewEvidenceDebtEntryFailsNamingIt(t *testing.T) {
 func TestAnUnadoptedMergeBaseAdoptsTheEvidenceGate(t *testing.T) {
 	repo, root := coverageRatchetRepository(t, "", nil)
 	commitFile(t, repo, "putnami.workspace.json", workspaceConfigWithEvidenceDebt(t, []string{"a/f#x"}), "chore: adopt")
-	report, err := BuildFeatureCoverageRatchetResult(root, evidenceDebtOptions("a/f#x"), "main")
+	report, err := BuildFeatureCoverageRatchetResultFrom(nil, root, evidenceDebtOptions("a/f#x"), "main")
 	if err != nil || !strings.Contains(report.Note, "adopts the gate") || !strings.Contains(report.Note, requirementEvidenceOption) {
 		t.Fatalf("report = %+v, err = %v; want a note that the change adopts the evidence gate", report, err)
 	}

@@ -491,12 +491,12 @@ func (r *Reader) Check(files []string) ([]Finding, error) {
 // CheckProject checks the documents ProjectDocuments returns for root, a
 // project inside workspaceRoot. markers are those of NewReader.
 func CheckProject(workspaceRoot, root string, markers ...string) ([]Finding, error) {
-	return CheckProjectFrom(nil, workspaceRoot, root, markers...)
+	return checkProjectFrom(nil, workspaceRoot, root, markers...)
 }
 
-// CheckProjectFrom is CheckProject for the job whose context is ctx: the cut
+// checkProjectFrom is CheckProject for the job whose context is ctx: the cut
 // comes from the context when its task declared it, and from Git otherwise.
-func CheckProjectFrom(ctx *job.Context, workspaceRoot, root string, markers ...string) ([]Finding, error) {
+func checkProjectFrom(ctx *job.Context, workspaceRoot, root string, markers ...string) ([]Finding, error) {
 	r, err := NewReaderFrom(ctx, workspaceRoot, markers...)
 	if err != nil {
 		return nil, err

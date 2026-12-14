@@ -82,7 +82,7 @@ func TestScopesList_JSONL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScopesList: %v", err)
 	}
-	var info ScopeInfo
+	var info scopeInfo
 	sharedtest.ResultData(t, out, "scopes list", &info)
 	if info.Path != "backend" {
 		t.Errorf("path = %q, want backend", info.Path)
@@ -139,7 +139,7 @@ func TestScopesList_ReportsLine(t *testing.T) {
 	}
 	lines := map[string]string{}
 	for _, raw := range sharedtest.ResultRecords(t, jsonl, "scopes list") {
-		var info ScopeInfo
+		var info scopeInfo
 		if err := json.Unmarshal(raw, &info); err != nil {
 			t.Fatalf("parse record %s: %v", raw, err)
 		}

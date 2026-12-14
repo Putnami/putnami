@@ -183,11 +183,11 @@ func TestFeatureCatalogAppliesQueryAfterProjectSelection(t *testing.T) {
 // document and the scoped run passes.
 func TestScopedFeatureValidationIgnoresUnrelatedBrokenEvidence(t *testing.T) {
 	ws := manyProjectWorkspace(t)
-	if _, err := BuildFeatureValidationResult(ws, Selection{}); err == nil {
+	if _, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{}); err == nil {
 		t.Fatal("the control run passed; the fixture no longer contains a workspace-wide failure")
 	}
 
-	report, err := BuildFeatureValidationResult(ws, billingSelection())
+	report, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), billingSelection())
 	if err != nil {
 		t.Fatalf("scoped validation failed on work outside the selection: %v", err)
 	}
@@ -295,7 +295,7 @@ func TestEmptyImpactedRunSucceedsExplicitly(t *testing.T) {
 		t.Fatal("the no-op does not name the ref it measured against")
 	}
 
-	validation, err := BuildFeatureValidationResult(ws, selection)
+	validation, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), selection)
 	if err != nil {
 		t.Fatalf("features validate --impacted: %v", err)
 	}

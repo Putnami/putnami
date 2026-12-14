@@ -34,7 +34,7 @@ func Job(markers ...string) cli.JobFunc {
 			return "SKIP", nil, nil
 		}
 		emit.PhaseStart(Code)
-		findings, err := CheckProjectFrom(ctx, ctx.WorkspaceRoot, ctx.Project.FullPath, markers...)
+		findings, err := checkProjectFrom(ctx, ctx.WorkspaceRoot, ctx.Project.FullPath, markers...)
 		if err != nil {
 			emit.PhaseEnd(Code, "failed")
 			return "FAILED", nil, protocolcli.Classify(fmt.Errorf("check documentation links: %w", err),

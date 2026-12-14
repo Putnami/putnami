@@ -150,8 +150,8 @@ const (
 	StatusPendingProviderContract = "pending-provider-contract"
 )
 
-// ProviderReport reports a provider's classification and its generated clients.
-type ProviderReport struct {
+// providerReport reports a provider's classification and its generated clients.
+type providerReport struct {
 	Project        string         `json:"project"`
 	Classification Classification `json:"classification"`
 	ServiceID      string         `json:"serviceId,omitempty"`
@@ -174,7 +174,7 @@ type ProviderReport struct {
 type Report struct {
 	ProtocolVersion     int                  `json:"protocolVersion"`
 	Mode                Mode                 `json:"mode"`
-	Providers           []ProviderReport     `json:"providers"`
+	Providers           []providerReport     `json:"providers"`
 	ExternalContracts   []ExternalContract   `json:"externalContracts"`
 	FrameworkTransports []frameworkTransport `json:"frameworkTransports"`
 	AdaptationQueue     []Adaptation         `json:"adaptationQueue"`

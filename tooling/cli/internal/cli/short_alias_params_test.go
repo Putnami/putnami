@@ -36,7 +36,7 @@ func shortAliasDiscovery(short string) *extension.DiscoveryResult {
 // seam, in fmt's sorted map form.
 func resolvedJobParams(t *testing.T, discovered *extension.DiscoveryResult, args ...string) (string, error) {
 	t.Helper()
-	parsed := ParseArgs(args, nil, nil)
+	parsed := parseArgs(args, commandAliases{}, nil)
 	if parsed.Err != nil {
 		t.Fatal(parsed.Err)
 	}

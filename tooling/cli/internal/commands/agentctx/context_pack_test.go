@@ -364,7 +364,9 @@ func TestSelectContextProjects_MissingProjectValue(t *testing.T) {
 // printContextPack runs `context pack` over root and returns what it printed.
 func printContextPack(t *testing.T, root string, args []string, output string) string {
 	t.Helper()
-	out, err := iox.CaptureStdout(func() error { return ContextPackCommand(root, args, output, fixtureVersion) })
+	out, err := iox.CaptureStdout(func() error {
+		return ContextPackCommandWith(root, args, output, fixtureVersion, ContextPackSelection{})
+	})
 	if err != nil {
 		t.Fatalf("context pack %v --output=%q: %v", args, output, err)
 	}
@@ -424,7 +426,7 @@ func TestContextPackCommand_PrintsTheDocumentsAndWritesNothing(t *testing.T) {
 	}
 
 	out, err := iox.CaptureStdout(func() error {
-		return ContextPackCommand(root, []string{"--project", "/svc/nope"}, "jsonl", fixtureVersion)
+		return ContextPackCommandWith(root, []string{"--project", "/svc/nope"}, "jsonl", fixtureVersion, ContextPackSelection{})
 	})
 	if err == nil || !errors.Is(err, cmderr.ErrNotFound) {
 		t.Errorf("unknown selector error = %v, want ErrNotFound", err)

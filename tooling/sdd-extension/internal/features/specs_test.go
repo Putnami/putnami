@@ -25,7 +25,7 @@ func TestDiscoverSpecsReadsOnlyCanonicalSpecDirectories(t *testing.T) {
 	ws := workspace.NewWorkspace(root, &workspaceproto.Config{Name: "fixture"}, []*workspace.Project{
 		{Name: "billing-app", Path: "app"},
 	})
-	result := DiscoverSpecs(ws, nil)
+	result := discoverOSSpecs(ws, nil)
 	if len(result.Diagnostics) != 0 {
 		t.Fatalf("diagnostics = %#v", result.Diagnostics)
 	}
@@ -51,7 +51,7 @@ func TestDiscoverSpecsReportsUnparsableDocumentWithoutHidingHealthyOnes(t *testi
 		`{"protocolVersion":1,"feature":"billing/refunds","outcomes":["x"],"requirements":[],"status":"approved"}`)
 
 	ws := workspace.NewWorkspace(root, &workspaceproto.Config{Name: "fixture"}, nil)
-	result := DiscoverSpecs(ws, nil)
+	result := discoverOSSpecs(ws, nil)
 	if len(result.Specs) != 1 || result.Specs[0].Path != "specs/healthy.json" {
 		t.Fatalf("specs = %#v, want only the healthy document", result.Specs)
 	}
@@ -75,7 +75,7 @@ func TestDiscoverSpecsProjectsProtocolSources(t *testing.T) {
 	ws := workspace.NewWorkspace(root, &workspaceproto.Config{Name: "fixture"}, []*workspace.Project{
 		{Name: "billing-app", Path: "app"},
 	})
-	sources := DiscoverSpecs(ws, nil).Sources()
+	sources := discoverOSSpecs(ws, nil).Sources()
 	if len(sources) != 1 || sources[0].Path != "app/specs/one.json" || sources[0].Spec == nil {
 		t.Fatalf("sources = %#v", sources)
 	}

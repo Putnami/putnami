@@ -2502,7 +2502,7 @@ func prepareReleaseSet(
 	if options.Versions == nil {
 		options.Versions = testRunVersions(ws)
 	}
-	return PrepareReleaseSet(context.Background(), options, ws, selected, discovered, releaseSetTestFingerprints(t, ws))
+	return prepareListedReleaseSet(context.Background(), options, ws, selected, discovered, releaseSetTestFingerprints(t, ws))
 }
 
 // testRunVersions is the run's versions for a fixture workspace: one root line,
@@ -2944,7 +2944,7 @@ func TestPublishRefusesAProtectedChannel(t *testing.T) {
 	provider := &fakeReleaseSetProvider{heads: releaseSetHead(t)}
 	useReleaseSetProviderFake(t, provider)
 	if _, err := prepareReleaseSet(t, options, ws, ws.Projects, providerDiscovery()); err == nil {
-		t.Fatal("PrepareReleaseSet accepted a protected channel")
+		t.Fatal("prepareListedReleaseSet accepted a protected channel")
 	}
 	if provider.resolveCalls != 0 {
 		t.Fatalf("resolve calls = %d, want none before the refusal", provider.resolveCalls)

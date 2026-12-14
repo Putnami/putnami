@@ -106,10 +106,10 @@ func TestAnUnservedSurfaceNameFailsFeaturesValidate(t *testing.T) {
 
 	for name, validate := range map[string]func(ws *workspace.Workspace) (FeatureValidationReport, error){
 		"interactive": func(ws *workspace.Workspace) (FeatureValidationReport, error) {
-			return BuildFeatureValidationResult(ws, Selection{})
+			return BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{})
 		},
 		"task": func(ws *workspace.Workspace) (FeatureValidationReport, error) {
-			return BuildFeatureTaskValidationResult(ws, Selection{})
+			return buildFeatureTaskValidationResult(ws, Selection{})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -153,7 +153,8 @@ func TestAnUnservedSurfaceNameFailsFeaturesValidate(t *testing.T) {
 	}
 
 	// A manifest that cannot be parsed resolves nothing, so the claim fails.
-	_, err := BuildFeatureValidationResult(surfaceWorkspaceWith(t, served, `{"commands":`), Selection{})
+	unparsable := surfaceWorkspaceWith(t, served, `{"commands":`)
+	_, err := BuildFeatureValidationResultWithOptions(unparsable, workspaceSDDBlock(unparsable), Selection{})
 	if !errors.Is(err, protocolcli.ErrInvalidConfig) {
 		t.Fatalf("unparsable extension manifest error = %v, want ErrInvalidConfig", err)
 	}
@@ -165,10 +166,10 @@ func TestAProjectWithoutAManifestResolvesNothing(t *testing.T) {
 	// No putnami.extension.json beside the declaration: the claim is kept as
 	// authored, whatever it names, in both validation entry points.
 	ws := surfaceWorkspaceWith(t, `{"commands":["not served anywhere"]}`, "")
-	if report, err := BuildFeatureValidationResult(ws, Selection{}); err != nil || !report.Valid {
+	if report, err := BuildFeatureValidationResultWithOptions(ws, workspaceSDDBlock(ws), Selection{}); err != nil || !report.Valid {
 		t.Fatalf("a project without an extension manifest was resolved: %v %+v", err, report.Diagnostics)
 	}
-	if report, err := BuildFeatureTaskValidationResult(ws, Selection{}); err != nil || !report.Valid {
+	if report, err := buildFeatureTaskValidationResult(ws, Selection{}); err != nil || !report.Valid {
 		t.Fatalf("a project without an extension manifest was resolved by the task: %v %+v", err, report.Diagnostics)
 	}
 }

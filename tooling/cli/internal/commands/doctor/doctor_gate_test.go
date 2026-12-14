@@ -80,18 +80,18 @@ func TestDoctorPreflight_DevPermissive(t *testing.T) {
 
 // TestDoctorPreflight_IsThinCompositionOverDoctorRun asserts DoctorPreflight adds
 // no check or waiver logic of its own: over a tree with no committed waiver file
-// (hence no clock dependency), its report is byte-identical to DoctorRun with any
+// (hence no clock dependency), its report is byte-identical to doctorRun with any
 // pinned clock, and their block/pass decisions agree. This pins the "reuse the
 // engine as-is; the gate only wires it" constraint.
 func TestDoctorPreflight_IsThinCompositionOverDoctorRun(t *testing.T) {
 	projects := []*workspace.Project{proj("missing-config"), proj("security-defaults"), proj("clean")}
 	preReport, preErr := DoctorPreflight(doctorTestdataRoot, projects, doctor.ProfileProduction)
-	runReport, runErr := DoctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock)
+	runReport, runErr := doctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock, nil)
 
 	pre, _ := json.MarshalIndent(preReport, "", "  ")
 	run, _ := json.MarshalIndent(runReport, "", "  ")
 	if !bytes.Equal(pre, run) {
-		t.Fatalf("DoctorPreflight must match DoctorRun on a clock-independent tree:\n--- preflight:\n%s\n--- run:\n%s", pre, run)
+		t.Fatalf("DoctorPreflight must match doctorRun on a clock-independent tree:\n--- preflight:\n%s\n--- run:\n%s", pre, run)
 	}
 	if (preErr == nil) != (runErr == nil) {
 		t.Fatalf("block/pass parity mismatch: preflight err=%v, run err=%v", preErr, runErr)

@@ -42,41 +42,41 @@ type CompressionIdentity struct {
 	Implementation string `json:"implementation"`
 }
 
-// FilePlan binds an in-image destination to source bytes. Derived identifies a
+// filePlanEntry binds an in-image destination to source bytes. Derived identifies a
 // deterministic recipe whose output depends on the image identity itself; its
 // concrete fingerprint is bound after that output has been staged.
-type FilePlan struct {
+type filePlanEntry struct {
 	Path        string             `json:"path"`
 	Mode        int64              `json:"mode"`
 	Fingerprint *SourceFingerprint `json:"fingerprint,omitempty"`
 	Derived     string             `json:"derived,omitempty"`
 }
 
-// LayerKind identifies how a layer's filesystem bytes are supplied.
-type LayerKind string
+// layerKind identifies how a layer's filesystem bytes are supplied.
+type layerKind string
 
 const (
 	// LayerKindFiles is a deterministic tar synthesized from individual files.
-	LayerKindFiles LayerKind = "files"
+	LayerKindFiles layerKind = "files"
 	// LayerKindTarball is a prebuilt filesystem tar stream.
-	LayerKindTarball LayerKind = "tarball"
+	LayerKindTarball layerKind = "tarball"
 )
 
-// LayerPlan is the canonical, machine-independent identity of one layer.
-type LayerPlan struct {
+// layerPlanEntry is the canonical, machine-independent identity of one layer.
+type layerPlanEntry struct {
 	Version     int                 `json:"version"`
-	Kind        LayerKind           `json:"kind"`
+	Kind        layerKind           `json:"kind"`
 	Compression CompressionIdentity `json:"compression"`
-	Files       []FilePlan          `json:"files,omitempty"`
+	Files       []filePlanEntry     `json:"files,omitempty"`
 	Tarball     *SourceFingerprint  `json:"tarball,omitempty"`
 }
 
-// LayerKey returns the content-addressed cache key for the exact compressed
+// layerKey returns the content-addressed cache key for the exact compressed
 // layer bytes. Every derived file must be bound before a key can be produced.
-type LayerKey string
+type layerKey string
 
 // Key returns the versioned cache identity for the planned layer.
-func (p LayerPlan) Key() (LayerKey, error) {
+func (p layerPlanEntry) Key() (layerKey, error) {
 	if p.Version != LayerPlanVersion {
 		return "", fmt.Errorf("unsupported layer plan version %d", p.Version)
 	}
@@ -122,7 +122,7 @@ func (p LayerPlan) Key() (LayerKey, error) {
 	material := struct {
 		Domain      string              `json:"domain"`
 		Version     int                 `json:"version"`
-		Kind        LayerKind           `json:"kind"`
+		Kind        layerKind           `json:"kind"`
 		Compression CompressionIdentity `json:"compression"`
 		Files       []keyFile           `json:"files,omitempty"`
 		Tarball     *SourceFingerprint  `json:"tarball,omitempty"`
@@ -135,16 +135,16 @@ func (p LayerPlan) Key() (LayerKey, error) {
 		return "", err
 	}
 	sum := sha256.Sum256(encoded)
-	return LayerKey(hex.EncodeToString(sum[:])), nil
+	return layerKey(hex.EncodeToString(sum[:])), nil
 }
 
 // ImagePlan is a reusable snapshot of source identities and the complete
 // content-addressed image identity. The local spec is deliberately excluded
 // from JSON: host paths are execution details, never identity material.
 type ImagePlan struct {
-	Version  int         `json:"version"`
-	Identity string      `json:"identity"`
-	Layers   []LayerPlan `json:"layers"`
+	Version  int              `json:"version"`
+	Identity string           `json:"identity"`
+	Layers   []layerPlanEntry `json:"layers"`
 
 	spec Spec
 }
@@ -167,7 +167,7 @@ func NewImagePlan(spec Spec, opts PlanOptions) (*ImagePlan, error) {
 	spec = cloneSpec(spec)
 	plan := &ImagePlan{
 		Version: ImagePlanVersion,
-		Layers:  make([]LayerPlan, len(spec.Layers)),
+		Layers:  make([]layerPlanEntry, len(spec.Layers)),
 		spec:    spec,
 	}
 	matchedDerived := make(map[string]bool, len(opts.DerivedFiles))
@@ -175,7 +175,7 @@ func NewImagePlan(spec Spec, opts PlanOptions) (*ImagePlan, error) {
 		if layer.Tarball != "" && len(layer.Files) > 0 {
 			return nil, fmt.Errorf("layer %d declares both files and tarball", layerIndex)
 		}
-		layerPlan := LayerPlan{
+		layerPlan := layerPlanEntry{
 			Version:     LayerPlanVersion,
 			Kind:        LayerKindFiles,
 			Compression: currentCompressionIdentity(),
@@ -193,12 +193,12 @@ func NewImagePlan(spec Spec, opts PlanOptions) (*ImagePlan, error) {
 
 		files := append([]File(nil), layer.Files...)
 		sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-		layerPlan.Files = make([]FilePlan, 0, len(files))
+		layerPlan.Files = make([]filePlanEntry, 0, len(files))
 		for fileIndex, file := range files {
 			if fileIndex > 0 && files[fileIndex-1].Path == file.Path {
 				return nil, fmt.Errorf("layer %d contains duplicate image path %s", layerIndex, file.Path)
 			}
-			filePlan := FilePlan{Path: file.Path, Mode: file.Mode}
+			filePlan := filePlanEntry{Path: file.Path, Mode: file.Mode}
 			if derived, ok := opts.DerivedFiles[file.Path]; ok {
 				if derived == "" {
 					return nil, fmt.Errorf("derived file %s has an empty recipe identity", file.Path)
@@ -322,7 +322,7 @@ func imagePlanIdentity(plan *ImagePlan) (string, error) {
 	}
 	type identityLayer struct {
 		Version     int                 `json:"version"`
-		Kind        LayerKind           `json:"kind"`
+		Kind        layerKind           `json:"kind"`
 		Compression CompressionIdentity `json:"compression"`
 		Files       []identityFile      `json:"files,omitempty"`
 		Tarball     *SourceFingerprint  `json:"tarball,omitempty"`

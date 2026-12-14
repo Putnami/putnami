@@ -30,7 +30,7 @@ func TestDoctorReportsAProjectWithoutAReadme(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, profile := range doctor.ProfileValues {
-		report, err := DoctorRun(root, []*workspace.Project{proj("bare"), proj("documented"), proj("miscased")}, profile, doctorTestClock)
+		report, err := doctorRun(root, []*workspace.Project{proj("bare"), proj("documented"), proj("miscased")}, profile, doctorTestClock, nil)
 		if err != nil {
 			t.Fatalf("profile %s: a missing README blocked the run: %v", profile, err)
 		}
@@ -63,7 +63,7 @@ func TestDoctorExemptsATemplateFromTheReadmeCheck(t *testing.T) {
 	}
 	template := &workspace.Project{ID: "/tpl", Path: "tpl", Type: "template"}
 	client := &workspace.Project{ID: "/client", Path: "client", GeneratedClient: &workspace.GeneratedClientBinding{}}
-	report, err := DoctorRun(root, []*workspace.Project{template, client}, doctor.ProfileProduction, doctorTestClock)
+	report, err := doctorRun(root, []*workspace.Project{template, client}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestDoctorAcceptsAReadmeThatLinksToAFile(t *testing.T) {
 	if err := os.Symlink(filepath.Join("doc", "index.md"), filepath.Join(root, "linked", "README.md")); err != nil {
 		t.Skipf("this host cannot create a symbolic link: %v", err)
 	}
-	report, err := DoctorRun(root, []*workspace.Project{proj("linked")}, doctor.ProfileProduction, doctorTestClock)
+	report, err := doctorRun(root, []*workspace.Project{proj("linked")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

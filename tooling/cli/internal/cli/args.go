@@ -41,18 +41,6 @@ type ParsedArgs struct {
 	Err error
 }
 
-// ParseArgs parses CLI arguments into structured form.
-// It handles multi-command syntax (lint,test,build), aliases, global flags,
-// and passes remaining flags through for job processes.
-//
-// extensionGroups lists structured command-group names contributed by
-// extensions (e.g. {"cloud": true} for "putnami cloud login"). Pass nil
-// when no extension groups are known — only built-in structured commands
-// will then be recognized.
-func ParseArgs(args []string, userAliases map[string]string, extensionGroups map[string]bool) *ParsedArgs {
-	return parseArgs(args, commandAliases{user: userAliases}, extensionGroups)
-}
-
 // commandAliases are the alias tables a command name resolves through, in
 // precedence order: the verb vocabulary of the loaded extensions, then the
 // workspace's own. The core declares no alias.
@@ -68,8 +56,9 @@ type commandAliases struct {
 	// extension is loaded.
 	groupCommand func(group, word string) string
 	// groupSubcommand reports whether word names a subcommand of an extension
-	// group (extension.LookupSubcommand). It is nil through ParseArgs and in
-	// provider mode; with no extension loaded it reports false.
+	// group (extension.LookupSubcommand). It is nil when the caller gives no
+	// lookup, as the bootstrap parse does, and in provider mode; with no
+	// extension loaded it reports false.
 	groupSubcommand func(group, word string) bool
 }
 
@@ -97,8 +86,15 @@ func watchCommands(result *ParsedArgs, aliases commandAliases, extensionGroups m
 	return result.Commands
 }
 
-// parseArgs is ParseArgs with every alias table: App.Run adds the vocabulary
-// aliases of the extensions it discovered.
+// parseArgs parses CLI arguments into structured form.
+// It handles multi-command syntax (lint,test,build), aliases, global flags,
+// and passes remaining flags through for job processes.
+//
+// aliases holds every alias table: App.Run adds the vocabulary aliases of the
+// extensions it discovered. extensionGroups lists structured command-group
+// names contributed by extensions (e.g. {"cloud": true} for "putnami cloud
+// login"). Pass nil when no extension groups are known — only built-in
+// structured commands will then be recognized.
 func parseArgs(args []string, aliases commandAliases, extensionGroups map[string]bool) *ParsedArgs {
 	result := &ParsedArgs{
 		OriginalArgs: append([]string(nil), args...),

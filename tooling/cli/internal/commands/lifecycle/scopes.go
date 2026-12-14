@@ -14,8 +14,8 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// ScopeInfo describes a scope for display and JSONL output.
-type ScopeInfo struct {
+// scopeInfo describes a scope for display and JSONL output.
+type scopeInfo struct {
 	Path     string            `json:"path"`
 	Projects []string          `json:"projects,omitempty"`
 	Tags     []string          `json:"tags,omitempty"`
@@ -67,14 +67,14 @@ func ScopesList(wsRoot string, cfg *wsproto.Config, outputFormat string, warning
 }
 
 // collectScopeInfos gathers scope information from all configured scopes.
-func collectScopeInfos(wsRoot string, cfg *wsproto.Config, ws *workspace.Workspace) []ScopeInfo {
-	var scopes []ScopeInfo
+func collectScopeInfos(wsRoot string, cfg *wsproto.Config, ws *workspace.Workspace) []scopeInfo {
+	var scopes []scopeInfo
 
 	for _, scopePath := range workspace.ScopePaths(wsRoot, cfg) {
 		scopeDir := filepath.Join(wsRoot, scopePath)
 		sc := wsproto.ReadScopeConfig(scopeDir)
 
-		info := ScopeInfo{
+		info := scopeInfo{
 			Path: scopePath,
 		}
 

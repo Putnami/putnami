@@ -39,7 +39,7 @@ func TestImagePlanV2_StableIdentityAndLayerKey(t *testing.T) {
 	if len(key) != 64 {
 		t.Fatalf("layer key = %q, want full sha256", key)
 	}
-	const wantLayerKey LayerKey = "2e51fddedaf4d7866f000e3e17a487360ae6ff62afd5fe92de31b445b18c94ed"
+	const wantLayerKey layerKey = "2e51fddedaf4d7866f000e3e17a487360ae6ff62afd5fe92de31b445b18c94ed"
 	if key != wantLayerKey {
 		t.Fatalf("layer key = %s, want v1 compatibility key %s", key, wantLayerKey)
 	}

@@ -22,16 +22,14 @@ func TestAPOMListsItsDeclaredVersions(t *testing.T) {
 	spectest.Proves(t, feature, "maven-dependency-changes", "a-pom-lists-its-declared-versions")
 	// The POMs of this repository's Maven sample: a Spring Boot parent, and
 	// a module whose dependencies take their versions from it.
-	module := func(coordinates string) bool {
-		return coordinates == "dev.putnami.samples:java-maven-sample" || coordinates == "dev.putnami.samples:library" || coordinates == "dev.putnami.samples:application"
-	}
+	modules := Detection{Modules: []string{"dev.putnami.samples:application", "dev.putnami.samples:java-maven-sample", "dev.putnami.samples:library"}}
 	for name, want := range map[string]map[string][]string{
 		"spring/pom.xml": {"org.springframework.boot:spring-boot-starter-parent": {"3.5.16"}},
 		// The parent and the library are modules; the other dependencies
 		// state no version.
 		"spring/application/pom.xml": {},
 	} {
-		got, err := ReadDeclaredVersions(readTestdata(t, name), module)
+		got, err := modules.ReadDeclared(POM, readTestdata(t, name))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -40,7 +38,7 @@ func TestAPOMListsItsDeclaredVersions(t *testing.T) {
 		}
 	}
 	// Without the modules, the parent and the library are packages too.
-	got, err := ReadDeclaredVersions(readTestdata(t, "spring/application/pom.xml"), nil)
+	got, err := (Detection{}).ReadDeclared(POM, readTestdata(t, "spring/application/pom.xml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +46,7 @@ func TestAPOMListsItsDeclaredVersions(t *testing.T) {
 		t.Errorf("without modules: %v, want %v", got, want)
 	}
 
-	got, err = ReadDeclaredVersions([]byte(`<project>
+	got, err = (Detection{Modules: []string{"com.acme:shop"}}).ReadDeclared(POM, []byte(`<project>
   <parent><groupId>com.acme</groupId><artifactId>shop</artifactId><version>2.0.0</version></parent>
   <artifactId>pricing</artifactId>
   <version>${revision}</version>
@@ -85,7 +83,7 @@ func TestAPOMListsItsDeclaredVersions(t *testing.T) {
       </dependencyManagement>
     </profile>
   </profiles>
-</project>`), func(coordinates string) bool { return coordinates == "com.acme:shop" })
+</project>`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +103,7 @@ func TestAPOMListsItsDeclaredVersions(t *testing.T) {
 		"not a project": `<settings><artifactId>a</artifactId></settings>`,
 		"no artifactId": `<project><groupId>a</groupId></project>`,
 	} {
-		if _, err := ReadDeclaredVersions([]byte(content), nil); err == nil {
+		if _, err := (Detection{}).ReadDeclared(POM, []byte(content)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}

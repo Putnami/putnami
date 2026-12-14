@@ -144,7 +144,7 @@ func namedToJobs(answer extensionproto.NativeRegistryCredential) bool {
 // not the child's.
 func nativeCredentialChildEnv(env []string) []string {
 	for _, key := range []string{
-		ProvidersEnv, CallerDirEnv, InvocationDirEnv,
+		ProvidersEnv, callerDirEnv, invocationDirEnv,
 		cache.ObjectCacheSocketEnv, cache.CacheTrustEnv,
 		hostrpcproto.SocketEnv, hostrpcproto.TokenEnv,
 		extensionproto.JobCredentialFDEnv, extensionproto.NativeRegistryCredentialsEnv,

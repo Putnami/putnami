@@ -62,8 +62,8 @@ func TestSourceBindingRecordTakesTheExecutableBitFromTheIndexWithoutAHostExecBit
 	}
 	indexMode := ""
 	for _, entry := range snapshot.tracked {
-		if entry.path == "tool.sh" {
-			indexMode = entry.mode
+		if entry.Path == "tool.sh" {
+			indexMode = entry.Mode
 		}
 	}
 	if indexMode != string(protocaps.SourceModeExecutable) {

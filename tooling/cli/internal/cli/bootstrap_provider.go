@@ -84,7 +84,7 @@ func openBootstrapProvider(ctx context.Context, args []string, wsRoot string, pr
 // Otherwise the install provider does, read from the --providers flags of args
 // and fromEnv, the PUTNAMI_PROVIDERS value, as invocationProviders reads them.
 func bootstrapSource(args []string, fromEnv string, hosted bool) (source string, enabled bool) {
-	providers, source, err := invocationProviders(ParseArgs(args, nil, nil).Global.Providers, fromEnv)
+	providers, source, err := invocationProviders(parseArgs(args, commandAliases{}, nil).Global.Providers, fromEnv)
 	install := err == nil && slices.Contains(credentialprovider.Purposes(providers), registry.PurposeRead)
 	switch {
 	case hosted && install:

@@ -238,7 +238,7 @@ func handwritten() { _, _ = client.NewBuilder().BaseURL(service).Build() }
 			Credentials:     map[string]clientcontract.CredentialProfile{},
 		},
 	}
-	report := Report{Providers: []ProviderReport{{
+	report := Report{Providers: []providerReport{{
 		Project: "services/catalog", Classification: ClassificationFirstParty, ServiceID: "catalog",
 		Clients: []clientReport{{Project: "services/catalog", Language: clientcontract.GeneratedLanguageGo,
 			ImportPath: "example.dev/catalog/clients/go",
@@ -302,7 +302,7 @@ func catalog() { _, _ = client.NewBuilder().BaseURL(catalogURL).Build() }
 }
 
 func TestAdaptationQueueUsesEveryActualGeneratedBindingSymbol(t *testing.T) {
-	report := Report{Providers: []ProviderReport{{
+	report := Report{Providers: []providerReport{{
 		Project: "providers/catalog", Classification: ClassificationFirstParty, ServiceID: "catalog-service",
 		Clients: []clientReport{{
 			Project: "clients/catalog", Language: clientcontract.GeneratedLanguageTypeScript, ImportPath: "@acme/catalog-client",
@@ -577,7 +577,7 @@ func call() { _, _ = http.Get("catalog-service") }
 			Credentials:     map[string]clientcontract.CredentialProfile{},
 		},
 	}
-	providerReport := ProviderReport{
+	reported := providerReport{
 		Project: "providers/catalog", Classification: ClassificationFirstParty, ServiceID: "catalog-service",
 		Clients: []clientReport{{
 			Project: "clients/catalog-ts", Language: clientcontract.GeneratedLanguageTypeScript, ImportPath: "@acme/catalog-client",
@@ -599,7 +599,7 @@ func call() { _, _ = http.Get("catalog-service") }
 		return byPath
 	}
 
-	got := messages(Report{Providers: []ProviderReport{providerReport}})
+	got := messages(Report{Providers: []providerReport{reported}})
 	wantTS := "handwritten first-party transport to catalog-service must be replaced by the generated binding: " +
 		"import @acme/catalog-client and call registerCatalogClient (CatalogClient) (transport=http symbol=fetch fingerprint="
 	if !strings.HasPrefix(got["consumer/call.ts"], wantTS) {

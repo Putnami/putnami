@@ -78,7 +78,7 @@ func TestCutReaderReadsOnlyTheCandidateCut(t *testing.T) {
 	}
 	for _, refused := range []struct {
 		root, relative string
-		kind           ReaderErrorKind
+		kind           readerErrorCode
 	}{
 		{"billing", "dangling.json", ReaderErrorUnsupportedFile},
 		{"billing", "to-ignored.json", ReaderErrorUnsupportedFile},

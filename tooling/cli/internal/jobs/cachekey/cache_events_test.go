@@ -187,15 +187,7 @@ func TestJobResultCacheRoundTrips(t *testing.T) {
 		t.Fatalf("actionResultFromEntryResult without events kept %#v", withoutEvents.Events)
 	}
 
-	fromAction := JobResultFromActionResult(action)
-	if fromAction.Status != entry.Status || fromAction.Error.Code != entry.Error.Code || !reflect.DeepEqual(fromAction.Data, entry.Data) {
-		t.Fatalf("jobResultFromActionResult = %#v", fromAction)
-	}
-	if fromAction.ReuseKind() != jobmodel.ReuseNone {
-		t.Fatalf("remote action result unexpectedly retained run-local reuse outcome: %#v", fromAction)
-	}
-
-	if JobResultFromEntryResult(nil).Status != "" || EntryResultFromJobResult(nil).Status != "" || JobResultFromActionResult(nil).Status != "" {
+	if JobResultFromEntryResult(nil).Status != "" || EntryResultFromJobResult(nil).Status != "" {
 		t.Fatal("nil result conversions should return empty results")
 	}
 }
@@ -219,15 +211,6 @@ func TestSourceMutationMarkerRoundTripsWithoutLeakingIntoResultData(t *testing.T
 	}
 	if _, leaked := fromEntry.Data[sourceMutationDataKey]; leaked {
 		t.Fatalf("cache-private marker leaked into local result data: %#v", fromEntry.Data)
-	}
-
-	action := ActionResultFromEntryResult(entry, 0, 0, false)
-	fromAction := JobResultFromActionResult(action)
-	if !fromAction.SourceMutated || !reflect.DeepEqual(fromAction.Data, job.Data) {
-		t.Fatalf("remote cache round trip = %#v, want marker plus public data %#v", fromAction, job.Data)
-	}
-	if _, leaked := fromAction.Data[sourceMutationDataKey]; leaked {
-		t.Fatalf("cache-private marker leaked into remote result data: %#v", fromAction.Data)
 	}
 }
 

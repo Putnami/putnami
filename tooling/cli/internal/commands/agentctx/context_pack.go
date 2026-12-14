@@ -999,16 +999,6 @@ func contextPack(ws *workspace.Workspace, projects []*workspace.Project, languag
 	return report, nil
 }
 
-// ContextPackCommand is the `putnami context pack [--project <id|name>]
-// [--task <name>]` entrypoint: it resolves the target projects and the
-// workspace revision, builds their documents, and prints them. With --task it
-// prints the task's page and its references instead (contextTaskPack). It
-// writes no file. cliVersion is the running CLI version, stamped into every
-// document's provenance.
-func ContextPackCommand(wsRoot string, args []string, outputFormat, cliVersion string) error {
-	return ContextPackCommandWith(wsRoot, args, outputFormat, cliVersion, ContextPackSelection{})
-}
-
 // ContextPackSelection carries the CLI-global selection flags context pack
 // reads: --impacted and its --baseline select the files of the change.
 type ContextPackSelection struct {
@@ -1016,9 +1006,14 @@ type ContextPackSelection struct {
 	Baseline string
 }
 
-// ContextPackCommandWith is ContextPackCommand with the global selection. With
+// ContextPackCommandWith is the `putnami context pack [--project <id|name>]
+// [--task <name>]` entrypoint: it resolves the target projects and the
+// workspace revision, builds their documents, and prints them. With --task it
+// prints the task's page and its references instead (contextTaskPack). With
 // --files, or --impacted, it prints the checks that apply to the files
-// instead of the documents (contextFileChecks).
+// instead of the documents (contextFileChecks), under the global selection.
+// It writes no file. cliVersion is the running CLI version, stamped into every
+// document's provenance.
 func ContextPackCommandWith(wsRoot string, args []string, outputFormat, cliVersion string, selection ContextPackSelection) error {
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {

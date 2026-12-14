@@ -45,9 +45,9 @@ func Purposes(providers []string) []string {
 	return slices.Compact(purposes)
 }
 
-// Opener starts the provider session. A nil session with a nil error means no
+// sessionOpener starts the provider session. A nil session with a nil error means no
 // provider serves this invocation.
-type Opener func(ctx context.Context) (*Session, error)
+type sessionOpener func(ctx context.Context) (*Session, error)
 
 // Broker serves bearers for the purposes a process enabled. It starts the
 // provider on the first credential a consumer asks for, and asks it at most
@@ -57,7 +57,7 @@ type Opener func(ctx context.Context) (*Session, error)
 // purpose share one exchange. A Broker is safe for concurrent use.
 type Broker struct {
 	purposes map[string]*purposeCache
-	open     Opener
+	open     sessionOpener
 	now      func() time.Time
 	timeout  time.Duration
 	// releaseTimeout bounds one publication-v1 release (defaultReleaseTimeout).
@@ -119,7 +119,7 @@ func WithRunCredential(bearer string) Option {
 
 // NewBroker returns a broker for purposes that opens its provider with open.
 // A purpose outside purposes is never asked for.
-func NewBroker(purposes []string, open Opener, options ...Option) *Broker {
+func NewBroker(purposes []string, open sessionOpener, options ...Option) *Broker {
 	broker := &Broker{
 		purposes: make(map[string]*purposeCache, len(purposes)),
 		open:     open,
@@ -150,7 +150,7 @@ func (b *Broker) Enabled(purpose string) bool {
 // and port. served is false when the purpose is not enabled, when the
 // provider holds no credential for it, and when the credential names other
 // hosts; the caller then authenticates as it would without a provider. An
-// error is a refusal (*RefusalError) or a provider failure, and the caller
+// error is a refusal (*refusalError) or a provider failure, and the caller
 // must not fall back to another credential. A refusal fails every target of
 // its purpose, whatever its host: it carries no hosts.
 func (b *Broker) Bearer(ctx context.Context, purpose string, target *url.URL) (bearer string, served bool, err error) {
@@ -189,7 +189,7 @@ func (b *Broker) credential(ctx context.Context, purpose string) (*registry.Cred
 		// caller asks again.
 		return nil, err
 	}
-	var refusal *RefusalError
+	var refusal *refusalError
 	cache.answered, cache.credential, cache.err = true, credential, err
 	switch {
 	case credential != nil:
@@ -217,7 +217,7 @@ func (b *Broker) fetch(ctx context.Context, purpose string) (*registry.Credentia
 		session.markDead(fmt.Errorf("the credential provider did not answer a %s credential within %s", purpose, b.timeout))
 	}
 	if err != nil {
-		var refusal *RefusalError
+		var refusal *refusalError
 		if errors.As(err, &refusal) {
 			return nil, time.Time{}, err
 		}

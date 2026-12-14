@@ -73,7 +73,7 @@ func TestParseArgs_SwitchTakesAnInlineBoolean(t *testing.T) {
 // leaves watch off and hands the job no undeclared --no-watch.
 func TestParseArgs_WatchFalseOutsideServeOnlyLeavesWatchOff(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"test", "--projects", "app", "--watch=false"}, nil, nil)
+	parsed := parseArgs([]string{"test", "--projects", "app", "--watch=false"}, commandAliases{}, nil)
 	if parsed.Err != nil || parsed.Global.Watch || len(parsed.RawJobArgs) != 0 {
 		t.Errorf("watch=%v raw=%v err=%v, want watch off and no tokens", parsed.Global.Watch, parsed.RawJobArgs, parsed.Err)
 	}
@@ -83,7 +83,7 @@ func TestParseArgs_WatchFalseOutsideServeOnlyLeavesWatchOff(t *testing.T) {
 func TestParseArgs_FalseOnAPairedSwitchIsItsOtherHalf(t *testing.T) {
 	t.Parallel()
 	for spelling, want := range map[string]bool{"--color=false": false, "--no-color=false": true} {
-		parsed := ParseArgs([]string{"build", spelling}, nil, nil)
+		parsed := parseArgs([]string{"build", spelling}, commandAliases{}, nil)
 		if parsed.Err != nil || parsed.Global.Color == nil || *parsed.Global.Color != want {
 			t.Errorf("%s: color=%v err=%v, want %v", spelling, parsed.Global.Color, parsed.Err, want)
 		}
@@ -119,19 +119,19 @@ func TestParseArgs_PassthroughTokensReachTheJob(t *testing.T) {
 		{[]string{"run", "app", "--", "--", "--verbose"}, []string{"--", "--", "--verbose"}},
 	}
 	for _, tc := range cases {
-		parsed := ParseArgs(tc.args, nil, nil)
+		parsed := parseArgs(tc.args, commandAliases{}, nil)
 		if parsed.Err != nil {
-			t.Fatalf("ParseArgs(%q) = %v", tc.args, parsed.Err)
+			t.Fatalf("parseArgs(%q) = %v", tc.args, parsed.Err)
 		}
 		if !reflect.DeepEqual(parsed.RawJobArgs, tc.want) {
-			t.Errorf("ParseArgs(%q).RawJobArgs = %q, want %q", tc.args, parsed.RawJobArgs, tc.want)
+			t.Errorf("parseArgs(%q).RawJobArgs = %q, want %q", tc.args, parsed.RawJobArgs, tc.want)
 		}
 		g := parsed.Global
 		if g.Verbose || g.Watch || g.Help || g.Quiet || g.Output != "" || g.Projects != "app" {
-			t.Errorf("ParseArgs(%q) bound a payload token: %+v", tc.args, g)
+			t.Errorf("parseArgs(%q) bound a payload token: %+v", tc.args, g)
 		}
 	}
-	parsed := ParseArgs([]string{"run", "app", "--verbose", "--", "--quiet"}, nil, nil)
+	parsed := parseArgs([]string{"run", "app", "--verbose", "--", "--quiet"}, commandAliases{}, nil)
 	if !parsed.Global.Verbose || parsed.Global.Quiet || !reflect.DeepEqual(parsed.RawJobArgs, []string{"--", "--quiet"}) {
 		t.Errorf("a flag before the separator: %+v %q", parsed.Global, parsed.RawJobArgs)
 	}
@@ -140,9 +140,9 @@ func TestParseArgs_PassthroughTokensReachTheJob(t *testing.T) {
 // A value-taking global flag never takes the separator as its value.
 func TestParseArgs_ValueFlagBeforePassthroughHasNoValue(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--projects", "--", "app"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--projects", "--", "app"}, commandAliases{}, nil)
 	if parsed.Err == nil || !strings.Contains(parsed.Err.Error(), "flag --projects requires a value") {
-		t.Errorf("ParseArgs = %v, want a usage error naming --projects", parsed.Err)
+		t.Errorf("parseArgs = %v, want a usage error naming --projects", parsed.Err)
 	}
 }
 

@@ -75,7 +75,7 @@ func buildFileLayer(layer Layer, blobPath string, mediaType types.MediaType) (v1
 	return buildPlannedFileLayer(layer, nil, blobPath, mediaType)
 }
 
-func buildPlannedFileLayer(layer Layer, plan *LayerPlan, blobPath string, mediaType types.MediaType) (v1.Layer, error) {
+func buildPlannedFileLayer(layer Layer, plan *layerPlanEntry, blobPath string, mediaType types.MediaType) (v1.Layer, error) {
 	f, err := os.OpenFile(blobPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return nil, err

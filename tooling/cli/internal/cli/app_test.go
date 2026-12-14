@@ -214,7 +214,7 @@ func TestRunWithConfigHooks_BeforeFailureRecordsTelemetryEnd(t *testing.T) {
 	}
 	markTelemetryNoticeShown(t, home)
 
-	parsed := ParseArgs([]string{"build"}, nil, nil)
+	parsed := parseArgs([]string{"build"}, commandAliases{}, nil)
 	cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 		CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 	}}
@@ -245,7 +245,7 @@ func TestRunWithConfigHooks_HookOptOutDiscardsTelemetry(t *testing.T) {
 	}
 	markTelemetryNoticeShown(t, home)
 
-	parsed := ParseArgs([]string{"build"}, nil, nil)
+	parsed := parseArgs([]string{"build"}, commandAliases{}, nil)
 	cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 		CLI: &wsproto.HookPhaseConfig{Before: []string{
 			`printf '%s\n' '{"enabled":false}' > "$HOME/.putnami-telemetry.json"`,
@@ -278,7 +278,7 @@ func TestRunWithConfigHooks_NoticeAppearsOnceInAnyMode(t *testing.T) {
 			originalTTY := stderrIsTTY
 			stderrIsTTY = func() bool { return tty }
 			t.Cleanup(func() { stderrIsTTY = originalTTY })
-			parsed := ParseArgs([]string{"build"}, nil, nil)
+			parsed := parseArgs([]string{"build"}, commandAliases{}, nil)
 			cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 				CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 			}}
@@ -330,7 +330,7 @@ func TestRunTerminalSession_DeliveryFollowsTheRunContext(t *testing.T) {
 		defer server.Close()
 		t.Setenv("PUTNAMI_TELEMETRY_ENDPOINT", server.URL)
 
-		parsed := ParseArgs([]string{"build"}, nil, nil)
+		parsed := parseArgs([]string{"build"}, commandAliases{}, nil)
 		cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 			CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 		}}
@@ -382,7 +382,7 @@ func TestRunTerminalSession_DeliveryFollowsTheRunContext(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		parsed := ParseArgs([]string{"build"}, nil, nil)
+		parsed := parseArgs([]string{"build"}, commandAliases{}, nil)
 		cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 			CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 		}}
@@ -405,7 +405,7 @@ func TestRunTerminalSession_DeliveryFollowsTheRunContext(t *testing.T) {
 		var drains atomic.Int32
 		drainTelemetry = func(context.Context) { drains.Add(1) }
 
-		parsed := ParseArgs([]string{"build"}, nil, nil)
+		parsed := parseArgs([]string{"build"}, commandAliases{}, nil)
 		cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 			CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 		}}

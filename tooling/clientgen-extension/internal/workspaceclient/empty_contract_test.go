@@ -287,7 +287,7 @@ func call() { _, _ = http.Get("gomod-server") }
 			Credentials:     map[string]clientcontract.CredentialProfile{},
 		},
 	}
-	report := Report{Providers: []ProviderReport{{
+	report := Report{Providers: []providerReport{{
 		Project: "services/gomod-server", Classification: ClassificationFirstParty,
 		ServiceID: "gomod-server", EmptyContract: true,
 	}}}

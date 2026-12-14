@@ -2,9 +2,7 @@ package git
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
-	"strings"
 
 	protocaps "go.putnami.dev/protocol/capabilities"
 	"go.putnami.dev/sdk/extension/gitread"
@@ -36,7 +34,7 @@ type SourceBindingMetrics struct {
 // bytes nor introduces process-global instrumentation that could mix concurrent
 // callers' measurements.
 func ProjectSourceBindingMeasured(repoRoot, projectRoot string) (string, SourceBindingMetrics, error) {
-	if _, _, err := sourceBindingRoots(repoRoot, projectRoot); err != nil {
+	if _, _, err := sourcebinding.Roots(repoRoot, projectRoot); err != nil {
 		return "", SourceBindingMetrics{}, err
 	}
 	snapshot, metrics, err := ReadSourceBindingSnapshot(repoRoot)
@@ -55,12 +53,8 @@ func ProjectSourceBindingMeasured(repoRoot, projectRoot string) (string, SourceB
 // which files belong to a binding even when an existing file's bytes did not.
 type SourceBindingSnapshot struct {
 	repoRoot  string
-	tracked   []sourceBindingIndexEntry
+	tracked   []sourcebinding.IndexEntry
 	untracked []string
-}
-
-type sourceBindingIndexEntry struct {
-	mode, objectID, stage, path string
 }
 
 // ReadSourceBindingSnapshot enumerates the repository once, using the same Git
@@ -105,7 +99,7 @@ func sourceBindingSnapshotFromGit(repoRoot string) (*SourceBindingSnapshot, Sour
 		if !ok {
 			return nil, metrics, fmt.Errorf("enumerate tracked project source: malformed ls-files stage entry")
 		}
-		snapshot.tracked = append(snapshot.tracked, sourceBindingIndexEntry{mode, objectID, stage, repoPath})
+		snapshot.tracked = append(snapshot.tracked, sourcebinding.IndexEntry{Mode: mode, ObjectID: objectID, Stage: stage, Path: repoPath})
 	}
 	return snapshot, metrics, nil
 }
@@ -125,7 +119,7 @@ func sourceBindingSnapshotInProcess(repoRoot string) (*SourceBindingSnapshot, in
 	}
 	snapshot := &SourceBindingSnapshot{repoRoot: repoRoot, untracked: make([]string, 0, len(cut.Untracked))}
 	for _, entry := range cut.Index.Entries {
-		snapshot.tracked = append(snapshot.tracked, sourceBindingIndexEntry{entry.ModeString(), entry.Object, entry.StageString(), entry.Path})
+		snapshot.tracked = append(snapshot.tracked, sourcebinding.IndexEntry{Mode: entry.ModeString(), ObjectID: entry.Object, Stage: entry.StageString(), Path: entry.Path})
 	}
 	for _, untracked := range cut.Untracked {
 		snapshot.untracked = append(snapshot.untracked, untracked.Listed())
@@ -142,69 +136,8 @@ func (snapshot *SourceBindingSnapshot) ProjectSourceBindingMeasured(projectRoot 
 		metrics.SpawnedProcesses++
 		return gitread.Run(root, args...)
 	}
-	projectRoot, projectRel, err := sourceBindingRoots(snapshot.repoRoot, projectRoot)
-	if err != nil {
-		return "", metrics, err
-	}
-	contains := func(repoPath string) bool {
-		return projectRel == "." || repoPath == projectRel || strings.HasPrefix(repoPath, projectRel+"/")
-	}
-
-	records := make([]protocaps.SourceBindingFile, 0)
-	seen := make(map[string]bool)
-	for _, entry := range snapshot.tracked {
-		if !contains(entry.path) {
-			continue
-		}
-		if entry.stage != "0" {
-			return "", metrics, fmt.Errorf("enumerate tracked project source: unmerged index stage %s for %q", entry.stage, entry.path)
-		}
-		record, exists, recordErr := sourcebinding.RecordThrough(indexedSourceDigest, runMeasured, snapshot.repoRoot, projectRoot, entry.path, entry.mode, entry.objectID, hostStatsExecBit)
-		if recordErr != nil {
-			return "", metrics, recordErr
-		}
-		if exists {
-			records = append(records, record)
-			seen[record.Path] = true
-		}
-	}
-	for _, repoPath := range snapshot.untracked {
-		if !contains(repoPath) {
-			continue
-		}
-		record, exists, recordErr := sourcebinding.RecordThrough(indexedSourceDigest, runMeasured, snapshot.repoRoot, projectRoot, repoPath, "", "", hostStatsExecBit)
-		if recordErr != nil {
-			return "", metrics, recordErr
-		}
-		if exists && !seen[record.Path] {
-			records = append(records, record)
-			seen[record.Path] = true
-		}
-	}
-	binding, err := protocaps.ComputeSourceBinding(records)
-	if err != nil {
-		return "", metrics, fmt.Errorf("compute project source binding: %w", err)
-	}
-	return binding, metrics, nil
-}
-
-func sourceBindingRoots(repoRoot, projectRoot string) (string, string, error) {
-	repoRoot, err := filepath.Abs(repoRoot)
-	if err != nil {
-		return "", "", fmt.Errorf("resolve repository root: %w", err)
-	}
-	projectRoot, err = filepath.Abs(projectRoot)
-	if err != nil {
-		return "", "", fmt.Errorf("resolve project root: %w", err)
-	}
-	projectRel, err := filepath.Rel(repoRoot, projectRoot)
-	if err != nil || projectRel == ".." || strings.HasPrefix(projectRel, ".."+string(filepath.Separator)) {
-		return "", "", fmt.Errorf("project root %q is outside repository root", projectRoot)
-	}
-	if _, err := os.Stat(projectRoot); err != nil {
-		return "", "", fmt.Errorf("inspect project root: %w", err)
-	}
-	return projectRoot, filepath.ToSlash(projectRel), nil
+	binding, err := sourcebinding.Project(indexedSourceDigest, runMeasured, snapshot.repoRoot, projectRoot, snapshot.tracked, snapshot.untracked, hostStatsExecBit)
+	return binding, metrics, err
 }
 
 // SourceBindingExcludes reports whether source-v1 leaves the slash-separated,

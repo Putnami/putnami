@@ -210,7 +210,7 @@ func runCollabCommand(t *testing.T, root string, stdin string, args ...string) (
 	t.Helper()
 	exts := collabCommandExtensions(t, root)
 	groups := addCollaborationGroups(extension.CommandGroupNames(exts), root)
-	parsed := ParseArgs(args, nil, groups)
+	parsed := parseArgs(args, commandAliases{}, groups)
 	if parsed.Err != nil {
 		t.Fatalf("the parser rejected %v: %v", args, parsed.Err)
 	}

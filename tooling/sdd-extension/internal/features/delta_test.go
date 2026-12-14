@@ -2,6 +2,7 @@ package features
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -64,11 +65,11 @@ func TestCompareSnapshotsReportsEveryAcceptedCategoryDeterministically(t *testin
 		t.Fatal("comparison mutated caller snapshot order")
 	}
 
-	first, err := MarshalDelta(delta)
+	first, err := marshalDelta(delta)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := MarshalDelta(delta)
+	second, err := marshalDelta(delta)
 	if err != nil || !bytes.Equal(first, second) {
 		t.Fatalf("delta bytes are not deterministic: %v", err)
 	}
@@ -82,11 +83,21 @@ func TestCompareSnapshotsReportsEveryAcceptedCategoryDeterministically(t *testin
 func TestCompareSnapshotsKeepsEmptyCollectionsNonNull(t *testing.T) {
 	revision := Revision{Kind: RevisionKindGit, Commit: "git:" + strings.Repeat("c", 40)}
 	delta := CompareSnapshots(&Snapshot{Revision: revision}, &Snapshot{Revision: revision})
-	data, err := MarshalDelta(delta)
+	data, err := marshalDelta(delta)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(data, []byte("null")) {
 		t.Fatalf("empty delta contains null collections:\n%s", data)
 	}
+}
+
+// marshalDelta emits canonical two-space-indented JSON with one trailing
+// newline, mirroring MarshalSnapshot's deterministic test surface.
+func marshalDelta(delta *Delta) ([]byte, error) {
+	data, err := json.MarshalIndent(canonicalDelta(delta), "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(data, '\n'), nil
 }

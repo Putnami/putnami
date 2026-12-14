@@ -15,27 +15,6 @@ import (
 // of the repository's POMs climbs.
 const maxReferenceDepth = 8
 
-// ReadDeclaredVersions reads the versions one POM declares, Maven having no
-// lockfile, without the rest of its build: each dependency of dependencies
-// and dependencyManagement, in the project and in its profiles, and the
-// parent, as groupId:artifactId at the version it states.
-// ${project.version}, ${project.parent.version}, the groupId references and
-// the POM's own properties, its profiles' included, are resolved; the
-// project's version and groupId default to its parent's. A dependency
-// without a version, or whose name or version keeps a reference that does
-// not resolve, is no package, and neither is one that module names, the
-// repository's own modules; module may be nil. These are the versions the
-// POM declares, not the ones Maven resolves.
-func ReadDeclaredVersions(data []byte, module func(coordinates string) bool) (map[string][]string, error) {
-	p, err := parsePOM(POM, data)
-	if err != nil {
-		return nil, err
-	}
-	out := declared{module: module, packages: map[string][]string{}}
-	out.own(p, nil)
-	return out.packages, nil
-}
-
 // IsDeclaredVersions reports whether a repository path is a POM whose
 // declared versions ReadDeclared reads: a POM of the build, or a pom.xml
 // the head checkout no longer holds, such as a module the change deletes. A
@@ -55,16 +34,26 @@ func (d Detection) IsDeclaredVersions(file string) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
-// ReadDeclared reads the versions a POM of the build declares, with data
-// its content at one side of a change, as ReadDeclaredVersions does, and
-// with the build's other POMs, as the detector read them: a property a
-// parent POM of the repository defines resolves the POM's own dependencies,
-// and a dependency of a module that inherits from it, directly or through
-// other POMs of the repository, whose version only resolves through the
-// properties of this POM or of its parents is one of its packages too. A
-// version property bumped in a parent POM is so a change of that POM, while
-// a module's own version stays the module's. The modules of the build are
-// no package.
+// ReadDeclared reads the versions a POM of the build declares, Maven having
+// no lockfile, with data its content at one side of a change, without the
+// rest of its build: each dependency of dependencies and
+// dependencyManagement, in the project and in its profiles, and the parent,
+// as groupId:artifactId at the version it states. ${project.version},
+// ${project.parent.version}, the groupId references and the POM's own
+// properties, its profiles' included, are resolved; the project's version
+// and groupId default to its parent's. A dependency without a version, or
+// whose name or version keeps a reference that does not resolve, is no
+// package. These are the versions the POM declares, not the ones Maven
+// resolves.
+//
+// It reads them with the build's other POMs, as the detector read them: a
+// property a parent POM of the repository defines resolves the POM's own
+// dependencies, and a dependency of a module that inherits from it, directly
+// or through other POMs of the repository, whose version only resolves
+// through the properties of this POM or of its parents is one of its
+// packages too. A version property bumped in a parent POM is so a change of
+// that POM, while a module's own version stays the module's. The modules of
+// the build are no package.
 func (d Detection) ReadDeclared(file string, data []byte) (map[string][]string, error) {
 	p, err := parsePOM(file, data)
 	if err != nil {

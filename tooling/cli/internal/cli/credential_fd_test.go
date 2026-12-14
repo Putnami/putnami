@@ -23,12 +23,12 @@ func TestCredentialFDIsConsumedAndBindsNothing(t *testing.T) {
 		{[]string{"run", "--", "--credential-fd=3", "--verbose"}, []string{"run", "--", "--verbose"}},
 		{[]string{"projects", "list", "--credential-fd", "3"}, []string{"projects", "list"}},
 	} {
-		with, without := ParseArgs(tc.with, nil, nil), ParseArgs(tc.without, nil, nil)
+		with, without := parseArgs(tc.with, commandAliases{}, nil), parseArgs(tc.without, commandAliases{}, nil)
 		if with.Err != nil || without.Err != nil {
-			t.Fatalf("ParseArgs(%q) = %v; ParseArgs(%q) = %v", tc.with, with.Err, tc.without, without.Err)
+			t.Fatalf("parseArgs(%q) = %v; parseArgs(%q) = %v", tc.with, with.Err, tc.without, without.Err)
 		}
 		if !reflect.DeepEqual(with.RawJobArgs, without.RawJobArgs) || !reflect.DeepEqual(with.Global, without.Global) {
-			t.Errorf("ParseArgs(%q) = %q %+v, want the parse of %q: %q %+v",
+			t.Errorf("parseArgs(%q) = %q %+v, want the parse of %q: %q %+v",
 				tc.with, with.RawJobArgs, with.Global, tc.without, without.RawJobArgs, without.Global)
 		}
 	}
@@ -41,9 +41,9 @@ func TestCredentialFDValueIsADescriptorNumber(t *testing.T) {
 		"build --credential-fd=1":     "invalid --credential-fd value 1: descriptors 0, 1 and 2 are the standard streams",
 		"build --credential-fd":       "flag --credential-fd requires a value: --credential-fd <n>",
 	} {
-		parsed := ParseArgs(strings.Fields(args), nil, nil)
+		parsed := parseArgs(strings.Fields(args), commandAliases{}, nil)
 		if parsed.Err == nil || !strings.Contains(parsed.Err.Error(), want) {
-			t.Errorf("ParseArgs(%q).Err = %v, want %q", args, parsed.Err, want)
+			t.Errorf("parseArgs(%q).Err = %v, want %q", args, parsed.Err, want)
 		}
 	}
 }

@@ -182,7 +182,7 @@ func TestAProvedOrUndeclaredDebtEntryFails(t *testing.T) {
 func TestFeaturesValidateJudgesEvidenceAsTheGateDoes(t *testing.T) {
 	spectest.Proves(t, "tooling/specification-driven-development", requirementEvidenceRequirement, "an-unlisted-requirement-without-evidence-fails")
 	ws := requirementEvidenceWorkspace(t, []string{"billing/invoicing#issue", "billing/invoicing#refund"}, []string{"billing/invoicing#budget"})
-	report, err := BuildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"}})
+	report, err := buildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"}})
 	if err == nil {
 		t.Fatal("features validate passed a requirement the debt list does not name")
 	}

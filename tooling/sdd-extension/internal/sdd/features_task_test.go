@@ -83,7 +83,7 @@ func writeFeatureEvidence(t *testing.T, path string, records ...featureproto.Evi
 func featureTaskReport(t *testing.T, root, version string) (string, FeatureValidationReport) {
 	t.Helper()
 	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{{ID: "/billing", Name: "@acme/billing", Path: "billing", Version: version}})
-	report, _ := BuildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"}})
+	report, _ := buildFeatureTaskValidationResult(ws, Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/billing"}})
 	data, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ func TestFeatureTaskReadsTheDiskOutsideAWorkTree(t *testing.T) {
 	if report.Summary.Features != 1 || report.Summary.Requirements != 1 {
 		t.Fatalf("summary = %+v, want the manifest on disk read", report.Summary)
 	}
-	if _, err := BuildFeatureTaskValidationResult(nil, Selection{}); err == nil {
+	if _, err := buildFeatureTaskValidationResult(nil, Selection{}); err == nil {
 		t.Fatal("a nil workspace was evaluated")
 	}
 }

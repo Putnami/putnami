@@ -76,7 +76,7 @@ func findingsByCode(findings []doctor.Finding) map[doctor.CheckCode][]doctor.Fin
 // valid and complete produces no findings and exits 0 under every profile.
 func TestDoctorRun_CleanIsEmpty(t *testing.T) {
 	for _, profile := range doctor.ProfileValues {
-		report, err := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("clean")}, profile, doctorTestClock)
+		report, err := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("clean")}, profile, doctorTestClock, nil)
 		if err != nil {
 			t.Fatalf("profile %s: clean project returned error: %v", profile, err)
 		}
@@ -98,7 +98,7 @@ func TestDoctorRun_CleanIsEmpty(t *testing.T) {
 // returns an exit-2 error carrying the report.
 func TestDoctorRun_ProductionBlocks(t *testing.T) {
 	projects := []*workspace.Project{proj("missing-config"), proj("incomplete-capability")}
-	report, err := DoctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock)
+	report, err := doctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock, nil)
 	if err == nil {
 		t.Fatal("production run with unsafe projects should return a blocking error")
 	}
@@ -159,7 +159,7 @@ func TestDoctorRun_ProductionBlocks(t *testing.T) {
 // state to a blocking severity.
 func TestDoctorRun_DevPermissive(t *testing.T) {
 	projects := []*workspace.Project{proj("missing-config"), proj("incomplete-capability")}
-	report, err := DoctorRun(doctorTestdataRoot, projects, doctor.ProfileDev, doctorTestClock)
+	report, err := doctorRun(doctorTestdataRoot, projects, doctor.ProfileDev, doctorTestClock, nil)
 	if err != nil {
 		t.Fatalf("dev run should not block: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestDoctorRun_Deterministic(t *testing.T) {
 	projects := []*workspace.Project{
 		proj("shadowing"), proj("missing-config"), proj("incomplete-capability"), proj("invalid-schema"), proj("clean"),
 	}
-	first, _ := DoctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock)
+	first, _ := doctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock, nil)
 	want, err := json.MarshalIndent(first, "", "  ")
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
@@ -195,7 +195,7 @@ func TestDoctorRun_Deterministic(t *testing.T) {
 		shuffled := []*workspace.Project{
 			proj("clean"), proj("invalid-schema"), proj("incomplete-capability"), proj("missing-config"), proj("shadowing"),
 		}
-		got, _ := DoctorRun(doctorTestdataRoot, shuffled, doctor.ProfileProduction, doctorTestClock)
+		got, _ := doctorRun(doctorTestdataRoot, shuffled, doctor.ProfileProduction, doctorTestClock, nil)
 		data, _ := json.MarshalIndent(got, "", "  ")
 		if !bytes.Equal(data, want) {
 			t.Fatalf("iteration %d not byte-stable:\n--- got:\n%s\n--- want:\n%s", i, data, want)
@@ -210,7 +210,7 @@ func TestDoctorRun_Deterministic(t *testing.T) {
 func TestDoctorRun_Redaction(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "redaction", "doctor-and-run-diagnostics-redact-secrets")
 	projects := []*workspace.Project{proj("shadowing"), proj("missing-config")}
-	report, _ := DoctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock)
+	report, _ := doctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock, nil)
 
 	data, err := json.Marshal(report)
 	if err != nil {
@@ -239,7 +239,7 @@ func TestDoctorRun_Redaction(t *testing.T) {
 // committed literal is a CheckConfigShadowing finding naming the field, not its
 // value.
 func TestDoctor_Shadowing(t *testing.T) {
-	report, _ := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("shadowing")}, doctor.ProfileProduction, doctorTestClock)
+	report, _ := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("shadowing")}, doctor.ProfileProduction, doctorTestClock, nil)
 	byCode := findingsByCode(report.Findings)
 	shadow := byCode[doctor.CheckConfigShadowing]
 	if len(shadow) != 1 {
@@ -260,7 +260,7 @@ func TestDoctor_Shadowing(t *testing.T) {
 // TestDoctor_InvalidSchema asserts a committed config schema that fails its own
 // validation is a single CheckInvalidGeneratedSchema finding.
 func TestDoctor_InvalidSchema(t *testing.T) {
-	report, _ := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("invalid-schema")}, doctor.ProfileProduction, doctorTestClock)
+	report, _ := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("invalid-schema")}, doctor.ProfileProduction, doctorTestClock, nil)
 	byCode := findingsByCode(report.Findings)
 	invalid := byCode[doctor.CheckInvalidGeneratedSchema]
 	if len(invalid) != 1 {
@@ -277,7 +277,7 @@ func TestDoctor_InvalidSchema(t *testing.T) {
 // carries a value and a required object satisfied by a committed child must not
 // be false positives.
 func TestDoctor_BlankRequiredScalarStillMissing(t *testing.T) {
-	report, err := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("blank-required")}, doctor.ProfileProduction, doctorTestClock)
+	report, err := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("blank-required")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err == nil {
 		t.Fatal("a required scalar left as a bare placeholder must still block under production")
 	}
@@ -307,7 +307,7 @@ func TestDoctor_BlankRequiredScalarStillMissing(t *testing.T) {
 // insecure transport and local rate limit are high), each naming the field path
 // only and stamping the baked remediation.
 func TestDoctor_SecurityDefaults(t *testing.T) {
-	report, err := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults")}, doctor.ProfileProduction, doctorTestClock)
+	report, err := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err == nil {
 		t.Fatal("production run with production-unsafe defaults should block")
 	}
@@ -351,7 +351,7 @@ func TestDoctor_SecurityDefaults(t *testing.T) {
 // sources bind to a concrete value never falls back to its unsafe default, so it
 // produces no security finding — the "unset in production sources" gate.
 func TestDoctor_SecurityDefaultsSetIsClean(t *testing.T) {
-	report, err := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults-set")}, doctor.ProfileProduction, doctorTestClock)
+	report, err := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults-set")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatalf("all production-unsafe defaults are bound, so the run must not block: %v", err)
 	}
@@ -368,7 +368,7 @@ func TestDoctor_SecurityDefaultsSetIsClean(t *testing.T) {
 // advisory (info) and exit 0 under dev: only production promotes them to a
 // blocking severity.
 func TestDoctor_SecurityDefaultsDevPermissive(t *testing.T) {
-	report, err := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults")}, doctor.ProfileDev, doctorTestClock)
+	report, err := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults")}, doctor.ProfileDev, doctorTestClock, nil)
 	if err != nil {
 		t.Fatalf("dev run must not block: %v", err)
 	}
@@ -386,7 +386,7 @@ func TestDoctor_SecurityDefaultsDevPermissive(t *testing.T) {
 // value: Evidence names the schema path and field only.
 func TestDoctor_SecurityRedaction(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "redaction", "doctor-and-run-diagnostics-redact-secrets")
-	report, _ := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults")}, doctor.ProfileProduction, doctorTestClock)
+	report, _ := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("security-defaults")}, doctor.ProfileProduction, doctorTestClock, nil)
 	data, err := json.Marshal(report)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
@@ -458,7 +458,7 @@ func TestDoctorJSONLEnvelope(t *testing.T) {
 	}
 
 	// Success: a clean project emits a success envelope carrying the report.
-	cleanReport, cleanErr := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("clean")}, doctor.ProfileProduction, doctorTestClock)
+	cleanReport, cleanErr := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("clean")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if cleanErr != nil {
 		t.Fatalf("clean project reported a blocking error: %v", cleanErr)
 	}
@@ -486,7 +486,7 @@ func TestDoctorJSONLEnvelope(t *testing.T) {
 
 	// Failure: renderDoctor emits nothing and returns the blocking error
 	// unchanged, so the dispatcher can classify it.
-	failReport, failErr := DoctorRun(doctorTestdataRoot, []*workspace.Project{proj("missing-config")}, doctor.ProfileProduction, doctorTestClock)
+	failReport, failErr := doctorRun(doctorTestdataRoot, []*workspace.Project{proj("missing-config")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if failErr == nil {
 		t.Fatal("expected a blocking error for the failure envelope")
 	}

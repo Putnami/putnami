@@ -45,9 +45,9 @@ func TestPlanFor_ClosureIsTransitiveRunsWithInTopologicalOrder(t *testing.T) {
 	unrelated := &Project{ID: "/apps/unrelated", Name: "@acme/unrelated"}
 	ws := planWorkspace(t, web, api, auth, store, unrelated)
 
-	plan, err := PlanFor(ws, web)
+	plan, err := planSystem(ws, Selection{Selected: []string{web.ID}})
 	if err != nil {
-		t.Fatalf("PlanFor: %v", err)
+		t.Fatalf("planSystem: %v", err)
 	}
 	if got, want := plan.ProjectIDs(), []string{"/apps/store", "/apps/api", "/apps/auth", "/apps/web"}; !slices.Equal(got, want) {
 		t.Fatalf("members = %v, want %v (dependencies first, each once, target last)", got, want)
@@ -102,7 +102,7 @@ func TestPlanFor_RefusesAnUnserveableTargetAndAnUnknownRunsWith(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			projects := tc.projects()
 			ws := planWorkspace(t, projects...)
-			_, err := PlanFor(ws, projects[0])
+			_, err := planSystem(ws, Selection{Selected: []string{projects[0].ID}})
 			composeErr := composeError(t, err)
 			if composeErr.Code != tc.code || composeErr.Member != tc.member || composeErr.Phase != PhasePlan {
 				t.Fatalf("error = %s/%s/%s (%v), want %s/%s/plan", composeErr.Code, composeErr.Member, composeErr.Phase, err, tc.code, tc.member)
@@ -113,7 +113,7 @@ func TestPlanFor_RefusesAnUnserveableTargetAndAnUnknownRunsWith(t *testing.T) {
 	app := &Project{ID: "/app", Name: "app"}
 	ws := planWorkspace(t, app)
 	ws.Config.Disable = &wsproto.DisableConfig{Jobs: []string{"serve"}}
-	if _, err := PlanFor(ws, app); composeError(t, err).Code != CodeServeDisabled {
+	if _, err := planSystem(ws, Selection{Selected: []string{app.ID}}); composeError(t, err).Code != CodeServeDisabled {
 		t.Errorf("a workspace-level serve disable was not refused: %v", err)
 	}
 }
@@ -123,9 +123,9 @@ func TestPlanFor_AnUpstreamProjectThatIsNotServeableIsNoMember(t *testing.T) {
 		"a-project-that-is-not-serveable-is-no-member")
 	app := &Project{ID: "/app", Name: "app", RunsWith: []string{"base"}}
 	base := &Project{ID: "/base", Name: "base", Type: "image"}
-	plan, err := PlanFor(planWorkspace(t, app, base), app)
+	plan, err := planSystem(planWorkspace(t, app, base), Selection{Selected: []string{app.ID}})
 	if err != nil {
-		t.Fatalf("PlanFor: %v", err)
+		t.Fatalf("planSystem: %v", err)
 	}
 	if got := plan.ProjectIDs(); !slices.Equal(got, []string{"/app"}) {
 		t.Errorf("members = %v, want the app alone", got)
@@ -146,9 +146,9 @@ func TestPlanFor_ReadsDatabasesAndProviderServiceIDs(t *testing.T) {
 	writeFile(t, ws.Root+"/consumer/infra/requirements.json",
 		`{"protocolVersion":2,"databases":[{"name":"default","engine":"postgres","schemas":["app"]},{"name":"audit","engine":"postgres"}]}`)
 
-	plan, err := PlanFor(ws, consumer)
+	plan, err := planSystem(ws, Selection{Selected: []string{consumer.ID}})
 	if err != nil {
-		t.Fatalf("PlanFor: %v", err)
+		t.Fatalf("planSystem: %v", err)
 	}
 	providerMember, _ := plan.Member("/provider")
 	if !slices.Equal(providerMember.serviceIDs, []string{"items"}) {
@@ -170,7 +170,7 @@ func TestPlanFor_ReadsDatabasesAndProviderServiceIDs(t *testing.T) {
 	}
 
 	writeFile(t, ws.Root+"/provider/schema/openapi.json", `{"x-putnami-client":{"protocolVersion":9}}`)
-	if _, err := PlanFor(ws, consumer); composeError(t, err).Code != CodeInvalidRequirement {
+	if _, err := planSystem(ws, Selection{Selected: []string{consumer.ID}}); composeError(t, err).Code != CodeInvalidRequirement {
 		t.Errorf("an invalid client contract was accepted: %v", err)
 	}
 }
@@ -211,13 +211,13 @@ func TestUp_AMemberRequestsTheServeVerb(t *testing.T) {
 	disabled := &Project{ID: "/app", Name: "app", Config: &wsproto.ProjectConfig{
 		Disable: &wsproto.ProjectDisableConfig{Jobs: []string{"@acme/lang:serve"}},
 	}}
-	if _, err := PlanFor(planWorkspace(t, disabled), disabled); composeError(t, err).Code != CodeServeDisabled {
+	if _, err := planSystem(planWorkspace(t, disabled), Selection{Selected: []string{disabled.ID}}); composeError(t, err).Code != CodeServeDisabled {
 		t.Errorf("disabling one extension's serve was not refused: %v", err)
 	}
 	other := &Project{ID: "/app", Name: "app", Config: &wsproto.ProjectConfig{
 		Disable: &wsproto.ProjectDisableConfig{Jobs: []string{"daemon", "@acme/lang:serve-docs"}},
 	}}
-	if _, err := PlanFor(planWorkspace(t, other), other); err != nil {
+	if _, err := planSystem(planWorkspace(t, other), Selection{Selected: []string{other.ID}}); err != nil {
 		t.Errorf("disabling a command other than serve refused the member: %v", err)
 	}
 }

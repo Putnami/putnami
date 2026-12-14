@@ -103,9 +103,9 @@ func (l Lease) leaderStart(pgid int) string {
 	return ""
 }
 
-// ReapedLease is an orphaned composition the reaper released, with what it
+// reapedLease is an orphaned composition the reaper released, with what it
 // could not release.
-type ReapedLease struct {
+type reapedLease struct {
 	Lease
 	// Leftovers name the resources that survived the reap. The lease is
 	// removed either way: a reap is attempted once and reported, rather than
@@ -234,7 +234,7 @@ func readLease(dir string) (Lease, bool) {
 	return lease, true
 }
 
-// reapDeps are the effects ReapOrphans acts through, replaceable in tests.
+// reapDeps are the effects reapOrphans acts through, replaceable in tests.
 type reapDeps struct {
 	isolator     func() (dbtestenv.DatabaseIsolator, bool)
 	killDelay    time.Duration
@@ -252,7 +252,7 @@ func defaultReapDeps() reapDeps {
 	}
 }
 
-// ReapOrphans releases every composition whose owner is gone: its lock is free
+// reapOrphans releases every composition whose owner is gone: its lock is free
 // AND its pid is dead. For each, it sends SIGTERM to the recorded process
 // groups it confirms (see stopProcessGroups), SIGKILL to the ones still running
 // after two seconds, drops the recorded databases, and removes the lease
@@ -263,16 +263,14 @@ func defaultReapDeps() reapDeps {
 // reason it exists: a composition owns resources outside the directory, so the
 // lock is held for the whole reap, and a second concurrent reaper skips the
 // entry instead of racing it.
-func ReapOrphans(workspaceRoot string) []ReapedLease {
-	return reapOrphans(workspaceRoot, defaultReapDeps())
-}
-
-func reapOrphans(workspaceRoot string, deps reapDeps) []ReapedLease {
+//
+// deps are the effects it acts through: defaultReapDeps outside tests.
+func reapOrphans(workspaceRoot string, deps reapDeps) []reapedLease {
 	entries, err := os.ReadDir(Root(workspaceRoot))
 	if err != nil {
 		return nil
 	}
-	var reaped []ReapedLease
+	var reaped []reapedLease
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -287,7 +285,7 @@ func reapOrphans(workspaceRoot string, deps reapDeps) []ReapedLease {
 		if err != nil {
 			continue // a live owner, or another reaper, holds it
 		}
-		result := ReapedLease{Lease: lease}
+		result := reapedLease{Lease: lease}
 		result.Leftovers = append(result.Leftovers, stopProcessGroups(lease, deps)...)
 		result.Leftovers = append(result.Leftovers, dropLeaseDatabases(lease, deps)...)
 		_ = filelock.RemoveDir(dir, ownerLockName, lock.Release)

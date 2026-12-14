@@ -41,7 +41,7 @@ func TestReleaseSetE2EEmptyChannelReleaseAndCloudlessCompatibility(t *testing.T)
 
 	// Full publishing without a provider is the unchanged cloudless path: it
 	// neither claims a release set nor tries to construct a provider client.
-	run, err := PrepareReleaseSet(ctx, options, ws, []*workspace.Project{upstream, downstream}, &extension.DiscoveryResult{}, releaseSetTestFingerprints(t, ws))
+	run, err := prepareListedReleaseSet(ctx, options, ws, []*workspace.Project{upstream, downstream}, &extension.DiscoveryResult{}, releaseSetTestFingerprints(t, ws))
 	if err != nil || run != nil {
 		t.Fatalf("cloudless full preparation = %+v, %v; want nil, nil", run, err)
 	}
@@ -197,7 +197,7 @@ func TestReleaseSetE2ESameSessionCommitsBeforeDependentDeploy(t *testing.T) {
 	useReleaseSetProviderFake(t, provider)
 	useReleaseSetProvenance(t, nil)
 
-	run, err := PrepareReleaseSet(ctx, ReleaseSetOptions{
+	run, err := prepareListedReleaseSet(ctx, ReleaseSetOptions{
 		Commands: []string{"publish", "deploy"}, Publishes: true, ConsumesReleaseSet: true, All: true, Channels: []string{"canary"}, Profiles: testProfiles(),
 	}, ws, []*workspace.Project{project}, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
 	if err != nil || run == nil || run.Plan() == nil {
@@ -345,7 +345,7 @@ func TestReleaseSetE2ESameSessionNoImpactConfirmsExactHeadBeforeDeploy(t *testin
 	marker := filepath.Join(root, "release-set-confirmed")
 	provider := &releaseSetBoundaryProvider{releaseSetE2ELedger: ledger, marker: marker}
 	useReleaseSetProviderFake(t, provider)
-	run, err := PrepareReleaseSet(ctx, releaseSetE2EImpactedOptions(), ws, nil, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
+	run, err := prepareListedReleaseSet(ctx, releaseSetE2EImpactedOptions(), ws, nil, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
 	if err != nil || run == nil || !run.NoImpact() {
 		t.Fatalf("prepare no-impact same-session release set = %+v, %v", run, err)
 	}
@@ -587,7 +587,7 @@ func TestReleaseSetE2ENoImpactAndPartialPublicationFailClosed(t *testing.T) {
 	headBeforeNoImpact, _ := ledger.head("putnami", "canary")
 	countsBeforeNoImpact := ledger.counts()
 
-	run, err := PrepareReleaseSet(ctx, releaseSetE2EImpactedOptions(), ws, nil, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
+	run, err := prepareListedReleaseSet(ctx, releaseSetE2EImpactedOptions(), ws, nil, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
 	if err != nil || run == nil || !run.NoImpact() || run.Plan() == nil {
 		t.Fatalf("no-impact preparation = %+v, %v; want a plan that selects nothing", run, err)
 	}
@@ -1124,7 +1124,7 @@ func releaseSetE2EPrepare(
 	if options.Versions == nil {
 		options.Versions = testRunVersions(ws)
 	}
-	run, err := PrepareReleaseSet(ctx, options, ws, selected, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
+	run, err := prepareListedReleaseSet(ctx, options, ws, selected, releaseSetE2EDiscovery(), releaseSetTestFingerprints(t, ws))
 	if err != nil || run == nil {
 		t.Fatalf("prepare release-set = %+v, %v", run, err)
 	}

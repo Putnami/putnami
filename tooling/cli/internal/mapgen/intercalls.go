@@ -115,7 +115,7 @@ func linkIntercalls(entries []ProjectEntry) {
 
 // deriveIntercalls resolves one project's URL-shaped config keys into outbound
 // edges: one entry per distinct target, carrying every key that implied it.
-func deriveIntercalls(index *aliasIndex, entry ProjectEntry) []Intercall {
+func deriveIntercalls(index *aliasIndex, entry ProjectEntry) []intercallEdge {
 	evidence := make(map[string][]string)
 	for _, key := range entry.ConfigKeys {
 		target := resolveIntercall(index, entry.ID, key.Key)
@@ -127,9 +127,9 @@ func deriveIntercalls(index *aliasIndex, entry ProjectEntry) []Intercall {
 	if len(evidence) == 0 {
 		return nil
 	}
-	calls := make([]Intercall, 0, len(evidence))
+	calls := make([]intercallEdge, 0, len(evidence))
 	for to, keys := range evidence {
-		calls = append(calls, Intercall{To: to, ConfigKeys: sortedSet(keys)})
+		calls = append(calls, intercallEdge{To: to, ConfigKeys: sortedSet(keys)})
 	}
 	sort.Slice(calls, func(i, j int) bool { return calls[i].To < calls[j].To })
 	return calls

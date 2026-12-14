@@ -7,7 +7,7 @@ import (
 
 func TestParseArgs_NoArgs(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs(nil, nil, nil)
+	parsed := parseArgs(nil, commandAliases{}, nil)
 	if !parsed.Global.Help {
 		t.Error("no args should show help")
 	}
@@ -15,7 +15,7 @@ func TestParseArgs_NoArgs(t *testing.T) {
 
 func TestParseArgs_SingleCommand(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--all", "--plan"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--all", "--plan"}, commandAliases{}, nil)
 	if len(parsed.Commands) != 1 || parsed.Commands[0] != "build" {
 		t.Errorf("commands = %v, want [build]", parsed.Commands)
 	}
@@ -29,7 +29,7 @@ func TestParseArgs_SingleCommand(t *testing.T) {
 
 func TestParseArgs_MultiCommand(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"lint,test,build", "--all"}, nil, nil)
+	parsed := parseArgs([]string{"lint,test,build", "--all"}, commandAliases{}, nil)
 	if len(parsed.Commands) != 3 {
 		t.Fatalf("commands = %v, want [lint, test, build]", parsed.Commands)
 	}
@@ -121,7 +121,7 @@ func TestParseArgs_Positional(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed := ParseArgs(tt.args, nil, nil)
+			parsed := parseArgs(tt.args, commandAliases{}, nil)
 			if parsed.Global.Projects != tt.wantProjects {
 				t.Errorf("projects = %q, want %q", parsed.Global.Projects, tt.wantProjects)
 			}
@@ -131,7 +131,7 @@ func TestParseArgs_Positional(t *testing.T) {
 
 func TestParseArgs_DotPositional_WithRetry(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--retry", "3", ".", "--plan"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--retry", "3", ".", "--plan"}, commandAliases{}, nil)
 	if parsed.Global.Retry != 3 {
 		t.Errorf("retry = %d, want 3", parsed.Global.Retry)
 	}
@@ -139,7 +139,7 @@ func TestParseArgs_DotPositional_WithRetry(t *testing.T) {
 
 func TestParseArgs_GlobalFlags(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--verbose", "--no-cache", "--debug", "--quiet", "--watch"}, nil, nil)
+	parsed := parseArgs([]string{"build", "--verbose", "--no-cache", "--debug", "--quiet", "--watch"}, commandAliases{}, nil)
 	if !parsed.Global.Verbose {
 		t.Error("--verbose should be set")
 	}
@@ -203,7 +203,7 @@ func TestParseArgs_ValueFlags(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed := ParseArgs(tt.args, nil, nil)
+			parsed := parseArgs(tt.args, commandAliases{}, nil)
 			if tt.wantMaxParallel != 0 && parsed.Global.MaxParallel != tt.wantMaxParallel {
 				t.Errorf("max-parallel = %d, want %d", parsed.Global.MaxParallel, tt.wantMaxParallel)
 			}
@@ -222,7 +222,7 @@ func TestParseArgs_ValueFlags(t *testing.T) {
 
 func TestParseArgs_RawJobArgs(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "--all", "--transpile", "--target", "node"}, nil, nil) // --transpile and --target node should be in raw job args
+	parsed := parseArgs([]string{"build", "--all", "--transpile", "--target", "node"}, commandAliases{}, nil) // --transpile and --target node should be in raw job args
 	found := make(map[string]bool)
 	for _, a := range parsed.RawJobArgs {
 		found[a] = true
@@ -240,7 +240,7 @@ func TestParseArgs_RawJobArgs(t *testing.T) {
 
 func TestParseArgs_StructuredCommand(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"extensions", "install", "--verbose"}, nil, nil)
+	parsed := parseArgs([]string{"extensions", "install", "--verbose"}, commandAliases{}, nil)
 	if len(parsed.Commands) != 1 || parsed.Commands[0] != "extensions" {
 		t.Errorf("commands = %v, want [extensions]", parsed.Commands)
 	}
@@ -252,7 +252,7 @@ func TestParseArgs_StructuredCommand(t *testing.T) {
 func TestParseArgs_ExtensionStructuredCommand(t *testing.T) {
 	t.Parallel()
 	groups := map[string]bool{"cloud": true}
-	parsed := ParseArgs([]string{"cloud", "login", "--tenant", "acme"}, nil, groups)
+	parsed := parseArgs([]string{"cloud", "login", "--tenant", "acme"}, commandAliases{}, groups)
 	if len(parsed.Commands) != 1 || parsed.Commands[0] != "cloud" {
 		t.Fatalf("commands = %v, want [cloud]", parsed.Commands)
 	}
@@ -280,7 +280,7 @@ func TestParseArgs_ExtensionStructuredCommand(t *testing.T) {
 func TestParseArgs_ExtensionGroupWithoutSubcommand(t *testing.T) {
 	t.Parallel()
 	groups := map[string]bool{"cloud": true}
-	parsed := ParseArgs([]string{"cloud"}, nil, groups)
+	parsed := parseArgs([]string{"cloud"}, commandAliases{}, groups)
 	if len(parsed.Commands) != 1 || parsed.Commands[0] != "cloud" {
 		t.Fatalf("commands = %v, want [cloud]", parsed.Commands)
 	}
@@ -297,7 +297,7 @@ func TestParseArgs_ExtensionGroupWithoutSubcommand(t *testing.T) {
 // positional as a project selector, preserving flat-job behavior.
 func TestParseArgs_UnknownCommandStillProjectSelector(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"build", "tooling/cli"}, nil, nil)
+	parsed := parseArgs([]string{"build", "tooling/cli"}, commandAliases{}, nil)
 	if parsed.Subcommand != "" {
 		t.Errorf("subcommand = %q, want empty", parsed.Subcommand)
 	}
@@ -319,7 +319,7 @@ func TestParseArgs_HelpFlags(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed := ParseArgs(tt.args, nil, nil)
+			parsed := parseArgs(tt.args, commandAliases{}, nil)
 			if tt.name == "version flag" {
 				if !parsed.Global.Version {
 					t.Error("--version should set Version flag")
@@ -335,7 +335,7 @@ func TestParseArgs_HelpFlags(t *testing.T) {
 
 func TestParseArgs_CommandVersionFlagIsNotGlobal(t *testing.T) {
 	t.Parallel()
-	parsed := ParseArgs([]string{"upgrade", "--version", "0.1.0", "--dry-run"}, nil, nil)
+	parsed := parseArgs([]string{"upgrade", "--version", "0.1.0", "--dry-run"}, commandAliases{}, nil)
 	if parsed.Global.Version {
 		t.Fatal("command --version should not set the global version flag")
 	}
@@ -411,10 +411,10 @@ func TestParseArgs_CyclicAliasErrorsAtUse(t *testing.T) {
 	t.Parallel()
 	aliases := map[string]string{"loop": "spin", "spin": "loop"}
 
-	if parsed := ParseArgs([]string{"build"}, aliases, nil); parsed.Err != nil {
+	if parsed := parseArgs([]string{"build"}, commandAliases{user: aliases}, nil); parsed.Err != nil {
 		t.Fatalf("an unused cyclic alias broke an unrelated command: %v", parsed.Err)
 	}
-	if parsed := ParseArgs([]string{"loop"}, aliases, nil); parsed.Err == nil {
+	if parsed := parseArgs([]string{"loop"}, commandAliases{user: aliases}, nil); parsed.Err == nil {
 		t.Fatal("invoking the cyclic alias should fail")
 	}
 }

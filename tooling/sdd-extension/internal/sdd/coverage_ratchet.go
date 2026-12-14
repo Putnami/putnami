@@ -81,19 +81,14 @@ type FeatureCoverageRatchetReport struct {
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
 }
 
-// BuildFeatureCoverageRatchetResult compares each committed debt list with the
-// list at the merge base of baseline and HEAD in the repository that holds
-// root, the workspace root. workspaceOptions are the workspace option blocks the
-// job context carries, and baseline is the run's impacted baseline, or empty.
-func BuildFeatureCoverageRatchetResult(root string, workspaceOptions map[string]map[string]any, baseline string) (FeatureCoverageRatchetReport, error) {
-	return BuildFeatureCoverageRatchetResultFrom(nil, root, workspaceOptions, baseline)
-}
-
-// BuildFeatureCoverageRatchetResultFrom is BuildFeatureCoverageRatchetResult
-// reading the merge base and the debt lists there from history, the change
-// history the job context carries for the same baseline
-// (go.putnami.dev/protocol/job), and from Git when history is nil
-// or names another baseline.
+// BuildFeatureCoverageRatchetResultFrom compares each committed debt list with
+// the list at the merge base of baseline and HEAD in the repository that holds
+// root, the workspace root. workspaceOptions are the workspace option blocks
+// the job context carries, and baseline is the run's impacted baseline, or
+// empty. It reads the merge base and the debt lists there from history, the
+// change history the job context carries for the same baseline
+// (go.putnami.dev/protocol/job), and from Git when history is nil or names
+// another baseline.
 func BuildFeatureCoverageRatchetResultFrom(history *job.ChangeHistory, root string, workspaceOptions map[string]map[string]any, baseline string) (FeatureCoverageRatchetReport, error) {
 	report := FeatureCoverageRatchetReport{Debt: []string{}, BaselineDebt: []string{}, Grown: []string{},
 		EvidenceDebt: []string{}, BaselineEvidenceDebt: []string{}, GrownEvidence: []string{}}

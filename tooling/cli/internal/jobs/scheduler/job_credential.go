@@ -18,20 +18,20 @@ import (
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
-// JobReadCredential answers the read credential of this process's credential
+// jobReadCredentialFunc answers the read credential of this process's credential
 // provider. A nil credential with a nil error means the provider holds none.
 // An error is a refusal or a provider failure.
-type JobReadCredential func(ctx context.Context) (*registryproto.Credential, error)
+type jobReadCredentialFunc func(ctx context.Context) (*registryproto.Credential, error)
 
 // jobReadCredential is the source of the credential a hosted fetch job
 // receives. Without one, the job receives absence.
-var jobReadCredential atomic.Pointer[JobReadCredential]
+var jobReadCredential atomic.Pointer[jobReadCredentialFunc]
 
 // InstallJobReadCredential makes read the source of the credential a hosted
 // fetch job receives (receivesJobCredential), and returns the function that
 // restores the previous source. A nil read removes the source.
-func InstallJobReadCredential(read JobReadCredential) (restore func()) {
-	var next *JobReadCredential
+func InstallJobReadCredential(read jobReadCredentialFunc) (restore func()) {
+	var next *jobReadCredentialFunc
 	if read != nil {
 		next = &read
 	}

@@ -37,7 +37,7 @@ func LayerCacheRootFromEnv() string {
 }
 
 // fileLayerCacheKey is the compatibility entrypoint for callers without an
-// image plan. Planned packaging passes the already-computed LayerPlan directly.
+// image plan. Planned packaging passes the already-computed layerPlanEntry directly.
 func fileLayerCacheKey(layer Layer) (string, error) {
 	plan, err := NewImagePlan(Spec{Layers: []Layer{layer}}, PlanOptions{})
 	if err != nil {
@@ -86,7 +86,7 @@ func loadOrBuildFileLayer(layer Layer, blobPath, cacheRoot string, mediaType typ
 // loadOrBuildPlannedFileLayer reuses the fingerprint acquired by ImagePlan.
 // A hit never opens source files. A miss verifies the same fingerprint while
 // bytes flow into the tar, avoiding a separate before/after hashing pass.
-func loadOrBuildPlannedFileLayer(layer Layer, plan *LayerPlan, blobPath, cacheRoot string, mediaType types.MediaType) (v1.Layer, bool, error) {
+func loadOrBuildPlannedFileLayer(layer Layer, plan *layerPlanEntry, blobPath, cacheRoot string, mediaType types.MediaType) (v1.Layer, bool, error) {
 	keyValue, err := plan.Key()
 	if err != nil {
 		return nil, false, err

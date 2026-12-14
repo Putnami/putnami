@@ -32,9 +32,9 @@ const decisionsPlaceholder = "{{DECISIONS}}"
 // was rather than fail a `putnami context generate`. `decisions-validate` is
 // where a bad registry is reported; this derivation only quotes good ones.
 
-// ProjectDecisions is the settled decisions of one project, from the registry
+// projectDecisionSet is the settled decisions of one project, from the registry
 // in its directory.
-type ProjectDecisions struct {
+type projectDecisionSet struct {
 	// Registry is the workspace-relative registry that holds them: the
 	// project's decisions/ directory or its decisions.json.
 	Registry string `json:"registry"`
@@ -81,7 +81,7 @@ func readScopeDecisions(wsRoot, scope string) *featureproto.ScopeDecisions {
 // projectDecisions is one project's settled decisions, or nil when its
 // directory holds no usable registry. The workspace root is not a project
 // scope: its decisions already travel in the guidance.
-func projectDecisions(wsRoot, projectPath string) *ProjectDecisions {
+func projectDecisions(wsRoot, projectPath string) *projectDecisionSet {
 	projectPath = filepath.ToSlash(projectPath)
 	if featureproto.DecisionRegistryPath(projectPath) == featureproto.DecisionsFilename {
 		return nil
@@ -94,7 +94,7 @@ func projectDecisions(wsRoot, projectPath string) *ProjectDecisions {
 	for _, sourced := range scoped.Decisions {
 		decisions = append(decisions, sourced.Decision)
 	}
-	return &ProjectDecisions{Registry: scoped.Location, Decisions: decisions}
+	return &projectDecisionSet{Registry: scoped.Location, Decisions: decisions}
 }
 
 // The block line for each set of registry forms a workspace holds.

@@ -179,7 +179,7 @@ func applyPublishDryRun(req *engine.Request, parsed *ParsedArgs, extensions []*e
 
 // commandFlagValidator returns the command-scoped half of the single
 // parse-and-validation pass. It runs inside the engine, after
-// extension resolution and before selection, rather than in ParseArgs, because
+// extension resolution and before selection, rather than in parseArgs, because
 // only extension discovery knows which flags the selected tasks declare.
 //
 // Three usage errors, all printed to stderr:

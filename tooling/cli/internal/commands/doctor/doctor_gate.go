@@ -5,7 +5,7 @@ package doctor
 // together: the checks engine (doctor_checks*.go), profile grading (doctor.go's
 // severityFor), and waiver evaluation (doctor_waivers.go). It adds NO new check
 // logic and does not restructure the engine — DoctorPreflight is a thin
-// composition over DoctorRun, the single evaluate+waiver invocation shared by
+// composition over doctorRun, the single evaluate+waiver invocation shared by
 // the build gate and by downstream deploy tooling.
 
 import (
@@ -26,7 +26,7 @@ import (
 // It is the same engine invocation the build gate uses (runProductionPreflight)
 // and is exported so deploy tooling can gate a deployment on the identical
 // contract without duplicating check or waiver logic — a thin composition over
-// DoctorRun.
+// doctorRun.
 //
 // Its signature IS engine.PreflightGate: every adapter injects this function
 // into engine.Request.Preflight rather than the engine importing this package,
@@ -34,10 +34,10 @@ import (
 // reached for.
 //
 // The clock is injected here at the single top-level seam the engine defines —
-// DoctorRun's now parameter — exactly as DoctorCommand does: real time.Now()
+// doctorRun's now parameter — exactly as DoctorCommand does: real time.Now()
 // drives waiver expiry, so the report stays a pure function of the committed
 // tree, the profile, and that clock. No other code path in the gate reads the
 // wall clock.
 func DoctorPreflight(wsRoot string, projects []*workspace.Project, profile doctor.Profile) (doctor.Report, error) {
-	return DoctorRun(wsRoot, projects, profile, time.Now())
+	return doctorRun(wsRoot, projects, profile, time.Now(), nil)
 }

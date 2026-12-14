@@ -97,20 +97,6 @@ func FailureEntryResultFromJobResult(result *jobmodel.JobResult) *store.EntryRes
 	return out
 }
 
-func JobResultFromActionResult(result *cache.ActionResult) *jobmodel.JobResult {
-	out := &jobmodel.JobResult{}
-	if result == nil {
-		return out
-	}
-	out.Status = result.Status
-	out.Data, out.SourceMutated = resultDataWithoutSourceMutation(result.Data)
-	out.Events = rawEventsFromCache(result.Events)
-	if result.Error != nil {
-		out.Error = &jobmodel.JobError{Message: result.Error.Message, Code: result.Error.Code}
-	}
-	return out
-}
-
 func EntryResultFromActionResult(result *cache.ActionResult) *store.EntryResult {
 	out := &store.EntryResult{}
 	if result == nil {

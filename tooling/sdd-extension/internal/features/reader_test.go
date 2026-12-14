@@ -108,7 +108,7 @@ func TestReaderRejectsInvalidRootsAndPaths(t *testing.T) {
 	tests := []struct {
 		value      string
 		allowEmpty bool
-		want       ReaderErrorKind
+		want       readerErrorCode
 	}{
 		{"", true, ""},
 		{"", false, ReaderErrorInvalidPath},
@@ -135,7 +135,7 @@ func TestReaderRejectsInvalidRootsAndPaths(t *testing.T) {
 	}
 }
 
-func kindOfReaderError(err error) ReaderErrorKind {
+func kindOfReaderError(err error) readerErrorCode {
 	kind, _ := readerErrorKind(err)
 	return kind
 }
