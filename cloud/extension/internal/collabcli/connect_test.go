@@ -5,8 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -117,14 +115,7 @@ func (s *sourceStandIn) refuse(route string, status int, code, message string) {
 func sourceHarness(t *testing.T, standIn *sourceStandIn) (*harness, string) {
 	t.Helper()
 	root, env := linkedWorkspace(t)
-	link := map[string]any{"workspace_id": workspaceID, "control_plane_url": standIn.server.URL}
-	data, _ := json.Marshal(link)
-	if err := os.MkdirAll(filepath.Dir(clicore.LinkPath(root)), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(clicore.LinkPath(root), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeWorkspaceLink(t, root, map[string]any{"workspace_id": workspaceID, "control_plane_url": standIn.server.URL})
 	bearer := signIn(t, env)
 	return &harness{provider: &Provider{Env: env, IO: clicore.IO{Client: standIn.server.Client()}}, root: root}, bearer
 }

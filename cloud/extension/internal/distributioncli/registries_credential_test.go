@@ -184,7 +184,7 @@ func TestProviderReadCredentialIsAbsentWithoutASignedInLinkedCheckout(t *testing
 	})
 	t.Run("not linked", func(t *testing.T) {
 		root, env, ioctx, server := providerCredentialFixture(t)
-		if err := os.Remove(filepath.Join(root, clicore.LinkFileRelative)); err != nil {
+		if err := os.Remove(filepath.Join(root, "putnami.workspace.json")); err != nil {
 			t.Fatal(err)
 		}
 		credential, err := ProviderReadCredential(context.Background(), map[string]any{}, root, env, ioctx)

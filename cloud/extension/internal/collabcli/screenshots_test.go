@@ -110,10 +110,7 @@ func (d *fakeDelivery) requests() []deliveryRequest {
 func screenshotsWorkspace(t *testing.T, delivery *fakeDelivery) (root string, env map[string]string, manifest string, digests []string) {
 	t.Helper()
 	root, env = linkedWorkspace(t)
-	link, _ := json.Marshal(map[string]any{"workspace_id": workspaceID, "control_plane_url": delivery.server.URL})
-	if err := os.WriteFile(clicore.LinkPath(root), link, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeWorkspaceLink(t, root, map[string]any{"workspace_id": workspaceID, "control_plane_url": delivery.server.URL})
 	dir := filepath.Join(root, ".putnami", "screenshots", "apps-web")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

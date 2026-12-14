@@ -95,13 +95,6 @@ func writeLinkFile(t *testing.T, workspaceRoot string) {
 			},
 		},
 	})
-	mustMkdir(t, filepath.Join(workspaceRoot, ".putnami"))
-	writeJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), map[string]any{
-		"version":           1,
-		"control_plane_url": testBaseURL,
-		"workspace_id":      "ws-acme",
-		"environment":       "prod",
-	})
 }
 
 func writeProjectFile(t *testing.T, workspaceRoot, name string) { //nolint:unparam // test helper keeps name parameterized to mirror the aggregator fixture; current callers all seed "my-app"
