@@ -52,7 +52,8 @@ func TestRunAnswersTheRuntimeHandshake(t *testing.T) {
 }
 
 // TestRunRefusesEveryOtherInvocation pins that the runtime does nothing
-// beyond the handshake and the version, serve up and qualify run commands:
+// beyond the handshake, the version, serve up and qualify run commands and
+// the validate version-pins job:
 // any other argument list, a verb of the vocabulary included, exits 2 and
 // writes nothing to stdout.
 func TestRunRefusesEveryOtherInvocation(t *testing.T) {
@@ -73,6 +74,8 @@ func TestRunRefusesEveryOtherInvocation(t *testing.T) {
 		{"qualify"},
 		{"qualify", "verify"},
 		{"serve", "app"},
+		{"validate"},
+		{"validate", "specs"},
 	} {
 		t.Run(path.Join(append([]string{"args"}, args...)...), func(t *testing.T) {
 			t.Parallel()

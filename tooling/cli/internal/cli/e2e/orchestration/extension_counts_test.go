@@ -260,10 +260,8 @@ var extensionCases = []extensionCase{
 		files:      sddFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		// One engine job per validate-workspace step and per project spec:
-		// the version pin gate is the fourteenth.
-		cold: "engine job 14 · git 14 | engine git check-ignore 1 · config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan: "engine none | engine git none | jobs none | jobs git none",
+		cold:       "engine job 13 · git 14 | engine git check-ignore 1 · config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		// The checks of the squash message and the coverage ratchet are
 		// served from the cache: their keys hold the message, the workspace
 		// option and the change history they read.
@@ -401,12 +399,13 @@ var extensionCases = []extensionCase{
 		files:      bazelFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine none | engine git none | jobs none | jobs git none",
-		settles:    true,
+		// job 2: the graph check and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
-		everyRun: []string{"counts:validate~bazel-graph-check"},
+		everyRun: []string{"counts:validate~@putnami/bazel~bazel-graph-check"},
 	},
 	{
 		name:       "pants",
@@ -416,12 +415,13 @@ var extensionCases = []extensionCase{
 		files:      pantsFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine none | engine git none | jobs none | jobs git none",
-		settles:    true,
+		// job 2: the graph check and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
-		everyRun: []string{"counts:validate~pants-graph-check"},
+		everyRun: []string{"counts:validate~@putnami/pants~pants-graph-check"},
 	},
 	{
 		name:       "moon",
@@ -432,12 +432,13 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
-		cold:    "engine job 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// job 2: the graph check and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:    "engine none | engine git none | jobs none | jobs git none",
 		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
-		everyRun: []string{"counts:validate~moon-graph-check"},
+		everyRun: []string{"counts:validate~@putnami/moon~moon-graph-check"},
 	},
 	{
 		name:       "turbo",
@@ -447,12 +448,13 @@ var extensionCases = []extensionCase{
 		files:      turboFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine none | engine git none | jobs none | jobs git none",
-		settles:    true,
+		// job 2: the graph check and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
-		everyRun: []string{"counts:validate~turbo-graph-check"},
+		everyRun: []string{"counts:validate~@putnami/turbo~turbo-graph-check"},
 	},
 	{
 		name:       "nx",
@@ -462,12 +464,13 @@ var extensionCases = []extensionCase{
 		files:      nxFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine none | engine git none | jobs none | jobs git none",
-		settles:    true,
+		// job 2: the graph check and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
-		everyRun: []string{"counts:validate~nx-graph-check"},
+		everyRun: []string{"counts:validate~@putnami/nx~nx-graph-check"},
 	},
 	{
 		name:       "rush",
@@ -477,12 +480,13 @@ var extensionCases = []extensionCase{
 		files:      rushFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine none | engine git none | jobs none | jobs git none",
-		settles:    true,
+		// job 2: the graph check and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
-		everyRun: []string{"counts:validate~rush-graph-check"},
+		everyRun: []string{"counts:validate~@putnami/rush~rush-graph-check"},
 	},
 	{
 		// The six delegated tools loaded in a workspace that holds none of
@@ -502,7 +506,8 @@ var extensionCases = []extensionCase{
 		// config 1: the witness of the Git answers the run keeps reads the
 		// configuration, which no other read of this run opens.
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
-		cold:    "engine git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// job 1: the version pin check of @putnami/dev, the one step planned.
+		cold:    "engine job 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:    "engine none | engine git none | jobs none | jobs git none",
 		settles: true,
 	},

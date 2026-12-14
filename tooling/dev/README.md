@@ -1,14 +1,15 @@
 # `@putnami/dev`
 
 The development verb vocabulary, the version commands, the supervisor of
-`putnami serve`, and workload qualification. The extension's manifest declares
+`putnami serve`, workload qualification, and the version pin check of
+`putnami validate`. The extension's manifest declares
 the eleven development verbs, in the order help lists them, with the
 description, aliases, related commands and default traits of each. The
 language extensions declare and run the jobs of every verb; the serve verb
 names `serve-up` as its supervisor, which starts the whole system. Its
 executable serves `putnami version get`, `putnami version notes`,
-`putnami version tag`, `putnami serve` (through `serve-up`) and
-`putnami qualify`.
+`putnami version tag`, `putnami serve` (through `serve-up`),
+`putnami qualify` and the version pin step of `putnami validate`.
 
 The Go, TypeScript and Python extensions name `@putnami/dev` in their
 `extensionDependencies`, so installing any of them installs this extension
@@ -126,11 +127,26 @@ qualify a URL target. [Workload qualification](doc/01-workload-qualification.md)
 describes the system, the contract, the targets, the phases and the
 verdict.
 
+## Version pins
+
+The extension's `validate` command runs one step once per run
+(`workspace-once`): `version-pins-validate` checks that every Putnami version
+pin of the workspace names one version, in `putnami.workspace.json` and
+`putnami.lock.json`, every `package.json`, `go.work` and the `go.mod` files
+`go.work` uses. A disagreement fails with `dev.version_pins_disagree`, naming
+each place and version, and says that pins move only through
+`putnami upgrade`; a file that holds pins and does not parse fails with
+`dev.version_pins_unreadable`. Every workspace that loads a language
+extension runs it, whether or not it adopts spec-driven development; the
+language extensions run every other `validate` step.
+[Version pins](doc/02-version-pins.md) describes what it compares and its
+cache key.
+
 ## Runtime
 
 `cmd/putnami-dev` answers the runtime handshake
 (`putnami-dev __putnami runtime-info`), serves the version commands,
-`serve up` and `qualify run`, and refuses every other invocation with exit status 2. The manifest declares it as
+`serve up`, `qualify run` and the `validate version-pins` job, and refuses every other invocation with exit status 2. The manifest declares it as
 the extension's `runtime`. In a workspace that loads the extension by path,
 `bin/prepare` builds it with the Go release `putnami.lock.json` pins.
 `@putnami/go` builds it and packages it into the extension archive that a

@@ -223,8 +223,10 @@ file and the lock together. A member `package.json` references a framework
 package with `catalog:`, and a member `go.mod` leaves the replace to
 `go.work`: upgrade moves the root pin only, so a copy there falls behind.
 
-`putnami validate` checks this rule offline when the workspace declares
-`@putnami/sdd`. It fails when one pin names two versions:
+`putnami validate` checks this rule offline in every workspace that loads a
+language extension: its `@putnami/dev` dependency runs the check once per run,
+whether or not the workspace adopts spec-driven development. It fails with
+`dev.version_pins_disagree` when one pin names two versions:
 
 - an extension or template that `putnami.workspace.json` pins to an exact
   release, and the release `putnami.lock.json` records for it;
@@ -244,9 +246,10 @@ Pins move only through `putnami upgrade`; do not edit a pin by hand.
 Ranges, channels, `latest`, local paths, `workspace:*` and `catalog:` are
 not pins, so a source workspace passes. Packages and modules may sit at
 different builds: a channel resolves each one on its own. A `go.mod`
-`require` is not compared, because the `go.work` replace decides. See the
-[version pin gate](/docs/labs/spec-driven-development/validation-jobs) for
-every case.
+`require` is not compared, because the `go.work` replace decides. A file that
+holds pins and does not parse fails with `dev.version_pins_unreadable`. See the
+[version pin check](https://github.com/putnami/putnami/blob/main/tooling/dev/doc/02-version-pins.md)
+for every case.
 
 ## Upgrade the global CLI
 

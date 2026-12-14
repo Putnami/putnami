@@ -8,10 +8,12 @@
 //	putnami-dev version tag [flags]             (putnami version tag)
 //	putnami-dev serve up [flags]                (putnami serve, its supervisor)
 //	putnami-dev qualify run <project> [flags]   (putnami qualify <project>)
+//	putnami-dev validate version-pins [flags]   (the version pin step of putnami validate)
 //
 // It answers the runtime handshake, serves the version and qualify commands,
 // supervises `putnami serve` (serve-up, the supervisor its serve verb names),
-// and refuses every other invocation. putnami launches each command
+// runs the version pin check, the one workspace-once step of the validate
+// command it declares, and refuses every other invocation. putnami launches each command
 // as an interactive subcommand in the workspace root and appends
 // --putnamiContext <file>; the command reads the output mode, --dry-run, the
 // output flags (--verbose, --quiet, --no-color), the workspace membership and
@@ -37,6 +39,7 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/sdk/extension/cli"
 	"go.putnami.dev/sdk/extension/resultv2"
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 
@@ -106,8 +109,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 				Warnings: launch.warnings, Stdout: stdout, Stderr: stderr,
 			})
 		})
+	case len(args) >= 2 && args[0] == "validate" && args[1] == "version-pins":
+		// The task launches the step as a job: the SDK runner reads its flags
+		// and the --putnamiContext pair from os.Args, without the two words.
+		jobArgs := append([]string{os.Args[0]}, args[2:]...)
+		if contextFile != "" {
+			jobArgs = append(jobArgs, contextFlag, contextFile)
+		}
+		os.Args = jobArgs
+		cli.Run(runVersionPinsValidate, cli.WithSkipEmptyProject(false))
+		return 0
 	}
-	fmt.Fprintln(stderr, "putnami-dev: unknown invocation; this runtime answers the Putnami runtime handshake and the version get, notes and tag, serve up and qualify run commands")
+	fmt.Fprintln(stderr, "putnami-dev: unknown invocation; this runtime answers the Putnami runtime handshake, the version get, notes and tag, serve up and qualify run commands, and the validate version-pins job")
 	return 2
 }
 

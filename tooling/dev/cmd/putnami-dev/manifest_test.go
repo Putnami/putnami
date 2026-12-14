@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -78,7 +79,7 @@ func readManifestAt(t *testing.T, path string) *extension.Manifest {
 
 // TestTheManifestDeclaresTheElevenVerbsInOrder holds the shipped manifest to
 // the eleven development verbs in help order, and to nothing that runs
-// beyond the version, compose and qualify commands.
+// beyond the version, compose and qualify commands and the version pin check.
 func TestTheManifestDeclaresTheElevenVerbsInOrder(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, feature, "eleven-ordered-verbs", "the-manifest-declares-the-eleven-verbs-in-order")
@@ -97,12 +98,14 @@ func TestTheManifestDeclaresTheElevenVerbsInOrder(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Fatalf("verbs %v, want %v", names, want)
 	}
-	commands := slices.Sorted(slices.Values(append(slices.Clone(versionCommands), workloadCommands...)))
+	runtimeCommands := append(slices.Clone(versionCommands), workloadCommands...)
+	commands := slices.Sorted(slices.Values(append(slices.Clone(runtimeCommands), "validate")))
 	if got := slices.Sorted(maps.Keys(manifest.Commands)); !slices.Equal(got, commands) {
-		t.Errorf("commands %v, want only the version and qualify commands and serve-up %v", got, commands)
+		t.Errorf("commands %v, want only the version and qualify commands, serve-up and validate %v", got, commands)
 	}
-	if got := slices.Sorted(maps.Keys(manifest.Tasks)); !slices.Equal(got, commands) {
-		t.Errorf("tasks %v, want only the version and qualify tasks and serve-up %v", got, commands)
+	tasks := slices.Sorted(slices.Values(append(slices.Clone(runtimeCommands), "version-pins-validate")))
+	if got := slices.Sorted(maps.Keys(manifest.Tasks)); !slices.Equal(got, tasks) {
+		t.Errorf("tasks %v, want only the version and qualify tasks, serve-up and the version pin check %v", got, tasks)
 	}
 	if got := slices.Sorted(maps.Keys(manifest.CommandGroups)); !slices.Equal(got, []string{"qualify", "version"}) {
 		t.Errorf("command groups %v, want only qualify and version", got)
@@ -220,5 +223,61 @@ func TestEachLanguageExtensionNamesTheDevExtension(t *testing.T) {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+// versionPinFiles is the pins port of version-pins-validate: every file that
+// holds a pin, named by its own file name, never a glob such as `**/*.json`.
+var versionPinFiles = []string{
+	"putnami.workspace.json",
+	"putnami.lock.json",
+	"go.work",
+	"package.json",
+	"**/package.json",
+	"**/go.mod",
+	"!**/.gen/**",
+}
+
+// TestTheVersionPinCheckRunsOnceAndKeysTheFilesThatHoldPins pins how validate
+// reaches the version pin check: one workspace-once step, whose task runs the
+// validate version-pins job of the runtime. Its pins port names each file that
+// holds a pin, and the task keys the extension pins of putnami.workspace.json
+// and putnami.lock.json, since they are what it compares.
+func TestTheVersionPinCheckRunsOnceAndKeysTheFilesThatHoldPins(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "version-pins-agree", "aligned-and-source-pins-pass")
+	manifest := readManifest(t)
+	command, found := manifest.Commands["validate"]
+	if !found {
+		t.Fatal("the manifest declares no validate command")
+	}
+	if command.Activation != "workspace-once" {
+		t.Errorf("validate activation = %q, want workspace-once", command.Activation)
+	}
+	if len(command.Run) != 1 || command.Run[0].ID != "version-pins" || command.Run[0].Task != "version-pins-validate" {
+		t.Fatalf("validate pipeline = %+v, want the one version-pins step", command.Run)
+	}
+	task, found := manifest.Tasks["version-pins-validate"]
+	if !found {
+		t.Fatal("the manifest declares no version-pins-validate task")
+	}
+	if !slices.Equal(task.Args, []string{"validate", "version-pins"}) {
+		t.Errorf("args = %v, want the validate version-pins job", task.Args)
+	}
+	want := map[string]extension.TaskInputPort{
+		// The project side names the root's manifest only so that it is not
+		// empty: an empty side keys every file under the root.
+		"root":           {From: "project", Files: []string{"putnami.workspace.json"}},
+		"candidateFiles": {From: "runtime"},
+		"pins":           {From: "workspace", Files: versionPinFiles},
+	}
+	if !reflect.DeepEqual(task.Inputs, want) {
+		t.Errorf("inputs = %+v, want %+v", task.Inputs, want)
+	}
+	if task.ReadsNoExtensionPin() {
+		t.Error("version-pins-validate declares extensionPins none, but it compares the extension pins: a moved pin would replay a stale verdict")
+	}
+	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
+		t.Errorf("cache = %+v, want enabled with noOutput: the key holds every file the task reads", task.Cache)
 	}
 }

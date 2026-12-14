@@ -150,6 +150,10 @@ func importWorkspace(t *testing.T, runtime string) string {
 	if err := os.Chmod(prepare, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// @putnami/dev, linked from this tree, compiles its runtime for the
+	// version pin check of validate with the Go release the lock pins; a
+	// lock then pins every toolchain the linked extensions resolve.
+	pinToolchains(t, root, "bun", "go")
 	return root
 }
 

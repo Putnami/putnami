@@ -195,9 +195,6 @@
       "validate-workspace~verdict-policy": {
         "reason": "The verdict policy, checked once per run."
       },
-      "validate-workspace~version-pins": {
-        "reason": "The workspace's version pins, checked once per run."
-      },
       "validate-workspace~features": {
         "reason": "The workspace's features, checked once per run."
       }
@@ -250,8 +247,7 @@
         "validate-workspace~features",
         "validate-workspace~recipes",
         "validate-workspace~specs-ratchet",
-        "validate-workspace~verdict-policy",
-        "validate-workspace~version-pins"
+        "validate-workspace~verdict-policy"
       ]
     },
     "ci": {
@@ -299,8 +295,7 @@
         "validate-workspace~features",
         "validate-workspace~recipes",
         "validate-workspace~specs-ratchet",
-        "validate-workspace~verdict-policy",
-        "validate-workspace~version-pins"
+        "validate-workspace~verdict-policy"
       ]
     }
   }

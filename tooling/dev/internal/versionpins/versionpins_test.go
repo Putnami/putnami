@@ -1,7 +1,8 @@
-package sdd
+package versionpins
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -11,21 +12,30 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-const versionPinsFeature = "tooling/specification-driven-development"
+const versionPinsFeature = "tooling/development-verbs"
 
 // pinWorkspace writes each file under a fresh root and returns the root.
 func pinWorkspace(t *testing.T, files map[string]string) string {
 	t.Helper()
-	root := decisionsWorkspace(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for rel, contents := range files {
-		writeFixtureFile(t, filepath.Join(root, filepath.FromSlash(rel)), contents)
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(contents), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return root
 }
 
 func buildPins(t *testing.T, root string) (VersionPinsReport, error) {
 	t.Helper()
-	return BuildVersionPinsResult(fixtureWorkspace("w", root))
+	return Check(nil, root)
 }
 
 // wantOneConflict asserts the step failed on exactly one pin, of kind and

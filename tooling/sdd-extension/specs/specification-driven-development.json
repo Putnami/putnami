@@ -159,10 +159,6 @@
     {
       "id": "structurizr-models-import-as-manifests",
       "text": "A Structurizr model imports as architecture manifests, adding only."
-    },
-    {
-      "id": "version-pins-agree",
-      "text": "Putnami version pins agree."
     }
   ],
   "decisions": [

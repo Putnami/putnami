@@ -1,10 +1,13 @@
-package sdd
+// Package versionpins is the version pin check of `putnami validate`.
+package versionpins
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -13,11 +16,14 @@ import (
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
+	"go.putnami.dev/sdk/extension/gitcandidate"
 )
 
-// The version pin gate of `validate-workspace`.
+// The version pin check, the one step of the workspace-once `validate`
+// command of @putnami/dev, so every workspace that loads a language extension
+// runs it.
 //
 // A workspace writes the Putnami version it builds with in several files:
 // putnami.workspace.json may pin an extension or a template to one release,
@@ -52,11 +58,11 @@ import (
 
 // ErrorCodeVersionPinsDisagree is the finding for one pin that names more than
 // one version.
-const ErrorCodeVersionPinsDisagree = "sdd.version_pins_disagree"
+const ErrorCodeVersionPinsDisagree = "dev.version_pins_disagree"
 
 // ErrorCodeVersionPinsUnreadable is the finding for a file that holds pins
 // and that the step cannot read or parse.
-const ErrorCodeVersionPinsUnreadable = "sdd.version_pins_unreadable"
+const ErrorCodeVersionPinsUnreadable = "dev.version_pins_unreadable"
 
 // VersionPinsRule opens the remedy of every disagreement: the one way a pin
 // moves.
@@ -162,11 +168,64 @@ func (s *versionPinSet) unreadable(file string, err error) {
 		"read the version pins of %s: %v", file, err))
 }
 
+// maxPinFileBytes bounds the read of one file that holds pins.
+const maxPinFileBytes = 8 << 20
+
+// worktree reads the workspace: inside a Git work tree, its candidate cut;
+// elsewhere, the disk.
+type worktree struct {
+	root string
+	tree *gitcandidate.Tree
+}
+
+// readRegular reads the workspace-relative slash path rel, which must be a
+// regular file and, inside a Git work tree, a candidate.
+func (w *worktree) readRegular(rel string) ([]byte, error) {
+	full := filepath.Join(w.root, filepath.FromSlash(rel))
+	if w.tree != nil {
+		mode, found := w.tree.Lstat(rel)
+		if !found {
+			return nil, &fs.PathError{Op: "lstat", Path: full, Err: fs.ErrNotExist}
+		}
+		if !mode.IsRegular() {
+			return nil, errors.New("file is not regular")
+		}
+	}
+	info, err := os.Lstat(full)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("file is not regular")
+	}
+	file, err := os.Open(full)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxPinFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxPinFileBytes {
+		return nil, fmt.Errorf("file is over %d bytes", maxPinFileBytes)
+	}
+	return data, nil
+}
+
+func workspaceRelative(root, absolute string) string {
+	relative, err := filepath.Rel(root, absolute)
+	if err != nil {
+		return filepath.ToSlash(absolute)
+	}
+	return filepath.ToSlash(relative)
+}
+
 // read returns the bytes of rel, or nil when the file is absent; any other
 // failure is a finding.
 func (s *versionPinSet) read(tree *worktree, rel string) []byte {
 	data, err := tree.readRegular(rel)
-	if errors.Is(err, fs.ErrNotExist) || (err == nil && data == nil) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
@@ -177,14 +236,20 @@ func (s *versionPinSet) read(tree *worktree, rel string) []byte {
 	return data
 }
 
-// BuildVersionPinsResult checks that every Putnami version pin of the
-// workspace names one version.
-func BuildVersionPinsResult(ws *workspace.Workspace) (VersionPinsReport, error) {
+// Check checks that every Putnami version pin of the workspace at root names
+// one version. ctx is the job context, whose candidate cut the check reads
+// inside a Git work tree; nil reads the cut from Git.
+func Check(ctx *job.Context, root string) (VersionPinsReport, error) {
 	report := VersionPinsReport{Files: []string{}}
-	tree, err := openWorktreeFrom(ws.Tree, ws.Root)
-	if err != nil {
-		return report, fmt.Errorf("version pins: %w", err)
+	root = filepath.Clean(root)
+	if ctx == nil {
+		ctx = &job.Context{WorkspaceRoot: root}
 	}
+	cut, err := gitcandidate.OpenFrom(ctx, root)
+	if err != nil {
+		return report, fmt.Errorf("version pins: list the candidate files of the workspace: %w", err)
+	}
+	tree := &worktree{root: root, tree: cut}
 	set := &versionPinSet{report: &report, sites: map[pinKey][]VersionPin{}, files: map[string]bool{}}
 	readExtensionPins(set, tree)
 	for _, file := range listPackageManifests(set, tree) {
@@ -220,7 +285,12 @@ func BuildVersionPinsResult(ws *workspace.Workspace) (VersionPinsReport, error) 
 		report.Diagnostics = append(report.Diagnostics, diag.Errorf(ErrorCodeVersionPinsDisagree, sites[0].File,
 			"%s %s is pinned to %d versions: %s. %s", key.kind, key.name, len(versions), describeSites(sites), versionPinRemedy(key.kind, key.name)))
 	}
-	sortDiagnostics(report.Diagnostics)
+	sort.SliceStable(report.Diagnostics, func(i, j int) bool {
+		if report.Diagnostics[i].Field != report.Diagnostics[j].Field {
+			return report.Diagnostics[i].Field < report.Diagnostics[j].Field
+		}
+		return report.Diagnostics[i].Message < report.Diagnostics[j].Message
+	})
 	if !diag.HasErrors(report.Diagnostics) {
 		return report, nil
 	}

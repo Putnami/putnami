@@ -605,8 +605,9 @@ func TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath(t *testing.T) 
 	if len(result.Dependencies) != 0 || len(result.MissingDependencies()) != 0 || skipFor(result, "@putnami/dev") != nil {
 		t.Fatalf("the path declaration did not satisfy the dependency: dependencies %+v, skipped %v", result.Dependencies, result.Skipped)
 	}
-	if jobs := slices.Sorted(maps.Keys(loaded.Jobs)); !slices.Equal(jobs, []string{"qualify-run", "serve-up", "version-get", "version-notes", "version-tag"}) {
-		t.Errorf("@putnami/dev declares jobs %v, want only the version and qualify commands and serve-up: a vocabulary runs no verb", jobs)
+	if jobs := slices.Sorted(maps.Keys(loaded.Jobs)); !slices.Equal(jobs, []string{"qualify-run", "serve-up", "validate", "version-get", "version-notes", "version-tag"}) {
+		// validate is the one workspace-once step of the version pin check.
+		t.Errorf("@putnami/dev declares jobs %v, want only the version and qualify commands, serve-up and the version pin check: a vocabulary runs no other verb", jobs)
 	}
 
 	type verb struct {

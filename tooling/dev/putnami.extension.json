@@ -311,6 +311,16 @@
           "task": "qualify-run"
         }
       ]
+    },
+    "validate": {
+      "description": "Check once per run that every Putnami version pin of the workspace names one version, in every workspace that loads a language extension, whether or not it adopts spec-driven development. The language extensions run every other validate step.",
+      "activation": "workspace-once",
+      "run": [
+        {
+          "id": "version-pins",
+          "task": "version-pins-validate"
+        }
+      ]
     }
   },
   "tasks": {
@@ -378,6 +388,50 @@
       "cache": false,
       "description": "Qualify a workload against a target.",
       "timeoutMs": -1
+    },
+    "version-pins-validate": {
+      "description": "Check that every Putnami version pin of the workspace names one version: an extension or template putnami.workspace.json pins to an exact release and the release putnami.lock.json records for it, an @putnami/* npm package pinned to an exact version in the dependency sections, overrides, resolutions and catalogs of every package.json, and a go.putnami.dev module replaced with a version in go.work and in the go.mod of each module go.work uses. A pin that names two versions fails with dev.version_pins_disagree, naming each place and version, and says that pins move only through putnami upgrade; a file that holds pins and does not parse fails with dev.version_pins_unreadable. A range, a channel, latest, an empty constraint, a local path, workspace:* and catalog: pin nothing, and a go.mod require is never compared. Inside a Git work tree the task reads the candidate cut from its job context, so an ignored file is never read, and it never enters .gen, .git, .putnami, dist, node_modules, out, testdata or vendor. The key names every file that holds a pin, the extension pins included, and the cut's listing.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "validate",
+        "version-pins"
+      ],
+      "cwd": "{workspaceRoot}",
+      "timeoutMs": 120000,
+      "inputs": {
+        "root": {
+          "from": "project",
+          "files": [
+            "putnami.workspace.json"
+          ]
+        },
+        "candidateFiles": {
+          "from": "runtime"
+        },
+        "pins": {
+          "from": "workspace",
+          "files": [
+            "putnami.workspace.json",
+            "putnami.lock.json",
+            "go.work",
+            "package.json",
+            "**/package.json",
+            "**/go.mod",
+            "!**/.gen/**"
+          ]
+        }
+      },
+      "outputs": {
+        "data": {
+          "description": "Version pin report: the files read, the number of exact pins, each pin that names more than one version with its places, and sorted diagnostics."
+        }
+      },
+      "cache": {
+        "enabled": true,
+        "noOutput": true
+      },
+      "declares": {}
     }
   },
   "verbs": [

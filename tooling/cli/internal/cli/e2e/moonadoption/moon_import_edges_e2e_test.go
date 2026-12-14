@@ -1,6 +1,7 @@
 package moonadoption
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,6 +52,10 @@ func TestAnEdgeTheMoonSyncWritesIsNoPhantom(t *testing.T) {
 		}
 	}
 	clitest.WriteFile(t, filepath.Join(root, "putnami.workspace.json"), `{"name": "shop", "extensions": ["/moon-extension", "/.ext/typescript", "/.ext/dev"], "includes": [], "options": {"@putnami/moon": {"mode": "import"}}}`)
+	// @putnami/dev, linked from this tree, compiles its runtime for the
+	// version pin check of validate with the Go release the lock pins; a
+	// lock then pins every toolchain the linked extensions resolve.
+	pinToolchains(t, root, "bun", "go")
 
 	if code, out := clitest.RunGateArgs(t, root, "projects", "sync"); code != 0 {
 		t.Fatalf("projects sync exit %d:\n%s", code, out)
@@ -82,4 +87,32 @@ func TestAnEdgeTheMoonSyncWritesIsNoPhantom(t *testing.T) {
 	if data, _ := os.ReadFile(api); string(data) != string(synced) {
 		t.Errorf("the next sync rewrote api putnami.json:\n%s", data)
 	}
+}
+
+// pinToolchains writes a workspace lock that holds this repository's pins of
+// the named toolchains.
+func pinToolchains(t *testing.T, root string, names ...string) {
+	t.Helper()
+	var source map[string]json.RawMessage
+	data, err := os.ReadFile(filepath.Join(repoRoot, "putnami.lock.json"))
+	if err != nil || json.Unmarshal(data, &source) != nil {
+		t.Fatalf("read this repository's lock: %v", err)
+	}
+	var toolchains map[string]json.RawMessage
+	if err := json.Unmarshal(source["toolchains"], &toolchains); err != nil {
+		t.Fatal(err)
+	}
+	picked := map[string]json.RawMessage{}
+	for _, name := range names {
+		picked[name] = toolchains[name]
+	}
+	pinned, err := json.Marshal(picked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := json.MarshalIndent(map[string]json.RawMessage{"version": source["version"], "toolchains": pinned}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clitest.WriteFile(t, filepath.Join(root, "putnami.lock.json"), string(lock)+"\n")
 }

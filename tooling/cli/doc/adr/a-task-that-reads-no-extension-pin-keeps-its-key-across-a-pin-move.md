@@ -73,7 +73,7 @@ workspace whose CLI predates 35 still loads a later `@putnami/sdd` or
 | `@putnami/sdd` `specs-ratchet-validate`, `specs-validate`, `recipes-validate`, `project-decisions-validate`, `codeowners-sync`, `docs-links-validate`, `feature-coverage-validate` | no | yes: a `git:` input they already declared | yes |
 | `@putnami/sdd` `agent-attribution-validate` | no | no: it reads the squash message and the workspace options | yes |
 | `@putnami/sdd` `features-validate` | yes: an evidence source bound at the workspace root records the bytes of every file it covers, these two included | yes | no |
-| `@putnami/sdd` `version-pins-validate` | yes: it compares the pins themselves | no: it reads the files that hold a pin and the candidate cut's listing | no |
+| `@putnami/dev` `version-pins-validate` | yes: it compares the pins themselves | no: it reads the files that hold a pin and the candidate cut's listing | no |
 | `@putnami/cloud` `cloud-validate-config-project` | no | no: it reads its own project's files, the workspace name and the `@putnami/cloud` options | yes |
 | `@putnami/cloud` `cloud-image-layers-check` | yes: the warm store layer it verifies holds the extensions the lock pins | no | no |
 | `@putnami/clientgen` `clientgen-workspace-check` | no: it reads committed sources and manifests | yes: `git:**` | yes |
