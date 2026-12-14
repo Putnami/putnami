@@ -67,7 +67,7 @@
     },
     {
       "id": "shutdown-order",
-      "text": "stop() runs hooks, then plugins, in reverse order, closes the container last, and is a no-op when stopped."
+      "text": "stop() runs hooks, then plugins, in reverse order, closes the container last, awaits a pending startup, runs once when called concurrently, and does nothing when stopped."
     },
     {
       "id": "failed-start-unwind",

@@ -358,6 +358,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-stop-during-start-stops-the-started-application",
+              "concurrent-stops-run-one-shutdown",
               "every-plugin-is-stopped",
               "shutdown-hooks-are-collected-from-sub-modules",
               "shutdown-hooks-run-in-reverse-registration-order",

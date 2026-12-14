@@ -244,6 +244,13 @@ Graceful shutdown:
 1. Run shutdown hooks in reverse order (from all modules)
 2. Stop plugins in reverse tree order
 
+Called while `start()` is still running its startup (warmup, migrations, plugin
+starts), `stop()` waits for that startup to settle, however long it takes, then
+stops what started; the runner does not run. It never waits for a runner that
+already runs. Calls made while a shutdown runs share it, so it runs once, and a
+plugin or a hook must not await `stop()`. On a stopped application, `stop()`
+does nothing.
+
 **Returns:** Promise that resolves when application stops
 
 ## Plugin Interface

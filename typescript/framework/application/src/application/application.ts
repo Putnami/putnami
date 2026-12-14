@@ -161,6 +161,15 @@ export class Application extends Module {
   private _removeSignalHandlers?: () => void;
   /** Stops the logger.level watcher start() runs. */
   private _stopLevelWatch?: () => void;
+  /**
+   * Settles once the start() in progress runs the application or has undone a
+   * failed startup: a stop() called meanwhile waits for it.
+   */
+  private _startup?: Promise<void>;
+  /** The shutdown in progress: a stop() called meanwhile shares it. */
+  private _stopping?: Promise<void>;
+  /** Counts finished shutdowns: a run's runner that fails after it touches nothing. */
+  private _stops = 0;
   private _migrationRegistry = new MigrationRegistry();
   private _scheduler?: Scheduler;
   /** Set once start() binds the scheduled jobs, until stop(): schedule() refuses a job then. */
@@ -595,6 +604,9 @@ export class Application extends Module {
    *    `startupCompleted()` and log the ready record with its workload
    *    readiness marker
    * 4. Execute the runner (if defined), then flush the environment's log sink
+   *
+   * A stop() called before step 4 waits for steps 0 to 3 to settle, then
+   * stops what they started; the runner does not run.
    */
   async start(): Promise<void> {
     this._logSink ??= attachLogSinkFromEnvironment();
@@ -602,6 +614,19 @@ export class Application extends Module {
     const startedAt = Date.now();
     let contextStarted = false;
     let startedPlugins: Array<{ plugin: Plugin; owner: Module }> = [];
+    let reachedRunning = false;
+    let stopsWhenRunning = 0;
+
+    // Settled on every way out of the try below: a stop() waits for it.
+    let settle = (): void => {};
+    const startup = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const settleStartup = (): void => {
+      settle();
+      if (this._startup === startup) this._startup = undefined;
+    };
+    this._startup = startup;
 
     try {
       // The guard runs on the first start only: a restart of the same application stays packaged.
@@ -672,6 +697,11 @@ export class Application extends Module {
       this._removeSignalHandlers = installSignalHandlers(() => this.stop(), logger);
 
       this.running = true;
+      reachedRunning = true;
+      stopsWhenRunning = this._stops;
+      // The application runs: a stop() that waited for the startup resumes once
+      // this synchronous run up to the runner's first await yields.
+      settleStartup();
 
       // Re-read logger.level from the local config sources every
       // logger.refreshSeconds and apply a change without a restart.
@@ -680,26 +710,37 @@ export class Application extends Module {
 
       this._scheduler?.start();
 
-      // Execute the runner if defined
-      if (this.runner) {
+      // Execute the runner if defined, unless a stop() is already waiting.
+      if (this.runner && !this._stopping) {
         await this.runner();
         await this._logSink?.flush();
       }
     } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      if (reachedRunning && this._stops !== stopsWhenRunning) {
+        // This run was stopped already: its runner's failure leaves alone a
+        // later run, its watcher and its log sink.
+        logger.error(`‼️ runner failed after its application stopped: ${detail}`, error);
+        markStartupFailureLogged(error);
+        throw error;
+      }
       this.stopWatchingLogLevel();
       // Give the log sink up first: the root logger gets its stdout sinks back,
       // so the error below reaches stdout, the one record a failed workload
       // must leave there.
       await this.releaseLogSink();
-      const detail = error instanceof Error ? error.message : String(error);
       logger.error(`‼️ startup failed: ${detail}`, error);
       // Tag the error so a downstream bootstrap guard (bootstrapServe) does not
       // log this same failure a second time when it catches the re-throw.
       markStartupFailureLogged(error);
-      await this.cleanupAfterFailedStart(logger, { contextStarted, startedPlugins });
+      await this.cleanupAfterFailedStart(logger, { contextStarted, startedPlugins, reachedRunning, stopsWhenRunning });
       // Re-throw so embedders, tests, and the serve entrypoint can handle the
       // failure. A library must not terminate its host process.
       throw error;
+    } finally {
+      // A failed startup is undone by now: a stop() that waited for it has
+      // nothing left to stop.
+      settleStartup();
     }
   }
 
@@ -714,8 +755,29 @@ export class Application extends Module {
    * 2. Run shutdown hooks in reverse order (from all modules)
    * 3. Stop plugins in reverse tree order
    * 4. Close the DI container context
+   *
+   * Called while start() starts the application, it waits for the startup to
+   * settle, however long that takes, then stops what started; it never waits
+   * for the runner. Calls made while a shutdown runs share it, so a plugin, a
+   * start hook or a shutdown hook must not await stop(). On a stopped
+   * application it does nothing.
    */
-  async stop(): Promise<void> {
+  stop(): Promise<void> {
+    if (!this._stopping) {
+      this._stopping = this.shutdown().finally(() => {
+        this._stopping = undefined;
+      });
+    }
+    return this._stopping;
+  }
+
+  private async shutdown(): Promise<void> {
+    if (!this.running && this._startup) {
+      // Without this wait, start() would go on after this stop() returned and
+      // leave the application running: its logger.level watcher, its signal
+      // handlers and its scheduler with it.
+      await this._startup;
+    }
     if (!this.running) {
       return;
     }
@@ -745,6 +807,7 @@ export class Application extends Module {
     }
 
     this.running = false;
+    this._stops += 1;
     logger.info('👋 Application stopped');
     await this.releaseLogSink();
   }
@@ -779,13 +842,20 @@ export class Application extends Module {
     {
       contextStarted,
       startedPlugins,
+      reachedRunning,
+      stopsWhenRunning,
     }: {
       contextStarted: boolean;
       startedPlugins: Array<{ plugin: Plugin; owner: Module }>;
+      reachedRunning: boolean;
+      stopsWhenRunning: number;
     },
   ): Promise<void> {
-    if (this.running) {
-      await this.stop();
+    // Once the application ran, stop() alone undoes it: a runner that fails
+    // during a shutdown shares that shutdown, and a shutdown that finished
+    // while the log sink closed leaves nothing to undo, nor a later run to stop.
+    if (reachedRunning) {
+      if (this._stops === stopsWhenRunning) await this.stop();
       return;
     }
 
