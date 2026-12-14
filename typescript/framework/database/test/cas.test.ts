@@ -324,6 +324,32 @@ describe('rotateRow', () => {
     expect(await repo.rotateRow(spec())).toBe(Outcome.AlreadyConsumedConflict);
   });
 
+  it('scopes the revoke and the existence check to the spec scope', async () => {
+    const fake = installFake({ update: 1, insert: 'ok' });
+    expect(await repo.rotateRow({ ...spec(), scopeColumn: 'tenant', scopeValue: 'a' })).toBe(Outcome.Applied);
+    const update = fake.calls.find((c) => c.query.startsWith('UPDATE'));
+    expect(update?.query).toBe('UPDATE "tokens" SET "state" = $1 WHERE "id" = $2 AND "state" = $3 AND "tenant" = $4');
+    expect(update?.args).toEqual(['revoked', 'old', 'active', 'a']);
+  });
+
+  it('returns not-found (no insert) for a predecessor outside the scope', async () => {
+    // The scoped UPDATE matches nothing and the scoped existence check finds no
+    // row, so a key held in another scope reads as absent.
+    const fake = installFake({ update: 0, exists: false });
+    expect(await repo.rotateRow({ ...spec(), scopeColumn: 'tenant', scopeValue: 'a' })).toBe(Outcome.NotFound);
+    const exists = fake.calls.find((c) => c.query.includes('SELECT EXISTS'));
+    expect(exists?.query).toBe('SELECT EXISTS(SELECT 1 FROM "tokens" WHERE "id" = $1 AND "tenant" = $2) AS present');
+    expect(exists?.args).toEqual(['old', 'a']);
+    expect(fake.calls.some((c) => c.query.startsWith('INSERT'))).toBe(false);
+  });
+
+  it('rejects an invalid scope column rather than emitting it', async () => {
+    installFake({ update: 1 });
+    await expect(repo.rotateRow({ ...spec(), scopeColumn: 'tenant"; DROP', scopeValue: 'a' })).rejects.toThrow(
+      /identifier/,
+    );
+  });
+
   it('rejects a mismatched successor columns/values length', async () => {
     installFake({ update: 1 });
     await expect(

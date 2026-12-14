@@ -131,6 +131,19 @@ describe.skipIf(!dbAvailable)('unit-of-work + consume-once proof', () => {
       expect(await count('signing_keys', 'id IN ($1, $2)', ['s1', 's2'])).toBe(0);
       expect(await count('key_bindings', 'key_id IN ($1, $2)', ['s1', 's2'])).toBe(0);
     });
+
+    it("reports another tenant's key as not-found and leaves it unchanged", async () => {
+      const svc = new KeyRotationService();
+      await client`INSERT INTO signing_keys (id, tenant, state) VALUES (${'k6'}, ${'initech'}, 'active')`;
+
+      expect(await inCtx(() => svc.rotate('k6', 's3', 'umbrella'))).toBe(Outcome.NotFound);
+
+      expect(await count('signing_keys', 'id = $1 AND tenant = $2 AND state = $3', ['k6', 'initech', 'active'])).toBe(
+        1,
+      );
+      expect(await count('signing_keys', 'id = $1', ['s3'])).toBe(0);
+      expect(await count('key_bindings', 'key_id = $1', ['s3'])).toBe(0);
+    });
   });
 
   describe('atomic rotation (request-scoped UnitOfWork class)', () => {

@@ -88,6 +88,16 @@ export interface RotateSpec {
   expected: unknown;
   revoked: unknown;
   /**
+   * When set, confines the predecessor match to rows whose `scopeColumn` equals
+   * `scopeValue`, such as a tenant column. A predecessor outside the scope is
+   * reported as `NotFound`: it is not revoked, no successor is inserted, and the
+   * outcome does not reveal that the key exists in another scope. The successor
+   * row is not filtered: list the scope column among `successorColumns` to place
+   * it in the scope.
+   */
+  scopeColumn?: string;
+  scopeValue?: unknown;
+  /**
    * The row inserted into the same table once the predecessor is revoked.
    * `successorColumns` and `successorValues` must be equal length.
    */
@@ -1226,11 +1236,40 @@ export class Repository<T extends TableDefinition> {
     expected: unknown,
     next: unknown,
   ): Promise<Outcome> {
+    return this.scopedCompareAndSet(keyColumn, key, column, expected, next, undefined, undefined);
+  }
+
+  /**
+   * `compareAndSet` with an optional equality scope. When `scopeColumn` is set,
+   * both the transition and the existence check that tells a conflict from
+   * not-found also require `scopeColumn = scopeValue`, so a row outside the
+   * scope is neither transitioned nor reported as existing. Mirrors Go's
+   * `compareAndSet`.
+   */
+  private async scopedCompareAndSet(
+    keyColumn: string,
+    key: unknown,
+    column: string,
+    expected: unknown,
+    next: unknown,
+    scopeColumn: string | undefined,
+    scopeValue: unknown,
+  ): Promise<Outcome> {
     const qKey = quoteIdentifier(keyColumn, 'compareAndSet key column');
     const qCol = quoteIdentifier(column, 'compareAndSet column');
     const table = quoteIdentifier(this.helper.tableName, 'table');
-    const query = `UPDATE ${table} SET ${qCol} = $1 WHERE ${qKey} = $2 AND ${qCol} = $3`;
-    return this.resolveTransition(query, [next, key, expected], qKey, key);
+    let query = `UPDATE ${table} SET ${qCol} = $1 WHERE ${qKey} = $2 AND ${qCol} = $3`;
+    const args: unknown[] = [next, key, expected];
+    let existsWhere = `${qKey} = $1`;
+    const existsArgs: unknown[] = [key];
+    if (scopeColumn !== undefined && scopeColumn !== '') {
+      const qScope = quoteIdentifier(scopeColumn, 'rotate scope column');
+      query += ` AND ${qScope} = $4`;
+      args.push(scopeValue);
+      existsWhere += ` AND ${qScope} = $2`;
+      existsArgs.push(scopeValue);
+    }
+    return this.resolveTransition(query, args, existsWhere, existsArgs);
   }
 
   /**
@@ -1259,7 +1298,7 @@ export class Repository<T extends TableDefinition> {
     // placeholder index is args.length + 1.
     const keyParam = args.length + 1;
     const query = `UPDATE ${table} SET ${set} WHERE (${claimGuard}) AND ${qKey} = $${keyParam}`;
-    return this.resolveTransition(query, [...args, key], qKey, key);
+    return this.resolveTransition(query, [...args, key], `${qKey} = $1`, [key]);
   }
 
   /**
@@ -1268,8 +1307,9 @@ export class Repository<T extends TableDefinition> {
    * from `expected` to `revoked`; only when that applies does it INSERT the
    * successor row. Returns `Applied` when the predecessor was revoked and the
    * successor inserted; `AlreadyConsumedConflict` / `NotFound` when the
-   * predecessor could not be revoked (already rotated, or absent — the successor
-   * is NOT inserted); `AlreadyConsumedConflict` when the successor insert hits a
+   * predecessor could not be revoked (already rotated, absent, or outside
+   * `scopeColumn = scopeValue` when the spec sets a scope — the successor is NOT
+   * inserted); `AlreadyConsumedConflict` when the successor insert hits a
    * unique violation; `RetryableSerializationFailure` on a serialization/deadlock
    * abort. `rotateRow` joins the ambient transaction rather than opening its
    * own, so callers MUST wrap it in `withTransaction` / `UnitOfWork` for the
@@ -1289,14 +1329,17 @@ export class Repository<T extends TableDefinition> {
       throw new Error('Repository.rotateRow: successor row has no columns');
     }
 
-    // Revoke the predecessor. Any non-applied outcome (conflict, not-found,
-    // retryable) short-circuits without touching the successor.
-    const outcome = await this.compareAndSet(
+    // Revoke the predecessor, within the scope when one is set. Any non-applied
+    // outcome (conflict, not-found, retryable) short-circuits without touching
+    // the successor.
+    const outcome = await this.scopedCompareAndSet(
       spec.keyColumn,
       spec.predecessorKey,
       spec.stateColumn,
       spec.expected,
       spec.revoked,
+      spec.scopeColumn,
+      spec.scopeValue,
     );
     if (outcome !== Outcome.Applied) {
       return outcome;
@@ -1325,7 +1368,8 @@ export class Repository<T extends TableDefinition> {
    * Run a conditional-transition UPDATE and map the result to a typed
    * {@link Outcome}. When the UPDATE transitions a row it is `Applied`. When it
    * transitions nothing it disambiguates already-consumed from not-found with an
-   * existence check on `qKey = $1` bound to `keyArg`: an existing row is
+   * existence check on `existsWhere` (the key predicate, plus the scope
+   * predicate of a scoped rotation) bound to `existsArgs`: an existing row is
    * `AlreadyConsumedConflict`, an absent row is `NotFound`. Both statements route
    * through `this.conn()`, so inside a transaction the disambiguation is atomic
    * with the transition. A serialization/deadlock (or unique) failure surfaced by
@@ -1333,7 +1377,12 @@ export class Repository<T extends TableDefinition> {
    * wrapped and thrown so genuine I/O failures are never masked as a business
    * outcome. Mirrors Go's `resolveTransition`.
    */
-  private async resolveTransition(query: string, args: unknown[], qKey: string, keyArg: unknown): Promise<Outcome> {
+  private async resolveTransition(
+    query: string,
+    args: unknown[],
+    existsWhere: string,
+    existsArgs: unknown[],
+  ): Promise<Outcome> {
     const context = currentContext();
     const sql = await this.connIn(context);
 
@@ -1351,9 +1400,9 @@ export class Repository<T extends TableDefinition> {
     }
 
     const table = quoteIdentifier(this.helper.tableName, 'table');
-    const existsQuery = `SELECT EXISTS(SELECT 1 FROM ${table} WHERE ${qKey} = $1) AS present`;
+    const existsQuery = `SELECT EXISTS(SELECT 1 FROM ${table} WHERE ${existsWhere}) AS present`;
     try {
-      const rows = await abortableQueryIn(sql.unsafe<{ present: boolean }[]>(existsQuery, [keyArg]), context);
+      const rows = await abortableQueryIn(sql.unsafe<{ present: boolean }[]>(existsQuery, existsArgs), context);
       return rows[0]?.present ? Outcome.AlreadyConsumedConflict : Outcome.NotFound;
     } catch (error) {
       const outcome = classifyOutcome(error);

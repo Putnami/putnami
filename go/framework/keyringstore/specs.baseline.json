@@ -4,6 +4,7 @@
   "executableRequirements": [
     "go/signing-key-rotation#atomic-rotation",
     "go/signing-key-rotation#durable-owner-document",
+    "go/signing-key-rotation#keyring-isolation",
     "go/signing-key-rotation#non-disclosure",
     "go/signing-key-rotation#scheduled-policy"
   ]

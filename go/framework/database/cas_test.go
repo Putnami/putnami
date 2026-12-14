@@ -392,3 +392,159 @@ func TestRotate_SuccessorUniqueViolation(t *testing.T) {
 		t.Errorf("Rotate = %q, want already-consumed-conflict", got)
 	}
 }
+
+// scopedRotateSpec is a rotation confined to tenant "a": the predecessor matches
+// only a row whose tenant column is "a".
+func scopedRotateSpec() RotateSpec {
+	return RotateSpec{
+		KeyColumn:        "id",
+		PredecessorKey:   1,
+		StateColumn:      "state",
+		Expected:         "active",
+		Revoked:          "retiring",
+		ScopeColumn:      "tenant",
+		ScopeValue:       "a",
+		SuccessorColumns: []string{"id", "tenant", "state"},
+		SuccessorValues:  []any{2, "a", "active"},
+	}
+}
+
+// TestRotate_ScopeConfinesThePredecessorMatch stands in for a predecessor that
+// exists only in another tenant: the scoped revoke matches nothing, and the
+// existence check, scoped too, finds nothing. The outcome is not-found, never a
+// conflict that would reveal the other tenant's row, and no successor is
+// inserted.
+func TestRotate_ScopeConfinesThePredecessorMatch(t *testing.T) {
+	var updates, inserts int
+	var updateSQL, existsSQL string
+	var updateArgs, existsArgs []any
+	q := &mockQuerier{
+		execFn: func(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+			if strings.HasPrefix(strings.TrimSpace(sql), "INSERT") {
+				inserts++
+				return pgconn.NewCommandTag("INSERT 0 1"), nil
+			}
+			updates++
+			updateSQL, updateArgs = sql, args
+			return pgconn.NewCommandTag("UPDATE 0"), nil // the row is in tenant "b"
+		},
+		queryRowFn: func(_ context.Context, sql string, args ...any) pgx.Row {
+			existsSQL, existsArgs = sql, args
+			// The row exists, but only outside tenant "a": an existence check
+			// without the scope predicate would find it.
+			found := !strings.Contains(sql, `"tenant" = $2`)
+			return &mockRow{scanFn: func(dest ...any) error {
+				*dest[0].(*bool) = found
+				return nil
+			}}
+		},
+	}
+	repo, ctx := newTestRepo(q)
+	got, err := repo.Rotate(ctx, scopedRotateSpec())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != transaction.OutcomeNotFound {
+		t.Errorf("Rotate = %q, want not-found for a predecessor outside the scope", got)
+	}
+	if updates != 1 || inserts != 0 {
+		t.Errorf("writes = %d updates, %d inserts; want 1 revoke attempt and no successor", updates, inserts)
+	}
+	if !strings.HasSuffix(updateSQL, `"id" = $2 AND "state" = $3 AND "tenant" = $4`) {
+		t.Errorf("revoke must match the key, the expected state and the scope: %q", updateSQL)
+	}
+	if len(updateArgs) != 4 || updateArgs[0] != "retiring" || updateArgs[1] != 1 || updateArgs[2] != "active" || updateArgs[3] != "a" {
+		t.Errorf("revoke args = %v, want [retiring 1 active a]", updateArgs)
+	}
+	if !strings.Contains(existsSQL, `"id" = $1 AND "tenant" = $2`) {
+		t.Errorf("existence check must be scoped: %q", existsSQL)
+	}
+	if len(existsArgs) != 2 || existsArgs[0] != 1 || existsArgs[1] != "a" {
+		t.Errorf("existence args = %v, want [1 a]", existsArgs)
+	}
+}
+
+// TestRotate_ScopeAppliesWithinTheScope proves a predecessor inside the scope
+// rotates as an unscoped one does: revoked, then the successor inserted.
+func TestRotate_ScopeAppliesWithinTheScope(t *testing.T) {
+	var stmts []string
+	q := &mockQuerier{
+		execFn: func(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
+			stmts = append(stmts, strings.TrimSpace(sql))
+			if strings.HasPrefix(strings.TrimSpace(sql), "UPDATE") {
+				return pgconn.NewCommandTag("UPDATE 1"), nil
+			}
+			return pgconn.NewCommandTag("INSERT 0 1"), nil
+		},
+	}
+	repo, ctx := newTestRepo(q)
+	got, err := repo.Rotate(ctx, scopedRotateSpec())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != transaction.OutcomeApplied {
+		t.Fatalf("Rotate = %q, want applied", got)
+	}
+	if len(stmts) != 2 || !strings.HasSuffix(stmts[0], `AND "tenant" = $4`) || !strings.HasPrefix(stmts[1], "INSERT") {
+		t.Errorf("want the scoped revoke then the successor insert, got %v", stmts)
+	}
+}
+
+// TestRotate_UnscopedMatchesTheKeyOnly pins the unscoped statement: without a
+// ScopeColumn the revoke and the existence check bind no scope parameter.
+func TestRotate_UnscopedMatchesTheKeyOnly(t *testing.T) {
+	var updateSQL, existsSQL string
+	var updateArgs, existsArgs []any
+	q := &mockQuerier{
+		execFn: func(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+			updateSQL, updateArgs = sql, args
+			return pgconn.NewCommandTag("UPDATE 0"), nil
+		},
+		queryRowFn: func(_ context.Context, sql string, args ...any) pgx.Row {
+			existsSQL, existsArgs = sql, args
+			return &mockRow{scanFn: func(dest ...any) error {
+				*dest[0].(*bool) = false
+				return nil
+			}}
+		},
+	}
+	repo, ctx := newTestRepo(q)
+	spec := scopedRotateSpec()
+	spec.ScopeColumn, spec.ScopeValue = "", nil
+	got, err := repo.Rotate(ctx, spec)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != transaction.OutcomeNotFound {
+		t.Errorf("Rotate = %q, want not-found", got)
+	}
+	if strings.Contains(updateSQL, "tenant") || len(updateArgs) != 3 {
+		t.Errorf("unscoped revoke = %q %v, want no scope predicate and 3 args", updateSQL, updateArgs)
+	}
+	if strings.Contains(existsSQL, "tenant") || len(existsArgs) != 1 {
+		t.Errorf("unscoped existence check = %q %v, want the key only", existsSQL, existsArgs)
+	}
+}
+
+// TestRotate_InvalidIdentifiersPanic proves every identifier of the spec,
+// the scope column included, goes through the SQL injection guard.
+func TestRotate_InvalidIdentifiersPanic(t *testing.T) {
+	cases := map[string]func(*RotateSpec){
+		"key column":   func(s *RotateSpec) { s.KeyColumn = "id; DROP TABLE users" },
+		"state column": func(s *RotateSpec) { s.StateColumn = "state--" },
+		"scope column": func(s *RotateSpec) { s.ScopeColumn = "tenant OR 1=1" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := NewRepository[testEntity](nil, "users", scanTestEntity)
+			spec := scopedRotateSpec()
+			mutate(&spec)
+			defer func() {
+				if r := recover(); r == nil {
+					t.Errorf("expected panic for invalid %s", name)
+				}
+			}()
+			_, _ = repo.Rotate(context.Background(), spec)
+		})
+	}
+}

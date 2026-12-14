@@ -243,11 +243,13 @@ async function rotateSigningKey(predecessorId: string, successorId: string, tena
     stateColumn: 'state',
     expected: 'active',
     revoked: 'revoked',
+    scopeColumn: 'tenant',
+    scopeValue: tenant,
     successorColumns: ['id', 'tenant', 'state'],
     successorValues: [successorId, tenant, 'active'],
   });
   if (outcome !== Outcome.Applied) {
-    // Predecessor not revoked (already rotated / absent) → nothing installed.
+    // Predecessor not revoked (already rotated / absent from the tenant) → nothing installed.
     return { outcome };
   }
   // Second repository, SAME unit: bind the successor. If this throws (e.g. the
@@ -338,7 +340,7 @@ switch (outcome) {
 
 ### rotateRow — an atomic predecessor→successor rotation
 
-`rotateRow` compare-and-sets the predecessor's state, and only when that applies inserts the successor. It performs two writes and is atomic **only inside a transaction**, so wrap it in `runInTransaction` / a `UnitOfWork` — outside one, the revoke would commit even if the successor insert fails. See the [two-repository service example](#two-repository-service-example) above.
+`rotateRow` compare-and-sets the predecessor's state, and only when that applies inserts the successor. It performs two writes and is atomic **only inside a transaction**, so wrap it in `runInTransaction` / a `UnitOfWork` — outside one, the revoke would commit even if the successor insert fails. `scopeColumn` / `scopeValue` confine the predecessor match to one scope, such as a tenant: a predecessor key that exists only in another scope is `not-found` and is never revoked. See the [two-repository service example](#two-repository-service-example) above.
 
 ### Multi-datasource is not atomic
 

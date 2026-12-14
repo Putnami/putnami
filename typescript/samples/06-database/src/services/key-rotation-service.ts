@@ -21,7 +21,7 @@ export class KeyRotationService {
    *   - `Applied` when the predecessor was revoked, the successor installed, and
    *     the binding written — all committed together;
    *   - `AlreadyConsumedConflict` / `NotFound` when the predecessor could not be
-   *     revoked (already rotated, or absent) — the unit installs nothing.
+   *     revoked (already rotated, or absent from `tenant`) — the unit installs nothing.
    *
    * A failing second write (e.g. binding into an already-bound tenant) rejects,
    * rolling the whole rotation back: the predecessor stays active and the
@@ -35,6 +35,10 @@ export class KeyRotationService {
         stateColumn: 'state',
         expected: 'active',
         revoked: 'revoked',
+        // Only the tenant's own key can be rotated: another tenant's key reads
+        // as not-found and is left unchanged.
+        scopeColumn: 'tenant',
+        scopeValue: tenant,
         successorColumns: ['id', 'tenant', 'state'],
         successorValues: [successorId, tenant, 'active'],
       });
