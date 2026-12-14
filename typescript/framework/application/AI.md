@@ -100,7 +100,8 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 - A string: 200 `text/plain`. An `HttpResponse`: sent as is.
 - `undefined`: 204 No Content, or `ctx.statusCode` when set to another status.
 - A thrown `HttpException` (`BadRequestException`, …, from `@putnami/application`): its status.
-- A body that does not parse or fails its schema (`Constrained(MinLength(1), MaxLength(80))`): 400.
+- A body that does not parse or fails its schema (`Constrained(MinLength(1), MaxLength(80))`): 400;
+  for a 422, reshape it in [`onError`](doc/endpoint-builder.md#error-handling).
 - An `Accept` type it cannot serialize: 406 Not Acceptable.
 
 A plain-text health check is `src/api/health/get.ts` exporting
@@ -222,7 +223,6 @@ posts a form as a browser does (`doc/testing.md`).
 | Topic | Page |
 |-------|------|
 | Full builder reference | `doc/endpoint-builder.md` |
-| Standard Schema validators | `doc/standard-schema.md` |
 | Routing conventions, `route.ts`, prefixes | `doc/file-based-routing.md` |
 | Features: `.feature()` composition, `proves` | `doc/features.md` |
 | Generated-client contract, transports, OpenAPI documents | `doc/client-contract.md` |
@@ -231,7 +231,6 @@ posts a form as a browser does (`doc/testing.md`).
 | Auth guards, CORS, rate limiting | `doc/security.md` |
 | Sessions, OAuth2 | `doc/sessions.md`, `doc/oauth.md` |
 | Plugin lifecycle and custom plugins | `doc/plugins.md` |
-| Telemetry | `doc/telemetry.md` |
 | Test utilities, `bun test` without the CLI | `doc/testing.md` |
 | `putnami-generate`: the generate step without the CLI | `doc/generate.md` |
 | `putnami-dev` (`bun dev`): serve in development without the CLI | `doc/dev.md` |

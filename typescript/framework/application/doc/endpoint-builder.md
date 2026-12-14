@@ -786,6 +786,41 @@ Content-Type: application/json
 ] }
 ```
 
+An API whose contract wants another answer to a rejected input, such as `422 {"errors": {"<field>": ["..."]}}`, keeps its `.body()` schema and reshapes the rejection in the global [`onError`](http-server.md#global-error-handler-onerror) of `http()`. The rejection is a `BadRequestException` whose `getResponse()` holds the `errors` above; any other error falls through to the default answer:
+
+```typescript
+import { api, application, BadRequestException, http, json, logger } from '@putnami/application';
+
+export const app = () =>
+  application()
+    .use(
+      http({
+        onError: (error) => {
+          if (!(error instanceof BadRequestException)) return undefined;
+          const body = error.getResponse() as { errors?: { field: string; message: string }[] };
+          if (!Array.isArray(body?.errors)) return undefined;
+          const errors: Record<string, string[]> = {};
+          for (const e of body.errors) (errors[e.field.replace(/^body\./, '')] ??= []).push(e.message);
+          return json({ errors }, { status: 422 });
+        },
+      }),
+    )
+    .use(logger())
+    .use(api());
+```
+
+With an endpoint `.body({ email: String, password: String })`:
+
+```
+POST /signup
+Content-Type: application/json
+{ "email": "a@b.c" }
+
+→ 422 { "errors": { "password": ["body.password is required"] } }
+```
+
+`onError` runs for every route the server answers, before the default answer, so a route under `api({ client })` would lose the `{ code, error, message }` envelope its generated client reads: when the server mixes both, test the request path in `onError` and return `undefined` for the others. Declare the new answer with `.throws(422, 'Validation failed', { errors: MapOf(String, ArrayOf(String)) })` so the OpenAPI document matches.
+
 ## Content Negotiation
 
 Responses are automatically serialized based on the request's `Accept` header. When a handler returns an object or array, the framework picks the best format:
