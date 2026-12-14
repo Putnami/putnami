@@ -378,6 +378,12 @@ wait_for_ready() {
   ready_port=""
   deadline=$((SECONDS + startup_timeout))
   while [ -z "$ready_port" ]; do
+    # Serve's document is read before the marks: the log only grows, and the
+    # block writes init's line before serve starts, so a poll that sees serve
+    # ready also sees the marks written before it. Read in the other order, a
+    # line and the document that land between the two reads would leave the
+    # mark unknown.
+    read_serve_document "$log"
     # The block leg notes when the installer and init finished: the line each
     # prints last. A mark the output does not carry stays unknown.
     if [ "$leg" = "block" ]; then
@@ -388,7 +394,6 @@ wait_for_ready() {
         init_done_at=$SECONDS
       fi
     fi
-    read_serve_document "$log"
     case "$serve_state" in
       "") ;;
       ready)

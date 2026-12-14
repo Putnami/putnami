@@ -656,6 +656,84 @@ func TestFirstUseSmokeTimesTheBlockAgainstItsBudget(t *testing.T) {
 	}
 }
 
+// pathWithInitMarkGrep returns a PATH for the legs whose grep runs onSearch, a
+// shell fragment, when the smoke searches the block log for init's line: $3 is
+// the log and $system_grep the system's grep. Every other call goes to the
+// system's grep.
+func pathWithInitMarkGrep(t *testing.T, onSearch string) string {
+	t.Helper()
+	path := systemPathWithout(t, append([]string{"grep"}, bareTools...)...)
+	systemGrep := ""
+	for _, system := range []string{"/usr/bin", "/bin"} {
+		if _, err := os.Stat(filepath.Join(system, "grep")); err == nil {
+			systemGrep = filepath.Join(system, "grep")
+			break
+		}
+	}
+	if systemGrep == "" {
+		t.Skip("no grep in the system directories")
+	}
+	shim := "#!/bin/sh\n" +
+		"system_grep=" + shellQuote(systemGrep) + "\n" +
+		"if [ \"$#\" -eq 3 ] && [ \"$1\" = -Fq ] && [ \"$2\" = 'Workspace ready' ]; then\n" +
+		onSearch +
+		"fi\n" +
+		"exec \"$system_grep\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(path, "grep"), []byte(shim), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A poll of the block log can find init's line missing, then serve's ready
+// document present, when both land between the two reads: a loaded machine
+// makes that window likely. The legs run with a grep that forces it: it answers
+// the search for init's line with "absent" only once serve's document is in
+// the log, or after 30s, and leaves a marker that it did. The smoke still times
+// init, since it reads serve's document before the marks of the same poll and
+// init writes its line before serve starts.
+func TestFirstUseSmokeTimesInitWhenServeIsReadyInTheSamePoll(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "first-use-smoke-budget", "the-smoke-times-each-step-of-the-block")
+	forced := filepath.Join(t.TempDir(), "forced")
+	path := pathWithInitMarkGrep(t,
+		"  if \"$system_grep\" -Fq \"$2\" \"$3\"; then\n"+
+			"    exit 0\n"+
+			"  fi\n"+
+			"  tries=0\n"+
+			"  while [ \"$tries\" -lt 300 ] && ! \"$system_grep\" -Fq '\"command\":\"serve\"' \"$3\"; do\n"+
+			"    sleep 0.1\n"+
+			"    tries=$((tries + 1))\n"+
+			"  done\n"+
+			"  if \"$system_grep\" -Fq '\"command\":\"serve\"' \"$3\"; then\n"+
+			"    : >"+shellQuote(forced)+"\n"+
+			"  fi\n"+
+			"  exit 1\n")
+	res := runFirstUseOnHost(t, "", "latest", "SMOKE_FIRST_USE_PATH="+path)
+	if res.exitCode != 0 {
+		t.Fatalf("first-use smoke failed (exit %d):\n%s", res.exitCode, res.output)
+	}
+	if _, err := os.Stat(forced); err != nil {
+		t.Fatalf("the grep of the legs never answered absent with serve's document in the log, so the poll was not forced: %v\n%s", err, res.output)
+	}
+	if !regexp.MustCompile(`(?m)^smoke: init took [0-9]+s$`).MatchString(res.output) {
+		t.Fatalf("first-use smoke did not report how long init took when serve was ready in the same poll:\n%s", res.output)
+	}
+}
+
+// A mark the block's output never carries stays unknown: the smoke says so and
+// lets the next step count the time, rather than failing the block.
+func TestFirstUseSmokeReportsAnInitMarkTheOutputLacksAsUnknown(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "first-use-smoke-budget", "the-smoke-times-each-step-of-the-block")
+	path := pathWithInitMarkGrep(t, "  exit 1\n")
+	res := runFirstUseOnHost(t, "", "latest", "SMOKE_FIRST_USE_PATH="+path)
+	if res.exitCode != 0 {
+		t.Fatalf("first-use smoke failed (exit %d):\n%s", res.exitCode, res.output)
+	}
+	if !res.contains("smoke: init took an unknown time; the next step counts it") {
+		t.Fatalf("first-use smoke did not report init's missing mark as unknown:\n%s", res.output)
+	}
+}
+
 // The CLI provisions Bun in the layout of the vendor's archive,
 // bun-<version>/bun-<target>/bun; the home leg finds it there as at bin/bun.
 func TestFirstUseSmokeFindsBunInTheLayoutOfTheVendorArchive(t *testing.T) {
