@@ -20,13 +20,13 @@ import "go.putnami.dev/cli/model/jobs"
 // RecordSessionEvent, the batch events) is the machine renderer's own. Only the
 // five methods a text renderer implements fan out, the machine record first.
 type serveLogRenderer struct {
-	*machineV2Renderer
+	*machineDocumentRenderer
 	text *TextRenderer
 }
 
-func newServeLogRenderer(machine *machineV2Renderer, cfg Config) *serveLogRenderer {
+func newServeLogRenderer(machine *machineDocumentRenderer, cfg Config) *serveLogRenderer {
 	return &serveLogRenderer{
-		machineV2Renderer: machine,
+		machineDocumentRenderer: machine,
 		text: NewTextRenderer(cfg.ServeLog, cfg.ServeLog, TextRendererConfig{
 			Verbose:   cfg.Verbose,
 			Debug:     cfg.Debug,
@@ -39,33 +39,33 @@ func newServeLogRenderer(machine *machineV2Renderer, cfg Config) *serveLogRender
 
 // Start starts both renderings.
 func (r *serveLogRenderer) Start(planned []*jobs.ScheduledJob) {
-	r.machineV2Renderer.Start(planned)
+	r.machineDocumentRenderer.Start(planned)
 	r.text.Start(planned)
 }
 
 // JobStart renders a task's start on both.
 func (r *serveLogRenderer) JobStart(job *jobs.ScheduledJob) {
-	r.machineV2Renderer.JobStart(job)
+	r.machineDocumentRenderer.JobStart(job)
 	r.text.JobStart(job)
 }
 
 // JobEvent renders one event on both: a task:event record, and a serve log
 // line for a log event.
 func (r *serveLogRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
-	r.machineV2Renderer.JobEvent(job, event)
+	r.machineDocumentRenderer.JobEvent(job, event)
 	r.text.JobEvent(job, event)
 }
 
 // JobComplete renders a task's end on both, with a failed task's details on
 // the serve log writer.
 func (r *serveLogRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResult) {
-	r.machineV2Renderer.JobComplete(job, result)
+	r.machineDocumentRenderer.JobComplete(job, result)
 	r.text.JobComplete(job, result)
 }
 
 // Finish ends both renderings: session:end on the stream; the serve log, which
 // carries the tasks alone, writes nothing more.
 func (r *serveLogRenderer) Finish(results map[string]*jobs.JobResult, outcome jobs.SessionOutcome) {
-	r.machineV2Renderer.Finish(results, outcome)
+	r.machineDocumentRenderer.Finish(results, outcome)
 	r.text.Finish(results, outcome)
 }

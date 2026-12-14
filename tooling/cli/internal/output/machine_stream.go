@@ -156,7 +156,7 @@ func sanitizedSessionRecord(record protocolcli.SessionStreamRecord) ([]byte, pro
 }
 
 // sessionRecordingRenderer records the complete sanitized v2 stream for human,
-// cloud, and adapter renderers. machineV2Renderer implements the same recorder
+// cloud, and adapter renderers. machineDocumentRenderer implements the same recorder
 // directly so its artifact and selected live stream share one set of counters
 // and an identical final line.
 type sessionRecordingRenderer struct {

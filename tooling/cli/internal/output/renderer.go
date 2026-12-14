@@ -90,15 +90,15 @@ func NewRenderer(cfg Config) jobs.Renderer {
 	// internal/machine.
 	switch cfg.Output {
 	case "json":
-		renderer := newMachineV2RendererMode(cfg.out(), cfg.Command, false, machineOutputMode(cfg))
+		renderer := newMachineDocumentRendererMode(cfg.out(), cfg.Command, false, machineOutputMode(cfg))
 		renderer.workspaceWarnings = cfg.WorkspaceWarnings
 		return renderer
 	case "jsonl":
-		var stream *machineV2Renderer
+		var stream *machineDocumentRenderer
 		if machineOutputMode(cfg) == protocolcli.MachineOutputModeNormal {
-			stream = newMachineV2Renderer(cfg.out(), cfg.Command, true)
+			stream = newMachineDocumentRenderer(cfg.out(), cfg.Command, true)
 		} else {
-			stream = newMachineV2RendererMode(cfg.out(), cfg.Command, true, machineOutputMode(cfg))
+			stream = newMachineDocumentRendererMode(cfg.out(), cfg.Command, true, machineOutputMode(cfg))
 		}
 		if cfg.ServeLog != nil {
 			return newServeLogRenderer(stream, cfg)

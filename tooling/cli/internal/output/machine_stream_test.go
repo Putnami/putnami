@@ -28,7 +28,7 @@ func TestMachineStreamIsBoundedFailureFirstSanitizedAndCompletelyRecorded(t *tes
 		t.Fatal(err)
 	}
 	renderer := WithSessionRecording(
-		newMachineV2Renderer(&live, "build", true),
+		newMachineDocumentRenderer(&live, "build", true),
 		session,
 		false,
 	)
@@ -121,7 +121,7 @@ func TestMachineStreamVerboseChangesCapacityNotVerdict(t *testing.T) {
 	run := func(mode string) ([]byte, protocolcli.BoundedSessionEndRecord) {
 		t.Helper()
 		var out bytes.Buffer
-		renderer := newMachineV2RendererMode(&out, "build", true, mode)
+		renderer := newMachineDocumentRendererMode(&out, "build", true, mode)
 		job := makeRendererTestJob()
 		result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
 		renderer.Start([]*scheduler.ScheduledJob{job})
@@ -168,7 +168,7 @@ func TestMachineStreamNormalSuppressesDebugTranscriptAndVerboseRetainsIt(t *test
 			t.Fatal(err)
 		}
 		renderer := WithSessionRecording(
-			newMachineV2Renderer(&live, "test", true),
+			newMachineDocumentRenderer(&live, "test", true),
 			session,
 			verbose,
 		)
@@ -238,7 +238,7 @@ func TestMachineStreamReservesNormalizedFailedResultAfterOrdinaryExhaustion(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, false)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := makeRendererTestJob()
 	failed := &scheduler.JobResult{Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: "tests failed"}}
 
@@ -284,7 +284,7 @@ func TestMachineStreamReservesABuiltFailedResultAfterOrdinaryExhaustion(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, false)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := makeRendererTestJob()
 	failed := &scheduler.JobResult{Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: "tests failed"}}
 
@@ -331,7 +331,7 @@ func TestMachineStreamNamesTheTypeOfEventsTheCLIBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "test,publish", true), session, false)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test,publish", true), session, false)
 	test := testCaseJob("app")
 	upload := dockerPublicationTestJob("/app", "app", "publish~docker~upload", "publish")
 	cached := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess), Reuse: scheduler.ReuseLocalCache, Data: map[string]any{
@@ -406,7 +406,7 @@ func TestMachineStreamEmitsOneCanonicalReleaseSetResultBeforeSyntheticTerminal(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			renderer := WithSessionRecording(newMachineV2Renderer(&live, "publish", true), session, false)
+			renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "publish", true), session, false)
 			job := makeRendererTestJob()
 			result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
 			releaseResult := &scheduler.JobResult{
@@ -516,7 +516,7 @@ func TestMachineStreamReleaseSetResultFailsClosed(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			var live bytes.Buffer
-			renderer := WithoutSessionArtifact(newMachineV2Renderer(&live, "publish", true))
+			renderer := WithoutSessionArtifact(newMachineDocumentRenderer(&live, "publish", true))
 			renderer.Start(nil)
 			renderer.Finish(testCase.results, scheduler.SessionOutcome{})
 			records, lines := parseOuterV2Records(t, live.Bytes())
@@ -633,7 +633,7 @@ func TestMachineBatchStreamRecordsPhysicalEventsOnceUnderWorkspaceIdentity(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, false)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := makeRendererTestJob()
 	result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
 	renderer.Start([]*scheduler.ScheduledJob{job})
@@ -678,7 +678,7 @@ func TestMachineBatchStreamRecordsPhysicalEventsOnceUnderWorkspaceIdentity(t *te
 
 func TestMachineStreamWithoutArtifactFallsBackWithoutFalseReference(t *testing.T) {
 	var live bytes.Buffer
-	renderer := WithoutSessionArtifact(newMachineV2Renderer(&live, "build", true))
+	renderer := WithoutSessionArtifact(newMachineDocumentRenderer(&live, "build", true))
 	job := makeRendererTestJob()
 	result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
 	renderer.Start([]*scheduler.ScheduledJob{job})
@@ -704,7 +704,7 @@ func TestMachineStreamWithoutArtifactFallsBackWithoutFalseReference(t *testing.T
 
 func TestMachineStreamSurfacesArtifactAppendFailureWithoutBoundedClaim(t *testing.T) {
 	var live bytes.Buffer
-	renderer := newMachineV2Renderer(&live, "build", true)
+	renderer := newMachineDocumentRenderer(&live, "build", true)
 	renderer.configureMachineSession("session", func([]byte) error {
 		return os.ErrPermission
 	}, protocolcli.MachineOutputModeNormal)
@@ -740,7 +740,7 @@ func TestMachineV2RendererEnvelopeCarriesTheLatestWorkspaceWarnings(t *testing.T
 	t.Parallel()
 	first := []protocolcli.WorkspaceWarning{{Code: "workspace.jobs_ignored", Message: "project /app declares jobs"}}
 	var out bytes.Buffer
-	renderer := newMachineV2Renderer(&out, "build", false)
+	renderer := newMachineDocumentRenderer(&out, "build", false)
 	var current []protocolcli.WorkspaceWarning
 	renderer.workspaceWarnings = func() []protocolcli.WorkspaceWarning { return current }
 	for _, tc := range []struct {

@@ -137,7 +137,7 @@ func TestMachineStreamEmitsTestCasesBeforeTheirTaskEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			renderer := WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, verbose)
+			renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, verbose)
 			job := testCaseJob("app")
 			event, result := parsedResult(t, failedAndSkippedResult)
 
@@ -176,7 +176,7 @@ func TestMachineStreamCountsEveryCaseWithoutARecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, false)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := testCaseJob("app")
 	cases := make([]string, 0, 1005)
 	for i := range 1005 {
@@ -215,7 +215,7 @@ func TestMachineStreamAttributesBatchTestCasesToTheirMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, true)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, true)
 	a, b := testCaseJob("a"), testCaseJob("b")
 	batchEvent, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"result","data":{"status":"OK","data":{"batchResults":[` +
 		`{"projectId":"/a","status":"failed","data":{"testCases":[{"name":"TestA","suite":"example.com/a","status":"failed","output":"boom"}]}},` +
