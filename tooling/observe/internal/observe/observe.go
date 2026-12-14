@@ -154,7 +154,7 @@ func Run(ctx context.Context, opts Options) Observation {
 	if resolved.BaseSHA != "" && resolved.HeadSHA != "" {
 		added, err := gitbase.AddedLines(ctx, root, resolved.BaseSHA, resolved.HeadSHA)
 		if err != nil {
-			analysisDiags = append(analysisDiags, diag.Warningf(CodeChangedLinesUnread, "",
+			analysisDiags = append(analysisDiags, diag.Warningf(codeChangedLinesUnread, "",
 				"the changed lines from %s to %s cannot be read: %v", resolved.BaseSHA, resolved.HeadSHA, err))
 		} else {
 			input.AddedLines = added
@@ -183,9 +183,9 @@ func Run(ctx context.Context, opts Options) Observation {
 	return o
 }
 
-// CodeChangedLinesUnread is the diagnostic of a diff whose lines cannot be
+// codeChangedLinesUnread is the diagnostic of a diff whose lines cannot be
 // read.
-const CodeChangedLinesUnread = "observe.changed_lines_unread"
+const codeChangedLinesUnread = "observe.changed_lines_unread"
 
 func (opts Options) detectors() []components.Detector {
 	if opts.Detectors != nil {

@@ -1850,7 +1850,7 @@ type ProjectConfigScope struct {
 	Verbatim bool
 	// UnpinnedRoot is the workspace root of a task that declares
 	// extensionPins none. Its putnami.workspace.json and putnami.lock.json are
-	// read without their extension pins (WithoutExtensionPins), whatever
+	// read without their extension pins (withoutExtensionPins), whatever
 	// pattern selects them, except a file an input selector lists, which keeps
 	// its exact bytes. Empty keeps every byte. It holds in a Verbatim scope
 	// too: the projection drops the pin values and keeps every other byte,
@@ -2161,18 +2161,18 @@ func unpinnedDigest(file fileEntry, mode string, lock bool) []byte {
 			writeField(h, "git-file-mode-unpinned")
 			writeField(h, mode)
 		}
-		h.Write(WithoutExtensionPins(data, lock))
+		h.Write(withoutExtensionPins(data, lock))
 		return h.Sum(nil)
 	})
 }
 
-// WithoutExtensionPins returns data with the value of each top-level
+// withoutExtensionPins returns data with the value of each top-level
 // `extensions` member replaced by its projection without pins: an object keeps
 // its names, each with an empty value, and an array, workspace-config form,
 // keeps every byte. Every byte outside those values is kept as written. Data
 // that is not a JSON object, or whose member has a shape the projection does
 // not know, is returned unchanged.
-func WithoutExtensionPins(data []byte, lock bool) []byte {
+func withoutExtensionPins(data []byte, lock bool) []byte {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return data

@@ -34,9 +34,9 @@ type clientProject struct {
 // options, and the client's own go.mod or package.json. A client whose import
 // path cannot be read is left out, so the guard names no binding it cannot
 // spell; client-generate reports why that client does not generate.
-func discoverClients(view workspaceView, providers []provider) map[string][]ClientReport {
+func discoverClients(view workspaceView, providers []provider) map[string][]clientReport {
 	byService := map[string]provider{}
-	clients := map[string][]ClientReport{}
+	clients := map[string][]clientReport{}
 	for _, item := range providers {
 		// An empty contract generates no client, so it has no
 		// binding to name.
@@ -65,7 +65,7 @@ func discoverClients(view workspaceView, providers []provider) map[string][]Clie
 		if !found {
 			continue
 		}
-		var client ClientReport
+		var client clientReport
 		var ok bool
 		switch clientcontract.GeneratedLanguage(project.GeneratedFrom.Language) {
 		case clientcontract.GeneratedLanguageGo:
@@ -89,13 +89,13 @@ func discoverClients(view workspaceView, providers []provider) map[string][]Clie
 
 // inModuleClient is the Go client a provider's committed clientgen.json
 // declares inside the provider's own module, at the go.output package.
-func inModuleClient(files workspaceFiles, item provider) (ClientReport, bool) {
+func inModuleClient(files workspaceFiles, item provider) (clientReport, bool) {
 	if item.config == nil || !hasGoTarget(item.config.Targets) || item.config.Go.ModulePath != "" {
-		return ClientReport{}, false
+		return clientReport{}, false
 	}
 	output, err := safeWorkspacePath(item.config.Go.Output)
 	if err != nil {
-		return ClientReport{}, false
+		return clientReport{}, false
 	}
 	return goClient(files, item.rel, output, item, item.config.Go.ClientName)
 }
@@ -113,14 +113,14 @@ func hasGoTarget(targets []string) bool {
 // package directory output ("" for the project root). Its import path is the
 // project's go.mod module joined with output, and its one binding is
 // Register<ClientName>, as the Go emitter writes it.
-func goClient(files workspaceFiles, projectRel, output string, owner provider, clientName string) (ClientReport, bool) {
+func goClient(files workspaceFiles, projectRel, output string, owner provider, clientName string) (clientReport, bool) {
 	data, err := files.Read(joinRel(projectRel, "go.mod"))
 	if err != nil {
-		return ClientReport{}, false
+		return clientReport{}, false
 	}
 	module := goModulePath(data)
 	if module == "" {
-		return ClientReport{}, false
+		return clientReport{}, false
 	}
 	importPath := module
 	if output != "" && output != "." {
@@ -129,11 +129,11 @@ func goClient(files workspaceFiles, projectRel, output string, owner provider, c
 	if strings.TrimSpace(clientName) == "" {
 		clientName = defaultGoClientName
 	}
-	return ClientReport{
+	return clientReport{
 		Project:    projectRel,
 		Language:   clientcontract.GeneratedLanguageGo,
 		ImportPath: importPath,
-		Bindings: []ClientBinding{{
+		Bindings: []clientBinding{{
 			Service:       owner.document.Service.ID,
 			ClientSymbol:  clientName,
 			BindingSymbol: "Register" + clientName,
@@ -165,19 +165,19 @@ func goModulePath(data []byte) string {
 // writes one service per first literal path segment of the contract's
 // first-party routes, each with a <Name>Client class and a register<Name>Client
 // binding.
-func typeScriptClient(files workspaceFiles, projectRel string, owner provider) (ClientReport, bool) {
+func typeScriptClient(files workspaceFiles, projectRel string, owner provider) (clientReport, bool) {
 	data, err := files.Read(joinRel(projectRel, "package.json"))
 	if err != nil {
-		return ClientReport{}, false
+		return clientReport{}, false
 	}
 	var pkg struct {
 		Name string `json:"name"`
 	}
 	if json.Unmarshal(data, &pkg) != nil || strings.TrimSpace(pkg.Name) == "" {
-		return ClientReport{}, false
+		return clientReport{}, false
 	}
 	seen := map[string]bool{}
-	var bindings []ClientBinding
+	var bindings []clientBinding
 	for _, route := range owner.routes {
 		service := typeScriptServiceName(route)
 		if seen[service] {
@@ -185,10 +185,10 @@ func typeScriptClient(files workspaceFiles, projectRel string, owner provider) (
 		}
 		seen[service] = true
 		className := strings.TrimSuffix(service, "Service") + "Client"
-		bindings = append(bindings, ClientBinding{Service: service, ClientSymbol: className, BindingSymbol: "register" + className})
+		bindings = append(bindings, clientBinding{Service: service, ClientSymbol: className, BindingSymbol: "register" + className})
 	}
 	sort.Slice(bindings, func(i, j int) bool { return bindings[i].Service < bindings[j].Service })
-	return ClientReport{
+	return clientReport{
 		Project:    projectRel,
 		Language:   clientcontract.GeneratedLanguageTypeScript,
 		ImportPath: pkg.Name,

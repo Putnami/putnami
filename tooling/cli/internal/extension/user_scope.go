@@ -68,15 +68,15 @@ func ClaimUserScopeRepair(userRoot string) bool {
 	return true
 }
 
-// UserScopeInstallCommand is the command that pins, or repairs the pin of, a
+// userScopeInstallCommand is the command that pins, or repairs the pin of, a
 // user-scope extension.
-func UserScopeInstallCommand(name string) string {
+func userScopeInstallCommand(name string) string {
 	return "putnami extensions install --user " + name
 }
 
-// UserScopeLatestCommand is the command that moves the pin of a user-scope
+// userScopeLatestCommand is the command that moves the pin of a user-scope
 // extension to its newest release, for a pinned version that no longer loads.
-func UserScopeLatestCommand(name string) string {
+func userScopeLatestCommand(name string) string {
 	return "putnami extensions install --user --latest " + name
 }
 
@@ -86,7 +86,7 @@ func UserScopeLatestCommand(name string) string {
 // relinked from the artifact store, or downloaded and verified again).
 //
 // An extension that cannot be repaired or loaded is returned in Skipped with a
-// reason naming UserScopeInstallCommand. A lock that cannot be read is an
+// reason naming userScopeInstallCommand. A lock that cannot be read is an
 // error; an absent lock is an empty result.
 func DiscoverUserScopeExtensions(ctx context.Context, userRoot string, installer *Installer) (*DiscoveryResult, error) {
 	lf, err := lockfile.ReadLockFile(userRoot)
@@ -134,6 +134,6 @@ func userScopeSkip(name, version string, reason error) SkippedExtension {
 		Ref:     name,
 		Name:    name,
 		Version: version,
-		Reason:  fmt.Errorf("user-scope extension %s cannot be loaded: %w; run `%s`, or `%s` to move the pin", name, reason, UserScopeInstallCommand(name), UserScopeLatestCommand(name)),
+		Reason:  fmt.Errorf("user-scope extension %s cannot be loaded: %w; run `%s`, or `%s` to move the pin", name, reason, userScopeInstallCommand(name), userScopeLatestCommand(name)),
 	}
 }

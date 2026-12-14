@@ -136,7 +136,7 @@ func imageSDKWorkspaceConfig(t *testing.T, root, projectPath string) (*wsproto.C
 			t.Fatal(err)
 		}
 		config.Name, config.Registries = authored.Name, authored.Registries
-		policy, err = LoadDistributionPolicy(filepath.Dir(source))
+		policy, err = loadDistributionPolicy(filepath.Dir(source))
 		if err != nil || policy == nil {
 			t.Fatalf("bound workspace CI distribution policy = %+v, %v", policy, err)
 		}

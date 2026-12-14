@@ -13,9 +13,9 @@ import (
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
-// DefaultOpTimeout bounds one initialize or credential exchange. A provider
+// defaultOpTimeout bounds one initialize or credential exchange. A provider
 // that does not answer within it fails the work that needed the credential.
-const DefaultOpTimeout = 30 * time.Second
+const defaultOpTimeout = 30 * time.Second
 
 // FailureBackoff is how long a provider failure answers for its purpose: a
 // crash, a timeout, a malformed answer or a failed start. The first consumer
@@ -60,9 +60,9 @@ type Broker struct {
 	open     Opener
 	now      func() time.Time
 	timeout  time.Duration
-	// releaseTimeout bounds one publication-v1 release (DefaultReleaseTimeout).
+	// releaseTimeout bounds one publication-v1 release (defaultReleaseTimeout).
 	releaseTimeout time.Duration
-	// uploadTimeout is the base bound of one upload (DefaultUploadTimeout).
+	// uploadTimeout is the base bound of one upload (defaultUploadTimeout).
 	uploadTimeout time.Duration
 	source        string
 	// extensionName names the extension that declares the provider, in the
@@ -103,7 +103,7 @@ type Option func(*Broker)
 // WithClock replaces the clock the broker reads expiry against.
 func WithClock(now func() time.Time) Option { return func(b *Broker) { b.now = now } }
 
-// WithOpTimeout replaces DefaultOpTimeout.
+// WithOpTimeout replaces defaultOpTimeout.
 func WithOpTimeout(timeout time.Duration) Option { return func(b *Broker) { b.timeout = timeout } }
 
 // WithSource names where the enabled purposes came from — `--providers`,
@@ -124,11 +124,11 @@ func NewBroker(purposes []string, open Opener, options ...Option) *Broker {
 		purposes: make(map[string]*purposeCache, len(purposes)),
 		open:     open,
 		now:      time.Now,
-		timeout:  DefaultOpTimeout,
+		timeout:  defaultOpTimeout,
 		connect:  make(chan struct{}, 1),
 
-		releaseTimeout: DefaultReleaseTimeout,
-		uploadTimeout:  DefaultUploadTimeout,
+		releaseTimeout: defaultReleaseTimeout,
+		uploadTimeout:  defaultUploadTimeout,
 	}
 	for _, purpose := range purposes {
 		if registry.ValidPurpose(purpose) {

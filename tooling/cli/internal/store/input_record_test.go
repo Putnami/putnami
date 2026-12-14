@@ -547,11 +547,11 @@ func TestASampledAnswerThatDiffersDiscardsTheRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, _ := recordKey(project+"|"+strings.Join(patterns, ",")+"||", patterns, nil)
-	_, parts, ok := record.Answer(InputDigestTable, key, record.Hold)
+	_, parts, ok := record.Answer(inputDigestTable, key, record.Hold)
 	if !ok {
 		t.Fatal("the digest was not recorded")
 	}
-	if !record.Put(InputDigestTable, key, []byte("planted\x00"+fmt.Sprint(1)+"\x00memoized"), parts) {
+	if !record.Put(inputDigestTable, key, []byte("planted\x00"+fmt.Sprint(1)+"\x00memoized"), parts) {
 		t.Fatal("the planted value was refused")
 	}
 	if err := record.Save(); err != nil {
@@ -574,7 +574,7 @@ func TestASampledAnswerThatDiffersDiscardsTheRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := useRecordAt(t, root)
-	if _, _, ok := after.Answer(InputDigestTable, key, after.Hold); ok {
+	if _, _, ok := after.Answer(inputDigestTable, key, after.Hold); ok {
 		t.Fatal("a discarded record kept an entry")
 	}
 }
@@ -602,7 +602,7 @@ func TestAWriteInsideTheMarginIsNotAnsweredLater(t *testing.T) {
 	}
 	key, _ := recordKey(project+"|"+strings.Join(patterns, ",")+"||", patterns, nil)
 	saved := fileindex.OpenRecord(fileindex.RecordPath(root), "test")
-	if _, _, ok := saved.Answer(InputDigestTable, key, func([]fileindex.RecordPart) bool { return true }); ok || record.Computed() == 0 {
+	if _, _, ok := saved.Answer(inputDigestTable, key, func([]fileindex.RecordPart) bool { return true }); ok || record.Computed() == 0 {
 		t.Fatalf("a digest of files written inside the margin was recorded (offered %d)", record.Computed())
 	}
 	info, err := os.Stat(filepath.Join(project, "src", "a.go"))

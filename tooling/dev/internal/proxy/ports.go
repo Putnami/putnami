@@ -48,15 +48,15 @@ func frontCandidates(yield func(int) bool) {
 	}
 }
 
-// probeDialTimeout bounds one connection attempt of PortFree.
+// probeDialTimeout bounds one connection attempt of portFree.
 const probeDialTimeout = 100 * time.Millisecond
 
-// PortFree reports whether a TCP port is free on the loopback: it can be
+// portFree reports whether a TCP port is free on the loopback: it can be
 // bound on 127.0.0.1 now, and on ::1 too where the machine has an IPv6
 // loopback, and no listener accepts a connection to either address, so a URL
 // of localhost:<port> reaches nothing else. The dial covers a wildcard
 // listener that a bind with SO_REUSEADDR does not see.
-func PortFree(port int) bool {
+func portFree(port int) bool {
 	for _, host := range []string{"127.0.0.1", "::1"} {
 		conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(port)), probeDialTimeout)
 		if err == nil {

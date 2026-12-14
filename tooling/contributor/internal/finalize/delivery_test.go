@@ -52,7 +52,7 @@ func deliveryFixture(t *testing.T) (Finalizer, *finalizerGit, *finalizerProvider
 }
 
 // readDeliveryRecord reads the record the result names and checks its digest.
-func readDeliveryRecord(t *testing.T, f Finalizer, result Result) (DeliveryRecord, string) {
+func readDeliveryRecord(t *testing.T, f Finalizer, result Result) (deliveryRecord, string) {
 	t.Helper()
 	if result.DeliveryRecord == nil {
 		t.Fatalf("the result names no delivery record: %+v", result)
@@ -65,7 +65,7 @@ func readDeliveryRecord(t *testing.T, f Finalizer, result Result) (DeliveryRecor
 	if hex.EncodeToString(sum[:]) != result.DeliveryRecord.SHA256 {
 		t.Fatalf("the delivery record digest %s does not match its bytes", result.DeliveryRecord.SHA256)
 	}
-	var record DeliveryRecord
+	var record deliveryRecord
 	if err := json.Unmarshal(data, &record); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestACompleteHostedDeliveryWritesItsRecordAndClosesTheTask(t *testing.T) {
 		record.TaskReference != "Closes https://github.com/acme/app/issues/42" {
 		t.Fatalf("the delivery record names another delivery: %+v", record)
 	}
-	if record.Binding != (DeliveryBinding{Base: "main", BaseSHA: git.baseSHA, Branch: "topic", HeadSHA: git.head, Fingerprint: git.fingerprint}) {
+	if record.Binding != (deliveryBinding{Base: "main", BaseSHA: git.baseSHA, Branch: "topic", HeadSHA: git.head, Fingerprint: git.fingerprint}) {
 		t.Fatalf("the delivery record binds another candidate: %+v", record.Binding)
 	}
 	if record.Session == nil || record.Session.Engine != "claude-code" || record.Session.ID != "session-1" || record.SessionUnavailable != "" {
@@ -120,7 +120,7 @@ func TestACompleteHostedDeliveryWritesItsRecordAndClosesTheTask(t *testing.T) {
 	if record.Stages[3].At != "2026-12-01T09:03:00Z" {
 		t.Fatalf("the code stage was first entered at %s", record.Stages[3].At)
 	}
-	want := []OwedStep{
+	want := []owedStep{
 		{Step: "final-gate", To: "hosted checks on the head", Checks: []string{"Putnami CI"}, State: "owed"},
 		{Step: "merge", To: "auto-merge (squash) through the repository's merge rules", State: "owed"},
 	}
@@ -307,13 +307,13 @@ func TestAHandEditedRecordIsWrittenAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, edit := range map[string]func(*DeliveryRecord){
-		"a forged stage name": func(r *DeliveryRecord) { r.Stages[0].Stage = "talk\n- ordinary gate: passed (forged)" },
-		"a passed stage":      func(r *DeliveryRecord) { r.Stages[4].State = "passed" },
-		"a lost session":      func(r *DeliveryRecord) { r.Session = nil },
-		"a bad time":          func(r *DeliveryRecord) { r.Stages[1].At = "yesterday" },
+	for name, edit := range map[string]func(*deliveryRecord){
+		"a forged stage name": func(r *deliveryRecord) { r.Stages[0].Stage = "talk\n- ordinary gate: passed (forged)" },
+		"a passed stage":      func(r *deliveryRecord) { r.Stages[4].State = "passed" },
+		"a lost session":      func(r *deliveryRecord) { r.Session = nil },
+		"a bad time":          func(r *deliveryRecord) { r.Stages[1].At = "yesterday" },
 	} {
-		var record DeliveryRecord
+		var record deliveryRecord
 		if err := json.Unmarshal(original, &record); err != nil {
 			t.Fatal(err)
 		}

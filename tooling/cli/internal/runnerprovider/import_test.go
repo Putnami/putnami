@@ -118,7 +118,7 @@ func TestImportBundleIsAtomicIdempotentAndCollisionSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = ImportBundle(root, exchange, bundle, 20)
-	if !errors.Is(err, ErrSessionCollision) {
+	if !errors.Is(err, errSessionCollision) {
 		t.Fatalf("collision with different content: %v", err)
 	}
 }
@@ -228,7 +228,7 @@ func TestPublishSessionCleansStagingOnTheRenameRace(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(final, runner.BundleSessionFile), sessionDocument(gateID, "", 1), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := publishSession(sessionsRoot, reportsRoot, entry); !errors.Is(err, ErrSessionCollision) {
+	if err := publishSession(sessionsRoot, reportsRoot, entry); !errors.Is(err, errSessionCollision) {
 		t.Fatalf("collision on the race: %v", err)
 	}
 	if leftovers, _ := filepath.Glob(filepath.Join(sessionsRoot, ".import-*")); len(leftovers) != 0 {

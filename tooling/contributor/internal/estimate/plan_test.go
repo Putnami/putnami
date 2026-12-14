@@ -52,7 +52,7 @@ func slice(plan map[string]any, i int) map[string]any {
 // of the Go types.
 func TestAPlanInTheFormatIsReadWhole(t *testing.T) {
 	t.Parallel()
-	plan, err := ParsePlan(readExample(t))
+	plan, err := parsePlan(readExample(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestAPlanInTheFormatIsReadWhole(t *testing.T) {
 			Files: 6, SensitiveZones: []string{}},
 		{Key: "estimate-command", Title: "putnami change estimate sizes a plan",
 			Projects: []string{"@putnami/contributor", "go.putnami.dev/protocol/telemetry"},
-			Files:    9, Endpoints: 1, SensitiveZones: []string{"public API"}, Effort: &Effort{Model: "opus", Reasoning: "high"}},
+			Files:    9, Endpoints: 1, SensitiveZones: []string{"public API"}, Effort: &effort{Model: "opus", Reasoning: "high"}},
 	}}
 	if !reflect.DeepEqual(plan, want) {
 		t.Fatalf("plan %+v, want %+v", plan, want)
@@ -111,7 +111,7 @@ func TestAnInvalidPlanNamesTheValueItRefuses(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := ParsePlan(tc.data)
+			_, err := parsePlan(tc.data)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error %v, want one that contains %q", err, tc.want)
 			}
@@ -252,7 +252,7 @@ func ruleNames(rules []rule) []string {
 // the decoder's rules and the Go types to the same members and bounds.
 func TestTheSchemaStatesWhatTheDecoderApplies(t *testing.T) {
 	t.Parallel()
-	data, err := schemaFiles.ReadFile("schemas/" + PlanSchemaFile)
+	data, err := schemaFiles.ReadFile("schemas/" + planSchemaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestTheSchemaStatesWhatTheDecoderApplies(t *testing.T) {
 	}{
 		{reflect.TypeOf(Plan{}), planRules},
 		{reflect.TypeOf(Slice{}), sliceRules},
-		{reflect.TypeOf(Effort{}), sliceRules[len(sliceRules)-1].fields},
+		{reflect.TypeOf(effort{}), sliceRules[len(sliceRules)-1].fields},
 	} {
 		if got, want := jsonMembers(tc.typ), ruleNames(tc.rules); !slices.Equal(got, want) {
 			t.Errorf("%s members %v, rules %v", tc.typ.Name(), got, want)

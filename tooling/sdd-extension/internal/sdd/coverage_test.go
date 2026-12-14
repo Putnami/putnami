@@ -49,7 +49,7 @@ func coverageWorkspace(t *testing.T, authority *wsproto.ProjectFeatureAuthority,
 // coverageOptions is the option blocks of a workspace that adopts the gate
 // with the debt list given.
 func coverageOptions(debt ...any) map[string]map[string]any {
-	return map[string]map[string]any{"sdd": {FeatureCoverageOption: map[string]any{"debt": append([]any{}, debt...)}}}
+	return map[string]map[string]any{"sdd": {featureCoverageOption: map[string]any{"debt": append([]any{}, debt...)}}}
 }
 
 // coverageFindings renders each finding as "<code> <field>".
@@ -254,7 +254,7 @@ func TestFeatureCoverageMalformedBlockFailsClosed(t *testing.T) {
 		{"a duplicate entry", map[string]any{"debt": []any{"/wire", "/wire"}}, block + ".debt[1]", "lists /wire twice"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			report, err := BuildFeatureCoverageResult(ws, map[string]map[string]any{"sdd": {FeatureCoverageOption: test.coverage}})
+			report, err := BuildFeatureCoverageResult(ws, map[string]map[string]any{"sdd": {featureCoverageOption: test.coverage}})
 			if err == nil {
 				t.Fatal("a malformed block did not fail the task")
 			}

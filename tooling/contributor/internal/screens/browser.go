@@ -72,12 +72,12 @@ type Capturer interface {
 // StorageState is a Playwright storageState document: the cookies and the
 // localStorage of the origins a signed-in browser holds.
 type StorageState struct {
-	Cookies []StateCookie `json:"cookies"`
-	Origins []StateOrigin `json:"origins"`
+	Cookies []stateCookie `json:"cookies"`
+	Origins []stateOrigin `json:"origins"`
 }
 
-// StateCookie is one cookie of a storage state.
-type StateCookie struct {
+// stateCookie is one cookie of a storage state.
+type stateCookie struct {
 	Name     string  `json:"name"`
 	Value    string  `json:"value"`
 	Domain   string  `json:"domain"`
@@ -88,20 +88,20 @@ type StateCookie struct {
 	SameSite string  `json:"sameSite"`
 }
 
-// StateOrigin is the localStorage of one origin of a storage state.
-type StateOrigin struct {
+// stateOrigin is the localStorage of one origin of a storage state.
+type stateOrigin struct {
 	Origin       string      `json:"origin"`
-	LocalStorage []StateItem `json:"localStorage"`
+	LocalStorage []stateItem `json:"localStorage"`
 }
 
-// StateItem is one localStorage entry.
-type StateItem struct {
+// stateItem is one localStorage entry.
+type stateItem struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
 
-// ReadStorageState reads a Playwright storageState file.
-func ReadStorageState(path string) (*StorageState, error) {
+// readStorageState reads a Playwright storageState file.
+func readStorageState(path string) (*StorageState, error) {
 	data, err := readBounded(path, 16<<20)
 	if err != nil {
 		return nil, fmt.Errorf("--storage-state %s: %w", path, err)
@@ -170,9 +170,9 @@ func (s *StorageState) storageScript(target string) string {
 	return fmt.Sprintf("(() => { if (location.hostname !== %s) return; try { for (const [k, v] of Object.entries(%s)) localStorage.setItem(k, v); } catch (e) {} })();", host, data)
 }
 
-// FindBrowser returns the Chromium executable as chromium.Find does, with the
+// findBrowser returns the Chromium executable as chromium.Find does, with the
 // --browser value as its explicit path.
-func FindBrowser(flag string, getenv func(string) string, lookPath func(string) (string, error)) (string, error) {
+func findBrowser(flag string, getenv func(string) string, lookPath func(string) (string, error)) (string, error) {
 	path, err := chromium.Find(flag, getenv, lookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: pass --browser <path> or set %s", chromium.ErrNotFound, chromium.EnvBrowser)

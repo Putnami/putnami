@@ -67,7 +67,7 @@ func ResolveDocsInputs(root string, query wsproto.InputResolveQuery) wsproto.Inp
 		return answer
 	}
 	reads.addSet(true, []string{wsproto.WorkspaceConfigFilename})
-	sets, configured, err := ConfiguredDocsPatterns(diskWorkspaceOptions(reads.root))
+	sets, configured, err := configuredDocsPatterns(diskWorkspaceOptions(reads.root))
 	var documents []string
 	switch {
 	case err != nil:

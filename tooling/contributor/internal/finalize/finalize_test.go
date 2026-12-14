@@ -882,7 +882,7 @@ func TestChangedHeadMergeBaseOrBodyAfterPushStopsBeforeProviderWrite(t *testing.
 // fetchingGit is a real repository whose push stands for another worktree of
 // the same clone: it moves the shared origin/main ref while finalize runs.
 type fetchingGit struct {
-	NativeGit
+	nativeGit
 	fetch func()
 }
 
@@ -943,10 +943,10 @@ func TestABaseFetchedDuringFinalizationFailsOnlyWhenTheMergeBaseMoves(t *testing
 			if err := os.WriteFile(bodyFile, []byte("Explain the reason for the change."), 0600); err != nil {
 				t.Fatal(err)
 			}
-			native := NativeGit{Root: root}
+			native := nativeGit{Root: root}
 			provider := &finalizerProvider{}
 			f := Finalizer{Root: root, Call: provider.call, Screens: noScreens,
-				Git: fetchingGit{NativeGit: native, fetch: func() {
+				Git: fetchingGit{nativeGit: native, fetch: func() {
 					moved := git("commit-tree", "-p", tc.from, "-m", "chore: merged elsewhere", tc.from+"^{tree}")
 					git("update-ref", "refs/remotes/origin/main", moved)
 				}},
@@ -972,7 +972,7 @@ func TestABaseFetchedDuringFinalizationFailsOnlyWhenTheMergeBaseMoves(t *testing
 }
 
 func TestPolicyAndTaskReferenceAuthority(t *testing.T) {
-	if err := ValidateTitle("style: align the published layout", []string{"layout.css"}); err != nil {
+	if err := validateTitle("style: align the published layout", []string{"layout.css"}); err != nil {
 		t.Fatalf("repository-authorized Conventional Commits style type was refused: %v", err)
 	}
 	spectest.Proves(t, "tooling/contributor-executable", "repository-policy", "the-policy-selects-the-delivered-state-reference-and-language")
@@ -1002,24 +1002,24 @@ func TestPolicyAndTaskReferenceAuthority(t *testing.T) {
 	policy.Proposals.Source = "github:acme/app"
 	policy.Publication.TaskReference = "Closes #{id}"
 	foreign := collab.Task{Ref: collab.Ref{Source: "github:elsewhere/repo", ID: "42"}, URL: "https://github.com/elsewhere/repo/issues/42"}
-	if _, err := TaskReference(policy, foreign, false); err == nil {
+	if _, err := taskReference(policy, foreign, false); err == nil {
 		t.Fatal("cross-repository id-only closing reference passed")
 	}
-	partial, err := TaskReference(policy, foreign, true)
+	partial, err := taskReference(policy, foreign, true)
 	if err != nil || partial != "Refs "+foreign.URL {
 		t.Fatalf("cross-repository partial reference: %q %v", partial, err)
 	}
 	foreign.URL = ""
-	partial, err = TaskReference(policy, foreign, true)
+	partial, err = taskReference(policy, foreign, true)
 	if err != nil || strings.Contains(partial, "#42") {
 		t.Fatalf("opaque fallback manufactured issue identity: %q %v", partial, err)
 	}
 	foreign.Ref.ID = "opaque-id"
 	policy.Publication.TaskReference = "Closes {url}"
-	if _, err := TaskReference(policy, foreign, false); err == nil {
+	if _, err := taskReference(policy, foreign, false); err == nil {
 		t.Fatal("missing URL passed")
 	}
-	if got := NormalizeBody("- Keep the leading-dash list\n  item together.\n\nPlain prose\nwraps here."); got != "- Keep the leading-dash list item together.\n\nPlain prose wraps here." {
+	if got := normalizeBody("- Keep the leading-dash list\n  item together.\n\nPlain prose\nwraps here."); got != "- Keep the leading-dash list item together.\n\nPlain prose wraps here." {
 		t.Fatalf("unexpected normalized body: %q", got)
 	}
 }
@@ -1085,7 +1085,7 @@ func TestNativeGitIgnoresForeignGitDirectoryAndDraftSeed(t *testing.T) {
 	foreign := t.TempDir()
 	run(foreign, "init", "-q")
 	t.Setenv("GIT_DIR", filepath.Join(foreign, ".git"))
-	git := NativeGit{Root: root}
+	git := nativeGit{Root: root}
 	if _, err := git.Head(); err != nil {
 		t.Fatal(err)
 	}
@@ -1134,9 +1134,9 @@ func TestARefusedPushStopsWithoutAProposalWrite(t *testing.T) {
 	f, git, provider, opts := finalizerFixture(t)
 	opts.Draft, opts.VerificationFile = true, ""
 	existingDraftProposal(provider, "prior-head")
-	git.pushErr = &PushRefusedError{Branch: opts.Branch, Pushed: "prior-head", Err: errors.New("rejected (stale info)")}
+	git.pushErr = &pushRefusedError{Branch: opts.Branch, Pushed: "prior-head", Err: errors.New("rejected (stale info)")}
 	_, err := f.Run(context.Background(), opts)
-	if refused := (*PushRefusedError)(nil); !errors.As(err, &refused) || strings.Contains(err.Error(), "may have happened") {
+	if refused := (*pushRefusedError)(nil); !errors.As(err, &refused) || strings.Contains(err.Error(), "may have happened") {
 		t.Fatalf("refused push: %v", err)
 	}
 	if provider.upserts != 0 || git.pushes != 1 {

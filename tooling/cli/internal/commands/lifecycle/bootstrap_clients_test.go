@@ -42,7 +42,7 @@ func clientsWorkspace(t *testing.T, client bool) string {
 }
 
 // spyRestore records each client restore the bootstrap asks for.
-func spyRestore(ret error) (ClientRestorer, *[]ClientRestoreRequest) {
+func spyRestore(ret error) (clientRestorer, *[]ClientRestoreRequest) {
 	var calls []ClientRestoreRequest
 	return func(_ context.Context, req ClientRestoreRequest) error {
 		calls = append(calls, req)

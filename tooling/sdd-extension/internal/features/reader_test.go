@@ -131,7 +131,7 @@ func TestReaderRejectsInvalidRootsAndPaths(t *testing.T) {
 	}
 	err := newReaderError(ReaderErrorInvalidPath, fs.ErrInvalid)
 	if err.Error() != "feature reader: invalid-path" || !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("ReaderError = %q, unwrap=%v", err, errors.Is(err, fs.ErrInvalid))
+		t.Fatalf("readerError = %q, unwrap=%v", err, errors.Is(err, fs.ErrInvalid))
 	}
 }
 

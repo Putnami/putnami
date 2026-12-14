@@ -18,10 +18,10 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// ErrHostedPrepare refuses `putnami extensions prepare` on a hosted run
+// errHostedPrepare refuses `putnami extensions prepare` on a hosted run
 // (runcredential.Flag). The command prepares the runtimes a hosted run starts,
 // and a hosted run prepares none: it only loads them from the artifact store.
-var ErrHostedPrepare = cmderr.Classify(
+var errHostedPrepare = cmderr.Classify(
 	fmt.Errorf("putnami extensions prepare does not accept %s: it prepares the runtimes a hosted run starts, so run it without the run credential, as ./putnamiw --print-engine does",
 		runcredential.Flag),
 	cmderr.ErrUsage)
@@ -43,7 +43,7 @@ type preparedRuntimeEntry struct {
 // it with the engine it built, so a hosted run of the same tree loads these
 // runtimes from the store and prepares none itself. A workspace whose lock pins
 // a published CLI has no such extension, and the command prepares nothing. A
-// hosted run is refused (ErrHostedPrepare). A structured outputFormat
+// hosted run is refused (errHostedPrepare). A structured outputFormat
 // (--output=json|jsonl) writes one "extensions prepare" result whose data is
 // one preparedRuntimeEntry per runtime (shared.RecordsData).
 func ExtensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, outputFormat string) error {
@@ -52,7 +52,7 @@ func ExtensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 
 func extensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, outputFormat string, out io.Writer) error {
 	if runcredential.Hosted() {
-		return ErrHostedPrepare
+		return errHostedPrepare
 	}
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {

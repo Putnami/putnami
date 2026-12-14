@@ -106,7 +106,7 @@ func TestReapOrphans_SparesLiveOwner_KillsDeadOwnerGroup(t *testing.T) {
 	orphan := writeOrphanLease(t, root, Lease{
 		Target:            "/app",
 		PGIDs:             []int{stubbornGroup},
-		Groups:            []ProcessGroup{identityOf(t, stubbornGroup)},
+		Groups:            []processGroup{identityOf(t, stubbornGroup)},
 		Databases:         []string{"compose_orphan_app_default"},
 		ProvisionerDigest: "fakedigest",
 		ProxyPorts:        []int{41001},
@@ -114,12 +114,12 @@ func TestReapOrphans_SparesLiveOwner_KillsDeadOwnerGroup(t *testing.T) {
 
 	// A live owner: its pid is running, so nothing of it may be touched.
 	liveGroup, _ := startGroup(t, fixtureNeverReady)
-	liveOwner := writeOrphanLease(t, root, Lease{PID: liveGroup, PGIDs: []int{liveGroup}, Groups: []ProcessGroup{identityOf(t, liveGroup)}, Databases: []string{"compose_live_db"}})
+	liveOwner := writeOrphanLease(t, root, Lease{PID: liveGroup, PGIDs: []int{liveGroup}, Groups: []processGroup{identityOf(t, liveGroup)}, Databases: []string{"compose_live_db"}})
 
 	// A dead pid whose lock is still held: another process is reaping or
 	// owns it, so it is left alone as well.
 	heldGroup, _ := startGroup(t, fixtureNeverReady)
-	held := writeOrphanLease(t, root, Lease{PGIDs: []int{heldGroup}, Groups: []ProcessGroup{identityOf(t, heldGroup)}})
+	held := writeOrphanLease(t, root, Lease{PGIDs: []int{heldGroup}, Groups: []processGroup{identityOf(t, heldGroup)}})
 	lock, err := filelock.Acquire(filepath.Join(Root(root), held, ownerLockName), true, true)
 	if err != nil {
 		t.Fatalf("hold lock: %v", err)
@@ -285,13 +285,13 @@ func TestLease_PartialCloseKeepsWhatSurvivedForTheNextReap(t *testing.T) {
 }
 
 // identityOf is the identity a composition records for a running group.
-func identityOf(t *testing.T, pgid int) ProcessGroup {
+func identityOf(t *testing.T, pgid int) processGroup {
 	t.Helper()
 	start, ok := proctree.StartTime(pgid)
 	if !ok {
 		t.Fatalf("read the start time of group %d", pgid)
 	}
-	return ProcessGroup{PGID: pgid, LeaderStart: start}
+	return processGroup{PGID: pgid, LeaderStart: start}
 }
 
 // TestReapOrphans_SignalsOnlyAGroupWhoseLeaderItConfirms pins the reuse
@@ -316,7 +316,7 @@ func TestReapOrphans_SignalsOnlyAGroupWhoseLeaderItConfirms(t *testing.T) {
 	}
 
 	// A lease whose leader start differs: the id now names another group.
-	replaced := writeOrphanLease(t, root, Lease{PGIDs: []int{stranger}, Groups: []ProcessGroup{{PGID: stranger, LeaderStart: "a process that exited long ago"}}})
+	replaced := writeOrphanLease(t, root, Lease{PGIDs: []int{stranger}, Groups: []processGroup{{PGID: stranger, LeaderStart: "a process that exited long ago"}}})
 	reaped = reapOrphans(root, deps)
 	if len(reaped) != 1 || reaped[0].ID != replaced {
 		t.Fatalf("reaped = %+v, want %s", reaped, replaced)

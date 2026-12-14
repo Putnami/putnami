@@ -72,7 +72,7 @@ func TestTheBoundProviderProvesTheClosingSource(t *testing.T) {
 			if taskSettings == nil {
 				taskSettings = c.settings
 			}
-			line, err := BoundTaskReference(policy, task, false, boundCapabilities(c.proposals, c.settings), boundCapabilities(c.tasks, taskSettings))
+			line, err := boundTaskReference(policy, task, false, boundCapabilities(c.proposals, c.settings), boundCapabilities(c.tasks, taskSettings))
 			if c.accepted && (err != nil || line != "Closes #42") {
 				t.Fatalf("a binding that locates %s was refused: %q %v", c.source, line, err)
 			}
@@ -88,16 +88,16 @@ func TestTheBoundProviderProvesTheClosingSource(t *testing.T) {
 	policy.Publication.TaskReference = "Closes #{id}"
 	task := collab.Task{Ref: collab.Ref{Source: "github:acme/app", ID: "42"}, URL: "https://example.test/42"}
 	located := boundCapabilities(forge, map[string]string{"repository": "acme/app"})
-	if _, err := BoundTaskReference(policy, task, false, unbound, located); err == nil {
+	if _, err := boundTaskReference(policy, task, false, unbound, located); err == nil {
 		t.Fatal("an unbound proposals binding proved the closing source")
 	}
-	if _, err := BoundTaskReference(policy, task, false, located, unbound); err == nil {
+	if _, err := boundTaskReference(policy, task, false, located, unbound); err == nil {
 		t.Fatal("an unbound tasks binding proved the closing source")
 	}
-	if _, err := BoundTaskReference(policy, task, false, located, collab.Capabilities{Status: collab.BindingStatusBound}); err == nil {
+	if _, err := boundTaskReference(policy, task, false, located, collab.Capabilities{Status: collab.BindingStatusBound}); err == nil {
 		t.Fatal("a tasks binding without provider proved the closing source")
 	}
-	if line, err := BoundTaskReference(policy, task, true, unbound, unbound); err != nil || line != "Refs "+task.URL {
+	if line, err := boundTaskReference(policy, task, true, unbound, unbound); err != nil || line != "Refs "+task.URL {
 		t.Fatalf("partial delivery needs no binding proof: %q %v", line, err)
 	}
 }

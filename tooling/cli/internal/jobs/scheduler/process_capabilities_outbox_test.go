@@ -59,7 +59,7 @@ func TestExecSeamReadsThePublicationOutboxFromTheContextAlone(t *testing.T) {
 	publish := outboxTestJob(t, "web")
 	other := outboxTestJob(t, "api")
 	outbox := filepath.Join(t.TempDir(), "0")
-	ctx := WithPublicationOutboxes(context.Background(), PublicationOutboxes{publish.Key(): outbox})
+	ctx := WithPublicationOutboxes(context.Background(), publicationOutboxes{publish.Key(): outbox})
 	env := []string{
 		"PATH=/usr/bin",
 		"HOME=/home/ci",
@@ -101,7 +101,7 @@ func TestPublicationOutboxesContextHoldsItsOwnCopy(t *testing.T) {
 	t.Parallel()
 	publish := outboxTestJob(t, "web")
 	other := outboxTestJob(t, "api")
-	outboxes := PublicationOutboxes{publish.Key(): "/outboxes/0"}
+	outboxes := publicationOutboxes{publish.Key(): "/outboxes/0"}
 	ctx := WithPublicationOutboxes(context.Background(), outboxes)
 	outboxes[publish.Key()] = "/outboxes/changed"
 	outboxes[other.Key()] = "/outboxes/added"

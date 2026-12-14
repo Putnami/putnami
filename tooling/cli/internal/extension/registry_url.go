@@ -9,11 +9,11 @@ import (
 	"go.putnami.dev/sdk/extension/privatebroker"
 )
 
-// AllowInsecureRegistryEnv lets users explicitly accept an http:// resolver
+// allowInsecureRegistryEnv lets users explicitly accept an http:// resolver
 // URL. The default is to reject anything that isn't https so a tampered
 // PUTNAMI_REGISTRY_URL cannot quietly downgrade extension/template/CLI
 // downloads to a MITM-able channel.
-const AllowInsecureRegistryEnv = "PUTNAMI_ALLOW_INSECURE_REGISTRY"
+const allowInsecureRegistryEnv = "PUTNAMI_ALLOW_INSECURE_REGISTRY"
 
 // ValidateRegistryURL returns nil when rawURL is safe to fetch registry
 // artifacts from. https:// is always accepted. http:// is accepted only
@@ -36,13 +36,13 @@ func ValidateRegistryURL(rawURL string) error {
 		if isLoopbackHost(u.Hostname()) {
 			return nil
 		}
-		if os.Getenv(AllowInsecureRegistryEnv) == "1" {
+		if os.Getenv(allowInsecureRegistryEnv) == "1" {
 			return nil
 		}
 		return fmt.Errorf(
 			"registry URL %q uses plaintext http://; refusing to fetch over an unauthenticated channel. "+
 				"Switch to https://, or set %s=1 to override",
-			rawURL, AllowInsecureRegistryEnv,
+			rawURL, allowInsecureRegistryEnv,
 		)
 	default:
 		return fmt.Errorf("registry URL %q has unsupported scheme %q (only https and http are accepted)", rawURL, u.Scheme)

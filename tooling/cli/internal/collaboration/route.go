@@ -233,7 +233,7 @@ func interpretResult(call *providerCall, stdout []byte) collab.Envelope {
 	if response.Outcome != collab.OutcomeOK {
 		errorValue := *response.Error
 		if response.Outcome == collab.OutcomeUnresolved && errorValue.Reconcile == "" {
-			errorValue.Reconcile = ReconcileHint(resolution.Contract, op.Name)
+			errorValue.Reconcile = reconcileHint(resolution.Contract, op.Name)
 		}
 		envelope.Outcome = response.Outcome
 		envelope.Error = &errorValue
@@ -304,15 +304,15 @@ func invalidResponse(call *providerCall, format string, args ...any) collab.Enve
 
 func unresolved(call *providerCall, reason, format string, args ...any) collab.Envelope {
 	envelope := failure(call.Resolution, call.Operation.Name, collab.OutcomeUnresolved, reason, false, format, args...)
-	envelope.Error.Reconcile = ReconcileHint(call.Resolution.Contract, call.Operation.Name)
+	envelope.Error.Reconcile = reconcileHint(call.Resolution.Contract, call.Operation.Name)
 	return *envelope
 }
 
-// ReconcileHint names the read that establishes whether an unresolved write
+// reconcileHint names the read that establishes whether an unresolved write
 // happened, and when a repeat is safe. It is the reconcile member the route
 // writes when the provider names none; a stand-in for the route's answers
 // takes it from here, so it carries the text the route writes.
-func ReconcileHint(contract, operation string) string {
+func reconcileHint(contract, operation string) string {
 	switch contract + "." + operation {
 	case "tasks.create":
 		return "repeat tasks.create with the same idempotencyKey: the provider returns the task that key created, or creates it once"

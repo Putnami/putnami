@@ -32,19 +32,19 @@ var loopStages = []string{"talk", "declare", "show", "code", "check", "prove", "
 // found, and names why.
 type SessionStages func(ctx context.Context) (agentsession.SessionStages, error)
 
-// AgentSessionStages reads them from the session store of the workspace at
+// agentSessionStages reads them from the session store of the workspace at
 // root, as `putnami agent stage` finds the current session.
-func AgentSessionStages(root string) SessionStages {
+func agentSessionStages(root string) SessionStages {
 	return func(ctx context.Context) (agentsession.SessionStages, error) {
 		return agentsession.NewEnv(root, nil).RecordedStages(ctx)
 	}
 }
 
-// DeliveryRecord is the record `change finalize --gate ci` writes for a task
+// deliveryRecord is the record `change finalize --gate ci` writes for a task
 // it delivers without --workflow-file. It says what the session recorded
 // locally and what it owes to the hosted gate and to the merge, and claims
 // no stage passed: the hosted checks, then the merge, settle what is owed.
-type DeliveryRecord struct {
+type deliveryRecord struct {
 	Version int    `json:"version"`
 	Kind    string `json:"kind"`
 	// Task is the task the proposal delivers.
@@ -54,23 +54,23 @@ type DeliveryRecord struct {
 	// Delivery is complete, which closes the task at merge, or partial,
 	// which leaves it open.
 	Delivery string `json:"delivery"`
-	// TaskReference is the line the body carries for the task, if any.
+	// taskReference is the line the body carries for the task, if any.
 	TaskReference string          `json:"taskReference,omitempty"`
-	Binding       DeliveryBinding `json:"binding"`
+	Binding       deliveryBinding `json:"binding"`
 	// Session is the agent session whose stages the record holds, or nil
 	// with SessionUnavailable saying why none was read.
-	Session            *DeliverySession `json:"session,omitempty"`
+	Session            *deliverySession `json:"session,omitempty"`
 	SessionUnavailable string           `json:"sessionUnavailable,omitempty"`
 	// Stages lists each loop stage, in order, as recorded or not-recorded by
 	// the session. A recorded stage is one the session entered: the record
 	// does not claim it passed.
-	Stages []DeliveryStage `json:"stages"`
+	Stages []deliveryStage `json:"stages"`
 	// Owed lists what the hosted gate and the merge still run.
-	Owed []OwedStep `json:"owed"`
+	Owed []owedStep `json:"owed"`
 }
 
-// DeliveryBinding fixes the candidate the record describes.
-type DeliveryBinding struct {
+// deliveryBinding fixes the candidate the record describes.
+type deliveryBinding struct {
 	Base        string `json:"base"`
 	BaseSHA     string `json:"baseSHA"`
 	Branch      string `json:"branch"`
@@ -78,14 +78,14 @@ type DeliveryBinding struct {
 	Fingerprint string `json:"fingerprint"`
 }
 
-// DeliverySession names the agent session the stages come from.
-type DeliverySession struct {
+// deliverySession names the agent session the stages come from.
+type deliverySession struct {
 	Engine string `json:"engine"`
 	ID     string `json:"id"`
 }
 
-// DeliveryStage is one loop stage of the record.
-type DeliveryStage struct {
+// deliveryStage is one loop stage of the record.
+type deliveryStage struct {
 	Stage string `json:"stage"`
 	// State is recorded or not-recorded.
 	State string `json:"state"`
@@ -93,8 +93,8 @@ type DeliveryStage struct {
 	At string `json:"at,omitempty"`
 }
 
-// OwedStep is a step the record owes to a later gate: never passed here.
-type OwedStep struct {
+// owedStep is a step the record owes to a later gate: never passed here.
+type owedStep struct {
 	// Step is final-gate or merge.
 	Step string `json:"step"`
 	// To names who runs it: the hosted checks, a merge queue or auto-merge.
@@ -105,8 +105,8 @@ type OwedStep struct {
 	State string `json:"state"`
 }
 
-// FileRef is the exact bytes of a file the run wrote.
-type FileRef struct {
+// fileRef is the exact bytes of a file the run wrote.
+type fileRef struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
 }
@@ -136,10 +136,10 @@ func (c *publicationCandidate) deliveryRecordPath() string {
 
 // owedSteps names what the hosted gate and the merge still run for the
 // candidate.
-func (c *publicationCandidate) owedSteps() []OwedStep {
+func (c *publicationCandidate) owedSteps() []owedStep {
 	checks := append([]string(nil), c.policy.Verification.CIGate.Checks...)
-	gate := OwedStep{Step: "final-gate", To: "hosted checks on the head", Checks: checks, State: "owed"}
-	merge := OwedStep{Step: "merge", To: "the repository's merge rules", State: "owed"}
+	gate := owedStep{Step: "final-gate", To: "hosted checks on the head", Checks: checks, State: "owed"}
+	merge := owedStep{Step: "merge", To: "the repository's merge rules", State: "owed"}
 	if c.queueGate() {
 		gate.To = queueGatePrefix + c.opts.Base
 		merge.To = queueGatePrefix + c.opts.Base
@@ -147,15 +147,15 @@ func (c *publicationCandidate) owedSteps() []OwedStep {
 	if c.policy.Publication.AutoMerge != "" {
 		merge.To = "auto-merge (" + string(c.policy.Publication.AutoMerge) + ") through " + merge.To
 	}
-	return []OwedStep{gate, merge}
+	return []owedStep{gate, merge}
 }
 
 // deliveryRecord builds the record of the candidate from the session's
 // recorded stages.
-func (f Finalizer) deliveryRecord(ctx context.Context, c *publicationCandidate) DeliveryRecord {
-	record := DeliveryRecord{Version: deliveryRecordVersion, Kind: deliveryRecordKind,
+func (f Finalizer) deliveryRecord(ctx context.Context, c *publicationCandidate) deliveryRecord {
+	record := deliveryRecord{Version: deliveryRecordVersion, Kind: deliveryRecordKind,
 		Task: c.task.Ref, TaskURL: c.task.URL, Delivery: "complete", TaskReference: c.taskReference,
-		Binding: DeliveryBinding{Base: c.opts.Base, BaseSHA: c.baseSHA, Branch: c.opts.Branch, HeadSHA: c.head, Fingerprint: c.fingerprint},
+		Binding: deliveryBinding{Base: c.opts.Base, BaseSHA: c.baseSHA, Branch: c.opts.Branch, HeadSHA: c.head, Fingerprint: c.fingerprint},
 		Owed:    c.owedSteps()}
 	if c.opts.PartialDelivery {
 		record.Delivery = "partial"
@@ -166,7 +166,7 @@ func (f Finalizer) deliveryRecord(ctx context.Context, c *publicationCandidate) 
 	} else if stages, err := f.Stages(ctx); err != nil {
 		record.SessionUnavailable = err.Error()
 	} else {
-		record.Session = &DeliverySession{Engine: stages.Engine, ID: stages.Session}
+		record.Session = &deliverySession{Engine: stages.Engine, ID: stages.Session}
 		for _, mark := range stages.Stages {
 			name := string(mark.Stage)
 			if at, seen := entered[name]; !seen || at.IsZero() {
@@ -175,7 +175,7 @@ func (f Finalizer) deliveryRecord(ctx context.Context, c *publicationCandidate) 
 		}
 	}
 	for _, stage := range loopStages {
-		entry := DeliveryStage{Stage: stage, State: "not-recorded"}
+		entry := deliveryStage{Stage: stage, State: "not-recorded"}
 		if at, ok := entered[stage]; ok {
 			entry.State = "recorded"
 			if !at.IsZero() {
@@ -205,11 +205,11 @@ func (f Finalizer) writeDeliveryRecord(ctx context.Context, c *publicationCandid
 	// A rerun on the same candidate keeps the record it wrote first: the
 	// verification comment, and its idempotency key, stay the same.
 	if data, err := os.ReadFile(path); err == nil {
-		var kept DeliveryRecord
+		var kept deliveryRecord
 		if json.Unmarshal(data, &kept) == nil && c.sameDelivery(kept) && wellFormedRecord(kept, data) {
 			sum := sha256.Sum256(data)
 			c.delivery = &kept
-			c.deliveryRef = &FileRef{Path: filepath.ToSlash(relative), SHA256: hex.EncodeToString(sum[:])}
+			c.deliveryRef = &fileRef{Path: filepath.ToSlash(relative), SHA256: hex.EncodeToString(sum[:])}
 			return nil
 		}
 	}
@@ -227,15 +227,15 @@ func (f Finalizer) writeDeliveryRecord(ctx context.Context, c *publicationCandid
 	}
 	sum := sha256.Sum256(data)
 	c.delivery = &record
-	c.deliveryRef = &FileRef{Path: filepath.ToSlash(relative), SHA256: hex.EncodeToString(sum[:])}
+	c.deliveryRef = &fileRef{Path: filepath.ToSlash(relative), SHA256: hex.EncodeToString(sum[:])}
 	return nil
 }
 
 // sameDelivery reports whether kept is the record of this candidate's
 // delivery: the same version, task, delivery, reference, binding and owed
 // steps.
-func (c *publicationCandidate) sameDelivery(kept DeliveryRecord) bool {
-	binding := DeliveryBinding{Base: c.opts.Base, BaseSHA: c.baseSHA, Branch: c.opts.Branch, HeadSHA: c.head, Fingerprint: c.fingerprint}
+func (c *publicationCandidate) sameDelivery(kept deliveryRecord) bool {
+	binding := deliveryBinding{Base: c.opts.Base, BaseSHA: c.baseSHA, Branch: c.opts.Branch, HeadSHA: c.head, Fingerprint: c.fingerprint}
 	delivery := "complete"
 	if c.opts.PartialDelivery {
 		delivery = "partial"
@@ -251,7 +251,7 @@ func (c *publicationCandidate) sameDelivery(kept DeliveryRecord) bool {
 // exact encoding, the eight loop stages in order, each recorded or
 // not-recorded at a valid time, and a session or the reason there is none.
 // Anything else, such as a hand-edited record, is written again.
-func wellFormedRecord(kept DeliveryRecord, data []byte) bool {
+func wellFormedRecord(kept deliveryRecord, data []byte) bool {
 	encoded, err := json.MarshalIndent(kept, "", "  ")
 	if err != nil || string(append(encoded, '\n')) != string(data) {
 		return false

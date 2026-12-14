@@ -81,7 +81,7 @@ func TestSpecsSelectorListsTheExternalSpecsTheManifestsName(t *testing.T) {
 	if !reflect.DeepEqual(answer.Files, want) {
 		t.Errorf("files = %v, want %v", answer.Files, want)
 	}
-	result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+	result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 		Inputs: []wsproto.InputResolveAnswer{answer}}
 	if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 		t.Fatalf("the answer breaks the input-resolve contract: %v", diags)
@@ -176,7 +176,7 @@ func TestOwnersSelectorListsWhatALinkedPutnamiJSONNames(t *testing.T) {
 	if want := []string{"shared/svc-owners.json"}; !reflect.DeepEqual(answer.Files, want) {
 		t.Errorf("files = %v, want %v", answer.Files, want)
 	}
-	result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+	result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 		Inputs: []wsproto.InputResolveAnswer{answer}}
 	if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 		t.Fatalf("the answer breaks the input-resolve contract: %v", diags)

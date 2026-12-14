@@ -212,9 +212,9 @@ func TestLockFileBelowV5RefusesArchives(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := ParseLockFile([]byte(test.lock))
-			var vocabulary *VocabularyError
+			var vocabulary *vocabularyError
 			if !errors.As(err, &vocabulary) {
-				t.Fatalf("ParseLockFile = %v, want *VocabularyError", err)
+				t.Fatalf("ParseLockFile = %v, want *vocabularyError", err)
 			}
 			if len(vocabulary.Diagnostics) != 1 || vocabulary.Diagnostics[0].Field != test.field || vocabulary.Diagnostics[0].Code != "field-version" {
 				t.Fatalf("diagnostics = %v, want one field-version diagnostic on %s", vocabulary.Diagnostics, test.field)
@@ -264,9 +264,9 @@ func TestLockFileV5RefusesEntriesThatBreakItsRules(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := ParseLockFile([]byte(test.lock))
-			var vocabulary *VocabularyError
+			var vocabulary *vocabularyError
 			if !errors.As(err, &vocabulary) {
-				t.Fatalf("ParseLockFile = %v, want *VocabularyError", err)
+				t.Fatalf("ParseLockFile = %v, want *vocabularyError", err)
 			}
 			if vocabulary.Version != FormatVersionV5 || len(vocabulary.Diagnostics) != 1 ||
 				vocabulary.Diagnostics[0].Code != test.code || vocabulary.Diagnostics[0].Field != test.field {
@@ -287,9 +287,9 @@ func TestWriteLockFileRefusesAV5ToolchainWithoutArchives(t *testing.T) {
 		Source:      "https://go.dev/dl/",
 	})
 	err := WriteLockFile(dir, lf)
-	var vocabulary *VocabularyError
+	var vocabulary *vocabularyError
 	if !errors.As(err, &vocabulary) {
-		t.Fatalf("WriteLockFile = %v, want *VocabularyError", err)
+		t.Fatalf("WriteLockFile = %v, want *vocabularyError", err)
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, LockFilename)); !os.IsNotExist(statErr) {
 		t.Fatalf("a refused write left a lock file: %v", statErr)

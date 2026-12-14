@@ -259,7 +259,7 @@ func TestMachineRenderers_BoundedStreamOmitsButAggregateCarriesCacheSummary(t *t
 	}
 
 	var aggregate bytes.Buffer
-	jsonRenderer := newMachineV2Renderer(&aggregate, "build", false)
+	jsonRenderer := newMachineDocumentRenderer(&aggregate, "build", false)
 	jsonRenderer.Start([]*scheduler.ScheduledJob{job})
 	jsonRenderer.Finish(map[string]*scheduler.JobResult{job.Key(): cached}, scheduler.SessionOutcome{Cache: cache})
 	var envelope protocolcli.ResultV2
@@ -292,7 +292,7 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	}
 
 	var stream bytes.Buffer
-	jsonl := newMachineV2Renderer(&stream, "publish", true)
+	jsonl := newMachineDocumentRenderer(&stream, "publish", true)
 	jsonl.SetPublishConcurrency(100)
 	jsonl.Start(planned)
 	jsonl.JobStart(publishA)
@@ -335,7 +335,7 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	}
 
 	var aggregate bytes.Buffer
-	jsonOutput := newMachineV2Renderer(&aggregate, "publish", false)
+	jsonOutput := newMachineDocumentRenderer(&aggregate, "publish", false)
 	jsonOutput.SetPublishConcurrency(100)
 	jsonOutput.Start(planned)
 	jsonOutput.Finish(results, scheduler.SessionOutcome{})
@@ -536,7 +536,7 @@ func TestNewRenderer_MachineFormatsAreV2Only(t *testing.T) {
 	for _, format := range []string{"json", "jsonl"} {
 		t.Run(format, func(t *testing.T) {
 			r := NewRenderer(Config{Output: format})
-			if _, ok := r.(*machineV2Renderer); !ok {
+			if _, ok := r.(*machineDocumentRenderer); !ok {
 				t.Errorf("NewRenderer(%s) = %T, want the v2 machine renderer", format, r)
 			}
 		})

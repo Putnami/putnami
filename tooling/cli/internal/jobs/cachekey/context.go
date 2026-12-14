@@ -219,12 +219,12 @@ func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
 	return names
 }
 
-// DeliveredParamsIdentity returns the key material of the parameters a
+// deliveredParamsIdentity returns the key material of the parameters a
 // closed task of an extension without a catalog receives and does not
 // declare: the project's effective registry entry of each ecosystem and the
 // value of each flag with a ciDefault its key does not read. It is "" for any
 // other task, and for one that receives neither, which keeps its key.
-func DeliveredParamsIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap) string {
+func deliveredParamsIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap) string {
 	if !toolchain.ClosesTaskEnvironment(job) || job.Extension.Environment != nil {
 		return ""
 	}

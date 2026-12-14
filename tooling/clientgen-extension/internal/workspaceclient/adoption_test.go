@@ -21,12 +21,12 @@ func TestClassifiedInventoryClaimsEveryDetectedCallsiteOrFails(t *testing.T) {
 	if len(calls) != 2 {
 		t.Fatalf("fixture must hold two callsites, got %d", len(calls))
 	}
-	entry := FrameworkTransport{
+	entry := frameworkTransport{
 		Project: "primitive", Runtime: "@putnami/web", Status: StatusTransportPrimitive, Adapter: "primitive/form.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/web",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/web",
 		Tests: []string{"primitive/form.test.ts"}, Reason: "the caller supplies the URL",
 	}
-	writeFrameworkInventory(t, root, []FrameworkTransport{entry})
+	writeFrameworkInventory(t, root, []frameworkTransport{entry})
 	transports, findings := loadAndValidateFrameworkInventory(indexedView(root))
 	if len(findings) != 0 {
 		t.Fatalf("a valid transport-primitive entry was refused: %+v", findings)
@@ -38,7 +38,7 @@ func TestClassifiedInventoryClaimsEveryDetectedCallsiteOrFails(t *testing.T) {
 	// two claims again makes the leftover entry stale rather than silent.
 	entry.Callsites = append(entry.Callsites, externalIdentity(calls[1].callsite))
 	sortExternalCallsites(entry.Callsites)
-	writeFrameworkInventory(t, root, []FrameworkTransport{entry})
+	writeFrameworkInventory(t, root, []frameworkTransport{entry})
 	transports, findings = loadAndValidateFrameworkInventory(indexedView(root))
 	if len(findings) != 0 {
 		t.Fatalf("the completed entry was refused: %+v", findings)
@@ -63,13 +63,13 @@ func TestPendingProviderContractNamesItsOperationsAndItsClosingWork(t *testing.T
 	writeTestFile(t, root, "events/transport.ts", source)
 	writeTestFile(t, root, "events/transport.test.ts", "// event transport test\n")
 	calls := tsTransportCallsites("events/transport.ts", source)
-	base := FrameworkTransport{
+	base := frameworkTransport{
 		Project: "events", Runtime: "@putnami/events", Status: StatusPendingProviderContract,
-		Adapter: "events/transport.ts", Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)},
+		Adapter: "events/transport.ts", Callsites: []externalCallsite{externalIdentity(calls[0].callsite)},
 		Owner: "@putnami/events", Tests: []string{"events/transport.test.ts"},
 		Reason: "the provider declaration is owned by Putnami Cloud",
 	}
-	writeFrameworkInventory(t, root, []FrameworkTransport{base})
+	writeFrameworkInventory(t, root, []frameworkTransport{base})
 	if _, findings := loadAndValidateFrameworkInventory(indexedView(root)); len(findings) == 0 {
 		t.Fatal("a pending entry without operations or closing work was accepted")
 	}
@@ -78,7 +78,7 @@ func TestPendingProviderContractNamesItsOperationsAndItsClosingWork(t *testing.T
 	settled.Status = StatusTransportPrimitive
 	settled.Operations = []string{"eventserver.publish"}
 	settled.PendingWork = "Putnami Cloud provider-side client declaration"
-	writeFrameworkInventory(t, root, []FrameworkTransport{settled})
+	writeFrameworkInventory(t, root, []frameworkTransport{settled})
 	if _, findings := loadAndValidateFrameworkInventory(indexedView(root)); len(findings) == 0 {
 		t.Fatal("a settled status was allowed to claim a pending state")
 	}
@@ -86,7 +86,7 @@ func TestPendingProviderContractNamesItsOperationsAndItsClosingWork(t *testing.T
 	pending := base
 	pending.Operations = []string{"eventserver.publish"}
 	pending.PendingWork = "Putnami Cloud provider-side client declaration"
-	writeFrameworkInventory(t, root, []FrameworkTransport{pending})
+	writeFrameworkInventory(t, root, []frameworkTransport{pending})
 	transports, findings := loadAndValidateFrameworkInventory(indexedView(root))
 	if len(findings) != 0 || len(transports) != 1 {
 		t.Fatalf("a complete pending entry was refused: transports=%+v findings=%+v", transports, findings)
@@ -103,25 +103,25 @@ func TestAStatusIsBoundToTheExactProjectIdentity(t *testing.T) {
 	writeTestFile(t, root, "web/form.ts", source)
 	writeTestFile(t, root, "web/form.test.ts", "// primitive transport test\n")
 	calls := tsTransportCallsites("web/form.ts", source)
-	entry := FrameworkTransport{
+	entry := frameworkTransport{
 		Project: "web", Runtime: "@putnami/client", Status: StatusFrameworkRuntime, Adapter: "web/form.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/web",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/web",
 		Tests: []string{"web/form.test.ts"}, Reason: "borrowed identity",
 	}
-	writeFrameworkInventory(t, root, []FrameworkTransport{entry})
+	writeFrameworkInventory(t, root, []frameworkTransport{entry})
 	if _, findings := loadAndValidateFrameworkInventory(indexedView(root)); len(findings) == 0 {
 		t.Fatal("a project claimed a generated-binding runtime identity it does not declare")
 	}
 
 	entry.Runtime = "@putnami/webb"
 	entry.Status = StatusTransportPrimitive
-	writeFrameworkInventory(t, root, []FrameworkTransport{entry})
+	writeFrameworkInventory(t, root, []frameworkTransport{entry})
 	if _, findings := loadAndValidateFrameworkInventory(indexedView(root)); len(findings) == 0 {
 		t.Fatal("a transport primitive was accepted under a name its manifest does not declare")
 	}
 
 	entry.Runtime = "@putnami/web"
-	writeFrameworkInventory(t, root, []FrameworkTransport{entry})
+	writeFrameworkInventory(t, root, []frameworkTransport{entry})
 	if _, findings := loadAndValidateFrameworkInventory(indexedView(root)); len(findings) != 0 {
 		t.Fatalf("the exact project identity was refused: %+v", findings)
 	}
@@ -137,9 +137,9 @@ func TestAnInventoryEntryCannotSilenceAFirstPartyServiceReference(t *testing.T) 
 	writeTestFile(t, root, "consumer/call.ts", source)
 	writeTestFile(t, root, "consumer/call.test.ts", "// transport test\n")
 	calls := tsTransportCallsites("consumer/call.ts", source)
-	writeFrameworkInventory(t, root, []FrameworkTransport{{
+	writeFrameworkInventory(t, root, []frameworkTransport{{
 		Project: "consumer", Runtime: "@putnami/web", Status: StatusTransportPrimitive, Adapter: "consumer/call.ts",
-		Callsites: []ExternalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/web",
+		Callsites: []externalCallsite{externalIdentity(calls[0].callsite)}, Owner: "@putnami/web",
 		Tests: []string{"consumer/call.test.ts"}, Reason: "claims to be a primitive",
 	}})
 	transports, findings := loadAndValidateFrameworkInventory(indexedView(root))

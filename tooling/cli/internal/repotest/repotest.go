@@ -76,7 +76,7 @@ func RequireFramework(t testing.TB) {
 	UnsetInjectedGoSettings()
 }
 
-// InjectedGoSettings are the Go settings a test process holds that a user's
+// injectedGoSettings are the Go settings a test process holds that a user's
 // shell does not: those the Go extension sets on it (the module routing of
 // registries.go, the offline GOFLAGS of a hosted run, the go.work it names,
 // CGO_ENABLED under --race), those the go command hands the programs it
@@ -85,7 +85,7 @@ func RequireFramework(t testing.TB) {
 // and the GORACE fixtureproc.QuietRaceExit sets. They are the settings the Go
 // extension's catalog names, and a CLI a test runs refuses a Go setting it
 // inherits that contradicts the workspace configuration.
-var InjectedGoSettings = []string{
+var injectedGoSettings = []string{
 	"GOPROXY", "GOPRIVATE", "GONOPROXY", "GONOSUMDB", "GOSUMDB", "GOWORK",
 	"GOOS", "GOARCH", "CGO_ENABLED",
 	"GOFLAGS", "GOEXPERIMENT", "GOFIPS140", "GO111MODULE", "GO386", "GOAMD64", "GOARM", "GOARM64",
@@ -97,11 +97,11 @@ var InjectedGoSettings = []string{
 	"CGO_LDFLAGS_ALLOW", "CGO_LDFLAGS_DISALLOW",
 }
 
-// UnsetInjectedGoSettings removes InjectedGoSettings from the test process,
+// UnsetInjectedGoSettings removes injectedGoSettings from the test process,
 // so a CLI a marked test runs, in process or as a child, starts from the
 // environment of a user's shell.
 func UnsetInjectedGoSettings() {
-	for _, name := range InjectedGoSettings {
+	for _, name := range injectedGoSettings {
 		_ = os.Unsetenv(name)
 	}
 }

@@ -58,12 +58,12 @@ type EntryMetadata struct {
 // so a lookup tells such an entry apart without decoding the result's data.
 const SourceMutationDataKey = "__putnami_source_mutation_v1"
 
-// EntryResultHead is what a lookup decodes of result.json: the status, the
+// entryResultHead is what a lookup decodes of result.json: the status, the
 // error and the source-mutation bit, into their own types. The extension's
 // open data and the recorded events stay as bytes until a hit is served
 // (TaskEntry.DecodeResult), so a lookup that only asks whether an entry is
 // there, or whether it may be served, builds no generic JSON tree.
-type EntryResultHead struct {
+type entryResultHead struct {
 	Status        string
 	Error         *EntryError
 	SourceMutated bool
@@ -76,7 +76,7 @@ type EntryResultHead struct {
 // false: such an entry is a miss, never a hit. So an entry whose head decodes
 // always decodes whole when it is served. The events and the data are
 // checked by their shape only (eventShape), which builds nothing.
-func decodeResultHead(data []byte) (EntryResultHead, error) {
+func decodeResultHead(data []byte) (entryResultHead, error) {
 	var head struct {
 		Status string       `json:"status"`
 		Error  *EntryError  `json:"error,omitempty"`
@@ -84,12 +84,12 @@ func decodeResultHead(data []byte) (EntryResultHead, error) {
 		Events []eventShape `json:"events,omitempty"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
-		return EntryResultHead{}, err
+		return entryResultHead{}, err
 	}
-	out := EntryResultHead{Status: head.Status, Error: head.Error}
+	out := entryResultHead{Status: head.Status, Error: head.Error}
 	if head.Data.present {
 		if !head.Data.boolean {
-			return EntryResultHead{}, errShape
+			return entryResultHead{}, errShape
 		}
 		out.SourceMutated = head.Data.mutated
 	}
@@ -290,8 +290,8 @@ func UnmarshalResult(data []byte) (*EntryResult, error) {
 	return &r, nil
 }
 
-// UnmarshalMetadata deserializes metadata from JSON.
-func UnmarshalMetadata(data []byte) (*EntryMetadata, error) {
+// unmarshalMetadata deserializes metadata from JSON.
+func unmarshalMetadata(data []byte) (*EntryMetadata, error) {
 	var m EntryMetadata
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, err

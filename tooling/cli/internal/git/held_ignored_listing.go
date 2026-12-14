@@ -267,7 +267,7 @@ func decodeFields(value []byte) ([]string, bool) {
 // answerIgnoredListing is the kept answer of an ignored listing at k, when
 // its stat parts and its content witness hold.
 func (h heldReads) answerIgnoredListing(k string) (string, string, bool) {
-	value, _, ok := h.record.Answer(GitReadTable, k, holdsNow)
+	value, _, ok := h.record.Answer(gitReadTable, k, holdsNow)
 	if !ok {
 		return "", "", false
 	}
@@ -302,7 +302,7 @@ func (h heldReads) askingIgnoredListing(dir, k string) func(stdout, stderr strin
 				return
 			}
 		}
-		h.record.Put(GitReadTable, k, encodeIgnoredListing(listing, stdout, stderr), after)
+		h.record.Put(gitReadTable, k, encodeIgnoredListing(listing, stdout, stderr), after)
 	}
 }
 

@@ -59,7 +59,7 @@ func TestCodeownersDirectoriesAreComponents(t *testing.T) {
 		t.Fatalf("components %v, want %v", got, want)
 	}
 	for _, c := range set.Components {
-		if c.Source != evidence.SourceFallbackCodeowners || c.Ecosystem != FallbackEcosystem || len(c.DependsOn) != 0 || c.Name != c.ID[strings.LastIndex(c.ID, "/")+1:] {
+		if c.Source != evidence.SourceFallbackCodeowners || c.Ecosystem != fallbackEcosystem || len(c.DependsOn) != 0 || c.Name != c.ID[strings.LastIndex(c.ID, "/")+1:] {
 			t.Errorf("component %+v", c)
 		}
 	}
@@ -116,7 +116,7 @@ func TestTopLevelSourceDirectoriesAreComponents(t *testing.T) {
 		t.Fatalf("components %v, want %v", got, want)
 	}
 	for _, c := range set.Components {
-		if c.Source != evidence.SourceFallbackDirectories || c.Ecosystem != FallbackEcosystem || c.Name != c.ID || len(c.DependsOn) != 0 {
+		if c.Source != evidence.SourceFallbackDirectories || c.Ecosystem != fallbackEcosystem || c.Name != c.ID || len(c.DependsOn) != 0 {
 			t.Errorf("component %+v", c)
 		}
 	}

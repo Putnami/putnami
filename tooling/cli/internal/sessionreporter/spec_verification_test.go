@@ -269,7 +269,7 @@ func TestSpecVerificationInFlightAtTheLimitsIsOmittedAsLate(t *testing.T) {
 			t.Fatal("no spec-verification.json frame reached the reporter")
 		}
 	}
-	if stopped, err := h.advance(FinalizationProgressDeadline - time.Second); stopped {
+	if stopped, err := h.advance(finalizationProgressDeadline - time.Second); stopped {
 		t.Fatalf("stopped before the progress deadline: %v", err)
 	}
 	stopped, err := h.advance(time.Second)

@@ -299,7 +299,7 @@ func checkSelf(ctx context.Context, executable string, self extensionproto.Runti
 	defer func() { _ = os.RemoveAll(dir) }()
 	answer, err := probeRuntimeToolchainAnswer(ctx, executable, dir, self.Args, probeEnv,
 		procdeadline.HostProcessDeadline(runtimeToolchainProbeTimeout(ctx)), selfAnswerMaxLen)
-	if err != nil && (ctx.Err() != nil || errors.Is(err, ErrToolchainProbeTimeout)) {
+	if err != nil && (ctx.Err() != nil || errors.Is(err, errToolchainProbeTimeout)) {
 		return selfUnknown
 	}
 	if err != nil || !filepath.IsAbs(answer) {
@@ -330,7 +330,7 @@ func checkSelf(ctx context.Context, executable string, self extensionproto.Runti
 	elsewhere, err := probeRuntimeToolchainAnswer(ctx, executable, dir, versionArgs, probeEnv,
 		procdeadline.HostProcessDeadline(runtimeToolchainProbeTimeout(ctx)), toolVersionMaxLen)
 	switch {
-	case err != nil && (ctx.Err() != nil || errors.Is(err, ErrToolchainProbeTimeout)):
+	case err != nil && (ctx.Err() != nil || errors.Is(err, errToolchainProbeTimeout)):
 		return selfUnknown
 	case err != nil || elsewhere != got:
 		return selfNamesOther

@@ -19,7 +19,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 )
 
-// LoadDistributionPolicy reads the distribution section of the repository's CI
+// loadDistributionPolicy reads the distribution section of the repository's CI
 // document. It is the ONLY place a publish learns a visibility level or a
 // protected channel: the CLI computes neither and carries what the repository
 // declared (D5).
@@ -28,7 +28,7 @@ import (
 // failure: publish then carries the neutral chain and protects no channel. An
 // invalid document is a failure, because a publish that silently ignored a
 // declared level would widen an artifact the repository meant to keep internal.
-func LoadDistributionPolicy(wsRoot string) (*ciproto.Distribution, error) {
+func loadDistributionPolicy(wsRoot string) (*ciproto.Distribution, error) {
 	if strings.TrimSpace(wsRoot) == "" {
 		return nil, nil
 	}
@@ -55,32 +55,32 @@ func distributionNamespace(policy *ciproto.Distribution, workspaceName string) s
 	return workspaceName
 }
 
-// ProtectedChannel reports whether the repository declared this channel
+// protectedChannel reports whether the repository declared this channel
 // protected. A protected channel is never advanced by a publish or a branch
 // rule; only a user moves it, with the release-set provider's channel command
 // (D31).
-func ProtectedChannel(policy *ciproto.Distribution, name string) bool {
+func protectedChannel(policy *ciproto.Distribution, name string) bool {
 	if policy == nil {
 		return false
 	}
 	return policy.Channels[name].Protected
 }
 
-// RepoVisibility is the level the repository declares for every artifact it
+// repoVisibility is the level the repository declares for every artifact it
 // produces, and the level a silent channel inherits. It defaults to internal:
 // the narrowest of the three ordered levels, so a repository that declares
 // nothing publishes nothing wider than its own members.
-func RepoVisibility(policy *ciproto.Distribution) (distribution.Visibility, error) {
+func repoVisibility(policy *ciproto.Distribution) (distribution.Visibility, error) {
 	if policy == nil || strings.TrimSpace(policy.Visibility) == "" {
 		return distribution.VisibilityInternal, nil
 	}
 	return parseVisibilityLevel("distribution.visibility", policy.Visibility)
 }
 
-// ChannelVisibility is the level one channel confers, one step of the chain:
+// channelVisibility is the level one channel confers, one step of the chain:
 // the level declared for it, or the repository level when the channel is
 // silent.
-func ChannelVisibility(policy *ciproto.Distribution, name string, repo distribution.Visibility) (distribution.Visibility, error) {
+func channelVisibility(policy *ciproto.Distribution, name string, repo distribution.Visibility) (distribution.Visibility, error) {
 	if policy == nil {
 		return repo, nil
 	}
@@ -91,7 +91,7 @@ func ChannelVisibility(policy *ciproto.Distribution, name string, repo distribut
 	return parseVisibilityLevel("distribution.channels."+name+".visibility", declared)
 }
 
-// BuildVisibilityChain resolves the repository's declared inheritance chain
+// buildVisibilityChain resolves the repository's declared inheritance chain
 // into the exact document one release carries: repo, registry, version, set,
 // and member levels.
 //
@@ -116,7 +116,7 @@ func ChannelVisibility(policy *ciproto.Distribution, name string, repo distribut
 // The member link also reads the projects' own putnami.json declarations (see
 // memberVisibilities), which is why it is resolved even when the repository
 // declares no policy.
-func BuildVisibilityChain(
+func buildVisibilityChain(
 	ws *workspace.Workspace,
 	policy *ciproto.Distribution,
 	set string,
@@ -132,7 +132,7 @@ func BuildVisibilityChain(
 	}
 	var err error
 	if policy != nil {
-		if chain.Repo, err = RepoVisibility(policy); err != nil {
+		if chain.Repo, err = repoVisibility(policy); err != nil {
 			return chain, err
 		}
 		if chain.Registries, err = registryVisibilities(policy); err != nil {

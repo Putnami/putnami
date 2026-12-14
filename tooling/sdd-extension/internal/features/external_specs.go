@@ -245,7 +245,7 @@ func walkSpecDirectory(reader Reader, directory string, entries []DirEntry, exte
 				paths = append(paths, child)
 			}
 		}
-		if len(paths) > MaxSpecFiles {
+		if len(paths) > maxSpecFiles {
 			return nil, []diag.Diagnostic{diag.Errorf(featureproto.ErrorCodeSpecRead, field+".path", "spec path exceeds the bounded document limit")}
 		}
 	}

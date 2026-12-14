@@ -100,7 +100,7 @@ func CacheVerifyCommand(
 		return err
 	}
 
-	report := Analyze(commands, first, second, hit)
+	report := analyze(commands, first, second, hit)
 	runErr := error(nil)
 	if report.Status != "passed" {
 		runErr = protocolcli.WithResultData(cmderr.InvalidConfigf(
@@ -131,7 +131,7 @@ func executeCacheVerificationRun(
 	if err != nil {
 		return Run{}, fmt.Errorf("load staged workspace: %w", err)
 	}
-	trees, err := SnapshotProjects(root, result.Projects)
+	trees, err := snapshotProjects(root, result.Projects)
 	if err != nil {
 		return Run{}, err
 	}

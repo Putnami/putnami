@@ -272,9 +272,9 @@ type TaskEntry struct {
 	Address string `json:"-"`
 
 	// ResultHead is the head of the job result (result.json), decoded into
-	// its own types at lookup (EntryResultHead). DecodeResult decodes the
+	// its own types at lookup (entryResultHead). DecodeResult decodes the
 	// whole result.
-	ResultHead EntryResultHead `json:"-"`
+	ResultHead entryResultHead `json:"-"`
 
 	// result is result.json as it is on disk. It is shared by every copy of
 	// the entry a lookup returns, and never written.
@@ -524,7 +524,7 @@ func loadTaskEntry(blobDir, address string) *TaskEntry {
 	entry.ResultDigest = "sha256:" + hex.EncodeToString(resultSum[:])
 
 	if metaData, err := os.ReadFile(filepath.Join(blobDir, "meta.json")); err == nil {
-		if meta, err := UnmarshalMetadata(metaData); err == nil {
+		if meta, err := unmarshalMetadata(metaData); err == nil {
 			entry.Metadata = meta
 		}
 	}

@@ -1117,7 +1117,7 @@ func (s *Scheduler) beginRun() ParallelDecision {
 	if s.cfg.MaxParallel > 0 {
 		configuredCap = s.cfg.MaxParallel
 	}
-	if reporter, ok := s.renderer.(PublishConcurrencyReporter); ok {
+	if reporter, ok := s.renderer.(publishConcurrencyReporter); ok {
 		reporter.SetPublishConcurrency(configuredCap)
 	}
 

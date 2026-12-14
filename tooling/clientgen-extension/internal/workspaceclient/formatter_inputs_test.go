@@ -88,7 +88,7 @@ func TestFormatterInputsReachAnInstalledExtensionConfiguration(t *testing.T) {
 		t.Fatalf("inputs = %v, want %v", got, want)
 	}
 	for _, input := range got {
-		if !FormatterInputKeyed(input, "clients/catalog-ts") {
+		if !formatterInputKeyed(input, "clients/catalog-ts") {
 			t.Errorf("no formatter key glob folds %q", input)
 		}
 	}

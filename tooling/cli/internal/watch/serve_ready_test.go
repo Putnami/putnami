@@ -291,9 +291,9 @@ func TestReadyClaim_ThePortIsTheFirstHTTPEndpoint(t *testing.T) {
 			if err := json.Unmarshal(raw, &event.Data); err != nil {
 				t.Fatal(err)
 			}
-			target, port := ReadyClaim(event)
+			target, port := readyClaim(event)
 			if target != runtimeproto.ReadyTargetWorkload || port != tc.want {
-				t.Errorf("ReadyClaim = (%q, %d), want (%q, %d)", target, port, runtimeproto.ReadyTargetWorkload, tc.want)
+				t.Errorf("readyClaim = (%q, %d), want (%q, %d)", target, port, runtimeproto.ReadyTargetWorkload, tc.want)
 			}
 		})
 	}
@@ -372,12 +372,12 @@ func TestServeLoop_ArmsWatcherOnTypedReadinessAcrossRestart(t *testing.T) {
 			CommandParams: map[string]any{"port": freePort(t)},
 			ServeMode:     true,
 		},
-		watcher: NewWatcher(WatcherConfig{
+		watcher: NewWatcher(watcherConfig{
 			Roots:        []string{tmp},
 			PollInterval: 5 * time.Millisecond,
 			Debounce:     10 * time.Millisecond,
 		}),
-		watchRend: NewWatchRenderer(&fakeRenderer{}, out, true),
+		watchRend: newWatchRenderer(&fakeRenderer{}, out, true),
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -462,12 +462,12 @@ func TestServeLoop_ARestartSaysWhyFirstAndThatOpenPagesReload(t *testing.T) {
 			ServeMode:     true,
 			PagesReload:   true,
 		},
-		watcher: NewWatcher(WatcherConfig{
+		watcher: NewWatcher(watcherConfig{
 			Roots:        []string{tmp},
 			PollInterval: 5 * time.Millisecond,
 			Debounce:     10 * time.Millisecond,
 		}),
-		watchRend: NewWatchRenderer(&fakeRenderer{}, out, true),
+		watchRend: newWatchRenderer(&fakeRenderer{}, out, true),
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -522,7 +522,7 @@ func TestWatchRenderer_OnlyAServeUpRunSaysThatOpenPagesReload(t *testing.T) {
 		{pagesReload: false, want: "\n  [watch] server restarted — reload any open page to see the change\n"},
 	} {
 		var out bytes.Buffer
-		NewWatchRenderer(&fakeRenderer{}, &out, true).ServeRestarted(run.pagesReload)
+		newWatchRenderer(&fakeRenderer{}, &out, true).ServeRestarted(run.pagesReload)
 		if out.String() != run.want {
 			t.Errorf("pages reload %t: %q, want %q", run.pagesReload, out.String(), run.want)
 		}

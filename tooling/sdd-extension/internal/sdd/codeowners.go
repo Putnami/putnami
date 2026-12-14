@@ -103,8 +103,8 @@ var ownerPattern = regexp.MustCompile(`^(@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9][
 // Whitespace, `#` and the glob characters would change what the rule means.
 var codeownersPathPattern = regexp.MustCompile(`^[^\s#*?\[\]\\!]+$`)
 
-// CodeownersRule is one rendered rule.
-type CodeownersRule struct {
+// codeownersRule is one rendered rule.
+type codeownersRule struct {
 	// Pattern is the CODEOWNERS path pattern.
 	Pattern string `json:"pattern"`
 	// Owners are the handles the rule assigns, in declared order.
@@ -120,7 +120,7 @@ type CodeownersReport struct {
 	// Adopted reports that the workspace declares owners.
 	Adopted bool `json:"adopted"`
 	// Rules lists every rendered rule, in file order.
-	Rules []CodeownersRule `json:"rules"`
+	Rules []codeownersRule `json:"rules"`
 	// Written reports that the committed file differed and was rewritten.
 	Written bool `json:"written"`
 	// Diagnostics carries every finding, anchored on the declaring file.
@@ -131,7 +131,7 @@ type CodeownersReport struct {
 // rewrites the committed file when it differs. workspaceOptions are the
 // committed workspace option blocks the job context carries.
 func BuildCodeownersResult(ws *workspace.Workspace, workspaceOptions map[string]map[string]any) (CodeownersReport, error) {
-	report := CodeownersReport{Path: CodeownersPath, Rules: []CodeownersRule{}}
+	report := CodeownersReport{Path: CodeownersPath, Rules: []codeownersRule{}}
 	tree, err := openWorktreeFrom(ws.Tree, ws.Root)
 	if err != nil {
 		return report, fmt.Errorf("codeowners: %w", err)
@@ -143,7 +143,7 @@ func BuildCodeownersResult(ws *workspace.Workspace, workspaceOptions map[string]
 	// A putnami.json this step cannot read, parse, or find an sdd object in
 	// fails whether or not the workspace declares owners: the file may hold a
 	// declaration, and passing over it would drop that directory's rule.
-	var directoryRules []CodeownersRule
+	var directoryRules []codeownersRule
 	declared := false
 	if owners, findings := readDirectoryOwners(tree, wsproto.ConfigFilename); owners != nil {
 		declared = true
@@ -169,7 +169,7 @@ func BuildCodeownersResult(ws *workspace.Workspace, workspaceOptions map[string]
 				"directory %q holds a character a CODEOWNERS rule cannot name literally", dir))
 			continue
 		}
-		directoryRules = append(directoryRules, CodeownersRule{Pattern: "/" + dir + "/", Owners: owners, Source: source})
+		directoryRules = append(directoryRules, codeownersRule{Pattern: "/" + dir + "/", Owners: owners, Source: source})
 	}
 
 	report.Adopted = defaults != nil || declared || diag.HasErrors(report.Diagnostics)
@@ -186,7 +186,7 @@ func BuildCodeownersResult(ws *workspace.Workspace, workspaceOptions map[string]
 		return codeownersVerdict(report)
 	}
 
-	report.Rules = append(report.Rules, CodeownersRule{Pattern: "*", Owners: defaults, Source: wsproto.WorkspaceConfigFilename})
+	report.Rules = append(report.Rules, codeownersRule{Pattern: "*", Owners: defaults, Source: wsproto.WorkspaceConfigFilename})
 	report.Rules = append(report.Rules, directoryRules...)
 	governed, err := specGateAdopted(ws, tree)
 	if err != nil {
@@ -194,10 +194,10 @@ func BuildCodeownersResult(ws *workspace.Workspace, workspaceOptions map[string]
 			featureproto.SpecsBaselineFilename, "check the enforced spec floor: %v", err))
 		return codeownersVerdict(report)
 	}
-	var governance []CodeownersRule
+	var governance []codeownersRule
 	if governed {
 		for _, pattern := range specGovernancePatterns {
-			governance = append(governance, CodeownersRule{Pattern: pattern, Owners: defaults, Source: wsproto.WorkspaceConfigFilename})
+			governance = append(governance, codeownersRule{Pattern: pattern, Owners: defaults, Source: wsproto.WorkspaceConfigFilename})
 		}
 		report.Rules = append(report.Rules, governance...)
 	}
@@ -326,7 +326,7 @@ func specGateAdopted(ws *workspace.Workspace, tree *worktree) (bool, error) {
 
 // renderCodeowners writes the header, the catch-all, the directory rules and
 // the governance rules, each group separated by one blank line.
-func renderCodeowners(catchAll CodeownersRule, directories, governance []CodeownersRule) []byte {
+func renderCodeowners(catchAll codeownersRule, directories, governance []codeownersRule) []byte {
 	var out bytes.Buffer
 	out.WriteString(codeownersHeader)
 	out.WriteString("\n")
@@ -347,7 +347,7 @@ func renderCodeowners(catchAll CodeownersRule, directories, governance []Codeown
 	return out.Bytes()
 }
 
-func writeCodeownersRule(out *bytes.Buffer, rule CodeownersRule) {
+func writeCodeownersRule(out *bytes.Buffer, rule codeownersRule) {
 	out.WriteString(rule.Pattern)
 	for _, owner := range rule.Owners {
 		out.WriteString(" ")

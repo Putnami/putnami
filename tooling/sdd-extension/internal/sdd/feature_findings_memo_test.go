@@ -244,7 +244,7 @@ func TestConcurrentRunsKeepTheMemoWhole(t *testing.T) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			_, fragments, err := BuildFeatureFindingsResultWithMemo(ws, findingsReferences, 2, memo)
+			_, fragments, err := buildFeatureFindingsResultWithMemo(ws, findingsReferences, 2, memo)
 			got, _ := evidence.EncodeFragments(fragments)
 			if err != nil || !bytes.Equal(got, want) {
 				failures <- "a concurrent run wrote other bytes"

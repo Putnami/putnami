@@ -171,7 +171,7 @@ func runFixtureWorkload(mode string) int {
 
 	record := fixtureRecord{Member: member, Port: os.Getenv("PORT"), NodeEnv: os.Getenv("NODE_ENV")}
 	var document map[string]json.RawMessage
-	if raw := os.Getenv(ConfigDataEnv); raw != "" && json.Unmarshal([]byte(raw), &document) == nil {
+	if raw := os.Getenv(configDataEnv); raw != "" && json.Unmarshal([]byte(raw), &document) == nil {
 		for section := range document {
 			record.ConfigSections = append(record.ConfigSections, section)
 		}

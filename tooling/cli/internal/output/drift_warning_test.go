@@ -26,7 +26,7 @@ func TestFinishPrintsADriftWarningOfASuccessfulTask(t *testing.T) {
 	textRenderer.Start([]*jobs.ScheduledJob{makeLiveTestJob("app", "build")})
 	textRenderer.Finish(driftWarningResults(t), jobs.SessionOutcome{})
 
-	liveRenderer := NewLiveRenderer(&out, &live)
+	liveRenderer := newLiveRenderer(&out, &live)
 	liveRenderer.Start([]*jobs.ScheduledJob{makeLiveTestJob("app", "build")})
 	liveRenderer.Finish(driftWarningResults(t), jobs.SessionOutcome{})
 

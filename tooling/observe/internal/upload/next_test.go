@@ -47,7 +47,7 @@ func TestAGitHubActionsJobNamesTheIDTokenExchange(t *testing.T) {
 	}
 	// With the organization named, the job exchanges its ID token: it only
 	// needs --upload.
-	named := Next(Step{Getenv: envOf(map[string]string{"GITHUB_ACTIONS": "true", OrganizationEnv: "org-acme"})})
+	named := Next(Step{Getenv: envOf(map[string]string{"GITHUB_ACTIONS": "true", organizationEnv: "org-acme"})})
 	if named != "Next: add --upload to keep the full report" {
 		t.Errorf("an organization named: %q", named)
 	}
@@ -62,7 +62,7 @@ func TestAGitLabComJobNamesTheIDTokenExchange(t *testing.T) {
 			t.Errorf("host %q: got %q, want %q", host, got, want)
 		}
 	}
-	named := Next(Step{Getenv: envOf(map[string]string{"GITLAB_CI": "true", "CI_SERVER_HOST": "gitlab.com", OrganizationEnv: "org-acme"})})
+	named := Next(Step{Getenv: envOf(map[string]string{"GITLAB_CI": "true", "CI_SERVER_HOST": "gitlab.com", organizationEnv: "org-acme"})})
 	if named != "Next: add --upload to keep the full report" {
 		t.Errorf("an organization named: %q", named)
 	}
@@ -79,7 +79,7 @@ func TestTheComponentNamesItsOrganizationInput(t *testing.T) {
 
 func TestAnotherGitLabInstanceNamesTheCloudToken(t *testing.T) {
 	spectest.Proves(t, "tooling/observe", "next-command-gitlab", "another-gitlab-instance-names-the-cloud-token")
-	env := map[string]string{"GITLAB_CI": "true", "CI_SERVER_HOST": "gitlab.example.com", OrganizationEnv: "org-acme"}
+	env := map[string]string{"GITLAB_CI": "true", "CI_SERVER_HOST": "gitlab.example.com", organizationEnv: "org-acme"}
 	got := Next(Step{Getenv: envOf(env)})
 	want := "Next: set PUTNAMI_CLOUD_TOKEN in this CI to a token from `putnami cloud token create --organization <id> --name ci`, then add --upload to keep the full report"
 	if got != want {
@@ -97,7 +97,7 @@ func TestTheActionNamesItsTokenInput(t *testing.T) {
 	spectest.Proves(t, "tooling/observe", "next-command", "the-action-names-its-token-input")
 	for _, env := range []map[string]string{
 		{"GITHUB_ACTIONS": "true", ActionEnv: "true"},
-		{"GITHUB_ACTIONS": "true", ActionEnv: "true", OrganizationEnv: "org-acme"},
+		{"GITHUB_ACTIONS": "true", ActionEnv: "true", organizationEnv: "org-acme"},
 	} {
 		got := Next(Step{Getenv: envOf(env)})
 		want := "Next: pass a token from `putnami cloud token create --organization <id> --name ci` as this action's token input to keep the full report"

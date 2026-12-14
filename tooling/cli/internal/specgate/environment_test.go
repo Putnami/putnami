@@ -184,7 +184,7 @@ func TestAnEnvironmentThresholdNoRunObservedIsLeftToItsEnvironment(t *testing.T)
 		}
 		// A run whose only unresolved requirement its environment measures is
 		// told nothing is missing, and asked to run no test.
-		summary := strings.Join(SummaryLines(SummaryInput{Spec: record}), "\n")
+		summary := strings.Join(summaryLines(summaryInput{Spec: record}), "\n")
 		for _, want := range []string{"1 of 2 spec requirements proved by a test", "Nothing is missing",
 			"Left to an environment: 1 spec requirement measured by the environment it names, not by a run, in /billing."} {
 			if !strings.Contains(summary, want) {
@@ -385,7 +385,7 @@ func TestTheFailureStatesARequirementLeftToItsEnvironmentApart(t *testing.T) {
 			t.Errorf("sanction %q does not carry %q", message, want)
 		}
 	}
-	summary := strings.Join(SummaryLines(SummaryInput{Spec: record}), "\n")
+	summary := strings.Join(summaryLines(summaryInput{Spec: record}), "\n")
 	if !strings.Contains(summary, "Missing: 2 spec requirements without a passing test") ||
 		!strings.Contains(summary, "Left to an environment: 1 spec requirement") {
 		t.Errorf("summary does not count the environment's requirement apart:\n%s", summary)
@@ -418,7 +418,7 @@ func TestARequirementARunMeasuresStillBlocksWhenMissing(t *testing.T) {
 		if strings.Contains(sanction.Message, "no observation source") {
 			t.Errorf("sanction %q says a requirement its environment measures had no observation source", sanction.Message)
 		}
-		summary := strings.Join(SummaryLines(SummaryInput{Spec: record}), "\n")
+		summary := strings.Join(summaryLines(summaryInput{Spec: record}), "\n")
 		if !strings.Contains(summary, "Missing: 1 spec requirement without a passing test") ||
 			!strings.Contains(summary, "Left to an environment: 1 spec requirement") {
 			t.Errorf("summary does not count the environment's requirement apart from the missing one:\n%s", summary)

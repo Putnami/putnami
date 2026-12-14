@@ -64,7 +64,7 @@ func (r *Result) readReports(in Input, m *mapper) map[string]lineHits {
 	sortedComponents(tests, &r.Tests)
 	r.Architecture = arch.result()
 	if arch.droppedRules > 0 || arch.droppedViolations > 0 {
-		r.warn(CodeArchitectureBounded, "architecture", "%d architecture rules and %d violations over the evidence bounds (%d rules, %d violations per rule) are left out",
+		r.warn(codeArchitectureBounded, "architecture", "%d architecture rules and %d violations over the evidence bounds (%d rules, %d violations per rule) are left out",
 			arch.droppedRules, arch.droppedViolations, evidence.MaxArchitectureRules, evidence.MaxViolations)
 	}
 	coverage := map[string]*evidence.ComponentCoverage{}

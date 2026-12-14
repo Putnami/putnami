@@ -35,11 +35,11 @@ type jsonWorkspace struct {
 	} `json:"model"`
 }
 
-// ParseJSON reads a Structurizr JSON workspace.
+// parseJSON reads a Structurizr JSON workspace.
 //
 // An implied relationship (one that carries linkedRelationshipId) is skipped:
 // it restates the explicit relationship it was derived from.
-func ParseJSON(data []byte, file string) (*Workspace, error) {
+func parseJSON(data []byte, file string) (*Workspace, error) {
 	var document jsonWorkspace
 	if err := json.Unmarshal(data, &document); err != nil {
 		return nil, &Error{File: file, Message: fmt.Sprintf("not a Structurizr JSON workspace: %v", err)}

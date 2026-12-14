@@ -257,9 +257,9 @@ func TestMaterialize_CorruptStateAbortsWithoutMutating(t *testing.T) {
 
 	before := snapshotTree(t, fixture.root)
 	_, err := fixture.materialize(t)
-	var corrupt *CorruptStateError
+	var corrupt *corruptStateError
 	if !errors.As(err, &corrupt) {
-		t.Fatalf("error = %v, want a *CorruptStateError", err)
+		t.Fatalf("error = %v, want a *corruptStateError", err)
 	}
 	assertSameTree(t, before, snapshotTree(t, fixture.root))
 }

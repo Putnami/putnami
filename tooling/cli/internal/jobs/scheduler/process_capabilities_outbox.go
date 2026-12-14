@@ -49,9 +49,9 @@ func WithheldFromOutboxJob(name string) bool {
 	})
 }
 
-// PublicationOutboxes maps the key of each job that packs into an outbox to
+// publicationOutboxes maps the key of each job that packs into an outbox to
 // its outbox directory.
-type PublicationOutboxes map[string]string
+type publicationOutboxes map[string]string
 
 // publicationOutboxesContextKey is private so repository-controlled code
 // cannot name an outbox through a job context. The outboxes travel only in
@@ -62,14 +62,14 @@ type publicationOutboxesContextKey struct{}
 // seam, a job named in outboxes receives its directory in
 // PUTNAMI_PUBLICATION_OUTBOX and no credential or registry route
 // (scopeProcessCapabilities). A later change to outboxes does not reach ctx.
-func WithPublicationOutboxes(ctx context.Context, outboxes PublicationOutboxes) context.Context {
+func WithPublicationOutboxes(ctx context.Context, outboxes publicationOutboxes) context.Context {
 	return context.WithValue(ctx, publicationOutboxesContextKey{}, maps.Clone(outboxes))
 }
 
 // publicationOutboxesFrom is the outboxes ctx carries, nil when it carries
 // none.
-func publicationOutboxesFrom(ctx context.Context) PublicationOutboxes {
-	outboxes, _ := ctx.Value(publicationOutboxesContextKey{}).(PublicationOutboxes)
+func publicationOutboxesFrom(ctx context.Context) publicationOutboxes {
+	outboxes, _ := ctx.Value(publicationOutboxesContextKey{}).(publicationOutboxes)
 	return outboxes
 }
 

@@ -43,7 +43,7 @@ func InspectCommitted(workspaceRoot string, members []string) Report {
 func InspectCommittedFrom(ctx *pctx.Context, workspaceRoot string, members []string) Report {
 	view, err := committedViewFrom(ctx, workspaceRoot, members)
 	if err != nil {
-		report := Report{ProtocolVersion: 1, Mode: ModeCheck,
+		report := Report{ProtocolVersion: 1, Mode: modeCheck,
 			Findings: []Finding{{Code: "clientgen.discovery", Path: ".", Message: workspaceErrorMessage(workspaceRoot, err)}}}
 		canonicalizeReport(&report)
 		return report
@@ -55,7 +55,7 @@ func inspect(view workspaceView) (report Report) {
 	inspectStarted := time.Now()
 	workspaceRoot := view.root
 	providers, findings := discoverCommitted(view)
-	report = Report{ProtocolVersion: 1, Mode: ModeCheck, Findings: findings,
+	report = Report{ProtocolVersion: 1, Mode: modeCheck, Findings: findings,
 		Providers: providerReports(providers, discoverClients(view, providers))}
 	report.ExternalContracts, findings = loadAndValidateExternalInventory(view, providers)
 	report.Findings = append(report.Findings, findings...)
@@ -100,7 +100,7 @@ func inspect(view workspaceView) (report Report) {
 
 // providerReports reports every discovered provider with the clients
 // discoverClients found for its service.
-func providerReports(providers []provider, clients map[string][]ClientReport) []ProviderReport {
+func providerReports(providers []provider, clients map[string][]clientReport) []ProviderReport {
 	reports := make([]ProviderReport, 0, len(providers))
 	for _, item := range providers {
 		providerReport := ProviderReport{

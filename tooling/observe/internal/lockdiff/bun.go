@@ -15,12 +15,12 @@ const (
 	BunLockBinary = "bun.lockb"
 )
 
-// ReadBunLock reads a bun.lock, the JSON with trailing commas Bun 1.2 and
+// readBunLock reads a bun.lock, the JSON with trailing commas Bun 1.2 and
 // later write: each entry of packages names its package and version in the
 // first member of its array, name@version, under a key that is its install
 // path. A workspace, link, file or root entry is the repository's own code
 // and is left out.
-func ReadBunLock(data []byte) (Packages, error) {
+func readBunLock(data []byte) (Packages, error) {
 	var lock struct {
 		Packages map[string][]json.RawMessage `json:"packages"`
 	}

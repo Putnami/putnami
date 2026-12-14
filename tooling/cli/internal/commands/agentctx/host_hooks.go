@@ -129,17 +129,17 @@ var hostHookSourceLauncher = map[string]string{
 	extproto.HostCodex:      `"$(git rev-parse --show-toplevel)"/putnamiw`,
 }
 
-// HostHookAction says what RegisterHostHooks did to a hook file.
-type HostHookAction string
+// hostHookAction says what RegisterHostHooks did to a hook file.
+type hostHookAction string
 
 const (
 	// HostHookFileCreated is a hook file that did not exist.
-	HostHookFileCreated HostHookAction = "created"
+	HostHookFileCreated hostHookAction = "created"
 	// HostHookFileUpdated is a hook file whose hooks changed.
-	HostHookFileUpdated HostHookAction = "updated"
+	HostHookFileUpdated hostHookAction = "updated"
 	// HostHookFileRemoved is a hook file that held nothing but the removed
 	// hooks, and was deleted.
-	HostHookFileRemoved HostHookAction = "removed"
+	HostHookFileRemoved hostHookAction = "removed"
 )
 
 // HostHookChange is one hook file a run changed, or would change.
@@ -152,7 +152,7 @@ type HostHookChange struct {
 	// User marks the user's own hook file of the host.
 	User bool
 	// Action is what the run did to the file.
-	Action HostHookAction
+	Action hostHookAction
 }
 
 // Description says what changed, and for Codex, the step that makes the
@@ -610,7 +610,7 @@ func startsShellCommand(prefix string) bool {
 // hostHookFilePlan is the change a run makes to one hook file.
 type hostHookFilePlan struct {
 	path   string
-	action HostHookAction
+	action hostHookAction
 	// data is the new content; nil with HostHookFileRemoved.
 	data []byte
 }

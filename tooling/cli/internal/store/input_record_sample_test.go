@@ -16,11 +16,11 @@ import (
 func plantInputDigest(t *testing.T, record *fileindex.Record, project string, patterns []string, value string) {
 	t.Helper()
 	key, _ := recordKey(project+"|"+strings.Join(patterns, ",")+"||", patterns, nil)
-	_, parts, ok := record.Answer(InputDigestTable, key, record.Hold)
+	_, parts, ok := record.Answer(inputDigestTable, key, record.Hold)
 	if !ok {
 		t.Fatal("the digest was not recorded")
 	}
-	if !record.Put(InputDigestTable, key, []byte(value+"\x001\x00memoized"), parts) {
+	if !record.Put(inputDigestTable, key, []byte(value+"\x001\x00memoized"), parts) {
 		t.Fatal("the record refused the planted digest")
 	}
 }

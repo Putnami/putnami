@@ -41,7 +41,7 @@ func TestRecordsAreTheMarkdownFilesOfTheDecisionDirectories(t *testing.T) {
 	} {
 		write(t, root, name, "# x\n")
 	}
-	got, err := Find(root, DefaultDirs)
+	got, err := Find(root, defaultDirs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,13 +60,13 @@ func TestRecordsAreTheMarkdownFilesOfTheDecisionDirectories(t *testing.T) {
 	if want := []string{"adr/0004-d.md", "docs/architecture/0003-c.md"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("named directories: records = %v, want %v", got, want)
 	}
-	if got, err := Find(t.TempDir(), DefaultDirs); err != nil || len(got) != 0 {
+	if got, err := Find(t.TempDir(), defaultDirs); err != nil || len(got) != 0 {
 		t.Errorf("no directory: records = %v, %v, want none", got, err)
 	}
-	if dirs, rejected := Dirs([]string{".."}); !reflect.DeepEqual(dirs, DefaultDirs) || len(rejected) != 1 {
+	if dirs, rejected := Dirs([]string{".."}); !reflect.DeepEqual(dirs, defaultDirs) || len(rejected) != 1 {
 		t.Errorf("only invalid directories: %v, %v, want the default ones", dirs, rejected)
 	}
-	if IsRecord("docs/decisions/README.md", DefaultDirs) || IsRecord("docs/decisions/.md", DefaultDirs) || !IsRecord("docs/decisions/0001-a.md", DefaultDirs) || IsRecord("docs/decisionsx/0001-a.md", DefaultDirs) {
+	if IsRecord("docs/decisions/README.md", defaultDirs) || IsRecord("docs/decisions/.md", defaultDirs) || !IsRecord("docs/decisions/0001-a.md", defaultDirs) || IsRecord("docs/decisionsx/0001-a.md", defaultDirs) {
 		t.Error("IsRecord does not follow the directories and the skipped names")
 	}
 }

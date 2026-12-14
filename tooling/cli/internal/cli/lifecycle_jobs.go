@@ -29,7 +29,7 @@ import (
 //
 // The first-use bootstrap does NOT use this: it picks its own writer, because
 // under --output=json|jsonl an implicit install's chatter must go to stderr.
-func lifecycleEnv(env *CommandEnv) lifecycle.LifecycleEnv {
+func lifecycleEnv(env *commandEnv) lifecycle.LifecycleEnv {
 	out := io.Writer(os.Stdout)
 	if protocolcli.OutputMode(env.OutputFormat).IsMachineReadable() {
 		out = os.Stderr

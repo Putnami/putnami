@@ -6,21 +6,21 @@ import (
 	"strings"
 )
 
-// EpicProtocolVersion is the version of the epic plan format.
-const EpicProtocolVersion = 1
+// epicProtocolVersion is the version of the epic plan format.
+const epicProtocolVersion = 1
 
-// EpicSchemaFile is the JSON Schema of the epic plan format, in schemas/.
-const EpicSchemaFile = "epic-plan.v1.json"
+// epicSchemaFile is the JSON Schema of the epic plan format, in schemas/.
+const epicSchemaFile = "epic-plan.v1.json"
 
 // EpicPlan is an epic plan: the issues of one outcome, their dependencies,
 // and the envelope the owner approves for all of them.
 type EpicPlan struct {
-	ProtocolVersion int         `json:"protocolVersion"`
-	Epic            string      `json:"epic"`
-	Title           string      `json:"title"`
-	Base            string      `json:"base"`
-	Envelope        Envelope    `json:"envelope"`
-	Issues          []EpicIssue `json:"issues"`
+	ProtocolVersion int             `json:"protocolVersion"`
+	Epic            string          `json:"epic"`
+	Title           string          `json:"title"`
+	Base            string          `json:"base"`
+	Envelope        Envelope        `json:"envelope"`
+	Issues          []epicPlanIssue `json:"issues"`
 }
 
 // Envelope is what the epic may spend: tokens and active minutes over every
@@ -31,9 +31,9 @@ type Envelope struct {
 	Sessions      int `json:"sessions"`
 }
 
-// EpicIssue is one issue of an epic: one change delivered by one proposal.
+// epicPlanIssue is one issue of an epic: one change delivered by one proposal.
 // Task is absent until the issue is created.
-type EpicIssue struct {
+type epicPlanIssue struct {
 	Key       string   `json:"key"`
 	Title     string   `json:"title"`
 	Task      *TaskRef `json:"task,omitempty"`
@@ -56,7 +56,7 @@ const (
 // epicRules is the epic plan format. schemas/epic-plan.v1.json states the
 // same members and bounds; a test fails when the two differ.
 var epicRules = []rule{
-	{name: "protocolVersion", kind: kindInteger, required: true, min: EpicProtocolVersion, max: EpicProtocolVersion},
+	{name: "protocolVersion", kind: kindInteger, required: true, min: epicProtocolVersion, max: epicProtocolVersion},
 	{name: "epic", kind: kindString, required: true, min: 1, max: 64, pattern: issuePattern},
 	{name: "title", kind: kindString, required: true, min: 1, max: 200, pattern: linePattern},
 	{name: "base", kind: kindString, required: true, min: 1, max: 255, pattern: refPattern},
@@ -83,7 +83,7 @@ func init() {
 	compileRules(epicRules)
 }
 
-// ParseEpicPlan reads an epic plan strictly, as ParsePlan reads a change
+// ParseEpicPlan reads an epic plan strictly, as parsePlan reads a change
 // plan. Issue keys are unique, slice keys are unique within their issue, and
 // each dependency names another issue of the plan. The dependencies form no
 // cycle.
@@ -133,7 +133,7 @@ func ParseEpicPlan(data []byte) (EpicPlan, error) {
 // findCycle returns the keys of one dependency cycle, its first key repeated
 // at the end, or nil when the dependencies form none. It walks the issues in
 // plan order, so the same plan names the same cycle.
-func findCycle(issues []EpicIssue, keys map[string]int) []string {
+func findCycle(issues []epicPlanIssue, keys map[string]int) []string {
 	const (
 		unvisited = iota
 		visiting
@@ -216,7 +216,7 @@ func EstimateEpic(plan EpicPlan, table Table, path string) EpicResult {
 	waves := Waves(plan.Issues)
 	sensitive := false
 	for _, issue := range plan.Issues {
-		estimate := Estimate(Plan{ProtocolVersion: PlanProtocolVersion, Issue: plan.Epic, Slices: issue.Slices}, table, path)
+		estimate := Estimate(Plan{ProtocolVersion: planProtocolVersion, Issue: plan.Epic, Slices: issue.Slices}, table, path)
 		dependsOn := append([]string{}, issue.DependsOn...)
 		result.Issues = append(result.Issues, IssueEstimate{
 			Key: issue.Key, Title: issue.Title, Task: issue.Task, DependsOn: dependsOn, Wave: waves[issue.Key],
@@ -239,8 +239,8 @@ func EstimateEpic(plan EpicPlan, table Table, path string) EpicResult {
 // Waves returns the wave of each issue by key: 1 with no dependency, else one
 // more than the latest wave of its dependencies. The dependencies must be
 // known and acyclic.
-func Waves(issues []EpicIssue) map[string]int {
-	byKey := map[string]EpicIssue{}
+func Waves(issues []epicPlanIssue) map[string]int {
+	byKey := map[string]epicPlanIssue{}
 	for _, issue := range issues {
 		byKey[issue.Key] = issue
 	}

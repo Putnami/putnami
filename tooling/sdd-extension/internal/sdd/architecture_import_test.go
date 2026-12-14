@@ -52,7 +52,7 @@ func TestImportReadsAJSONModelWithDomainOverrides(t *testing.T) {
 		&workspace.Project{ID: "/worker", Name: "worker", Path: "worker"},
 	)
 	report, err := BuildArchitectureImportResult(ws, ArchitectureImportOptions{
-		Format: ImportFormatStructurizr, Source: source, SourceLabel: "workspace.json", At: "contracts",
+		Format: importFormatStructurizr, Source: source, SourceLabel: "workspace.json", At: "contracts",
 	})
 	if err != nil {
 		t.Fatalf("import: %v", err)
@@ -83,10 +83,10 @@ func TestImportRefusesWhatItCannotRead(t *testing.T) {
 	ws, source := importWorkspace(t, "workspace {\n  model {\n    !include x.dsl\n  }\n}\n", "workspace.dsl")
 	cases := map[string]ArchitectureImportOptions{
 		"format":  {Format: "c4-plantuml", Source: source},
-		"source":  {Format: ImportFormatStructurizr},
-		"at":      {Format: ImportFormatStructurizr, Source: source, At: "../outside"},
-		"missing": {Format: ImportFormatStructurizr, Source: filepath.Join(ws.Root, "none.dsl")},
-		"include": {Format: ImportFormatStructurizr, Source: source},
+		"source":  {Format: importFormatStructurizr},
+		"at":      {Format: importFormatStructurizr, Source: source, At: "../outside"},
+		"missing": {Format: importFormatStructurizr, Source: filepath.Join(ws.Root, "none.dsl")},
+		"include": {Format: importFormatStructurizr, Source: source},
 	}
 	for name, options := range cases {
 		if _, err := BuildArchitectureImportResult(ws, options); err == nil {
@@ -138,7 +138,7 @@ func TestImportRefusesTwoNamesThatGiveOneDomain(t *testing.T) {
         a -> b "Calls"
     }
 }`, "workspace.dsl")
-	report, err := BuildArchitectureImportResult(ws, ArchitectureImportOptions{Format: ImportFormatStructurizr, Source: source})
+	report, err := BuildArchitectureImportResult(ws, ArchitectureImportOptions{Format: importFormatStructurizr, Source: source})
 	if err != nil {
 		t.Fatal(err)
 	}

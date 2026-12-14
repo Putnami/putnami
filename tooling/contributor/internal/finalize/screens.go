@@ -17,9 +17,9 @@ import (
 	"go.putnami.dev/tooling/contributor/internal/screens"
 )
 
-// TouchedProject is one web project whose pages a change touches, with
+// touchedProject is one web project whose pages a change touches, with
 // those pages and the requirements the change touches.
-type TouchedProject struct {
+type touchedProject struct {
 	// Project is the project's workspace-relative directory.
 	Project string
 	Pages   []screens.Page
@@ -28,18 +28,18 @@ type TouchedProject struct {
 	Touched map[screens.Requirement]bool
 }
 
-// TouchedScreens names the web projects whose pages the paths changed
+// touchedScreens names the web projects whose pages the paths changed
 // between base and head touch, and the pages, under the rule putnami change
 // screenshots selects them with. paths are relative to the repository's top
 // level, as the Git seam answers them.
-type TouchedScreens func(ctx context.Context, base, head string, paths []string) ([]TouchedProject, error)
+type touchedScreens func(ctx context.Context, base, head string, paths []string) ([]touchedProject, error)
 
-// HostScreens resolves TouchedScreens with the projects that own each path
+// hostScreens resolves touchedScreens with the projects that own each path
 // taken from owners, and the projects whose committed route inventory at the
 // head proves a requirement the change touches, with their route
 // inventories read from git in root.
-func HostScreens(root string, owners WorkspaceOwners) TouchedScreens {
-	return func(ctx context.Context, base, head string, paths []string) ([]TouchedProject, error) {
+func hostScreens(root string, owners WorkspaceOwners) touchedScreens {
+	return func(ctx context.Context, base, head string, paths []string) ([]touchedProject, error) {
 		prefix, err := workspacePrefix(root)
 		if err != nil {
 			return nil, fmt.Errorf("resolve the web projects a change touches: %w", err)
@@ -82,7 +82,7 @@ func HostScreens(root string, owners WorkspaceOwners) TouchedScreens {
 			names = append(names, project)
 		}
 		sort.Strings(names)
-		var touched []TouchedProject
+		var touched []touchedProject
 		for _, project := range names {
 			inventories := make([]*screens.Inventory, 2)
 			for i, revision := range []string{base, head} {
@@ -103,7 +103,7 @@ func HostScreens(root string, owners WorkspaceOwners) TouchedScreens {
 				return nil, err
 			}
 			if needsCaptures(pages) {
-				touched = append(touched, TouchedProject{Project: project, Pages: pages, Touched: requirements})
+				touched = append(touched, touchedProject{Project: project, Pages: pages, Touched: requirements})
 			}
 		}
 		return touched, nil
@@ -289,11 +289,11 @@ type acceptedManifest struct {
 // why, and the run goes on. Any other failure is an error, since the
 // screenshots are part of what the verification comment says was verified.
 // It returns nil when the publication accepted no manifest.
-func (f Finalizer) uploadScreenshots(ctx context.Context, c *publicationCandidate, proposal collab.Ref) (*ScreenshotsUpload, error) {
+func (f Finalizer) uploadScreenshots(ctx context.Context, c *publicationCandidate, proposal collab.Ref) (*screenshotsUpload, error) {
 	if len(c.manifests) == 0 {
 		return nil, nil
 	}
-	report := &ScreenshotsUpload{}
+	report := &screenshotsUpload{}
 	if !operationSupported(c.proposalCaps, collab.OperationScreenshots) {
 		report.Skipped = "the proposals provider does not offer screenshots"
 		return report, nil
@@ -331,7 +331,7 @@ func (f Finalizer) uploadScreenshots(ctx context.Context, c *publicationCandidat
 			return nil, fmt.Errorf("proposals.screenshots answered %s of %s/%s at %s, not %s of the published proposal at %s",
 				stored.Project, stored.Ref.Source, stored.Ref.ID, stored.Commit, manifest.project, c.head)
 		}
-		report.Manifests = append(report.Manifests, UploadedManifest{Project: manifest.project, Captures: stored.Captures, Uploaded: stored.Uploaded})
+		report.Manifests = append(report.Manifests, uploadedManifest{Project: manifest.project, Captures: stored.Captures, Uploaded: stored.Uploaded})
 	}
 	return report, nil
 }

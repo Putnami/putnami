@@ -15,11 +15,11 @@ import (
 	"go.putnami.dev/tooling/cli/internal/layout"
 )
 
-// StateDirName is the gitignored directory under .putnami/ that holds
+// stateDirName is the gitignored directory under .putnami/ that holds
 // agent-artifact ownership bookkeeping. .putnami/ is already ignored, so the
 // state never enters a commit and a fresh checkout legitimately starts without
 // it.
-const StateDirName = "agent-artifacts"
+const stateDirName = "agent-artifacts"
 
 // StateVersion is the ownership-state schema version. It is compared exactly:
 // a state written by a different schema is CORRUPT, not stale-but-usable,
@@ -48,18 +48,18 @@ type State struct {
 	Files           []File `json:"files"`
 }
 
-// CorruptStateError reports ownership state that cannot be trusted to answer
+// corruptStateError reports ownership state that cannot be trusted to answer
 // the ownership question. It is a hard failure with a remediation, never a
 // silent fallback to "nothing is managed": the two readings differ by exactly
 // the user files a wrong guess would delete or overwrite.
-type CorruptStateError struct {
+type corruptStateError struct {
 	// Path is the state file that could not be trusted.
 	Path string
 	// Reason states what is wrong, in the terms of the file's contract.
 	Reason string
 }
 
-func (e *CorruptStateError) Error() string {
+func (e *corruptStateError) Error() string {
 	return fmt.Sprintf(
 		"agent-artifact ownership state %s is unusable: %s. "+
 			"Nothing was changed. Remove the ownership state file or invalid state directory to re-adopt this workspace: every path it covered is then treated as user-owned, "+
@@ -73,7 +73,7 @@ func StatePath(workspaceRoot, name string) string {
 }
 
 func stateDirectory(workspaceRoot string) string {
-	return filepath.Join(workspaceRoot, ".putnami", StateDirName)
+	return filepath.Join(workspaceRoot, ".putnami", stateDirName)
 }
 
 // checkStateDirectory ensures that every state-directory parent is a real
@@ -86,7 +86,7 @@ func stateDirectory(workspaceRoot string) string {
 // workspace through a pre-existing link.
 func checkStateDirectory(workspaceRoot string, create bool) error {
 	path := filepath.Clean(workspaceRoot)
-	for _, element := range []string{".putnami", StateDirName} {
+	for _, element := range []string{".putnami", stateDirName} {
 		path = filepath.Join(path, element)
 		if err := checkStateDirectoryComponent(path, create); err != nil {
 			return err
@@ -125,36 +125,36 @@ func checkStateDirectoryComponent(path string, create bool) error {
 // that never installed this artifact, which is a legitimate starting state and
 // not an error — the same rule the install marker uses. Every other failure —
 // unreadable, unparseable, wrong schema version, wrong identity, or a record
-// this package would refuse to write — is a *CorruptStateError.
+// this package would refuse to write — is a *corruptStateError.
 func LoadState(workspaceRoot, name string) (*State, error) {
 	path := StatePath(workspaceRoot, name)
 	if err := checkStateDirectory(workspaceRoot, false); err != nil {
-		return nil, &CorruptStateError{Path: path, Reason: fmt.Sprintf("state directory is unusable (%v)", err)}
+		return nil, &corruptStateError{Path: path, Reason: fmt.Sprintf("state directory is unusable (%v)", err)}
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, &CorruptStateError{Path: path, Reason: fmt.Sprintf("cannot be inspected (%v)", err)}
+		return nil, &corruptStateError{Path: path, Reason: fmt.Sprintf("cannot be inspected (%v)", err)}
 	}
 	// The state authorizes deletions, so it is never read through a symlink: a
 	// link here would let anything that can create one choose which file this
 	// package believes it owns.
 	if info.Mode()&os.ModeSymlink != 0 {
-		return nil, &CorruptStateError{Path: path, Reason: "is a symlink, which is never followed"}
+		return nil, &corruptStateError{Path: path, Reason: "is a symlink, which is never followed"}
 	}
 	if !info.Mode().IsRegular() {
-		return nil, &CorruptStateError{Path: path, Reason: "is not a regular file"}
+		return nil, &corruptStateError{Path: path, Reason: "is not a regular file"}
 	}
 
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, &CorruptStateError{Path: path, Reason: fmt.Sprintf("cannot be read (%v)", err)}
+		return nil, &corruptStateError{Path: path, Reason: fmt.Sprintf("cannot be read (%v)", err)}
 	}
 	state, err := ParseState(data, name)
 	if err != nil {
-		var corrupt *CorruptStateError
+		var corrupt *corruptStateError
 		if errors.As(err, &corrupt) {
 			corrupt.Path = path
 			return nil, corrupt
@@ -174,33 +174,33 @@ func ParseState(data []byte, name string) (*State, error) {
 
 	var state State
 	if err := dec.Decode(&state); err != nil {
-		return nil, &CorruptStateError{Reason: fmt.Sprintf("is not a valid ownership document (%v)", err)}
+		return nil, &corruptStateError{Reason: fmt.Sprintf("is not a valid ownership document (%v)", err)}
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return nil, &CorruptStateError{Reason: "carries trailing data after the ownership document"}
+		return nil, &corruptStateError{Reason: "carries trailing data after the ownership document"}
 	}
 
 	if state.Version != StateVersion {
-		return nil, &CorruptStateError{
+		return nil, &corruptStateError{
 			Reason: fmt.Sprintf("records schema version %d, but this putnami writes version %d", state.Version, StateVersion),
 		}
 	}
 	if state.Name != name {
-		return nil, &CorruptStateError{
+		return nil, &corruptStateError{
 			Reason: fmt.Sprintf("records artifact %q, but %q was requested", state.Name, name),
 		}
 	}
 	if strings.TrimSpace(state.ArtifactVersion) == "" {
-		return nil, &CorruptStateError{Reason: "records no artifact version"}
+		return nil, &corruptStateError{Reason: "records no artifact version"}
 	}
 	if !isSHA256Hex(state.ArchiveDigest) {
-		return nil, &CorruptStateError{Reason: fmt.Sprintf("records a malformed archive digest %q", state.ArchiveDigest)}
+		return nil, &corruptStateError{Reason: fmt.Sprintf("records a malformed archive digest %q", state.ArchiveDigest)}
 	}
 	if !isSHA256Hex(state.ManifestHash) {
-		return nil, &CorruptStateError{Reason: fmt.Sprintf("records a malformed manifest hash %q", state.ManifestHash)}
+		return nil, &corruptStateError{Reason: fmt.Sprintf("records a malformed manifest hash %q", state.ManifestHash)}
 	}
 	if len(state.Files) == 0 {
-		return nil, &CorruptStateError{Reason: "records no managed files"}
+		return nil, &corruptStateError{Reason: "records no managed files"}
 	}
 
 	seen := make(map[string]bool, len(state.Files))
@@ -209,13 +209,13 @@ func ParseState(data []byte, name string) (*State, error) {
 		// protocol's exported rule so a hand-edited or corrupted record can never
 		// aim a removal outside the workspace.
 		if !wsproto.ValidAgentArtifactPath(file.Path) {
-			return nil, &CorruptStateError{Reason: fmt.Sprintf("records an unsafe managed path %q", file.Path)}
+			return nil, &corruptStateError{Reason: fmt.Sprintf("records an unsafe managed path %q", file.Path)}
 		}
 		if !isSHA256Hex(file.SHA256) {
-			return nil, &CorruptStateError{Reason: fmt.Sprintf("records a malformed digest for %q", file.Path)}
+			return nil, &corruptStateError{Reason: fmt.Sprintf("records a malformed digest for %q", file.Path)}
 		}
 		if seen[file.Path] {
-			return nil, &CorruptStateError{Reason: fmt.Sprintf("records %q more than once", file.Path)}
+			return nil, &corruptStateError{Reason: fmt.Sprintf("records %q more than once", file.Path)}
 		}
 		seen[file.Path] = true
 	}
@@ -237,11 +237,11 @@ func StateFor(artifact *Artifact) *State {
 	}
 }
 
-// MarshalState renders the canonical bytes: files sorted by path, two-space
+// marshalState renders the canonical bytes: files sorted by path, two-space
 // indentation, exactly one trailing newline. Determinism is structural — the
 // only collection is a slice this function sorts — so two identical installs
 // produce byte-identical state.
-func MarshalState(state *State) ([]byte, error) {
+func marshalState(state *State) ([]byte, error) {
 	out := *state
 	out.Files = sortedFiles(state.Files)
 	data, err := json.MarshalIndent(&out, "", "  ")
@@ -270,7 +270,7 @@ func SetStateWriterForTest(write func(name string, data []byte, perm os.FileMode
 // state would read as corrupt and block the next run — recoverable, but only
 // after a human deletes it.
 func WriteState(workspaceRoot string, state *State) error {
-	data, err := MarshalState(state)
+	data, err := marshalState(state)
 	if err != nil {
 		return err
 	}

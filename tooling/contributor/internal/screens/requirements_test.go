@@ -71,7 +71,7 @@ func TestTheTouchedRequirementsAreThoseAChangeAddsOrChanges(t *testing.T) {
 	}
 	for file, want := range map[string]bool{"putnami.features.json": true, "features/a.json": true, "a/features/b.json": true,
 		"a/features/b/c.json": false, "a/features.json": false, "a/features/b.md": false} {
-		if FeatureFile(file) != want {
+		if featureFile(file) != want {
 			t.Errorf("FeatureFile(%q) = %v", file, !want)
 		}
 	}

@@ -26,7 +26,7 @@ const (
 
 // Options tune a Worktree. The zero value is the production behavior.
 type Options struct {
-	// PortFree reports whether a port can be bound now. Nil uses PortFree.
+	// portFree reports whether a port can be bound now. Nil uses portFree.
 	PortFree func(port int) bool
 	// PollInterval is the cadence at which a busy lock is tried again.
 	PollInterval time.Duration
@@ -53,7 +53,7 @@ type Worktree struct {
 // symbolic links are resolved before it is keyed and recorded.
 func Open(home, root string, opts Options) (*Worktree, error) {
 	if opts.PortFree == nil {
-		opts.PortFree = PortFree
+		opts.PortFree = portFree
 	}
 	if opts.PollInterval <= 0 {
 		opts.PollInterval = defaultPollInterval

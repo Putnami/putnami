@@ -11,15 +11,15 @@ import (
 	"go.putnami.dev/tooling/observe/internal/lockdiff"
 )
 
-// NodeDetector adapts the Node workspaces detector: each npm, pnpm or yarn
+// nodeDetector adapts the Node workspaces detector: each npm, pnpm or yarn
 // workspace member is a workspace component.
-type NodeDetector struct{}
+type nodeDetector struct{}
 
 // Name implements Detector.
-func (NodeDetector) Name() string { return "node-workspaces" }
+func (nodeDetector) Name() string { return "node-workspaces" }
 
 // Detect implements Detector.
-func (NodeDetector) Detect(root string) Found {
+func (nodeDetector) Detect(root string) Found {
 	result, ok := nodeworkspace.Detect(root)
 	if !ok {
 		return Found{Diagnostics: result.Diagnostics}
@@ -32,16 +32,16 @@ func (NodeDetector) Detect(root string) Found {
 	}
 }
 
-// GoDetector adapts the Go detector: each go.mod is a component, a workspace
+// goDetector adapts the Go detector: each go.mod is a component, a workspace
 // one when go.work uses it. It also maps the import paths of Go reports and
 // reads the versions a go.mod locks.
-type GoDetector struct{}
+type goDetector struct{}
 
 // Name implements Detector.
-func (GoDetector) Name() string { return "go" }
+func (goDetector) Name() string { return "go" }
 
 // Detect implements Detector.
-func (GoDetector) Detect(root string) Found {
+func (goDetector) Detect(root string) Found {
 	detection := golang.Detect(root)
 	found := Found{Diagnostics: detection.Diagnostics}
 	if len(detection.Modules) == 0 {
@@ -72,16 +72,16 @@ func (GoDetector) Detect(root string) Found {
 	return found
 }
 
-// RushDetector adapts the Rush detector: each Rush project is an
+// rushDetector adapts the Rush detector: each Rush project is an
 // orchestrator component. It also reads the lockfiles Rush keeps under
 // common/config.
-type RushDetector struct{}
+type rushDetector struct{}
 
 // Name implements Detector.
-func (RushDetector) Name() string { return "rush" }
+func (rushDetector) Name() string { return "rush" }
 
 // Detect implements Detector.
-func (RushDetector) Detect(root string) Found {
+func (rushDetector) Detect(root string) Found {
 	detection := rush.Detect(root)
 	found := Found{Diagnostics: detection.Diagnostics}
 	if len(detection.Projects) == 0 {

@@ -25,40 +25,40 @@ type Target interface {
 	// read again after Open, which may have learned more (a composition id).
 	Describe() (qualifyproto.Target, qualifyproto.Binding)
 	// Open makes the target reachable and returns its base URL and the binding
-	// it can prove. A *TargetError names the verdict state of a failure.
+	// it can prove. A *targetError names the verdict state of a failure.
 	Open(ctx context.Context) (baseURL string, binding qualifyproto.Binding, err error)
 	// Close releases what Open acquired. A nil report means the target owned
 	// nothing to release.
 	Close(ctx context.Context) *qualifyproto.Cleanup
 }
 
-// WorktreeTarget is a Target whose binding is the worktree it serves (kind
+// worktreeTarget is a Target whose binding is the worktree it serves (kind
 // tree). The version-binding phase asks it to re-read that worktree once the
 // workload is ready, and passes only when the tree is still the one the binding
 // names. A tree-bound target that cannot re-read its tree fails that phase:
 // a verdict never names a tree nobody checked.
-type WorktreeTarget interface {
+type worktreeTarget interface {
 	Target
 	// Worktree fingerprints the served worktree now and returns it as a tree
 	// binding.
 	Worktree(ctx context.Context) (qualifyproto.Binding, error)
 }
 
-// StartupTarget is a Target that observes its workload's process, and so can
+// startupTarget is a Target that observes its workload's process, and so can
 // report when the workload's application completed its startup. The readiness
 // phase waits for that report when the workload declares no readiness route
 // (Options.ReadinessRoute is false), instead of polling a route the workload
 // may not serve.
-type StartupTarget interface {
+type startupTarget interface {
 	Target
 	// AwaitStartup returns once the application reported completed startup. It
-	// returns ctx's error when ctx is done first, and a *TargetError when the
+	// returns ctx's error when ctx is done first, and a *targetError when the
 	// workload can no longer report it (its process exited).
 	AwaitStartup(ctx context.Context) error
 }
 
-// TargetError classifies a failed Open into a verdict state and a phase code.
-type TargetError struct {
+// targetError classifies a failed Open into a verdict state and a phase code.
+type targetError struct {
 	// State is the resolve-target phase state.
 	State qualifyproto.State
 	// Code is the phase diagnostic code.
@@ -67,8 +67,8 @@ type TargetError struct {
 	Err error
 }
 
-func (e *TargetError) Error() string { return e.Err.Error() }
-func (e *TargetError) Unwrap() error { return e.Err }
+func (e *targetError) Error() string { return e.Err.Error() }
+func (e *targetError) Unwrap() error { return e.Err }
 
 // ProbeTimeout bounds the one HEAD request that classifies a URL target.
 const ProbeTimeout = 5 * time.Second
@@ -78,10 +78,10 @@ const minExpectSHA = 7
 
 var expectSHAPattern = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 
-// ParseTargetURL accepts an absolute http or https URL. Credentials, a query
+// parseTargetURL accepts an absolute http or https URL. Credentials, a query
 // and a fragment are refused: the URL is recorded in the verdict, and a base
 // URL that carries a query cannot be joined with a route path.
-func ParseTargetURL(raw string) (*url.URL, error) {
+func parseTargetURL(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, fmt.Errorf("--target %q is not a URL: %w", raw, err)
@@ -99,9 +99,9 @@ func ParseTargetURL(raw string) (*url.URL, error) {
 	return parsed, nil
 }
 
-// ValidateExpectSHA accepts a lowercase hexadecimal git sha of 7 to 64
+// validateExpectSHA accepts a lowercase hexadecimal git sha of 7 to 64
 // characters: the prefix /version must start with.
-func ValidateExpectSHA(sha string) error {
+func validateExpectSHA(sha string) error {
 	if !expectSHAPattern.MatchString(sha) {
 		return fmt.Errorf("--expect-sha must be a lowercase hexadecimal git sha of at least %d characters, got %q", minExpectSHA, sha)
 	}
@@ -117,14 +117,14 @@ type urlTarget struct {
 	client    *http.Client
 }
 
-// NewURLTarget returns the target for a deployment at rawURL that must report
+// newURLTarget returns the target for a deployment at rawURL that must report
 // expectSHA on /version.
-func NewURLTarget(rawURL, expectSHA string) (Target, error) {
-	parsed, err := ParseTargetURL(rawURL)
+func newURLTarget(rawURL, expectSHA string) (Target, error) {
+	parsed, err := parseTargetURL(rawURL)
 	if err != nil {
 		return nil, err
 	}
-	if err := ValidateExpectSHA(expectSHA); err != nil {
+	if err := validateExpectSHA(expectSHA); err != nil {
 		return nil, err
 	}
 	return &urlTarget{url: parsed, expectSHA: expectSHA, client: newClient(ProbeTimeout)}, nil
@@ -139,14 +139,14 @@ func (t *urlTarget) Open(ctx context.Context) (string, qualifyproto.Binding, err
 	_, binding := t.Describe()
 	request, err := newRequest(ctx, http.MethodHead, t.url.String())
 	if err != nil {
-		return "", binding, &TargetError{State: qualifyproto.StateTargetUnreachable, Code: qualifyproto.PhaseCodeTargetUnreachable, Err: err}
+		return "", binding, &targetError{State: qualifyproto.StateTargetUnreachable, Code: qualifyproto.PhaseCodeTargetUnreachable, Err: err}
 	}
 	response, err := t.client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", binding, ctx.Err()
 		}
-		return "", binding, &TargetError{
+		return "", binding, &targetError{
 			State: qualifyproto.StateTargetUnreachable,
 			Code:  qualifyproto.PhaseCodeTargetUnreachable,
 			Err:   fmt.Errorf("no HTTP exchange with %s completed: %w", t.url.Redacted(), err),

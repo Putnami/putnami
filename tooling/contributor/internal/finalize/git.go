@@ -42,9 +42,9 @@ type CommitMessage struct {
 	Empty bool
 }
 
-type NativeGit struct{ Root string }
+type nativeGit struct{ Root string }
 
-func (g NativeGit) run(args ...string) ([]byte, error) {
+func (g nativeGit) run(args ...string) ([]byte, error) {
 	if len(args) == 0 {
 		return nil, fmt.Errorf("missing read-only git operation")
 	}
@@ -78,7 +78,7 @@ var gitWriteTimeout = 5 * time.Minute
 // through a hook or helper process that outlives it.
 const gitWriteWaitDelay = 5 * time.Second
 
-func (g NativeGit) runWrite(ctx context.Context, args ...string) error {
+func (g nativeGit) runWrite(ctx context.Context, args ...string) error {
 	if len(args) == 0 || args[0] != "commit" && args[0] != "push" {
 		return fmt.Errorf("unsupported repository-writing git operation")
 	}
@@ -107,22 +107,22 @@ func gitEnvironment(input []string) []string {
 	return childenv.Repository(input)
 }
 
-func (g NativeGit) one(args ...string) (string, error) {
+func (g nativeGit) one(args ...string) (string, error) {
 	answer, err := g.run(args...)
 	return strings.TrimSpace(string(answer)), err
 }
-func (g NativeGit) Branch() (string, error) { return g.one("branch", "--show-current") }
+func (g nativeGit) Branch() (string, error) { return g.one("branch", "--show-current") }
 
 // Ignored asks git check-ignore, which exits 1 for a path git does not ignore.
-func (g NativeGit) Ignored(path string) (bool, error) {
+func (g nativeGit) Ignored(path string) (bool, error) {
 	_, err := g.run("check-ignore", "-q", "--", path)
 	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == 1 {
 		return false, nil
 	}
 	return err == nil, err
 }
-func (g NativeGit) Head() (string, error) { return g.one("rev-parse", "HEAD") }
-func (g NativeGit) BaseRef(base string) (string, error) {
+func (g nativeGit) Head() (string, error) { return g.one("rev-parse", "HEAD") }
+func (g nativeGit) BaseRef(base string) (string, error) {
 	if base == "" || strings.HasPrefix(base, "-") || strings.ContainsAny(base, " \t\n\r") {
 		return "", fmt.Errorf("invalid base branch %q", base)
 	}
@@ -137,27 +137,27 @@ func (g NativeGit) BaseRef(base string) (string, error) {
 	}
 	return base, nil
 }
-func (g NativeGit) BaseSHA(base string) (string, error) { return g.one("merge-base", base, "HEAD") }
-func (g NativeGit) Clean() (bool, error) {
+func (g nativeGit) BaseSHA(base string) (string, error) { return g.one("merge-base", base, "HEAD") }
+func (g nativeGit) Clean() (bool, error) {
 	answer, err := g.run("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all")
 	return len(answer) == 0, err
 }
-func (g NativeGit) Staged() (bool, error) {
+func (g nativeGit) Staged() (bool, error) {
 	answer, err := g.run("diff", "--no-ext-diff", "--cached", "--name-only", "-z")
 	return len(answer) > 0, err
 }
-func (g NativeGit) Ahead(base string) (bool, error) {
+func (g nativeGit) Ahead(base string) (bool, error) {
 	answer, err := g.one("rev-list", "--count", base+"..HEAD")
 	return answer != "0", err
 }
-func (g NativeGit) ChangedPaths(base string) ([]string, error) {
+func (g nativeGit) ChangedPaths(base string) ([]string, error) {
 	answer, err := g.run("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base+"...HEAD")
 	if err != nil {
 		return nil, err
 	}
 	return gitread.SplitNUL(string(answer)), nil
 }
-func (g NativeGit) CommitMessages(base string) ([]CommitMessage, error) {
+func (g nativeGit) CommitMessages(base string) ([]CommitMessage, error) {
 	answer, err := g.one("rev-list", "--no-merges", base+"..HEAD")
 	if err != nil {
 		return nil, err
@@ -176,28 +176,28 @@ func (g NativeGit) CommitMessages(base string) ([]CommitMessage, error) {
 	}
 	return result, nil
 }
-func (g NativeGit) Seed(ctx context.Context, title string) error {
+func (g nativeGit) Seed(ctx context.Context, title string) error {
 	return g.runWrite(ctx, "commit", "--allow-empty", "-m", title)
 }
 
-// PushRefusedError reports a push origin refused before it wrote anything:
+// pushRefusedError reports a push origin refused before it wrote anything:
 // origin's branch is not a fast-forward of HEAD, and no lease on the head
 // this checkout last pushed allows replacing it.
-type PushRefusedError struct {
+type pushRefusedError struct {
 	Branch string
 	// Pushed is the head this checkout last pushed; empty when it has none.
 	Pushed string
 	Err    error
 }
 
-func (e *PushRefusedError) Error() string {
+func (e *pushRefusedError) Error() string {
 	if e.Pushed == "" {
 		return fmt.Sprintf("origin refused %s: HEAD does not contain origin's head, and the reflog of refs/remotes/origin/%s records no push from this checkout to lease on, so the command only fast-forwards; fetch, make HEAD contain origin/%s (for example git rebase origin/%s), then run again: %v", e.Branch, e.Branch, e.Branch, e.Branch, e.Err)
 	}
 	return fmt.Sprintf("origin refused %s: HEAD does not contain origin's head, and origin no longer holds %s, the head this checkout last pushed: it holds commits this checkout did not push; fetch, make HEAD contain origin/%s (for example git rebase origin/%s), then run again: %v", e.Branch, e.Pushed, e.Branch, e.Branch, e.Err)
 }
 
-func (e *PushRefusedError) Unwrap() error { return e.Err }
+func (e *pushRefusedError) Unwrap() error { return e.Err }
 
 // Push publishes the branch to origin. A push that fast-forwards origin's
 // branch goes through as is. When origin refuses it as not a fast-forward,
@@ -205,8 +205,8 @@ func (e *PushRefusedError) Unwrap() error { return e.Err }
 // this checkout last pushed: it replaces origin's branch only while origin
 // still holds that head. Someone else's push, or a deletion, moves origin
 // off that head, even when a fetch moved the remote-tracking ref along, and
-// the push is refused with a PushRefusedError.
-func (g NativeGit) Push(ctx context.Context, branch string) error {
+// the push is refused with a pushRefusedError.
+func (g nativeGit) Push(ctx context.Context, branch string) error {
 	err := g.runWrite(ctx, "push", "-u", "origin", branch)
 	if err == nil || !strings.Contains(err.Error(), "[rejected]") {
 		return err
@@ -216,11 +216,11 @@ func (g NativeGit) Push(ctx context.Context, branch string) error {
 		return errors.Join(err, readErr)
 	}
 	if pushed == "" {
-		return &PushRefusedError{Branch: branch, Err: err}
+		return &pushRefusedError{Branch: branch, Err: err}
 	}
 	err = g.runWrite(ctx, "push", "--force-with-lease=refs/heads/"+branch+":"+pushed, "-u", "origin", branch)
 	if err != nil && strings.Contains(err.Error(), "[rejected]") {
-		return &PushRefusedError{Branch: branch, Pushed: pushed, Err: err}
+		return &pushRefusedError{Branch: branch, Pushed: pushed, Err: err}
 	}
 	return err
 }
@@ -229,7 +229,7 @@ func (g NativeGit) Push(ctx context.Context, branch string) error {
 // from the reflog of its remote-tracking ref: git records each push there as
 // "update by push", and a fetch under another subject. It is empty when this
 // checkout never pushed the branch, or when its reflog no longer holds a push.
-func (g NativeGit) lastPushed(branch string) (string, error) {
+func (g nativeGit) lastPushed(branch string) (string, error) {
 	tracking := "refs/remotes/origin/" + branch
 	if _, err := g.run("rev-parse", "--verify", "-q", tracking); err != nil {
 		return "", nil
@@ -246,7 +246,7 @@ func (g NativeGit) lastPushed(branch string) (string, error) {
 	}
 	return "", nil
 }
-func (g NativeGit) Fingerprint() (string, error) {
+func (g nativeGit) Fingerprint() (string, error) {
 	result, err := treefingerprint.Compute(g.Root)
 	return result.Fingerprint, err
 }

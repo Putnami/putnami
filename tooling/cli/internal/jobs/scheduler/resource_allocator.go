@@ -9,20 +9,20 @@ import (
 	"sync"
 )
 
-// MachineCPU asks the machine-wide admission for cpuMilli thousandths of a
+// machineCPUAdmission asks the machine-wide admission for cpuMilli thousandths of a
 // CPU, against the run's capacity of capacityMilli, and answers what returns
 // the grant and the run's share of the machine, in thousandths of a CPU, or
 // zero for no share; false, holding nothing, when ctx ends first.
-type MachineCPU func(ctx context.Context, cpuMilli, capacityMilli int) (func(), int, bool)
+type machineCPUAdmission func(ctx context.Context, cpuMilli, capacityMilli int) (func(), int, bool)
 
 // machineCPU is the machine-wide admission an execution that charges CPU asks
 // once the run's own admission granted it. Unset, it grants
 // at once, as for a run in its own process.
-var machineCPU MachineCPU = func(context.Context, int, int) (func(), int, bool) { return func() {}, 0, true }
+var machineCPU machineCPUAdmission = func(context.Context, int, int) (func(), int, bool) { return func() {}, 0, true }
 
 // SetMachineCPU sets the machine-wide admission. The CLI's entry point sets
 // it once, before any run.
-func SetMachineCPU(acquire MachineCPU) {
+func SetMachineCPU(acquire machineCPUAdmission) {
 	if acquire != nil {
 		machineCPU = acquire
 	}
@@ -182,7 +182,7 @@ type executionWaiter struct {
 	granted chan resourceReservation
 }
 
-func (p *resourcePool) grantsSnapshot() []JobResourceReservation {
+func (p *resourcePool) grantsSnapshot() []jobResourceReservation {
 	if p == nil || len(p.grants) == 0 {
 		return nil
 	}
@@ -196,10 +196,10 @@ func (p *resourcePool) grantsSnapshot() []JobResourceReservation {
 	if len(keys) > maxResourceReservationRecords {
 		keys = keys[:maxResourceReservationRecords]
 	}
-	out := make([]JobResourceReservation, 0, len(keys))
+	out := make([]jobResourceReservation, 0, len(keys))
 	for _, key := range keys {
 		request := p.grants[key]
-		out = append(out, JobResourceReservation{
+		out = append(out, jobResourceReservation{
 			Job:       key,
 			CPU:       (request.cpuMilli + milliCPU - 1) / milliCPU,
 			MemoryMiB: int((request.memoryBytes + 1024*1024 - 1) / (1024 * 1024)),

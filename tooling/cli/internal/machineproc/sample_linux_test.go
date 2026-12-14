@@ -17,7 +17,7 @@ import (
 // serveOnce serves req with run as a worker serves a client: it plays the
 // client until the run's exit, and returns the exit code and a channel closed
 // once serve returned, when the worker reads its next request.
-func serveOnce(t *testing.T, req request, run RunFunc) (int, <-chan struct{}) {
+func serveOnce(t *testing.T, req request, run runFunc) (int, <-chan struct{}) {
 	t.Helper()
 	pair, err := socketpair()
 	if err != nil {
@@ -132,7 +132,7 @@ func TestASampleThatDiffersOnceTheRunReturnedWithdrawsWhatTheWorkerHolds(t *test
 	// may hold.
 	var failed string
 	sessions := 0
-	run := func(check func() string) RunFunc {
+	run := func(check func() string) runFunc {
 		return func(context.Context, []string) int {
 			r := fileindex.OpenRecordAt(recordPath, "test", clock)
 			_, parts, ok := r.Answer("digests", "k", r.Hold)

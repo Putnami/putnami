@@ -447,7 +447,7 @@ func resolveRuntimeToolchainRefs(ctx context.Context, workspaceRoot string, ext 
 			}
 			return newRuntimeToolchainMismatchError(ext.Name, ref, entry.Version, rejections)
 		}
-		resolution.Settings = runtimeToolchainSettings(ctx, requirement, resolution, ProbeEnvironment(ext.Environment, base))
+		resolution.Settings = runtimeToolchainSettings(ctx, requirement, resolution, probeEnvironment(ext.Environment, base))
 		ext.RuntimeToolchains[ref] = resolution
 	}
 	return validateResolvedRuntimeToolchainEnvironment(ext, refs)
@@ -564,7 +564,7 @@ type runtimeToolchainRejection struct {
 
 // runtimeToolchainMismatchError is the failure of a required toolchain that no
 // candidate qualified for. It unwraps to the error of each probe that failed,
-// so a caller can tell a probe that timed out (ErrToolchainProbeTimeout), whose
+// so a caller can tell a probe that timed out (errToolchainProbeTimeout), whose
 // toolchain is there but slow, from a toolchain that is absent.
 type runtimeToolchainMismatchError struct {
 	message string
@@ -599,7 +599,7 @@ func runtimeToolchainInstallRemedy(probes []error) string {
 		return ""
 	}
 	for _, probe := range probes {
-		if errors.Is(probe, ErrToolchainProbeTimeout) {
+		if errors.Is(probe, errToolchainProbeTimeout) {
 			return ""
 		}
 	}
@@ -962,10 +962,10 @@ func runtimeExecutable(path string) bool {
 	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0)
 }
 
-// ErrToolchainProbeTimeout marks a runtime toolchain probe that did not exit
+// errToolchainProbeTimeout marks a runtime toolchain probe that did not exit
 // within its deadline. The candidate is there and may only be slow, so a
 // caller does not take the failure for an absent toolchain.
-var ErrToolchainProbeTimeout = errors.New("probe timed out")
+var errToolchainProbeTimeout = errors.New("probe timed out")
 
 // toolchainProbeTimeoutKey is the context key WithToolchainProbeTimeout sets.
 type toolchainProbeTimeoutKey struct{}
@@ -986,7 +986,7 @@ func runtimeToolchainProbeTimeout(ctx context.Context) time.Duration {
 // probe writes nothing to its standard output. A warning a program writes to
 // its standard error beside a version on its standard output is not part of
 // the answer. The error states why the answer cannot identify a version: a
-// timeout (ErrToolchainProbeTimeout), a failed start, a failed exit, output
+// timeout (errToolchainProbeTimeout), a failed start, a failed exit, output
 // that stays open after the probe exits, or an answer that is empty, too long,
 // or spans several lines.
 // maxLen is the longest answer it accepts.
@@ -1044,9 +1044,9 @@ func probeRuntimeToolchainAnswer(ctx context.Context, path, dir string, args, en
 func probeTimeout(deadline procdeadline.ProcessDeadline, timing procdeadline.ProcessTiming) error {
 	if timing.UncountedPastBound {
 		return fmt.Errorf("%w at its %s bound on time not counted: %s",
-			ErrToolchainProbeTimeout, deadline.Uncounted, timing.Uncounted())
+			errToolchainProbeTimeout, deadline.Uncounted, timing.Uncounted())
 	}
-	return fmt.Errorf("%w after %s: %s", ErrToolchainProbeTimeout, deadline.Run, timing.Uncounted())
+	return fmt.Errorf("%w after %s: %s", errToolchainProbeTimeout, deadline.Run, timing.Uncounted())
 }
 
 func deriveRuntimeToolchainEnvironment(executable, version string, bindings map[string]extensionproto.RuntimeToolchainEnvironment) (map[string]string, bool) {

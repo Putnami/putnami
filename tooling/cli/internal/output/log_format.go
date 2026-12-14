@@ -16,10 +16,10 @@ func serveLogLabel(cmd, project string, noColor bool, projColor string) string {
 	return colorize(cmd, Bold) + "(" + colorize(project, projColor) + ")"
 }
 
-// FormatLogEvent formats a log event as a human-readable line for serve mode output.
+// formatLogEvent formats a log event as a human-readable line for serve mode output.
 // The label (e.g. "serve(putnami.dev)") is prepended as a prefix when non-empty.
 // Returns an empty string for debug-level events or if the event lacks a message.
-func FormatLogEvent(event jobs.RawJobEvent, noColor bool, label string) string {
+func formatLogEvent(event jobs.RawJobEvent, noColor bool, label string) string {
 	level, _ := event.Data["level"].(string)
 	message, _ := event.Data["message"].(string)
 

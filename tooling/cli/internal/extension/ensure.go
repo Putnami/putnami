@@ -99,7 +99,7 @@ func lockedArtifactMatchesContext(ctx context.Context, stableDir string, lockEnt
 	if lockEntry.ManifestHash == "" {
 		return true
 	}
-	got, err := HashFileContext(ctx, manifestPath)
+	got, err := hashFileContext(ctx, manifestPath)
 	return err == nil && got == lockEntry.ManifestHash
 }
 

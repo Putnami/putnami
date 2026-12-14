@@ -161,7 +161,7 @@ func TestReport_MemberSetIsClosedAndClockFree(t *testing.T) {
 		ArchiveDigest: strings.Repeat("a", 64), ManifestHash: strings.Repeat("b", 64),
 		Files: []File{{Path: ".agents/x", SHA256: strings.Repeat("c", 64)}},
 	}
-	stateBytes, err := MarshalState(state)
+	stateBytes, err := marshalState(state)
 	if err != nil {
 		t.Fatal(err)
 	}

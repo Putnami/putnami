@@ -335,7 +335,7 @@ func (inst *Installer) InstallArtifact(ctx context.Context, name, constraint str
 	}
 	defer os.Remove(archivePath)
 
-	integrity, err := HashFileContext(ctx, archivePath)
+	integrity, err := hashFileContext(ctx, archivePath)
 	if err != nil {
 		return nil, fmt.Errorf("hash archive: %w", err)
 	}
@@ -466,7 +466,7 @@ func withArtifactStoreShared(ctx context.Context, as *artifactstore.Store, fn fu
 func (inst *Installer) installShared(ctx context.Context, name, resolvedVersion, integrity, constraint string, lockEntry *lockfile.LockEntry, spec ArtifactSpec, archivePath string) (*InstallResult, error) {
 	as := inst.artifactStore()
 	dir, err := as.AdmitContext(ctx, integrity, func(stageDir string) error {
-		if err := ExtractTarGzContext(ctx, archivePath, stageDir); err != nil {
+		if err := extractTarGzContext(ctx, archivePath, stageDir); err != nil {
 			return err
 		}
 		// Normalize INSIDE the stage function so the tree Admit publishes is
@@ -625,7 +625,7 @@ func validateArtifactManifestContext(ctx context.Context, name, resolvedVersion 
 			resolvedVersion = v
 		}
 	}
-	manifestHash, err := HashFileContext(ctx, manifestPath)
+	manifestHash, err := hashFileContext(ctx, manifestPath)
 	if err != nil {
 		return "", "", fmt.Errorf("hash manifest for %s: %w", name, err)
 	}

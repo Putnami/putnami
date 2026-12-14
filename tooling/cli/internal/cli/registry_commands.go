@@ -73,7 +73,7 @@ func init() {
 // with the impacted planner. The command list is parsed by impactPlanCommands;
 // impact-plan is a positional leaf (commandmeta.PositionalLeaf), so the list
 // arrives in env.Args.
-func cmdImpactPlan(env *CommandEnv) error {
+func cmdImpactPlan(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -188,7 +188,7 @@ func newImpactPlanPlanner(wsRoot string, cfg *wsproto.Config, commands []string,
 // projects under the resolved deployment profile (env.Global.EnvProfile), and
 // fails with exit 2 when a high/critical finding is present (only reachable
 // under --profile production). It takes flags only — no subcommand.
-func cmdDoctor(env *CommandEnv) error {
+func cmdDoctor(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -218,7 +218,7 @@ func cmdDoctor(env *CommandEnv) error {
 }
 
 // cmdPin pins, shows, or removes the workspace's CLI version pin.
-func cmdPin(env *CommandEnv) error {
+func cmdPin(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -231,7 +231,7 @@ func cmdPin(env *CommandEnv) error {
 	return versioncmd.CLIPinForVersion(env.Ctx, env.WsRoot, args, Version)
 }
 
-func cmdExtensions(env *CommandEnv) error {
+func cmdExtensions(env *commandEnv) error {
 	if env.Sub == "install" || env.Sub == "" {
 		args, err := lifecycle.ExtensionsInstallChannel(env.Args)
 		if err != nil {
@@ -301,7 +301,7 @@ func cmdExtensions(env *CommandEnv) error {
 // so these paths never require, read or write one, even when the command runs
 // inside a workspace. Install hooks and the shared AI context belong to a
 // workspace and do not run.
-func cmdExtensionsUserScope(env *CommandEnv) error {
+func cmdExtensionsUserScope(env *commandEnv) error {
 	userRoot, err := extension.ResolveUserScopeRoot()
 	if err != nil {
 		return err
@@ -331,7 +331,7 @@ func preparedExtensionAvailability(report lifecycle.ReadPreparationReport) map[s
 	return availability
 }
 
-func cmdTemplates(env *CommandEnv) error {
+func cmdTemplates(env *commandEnv) error {
 	switch env.Sub {
 	case "install", "":
 		if err := env.requireWorkspace(); err != nil {
@@ -370,7 +370,7 @@ func cmdTemplates(env *CommandEnv) error {
 	}
 }
 
-func cmdProjects(env *CommandEnv) error {
+func cmdProjects(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -396,7 +396,7 @@ func cmdProjects(env *CommandEnv) error {
 	}
 }
 
-func cmdScopes(env *CommandEnv) error {
+func cmdScopes(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -408,14 +408,14 @@ func cmdScopes(env *CommandEnv) error {
 	}
 }
 
-func cmdInit(env *CommandEnv) error {
+func cmdInit(env *commandEnv) error {
 	return workspaceInit(env)
 }
 
 // workspaceInit runs `putnami init` as a telemetry first run: an init on a
 // machine that has not seen the telemetry notice shows it, and the machine's
 // first init reports whether it exited 0.
-func workspaceInit(env *CommandEnv) error {
+func workspaceInit(env *commandEnv) error {
 	tc := telemetry.NewClient()
 	if tc.PrepareRun() {
 		iox.Fprintln(os.Stderr, telemetry.FirstRunNotice)
@@ -425,7 +425,7 @@ func workspaceInit(env *CommandEnv) error {
 	return err
 }
 
-func cmdWorkspace(env *CommandEnv) error {
+func cmdWorkspace(env *commandEnv) error {
 	switch env.Sub {
 	case "init":
 		return workspaceInit(env)
@@ -442,7 +442,7 @@ func cmdWorkspace(env *CommandEnv) error {
 // cmdCLI manages the installed CLI binaries in .putnami/bin (local) or
 // ~/.putnami/bin (--global), so it needs no workspace when --global, mirroring
 // `upgrade --global`.
-func cmdCLI(env *CommandEnv) error {
+func cmdCLI(env *commandEnv) error {
 	switch env.Sub {
 	case "":
 		return missingSubcommandError("cli")
@@ -500,7 +500,7 @@ func (r versionGraphRefresh) refusal() error {
 // cliBinDir resolves the directory holding the installed putnami CLI binaries:
 // ~/.putnami/bin under --global (no workspace required), otherwise the
 // workspace's .putnami/bin (which requires a workspace).
-func cliBinDir(env *CommandEnv) (string, error) {
+func cliBinDir(env *commandEnv) (string, error) {
 	if suppliedFlag(env.Args, "--global", "-g") {
 		return resolveBinDir("", env.Args), nil
 	}
@@ -510,7 +510,7 @@ func cliBinDir(env *CommandEnv) (string, error) {
 	return resolveBinDir(env.WsRoot, env.Args), nil
 }
 
-func cmdDeps(env *CommandEnv) error {
+func cmdDeps(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -528,7 +528,7 @@ func cmdDeps(env *CommandEnv) error {
 	}
 }
 
-func cmdCache(env *CommandEnv) error {
+func cmdCache(env *commandEnv) error {
 	if env.Sub == "" {
 		return missingSubcommandError("cache")
 	}
@@ -647,7 +647,7 @@ func newCacheVerifyRunner(
 	}
 }
 
-func cmdConfig(env *CommandEnv) error {
+func cmdConfig(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -661,7 +661,7 @@ func cmdConfig(env *CommandEnv) error {
 	}
 }
 
-func cmdContext(env *CommandEnv) error {
+func cmdContext(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -688,7 +688,7 @@ func cmdContext(env *CommandEnv) error {
 	}
 }
 
-func cmdMigrate(env *CommandEnv) error {
+func cmdMigrate(env *commandEnv) error {
 	// migrate runs against the current directory when no workspace is found,
 	// so vnext can read a lock that every other command refuses to load.
 	root := env.WsRoot
@@ -708,7 +708,7 @@ func cmdMigrate(env *CommandEnv) error {
 // exclusive rather than "last one wins": --check and --apply differ in whether
 // the lock is written, so an invocation carrying both is ambiguous about the
 // one thing that matters. Neither flag means --check, the read-only mode.
-func cmdMigrateVNext(env *CommandEnv, root string) error {
+func cmdMigrateVNext(env *commandEnv, root string) error {
 	parsed, err := parseCatalogCommandFlags("migrate vnext", env.Args)
 	if err != nil {
 		return err
@@ -720,7 +720,7 @@ func cmdMigrateVNext(env *CommandEnv, root string) error {
 	return migrate.MigrateVNext(root, apply, env.OutputFormat)
 }
 
-func cmdSessions(env *CommandEnv) error {
+func cmdSessions(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -777,7 +777,7 @@ func cmdSessions(env *CommandEnv) error {
 // carry no putnami.json. The digest covers the tree the CALLER is in, resolved
 // from the process working directory rather than from env.WsRoot, so a workspace
 // nested in a larger repository still fingerprints the repository it sits in.
-func cmdTree(env *CommandEnv) error {
+func cmdTree(env *commandEnv) error {
 	if env.Sub == "" {
 		return missingSubcommandError("tree")
 	}
@@ -801,7 +801,7 @@ func cmdTree(env *CommandEnv) error {
 // cmdSessionsExport streams the recorded session documents as raw JSONL. Under
 // --output=json|jsonl it writes one "sessions export" result whose data holds
 // the same documents, like every other `sessions` subcommand.
-func cmdSessionsExport(env *CommandEnv) error {
+func cmdSessionsExport(env *commandEnv) error {
 	parsed, err := parseCatalogCommandFlags("sessions export", env.Args)
 	if err != nil {
 		return err
@@ -815,7 +815,7 @@ func cmdSessionsExport(env *CommandEnv) error {
 // cmdSessionsSummary prints the recorded sessions reduced to one ledger row
 // each. It shares `sessions export`'s ordering and deduplication, so the two
 // surfaces can never disagree about which runs a worktree recorded.
-func cmdSessionsSummary(env *CommandEnv) error {
+func cmdSessionsSummary(env *commandEnv) error {
 	parsed, err := parseCatalogCommandFlags("sessions summary", env.Args)
 	if err != nil {
 		return err
@@ -831,7 +831,7 @@ func cmdSessionsSummary(env *CommandEnv) error {
 // argument it reads the newest CLI-driven run's report, and --session names one
 // exactly. Under --output=json|jsonl it prints the recorded contract document
 // itself, framed in that mode, rather than a result envelope.
-func cmdReport(env *CommandEnv) error {
+func cmdReport(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -851,14 +851,14 @@ func cmdReport(env *CommandEnv) error {
 // warningWriter is where a command that reads the workspace writes the
 // warnings the load recorded: stderr, which keeps stdout and the machine
 // envelope clean, or nil under --quiet, as for the engine's own warnings.
-func warningWriter(env *CommandEnv) io.Writer {
+func warningWriter(env *commandEnv) io.Writer {
 	if env.Global.Quiet {
 		return nil
 	}
 	return os.Stderr
 }
 
-func cmdCompletion(env *CommandEnv) error {
+func cmdCompletion(env *commandEnv) error {
 	shell := env.Sub
 	warnings := env.WorkspaceWarnings()
 	switch shell {
@@ -874,7 +874,7 @@ func cmdCompletion(env *CommandEnv) error {
 	return nil
 }
 
-func cmdInstall(env *CommandEnv) error {
+func cmdInstall(env *commandEnv) error {
 	if err := env.requireWorkspace(); err != nil {
 		return err
 	}
@@ -882,7 +882,7 @@ func cmdInstall(env *CommandEnv) error {
 }
 
 // cmdMachine shows, stops and turns the user's machine process on or off.
-func cmdMachine(env *CommandEnv) error {
+func cmdMachine(env *commandEnv) error {
 	switch env.Sub {
 	case "status", "":
 		return machineStatus(env.OutputFormat)
@@ -905,7 +905,7 @@ func cmdMachine(env *CommandEnv) error {
 	}
 }
 
-func cmdTelemetry(env *CommandEnv) error {
+func cmdTelemetry(env *commandEnv) error {
 	switch env.Sub {
 	case "on":
 		return configcmd.TelemetryOn()
@@ -920,7 +920,7 @@ func cmdTelemetry(env *CommandEnv) error {
 	}
 }
 
-func cmdHelp(env *CommandEnv) error {
+func cmdHelp(env *commandEnv) error {
 	// Check for --man and --markdown in raw args.
 	for _, a := range env.Args {
 		switch a {
@@ -967,7 +967,7 @@ func cmdHelp(env *CommandEnv) error {
 	return nil
 }
 
-func cmdUpgrade(env *CommandEnv) error {
+func cmdUpgrade(env *commandEnv) error {
 	flags, err := parseUpgradeFlags(env.Args)
 	if err != nil {
 		return err

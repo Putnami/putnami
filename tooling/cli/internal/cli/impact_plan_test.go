@@ -19,7 +19,7 @@ import (
 
 const impactPlanTestBase = "0123456789012345678901234567890123456789"
 
-func runImpactPlan(t *testing.T, env *CommandEnv) error {
+func runImpactPlan(t *testing.T, env *commandEnv) error {
 	t.Helper()
 	command, ok := lookupCommand("impact-plan")
 	if !ok {
@@ -63,17 +63,17 @@ func TestCmdImpactPlanUsageErrors(t *testing.T) {
 	t.Parallel()
 	wsRoot := structuredOutputWorkspace(t)
 	cfg := wsproto.Load(wsRoot)
-	env := func(args []string, global GlobalFlags) *CommandEnv {
-		return &CommandEnv{Ctx: context.Background(), Cfg: cfg, WsRoot: wsRoot, Args: args, Global: global}
+	env := func(args []string, global GlobalFlags) *commandEnv {
+		return &commandEnv{Ctx: context.Background(), Cfg: cfg, WsRoot: wsRoot, Args: args, Global: global}
 	}
 	for _, tc := range []struct {
 		name string
-		env  *CommandEnv
+		env  *commandEnv
 		want string
 	}{
 		{"no command list", env([]string{"--base", impactPlanTestBase}, GlobalFlags{}), "impact-plan takes exactly one command list"},
 		{"two command lists", env([]string{"lint", "test", "--base", impactPlanTestBase}, GlobalFlags{}), "impact-plan takes exactly one command list"},
-		{"a subcommand slot", &CommandEnv{Ctx: context.Background(), Cfg: cfg, WsRoot: wsRoot, Sub: "lint", Args: []string{"test"}}, "impact-plan takes exactly one command list"},
+		{"a subcommand slot", &commandEnv{Ctx: context.Background(), Cfg: cfg, WsRoot: wsRoot, Sub: "lint", Args: []string{"test"}}, "impact-plan takes exactly one command list"},
 		{"--baseline", env([]string{"lint"}, GlobalFlags{Baseline: "main"}), "impact-plan owns impact selection"},
 		{"--impacted", env([]string{"lint"}, GlobalFlags{Impacted: true}), "impact-plan owns impact selection"},
 		{"--projects", env([]string{"lint"}, GlobalFlags{Projects: "/apps/api"}), "impact-plan owns impact selection"},
@@ -89,7 +89,7 @@ func TestCmdImpactPlanUsageErrors(t *testing.T) {
 			}
 		})
 	}
-	if err := runImpactPlan(t, &CommandEnv{Ctx: context.Background(), Args: []string{"lint", "--base", impactPlanTestBase}}); err == nil {
+	if err := runImpactPlan(t, &commandEnv{Ctx: context.Background(), Args: []string{"lint", "--base", impactPlanTestBase}}); err == nil {
 		t.Error("impact-plan outside a workspace succeeded")
 	}
 }

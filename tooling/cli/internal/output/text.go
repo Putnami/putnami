@@ -95,9 +95,9 @@ func (r *TextRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) 
 	}
 	// Serve mode: show log events with human-readable formatting
 	if r.cfg.ServeMode && event.Type == jobs.EventTypeLog {
-		noColor := !ColorsEnabled()
+		noColor := !colorsEnabled()
 		label := serveLogLabel(stripStepSuffix(job.JobDef.Name), job.Project.Name, noColor, Dim)
-		line := FormatLogEvent(event, noColor, label)
+		line := formatLogEvent(event, noColor, label)
 		if line != "" {
 			iox.Fprint(r.errOut, line+"\n")
 		}

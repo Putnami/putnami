@@ -192,8 +192,8 @@ func TestFinalizationKeepsAReporterThatKeepsAcknowledging(t *testing.T) {
 	for _, capability := range Capabilities() {
 		t.Run(capability.Name, func(t *testing.T) {
 			h := newFinalizationHarness(t, capability, frames)
-			if wait := h.finish(); wait != FinalizationProgressDeadline {
-				t.Fatalf("finalization first waits %s, want the %s progress deadline", wait, FinalizationProgressDeadline)
+			if wait := h.finish(); wait != finalizationProgressDeadline {
+				t.Fatalf("finalization first waits %s, want the %s progress deadline", wait, finalizationProgressDeadline)
 			}
 			sent, err := h.acknowledgeEvery(step)
 			if err != nil {
@@ -202,8 +202,8 @@ func TestFinalizationKeepsAReporterThatKeepsAcknowledging(t *testing.T) {
 			if want := chunksOf(capability, frames); len(sent) != want {
 				t.Fatalf("delivered %d chunks, want %d", len(sent), want)
 			}
-			if h.elapsed() <= FinalizationProgressDeadline {
-				t.Fatalf("finalization took %s, which does not exercise the %s deadline", h.elapsed(), FinalizationProgressDeadline)
+			if h.elapsed() <= finalizationProgressDeadline {
+				t.Fatalf("finalization took %s, which does not exercise the %s deadline", h.elapsed(), finalizationProgressDeadline)
 			}
 			last := sent[len(sent)-1]
 			if last.Artifact != sessionstream.EventsFile || !last.Final || !h.run.state.Complete || h.run.state.Pending != nil {
@@ -232,12 +232,12 @@ func TestFinalizationStopsAReporterWithoutProgress(t *testing.T) {
 			}
 			h.release <- struct{}{}
 			held := <-h.received
-			if stopped, err := h.advance(FinalizationProgressDeadline - time.Second); stopped {
-				t.Fatalf("stopped %s after finalization began, %s after an acknowledgement: %v", h.elapsed(), FinalizationProgressDeadline-time.Second, err)
+			if stopped, err := h.advance(finalizationProgressDeadline - time.Second); stopped {
+				t.Fatalf("stopped %s after finalization began, %s after an acknowledgement: %v", h.elapsed(), finalizationProgressDeadline-time.Second, err)
 			}
 			stopped, err := h.advance(time.Second)
 			if !stopped {
-				t.Fatalf("still delivering %s after the last acknowledgement", FinalizationProgressDeadline)
+				t.Fatalf("still delivering %s after the last acknowledgement", finalizationProgressDeadline)
 			}
 			if want := "reporting budget exhausted: no chunk acknowledged for 30s"; err == nil || err.Error() != want {
 				t.Fatalf("diagnostic %q, want %q", err, want)
@@ -245,7 +245,7 @@ func TestFinalizationStopsAReporterWithoutProgress(t *testing.T) {
 			if !errors.Is(err, errBudgetExhausted) {
 				t.Fatalf("the diagnostic lost the budget error: %v", err)
 			}
-			if h.elapsed() != 20*time.Second+FinalizationProgressDeadline {
+			if h.elapsed() != 20*time.Second+finalizationProgressDeadline {
 				t.Fatalf("stopped %s after finalization began, want 50s", h.elapsed())
 			}
 			pending := h.run.state.Pending
@@ -273,10 +273,10 @@ func TestFinalizationCapsAReporterThatKeepsAcknowledging(t *testing.T) {
 			if want := "reporting budget exhausted: finalization reached its 5m0s cap"; err == nil || err.Error() != want {
 				t.Fatalf("diagnostic %q after %s, want %q", err, h.elapsed(), want)
 			}
-			if h.elapsed() != FinalizationCap {
-				t.Fatalf("stopped %s after finalization began, want the %s cap", h.elapsed(), FinalizationCap)
+			if h.elapsed() != finalizationCap {
+				t.Fatalf("stopped %s after finalization began, want the %s cap", h.elapsed(), finalizationCap)
 			}
-			if acknowledged := len(sent) - 1; acknowledged != int(FinalizationCap/step)-1 || len(sent) >= chunksOf(capability, frames) {
+			if acknowledged := len(sent) - 1; acknowledged != int(finalizationCap/step)-1 || len(sent) >= chunksOf(capability, frames) {
 				t.Fatalf("acknowledged %d of %d chunks before the cap", acknowledged, chunksOf(capability, frames))
 			}
 			if h.run.state.Pending == nil || h.run.state.Complete {
@@ -288,7 +288,7 @@ func TestFinalizationCapsAReporterThatKeepsAcknowledging(t *testing.T) {
 
 // TestFinalizationLimits pins the limits the diagnostics and documents name.
 func TestFinalizationLimits(t *testing.T) {
-	if FinalizationProgressDeadline != 30*time.Second || FinalizationCap != 5*time.Minute || CanceledFinalizationBudget != 2*time.Second {
-		t.Fatalf("limits = %s, %s, %s; want 30s, 5m, 2s", FinalizationProgressDeadline, FinalizationCap, CanceledFinalizationBudget)
+	if finalizationProgressDeadline != 30*time.Second || finalizationCap != 5*time.Minute || canceledFinalizationBudget != 2*time.Second {
+		t.Fatalf("limits = %s, %s, %s; want 30s, 5m, 2s", finalizationProgressDeadline, finalizationCap, canceledFinalizationBudget)
 	}
 }

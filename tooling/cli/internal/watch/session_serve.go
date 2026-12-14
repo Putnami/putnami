@@ -167,7 +167,7 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 // and false when there is none. A pinned port (the "port" param, else
 // DefaultPort) is that port, whatever the workload announced. Port 0 is not a
 // listener: the port is the one the previous iteration's last ready claim
-// announced (WatchRenderer.BoundPort), and none announced means nothing to
+// announced (watchRenderer.BoundPort), and none announced means nothing to
 // release.
 func (s *Session) servePortToRelease() (int, bool) {
 	raw, ok := s.cfg.CommandParams["port"]
@@ -187,13 +187,13 @@ func (s *Session) waitForServePortRelease(ctx context.Context) {
 		return
 	}
 
-	if IsPortAvailable(port) {
+	if isPortAvailable(port) {
 		return
 	}
 
 	deadline := time.Now().Add(DefaultServePortReleaseWait)
 	for {
-		if IsPortAvailable(port) {
+		if isPortAvailable(port) {
 			return
 		}
 		if time.Now().After(deadline) {

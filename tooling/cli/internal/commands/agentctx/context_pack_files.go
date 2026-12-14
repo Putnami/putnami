@@ -64,12 +64,12 @@ type FileChecks struct {
 	// Files are the workspace-relative files the checks were read for.
 	Files []string `json:"files"`
 	// Decisions are the decisions whose check reads one of Files.
-	Decisions []FileDecision `json:"decisions"`
+	Decisions []fileDecision `json:"decisions"`
 	// Requirements are the feature requirements a test of one of Files
 	// proves, budgets first.
-	Requirements []FileRequirement `json:"requirements"`
+	Requirements []fileRequirement `json:"requirements"`
 	// Boundaries are the architecture domains whose dependencies Files declare.
-	Boundaries []FileBoundary `json:"boundaries"`
+	Boundaries []fileBoundary `json:"boundaries"`
 	// Omitted counts, per section, the entries cut by the section's bound.
 	Omitted map[string]int `json:"omitted,omitempty"`
 }
@@ -79,8 +79,8 @@ func (c FileChecks) Empty() bool {
 	return len(c.Decisions) == 0 && len(c.Requirements) == 0 && len(c.Boundaries) == 0 && len(c.Omitted) == 0
 }
 
-// FileDecision is one decision whose check reads a touched file.
-type FileDecision struct {
+// fileDecision is one decision whose check reads a touched file.
+type fileDecision struct {
 	// Key identifies the entry across packs: decision:<registry>#<id>.
 	Key string `json:"key"`
 	// ID is the decision id.
@@ -97,8 +97,8 @@ type FileDecision struct {
 	Line string `json:"line"`
 }
 
-// FileRequirement is one feature requirement a test of a touched file proves.
-type FileRequirement struct {
+// fileRequirement is one feature requirement a test of a touched file proves.
+type fileRequirement struct {
 	// Key identifies the entry across packs: requirement:<feature>#<id>.
 	Key string `json:"key"`
 	// Feature is the feature id.
@@ -108,7 +108,7 @@ type FileRequirement struct {
 	// Checks are the checks that prove it.
 	Checks []string `json:"checks"`
 	// Budget is the measured objective of a threshold requirement.
-	Budget *FileBudget `json:"budget,omitempty"`
+	Budget *fileBudget `json:"budget,omitempty"`
 	// Files are the touched files a proving test belongs to.
 	Files []string `json:"files"`
 	// Command runs the checks.
@@ -117,8 +117,8 @@ type FileRequirement struct {
 	Line string `json:"line"`
 }
 
-// FileBudget is the objective of a threshold requirement.
-type FileBudget struct {
+// fileBudget is the objective of a threshold requirement.
+type fileBudget struct {
 	Metric      string  `json:"metric"`
 	Aggregation string  `json:"aggregation,omitempty"`
 	Operator    string  `json:"operator"`
@@ -126,9 +126,9 @@ type FileBudget struct {
 	Unit        string  `json:"unit,omitempty"`
 }
 
-// FileBoundary is one architecture domain whose project dependencies a
+// fileBoundary is one architecture domain whose project dependencies a
 // touched file declares.
-type FileBoundary struct {
+type fileBoundary struct {
 	// Key identifies the entry across packs: boundary:<domain>.
 	Key string `json:"key"`
 	// Domain is the domain id.
@@ -164,11 +164,11 @@ var dependencyDeclarations = map[string]bool{
 	"Package.swift":             true,
 }
 
-// ContextFileChecks reads the checks that apply to files, workspace-relative
+// contextFileChecks reads the checks that apply to files, workspace-relative
 // slash paths. A registry, manifest or test that cannot be read adds nothing.
-func ContextFileChecks(ws *workspace.Workspace, files []string) FileChecks {
+func contextFileChecks(ws *workspace.Workspace, files []string) FileChecks {
 	files = normalizeCheckFiles(ws.Root, files)
-	result := FileChecks{Files: files, Decisions: []FileDecision{}, Requirements: []FileRequirement{}, Boundaries: []FileBoundary{}}
+	result := FileChecks{Files: files, Decisions: []fileDecision{}, Requirements: []fileRequirement{}, Boundaries: []fileBoundary{}}
 	if len(files) == 0 {
 		return result
 	}
@@ -219,7 +219,7 @@ func ContextFileChecks(ws *workspace.Workspace, files []string) FileChecks {
 }
 
 // requirementLine is a requirement, its budget, its checks and its command.
-func requirementLine(r FileRequirement) string {
+func requirementLine(r fileRequirement) string {
 	line := fmt.Sprintf("%s#%s", r.Feature, r.Requirement)
 	if r.Budget != nil {
 		line += " budget " + budgetLine(*r.Budget) + ";"
@@ -288,7 +288,7 @@ func nearestProject(ws *workspace.Workspace, file string) *workspace.Project {
 // fileDecisions lists the decisions of the root registry and of each project
 // registry whose check globs match a file under the registry's directory,
 // sorted by registry and id.
-func fileDecisions(ws *workspace.Workspace, files []string) []FileDecision {
+func fileDecisions(ws *workspace.Workspace, files []string) []fileDecision {
 	scopes := []string{""}
 	for _, project := range ws.Projects {
 		if project == nil {
@@ -301,7 +301,7 @@ func fileDecisions(ws *workspace.Workspace, files []string) []FileDecision {
 	}
 	sort.Strings(scopes)
 	seen := map[string]bool{}
-	out := []FileDecision{}
+	out := []fileDecision{}
 	for _, scope := range scopes {
 		if seen[scope] {
 			continue
@@ -332,7 +332,7 @@ func fileDecisions(ws *workspace.Workspace, files []string) []FileDecision {
 			if len(matched) == 0 {
 				continue
 			}
-			out = append(out, FileDecision{
+			out = append(out, fileDecision{
 				Key:      "decision:" + scoped.Location + "#" + decision.ID,
 				ID:       decision.ID,
 				Registry: scoped.Location,
@@ -357,7 +357,7 @@ type requirementRef struct {
 // whose name starts with the touched file's stem. Budgets come first, then
 // the requirements a test named after the file proves, each group sorted by
 // feature and id.
-func fileRequirements(ws *workspace.Workspace, files []string, owners map[string]*workspace.Project, unread *int) []FileRequirement {
+func fileRequirements(ws *workspace.Workspace, files []string, owners map[string]*workspace.Project, unread *int) []fileRequirement {
 	byProject := map[string][]string{}
 	projects := map[string]*workspace.Project{}
 	for _, file := range files {
@@ -372,7 +372,7 @@ func fileRequirements(ws *workspace.Workspace, files []string, owners map[string
 	}
 	sort.Strings(ids)
 	type found struct {
-		entry FileRequirement
+		entry fileRequirement
 		named bool
 	}
 	entries := map[string]*found{}
@@ -438,7 +438,7 @@ func fileRequirements(ws *workspace.Workspace, files []string, owners map[string
 		}
 		return list[i].entry.Key < list[j].entry.Key
 	})
-	out := make([]FileRequirement, 0, len(list))
+	out := make([]fileRequirement, 0, len(list))
 	for _, entry := range list {
 		sort.Strings(entry.entry.Files)
 		out = append(out, entry.entry)
@@ -446,8 +446,8 @@ func fileRequirements(ws *workspace.Workspace, files []string, owners map[string
 	return out
 }
 
-func requirementEntry(key string, ref requirementRef, projectID string) FileRequirement {
-	entry := FileRequirement{
+func requirementEntry(key string, ref requirementRef, projectID string) fileRequirement {
+	entry := fileRequirement{
 		Key:         key,
 		Feature:     ref.feature,
 		Requirement: ref.requirement.ID,
@@ -456,7 +456,7 @@ func requirementEntry(key string, ref requirementRef, projectID string) FileRequ
 	}
 	sort.Strings(entry.Checks)
 	if v := ref.requirement.Verification; v.Kind == featureproto.VerificationKindThreshold && v.Target != nil {
-		entry.Budget = &FileBudget{Metric: v.Metric, Aggregation: string(v.Aggregation), Operator: string(v.Operator), Target: *v.Target, Unit: v.Unit}
+		entry.Budget = &fileBudget{Metric: v.Metric, Aggregation: string(v.Aggregation), Operator: string(v.Operator), Target: *v.Target, Unit: v.Unit}
 	}
 	return entry
 }
@@ -703,9 +703,9 @@ func stringLiterals(line string) []string {
 
 // fileBoundaries lists the domain of each touched dependency declaration's
 // project, with the domains its imports name.
-func fileBoundaries(ws *workspace.Workspace, files []string, owners map[string]*workspace.Project) []FileBoundary {
+func fileBoundaries(ws *workspace.Workspace, files []string, owners map[string]*workspace.Project) []fileBoundary {
 	var manifests map[string]architectureSource
-	byDomain := map[string]*FileBoundary{}
+	byDomain := map[string]*fileBoundary{}
 	for _, file := range files {
 		if !dependencyDeclarations[path.Base(file)] {
 			continue
@@ -723,7 +723,7 @@ func fileBoundaries(ws *workspace.Workspace, files []string, owners map[string]*
 		}
 		entry := byDomain[source.manifest.Domain]
 		if entry == nil {
-			entry = &FileBoundary{
+			entry = &fileBoundary{
 				Key:      "boundary:" + source.manifest.Domain,
 				Domain:   source.manifest.Domain,
 				Manifest: source.path,
@@ -734,7 +734,7 @@ func fileBoundaries(ws *workspace.Workspace, files []string, owners map[string]*
 		}
 		entry.Files = append(entry.Files, file)
 	}
-	out := make([]FileBoundary, 0, len(byDomain))
+	out := make([]fileBoundary, 0, len(byDomain))
 	for _, entry := range byDomain {
 		out = append(out, *entry)
 	}
@@ -897,7 +897,7 @@ func decisionCheckLine(check featureproto.DecisionCheck) string {
 	return fmt.Sprintf("%s %s %s %s, missing %s", strings.Join(check.Files, ","), check.Pointer, check.Rule, value, missing)
 }
 
-func budgetLine(budget FileBudget) string {
+func budgetLine(budget fileBudget) string {
 	metric := budget.Metric
 	if budget.Aggregation != "" && budget.Aggregation != string(featureproto.AggregationValue) {
 		metric = budget.Aggregation + "(" + metric + ")"

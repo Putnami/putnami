@@ -31,8 +31,8 @@ import (
 	"go.putnami.dev/tooling/contributor/internal/childenv"
 )
 
-// VerifyUsage is the one-line usage the executable prints for --help.
-const VerifyUsage = "usage: putnami change verify (--record FILE | --workflow FILE | --snapshot | --ref FILE | --gate SESSION --report REPORT) [--base REV]\n"
+// verifyUsage is the one-line usage the executable prints for --help.
+const verifyUsage = "usage: putnami change verify (--record FILE | --workflow FILE | --snapshot | --ref FILE | --gate SESSION --report REPORT) [--base REV]\n"
 
 // Verifier checks local workflow evidence against the worktree it runs in. It
 // is a consistency check, not a signed review or an access boundary, and it
@@ -89,7 +89,7 @@ func (v Verifier) Run(args []string) error {
 		stdout = os.Stdout
 	}
 	if slices.ContainsFunc(args, func(arg string) bool { return arg == "--help" || arg == "-h" }) {
-		_, err := io.WriteString(stdout, VerifyUsage)
+		_, err := io.WriteString(stdout, verifyUsage)
 		return err
 	}
 	return v.WriteVerdict(args)

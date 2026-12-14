@@ -63,8 +63,8 @@ func ResolveRecipeInputs(root string, query wsproto.InputResolveQuery) wsproto.I
 		return answer
 	}
 	publishedReferences := false
-	for _, dir := range RecipeIndexDirectories {
-		relative := path.Join(dir, RecipeIndexFilename)
+	for _, dir := range recipeIndexDirectories {
+		relative := path.Join(dir, recipeIndexFilename)
 		reads.addSet(true, []string{relative})
 		if !reads.addRegular(relative) {
 			continue
@@ -100,14 +100,14 @@ func ResolveRecipeInputs(root string, query wsproto.InputResolveQuery) wsproto.I
 // the answer lists the files of every recipe the strict verdict may still
 // read. An index that does not decode lists nothing more: the verdict then
 // reads none of its recipes, and its bytes are keyed.
-func lenientRecipeIndex(file string) *RecipeIndex {
+func lenientRecipeIndex(file string) *recipeIndex {
 	data, err := readOptionalBoundedRegularFile(file)
 	if err != nil {
 		return nil
 	}
 	// One Decode, as parseRecipeIndex reads it: bytes after the first value
 	// are not read, so an index the verdict accepts with them is listed too.
-	var index RecipeIndex
+	var index recipeIndex
 	if json.NewDecoder(bytes.NewReader(data)).Decode(&index) != nil {
 		return nil
 	}

@@ -34,8 +34,8 @@ import (
 // A rerun only adds. An entry that already exists is never changed or removed,
 // so a hand edit survives every rerun.
 
-// ImportFormatStructurizr is the one model format `architecture import` reads.
-const ImportFormatStructurizr = "structurizr"
+// importFormatStructurizr is the one model format `architecture import` reads.
+const importFormatStructurizr = "structurizr"
 
 // Default import settings.
 const (
@@ -65,17 +65,17 @@ type ArchitectureImportOptions struct {
 	Apply bool
 }
 
-// ArchitectureImportUnmapped is one model element or relationship the command
+// architectureImportUnmapped is one model element or relationship the command
 // did not map, with the reason.
-type ArchitectureImportUnmapped struct {
+type architectureImportUnmapped struct {
 	Element string `json:"element"`
 	Kind    string `json:"kind"`
 	Line    int    `json:"line,omitempty"`
 	Reason  string `json:"reason"`
 }
 
-// ArchitectureImportManifest is what the import adds to one domain manifest.
-type ArchitectureImportManifest struct {
+// architectureImportManifest is what the import adds to one domain manifest.
+type architectureImportManifest struct {
 	Path          string                    `json:"path"`
 	Domain        string                    `json:"domain"`
 	Created       bool                      `json:"created"`
@@ -93,8 +93,8 @@ type ArchitectureImportManifest struct {
 	Contents string `json:"contents,omitempty"`
 }
 
-// ArchitectureImportSummary is the compact projection both renderings share.
-type ArchitectureImportSummary struct {
+// architectureImportSummary is the compact projection both renderings share.
+type architectureImportSummary struct {
 	Domains       int `json:"domains"`
 	Created       int `json:"created"`
 	Changed       int `json:"changed"`
@@ -112,9 +112,9 @@ type ArchitectureImportReport struct {
 	Source      string                       `json:"source"`
 	Format      string                       `json:"format"`
 	Applied     bool                         `json:"applied"`
-	Summary     ArchitectureImportSummary    `json:"summary"`
-	Manifests   []ArchitectureImportManifest `json:"manifests"`
-	Unmapped    []ArchitectureImportUnmapped `json:"unmapped"`
+	Summary     architectureImportSummary    `json:"summary"`
+	Manifests   []architectureImportManifest `json:"manifests"`
+	Unmapped    []architectureImportUnmapped `json:"unmapped"`
 	Diagnostics []diag.Diagnostic            `json:"diagnostics"`
 }
 
@@ -136,16 +136,16 @@ func BuildArchitectureImportResult(ws *workspace.Workspace, options Architecture
 		Source:      options.SourceLabel,
 		Format:      options.Format,
 		Applied:     options.Apply,
-		Manifests:   []ArchitectureImportManifest{},
-		Unmapped:    []ArchitectureImportUnmapped{},
+		Manifests:   []architectureImportManifest{},
+		Unmapped:    []architectureImportUnmapped{},
 		Diagnostics: []diag.Diagnostic{},
 	}
 	if ws == nil {
 		return report, protocolcli.Usagef("architecture import requires a resolved workspace")
 	}
-	if options.Format != ImportFormatStructurizr {
+	if options.Format != importFormatStructurizr {
 		return report, protocolcli.Usagef("--from %q is not a model format architecture import reads; use --from %s",
-			options.Format, ImportFormatStructurizr)
+			options.Format, importFormatStructurizr)
 	}
 	if strings.TrimSpace(options.Source) == "" {
 		return report, protocolcli.Usagef("architecture import requires the model file: a Structurizr workspace.dsl or workspace.json")
@@ -239,7 +239,7 @@ type importMapper struct {
 	ws           *workspace.Workspace
 	model        *structurizr.Workspace
 	pathProperty string
-	unmapped     []ArchitectureImportUnmapped
+	unmapped     []architectureImportUnmapped
 	// declaredProject maps a project to the domain an existing manifest gives it.
 	declaredProject map[string]string
 	// rejected holds the elements whose name gives a domain id another element
@@ -264,7 +264,7 @@ func newImportMapper(ws *workspace.Workspace, model *structurizr.Workspace, path
 }
 
 func (m *importMapper) skip(element *structurizr.Element, reason string) {
-	m.unmapped = append(m.unmapped, ArchitectureImportUnmapped{
+	m.unmapped = append(m.unmapped, architectureImportUnmapped{
 		Element: element.Path(), Kind: string(element.Kind), Line: element.Line, Reason: reason,
 	})
 }
@@ -476,7 +476,7 @@ func (m *importMapper) mapModel() []*importDomain {
 }
 
 func (m *importMapper) skipRelationship(label string, line int, reason string) {
-	m.unmapped = append(m.unmapped, ArchitectureImportUnmapped{Element: label, Kind: "relationship", Line: line, Reason: reason})
+	m.unmapped = append(m.unmapped, architectureImportUnmapped{Element: label, Kind: "relationship", Line: line, Reason: reason})
 }
 
 // resolveProject reads a path property: a project ID, or the project's
@@ -564,7 +564,7 @@ type importEntry struct {
 	path     string
 	created  bool
 	manifest *archproto.Manifest
-	row      ArchitectureImportManifest
+	row      architectureImportManifest
 	touched  bool
 }
 
@@ -577,7 +577,7 @@ type importMerge struct {
 	// relationships relate.
 	model    map[string]bool
 	related  map[importPair]bool
-	unmapped []ArchitectureImportUnmapped
+	unmapped []architectureImportUnmapped
 }
 
 // newImportMerge indexes the declared manifests as their authors wrote them:
@@ -616,8 +616,8 @@ func cloneManifest(manifest *archproto.Manifest) (*archproto.Manifest, error) {
 	return &clone, nil
 }
 
-func newImportRow(manifestPath, domain string) ArchitectureImportManifest {
-	return ArchitectureImportManifest{
+func newImportRow(manifestPath, domain string) architectureImportManifest {
+	return architectureImportManifest{
 		Path:          manifestPath,
 		Domain:        domain,
 		AddedProjects: []string{},
@@ -682,12 +682,12 @@ func (merge *importMerge) addImports(domain *importDomain, domains map[string]*i
 		export, generate, reason := merge.producerExport(domains[producer])
 		label := domain.id + " -> " + producer
 		if reason != "" {
-			merge.unmapped = append(merge.unmapped, ArchitectureImportUnmapped{Element: label, Kind: "relationship", Reason: reason})
+			merge.unmapped = append(merge.unmapped, architectureImportUnmapped{Element: label, Kind: "relationship", Reason: reason})
 			continue
 		}
 		id := importImportID(domain.id, producer, export.Version)
 		if hasImport(entry.manifest, id) {
-			merge.unmapped = append(merge.unmapped, ArchitectureImportUnmapped{
+			merge.unmapped = append(merge.unmapped, architectureImportUnmapped{
 				Element: label, Kind: "relationship",
 				Reason: fmt.Sprintf("domain %s already declares an import %s from another domain", domain.id, id),
 			})
@@ -766,7 +766,7 @@ func (merge *importMerge) reportNotInModel() {
 func (merge *importMerge) bind(ws *workspace.Workspace) {
 	sources := merge.sources()
 	authorized := authorizedBindingKeys(sources)
-	for _, edge := range DetectProjectDependencies(ws, sources) {
+	for _, edge := range detectProjectDependencies(ws, sources) {
 		key := syncBindingKey(edge.ConsumerProject, edge.ProducerProject)
 		if _, granted := authorized[key]; granted {
 			continue
@@ -777,7 +777,7 @@ func (merge *importMerge) bind(ws *workspace.Workspace) {
 		}
 		label := edge.ConsumerProject + " -> " + edge.ProducerProject
 		if !merge.related[importPair{edge.ConsumerDomain, edge.ProducerDomain}] {
-			merge.unmapped = append(merge.unmapped, ArchitectureImportUnmapped{
+			merge.unmapped = append(merge.unmapped, architectureImportUnmapped{
 				Element: label, Kind: "project-edge",
 				Reason: fmt.Sprintf("the model does not relate domain %s to domain %s, so architecture validate reports this dependency",
 					edge.ConsumerDomain, edge.ProducerDomain),
@@ -792,7 +792,7 @@ func (merge *importMerge) bind(ws *workspace.Workspace) {
 				reason = fmt.Sprintf("domain %s declares several imports from %s; bind the edge by hand to the one it implements",
 					edge.ConsumerDomain, edge.ProducerDomain)
 			}
-			merge.unmapped = append(merge.unmapped, ArchitectureImportUnmapped{Element: label, Kind: "project-edge", Reason: reason})
+			merge.unmapped = append(merge.unmapped, architectureImportUnmapped{Element: label, Kind: "project-edge", Reason: reason})
 			continue
 		}
 		target.Bindings = append(target.Bindings, archproto.Binding{
@@ -869,7 +869,7 @@ func discoverableManifestPath(relative string) bool {
 	return true
 }
 
-func (entry *importEntry) finish(wsRoot string, apply bool) (ArchitectureImportManifest, error) {
+func (entry *importEntry) finish(wsRoot string, apply bool) (architectureImportManifest, error) {
 	row := entry.row
 	row.Created = entry.created
 	row.Changed = entry.created || len(row.AddedProjects) > 0 || len(row.AddedExports) > 0 ||
@@ -943,8 +943,8 @@ func hasImport(manifest *archproto.Manifest, id string) bool {
 	return false
 }
 
-func summarizeArchitectureImport(report ArchitectureImportReport, domains int) ArchitectureImportSummary {
-	summary := ArchitectureImportSummary{Domains: domains, Unmapped: len(report.Unmapped)}
+func summarizeArchitectureImport(report ArchitectureImportReport, domains int) architectureImportSummary {
+	summary := architectureImportSummary{Domains: domains, Unmapped: len(report.Unmapped)}
 	for _, manifest := range report.Manifests {
 		if manifest.Created {
 			summary.Created++

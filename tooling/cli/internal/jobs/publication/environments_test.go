@@ -165,7 +165,7 @@ func deployWorkspaceJobFor(ws *workspace.Workspace, ids ...string) *jobmodel.Sch
 // deployWorkloadOf reads the contract one deploy job carries for one workload,
 // by the project id that entry names. A consumer reads it the same way,
 // whatever the scope of the job it runs in.
-func deployWorkloadOf(t *testing.T, job *jobmodel.ScheduledJob, projectID string) DeployWorkloadTarget {
+func deployWorkloadOf(t *testing.T, job *jobmodel.ScheduledJob, projectID string) deployWorkloadTarget {
 	t.Helper()
 	target, bound := deployTargetOf(job)
 	if !bound {
@@ -177,7 +177,7 @@ func deployWorkloadOf(t *testing.T, job *jobmodel.ScheduledJob, projectID string
 		}
 	}
 	t.Fatalf("deploy job %s carries no contract for %s: %+v", job.Key(), projectID, target.Workloads)
-	return DeployWorkloadTarget{}
+	return deployWorkloadTarget{}
 }
 
 // deployWorkloadIDs lists, in order, the workloads one deploy job's contract
@@ -213,7 +213,7 @@ func TestDeployEnvResolvesTheChannelOnce(t *testing.T) {
 	options := deployOptions("prod", "")
 	options.WorkspaceRoot = ws.Root
 	planned := deployJobsFor(ws, "/api", "/worker")
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
 		t.Fatalf("prepare deploy targets: %v", err)
 	}
 	if provider.resolveCalls != 1 {
@@ -250,7 +250,7 @@ func TestAReleaseSetConsumerOfAnyNameBindsTheEnvironment(t *testing.T) {
 	planned := deployJobsFor(ws, "/api", "/worker")
 	planned[0].JobDef.Name, planned[0].JobDef.CommandName = "rollout~cloud", "rollout"
 	planned[1].JobDef.Traits = modelextension.CommandTraits{SideEffects: modelextension.SideEffectsCloud}
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
 		t.Fatalf("prepare deploy targets: %v", err)
 	}
 	if api := deployWorkloadOf(t, planned[0], "/api"); api.ReleaseSet != provider.heads["canary"].Ref {
@@ -262,7 +262,7 @@ func TestAReleaseSetConsumerOfAnyNameBindsTheEnvironment(t *testing.T) {
 
 	options.ConsumesReleaseSet = false
 	unbound := deployJobsFor(ws, "/api")
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), unbound, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), unbound, false); err != nil {
 		t.Fatalf("prepare deploy targets of a run that consumes no release set: %v", err)
 	}
 	if _, bound := deployTargetOf(unbound[0]); bound || provider.resolveCalls != 1 {
@@ -325,7 +325,7 @@ func TestDeployEnvTakesTheExactReleaseWhenNamed(t *testing.T) {
 	options := deployOptions("prod", heads["canary"].Ref.ID)
 	options.WorkspaceRoot = ws.Root
 	planned := deployJobsFor(ws, "/api")
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
 		t.Fatalf("prepare deploy targets: %v", err)
 	}
 	if provider.resolveCalls != 1 || provider.resolveRequests[0].ReleaseID != heads["canary"].Ref.ID ||
@@ -392,7 +392,7 @@ func TestDeployJobsReceiveTheMembers(t *testing.T) {
 	options := deployOptions("prod", "")
 	options.WorkspaceRoot = ws.Root
 	planned := deployJobsFor(ws, "/api", "/worker")
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
 		t.Fatalf("prepare deploy targets: %v", err)
 	}
 	api := deployWorkloadOf(t, planned[0], "/api")
@@ -427,7 +427,7 @@ func TestDeployWithoutProviderIsRefused(t *testing.T) {
 	options.WorkspaceRoot = ws.Root
 	planned := deployJobsFor(ws, "/api")
 
-	err := PrepareDeployTargets(context.Background(), options, ws, &extension.DiscoveryResult{}, planned, false)
+	err := prepareDeployTargets(context.Background(), options, ws, &extension.DiscoveryResult{}, planned, false)
 	if !errors.Is(err, releaseset.ErrProviderAbsent) {
 		t.Fatalf("deploy --env without a provider = %v, want the absent-provider error", err)
 	}
@@ -443,7 +443,7 @@ func TestDeployUndeclaredEnvironmentIsRefused(t *testing.T) {
 	options := deployOptions("preprod", "")
 	options.WorkspaceRoot = ws.Root
 
-	err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api"), false)
+	err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api"), false)
 	if err == nil || !strings.Contains(err.Error(), "declared environments: local, prod") {
 		t.Fatalf("deploy --env preprod = %v, want the declared list", err)
 	}
@@ -454,7 +454,7 @@ func TestDeployUndeclaredEnvironmentIsRefused(t *testing.T) {
 func TestDeployWithoutEnvironmentBindsNothing(t *testing.T) {
 	ws := deployWorkspace(t, deployEnvironmentDocument)
 	planned := deployJobsFor(ws, "/api")
-	if err := PrepareDeployTargets(context.Background(), deployOptions("", ""), ws, nil, planned, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), deployOptions("", ""), ws, nil, planned, false); err != nil {
 		t.Fatalf("deploy without an environment: %v", err)
 	}
 	if _, bound := deployTargetOf(planned[0]); bound {
@@ -472,7 +472,7 @@ func TestSameSessionDeployTakesTheReleasedSet(t *testing.T) {
 	options.WorkspaceRoot = ws.Root
 	planned := deployJobsFor(ws, "/api")
 
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, true); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, true); err != nil {
 		t.Fatalf("prepare same-session deploy targets: %v", err)
 	}
 	before := deployWorkloadOf(t, planned[0], "/api")
@@ -501,7 +501,7 @@ func TestSameSessionDeployRefusesAnExplicitOlderRelease(t *testing.T) {
 	options := deployOptions("prod", "rs_"+strings.Repeat("a", 64))
 	options.WorkspaceRoot = ws.Root
 
-	err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api"), true)
+	err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api"), true)
 	if err == nil || !strings.Contains(err.Error(), "cannot be combined with a publish") {
 		t.Fatalf("same-session publish plus explicit release = %v, want an ambiguity refusal", err)
 	}
@@ -519,7 +519,7 @@ func TestDeployWorkloadWithoutMemberIsRefused(t *testing.T) {
 
 	options := deployOptions("prod", "")
 	options.WorkspaceRoot = ws.Root
-	err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api", "/worker"), false)
+	err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api", "/worker"), false)
 	if err == nil || !strings.Contains(err.Error(), `workload "/worker" has no member`) {
 		t.Fatalf("deploy of an unpublished workload = %v", err)
 	}
@@ -541,7 +541,7 @@ func TestDeployWorkloadWithoutOciImageIsRefused(t *testing.T) {
 
 	options := deployOptions("prod", "")
 	options.WorkspaceRoot = ws.Root
-	err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api"), false)
+	err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), deployJobsFor(ws, "/api"), false)
 	if err == nil || !strings.Contains(err.Error(), `workload "/api" has no oci image member`) {
 		t.Fatalf("deploy of a package-only project = %v, want the missing-image error", err)
 	}
@@ -588,7 +588,7 @@ func TestWorkspaceScopedDeployJobReceivesEveryWorkload(t *testing.T) {
 			options := deployOptions("prod", "")
 			options.WorkspaceRoot = ws.Root
 			job := deployWorkspaceJobFor(ws, "/api", "/worker")
-			if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), []*jobmodel.ScheduledJob{job}, false); err != nil {
+			if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), []*jobmodel.ScheduledJob{job}, false); err != nil {
 				t.Fatalf("prepare deploy targets: %v", err)
 			}
 			target, bound := deployTargetOf(job)
@@ -645,7 +645,7 @@ func TestSelectWorkloadsExcludesTheWorkspaceOnceProject(t *testing.T) {
 			t.Fatalf("load environment: %v", err)
 		}
 		planned := []*jobmodel.ScheduledJob{deployWorkspaceJobFor(ws, "/api", "/worker")}
-		candidates := PlannedCommandProjects(planned, consumesReleaseSet)
+		candidates := plannedCommandProjects(planned, consumesReleaseSet)
 		if got := projectIDs(candidates); strings.Join(got, ",") != "/api,/worker,putnami" {
 			t.Fatalf("planned deploy projects = %v, want the synthetic project among them", got)
 		}
@@ -681,7 +681,7 @@ func TestMixedScopeDeployJobsBindTheirOwnWorkloads(t *testing.T) {
 	aggregate := deployWorkspaceJobFor(ws, "/api", "/worker")
 	perProject := deployJobsFor(ws, "/web")
 	planned := append([]*jobmodel.ScheduledJob{aggregate}, perProject...)
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, false); err != nil {
 		t.Fatalf("prepare deploy targets: %v", err)
 	}
 	if got := deployWorkloadIDs(aggregate); strings.Join(got, ",") != "/api,/worker" {
@@ -706,7 +706,7 @@ func TestSameSessionAggregateDeployTakesTheReleasedSet(t *testing.T) {
 	job := deployWorkspaceJobFor(ws, "/api", "/worker")
 	planned := []*jobmodel.ScheduledJob{job}
 
-	if err := PrepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, true); err != nil {
+	if err := prepareDeployTargets(context.Background(), options, ws, providerDiscovery(), planned, true); err != nil {
 		t.Fatalf("prepare same-session deploy targets: %v", err)
 	}
 	if job.JobDef.Cache {
@@ -735,7 +735,7 @@ func TestSameSessionAggregateDeployTakesTheReleasedSet(t *testing.T) {
 // workspace-scoped task selected.
 func TestBindDeployTargetsRefusesAWorkloadNoDeployJobCovers(t *testing.T) {
 	ws := deployWorkspace(t, deployEnvironmentDocument)
-	targets := map[string]*DeployWorkloadTarget{
+	targets := map[string]*deployWorkloadTarget{
 		"/api":    {Project: "/api"},
 		"/worker": {Project: "/worker"},
 	}

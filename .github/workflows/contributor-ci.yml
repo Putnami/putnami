@@ -342,7 +342,7 @@ jobs:
             fi
           done
           if [ -z "$browser" ]; then
-            echo "No Chromium or Chrome on PATH: the screens tests run on whatever FindBrowser finds, or skip."
+            echo "No Chromium or Chrome on PATH: the screens tests run on whatever findBrowser finds, or skip."
             exit 0
           fi
           source_dir=$(dirname "$browser")

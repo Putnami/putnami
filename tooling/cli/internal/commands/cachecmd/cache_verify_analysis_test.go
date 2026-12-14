@@ -15,14 +15,14 @@ import (
 
 func TestAnalyzeRejectsVolatileCapturedBytes(t *testing.T) {
 	fixture := newVerificationFixture(t, "stable-key", "stable-key", "first", "second")
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	assertFinding(t, report, "double-run-artifact", "error")
 }
 
 func TestAnalyzeIgnoresEphemeralBytesInCapturedDirectory(t *testing.T) {
 	fixture := newGeneratedDirectoryVerificationFixture(t)
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	if report.Status != "passed" || report.Summary.Blocking != 0 {
 		t.Fatalf("report = %+v, want the volatile version stamp to be ignored", report)
@@ -32,7 +32,7 @@ func TestAnalyzeIgnoresEphemeralBytesInCapturedDirectory(t *testing.T) {
 func TestAnalyzeRejectsCacheHitTreeDrift(t *testing.T) {
 	fixture := newVerificationFixture(t, "stable-key", "stable-key", "same", "same")
 	fixture.hit.Trees[fixture.project.ID][".gen/out.txt"] = "restore-poison"
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	assertFinding(t, report, "hit-live", "error")
 }
@@ -40,7 +40,7 @@ func TestAnalyzeRejectsCacheHitTreeDrift(t *testing.T) {
 func TestAnalyzeRejectsUndeclaredWriters(t *testing.T) {
 	fixture := newVerificationFixture(t, "stable-key", "stable-key", "same", "same")
 	fixture.first.Results[fixture.job.Key()].VerificationWrites = []string{"rogue.txt"}
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	assertFinding(t, report, "write-closure", "error")
 }
@@ -48,7 +48,7 @@ func TestAnalyzeRejectsUndeclaredWriters(t *testing.T) {
 func TestAnalyzeReportsAmbientKeyDriftWithoutBlocking(t *testing.T) {
 	fixture := newVerificationFixture(t, "ambient-a", "ambient-b", "same", "same")
 	fixture.job.JobDef.TaskCachePolicy.Key = &extension.TaskCacheKey{Env: []string{"CLOCK"}}
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	assertFinding(t, report, "double-run-key", "info")
 	if report.Status != "passed" || report.Summary.Blocking != 0 {
@@ -60,7 +60,7 @@ func TestAnalyzeRejectsUnclassifiedGeneratedPaths(t *testing.T) {
 	fixture := newVerificationFixture(t, "stable-key", "stable-key", "same", "same")
 	fixture.first.Trees[fixture.project.ID][".gen/mystery.txt"] = "same"
 	fixture.hit.Trees[fixture.project.ID][".gen/mystery.txt"] = "same"
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	assertFinding(t, report, "gen-classification", "error")
 }
@@ -81,13 +81,13 @@ func TestAnalyzeReadsASourceBoundEntryAtItsStampedBinding(t *testing.T) {
 		result := run.Results[fixture.job.Key()]
 		result.SourceBinding, result.SourceBindingStamped = binding, true
 	}
-	report := Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 	if report.Status != "passed" || report.Summary.Blocking != 0 {
 		t.Fatalf("report = %+v, want each run's entry read at its stamped binding", report)
 	}
 
 	fixture.second.Results[fixture.job.Key()].SourceBindingStamped = false
-	report = Analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
+	report = analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 	assertFinding(t, report, "double-run-artifact", "error")
 }
 

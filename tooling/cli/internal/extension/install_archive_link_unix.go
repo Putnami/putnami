@@ -8,7 +8,7 @@ import (
 )
 
 // extractSymlink recreates the archive's symbolic link at name, a path relative
-// to root whose target ExtractTarGzContext already confined to root. An entry
+// to root whose target extractTarGzContext already confined to root. An entry
 // already at name is replaced.
 func extractSymlink(root *os.Root, name, target string) error {
 	_ = root.Remove(name) // remove existing

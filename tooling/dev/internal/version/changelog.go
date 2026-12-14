@@ -34,7 +34,7 @@ var changelogSections = []struct {
 	{title: "Other"},
 }
 
-// RenderChangelog renders one release's notes from the commits it contains.
+// renderChangelog renders one release's notes from the commits it contains.
 //
 // The rendering is deterministic — same commits, same bytes — because it is
 // written twice for one release: into the annotated tag message and into the
@@ -43,11 +43,11 @@ var changelogSections = []struct {
 //
 // Commits arrive newest-first, as the host lists them, and stay in that order
 // inside their section.
-func RenderChangelog(line, version string, commits []wire.LineCommit) string {
+func renderChangelog(line, version string, commits []wire.LineCommit) string {
 	return renderChangelogAt(line, version, commits, time.Now())
 }
 
-// renderChangelogAt is RenderChangelog with the release date injected, so the
+// renderChangelogAt is renderChangelog with the release date injected, so the
 // golden test pins the rendering rather than today.
 func renderChangelogAt(line, version string, commits []wire.LineCommit, at time.Time) string {
 	grouped := groupChangelogCommits(commits)
@@ -144,13 +144,13 @@ func changelogBullet(commit wire.LineCommit) string {
 	return fmt.Sprintf("- %s (%s)", withoutTrackerReferences(commit.Subject), sha)
 }
 
-// PrependChangelog writes notes into the changelog at path: under the title and
+// prependChangelog writes notes into the changelog at path: under the title and
 // its introduction when the file opens with a level-one heading, and at the top
 // otherwise. A missing or empty file is created with title.
 //
 // The entries already in the file keep their bytes, so an entry a human edited
 // after the fact stays edited.
-func PrependChangelog(path, title, notes string) error {
+func prependChangelog(path, title, notes string) error {
 	existing, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("read %s: %w", path, err)

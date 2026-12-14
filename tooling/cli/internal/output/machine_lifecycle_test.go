@@ -30,7 +30,7 @@ func TestMachineStreamCarriesTheLifecycleOfEveryTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := WithSessionRecording(newMachineV2Renderer(&live, "lint", true), session, false)
+	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "lint", true), session, false)
 
 	planned := make([]*scheduler.ScheduledJob, tasks)
 	for i := range planned {

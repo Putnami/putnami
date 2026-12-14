@@ -664,10 +664,10 @@ func (s *supervisor) status() *Status {
 	st := &Status{
 		Protocol: ProtocolVersion, PID: os.Getpid(),
 		Started: s.started.UTC().Format(time.RFC3339), Executable: s.exe,
-		Workers: []WorkerStatus{},
+		Workers: []workerStatus{},
 	}
 	for _, w := range s.workers {
-		st.Workers = append(st.Workers, WorkerStatus{
+		st.Workers = append(st.Workers, workerStatus{
 			Build: w.build, PID: w.cmd.Process.Pid, Executable: w.executable, Busy: w.busy,
 			Runs: w.runs, LastUsed: w.lastUsed.UTC().Format(time.RFC3339), HeldBytes: w.heldBytes,
 		})

@@ -66,10 +66,10 @@ func evidenceJob(project *workspace.Project, optional bool) *jobs.ScheduledJob {
 	}
 }
 
-func (f *evidenceFixture) verdict(t *testing.T, selection *protocoljob.Selection) (map[string]EvidenceSanction, []Finding) {
+func (f *evidenceFixture) verdict(t *testing.T, selection *protocoljob.Selection) (map[string]evidenceSanction, []Finding) {
 	t.Helper()
-	findings, refusals := CollectFindings(f.ws, f.planned, f.results)
-	return EvidenceVerdict(findings, refusals, selection)
+	findings, refusals := collectFindings(f.ws, f.planned, f.results)
+	return evidenceVerdict(findings, refusals, selection)
 }
 
 func selected(ids ...string) *protocoljob.Selection {
@@ -140,7 +140,7 @@ func TestEvidenceVerdictReadsWhatTheTaskDeclares(t *testing.T) {
 
 	// A task that did not succeed is not read: it fails the run on its own.
 	fixture.results[job.Key()] = &jobs.JobResult{Status: "failed"}
-	if findings, refusals := CollectFindings(fixture.ws, fixture.planned, fixture.results); len(findings) != 0 || len(refusals) != 0 {
+	if findings, refusals := collectFindings(fixture.ws, fixture.planned, fixture.results); len(findings) != 0 || len(refusals) != 0 {
 		t.Fatalf("a failed task: findings = %+v, refusals = %+v", findings, refusals)
 	}
 
@@ -148,7 +148,7 @@ func TestEvidenceVerdictReadsWhatTheTaskDeclares(t *testing.T) {
 	undeclared := &jobs.ScheduledJob{Project: job.Project, Extension: &extension.ExtensionDescription{Name: "@putnami/test-fixture"},
 		JobDef: &extension.JobDefinition{Name: "validate~other", CommandName: "validate"}}
 	results := map[string]*jobs.JobResult{undeclared.Key(): resultWithArtifact("success", evidence.FragmentArtifactID, evidence.FragmentFilename)}
-	if _, refusals := CollectFindings(fixture.ws, []*jobs.ScheduledJob{undeclared}, results); len(refusals) != 1 ||
+	if _, refusals := collectFindings(fixture.ws, []*jobs.ScheduledJob{undeclared}, results); len(refusals) != 1 ||
 		!strings.Contains(refusals[0].Diagnostics[0].Message, "does not declare") {
 		t.Fatalf("an undeclared artifact: refusals = %+v", refusals)
 	}
@@ -157,7 +157,7 @@ func TestEvidenceVerdictReadsWhatTheTaskDeclares(t *testing.T) {
 	// could be an earlier run's silence.
 	optional := evidenceJob(job.Project, true)
 	results = map[string]*jobs.JobResult{optional.Key(): {Status: "success"}}
-	if _, refusals := CollectFindings(fixture.ws, []*jobs.ScheduledJob{optional}, results); len(refusals) != 1 ||
+	if _, refusals := collectFindings(fixture.ws, []*jobs.ScheduledJob{optional}, results); len(refusals) != 1 ||
 		!strings.Contains(refusals[0].Diagnostics[0].Message, "optional") {
 		t.Fatalf("an optional declaration: refusals = %+v", refusals)
 	}
@@ -167,7 +167,7 @@ func TestEvidenceVerdictReadsWhatTheTaskDeclares(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.results[job.Key()] = &jobs.JobResult{Status: "success"}
-	_, refusals := CollectFindings(fixture.ws, fixture.planned, fixture.results)
+	_, refusals := collectFindings(fixture.ws, fixture.planned, fixture.results)
 	if len(refusals) != 1 || refusals[0].File != ".putnami/out/~validate/"+evidence.FragmentFilename {
 		t.Fatalf("a missing file: refusals = %+v", refusals)
 	}
@@ -181,7 +181,7 @@ func TestEvidenceVerdictReadsACachedTaskAsOneThatRan(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-cached-task-contributes-its-findings")
 	fixture := newEvidenceFixture(t, finding("billing/a.md", "error", "docs-links"), finding("ledger/b.md", "warning", "docs-links"))
 	job := fixture.planned[0]
-	ran, ranRefusals := CollectFindings(fixture.ws, fixture.planned, fixture.results)
+	ran, ranRefusals := collectFindings(fixture.ws, fixture.planned, fixture.results)
 
 	cached := &jobs.JobResult{Status: "success"}
 	cachekey.RestoreReservedDeclaredArtifactEvents(job, &store.TaskEntry{Outputs: []store.TaskEntryOutput{{
@@ -192,7 +192,7 @@ func TestEvidenceVerdictReadsACachedTaskAsOneThatRan(t *testing.T) {
 		t.Fatalf("the restore added no artifact: %+v", jobs.TaskArtifactsOf(cached))
 	}
 	fixture.results[job.Key()] = cached
-	restored, restoredRefusals := CollectFindings(fixture.ws, fixture.planned, fixture.results)
+	restored, restoredRefusals := collectFindings(fixture.ws, fixture.planned, fixture.results)
 	if len(ran) != 2 || len(ranRefusals) != 0 || len(restoredRefusals) != 0 || !reflect.DeepEqual(ran, restored) {
 		t.Fatalf("ran = %+v (%+v), restored = %+v (%+v), want the same two findings", ran, ranRefusals, restored, restoredRefusals)
 	}
@@ -210,14 +210,14 @@ func TestEvidenceVerdictFinalizerFailsTheRun(t *testing.T) {
 	)
 	var warn strings.Builder
 	EvidenceVerdictFinalizer(fixture.ws, fixture.planned, selected("/billing"), &warn, nil, nil)(fixture.results)
-	row := fixture.results["/billing:"+EvidenceVerdictTask]
+	row := fixture.results["/billing:"+evidenceVerdictTask]
 	if row == nil || row.Status != "failed" || row.Error == nil || !strings.Contains(row.Error.Message, "billing/a.md:3") {
 		t.Fatalf("row = %+v, want a failed /billing verdict naming the finding", row)
 	}
 	if got := row.Canonical.Diagnostics; len(got) != 1 || got[0].Job != fixture.planned[0].Key() || got[0].File != "billing/a.md" {
 		t.Fatalf("diagnostics = %+v", got)
 	}
-	if _, ok := fixture.results["/ledger:"+EvidenceVerdictTask]; ok {
+	if _, ok := fixture.results["/ledger:"+evidenceVerdictTask]; ok {
 		t.Fatal("an unselected project's finding failed the run")
 	}
 	if warn.String() != "putnami: evidence: /billing: 1 warning finding(s) docs-links\n" {
@@ -261,7 +261,7 @@ func TestEvidenceWarningsPrintOneLinePerProjectAndRule(t *testing.T) {
 	}
 	var files []string
 	for _, record := range records {
-		if record.Type != EvidenceWarningRecord || record.Data["severity"] != "warning" ||
+		if record.Type != evidenceWarningRecord || record.Data["severity"] != "warning" ||
 			record.Data["task"] != fixture.planned[0].Key() || record.Data["line"] != 3 {
 			t.Errorf("warning record = %+v", record)
 		}
@@ -294,7 +294,7 @@ func TestEvidenceVerdictMergesTheWorkspaceRow(t *testing.T) {
 			results[key] = value
 		}
 		EvidenceVerdictFinalizer(fixture.ws, fixture.planned, nil, io.Discard, nil, nil)(results)
-		row := results["workspace:"+EvidenceVerdictTask]
+		row := results["workspace:"+evidenceVerdictTask]
 		if row == nil || len(row.Canonical.Diagnostics) != 2 || !strings.Contains(row.Error.Message, "README.md") || !strings.Contains(row.Error.Message, "was refused") {
 			t.Fatalf("row = %+v, want both failures", row)
 		}

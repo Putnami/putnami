@@ -55,14 +55,14 @@ func TestPolicyListsTheMergeQueueBases(t *testing.T) {
 	for value, want := range map[string][]string{``: nil, `,"mergeQueue":null`: nil, `,"mergeQueue":[]`: {},
 		`,"mergeQueue":["main"]`: {"main"}, `,"mergeQueue":["main","release/1.x"]`: {"main", "release/1.x"}} {
 		withCIGate(t, f, `{"checks":["Putnami CI"]`+value+`}`)
-		policy, err := ReadPolicy(f.Root)
+		policy, err := readPolicy(f.Root)
 		if err != nil || !slices.Equal(policy.Verification.CIGate.MergeQueue, want) {
 			t.Fatalf("%s: mergeQueue %v, %v; want %v", value, policy.Verification.CIGate.MergeQueue, err, want)
 		}
 	}
 	for _, value := range []string{`true`, `false`, `"main"`, `1`, `{}`, `[""]`, `[" "]`, `["main "]`, `["main","main"]`, `[1]`, `[null]`} {
 		withCIGate(t, f, `{"checks":["Putnami CI"],"mergeQueue":`+value+`}`)
-		if _, err := ReadPolicy(f.Root); err == nil {
+		if _, err := readPolicy(f.Root); err == nil {
 			t.Fatalf("mergeQueue %s was accepted", value)
 		}
 		if _, err := f.Run(context.Background(), opts); err == nil || git.pushes != 0 || provider.upserts != 0 {

@@ -64,9 +64,9 @@ func TestLoadState_CorruptionIsActionable(t *testing.T) {
 			}
 
 			_, err := LoadState(root, testArtifactName)
-			var corrupt *CorruptStateError
+			var corrupt *corruptStateError
 			if !errors.As(err, &corrupt) {
-				t.Fatalf("error = %v, want a *CorruptStateError", err)
+				t.Fatalf("error = %v, want a *corruptStateError", err)
 			}
 			if corrupt.Path != path {
 				t.Errorf("error path = %q, want %q", corrupt.Path, path)
@@ -134,7 +134,7 @@ func TestStateParentSymlinksAreNeverFollowed(t *testing.T) {
 			if err := os.Mkdir(filepath.Join(root, ".putnami"), 0o755); err != nil {
 				return err
 			}
-			return os.Symlink(outside, filepath.Join(root, ".putnami", StateDirName))
+			return os.Symlink(outside, filepath.Join(root, ".putnami", stateDirName))
 		},
 	}
 	for name, arrange := range cases {
@@ -209,12 +209,12 @@ func TestMarshalState_IsCanonicalAndNonMutating(t *testing.T) {
 	}
 	authored := append([]File(nil), shuffled.Files...)
 
-	first, err := MarshalState(&shuffled)
+	first, err := marshalState(&shuffled)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 50; i++ {
-		again, err := MarshalState(&shuffled)
+		again, err := marshalState(&shuffled)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -224,14 +224,14 @@ func TestMarshalState_IsCanonicalAndNonMutating(t *testing.T) {
 	}
 	for i := range authored {
 		if shuffled.Files[i] != authored[i] {
-			t.Fatalf("MarshalState mutated the caller's slice at %d", i)
+			t.Fatalf("marshalState mutated the caller's slice at %d", i)
 		}
 	}
 	if !strings.HasSuffix(string(first), "\n") || strings.HasSuffix(string(first), "\n\n") {
 		t.Fatalf("canonical state needs exactly one trailing newline: %q", first)
 	}
 
-	canonical, err := MarshalState(state)
+	canonical, err := marshalState(state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestMarshalState_IsCanonicalAndNonMutating(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	round, err := MarshalState(parsed)
+	round, err := marshalState(parsed)
 	if err != nil {
 		t.Fatal(err)
 	}

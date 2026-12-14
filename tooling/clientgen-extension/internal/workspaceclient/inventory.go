@@ -29,7 +29,7 @@ const rootLayoutProtocolVersion = 1
 type externalContractV2 struct {
 	Authority string             `json:"authority"`
 	Adapter   string             `json:"adapter"`
-	Callsites []ExternalCallsite `json:"callsites"`
+	Callsites []externalCallsite `json:"callsites"`
 	Owner     string             `json:"owner"`
 	Tests     []string           `json:"tests"`
 	Reason    string             `json:"reason"`
@@ -306,7 +306,7 @@ func firstPartyAuthority(authority string, providers []provider) (string, bool) 
 	return "", false
 }
 
-func validateAuthorityCallsite(files workspaceFiles, file inventoryFile, adapter, field string, callsite ExternalCallsite) []Finding {
+func validateAuthorityCallsite(files workspaceFiles, file inventoryFile, adapter, field string, callsite externalCallsite) []Finding {
 	findings := validateInventoryFile(files, file, field+".path", callsite.Path)
 	if callsite.Path != adapter {
 		findings = append(findings, file.finding(field+".path", "callsite path must equal the declared adapter file"))
@@ -327,7 +327,7 @@ func validateAuthorityCallsite(files workspaceFiles, file inventoryFile, adapter
 	return findings
 }
 
-func externalCallsiteKey(callsite ExternalCallsite) string {
+func externalCallsiteKey(callsite externalCallsite) string {
 	return callsite.Path + "\x00" + callsite.Transport + "\x00" + callsite.Symbol + "\x00" + callsite.Fingerprint
 }
 

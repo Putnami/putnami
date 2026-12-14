@@ -15,30 +15,30 @@ type Delta struct {
 	Head              Revision                 `json:"head"`
 	Added             []FeatureAssessment      `json:"added"`
 	Removed           []FeatureAssessment      `json:"removed"`
-	Promoted          []MaturityDelta          `json:"promoted"`
-	Regressed         []MaturityDelta          `json:"regressed"`
-	Stale             []RequirementStateDelta  `json:"stale"`
-	Contradicted      []RequirementStateDelta  `json:"contradicted"`
+	Promoted          []maturityDelta          `json:"promoted"`
+	Regressed         []maturityDelta          `json:"regressed"`
+	Stale             []requirementStateDelta  `json:"stale"`
+	Contradicted      []requirementStateDelta  `json:"contradicted"`
 	NewlyUnclassified []ContributionAssessment `json:"newlyUnclassified"`
 }
 
-// MaturityDelta records a change in derived current maturity for one stable
+// maturityDelta records a change in derived current maturity for one stable
 // feature identity.
-type MaturityDelta struct {
+type maturityDelta struct {
 	FeatureID string                     `json:"featureId"`
 	Name      string                     `json:"name"`
 	From      featureproto.MaturityStage `json:"from"`
 	To        featureproto.MaturityStage `json:"to"`
 }
 
-// RequirementStateDelta records one requirement that newly entered a stale or
+// requirementStateDelta records one requirement that newly entered a stale or
 // contradicted state at head.
-type RequirementStateDelta struct {
+type requirementStateDelta struct {
 	FeatureID     string                     `json:"featureId"`
 	RequirementID string                     `json:"requirementId"`
 	Stage         featureproto.MaturityStage `json:"stage"`
-	From          VerificationState          `json:"from,omitempty"`
-	To            VerificationState          `json:"to"`
+	From          verificationState          `json:"from,omitempty"`
+	To            verificationState          `json:"to"`
 }
 
 // CompareSnapshots reports only the accepted delta categories. Both inputs are
@@ -49,10 +49,10 @@ func CompareSnapshots(base, head *Snapshot) *Delta {
 		Compatibility:     SnapshotCompatibility,
 		Added:             []FeatureAssessment{},
 		Removed:           []FeatureAssessment{},
-		Promoted:          []MaturityDelta{},
-		Regressed:         []MaturityDelta{},
-		Stale:             []RequirementStateDelta{},
-		Contradicted:      []RequirementStateDelta{},
+		Promoted:          []maturityDelta{},
+		Regressed:         []maturityDelta{},
+		Stale:             []requirementStateDelta{},
+		Contradicted:      []requirementStateDelta{},
 		NewlyUnclassified: []ContributionAssessment{},
 	}
 	if base == nil || head == nil {
@@ -80,7 +80,7 @@ func CompareSnapshots(base, head *Snapshot) *Delta {
 		if !fromOK || !toOK || fromRank == toRank {
 			continue
 		}
-		change := MaturityDelta{FeatureID: feature.ID, Name: feature.Name, From: previous.Current, To: feature.Current}
+		change := maturityDelta{FeatureID: feature.ID, Name: feature.Name, From: previous.Current, To: feature.Current}
 		if toRank > fromRank {
 			delta.Promoted = append(delta.Promoted, change)
 		} else {
@@ -108,7 +108,7 @@ func CompareSnapshots(base, head *Snapshot) *Delta {
 			if existed && previous.State == requirement.State {
 				continue
 			}
-			change := RequirementStateDelta{
+			change := requirementStateDelta{
 				FeatureID: feature.ID, RequirementID: requirement.ID, Stage: requirement.Stage, To: requirement.State,
 			}
 			if existed {
@@ -155,10 +155,10 @@ func canonicalDelta(input *Delta) *Delta {
 	output := *input
 	output.Added = append([]FeatureAssessment{}, input.Added...)
 	output.Removed = append([]FeatureAssessment{}, input.Removed...)
-	output.Promoted = append([]MaturityDelta{}, input.Promoted...)
-	output.Regressed = append([]MaturityDelta{}, input.Regressed...)
-	output.Stale = append([]RequirementStateDelta{}, input.Stale...)
-	output.Contradicted = append([]RequirementStateDelta{}, input.Contradicted...)
+	output.Promoted = append([]maturityDelta{}, input.Promoted...)
+	output.Regressed = append([]maturityDelta{}, input.Regressed...)
+	output.Stale = append([]requirementStateDelta{}, input.Stale...)
+	output.Contradicted = append([]requirementStateDelta{}, input.Contradicted...)
 	output.NewlyUnclassified = append([]ContributionAssessment{}, input.NewlyUnclassified...)
 	for index := range output.NewlyUnclassified {
 		output.NewlyUnclassified[index] = canonicalContribution(output.NewlyUnclassified[index])
@@ -181,7 +181,7 @@ func requirementDeltaKey(featureID, requirementID string) string {
 	return featureID + "\x00" + requirementID
 }
 
-func compareRequirementDelta(left, right RequirementStateDelta) int {
+func compareRequirementDelta(left, right requirementStateDelta) int {
 	if left.FeatureID != right.FeatureID {
 		if left.FeatureID < right.FeatureID {
 			return -1

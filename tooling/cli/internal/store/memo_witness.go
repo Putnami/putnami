@@ -430,10 +430,10 @@ func globDoubleStarReaches(rel, prefix string) bool {
 	return true
 }
 
-// InputDigestTable is the table of the input record (fileindex.Record) that
+// inputDigestTable is the table of the input record (fileindex.Record) that
 // holds the input digests of cache keys, keyed by their memo key
 // (lookupFileHash), each with its witness.
-const InputDigestTable = "input-digest"
+const inputDigestTable = "input-digest"
 
 // recordKey is the input record's key of a digest of patterns, and false
 // when the record may not answer it: the empty pattern set, or input
@@ -482,7 +482,7 @@ func recordKey(key string, patterns []string, expander InputExpander) (string, b
 // its value is the digest and how many of the witness's first parts are the
 // files it selected.
 func recordedInputDigest(record *fileindex.Record, key, dir string, patterns []string) (hash string, witness *selectionWitness, parts []fileindex.RecordPart, memoize, ok bool) {
-	value, parts, ok := record.Answer(InputDigestTable, key, record.Hold)
+	value, parts, ok := record.Answer(inputDigestTable, key, record.Hold)
 	if !ok {
 		return "", nil, nil, false, false
 	}
@@ -726,7 +726,7 @@ func recordInputDigest(record *fileindex.Record, key, hash string, witness *sele
 	parts = append(parts, others...)
 	// The value is the digest, how many of the first parts are the files it
 	// selected, and whether the run's memo keeps it.
-	record.Put(InputDigestTable, key, []byte(hash+"\x00"+strconv.Itoa(len(w.selected))+"\x00memoized"), parts)
+	record.Put(inputDigestTable, key, []byte(hash+"\x00"+strconv.Itoa(len(w.selected))+"\x00memoized"), parts)
 }
 
 // modeTypeMask and modeRegular are the file-type bits of a stat's mode and

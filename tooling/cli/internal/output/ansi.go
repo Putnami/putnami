@@ -34,15 +34,15 @@ var (
 	colorsDisabled bool
 )
 
-// SetColorsEnabled controls whether colorize() emits ANSI codes.
-func SetColorsEnabled(enabled bool) {
+// setColorsEnabled controls whether colorize() emits ANSI codes.
+func setColorsEnabled(enabled bool) {
 	colorMu.Lock()
 	colorsDisabled = !enabled
 	colorMu.Unlock()
 }
 
-// ColorsEnabled reports whether ANSI color output is active.
-func ColorsEnabled() bool {
+// colorsEnabled reports whether ANSI color output is active.
+func colorsEnabled() bool {
 	colorMu.Lock()
 	defer colorMu.Unlock()
 	return !colorsDisabled

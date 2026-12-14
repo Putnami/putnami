@@ -330,12 +330,12 @@ func updateGCUsage(stamp string, next func(prev int64, ok bool) (int64, bool)) {
 // gcStampPath returns where the throttle stamp lives: under ~/.putnami/store
 // normally, or inside the overridden store dir when PUTNAMI_STORE_DIR is set.
 func gcStampPath() string {
-	if parent, ok := GlobalStoreParent(); ok {
+	if parent, ok := globalStoreParent(); ok {
 		if dir := os.Getenv(storeDirEnv); dir == "" {
 			return filepath.Join(parent, gcStampFile)
 		}
 	}
-	roots := StoreRootsForGC()
+	roots := storeRootsForGC()
 	if len(roots) == 0 {
 		return ""
 	}

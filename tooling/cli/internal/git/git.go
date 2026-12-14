@@ -48,9 +48,9 @@ type VersionInfo struct {
 	Tag     string // The line tag at HEAD when Tagged, else ""
 }
 
-// CommitTimeLayout is the UTC layout of the version suffix's leading
+// commitTimeLayout is the UTC layout of the version suffix's leading
 // identifier: fixed width, so string order is time order.
-const CommitTimeLayout = "20060102150405"
+const commitTimeLayout = "20060102150405"
 
 // OrderedSuffix renders the pre-release suffix of a build: the commit's
 // committer time in UTC, then the short SHA, then the dirty hash when the
@@ -63,7 +63,7 @@ const CommitTimeLayout = "20060102150405"
 // the last hyphen-separated segment of a clean build, which is the marker
 // Distribution uses to recognize a commit-stamped artifact.
 func OrderedSuffix(committedAt time.Time, sha, dirtyHash string) string {
-	suffix := committedAt.UTC().Format(CommitTimeLayout) + "-" + sha
+	suffix := committedAt.UTC().Format(commitTimeLayout) + "-" + sha
 	if dirtyHash != "" {
 		suffix += "-" + dirtyHash
 	}

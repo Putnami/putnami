@@ -137,7 +137,7 @@ func TestAdmit_StoreLockFailureDoesNotStage(t *testing.T) {
 		t.Fatal("Admit should fail when digest ownership cannot be acquired")
 	}
 	if called {
-		t.Error("StageFunc ran without the required store lock")
+		t.Error("stageFunc ran without the required store lock")
 	}
 }
 
@@ -288,7 +288,7 @@ func TestAdmit_OneStageAcrossProcesses(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := len(strings.Fields(string(data))); got != 1 {
-		t.Fatalf("cross-process StageFunc calls = %d, want 1", got)
+		t.Fatalf("cross-process stageFunc calls = %d, want 1", got)
 	}
 }
 

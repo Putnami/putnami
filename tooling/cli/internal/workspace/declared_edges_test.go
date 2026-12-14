@@ -159,31 +159,31 @@ func TestAnImportBackedEdgeIsNotReportedAndAContractEdgeSurvivesTheDeclaration(t
 func TestSynchronizeReportsADeclaredEdgeAndEnforceRefusesIt(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "declared-edge-check",
 		"enforce-refuses-the-graph-and-report-is-the-default")
-	report, err := ResolveDeclaredEdgesMode(nil)
+	report, err := resolveDeclaredEdgesMode(nil)
 	if err != nil || report != DeclaredEdgesModeReport {
 		t.Fatalf("default mode = %q, %v; want report", report, err)
 	}
-	if _, err := ResolveDeclaredEdgesMode(&wsproto.Config{
+	if _, err := resolveDeclaredEdgesMode(&wsproto.Config{
 		Options: map[string]map[string]any{"workspace": {"declaredEdges": "nope"}},
 	}); err == nil {
 		t.Fatal("an unknown mode resolved silently; it must be an error")
 	}
 
 	ws := declaredEdgeFixture(t)
-	warnings := DeclaredEdgeDiagnostics(ws, DeclaredEdgesModeReport)
+	warnings := declaredEdgeDiagnostics(ws, DeclaredEdgesModeReport)
 	if len(warnings) != 6 {
 		t.Fatalf("report produced %d diagnostics, want one per finding plus the attribution notice", len(warnings))
 	}
 	for _, warning := range warnings {
-		if warning.Severity != diag.Warning || warning.Code != DeclaredEdgeDiagnosticCode {
+		if warning.Severity != diag.Warning || warning.Code != declaredEdgeDiagnosticCode {
 			t.Fatalf("diagnostic = %+v, want a warning under the declared-edge code", warning)
 		}
 	}
-	if muted := DeclaredEdgeDiagnostics(ws, DeclaredEdgesModeOff); len(muted) != 0 {
+	if muted := declaredEdgeDiagnostics(ws, DeclaredEdgesModeOff); len(muted) != 0 {
 		t.Fatalf("off produced %d diagnostics, want none", len(muted))
 	}
 
-	refused := DeclaredEdgeDiagnostics(ws, DeclaredEdgesModeEnforce)
+	refused := declaredEdgeDiagnostics(ws, DeclaredEdgesModeEnforce)
 	for _, finding := range refused {
 		if strings.Contains(finding.Message, "attribution unavailable") {
 			continue
@@ -246,13 +246,13 @@ func TestUnknownAttributionIsReportedOnceAndNeverAsAViolation(t *testing.T) {
 		"a-declared-input-backs-an-edge-and-unattributed-projects-are-skipped")
 	ws := declaredEdgeFixture(t)
 
-	unattributed := UnattributedProjects(ws)
+	unattributed := unattributedProjects(ws)
 	if len(unattributed) != 1 || unattributed[0] != "acme/py-app" {
 		t.Fatalf("unattributed = %v, want the one project no provider answered about", unattributed)
 	}
 
 	notices := 0
-	for _, d := range DeclaredEdgeDiagnostics(ws, DeclaredEdgesModeEnforce) {
+	for _, d := range declaredEdgeDiagnostics(ws, DeclaredEdgesModeEnforce) {
 		if !strings.Contains(d.Message, "attribution unavailable") {
 			continue
 		}
@@ -325,7 +325,7 @@ func zeroEdgeFixture(t *testing.T) (*Workspace, *countingProvider, []ProviderBin
 func declaredEdgeDiagnosticsIn(diagnostics []diag.Diagnostic) []diag.Diagnostic {
 	var found []diag.Diagnostic
 	for _, d := range diagnostics {
-		if d.Code == DeclaredEdgeDiagnosticCode {
+		if d.Code == declaredEdgeDiagnosticCode {
 			found = append(found, d)
 		}
 	}
@@ -366,7 +366,7 @@ func TestAnEntryNamingNoWorkspaceProjectRaisesNoAttributionNotice(t *testing.T) 
 		Config:       &wsproto.ProjectConfig{Name: "docs/site", Dependencies: []string{"example.com/x/log"}},
 		Dependencies: []string{"example.com/x/log"}}
 	ws = NewWorkspace(ws.Root, nil, append(ws.Projects, external))
-	if unattributed := UnattributedProjects(ws); len(unattributed) != 1 || unattributed[0] != "acme/py-app" {
+	if unattributed := unattributedProjects(ws); len(unattributed) != 1 || unattributed[0] != "acme/py-app" {
 		t.Fatalf("unattributed = %v, want only the project whose entry names a workspace project", unattributed)
 	}
 }

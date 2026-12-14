@@ -276,7 +276,7 @@ func TestBuildJobContext_SelectedProjectsCarrySourceName(t *testing.T) {
 	// A project that declared nothing AND had no scope rename carries no
 	// divergence to report; omitempty keeps those refs byte-identical to what
 	// an older orchestrator produced.
-	plain, err := json.Marshal(JobContextSelectedProject{Name: "a", Path: "a", FullPath: "/workspace/a"})
+	plain, err := json.Marshal(jobContextSelectedProject{Name: "a", Path: "a", FullPath: "/workspace/a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +412,7 @@ func TestBuildJobContext_ProjectReferencesCarryTheResolvedVersion(t *testing.T) 
 	// omitempty keeps a reference with no version byte-identical to what an
 	// orchestrator that predates the member produced.
 	for _, ref := range []any{
-		JobContextSelectedProject{Name: "a", Path: "a", FullPath: "/workspace/a"},
+		jobContextSelectedProject{Name: "a", Path: "a", FullPath: "/workspace/a"},
 		cachekey.JobContextProjectRef{Name: "a", Path: "a", FullPath: "/workspace/a"},
 	} {
 		plain, err := json.Marshal(ref)
@@ -541,16 +541,16 @@ func TestWriteContextFile(t *testing.T) {
 	ctx := &JobCommandContext{
 		WorkspaceRoot: "/workspace",
 		Workspace:     JobContextWorkspace{Name: "test", RootPath: "/workspace"},
-		Extension:     JobContextExtension{Name: "ext", Root: "/ext"},
-		Job:           JobContextJob{Name: "build"},
+		Extension:     jobContextExtension{Name: "ext", Root: "/ext"},
+		Job:           jobContextJob{Name: "build"},
 		Params:        map[string]any{"key": "value"},
 		OutputPath:    "/out",
 		CacheRoot:     dir,
 	}
 
-	path, err := WriteContextFile(ctx, dir)
+	path, err := writeContextFile(ctx, dir)
 	if err != nil {
-		t.Fatalf("WriteContextFile: %v", err)
+		t.Fatalf("writeContextFile: %v", err)
 	}
 	defer os.Remove(path)
 
@@ -612,7 +612,7 @@ func TestWriteContextFile_FullRoundtrip(t *testing.T) {
 			RootPath: "/workspace",
 			Version:  "2.0.0",
 		},
-		Project: &JobContextProject{
+		Project: &jobContextProject{
 			Name:     "my-app",
 			Path:     "packages/my-app",
 			FullPath: "/workspace/packages/my-app",
@@ -621,19 +621,19 @@ func TestWriteContextFile_FullRoundtrip(t *testing.T) {
 				"generate": {"schema": false},
 			},
 		},
-		Extension: JobContextExtension{
+		Extension: jobContextExtension{
 			Name: "@putnami/typescript",
 			Root: "/ext/ts",
 		},
-		Job:        JobContextJob{Name: "build"},
+		Job:        jobContextJob{Name: "build"},
 		Params:     map[string]any{"target": "es2022", "fast": true, "count": float64(5)},
 		OutputPath: "/workspace/.putnami/out/my-app/~build",
 		CacheRoot:  dir,
 	}
 
-	path, err := WriteContextFile(ctx, dir)
+	path, err := writeContextFile(ctx, dir)
 	if err != nil {
-		t.Fatalf("WriteContextFile: %v", err)
+		t.Fatalf("writeContextFile: %v", err)
 	}
 	defer os.Remove(path)
 
@@ -693,15 +693,15 @@ func TestWriteContextFile_NilProject(t *testing.T) {
 	ctx := &JobCommandContext{
 		WorkspaceRoot: "/ws",
 		Workspace:     JobContextWorkspace{Name: "ws"},
-		Extension:     JobContextExtension{Name: "ext"},
-		Job:           JobContextJob{Name: "generate"},
+		Extension:     jobContextExtension{Name: "ext"},
+		Job:           jobContextJob{Name: "generate"},
 		Params:        map[string]any{},
 		CacheRoot:     dir,
 	}
 
-	path, err := WriteContextFile(ctx, dir)
+	path, err := writeContextFile(ctx, dir)
 	if err != nil {
-		t.Fatalf("WriteContextFile: %v", err)
+		t.Fatalf("writeContextFile: %v", err)
 	}
 	defer os.Remove(path)
 
@@ -1222,7 +1222,7 @@ func TestBuildJobContext_ProjectReferencesCarryDirectDependencies(t *testing.T) 
 	// omitempty keeps a reference with no edges byte-identical to what an
 	// orchestrator that predates the member produced.
 	for _, ref := range []any{
-		JobContextSelectedProject{Name: "a", Path: "a", FullPath: "/workspace/a"},
+		jobContextSelectedProject{Name: "a", Path: "a", FullPath: "/workspace/a"},
 		cachekey.JobContextProjectRef{Name: "a", Path: "a", FullPath: "/workspace/a"},
 	} {
 		plain, err := json.Marshal(ref)

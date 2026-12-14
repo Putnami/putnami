@@ -139,7 +139,7 @@ func TestCloses_ATaskOfAnExtensionWithoutACatalogIsClosed(t *testing.T) {
 			t.Errorf("%s reached a closed task of an extension without a catalog", name)
 		}
 	}
-	probe := ProbeEnvironment(nil, taskEnvInherited)
+	probe := probeEnvironment(nil, taskEnvInherited)
 	if taskEnvLast(probe, "HOME") != "/home/u" || taskEnvLast(probe, "TZ") != "UTC" || taskEnvLast(probe, "LANG") != "C.UTF-8" {
 		t.Errorf("the probe without a catalog lost the base, TZ or LANG: %q", probe)
 	}
@@ -245,7 +245,7 @@ func TestRefusals_AnEqualValueOrAMachineVariablePasses(t *testing.T) {
 
 func TestProbeEnv_ReceivesNoSetting(t *testing.T) {
 	spectest.Proves(t, taskEnvSpec, "a-toolchain-probe-and-runtime-build-read-no-setting", "the-probe-receives-no-setting")
-	env := ProbeEnvironment(taskEnvCatalog(), taskEnvInherited)
+	env := probeEnvironment(taskEnvCatalog(), taskEnvInherited)
 	for _, name := range []string{"TOOLFLAGS", "UNDECLARED", "SAMPLE_IN", "TOOL_TOKEN_MAIN", "TOOL_HOME"} {
 		if taskEnvValues(env, name) != nil {
 			t.Errorf("%s reached the settings probe", name)

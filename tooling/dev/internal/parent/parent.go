@@ -16,14 +16,14 @@ import (
 	"time"
 )
 
-// ErrGone is the cause of a context Watch canceled: the process that started
+// errGone is the cause of a context Watch canceled: the process that started
 // this one exited.
-var ErrGone = errors.New("the putnami process that launched this command exited")
+var errGone = errors.New("the putnami process that launched this command exited")
 
 // pollInterval is how often Watch reads the parent's pid.
 const pollInterval = 250 * time.Millisecond
 
-// Watch returns a copy of ctx that is canceled, with ErrGone as its cause, once
+// Watch returns a copy of ctx that is canceled, with errGone as its cause, once
 // the process that started this one exits, and the function that ends the
 // watch. A Unix process whose parent exits is adopted by init or a subreaper,
 // so its parent pid changes: Watch polls it. Watch ignores SIGPIPE from the
@@ -58,7 +58,7 @@ func watch(ctx context.Context, interval time.Duration, getppid func() int) (con
 				return
 			case <-ticker.C:
 				if getppid() != start {
-					cancel(ErrGone)
+					cancel(errGone)
 					return
 				}
 			}

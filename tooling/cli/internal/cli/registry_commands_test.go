@@ -37,7 +37,7 @@ func TestDispatchUnknownSubcommandIsUsageError(t *testing.T) {
 			if !ok {
 				t.Fatalf("command %q is not registered", name)
 			}
-			env := &CommandEnv{
+			env := &commandEnv{
 				Ctx:    context.Background(),
 				Cfg:    &wsproto.Config{},
 				WsRoot: wsRoot,
@@ -66,7 +66,7 @@ func TestWorkspaceScopedCommandsRequireWorkspace(t *testing.T) {
 			if !ok {
 				t.Fatalf("command %q is not registered", name)
 			}
-			env := &CommandEnv{
+			env := &commandEnv{
 				Ctx:    context.Background(),
 				Cfg:    &wsproto.Config{},
 				WsRoot: "", // no workspace
@@ -200,7 +200,7 @@ func TestBareCacheListsItsSubcommandsAndTouchesNoStore(t *testing.T) {
 			if !ok {
 				t.Fatal("cache command is not registered")
 			}
-			err := registered.run(&CommandEnv{
+			err := registered.run(&commandEnv{
 				Ctx:    context.Background(),
 				Cfg:    wsproto.Load(wsRoot),
 				WsRoot: wsRoot,
@@ -248,7 +248,7 @@ func TestBareRootsWithoutADefaultListTheirSubcommands(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s command is not registered", root)
 			}
-			err := registered.run(&CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}})
+			err := registered.run(&commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}})
 			if !errors.Is(err, cmderr.ErrUsage) {
 				t.Fatalf("putnami %s error = %v, want ErrUsage-classified", root, err)
 			}
@@ -309,7 +309,7 @@ func TestCmdUpgrade_GlobalOutsideWorkspaceRejectsWorkspacePhases(t *testing.T) {
 		{"--global", "--extensions"},
 		{"-g", "--deps"},
 	} {
-		env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: args}
+		env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: args}
 		err := cmd.run(env)
 		if !errors.Is(err, cmderr.ErrUsage) {
 			t.Errorf("upgrade %v error = %v, want ErrUsage-classified", args, err)
@@ -335,7 +335,7 @@ func TestCmdUpgrade_GlobalInsideWorkspaceRunsWorkspacePhases(t *testing.T) {
 	if !ok {
 		t.Fatal("upgrade command is not registered")
 	}
-	env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: t.TempDir(), Args: []string{"--global"}}
+	env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: t.TempDir(), Args: []string{"--global"}}
 	var err error
 	output := captureStdout(t, func() {
 		err = cmd.run(env)
@@ -356,7 +356,7 @@ func TestCmdUpgrade_RequiresWorkspaceWithoutGlobal(t *testing.T) {
 	if !ok {
 		t.Fatal("upgrade command is not registered")
 	}
-	env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: []string{"--cli"}}
+	env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: []string{"--cli"}}
 	if err := cmd.run(env); !errors.Is(err, cmderr.ErrNoWorkspace) {
 		t.Errorf("err = %v, want ErrNoWorkspace", err)
 	}
@@ -379,7 +379,7 @@ func TestCmdUpgrade_GlobalNeedsNoWorkspace(t *testing.T) {
 	if !ok {
 		t.Fatal("upgrade command is not registered")
 	}
-	env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: []string{"--global"}}
+	env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: []string{"--global"}}
 	var err error
 	output := captureStdout(t, func() {
 		err = cmd.run(env)
@@ -416,7 +416,7 @@ func TestCmdCLI_BinaryManagementRequiresWorkspaceOrGlobal(t *testing.T) {
 		t.Fatal("cli command is not registered")
 	}
 	for _, sub := range []string{"list", "use"} {
-		env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Sub: sub, Args: []string{"go-dev"}}
+		env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Sub: sub, Args: []string{"go-dev"}}
 		if err := cmd.run(env); !errors.Is(err, cmderr.ErrNoWorkspace) {
 			t.Errorf("cli %s without workspace: err = %v, want ErrNoWorkspace", sub, err)
 		}
@@ -430,7 +430,7 @@ func TestCmdCLI_ListGlobalNeedsNoWorkspace(t *testing.T) {
 		t.Fatal("cli command is not registered")
 	}
 	// Empty ~/.putnami/bin: list succeeds and reports nothing installed.
-	env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Sub: "list", Args: []string{"--global"}}
+	env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Sub: "list", Args: []string{"--global"}}
 	output := captureStdout(t, func() {
 		if err := cmd.run(env); err != nil {
 			t.Fatalf("cli list --global: %v", err)
@@ -473,7 +473,7 @@ func TestCmdUpgrade_FromSourceRequiresWorkspace(t *testing.T) {
 	}
 	// --from-source needs the source tree even with --global.
 	for _, args := range [][]string{{"--from-source"}, {"--from-source", "--global"}} {
-		env := &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: args}
+		env := &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, WsRoot: "", Args: args}
 		if err := cmd.run(env); !errors.Is(err, cmderr.ErrNoWorkspace) {
 			t.Errorf("upgrade %v without workspace: err = %v, want ErrNoWorkspace", args, err)
 		}
@@ -509,7 +509,7 @@ func TestCmdMigrateVNext_FlagWiring(t *testing.T) {
 	}
 
 	t.Run("check and apply are mutually exclusive", func(t *testing.T) {
-		env := &CommandEnv{
+		env := &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: t.TempDir(), Sub: "vnext", Args: []string{"--check", "--apply"},
 		}
@@ -523,7 +523,7 @@ func TestCmdMigrateVNext_FlagWiring(t *testing.T) {
 	})
 
 	t.Run("an undeclared flag is rejected", func(t *testing.T) {
-		env := &CommandEnv{
+		env := &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: t.TempDir(), Sub: "vnext", Args: []string{"--force"},
 		}
@@ -536,7 +536,7 @@ func TestCmdMigrateVNext_FlagWiring(t *testing.T) {
 		// No lock file: the check reports not-found without creating one, which
 		// is only reachable if the handler ran in check mode.
 		root := t.TempDir()
-		env := &CommandEnv{
+		env := &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: root, Sub: "vnext",
 		}
@@ -549,7 +549,7 @@ func TestCmdMigrateVNext_FlagWiring(t *testing.T) {
 	})
 
 	t.Run("unknown migration source still lists vnext", func(t *testing.T) {
-		env := &CommandEnv{
+		env := &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: t.TempDir(), Sub: "gradle",
 		}
@@ -563,7 +563,7 @@ func TestCmdMigrateVNext_FlagWiring(t *testing.T) {
 	})
 
 	t.Run("agent-content is no longer a migration source", func(t *testing.T) {
-		env := &CommandEnv{
+		env := &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: t.TempDir(), Sub: "agent-content", Args: []string{"@putnami/contributor"},
 		}
@@ -583,8 +583,8 @@ func TestCmdSessionsExport_FlagWiring(t *testing.T) {
 	if !ok {
 		t.Fatal("sessions command is not registered")
 	}
-	newEnv := func(root string, args ...string) *CommandEnv {
-		return &CommandEnv{
+	newEnv := func(root string, args ...string) *commandEnv {
+		return &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: root, Sub: "export", Args: args,
 		}
@@ -631,8 +631,8 @@ func TestCmdSessionsSummary_FlagWiring(t *testing.T) {
 	if !ok {
 		t.Fatal("sessions command is not registered")
 	}
-	newEnv := func(root string, args ...string) *CommandEnv {
-		return &CommandEnv{
+	newEnv := func(root string, args ...string) *commandEnv {
+		return &commandEnv{
 			Ctx: context.Background(), Cfg: &wsproto.Config{},
 			WsRoot: root, Sub: "summary", Args: args,
 		}

@@ -51,7 +51,7 @@ func workspace(t *testing.T, sessions int, launches ...Launch) string {
 	}
 	writeJSONFile(t, filepath.Join(dir, "epic.json"), plan)
 	if len(launches) > 0 {
-		writeJSONFile(t, filepath.Join(dir, LaunchesFile), Launches{ProtocolVersion: 1, Epic: "40", Launches: launches})
+		writeJSONFile(t, filepath.Join(dir, launchesFile), launchRecord{ProtocolVersion: 1, Epic: "40", Launches: launches})
 	}
 	return root
 }
@@ -250,7 +250,7 @@ func newProvider() *provider {
 		outcomes: map[string]collab.Outcome{}, broken: map[string]bool{}, hang: map[string]bool{}, calls: map[string]int{}}
 }
 
-func runStatus(t *testing.T, root string, p *provider) (StatusResult, string) {
+func runStatus(t *testing.T, root string, p *provider) (statusResult, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	command := StatusCommand{Root: root, ContextFile: launchContext(t, map[string]any{"params": map[string]any{"output": "json"}}),
@@ -258,7 +258,7 @@ func runStatus(t *testing.T, root string, p *provider) (StatusResult, string) {
 	if code := command.Run(context.Background(), []string{"--epic", "40"}); code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
-	var result StatusResult
+	var result statusResult
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func runStatus(t *testing.T, root string, p *provider) (StatusResult, string) {
 	return result, text.String()
 }
 
-func issueByKey(t *testing.T, result StatusResult, key string) IssueStatus {
+func issueByKey(t *testing.T, result statusResult, key string) IssueStatus {
 	t.Helper()
 	for _, issue := range result.Issues {
 		if issue.Key == key {
@@ -373,7 +373,7 @@ func TestAChildLaunchesOnMergedOrOneReadyParent(t *testing.T) {
 	p.proposals["b/read"] = proposal("101", "b/read", collab.ProposalStateOpen)
 	p.proposals["b/plan"] = proposal("102", "b/plan", collab.ProposalStateMerged)
 	result, text := runStatus(t, root, p)
-	want := []Launchable{{Issue: "status-command", Base: "b/read", StacksOn: "read-contract"}}
+	want := []launchableIssue{{Issue: "status-command", Base: "b/read", StacksOn: "read-contract"}}
 	if !reflect.DeepEqual(result.Launchable, want) {
 		t.Fatalf("launchable %+v, want %+v", result.Launchable, want)
 	}
@@ -435,7 +435,7 @@ func TestASpentEnvelopeLaunchesNothing(t *testing.T) {
 	}
 
 	p = newProvider()
-	if result, _ := runStatus(t, root, p); !reflect.DeepEqual(result.Launchable, []Launchable{{Issue: "read-contract", Base: "main"}, {Issue: "plan-command", Base: "main"}}) {
+	if result, _ := runStatus(t, root, p); !reflect.DeepEqual(result.Launchable, []launchableIssue{{Issue: "read-contract", Base: "main"}, {Issue: "plan-command", Base: "main"}}) {
 		t.Fatalf("launchable %+v, want both first-wave issues", result.Launchable)
 	}
 	root = workspace(t, 1, launch("read-contract", "b/read", "main"))
@@ -457,7 +457,7 @@ func TestASpentEnvelopeLaunchesNothing(t *testing.T) {
 	p.sessions["issue-41"] = []collab.MissionSession{ended}
 	p.proposals["b/read"] = proposal("101", "b/read", collab.ProposalStateDraft)
 	result, text = runStatus(t, root, p)
-	if result.Running != 0 || !reflect.DeepEqual(result.Launchable, []Launchable{{Issue: "plan-command", Base: "main"}}) ||
+	if result.Running != 0 || !reflect.DeepEqual(result.Launchable, []launchableIssue{{Issue: "plan-command", Base: "main"}}) ||
 		!strings.Contains(text, "  read-contract (task 41): in progress at code, no live session, ") {
 		t.Fatalf("running %d, launchable %+v, text %q; want the ended session to free its slot", result.Running, result.Launchable, text)
 	}
@@ -475,7 +475,7 @@ func TestASpentEnvelopeLaunchesNothing(t *testing.T) {
 	p.sessions["issue-41"] = []collab.MissionSession{ended}
 	result, _ = runStatus(t, root, p)
 	if read := issueByKey(t, result, "read-contract"); read.State != StateReady || !read.SessionsRead || read.Live != 0 ||
-		result.Running != 0 || !reflect.DeepEqual(result.Launchable, []Launchable{{Issue: "plan-command", Base: "main"}}) {
+		result.Running != 0 || !reflect.DeepEqual(result.Launchable, []launchableIssue{{Issue: "plan-command", Base: "main"}}) {
 		t.Fatalf("running %d, launchable %+v; want the ready child's ended session to free its slot", result.Running, result.Launchable)
 	}
 	spectest.Proves(t, epicFeature, epicStatus, "a-spent-envelope-launches-nothing")

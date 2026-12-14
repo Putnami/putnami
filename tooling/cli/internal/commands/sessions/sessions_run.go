@@ -169,12 +169,12 @@ func readSessionIdentity(store *workspace_state.SessionStore, id string) session
 	return identity
 }
 
-// ValidateRevision checks a --revision selector: at least seven and at most
+// validateRevision checks a --revision selector: at least seven and at most
 // sixty-four lowercase hex characters, matched as a prefix of the recorded
 // tree's head commit. A branch name or a symbolic ref is refused: the listing
 // answers "which sessions judged THIS commit", and a name that moves names
 // nothing.
-func ValidateRevision(revision string) error {
+func validateRevision(revision string) error {
 	if len(revision) < 7 || len(revision) > 64 {
 		return cmderr.Usagef("--revision takes 7 to 64 hex characters of a commit id, got %q", revision)
 	}

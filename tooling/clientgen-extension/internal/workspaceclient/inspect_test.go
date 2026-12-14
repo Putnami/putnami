@@ -165,13 +165,13 @@ func TestTheGuardNamesEachClientFromCommittedFiles(t *testing.T) {
 	if len(report.Providers) != 1 {
 		t.Fatalf("providers = %+v, want the catalog provider", report.Providers)
 	}
-	want := []ClientReport{
+	want := []clientReport{
 		{Project: "clients/catalog-go", Language: clientcontract.GeneratedLanguageGo, ImportPath: "example.dev/catalog-go",
-			Bindings: []ClientBinding{{Service: "catalog", ClientSymbol: "CatalogClient", BindingSymbol: "RegisterCatalogClient"}}},
+			Bindings: []clientBinding{{Service: "catalog", ClientSymbol: "CatalogClient", BindingSymbol: "RegisterCatalogClient"}}},
 		{Project: "clients/catalog-ts", Language: clientcontract.GeneratedLanguageTypeScript, ImportPath: "@example/catalog-client",
-			Bindings: []ClientBinding{{Service: "CatalogService", ClientSymbol: "CatalogClient", BindingSymbol: "registerCatalogClient"}}},
+			Bindings: []clientBinding{{Service: "CatalogService", ClientSymbol: "CatalogClient", BindingSymbol: "registerCatalogClient"}}},
 		{Project: "services/catalog", Language: clientcontract.GeneratedLanguageGo, ImportPath: "example.dev/catalog/client",
-			Bindings: []ClientBinding{{Service: "catalog", ClientSymbol: "Client", BindingSymbol: "RegisterClient"}}},
+			Bindings: []clientBinding{{Service: "catalog", ClientSymbol: "Client", BindingSymbol: "RegisterClient"}}},
 	}
 	if got := report.Providers[0].Clients; !reflect.DeepEqual(got, want) {
 		t.Fatalf("clients = %+v\nwant %+v", got, want)

@@ -114,8 +114,8 @@ func TestParentSessionEnvIsNotOverridableByATask(t *testing.T) {
 			invocation := buildJobInvocation(ws, job, &JobCommandContext{
 				WorkspaceRoot: ws.Root,
 				Workspace:     JobContextWorkspace{Name: "ws"},
-				Extension:     JobContextExtension{Name: "@test/ext"},
-				Job:           JobContextJob{Name: "build"},
+				Extension:     jobContextExtension{Name: "@test/ext"},
+				Job:           jobContextJob{Name: "build"},
 			}, tc.extraEnv, "")
 
 			if got := envLastValue(invocation.env, protocolcli.ParentSessionEnv); got != tc.want {
@@ -142,8 +142,8 @@ func TestParentSessionEnvIsAbsentWhenTheRunRecordsNoSession(t *testing.T) {
 	invocation := buildJobInvocation(ws, job, &JobCommandContext{
 		WorkspaceRoot: ws.Root,
 		Workspace:     JobContextWorkspace{Name: "ws"},
-		Extension:     JobContextExtension{Name: "@test/ext"},
-		Job:           JobContextJob{Name: "build"},
+		Extension:     jobContextExtension{Name: "@test/ext"},
+		Job:           jobContextJob{Name: "build"},
 	}, nil, "")
 
 	// The ambient value this very test process may carry is the point: the CLI

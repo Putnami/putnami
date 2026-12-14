@@ -48,19 +48,19 @@ const GeneratedBy = "putnami context map"
 // Regenerate is the command a reader runs to print the map again.
 const Regenerate = "putnami context map"
 
-// ProjectInputFiles are the four project-scoped FILE inputs a fragment is
+// projectInputFiles are the four project-scoped FILE inputs a fragment is
 // computed from.
-var ProjectInputFiles = []string{
+var projectInputFiles = []string{
 	"README.md",
 	"putnami.json",
 	"schema/config.jsonschema.json",
 	"schema/openapi.json",
 }
 
-// SchemaDir is the project-relative directory whose committed JSON artifacts a
+// schemaDir is the project-relative directory whose committed JSON artifacts a
 // fragment LISTS (ProjectEntry.Schemas). It is a fifth input of a different
 // kind: the fragment emits the file NAMES, never their content.
-const SchemaDir = "schema"
+const schemaDir = "schema"
 
 // RepoMap is the reduced orientation map — the document `putnami context map`
 // prints, as JSON or Markdown.
@@ -76,7 +76,7 @@ type RepoMap struct {
 	Projects []ProjectEntry `json:"projects"`
 	// Docs indexes the workspace-root docs tree, sorted by Path. Empty when the
 	// workspace has no docs/ directory.
-	Docs []DocEntry `json:"docs,omitempty"`
+	Docs []docEntry `json:"docs,omitempty"`
 }
 
 // ProjectEntry is one project's reduced contribution: everything the fragment
@@ -118,7 +118,7 @@ type ProjectEntry struct {
 	// schema/config.jsonschema.json.
 	ConfigKeys []ConfigKey `json:"configKeys,omitempty"`
 	// Schemas are the project-relative paths of the JSON artifacts committed
-	// directly under SchemaDir, sorted.
+	// directly under schemaDir, sorted.
 	Schemas []string `json:"schemas,omitempty"`
 }
 
@@ -151,8 +151,8 @@ type ConfigKey struct {
 	Type string `json:"type,omitempty"`
 }
 
-// DocEntry is one indexed workspace document.
-type DocEntry struct {
+// docEntry is one indexed workspace document.
+type docEntry struct {
 	Path  string `json:"path"`
 	Title string `json:"title,omitempty"`
 }

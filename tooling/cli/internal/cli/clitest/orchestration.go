@@ -124,7 +124,7 @@ func UnsetHostRunEnvironment(t *testing.T) {
 	// No test run reaches the user's machine process, nor
 	// sends usage telemetry.
 	t.Setenv(machineproc.Env, "off")
-	t.Setenv(TelemetryOffEnv, "1")
+	t.Setenv(telemetryOffEnv, "1")
 	t.Setenv(TelemetryEndpointEnv, RefusingEndpoint)
 }
 

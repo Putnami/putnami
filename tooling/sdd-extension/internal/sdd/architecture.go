@@ -28,9 +28,9 @@ type ArchitectureCounts struct {
 	Findings      int `json:"findings"`
 }
 
-// ArchitectureDiagnosticCounts makes a warning-only successful validation
+// architectureDiagnosticCounts makes a warning-only successful validation
 // distinguishable from a structural failure.
-type ArchitectureDiagnosticCounts struct {
+type architectureDiagnosticCounts struct {
 	Errors   int `json:"errors"`
 	Warnings int `json:"warnings"`
 	Info     int `json:"info"`
@@ -46,7 +46,7 @@ type ArchitectureValidationReport struct {
 	Coverage         *archproto.DetectionCoverage `json:"coverage,omitempty"`
 	Ratchet          *archproto.RatchetSummary    `json:"ratchet,omitempty"`
 	Diagnostics      []diag.Diagnostic            `json:"diagnostics"`
-	DiagnosticCounts ArchitectureDiagnosticCounts `json:"diagnosticCounts"`
+	DiagnosticCounts architectureDiagnosticCounts `json:"diagnosticCounts"`
 	Findings         []archproto.Finding          `json:"findings"`
 }
 
@@ -100,7 +100,7 @@ type ArchitectureInspectionReport struct {
 // mapped project edges, and applies baseline/waiver policy. The returned error
 // is the run's verdict, with the report attached for the failure envelope.
 func BuildArchitectureValidationResult(ws *workspace.Workspace, baselineRef string) (ArchitectureValidationReport, error) {
-	result := EvaluateWorkspace(ws, EvaluationOptions{BaselineRef: baselineRef, Today: time.Now().UTC()})
+	result := EvaluateWorkspace(ws, evaluationOptions{BaselineRef: baselineRef, Today: time.Now().UTC()})
 	report := architectureValidationReport(result)
 	return report, architectureEvaluationError("architecture validate", result, report)
 }
@@ -122,7 +122,7 @@ func BuildArchitectureValidationResult(ws *workspace.Workspace, baselineRef stri
 // never laxer. Shrink-only ratcheting remains `architecture validate
 // --baseline <ref>`, an interactive and review concern.
 func BuildArchitectureWorktreeValidationResult(ws *workspace.Workspace) (ArchitectureValidationReport, error) {
-	result := EvaluateWorkspace(ws, EvaluationOptions{WorktreeOnly: true, Today: time.Now().UTC()})
+	result := EvaluateWorkspace(ws, evaluationOptions{WorktreeOnly: true, Today: time.Now().UTC()})
 	report := architectureValidationReport(result)
 	report.Diagnostics = copyArchitectureDiagnostics(append(report.Diagnostics, unpromisedFindingIDWarnings(result.DebtFiles)...))
 	report.DiagnosticCounts = countArchitectureDiagnostics(report.Diagnostics)
@@ -149,7 +149,7 @@ func unpromisedFindingIDWarnings(debtFiles []string) []diag.Diagnostic {
 // BuildArchitectureSnapshotResult returns the complete deterministic machine
 // view of one evaluation.
 func BuildArchitectureSnapshotResult(ws *workspace.Workspace, baselineRef string) (ArchitectureSnapshotReport, error) {
-	result := EvaluateWorkspace(ws, EvaluationOptions{BaselineRef: baselineRef, Today: time.Now().UTC()})
+	result := EvaluateWorkspace(ws, evaluationOptions{BaselineRef: baselineRef, Today: time.Now().UTC()})
 	report := ArchitectureSnapshotReport{
 		Snapshot:    result.Snapshot,
 		Baseline:    result.Baseline,
@@ -166,7 +166,7 @@ func BuildArchitectureSnapshotResult(ws *workspace.Workspace, baselineRef string
 // domain view to return, so "the evaluation failed" outranks "that domain is
 // not declared" and the caller sees the cause rather than a symptom.
 func BuildArchitectureInspectionResult(ws *workspace.Workspace, domain, baselineRef string) (ArchitectureInspectionReport, error) {
-	result := EvaluateWorkspace(ws, EvaluationOptions{BaselineRef: baselineRef, Today: time.Now().UTC()})
+	result := EvaluateWorkspace(ws, evaluationOptions{BaselineRef: baselineRef, Today: time.Now().UTC()})
 	return architectureInspectionResult("architecture inspect", domain, result)
 }
 
@@ -294,8 +294,8 @@ func summarizeArchitecture(snapshot *archproto.Snapshot) ArchitectureCounts {
 	return counts
 }
 
-func countArchitectureDiagnostics(diagnostics []diag.Diagnostic) ArchitectureDiagnosticCounts {
-	var counts ArchitectureDiagnosticCounts
+func countArchitectureDiagnostics(diagnostics []diag.Diagnostic) architectureDiagnosticCounts {
+	var counts architectureDiagnosticCounts
 	for _, finding := range diagnostics {
 		switch finding.Severity {
 		case diag.Error:

@@ -16,8 +16,8 @@ func TestAHostedRunRefusesAnArtifactStoreInsideTheWorkspace(t *testing.T) {
 	if err := requireHostedArtifactStore(false, inWorkspace); err != nil {
 		t.Fatalf("without the credential: %v", err)
 	}
-	if err := requireHostedArtifactStore(true, inWorkspace); !errors.Is(err, ErrHostedArtifactStore) {
-		t.Fatalf("hosted, store in the workspace: want ErrHostedArtifactStore, got %v", err)
+	if err := requireHostedArtifactStore(true, inWorkspace); !errors.Is(err, errHostedArtifactStore) {
+		t.Fatalf("hosted, store in the workspace: want errHostedArtifactStore, got %v", err)
 	}
 	if err := requireHostedArtifactStore(true, outside); err != nil {
 		t.Fatalf("hosted, store outside the workspace: %v", err)

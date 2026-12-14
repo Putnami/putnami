@@ -95,7 +95,7 @@ func cacheKeyUsesAmbientInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJ
 	if readsMachineEnvironment(job.Extension) {
 		return true
 	}
-	return len(ProjectEnvInputs(ws, job)) > 0 || len(optionLayerStrings(ws, job, CapabilitiesOptionKey)) > 0
+	return len(projectEnvInputs(ws, job)) > 0 || len(optionLayerStrings(ws, job, capabilitiesOptionKey)) > 0
 }
 
 // PrecomputeOption configures one PrecomputeKeys call.

@@ -123,7 +123,7 @@ func TestDocsSelectorListsTheDocumentsAndTheirAnchoredTargets(t *testing.T) {
 	if !reflect.DeepEqual(answer.Files, want) {
 		t.Errorf("files = %v, want %v: a missing anchored target is not listed, node_modules is excluded", answer.Files, want)
 	}
-	result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+	result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 		Inputs: []wsproto.InputResolveAnswer{answer}}
 	if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 		t.Fatalf("the answer breaks the input-resolve contract: %v", diags)

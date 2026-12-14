@@ -8,36 +8,36 @@ import (
 	"time"
 )
 
-// StageFunc populates a freshly-created, empty staging directory with the
+// stageFunc populates a freshly-created, empty staging directory with the
 // artifact's contents. It MUST verify that what it writes corresponds to the
 // digest being admitted (e.g. the download archive hashes to it, and any
 // manifest binding holds) and return a non-nil error otherwise: Admit publishes
-// the staged tree ONLY when StageFunc returns nil, so a failed verification
+// the staged tree ONLY when stageFunc returns nil, so a failed verification
 // never lands bytes under a digest path that every repo on the machine would
 // then trust. The blast radius of a poisoned entry is machine-wide, so this
 // verify-before-publish contract is load-bearing, not advisory.
 //
 // LIFETIME: stageDir is valid only for the duration of the call. Admit either
-// renames it into the store or deletes it the moment StageFunc returns, so
-// StageFunc MUST join every subprocess it starts against that tree (including
+// renames it into the store or deletes it the moment stageFunc returns, so
+// stageFunc MUST join every subprocess it starts against that tree (including
 // verification execs of a staged binary) before returning — a process still
 // exec'ing under stageDir would have the file yanked out from under it, which
 // surfaces as a signal death, not an error.
-type StageFunc func(stageDir string) error
+type stageFunc func(stageDir string) error
 
 // Admit places a verified artifact directory in the store under digest, with
 // first-writer-wins semantics so concurrent admitters of the same content
 // converge on one entry. It returns the absolute path of the admitted (or
 // already-present) directory under <root>/sha256/<dd>/<digest>.
-func (s *Store) Admit(digest string, stage StageFunc) (string, error) {
+func (s *Store) Admit(digest string, stage stageFunc) (string, error) {
 	return s.AdmitContext(context.Background(), digest, stage)
 }
 
 // AdmitContext is Admit with context-bounded store and digest ownership locks.
-// The context does not interrupt a StageFunc after it starts; callers must keep
+// The context does not interrupt a stageFunc after it starts; callers must keep
 // their own staging work bounded. It does guarantee that lock contention cannot
 // hold a read-preparation path past its deadline.
-func (s *Store) AdmitContext(ctx context.Context, digest string, stage StageFunc) (string, error) {
+func (s *Store) AdmitContext(ctx context.Context, digest string, stage stageFunc) (string, error) {
 	if !isHexDigest(digest) {
 		return "", fmt.Errorf("artifactstore: invalid digest %q", digest)
 	}
@@ -54,7 +54,7 @@ func (s *Store) AdmitContext(ctx context.Context, digest string, stage StageFunc
 // dir, run stage (verify+populate), and atomically rename the staged tree into
 // dest. The staged tree is verified BEFORE it is renamed into the canonical
 // path — never populated directly into it.
-func (s *Store) admit(ctx context.Context, digest, dest string, stage StageFunc) (string, error) {
+func (s *Store) admit(ctx context.Context, digest, dest string, stage stageFunc) (string, error) {
 	release, err := s.lockSharedContext(ctx)
 	if err != nil {
 		return "", fmt.Errorf("acquire shared artifact-store lock: %w", err)
@@ -67,7 +67,7 @@ func (s *Store) admit(ctx context.Context, digest, dest string, stage StageFunc)
 	}
 
 	// Atomic publication prevents corruption, but without an ownership lock
-	// every same-digest contender can still run the expensive StageFunc. Claim
+	// every same-digest contender can still run the expensive stageFunc. Claim
 	// this digest only, then re-check: exactly one process computes it while
 	// unrelated digest admits remain concurrent.
 	releaseDigest, err := s.lockDigestContext(ctx, digest)
@@ -89,7 +89,7 @@ func (s *Store) admit(ctx context.Context, digest, dest string, stage StageFunc)
 		return "", fmt.Errorf("create artifact staging dir: %w", err)
 	}
 	// no-op once renamed; cleans up on loss/error. Safe against an exec from the
-	// staged tree because this fires only after stage returned, and StageFunc's
+	// staged tree because this fires only after stage returned, and stageFunc's
 	// documented lifetime contract is that it joins its subprocesses first. It
 	// also only ever removes THIS admit's private MkdirTemp dir, so it can never
 	// reach a sibling's staging tree.

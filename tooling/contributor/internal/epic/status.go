@@ -31,7 +31,7 @@ type StatusCommand struct {
 	// command then reads no mission.
 	Repository string
 	Call       Provider
-	// Budget bounds the whole read; zero means StatusBudget.
+	// Budget bounds the whole read; zero means statusBudget.
 	Budget time.Duration
 	Stdout io.Writer
 	Stderr io.Writer
@@ -47,8 +47,8 @@ const (
 	StateClosed     = "closed"
 )
 
-// StatusResult is what epic status reports.
-type StatusResult struct {
+// statusResult is what epic status reports.
+type statusResult struct {
 	ProtocolVersion int               `json:"protocolVersion"`
 	Plan            string            `json:"plan"`
 	Epic            string            `json:"epic"`
@@ -60,10 +60,10 @@ type StatusResult struct {
 	// Running counts the issues whose session runs: one with a working,
 	// waiting or handed-back session, or launched with no session yet. When
 	// no session was read, every launched, in-progress or ready issue counts.
-	Running     int           `json:"running"`
-	Issues      []IssueStatus `json:"issues"`
-	Launchable  []Launchable  `json:"launchable"`
-	Unavailable []Unavailable `json:"unavailable"`
+	Running     int               `json:"running"`
+	Issues      []IssueStatus     `json:"issues"`
+	Launchable  []launchableIssue `json:"launchable"`
+	Unavailable []Unavailable     `json:"unavailable"`
 }
 
 // IssueStatus is the state of one issue of the epic.
@@ -80,7 +80,7 @@ type IssueStatus struct {
 	Target   string        `json:"target,omitempty"`
 	Branch   string        `json:"branch,omitempty"`
 	Base     string        `json:"base,omitempty"`
-	Proposal *ProposalView `json:"proposal,omitempty"`
+	Proposal *proposalView `json:"proposal,omitempty"`
 	Sessions int           `json:"sessions"`
 	// Live counts the sessions that work, wait or were handed back; an
 	// ended or failed session does not run.
@@ -103,17 +103,17 @@ type IssueStatus struct {
 	BlockedBy []string `json:"blockedBy,omitempty"`
 }
 
-// ProposalView is the part of a proposal the status shows.
-type ProposalView struct {
+// proposalView is the part of a proposal the status shows.
+type proposalView struct {
 	Ref        collab.Ref           `json:"ref"`
 	URL        string               `json:"url,omitempty"`
 	State      collab.ProposalState `json:"state"`
 	HeadCommit string               `json:"headCommit,omitempty"`
 }
 
-// Launchable is an issue that may launch now, and the branch it starts
+// launchableIssue is an issue that may launch now, and the branch it starts
 // from. StacksOn names the unmerged parent it stacks on, if any.
-type Launchable struct {
+type launchableIssue struct {
 	Issue    string `json:"issue"`
 	Base     string `json:"base"`
 	StacksOn string `json:"stacksOn,omitempty"`
@@ -132,10 +132,10 @@ type Unavailable struct {
 // callTimeout bounds one provider call.
 const callTimeout = 30 * time.Second
 
-// StatusBudget bounds the whole read of the children, below the 10 minutes
+// statusBudget bounds the whole read of the children, below the 10 minutes
 // the epic-status task allows. Past it, the status lists what it read and
 // names where it stopped.
-const StatusBudget = 9 * time.Minute
+const statusBudget = 9 * time.Minute
 
 // maxSessionPages bounds the pages of sessions read for one mission.
 const maxSessionPages = 10
@@ -148,15 +148,15 @@ func (c StatusCommand) Run(ctx context.Context, args []string) int {
 	if code != 0 {
 		return code
 	}
-	launches, err := readLaunches(filepath.Join(filepath.Dir(loaded.file), LaunchesFile),
-		filepath.Join(filepath.Dir(loaded.result.Plan), LaunchesFile), loaded.plan)
+	launches, err := readLaunches(filepath.Join(filepath.Dir(loaded.file), launchesFile),
+		filepath.Join(filepath.Dir(loaded.result.Plan), launchesFile), loaded.plan)
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "epic status: %v\n", err)
 		return 1
 	}
 	budget := c.Budget
 	if budget <= 0 {
-		budget = StatusBudget
+		budget = statusBudget
 	}
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
@@ -240,17 +240,17 @@ func (r *statusReader) do(ctx context.Context, issue, contract, operation string
 	return nil
 }
 
-func (r *statusReader) status(ctx context.Context, loaded loaded, launches map[string]Launch) (StatusResult, error) {
+func (r *statusReader) status(ctx context.Context, loaded loaded, launches map[string]Launch) (statusResult, error) {
 	plan, estimated := loaded.plan, loaded.result
-	result := StatusResult{
+	result := statusResult{
 		ProtocolVersion: estimate.ResultProtocolVersion, Plan: estimated.Plan, Epic: plan.Epic, Title: plan.Title,
-		Envelope: plan.Envelope, Issues: []IssueStatus{}, Launchable: []Launchable{}, Unavailable: []Unavailable{},
+		Envelope: plan.Envelope, Issues: []IssueStatus{}, Launchable: []launchableIssue{}, Unavailable: []Unavailable{},
 	}
 	byKey := map[string]int{}
 	for i, issue := range estimated.Issues {
 		status, err := r.issue(ctx, plan, issue, launches)
 		if err != nil {
-			return StatusResult{}, err
+			return statusResult{}, err
 		}
 		byKey[issue.Key] = i
 		result.Issues = append(result.Issues, status)
@@ -261,7 +261,7 @@ func (r *statusReader) status(ctx context.Context, loaded loaded, launches map[s
 	}
 	for i := range result.Issues {
 		if err := r.rebase(ctx, plan, &result.Issues[i], result.Issues, byKey); err != nil {
-			return StatusResult{}, err
+			return statusResult{}, err
 		}
 		result.Issues[i].BlockedBy = blockedBy(result.Issues[i], result.Issues, byKey)
 	}
@@ -388,7 +388,7 @@ func (r *statusReader) proposal(ctx context.Context, plan estimate.EpicPlan, sta
 			}
 		}
 		if p, ok := preferred(found.Items); ok {
-			status.Proposal = &ProposalView{Ref: p.Ref, URL: p.URL, State: p.State, HeadCommit: p.Change.HeadCommit}
+			status.Proposal = &proposalView{Ref: p.Ref, URL: p.URL, State: p.State, HeadCommit: p.Change.HeadCommit}
 			return nil
 		}
 	}
@@ -527,8 +527,8 @@ func issueState(status IssueStatus, launched bool) string {
 // whose proposal is ready and which starts from the epic's base, on whose
 // branch it stacks: a stack is never two levels deep. None launches once the
 // envelope is spent, nor past the envelope's sessions at once.
-func launchable(plan estimate.EpicPlan, result StatusResult) []Launchable {
-	out := []Launchable{}
+func launchable(plan estimate.EpicPlan, result statusResult) []launchableIssue {
+	out := []launchableIssue{}
 	if result.EnvelopeSpent {
 		return out
 	}
@@ -557,10 +557,10 @@ func launchable(plan estimate.EpicPlan, result StatusResult) []Launchable {
 			}
 			switch {
 			case len(open) == 0:
-				out = append(out, Launchable{Issue: issue.Key, Base: plan.Base})
+				out = append(out, launchableIssue{Issue: issue.Key, Base: plan.Base})
 			case len(open) == 1 && open[0].State == StateReady && open[0].Branch != "" &&
 				(open[0].Base == "" || open[0].Base == plan.Base):
-				out = append(out, Launchable{Issue: issue.Key, Base: open[0].Branch, StacksOn: open[0].Key})
+				out = append(out, launchableIssue{Issue: issue.Key, Base: open[0].Branch, StacksOn: open[0].Key})
 			default:
 				continue
 			}
@@ -582,8 +582,8 @@ func numeric(id string) bool {
 	return true
 }
 
-// LaunchesFile is the launch record file, beside the epic plan.
-const LaunchesFile = "launches.json"
+// launchesFile is the launch record file, beside the epic plan.
+const launchesFile = "launches.json"
 
 // Launch targets. LaunchTargetLocal is a local workspace the owner opens.
 // LaunchTargetCloud is a cloud session: the child pushes its branch and
@@ -594,8 +594,8 @@ const (
 	LaunchTargetCloud = "cloud"
 )
 
-// Launches is the launch record file: one entry per launch, oldest first.
-type Launches struct {
+// launchRecord is the launch record file: one entry per launch, oldest first.
+type launchRecord struct {
 	ProtocolVersion int      `json:"protocolVersion"`
 	Epic            string   `json:"epic"`
 	Launches        []Launch `json:"launches"`
@@ -623,7 +623,7 @@ func readLaunches(path, shown string, plan estimate.EpicPlan) (map[string]Launch
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	var file Launches
+	var file launchRecord
 	if err := decoder.Decode(&file); err != nil {
 		return nil, fmt.Errorf("%s: %w", shown, err)
 	}
@@ -674,7 +674,7 @@ func refName(name string) bool {
 
 // writeStatusText writes the status for a reader: the spend, each wave and
 // its issues, then what may launch, what must rebase and what was not read.
-func writeStatusText(w io.Writer, result StatusResult) {
+func writeStatusText(w io.Writer, result statusResult) {
 	fmt.Fprintf(w, "Epic %s: %s\n", result.Plan, result.Title)
 	fmt.Fprintf(w, "  Spent: %s of %s tokens; %d of %d sessions running\n", estimate.Millions(int(result.Tokens)),
 		estimate.Millions(result.Envelope.Tokens), result.Running, result.Envelope.Sessions)

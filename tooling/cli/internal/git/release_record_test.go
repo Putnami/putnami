@@ -34,7 +34,7 @@ func runRecorded(t *testing.T, readerRoot, path string, dirs, patterns []string)
 func runRecordedAs(t *testing.T, readerRoot, path, identity string, dirs, patterns []string) recordedRun {
 	t.Helper()
 	record := fileindex.OpenRecord(path, identity)
-	reader := NewRecordedReleaseBaselineReader(readerRoot, record)
+	reader := newRecordedReleaseBaselineReader(readerRoot, record)
 	before := projectReads.Load()
 	run := recordedRun{baselines: map[string]ReleaseBaseline{}}
 	for _, dir := range dirs {
@@ -282,7 +282,7 @@ func TestABaselineReadWhileATagMovedIsNotKept(t *testing.T) {
 	path := recordPath(t)
 
 	record := fileindex.OpenRecord(path, testRecordIdentity)
-	reader := NewRecordedReleaseBaselineReader(root, record)
+	reader := newRecordedReleaseBaselineReader(root, record)
 	if _, err := reader.Read(api, apiPattern); err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestConcurrentReadsOfOneReader(t *testing.T) {
 	path := recordPath(t)
 	for round := range 2 {
 		record := fileindex.OpenRecord(path, testRecordIdentity)
-		reader := NewRecordedReleaseBaselineReader(root, record)
+		reader := newRecordedReleaseBaselineReader(root, record)
 		var wg sync.WaitGroup
 		results := make([]ReleaseBaseline, len(dirs)*len(patterns)*4)
 		errs := make([]error, len(results))
@@ -360,7 +360,7 @@ func TestATagDeletedBeforeTheReachabilityReadIsNotKept(t *testing.T) {
 	}
 	path := recordPath(t)
 	record := fileindex.OpenRecord(path, testRecordIdentity)
-	reader := NewRecordedReleaseBaselineReader(root, record)
+	reader := newRecordedReleaseBaselineReader(root, record)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	read, err := reader.Read(api, apiPattern)
 	if err != nil {

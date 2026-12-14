@@ -57,8 +57,8 @@ func TestExtractTarGzContextCanceledBeforeWrite(t *testing.T) {
 	createTestArchive(t, archivePath, map[string]string{"AI.md": "must not be written"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := ExtractTarGzContext(ctx, archivePath, destDir); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ExtractTarGzContext error = %v, want context.Canceled", err)
+	if err := extractTarGzContext(ctx, archivePath, destDir); !errors.Is(err, context.Canceled) {
+		t.Fatalf("extractTarGzContext error = %v, want context.Canceled", err)
 	}
 	if _, err := os.Stat(filepath.Join(destDir, "AI.md")); !os.IsNotExist(err) {
 		t.Fatalf("canceled extraction wrote AI.md: %v", err)

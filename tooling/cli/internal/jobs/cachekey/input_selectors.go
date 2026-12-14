@@ -55,10 +55,10 @@ func jobTask(job *jobmodel.ScheduledJob) (extproto.TaskDefinition, bool) {
 	return extproto.TaskDefinition{Cache: job.JobDef.TaskCachePolicy}, true
 }
 
-// PlanInputQueries lists JobInputQueries for every planned job and the
+// planInputQueries lists JobInputQueries for every planned job and the
 // producer whose invocation-scoped resource it consumes: every input selector
 // the plan's keys read.
-func PlanInputQueries(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob) []store.InputQuery {
+func planInputQueries(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob) []store.InputQuery {
 	var queries []store.InputQuery
 	for _, job := range planned {
 		for current := job; current != nil; current = current.InvocationProducer {
@@ -73,7 +73,7 @@ func PlanInputQueries(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob)
 // asks for one of them.
 func PrimePlanInputs(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, cache *store.CacheManager) {
 	if resolver := cache.InputResolver(); resolver != nil {
-		if queries := PlanInputQueries(ws, planned); len(queries) > 0 {
+		if queries := planInputQueries(ws, planned); len(queries) > 0 {
 			resolver.PrimeInputs(queries)
 		}
 	}
@@ -101,7 +101,7 @@ func JobInputExpander(ws *workspace.Workspace, job *jobmodel.ScheduledJob, param
 				}
 			}
 		}
-		for _, pattern := range append(ParamStrings(params, "filePatterns"), ProjectFilePatterns(ws, job)...) {
+		for _, pattern := range append(ParamStrings(params, "filePatterns"), projectFilePatterns(ws, job)...) {
 			if extproto.NamesInputSelector(pattern) {
 				expander.refused = pattern
 				break

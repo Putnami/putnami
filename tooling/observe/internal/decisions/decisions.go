@@ -19,8 +19,8 @@ import (
 	"go.putnami.dev/tooling/observe/internal/yaml"
 )
 
-// DefaultDirs are the directories read when no --decisions names others.
-var DefaultDirs = []string{"docs/decisions", "docs/adr"}
+// defaultDirs are the directories read when no --decisions names others.
+var defaultDirs = []string{"docs/decisions", "docs/adr"}
 
 // Record is one decision record.
 type Record struct {
@@ -41,7 +41,7 @@ type Record struct {
 // Dirs normalizes the directories a flag names: repository-relative, slash
 // separated, without a leading ./ or a trailing /. It returns the entries that
 // are no repository directory apart: an absolute path, a drive letter, a ..
-// segment, or the root itself. Naming no valid directory gives DefaultDirs.
+// segment, or the root itself. Naming no valid directory gives defaultDirs.
 func Dirs(named []string) (dirs, rejected []string) {
 	for _, dir := range named {
 		trimmed := strings.TrimSpace(dir)
@@ -58,7 +58,7 @@ func Dirs(named []string) (dirs, rejected []string) {
 		}
 	}
 	if len(dirs) == 0 {
-		dirs = slices.Clone(DefaultDirs)
+		dirs = slices.Clone(defaultDirs)
 	}
 	return dirs, rejected
 }

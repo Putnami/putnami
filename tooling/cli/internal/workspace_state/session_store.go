@@ -13,8 +13,8 @@ import (
 	"go.putnami.dev/sdk/extension/filelock"
 )
 
-// DefaultMaxSessions is the default number of sessions to retain.
-const DefaultMaxSessions = 20
+// defaultMaxSessions is the default number of sessions to retain.
+const defaultMaxSessions = 20
 
 // SessionStore manages session persistence under .putnami/sessions/.
 type SessionStore struct {
@@ -23,14 +23,14 @@ type SessionStore struct {
 }
 
 // NewSessionStore creates a SessionStore for the given workspace root, keeping
-// DefaultMaxSessions records. Every read-only caller uses this form: retention
+// defaultMaxSessions records. Every read-only caller uses this form: retention
 // is only consulted by Prune, which one writer calls.
 func NewSessionStore(workspaceRoot string) *SessionStore {
-	return NewSessionStoreWithRetention(workspaceRoot, DefaultMaxSessions)
+	return NewSessionStoreWithRetention(workspaceRoot, defaultMaxSessions)
 }
 
 // NewSessionStoreWithRetention creates a SessionStore that prunes down to keep
-// records instead of DefaultMaxSessions.
+// records instead of defaultMaxSessions.
 //
 // A non-positive keep means "unset" and restores the default. That is the
 // fail-safe reading, and it is why the workspace schema's minimum is 1: a 0 on
@@ -38,7 +38,7 @@ func NewSessionStore(workspaceRoot string) *SessionStore {
 // of durable measurement records may never guess between those.
 func NewSessionStoreWithRetention(workspaceRoot string, keep int) *SessionStore {
 	if keep <= 0 {
-		keep = DefaultMaxSessions
+		keep = defaultMaxSessions
 	}
 	return &SessionStore{
 		root:        filepath.Join(workspaceRoot, ".putnami", "sessions"),
@@ -48,14 +48,14 @@ func NewSessionStoreWithRetention(workspaceRoot string, keep int) *SessionStore 
 
 // RetentionFromWorkspace resolves how many sessions to retain from the merged
 // workspace config: `sessions.keep` when it is authored and positive, otherwise
-// DefaultMaxSessions.
+// defaultMaxSessions.
 //
 // There is deliberately no environment override, unlike the machine-global
 // build store's GC settings: session records are per-worktree, and a committed
 // workspace config already reaches every worktree that writes them.
 func RetentionFromWorkspace(cfg *wsproto.Config) int {
 	if cfg == nil || cfg.Sessions == nil || cfg.Sessions.Keep == nil || *cfg.Sessions.Keep <= 0 {
-		return DefaultMaxSessions
+		return defaultMaxSessions
 	}
 	return *cfg.Sessions.Keep
 }

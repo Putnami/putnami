@@ -43,8 +43,8 @@ func TestARunWhoseSessionsTravelTellsTheRunsItSpawns(t *testing.T) {
 	jobCtx := &JobCommandContext{
 		WorkspaceRoot: ws.Root,
 		Workspace:     JobContextWorkspace{Name: "ws"},
-		Extension:     JobContextExtension{Name: "@test/ext"},
-		Job:           JobContextJob{Name: "build"},
+		Extension:     jobContextExtension{Name: "@test/ext"},
+		Job:           jobContextJob{Name: "build"},
 	}
 	invocation := buildJobInvocation(ws, job, jobCtx, []string{want}, "")
 	if got := envLastValue(invocation.env, RecordSessionsWholeEnv); got != "1" {

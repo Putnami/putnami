@@ -157,7 +157,7 @@ func TestHelpListsOnlyTheCommandsAUserTypes(t *testing.T) {
 	}
 	alpha := &extension.ExtensionDescription{Name: "@acme/alpha", Commands: map[string]string{"build": "", "check": "Check.", "cli": "Stamp the CLI.", "zeta": "Run the zeta job."}}
 	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{zeta, nil, alpha}}, nil)
-	want := []CommandInfo{{Name: "build", Description: "Zeta build"}, {Name: "check", Description: "Check"}}
+	want := []commandInfo{{Name: "build", Description: "Zeta build"}, {Name: "check", Description: "Check"}}
 	if got := scope.jobCommands(); !slices.Equal(got, want) {
 		t.Errorf("job commands = %v, want %v", got, want)
 	}

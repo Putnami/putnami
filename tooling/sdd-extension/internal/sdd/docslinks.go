@@ -43,11 +43,11 @@ type DocsLinksReport struct {
 	// Documents is the number of documents checked.
 	Documents int `json:"documents"`
 	// Findings are the broken links, sorted by file, line and column.
-	Findings []DocsLinkFinding `json:"findings"`
+	Findings []docsLinkFinding `json:"findings"`
 }
 
-// DocsLinkFinding is one broken link, with a workspace-relative slash path.
-type DocsLinkFinding struct {
+// docsLinkFinding is one broken link, with a workspace-relative slash path.
+type docsLinkFinding struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`
 	Column  int    `json:"column"`
@@ -63,7 +63,7 @@ type DocsLinkFinding struct {
 // as a findings list and as the SDK's findings, which the task reports with
 // line and column.
 func BuildDocsLinksResult(ws *workspace.Workspace, workspaceOptions map[string]map[string]any) (DocsLinksReport, []docslinks.Finding, error) {
-	report := DocsLinksReport{Findings: []DocsLinkFinding{}}
+	report := DocsLinksReport{Findings: []docsLinkFinding{}}
 	reader, err := docslinks.NewReaderFrom(&job.Context{WorkspaceRoot: ws.Root, Tree: ws.Tree}, ws.Root)
 	if err != nil {
 		return report, nil, fmt.Errorf("docs-links: %w", err)
@@ -84,7 +84,7 @@ func BuildDocsLinksResult(ws *workspace.Workspace, workspaceOptions map[string]m
 		if relErr != nil {
 			rel = finding.File
 		}
-		report.Findings = append(report.Findings, DocsLinkFinding{
+		report.Findings = append(report.Findings, docsLinkFinding{
 			File:    filepath.ToSlash(rel),
 			Line:    finding.Line,
 			Column:  finding.Column,
@@ -107,7 +107,7 @@ func BuildDocsLinksResult(ws *workspace.Workspace, workspaceOptions map[string]m
 // file fails. Otherwise, entries of other types included, they are the
 // default documents workspaceDocuments returns.
 func checkedDocuments(reader *docslinks.Reader, ws *workspace.Workspace, workspaceOptions map[string]map[string]any) ([]string, error) {
-	sets, configured, err := ConfiguredDocsPatterns(workspaceOptions)
+	sets, configured, err := configuredDocsPatterns(workspaceOptions)
 	if err != nil {
 		return nil, err
 	}

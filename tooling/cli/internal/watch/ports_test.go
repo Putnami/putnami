@@ -14,7 +14,7 @@ func TestIsPortAvailable(t *testing.T) {
 	defer ln.Close()
 	port := ln.Addr().(*net.TCPAddr).Port
 
-	if IsPortAvailable(port) {
+	if isPortAvailable(port) {
 		t.Errorf("port %d should not be available", port)
 	}
 }

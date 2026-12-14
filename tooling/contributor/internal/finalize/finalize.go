@@ -56,7 +56,7 @@ type Verify func(ctx context.Context, file, base string) (Verified, error)
 // provider is an error.
 type Provider func(ctx context.Context, contract, operation string, input json.RawMessage) (collab.Envelope, error)
 
-// HostedWorkflow validates a native workflow projection for the current
+// hostedWorkflow validates a native workflow projection for the current
 // candidate. Status is nil during read-only preflight, and is a provider
 // status read after hosted checks pass when establishing current ready units.
 type HostedWorkflowRequest struct {
@@ -71,12 +71,12 @@ type HostedWorkflowResult struct {
 	ReadyUnits                               []string
 	IncompleteReason                         string
 }
-type HostedWorkflow func(context.Context, HostedWorkflowRequest) (HostedWorkflowResult, error)
+type hostedWorkflow func(context.Context, HostedWorkflowRequest) (HostedWorkflowResult, error)
 
-// HostedWorkflowReceipt records the native provider status and local inputs
+// hostedWorkflowReceipt records the native provider status and local inputs
 // that can be checked again against the unchanged workflow file. It does not
 // claim readiness without a fresh native verification of those inputs.
-type HostedWorkflowReceipt struct {
+type hostedWorkflowReceipt struct {
 	Workflow struct {
 		Path   string `json:"path"`
 		SHA256 string `json:"sha256"`
@@ -93,11 +93,11 @@ type Finalizer struct {
 	Root     string
 	Git      Git
 	Verify   Verify
-	Workflow HostedWorkflow
+	Workflow hostedWorkflow
 	// Stages reads the loop stages the agent session recorded, for the
 	// delivery record of a hosted gate.
 	Stages  SessionStages
-	Screens TouchedScreens
+	Screens touchedScreens
 	Call    Provider
 	Wait    func(context.Context, time.Duration) error
 	Now     func() time.Time
@@ -118,40 +118,40 @@ type Result struct {
 	Gate                  string                 `json:"gate,omitempty"`
 	WorkflowSHA256        string                 `json:"workflowSHA256,omitempty"`
 	ReadyUnits            []string               `json:"readyUnits,omitempty"`
-	HostedWorkflowReceipt *HostedWorkflowReceipt `json:"hostedWorkflowReceipt,omitempty"`
-	// DeliveryRecord is the record a hosted gate wrote for a task it
+	HostedWorkflowReceipt *hostedWorkflowReceipt `json:"hostedWorkflowReceipt,omitempty"`
+	// deliveryRecord is the record a hosted gate wrote for a task it
 	// delivers without a workflow record: the stages the session recorded
 	// and what it owes to the hosted checks and the merge.
-	DeliveryRecord    *FileRef `json:"deliveryRecord,omitempty"`
+	DeliveryRecord    *fileRef `json:"deliveryRecord,omitempty"`
 	LabelsVerified    bool     `json:"labelsVerified"`
 	AssigneesVerified bool     `json:"assigneesVerified"`
 	// AutoMerge reports the auto-merge request publication.autoMerge made;
 	// nil when the run sent none.
-	AutoMerge *AutoMergeReport `json:"autoMerge,omitempty"`
+	AutoMerge *autoMergeReport `json:"autoMerge,omitempty"`
 	// Stripped lists each line of the body file that named an agent and that
 	// the run removed before it published the body.
-	Stripped []StrippedLine `json:"stripped,omitempty"`
+	Stripped []strippedLine `json:"stripped,omitempty"`
 	// Screenshots says what a ready publication admitted for the web pages
 	// it touches: the manifests it checked, a waiver, or no page touched.
 	Screenshots string `json:"screenshots,omitempty"`
-	// ScreenshotsUpload reports the upload of the accepted manifests to the
+	// screenshotsUpload reports the upload of the accepted manifests to the
 	// proposals provider; nil when the publication accepted none.
-	ScreenshotsUpload *ScreenshotsUpload `json:"screenshotsUpload,omitempty"`
+	ScreenshotsUpload *screenshotsUpload `json:"screenshotsUpload,omitempty"`
 }
 
-// ScreenshotsUpload is what became of the accepted screenshots manifests: the
+// screenshotsUpload is what became of the accepted screenshots manifests: the
 // ones the proposals provider stored, or why none was sent. A skipped upload
 // never fails the run.
-type ScreenshotsUpload struct {
+type screenshotsUpload struct {
 	// Manifests lists each manifest the provider stored, in project order.
-	Manifests []UploadedManifest `json:"manifests,omitempty"`
+	Manifests []uploadedManifest `json:"manifests,omitempty"`
 	// Skipped says why the provider stored nothing: it does not offer the
 	// operation, or it answered unsupported.
 	Skipped string `json:"skipped,omitempty"`
 }
 
-// UploadedManifest is one manifest the proposals provider stored.
-type UploadedManifest struct {
+// uploadedManifest is one manifest the proposals provider stored.
+type uploadedManifest struct {
 	// Project is the web project the manifest captures.
 	Project string `json:"project"`
 	// Captures is the number of captures the manifest lists.
@@ -161,8 +161,8 @@ type UploadedManifest struct {
 	Uploaded int `json:"uploaded"`
 }
 
-// StrippedLine is one line that named an agent, removed before publication.
-type StrippedLine struct {
+// strippedLine is one line that named an agent, removed before publication.
+type strippedLine struct {
 	// Field is the text the line came from: body.
 	Field string `json:"field"`
 	// Line is its 1-based number in the body file.
@@ -173,9 +173,9 @@ type StrippedLine struct {
 	Text string `json:"text"`
 }
 
-// AutoMergeReport is what became of the request to turn auto-merge on. A
+// autoMergeReport is what became of the request to turn auto-merge on. A
 // refusal leaves the proposal published and ready: it never fails the run.
-type AutoMergeReport struct {
+type autoMergeReport struct {
 	// Method is the merge method requested.
 	Method collab.MergeMethod `json:"method"`
 	// Enabled is true once the provider answered that auto-merge is on, or
@@ -329,7 +329,7 @@ func (f Finalizer) frozen(ctx context.Context, opts Options, originalBody []byte
 
 func (f Finalizer) Run(ctx context.Context, opts Options) (Result, error) {
 	if f.Git == nil {
-		f.Git = NativeGit{Root: f.Root}
+		f.Git = nativeGit{Root: f.Root}
 	}
 	if f.Now == nil {
 		f.Now = time.Now

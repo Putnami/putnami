@@ -67,7 +67,7 @@ func TestTheSpecGateReplaysTheReductionCorpus(t *testing.T) {
 				}
 			}
 			selection := &protocoljob.Selection{Scoped: c.Selection.Scoped, ProjectIDs: c.Selection.Projects}
-			sanctions, warnings := EvidenceVerdict(findings, refusals, selection)
+			sanctions, warnings := evidenceVerdict(findings, refusals, selection)
 			got := slices.Sorted(maps.Keys(sanctions))
 			want := slices.Sorted(maps.Keys(c.Expect.Sanctions))
 			if !slices.Equal(got, want) {

@@ -38,8 +38,8 @@ type Entry struct {
 	Command string `json:"command,omitempty"`
 }
 
-// IndexEntry is one row of the index: an Entry and its front URLs.
-type IndexEntry struct {
+// indexEntry is one row of the index: an Entry and its front URLs.
+type indexEntry struct {
 	Entry
 	URLs []string `json:"urls,omitempty"`
 }
@@ -48,7 +48,7 @@ type IndexEntry struct {
 type Index struct {
 	// Unknown is the name that matched no member, empty at the root.
 	Unknown string       `json:"unknown,omitempty"`
-	Members []IndexEntry `json:"members"`
+	Members []indexEntry `json:"members"`
 }
 
 // Front is a worktree's front proxy: one listener on 127.0.0.1 that routes by
@@ -122,9 +122,9 @@ func (f *Front) SetState(projectID, state string) {
 func (f *Front) Index() Index {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	index := Index{Members: make([]IndexEntry, 0, len(f.entries))}
+	index := Index{Members: make([]indexEntry, 0, len(f.entries))}
 	for _, entry := range f.entries {
-		index.Members = append(index.Members, IndexEntry{Entry: entry, URLs: entry.Names.URLs(f.port())})
+		index.Members = append(index.Members, indexEntry{Entry: entry, URLs: entry.Names.URLs(f.port())})
 	}
 	return index
 }

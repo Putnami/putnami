@@ -72,7 +72,7 @@ func (k *decisionKey) compute() string {
 			resolve = ResolveDecisionInputs
 		}
 		k.answer = resolve(k.root, wsproto.InputResolveQuery{Project: k.project, Selector: k.selector})
-		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 			Inputs: []wsproto.InputResolveAnswer{k.answer}}
 		if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 			k.t.Fatalf("the answer breaks the input-resolve contract: %v", diags)
@@ -325,7 +325,7 @@ func TestDecisionSelectorsListWhatTheVerdictReads(t *testing.T) {
 		t.Errorf("decisions:project files = %v, want %v", projectAnswer.Files, want)
 	}
 	for _, answer := range []wsproto.InputResolveAnswer{workspaceAnswer, projectAnswer} {
-		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: SDDExtensionName,
+		result := wsproto.InputResolveResult{Version: wsproto.InputResolveProtocolVersion, Extension: sddExtensionName,
 			Inputs: []wsproto.InputResolveAnswer{answer}}
 		if diags := wsproto.ValidateInputResolveResult(&result); len(diags) > 0 {
 			t.Errorf("%s breaks the input-resolve contract: %v", answer.Selector, diags)

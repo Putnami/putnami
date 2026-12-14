@@ -330,7 +330,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 		openingSessionEvents: req.OpeningSessionEvents,
 	}
 	decision := held.result.Tuning.Parallel
-	if reporter, ok := s.renderer.(PublishConcurrencyReporter); ok {
+	if reporter, ok := s.renderer.(publishConcurrencyReporter); ok {
 		configuredCap := decision.Workers
 		if s.cfg.MaxParallel > 0 {
 			configuredCap = s.cfg.MaxParallel

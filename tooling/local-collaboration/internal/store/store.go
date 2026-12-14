@@ -80,8 +80,8 @@ func (s *State) Source() string {
 	return "local:" + s.StoreID
 }
 
-// ErrUnsupportedFormat refuses a state document of an unknown version.
-var ErrUnsupportedFormat = errors.New("the store was written by an unsupported version of the local provider")
+// errUnsupportedFormat refuses a state document of an unknown version.
+var errUnsupportedFormat = errors.New("the store was written by an unsupported version of the local provider")
 
 // DefaultLockTimeout bounds the wait for the store lock.
 const DefaultLockTimeout = 10 * time.Second
@@ -120,7 +120,7 @@ func (s *Store) Read() (*State, error) {
 		return nil, fmt.Errorf("the local store %s is not a valid state document: %w", filepath.Join(s.root, stateFile), err)
 	}
 	if state.Version != FormatVersion {
-		return nil, fmt.Errorf("%w (format %d, this provider reads %d)", ErrUnsupportedFormat, state.Version, FormatVersion)
+		return nil, fmt.Errorf("%w (format %d, this provider reads %d)", errUnsupportedFormat, state.Version, FormatVersion)
 	}
 	if state.Keys == nil {
 		state.Keys = map[string]Key{}

@@ -52,7 +52,7 @@ type SessionConfig struct {
 	// CommandParams are the run's job params. The loop reads exactly one of them,
 	// "port", to wait for a serve port to be released between restarts. A port
 	// of 0 waits on the port the last ready claim announced
-	// (WatchRenderer.BoundPort).
+	// (watchRenderer.BoundPort).
 	CommandParams map[string]any
 	// WorkspaceInputPatterns are the workspace-scoped task input patterns
 	// (lockfiles, root compiler config) that make a change affect every project.
@@ -80,7 +80,7 @@ type SessionConfig struct {
 type Session struct {
 	cfg       SessionConfig
 	watcher   *Watcher
-	watchRend *WatchRenderer
+	watchRend *watchRenderer
 	iteration int
 	// restarting is set while the serve loop stops the running iteration to
 	// start the next one: that iteration's end is the restart, which the loop
@@ -95,15 +95,15 @@ func NewSession(cfg SessionConfig) *Session {
 	// Set up file watcher on all project directories + workspace root
 	watchRoots := []string{ws.Root}
 
-	watcher := NewWatcher(WatcherConfig{
+	watcher := NewWatcher(watcherConfig{
 		Roots:    watchRoots,
-		Debounce: DefaultDebounce,
+		Debounce: defaultDebounce,
 		Ignored:  gitIgnored(ws.Root),
 
 		OutputDirIgnored: gitIgnoredDir(ws.Root),
 	})
 
-	watchRend := NewWatchRenderer(cfg.Renderer, os.Stderr, cfg.ServeMode)
+	watchRend := newWatchRenderer(cfg.Renderer, os.Stderr, cfg.ServeMode)
 
 	return &Session{
 		cfg:       cfg,

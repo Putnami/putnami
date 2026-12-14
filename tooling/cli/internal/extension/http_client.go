@@ -246,7 +246,7 @@ func RegistryRefusalError(endpoint string, status int, missing string) error {
 	return nil
 }
 
-// HTTPTimeoutEnv lets users tune the per-request HTTP timeout for
+// httpTimeoutEnv lets users tune the per-request HTTP timeout for
 // registry artifact fetches (extension installs, template installs,
 // self-update) and toolchain metadata reads. The default — 60s —
 // copes with average broadband but times out long downloads on slow links
@@ -254,24 +254,21 @@ func RegistryRefusalError(endpoint string, status int, missing string) error {
 //
 // Format: any value parseable by time.ParseDuration ("90s", "2m"), or a
 // bare integer interpreted as seconds for ergonomics ("90").
-const HTTPTimeoutEnv = "PUTNAMI_HTTP_TIMEOUT"
+const httpTimeoutEnv = "PUTNAMI_HTTP_TIMEOUT"
 
-// DefaultHTTPTimeout is the fallback when the env var is unset or invalid.
-const DefaultHTTPTimeout = 60 * time.Second
+// defaultHTTPTimeout is the fallback when the env var is unset or invalid.
+const defaultHTTPTimeout = 60 * time.Second
 
-// HTTPRetryAttempts is the maximum number of attempts for an idempotent
-// GET. Combined with HTTPRetryBackoff the worst-case extra wait is
-// (1+2)*HTTPRetryBackoff before bubbling the error.
-const HTTPRetryAttempts = 3
+// httpRetryAttempts is the maximum number of attempts for an idempotent
+// GET. Combined with httpRetryBackoff the worst-case extra wait is
+// (1+2)*httpRetryBackoff before bubbling the error.
+const httpRetryAttempts = 3
 
-// HTTPRetryBackoff is the base delay between retries; the wrapper doubles
-// it after each transient failure (1×, 2×).
-const HTTPRetryBackoff = 1 * time.Second
-
-// httpRetryBackoff is the base delay DoWithRetry uses. Failure-path tests lower
+// httpRetryBackoff is the base delay between retries DoWithRetry uses; the
+// wrapper doubles it after each transient failure (1×, 2×). Failure-path tests lower
 // it through SetHTTPRetryBackoff so they do not pay the full retry budget
 // waiting on a dead registry that refuses instantly.
-var httpRetryBackoff = HTTPRetryBackoff
+var httpRetryBackoff = 1 * time.Second
 
 // SetHTTPRetryBackoff sets the base retry delay and returns the function that
 // restores the previous one. A zero delay still makes every attempt.
@@ -283,13 +280,13 @@ func SetHTTPRetryBackoff(d time.Duration) (restore func()) {
 
 // NewRegistryHTTPClient returns a *http.Client configured for registry
 // artifact downloads. Timeout is read from PUTNAMI_HTTP_TIMEOUT (env);
-// invalid or missing values fall back to DefaultHTTPTimeout so the
+// invalid or missing values fall back to defaultHTTPTimeout so the
 // existing behavior is preserved for users that don't touch the knob.
 // A registry host that PUTNAMI_REGISTRY_ORIGINS maps is reached at its mapped
 // origin (registryorigin), as image pushes and Put publications are.
 func NewRegistryHTTPClient() *http.Client {
 	return &http.Client{
-		Timeout:       resolveHTTPTimeout(os.Getenv(HTTPTimeoutEnv)),
+		Timeout:       resolveHTTPTimeout(os.Getenv(httpTimeoutEnv)),
 		Transport:     registryTransport(useragent.NewTransport(nil)),
 		CheckRedirect: registryRedirectPolicy,
 	}
@@ -339,10 +336,10 @@ func registryRedirectPolicy(req *http.Request, via []*http.Request) error {
 }
 
 // resolveHTTPTimeout parses raw into a Duration. Exposed for tests; the
-// production caller always passes os.Getenv(HTTPTimeoutEnv).
+// production caller always passes os.Getenv(httpTimeoutEnv).
 func resolveHTTPTimeout(raw string) time.Duration {
 	if raw == "" {
-		return DefaultHTTPTimeout
+		return defaultHTTPTimeout
 	}
 	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
 		return d
@@ -351,7 +348,7 @@ func resolveHTTPTimeout(raw string) time.Duration {
 	if n, err := strconv.Atoi(raw); err == nil && n > 0 {
 		return time.Duration(n) * time.Second
 	}
-	return DefaultHTTPTimeout
+	return defaultHTTPTimeout
 }
 
 // DoWithRetry runs req via client, retrying on transient failures with
@@ -368,7 +365,7 @@ func resolveHTTPTimeout(raw string) time.Duration {
 func DoWithRetry(ctx context.Context, client *http.Client, req *http.Request) (*http.Response, error) {
 	var lastErr error
 	delay := httpRetryBackoff
-	for attempt := range HTTPRetryAttempts {
+	for attempt := range httpRetryAttempts {
 		// Re-clone with the loop's context so callers see the original ctx
 		// in the response and we don't pin a stale per-attempt context.
 		attemptReq := req.Clone(ctx)
@@ -378,7 +375,7 @@ func DoWithRetry(ctx context.Context, client *http.Client, req *http.Request) (*
 		resp, err := client.Do(attemptReq)
 		if err != nil {
 			lastErr = err
-			if !isTransientErr(err) || attempt == HTTPRetryAttempts-1 {
+			if !isTransientErr(err) || attempt == httpRetryAttempts-1 {
 				return nil, err
 			}
 		} else {
@@ -387,7 +384,7 @@ func DoWithRetry(ctx context.Context, client *http.Client, req *http.Request) (*
 			}
 			lastErr = fmt.Errorf("transient HTTP %d", resp.StatusCode)
 			drainAndClose(resp)
-			if attempt == HTTPRetryAttempts-1 {
+			if attempt == httpRetryAttempts-1 {
 				return nil, lastErr
 			}
 		}

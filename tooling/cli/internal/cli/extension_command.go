@@ -800,7 +800,7 @@ func printExtensionSubcommandHelp(extensions []*extension.ExtensionDescription, 
 	flags := collectSubcommandFlags(ext, group, subdef)
 	if len(flags) > 0 {
 		iox.Fprintln(os.Stdout, "Flags:")
-		for _, name := range SortedExtensionFlags(flags) {
+		for _, name := range sortedExtensionFlags(flags) {
 			iox.Fprintln(os.Stdout, extensionFlagHelpLine(name, flags[name]))
 		}
 		iox.Fprintln(os.Stdout)
@@ -943,7 +943,7 @@ func newHelpJSONEncoder(format string) *json.Encoder {
 func buildSubcommandHelpJSON(ext *extension.ExtensionDescription, group, sub string, subdef extension.SubcommandDefinition) subcommandHelpJSON {
 	flags := collectSubcommandFlags(ext, group, subdef)
 	flagList := make([]helpFlagJSON, 0, len(flags))
-	for _, name := range SortedExtensionFlags(flags) {
+	for _, name := range sortedExtensionFlags(flags) {
 		f := flags[name]
 		flagList = append(flagList, helpFlagJSON{
 			Name:        name,

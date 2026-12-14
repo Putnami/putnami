@@ -86,7 +86,7 @@ func TestRenderServeLog_DebugEventProducesNoLine(t *testing.T) {
 	errOut.Reset()
 
 	r.mu.Lock()
-	// Debug level events are dropped by FormatLogEvent -> empty line -> no write.
+	// Debug level events are dropped by formatLogEvent -> empty line -> no write.
 	r.renderServeLog(job, logEvent("debug", "verbose diagnostic"))
 	r.mu.Unlock()
 
@@ -96,13 +96,13 @@ func TestRenderServeLog_DebugEventProducesNoLine(t *testing.T) {
 }
 
 func TestRenderServeLog_ColorizedLabel(t *testing.T) {
-	initial := ColorsEnabled()
-	SetColorsEnabled(true)
-	t.Cleanup(func() { SetColorsEnabled(initial) })
+	initial := colorsEnabled()
+	setColorsEnabled(true)
+	t.Cleanup(func() { setColorsEnabled(initial) })
 
 	job := makeLiveTestJob("web", "serve")
 	var out, errOut bytes.Buffer
-	r := NewLiveRenderer(&out, &errOut)
+	r := newLiveRenderer(&out, &errOut)
 	r.Start([]*jobs.ScheduledJob{job})
 	r.stopRedraw()
 	r.width = 120

@@ -74,34 +74,34 @@ const (
 	contextGeneratorName = "putnami"
 )
 
-// ContextPackReport is the machine-readable result of `context pack`.
-type ContextPackReport struct {
+// contextPackReport is the machine-readable result of `context pack`.
+type contextPackReport struct {
 	// Documents holds one gate-passed document per selected project, in
 	// project-id order. It is empty, never null, when no project is selected.
 	Documents []*agentcontext.Document `json:"documents"`
 	// References lists, per selected project that has any, the AI.md of each
 	// @putnami package it depends on, in project-id order. It is empty, never
 	// null, when no project has one.
-	References []ProjectReferences `json:"references"`
+	References []projectReferences `json:"references"`
 }
 
-// ContextSafetyReport is the machine-readable payload of a publish-safety
+// contextSafetyReport is the machine-readable payload of a publish-safety
 // failure, attached to the exit-2 error for the structured failure envelope.
-type ContextSafetyReport struct {
+type contextSafetyReport struct {
 	// Project is the workspace project id whose document failed the gate.
 	Project string `json:"project"`
 	// Violations lists the fail-closed publish-safety diagnostics.
-	Violations []ContextSafetyViolation `json:"violations"`
+	Violations []contextSafetyViolation `json:"violations"`
 }
 
-// ContextSafetyViolation is one publish-safety diagnostic.
-type ContextSafetyViolation struct {
+// contextSafetyViolation is one publish-safety diagnostic.
+type contextSafetyViolation struct {
 	Code    string `json:"code"`
 	Field   string `json:"field,omitempty"`
 	Message string `json:"message"`
 }
 
-// BuildDocument deterministically aggregates project p's committed facts into an
+// buildDocument deterministically aggregates project p's committed facts into an
 // agent-context Document, strictly by reference. revision and cliVersion are the
 // two non-deterministic inputs, passed as parameters so callers (and tests) pin
 // them: the command wiring resolves revision via `git rev-parse HEAD` and passes
@@ -114,7 +114,7 @@ type ContextSafetyViolation struct {
 // manifest), independently of the flags placed on the document, so a future bug
 // that references a sensitive path without flagging it makes the gate fail closed
 // rather than silently leaking a reference.
-func BuildDocument(ws *workspace.Workspace, p *workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, agentcontext.PublishSafetyOptions, error) {
+func buildDocument(ws *workspace.Workspace, p *workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, agentcontext.PublishSafetyOptions, error) {
 	projDir := filepath.Join(ws.Root, p.Path)
 	sensitive := map[string]bool{}
 
@@ -947,9 +947,9 @@ func canonicalDocumentBytes(doc *agentcontext.Document, opts agentcontext.Publis
 // failure envelope.
 func contextDocumentError(label, what string, diags []diag.Diagnostic) error {
 	errs := diag.Errors(diags)
-	report := ContextSafetyReport{Project: label}
+	report := contextSafetyReport{Project: label}
 	for _, d := range errs {
-		report.Violations = append(report.Violations, ContextSafetyViolation{Code: d.Code, Field: d.Field, Message: d.Message})
+		report.Violations = append(report.Violations, contextSafetyViolation{Code: d.Code, Field: d.Field, Message: d.Message})
 	}
 	msg := fmt.Sprintf("agent-context document for %s %s", label, what)
 	if len(errs) > 0 {
@@ -962,7 +962,7 @@ func contextDocumentError(label, what string, diags []diag.Diagnostic) error {
 // gates its canonical serialization applies. A gate failure returns an exit-2
 // classified error — no unsafe or invalid document is ever returned.
 func buildPackedDocument(ws *workspace.Workspace, p *workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, error) {
-	doc, opts, err := BuildDocument(ws, p, languages, revision, cliVersion)
+	doc, opts, err := buildDocument(ws, p, languages, revision, cliVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -972,28 +972,28 @@ func buildPackedDocument(ws *workspace.Workspace, p *workspace.Project, language
 	return doc, nil
 }
 
-// ContextPack builds and gates an agent-context document for each targeted
+// contextPack builds and gates an agent-context document for each targeted
 // project, in memory. It writes nothing. Every build runs the fail-closed
 // publish-safety gate; an unsafe document aborts the run (exit 2) and no
 // document is returned.
-func ContextPack(ws *workspace.Workspace, projects []*workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (ContextPackReport, error) {
-	report := ContextPackReport{
+func contextPack(ws *workspace.Workspace, projects []*workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (contextPackReport, error) {
+	report := contextPackReport{
 		Documents:  make([]*agentcontext.Document, 0, len(projects)),
-		References: []ProjectReferences{},
+		References: []projectReferences{},
 	}
 	resolver := newFrameworkReferenceResolver(ws)
 	for _, p := range projects {
 		doc, err := buildPackedDocument(ws, p, languages, revision, cliVersion)
 		if err != nil {
-			return ContextPackReport{}, err
+			return contextPackReport{}, err
 		}
 		report.Documents = append(report.Documents, doc)
 		refs, err := resolver.references(p)
 		if err != nil {
-			return ContextPackReport{}, err
+			return contextPackReport{}, err
 		}
 		if len(refs) > 0 {
-			report.References = append(report.References, ProjectReferences{Project: p.ID, AIDocs: refs})
+			report.References = append(report.References, projectReferences{Project: p.ID, AIDocs: refs})
 		}
 	}
 	return report, nil
@@ -1002,7 +1002,7 @@ func ContextPack(ws *workspace.Workspace, projects []*workspace.Project, languag
 // ContextPackCommand is the `putnami context pack [--project <id|name>]
 // [--task <name>]` entrypoint: it resolves the target projects and the
 // workspace revision, builds their documents, and prints them. With --task it
-// prints the task's page and its references instead (ContextTaskPack). It
+// prints the task's page and its references instead (contextTaskPack). It
 // writes no file. cliVersion is the running CLI version, stamped into every
 // document's provenance.
 func ContextPackCommand(wsRoot string, args []string, outputFormat, cliVersion string) error {
@@ -1018,7 +1018,7 @@ type ContextPackSelection struct {
 
 // ContextPackCommandWith is ContextPackCommand with the global selection. With
 // --files, or --impacted, it prints the checks that apply to the files
-// instead of the documents (ContextFileChecks).
+// instead of the documents (contextFileChecks).
 func ContextPackCommandWith(wsRoot string, args []string, outputFormat, cliVersion string, selection ContextPackSelection) error {
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {
@@ -1042,10 +1042,10 @@ func ContextPackCommandWith(wsRoot string, args []string, outputFormat, cliVersi
 			}
 			files = append(files, impacted.ChangedFiles...)
 		}
-		return renderContextFileChecks(outputFormat, ContextFileChecks(ws, files))
+		return renderContextFileChecks(outputFormat, contextFileChecks(ws, files))
 	}
 	if task, ok := parseTaskFlag(args); ok {
-		report, err := ContextTaskPack(ws, args, task)
+		report, err := contextTaskPack(ws, args, task)
 		if err != nil {
 			return err
 		}
@@ -1059,7 +1059,7 @@ func ContextPackCommandWith(wsRoot string, args []string, outputFormat, cliVersi
 	if err != nil {
 		return err
 	}
-	report, err := ContextPack(ws, projects, languages, resolveWorkspaceRevision(wsRoot), cliVersion)
+	report, err := contextPack(ws, projects, languages, resolveWorkspaceRevision(wsRoot), cliVersion)
 	if err != nil {
 		return err
 	}
@@ -1138,13 +1138,13 @@ func resolveWorkspaceRevision(wsRoot string) string {
 // holds the documents and their framework references in structured mode, or
 // otherwise each document in its canonical JSON form, followed by the list of
 // its project's framework references when it has any.
-func renderContextPack(outputFormat string, report ContextPackReport) error {
+func renderContextPack(outputFormat string, report contextPackReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
 			protocolcli.NewResultV2("context pack", report, nil))
 		return err
 	}
-	references := make(map[string]ProjectReferences, len(report.References))
+	references := make(map[string]projectReferences, len(report.References))
 	for _, refs := range report.References {
 		references[refs.Project] = refs
 	}

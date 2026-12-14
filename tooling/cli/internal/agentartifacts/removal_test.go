@@ -124,7 +124,7 @@ func TestListStatesRejectsAMisfiledRecord(t *testing.T) {
 	if err := os.WriteFile(StatePath(root, "@b/workflows"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var corrupt *CorruptStateError
+	var corrupt *corruptStateError
 	if _, err := ListStates(root); !errors.As(err, &corrupt) || !strings.Contains(err.Error(), "not the artifact this file name belongs to") {
 		t.Fatalf("error = %v, want a misfiled-record rejection", err)
 	}

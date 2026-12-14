@@ -62,19 +62,19 @@ func (e *RefusalError) Error() string {
 	return fmt.Sprintf("the credential provider refused the %s credential (%s): %s", e.Purpose, e.Code, e.Message)
 }
 
-// PublicationRefusalError is a provider's refusal of a publication-v1 or
+// publicationRefusalError is a provider's refusal of a publication-v1 or
 // uploader-v1 op: resolve, open, upload or release. Code names the refusal,
 // one of registry.PublicationRefusalCodes, registry.UploadRefusalCodes or
 // another code the provider defines, and Message is the provider's text, at
 // most registry.MaxRefusalMessageBytes. A refusal is an answer: nothing
 // retries it.
-type PublicationRefusalError struct {
+type publicationRefusalError struct {
 	Op      registry.CredentialOp
 	Code    string
 	Message string
 }
 
-func (e *PublicationRefusalError) Error() string {
+func (e *publicationRefusalError) Error() string {
 	if e.Message == "" {
 		return fmt.Sprintf("the credential provider refused %s (%s)", e.Op, e.Code)
 	}
@@ -481,7 +481,7 @@ func (s *Session) Upload(ctx context.Context, params *registry.UploadParams) (*r
 // publicationCall sends one publication-v1 or uploader-v1 op. It checks the
 // payload with the protocol's own parser before sending, so the provider
 // never receives a request this engine knows to be invalid, and it turns a
-// refusal into a *PublicationRefusalError.
+// refusal into a *publicationRefusalError.
 func publicationCall[R any](
 	ctx context.Context,
 	s *Session,
@@ -505,7 +505,7 @@ func publicationCall[R any](
 		return nil, err
 	}
 	if !response.OK {
-		return nil, &PublicationRefusalError{Op: op, Code: response.Error.Code, Message: response.Error.Message}
+		return nil, &publicationRefusalError{Op: op, Code: response.Error.Code, Message: response.Error.Message}
 	}
 	return parse(response.Payload)
 }

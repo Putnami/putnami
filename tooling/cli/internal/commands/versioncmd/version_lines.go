@@ -20,14 +20,14 @@ type LineReport struct {
 	// Release is the line's next release when no explicit tag names it. It
 	// is nil when HEAD already carries the line's release tag, which is never
 	// released again.
-	Release *ProposedRelease
+	Release *proposedRelease
 	// Commits are the commits the release's changelog renders (lineCommits),
 	// newest first.
 	Commits []gitread.Commit
 }
 
-// ProposedRelease is the version and tag a line's next release takes.
-type ProposedRelease struct {
+// proposedRelease is the version and tag a line's next release takes.
+type proposedRelease struct {
 	Version string
 	Tag     string
 }
@@ -67,7 +67,7 @@ func ReportLine(wsRoot string, head *git.Head, spec git.LineSpec) (LineReport, e
 		if err != nil {
 			return LineReport{}, err
 		}
-		report.Release = &ProposedRelease{Version: version, Tag: tag}
+		report.Release = &proposedRelease{Version: version, Tag: tag}
 	}
 	if report.Commits, err = lineCommits(wsRoot, spec); err != nil {
 		return LineReport{}, err

@@ -10,10 +10,10 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
-// RenderDiagnosticEvent renders a single diagnostic event with source context.
+// renderDiagnosticEvent renders a single diagnostic event with source context.
 // It shows the file path, line number, severity, message, and optionally
 // a code snippet from the source file with the relevant line highlighted.
-func RenderDiagnosticEvent(w io.Writer, event jobs.RawJobEvent, prefix string, useColor bool) {
+func renderDiagnosticEvent(w io.Writer, event jobs.RawJobEvent, prefix string, useColor bool) {
 	severity, _ := event.Data["severity"].(string)
 	msg, _ := event.Data["message"].(string)
 	code, _ := event.Data["code"].(string)

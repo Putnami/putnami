@@ -78,7 +78,7 @@ func TestABunLockListsItsPackages(t *testing.T) {
 		"unterminated":      `{"packages": {"a": ["a@1"]}} /* open`,
 		"a non-string head": `{"packages": {"a": [1, ""]}}`,
 	} {
-		if _, err := ReadBunLock([]byte(content)); err == nil {
+		if _, err := readBunLock([]byte(content)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}

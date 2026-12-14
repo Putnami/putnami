@@ -54,14 +54,14 @@ type SessionReportSource struct {
 // Provider keep the producer attributable without persisting the producer's
 // open result-data map.
 type SessionCoverageEntry struct {
-	Project  SessionReportProject         `json:"project"`
+	Project  sessionReportProject         `json:"project"`
 	TaskKey  string                       `json:"taskKey"`
 	Command  string                       `json:"command"`
 	Provider string                       `json:"provider,omitempty"`
 	Summary  runtimeproto.CoverageSummary `json:"summary"`
 }
 
-type SessionReportProject struct {
+type sessionReportProject struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
@@ -174,7 +174,7 @@ func validationCoverageEntries(
 		}
 		identity := job.TypedIdentity()
 		coverage = append(coverage, SessionCoverageEntry{
-			Project: SessionReportProject{
+			Project: sessionReportProject{
 				ID:   job.Project.ID,
 				Name: job.Project.Name,
 			},

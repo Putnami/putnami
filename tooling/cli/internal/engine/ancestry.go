@@ -13,16 +13,16 @@ import (
 	"go.putnami.dev/tooling/cli/internal/git"
 )
 
-// MaxAncestryCommits bounds the ancestry snapshot. A history above it is not
-// read into memory: the snapshot records ErrAncestryLimit instead, and it
+// maxAncestryCommits bounds the ancestry snapshot. A history above it is not
+// read into memory: the snapshot records errAncestryLimit instead, and it
 // contains no commit.
-const MaxAncestryCommits = 1_000_000
+const maxAncestryCommits = 1_000_000
 
-// ErrAncestryLimit reports a bound commit that reaches more than
-// MaxAncestryCommits commits.
-var ErrAncestryLimit = errors.New("the bound commit's ancestry exceeds the commit limit")
+// errAncestryLimit reports a bound commit that reaches more than
+// maxAncestryCommits commits.
+var errAncestryLimit = errors.New("the bound commit's ancestry exceeds the commit limit")
 
-// AncestrySnapshot is the set of commits the run's bound commit reaches, read
+// ancestrySnapshot is the set of commits the run's bound commit reaches, read
 // once, before the run's first hook. A run that may publish reads it there
 // because hooks and tasks run repository code, and repository code can write
 // refs, replace refs, a graft file or a commit-graph that change what git
@@ -35,10 +35,10 @@ var ErrAncestryLimit = errors.New("the bound commit's ancestry exceeds the commi
 // SourceRevision with the revision its plan names, and refuses a difference.
 //
 // Reading it never fails the run. A failure, an unreadable repository or a
-// history above MaxAncestryCommits is kept in Err, and the snapshot then
+// history above maxAncestryCommits is kept in Err, and the snapshot then
 // contains no commit, so every check against it fails closed. A nil snapshot,
 // the answer for a run that cannot publish, behaves the same way.
-type AncestrySnapshot struct {
+type ancestrySnapshot struct {
 	// root is the workspace the snapshot was read from.
 	root           string
 	sourceRevision string
@@ -51,7 +51,7 @@ type AncestrySnapshot struct {
 
 // SourceRevision is the full lowercase commit id the snapshot is bound to, or
 // "" when it could not be read.
-func (s *AncestrySnapshot) SourceRevision() string {
+func (s *ancestrySnapshot) SourceRevision() string {
 	if s == nil {
 		return ""
 	}
@@ -60,7 +60,7 @@ func (s *AncestrySnapshot) SourceRevision() string {
 
 // Commits is the number of commits the snapshot holds, the bound commit
 // included.
-func (s *AncestrySnapshot) Commits() int {
+func (s *ancestrySnapshot) Commits() int {
 	if s == nil {
 		return 0
 	}
@@ -70,21 +70,21 @@ func (s *AncestrySnapshot) Commits() int {
 // Shallow reports whether the snapshot was read from a shallow clone. A
 // shallow clone lacks part of the history, so a commit it does not contain may
 // still be an ancestor of the bound commit.
-func (s *AncestrySnapshot) Shallow() bool {
+func (s *ancestrySnapshot) Shallow() bool {
 	return s != nil && s.shallow
 }
 
 // Contains reports whether rev, a full lowercase hex commit id, is the bound
 // commit or one of its ancestors. It is false for a nil snapshot and for one
 // that recorded an error.
-func (s *AncestrySnapshot) Contains(rev string) bool {
+func (s *ancestrySnapshot) Contains(rev string) bool {
 	_, ok := s.Position(rev)
 	return ok
 }
 
 // Position is rev's index in the snapshot, in the order git lists the bound
 // commit's history: the bound commit is 0. It is false whenever Contains is.
-func (s *AncestrySnapshot) Position(rev string) (int, bool) {
+func (s *ancestrySnapshot) Position(rev string) (int, bool) {
 	if s == nil || s.err != nil {
 		return 0, false
 	}
@@ -93,7 +93,7 @@ func (s *AncestrySnapshot) Position(rev string) (int, bool) {
 }
 
 // Err is why the snapshot holds no commit, or nil when it was read whole.
-func (s *AncestrySnapshot) Err() error {
+func (s *ancestrySnapshot) Err() error {
 	if s == nil {
 		return nil
 	}
@@ -102,8 +102,8 @@ func (s *AncestrySnapshot) Err() error {
 
 // captureAncestrySnapshot reads the ancestry of the commit the run is bound
 // to, at most limit commits of it.
-func captureAncestrySnapshot(root string, limit int) *AncestrySnapshot {
-	snapshot := &AncestrySnapshot{root: filepath.Clean(root)}
+func captureAncestrySnapshot(root string, limit int) *ancestrySnapshot {
+	snapshot := &ancestrySnapshot{root: filepath.Clean(root)}
 	revision, set, err := git.BoundSourceRevision(root)
 	if err == nil && !set {
 		revision, err = git.HeadSHA(root)
@@ -123,7 +123,7 @@ func captureAncestrySnapshot(root string, limit int) *AncestrySnapshot {
 		return snapshot
 	}
 	if len(commits) > limit {
-		snapshot.err = fmt.Errorf("%w: %s reaches more than %d commits", ErrAncestryLimit, snapshot.sourceRevision, limit)
+		snapshot.err = fmt.Errorf("%w: %s reaches more than %d commits", errAncestryLimit, snapshot.sourceRevision, limit)
 		return snapshot
 	}
 	snapshot.commits = make(map[string]int, len(commits))
@@ -152,16 +152,16 @@ func CaptureAncestry(ctx context.Context, root string, commands []string, portab
 	if root == "" || !mayPublish(commands, portable, extensions) {
 		return ctx
 	}
-	return context.WithValue(ctx, ancestryContextKey{}, captureAncestrySnapshot(root, MaxAncestryCommits))
+	return context.WithValue(ctx, ancestryContextKey{}, captureAncestrySnapshot(root, maxAncestryCommits))
 }
 
 // capturedAncestry is the snapshot CaptureAncestry read for the workspace at
 // root, or nil.
-func capturedAncestry(ctx context.Context, root string) *AncestrySnapshot {
+func capturedAncestry(ctx context.Context, root string) *ancestrySnapshot {
 	if ctx == nil {
 		return nil
 	}
-	snapshot, _ := ctx.Value(ancestryContextKey{}).(*AncestrySnapshot)
+	snapshot, _ := ctx.Value(ancestryContextKey{}).(*ancestrySnapshot)
 	if snapshot == nil || snapshot.root != filepath.Clean(root) {
 		return nil
 	}
@@ -175,7 +175,7 @@ func capturedAncestry(ctx context.Context, root string) *AncestrySnapshot {
 // a command that publishes by its traits relies on the adapter's capture
 // (CaptureAncestry). A watch iteration reads none: repository code has
 // already run in its session, so a snapshot read there would not precede it.
-func runAncestry(ctx context.Context, req *Request) *AncestrySnapshot {
+func runAncestry(ctx context.Context, req *Request) *ancestrySnapshot {
 	if req.watchIteration {
 		return nil
 	}
@@ -185,7 +185,7 @@ func runAncestry(ctx context.Context, req *Request) *AncestrySnapshot {
 	if !mayPublish(nil, req.Portable.invocation(), nil) {
 		return nil
 	}
-	return captureAncestrySnapshot(req.WorkspaceRoot, MaxAncestryCommits)
+	return captureAncestrySnapshot(req.WorkspaceRoot, maxAncestryCommits)
 }
 
 // mayPublish reports whether an invocation may publish: a bound request that

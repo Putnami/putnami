@@ -75,7 +75,7 @@ type invocation struct {
 	// expectSHA is the sha a URL target must report on /version.
 	expectSHA string
 	// platformPrefix is where /readyz and /version are mounted. Empty reads
-	// it from the route inventory (ResolvePlatform).
+	// it from the route inventory (resolvePlatform).
 	platformPrefix string
 	// readyTimeout bounds readiness; zero means the default.
 	readyTimeout time.Duration
@@ -85,14 +85,14 @@ type invocation struct {
 	printContract bool
 }
 
-// VerdictError is the failure of a verdict that is not passed. It carries the
+// verdictError is the failure of a verdict that is not passed. It carries the
 // verdict so the structured failure envelope still delivers it.
-type VerdictError struct {
+type verdictError struct {
 	// Verdict is the non-pass verdict.
 	Verdict *qualifyproto.Verdict
 }
 
-func (e *VerdictError) Error() string {
+func (e *verdictError) Error() string {
 	return fmt.Sprintf("qualify %s: verdict %s", e.Verdict.Project, e.Verdict.State)
 }
 
@@ -122,9 +122,9 @@ func Run(req Request) int {
 	// Without --platform-prefix, the route inventory names where /readyz and
 	// /version are mounted, and whether /readyz is served at all: the same file
 	// the contract is derived from.
-	platform, err := ResolvePlatform(req.Workspace, project, inv.platformPrefix)
+	platform, err := resolvePlatform(req.Workspace, project, inv.platformPrefix)
 	if err != nil {
-		var ambiguous *AmbiguousPlatformPrefixError
+		var ambiguous *ambiguousPlatformPrefixError
 		if errors.As(err, &ambiguous) {
 			err = protocolcli.Classify(err, protocolcli.ErrInvalidConfig)
 		}
@@ -132,7 +132,7 @@ func Run(req Request) int {
 	}
 	contract, unsupported, err := Derive(req.Workspace, project, platform.Prefix)
 	if err != nil {
-		var invalid *InvalidInventoryError
+		var invalid *invalidInventoryError
 		if errors.As(err, &invalid) {
 			err = protocolcli.Classify(err, protocolcli.ErrInvalidConfig)
 		}
@@ -142,7 +142,7 @@ func Run(req Request) int {
 		if out.structured() {
 			return out.document(contract)
 		}
-		if err := RenderContractText(out.stdout, contract, unsupported); err != nil {
+		if err := renderContractText(out.stdout, contract, unsupported); err != nil {
 			return out.failure(nil, err)
 		}
 		return protocolcli.ExitSuccess
@@ -169,16 +169,16 @@ func Run(req Request) int {
 		if out.structured() {
 			return out.document(verdict)
 		}
-		if err := RenderVerdictText(out.stdout, verdict); err != nil {
+		if err := renderVerdictText(out.stdout, verdict); err != nil {
 			return out.failure(nil, err)
 		}
 		return protocolcli.ExitSuccess
 	}
-	verdictErr := &VerdictError{Verdict: verdict}
+	verdictErr := &verdictError{Verdict: verdict}
 	if out.structured() {
 		return out.failure(verdict, verdictErr)
 	}
-	if err := RenderVerdictText(out.stdout, verdict); err != nil {
+	if err := renderVerdictText(out.stdout, verdict); err != nil {
 		return out.failure(nil, err)
 	}
 	return out.failure(nil, verdictErr)
@@ -244,7 +244,7 @@ func resolveProjectSelector(ws *compose.Workspace, selector string) *compose.Pro
 // the cause.
 func newTarget(req Request, inv invocation, project *compose.Project) (Target, error) {
 	if inv.target != TargetLocal {
-		target, err := NewURLTarget(inv.target, inv.expectSHA)
+		target, err := newURLTarget(inv.target, inv.expectSHA)
 		if err != nil {
 			return nil, protocolcli.Usagef("%v", err)
 		}
@@ -267,7 +267,7 @@ func newTarget(req Request, inv invocation, project *compose.Project) (Target, e
 	} else {
 		options.Failures = req.Stderr
 	}
-	return NewLocalTarget(options)
+	return newLocalTarget(options)
 }
 
 // validate refuses an invocation that cannot run before any file is read.
@@ -290,13 +290,13 @@ func validate(inv invocation) error {
 	case inv.target == TargetLocal:
 		return nil
 	}
-	if _, err := ParseTargetURL(inv.target); err != nil {
+	if _, err := parseTargetURL(inv.target); err != nil {
 		return protocolcli.Usagef("%v", err)
 	}
 	if inv.expectSHA == "" {
 		return protocolcli.Usagef("--expect-sha is required with a URL target: a verdict must name the build it proves")
 	}
-	if err := ValidateExpectSHA(inv.expectSHA); err != nil {
+	if err := validateExpectSHA(inv.expectSHA); err != nil {
 		return protocolcli.Usagef("%v", err)
 	}
 	return nil

@@ -28,8 +28,8 @@ func TestValidatePin_RejectsUnusablePins(t *testing.T) {
 	}
 	for name, entry := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := ValidatePin(testArtifactName, entry); err == nil {
-				t.Fatalf("ValidatePin(%+v) = nil, want an error", entry)
+			if err := validatePin(testArtifactName, entry); err == nil {
+				t.Fatalf("validatePin(%+v) = nil, want an error", entry)
 			}
 			dir, _ := buildArtifactTree(t, testArtifactName, "1.0.0", defaultWorkflowFiles())
 			if _, err := LoadArtifact(dir, testArtifactName, entry); err == nil {

@@ -61,7 +61,7 @@ func newIterationSession(cfg SessionConfig) *Session {
 	}
 	return &Session{
 		cfg:       cfg,
-		watchRend: NewWatchRenderer(cfg.Renderer, &syncBuffer{}, cfg.ServeMode),
+		watchRend: newWatchRenderer(cfg.Renderer, &syncBuffer{}, cfg.ServeMode),
 	}
 }
 
@@ -139,7 +139,7 @@ func TestRunIterationForProjects_ExitCodes(t *testing.T) {
 			runner := &recordingRunner{outcome: tc.outcome}
 			out := &syncBuffer{}
 			s := newIterationSession(SessionConfig{RunIteration: runner.run})
-			s.watchRend = NewWatchRenderer(&fakeRenderer{}, out, false)
+			s.watchRend = newWatchRenderer(&fakeRenderer{}, out, false)
 
 			code := s.runIterationForProjects(context.Background(), s.cfg.Workspace.Projects, nil)
 
@@ -158,7 +158,7 @@ func TestRunIterationForProjects_ExitCodes(t *testing.T) {
 
 func TestWaitForWorkspaceQuiet_ReturnsOnContextCancel(t *testing.T) {
 	tmp := t.TempDir()
-	w := NewWatcher(WatcherConfig{
+	w := NewWatcher(watcherConfig{
 		Roots:        []string{tmp},
 		PollInterval: 5 * time.Millisecond,
 	})
@@ -184,7 +184,7 @@ func TestWaitForWorkspaceQuiet_ReturnsOnContextCancel(t *testing.T) {
 
 func TestWaitForWorkspaceQuiet_ReturnsAfterQuietPeriod(t *testing.T) {
 	tmp := t.TempDir()
-	w := NewWatcher(WatcherConfig{
+	w := NewWatcher(watcherConfig{
 		Roots:        []string{tmp},
 		PollInterval: 5 * time.Millisecond,
 	})

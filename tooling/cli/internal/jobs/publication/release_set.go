@@ -301,12 +301,12 @@ type releaseMemberRoute struct {
 	publishStep      string
 }
 
-// ReleaseSetMeasuresAgainstHead reports whether the engine must hand the
+// releaseSetMeasuresAgainstHead reports whether the engine must hand the
 // whole workspace to the coordinator instead of resolving a git baseline: an
 // --impacted release-set transaction that consumes no release set measures
 // impact against the channel head's recorded fingerprints, so a diff that may
 // be stale after a CI gap must not narrow the candidates first.
-func ReleaseSetMeasuresAgainstHead(options ReleaseSetOptions) bool {
+func releaseSetMeasuresAgainstHead(options ReleaseSetOptions) bool {
 	return RequestedReleaseSetMode(options) == ReleaseSetImpacted &&
 		!options.PlannedPublish && !options.ConsumesReleaseSet
 }
@@ -465,23 +465,23 @@ type ReleaseSetRequest struct {
 // declared distribution policy, and whether HEAD's tag makes this publication a
 // line's cohort.
 func BuildReleaseSetOptions(request ReleaseSetRequest) (ReleaseSetOptions, error) {
-	channels, err := ParseReleaseSetChannels(request.Channel)
+	channels, err := parseReleaseSetChannels(request.Channel)
 	if err != nil {
 		return ReleaseSetOptions{}, cmderr.Usagef("%v", err)
 	}
-	baselineChannel, err := ParseReleaseSetBaselineChannel(request.BaselineChannel, channels)
+	baselineChannel, err := parseReleaseSetBaselineChannel(request.BaselineChannel, channels)
 	if err != nil {
 		return ReleaseSetOptions{}, cmderr.Usagef("%v", err)
 	}
-	inheritChannel, err := ParseReleaseSetInheritChannel(request.InheritChannel, channels, baselineChannel)
+	inheritChannel, err := parseReleaseSetInheritChannel(request.InheritChannel, channels, baselineChannel)
 	if err != nil {
 		return ReleaseSetOptions{}, cmderr.Usagef("%v", err)
 	}
-	reuseChannel, err := ParseReleaseSetReuseChannel(request.ReuseChannel, channels, baselineChannel, inheritChannel)
+	reuseChannel, err := parseReleaseSetReuseChannel(request.ReuseChannel, channels, baselineChannel, inheritChannel)
 	if err != nil {
 		return ReleaseSetOptions{}, cmderr.Usagef("%v", err)
 	}
-	reuseSourceRevision, err := ParseReleaseSetReuseSourceRevision(request.ReuseSourceRevision, reuseChannel)
+	reuseSourceRevision, err := parseReleaseSetReuseSourceRevision(request.ReuseSourceRevision, reuseChannel)
 	if err != nil {
 		return ReleaseSetOptions{}, cmderr.Usagef("%v", err)
 	}
@@ -490,7 +490,7 @@ func BuildReleaseSetOptions(request ReleaseSetRequest) (ReleaseSetOptions, error
 	// lint/test/build gate that never consults it.
 	var policy *ciproto.Distribution
 	if distributingRun(request) {
-		if policy, err = LoadDistributionPolicy(request.WorkspaceRoot); err != nil {
+		if policy, err = loadDistributionPolicy(request.WorkspaceRoot); err != nil {
 			return ReleaseSetOptions{}, err
 		}
 	}
@@ -573,12 +573,12 @@ func taggedRunLine(publishes bool, versions cachekey.RunVersions, scope string) 
 		len(tagged), strings.Join(names, ", "))
 }
 
-// ParseReleaseSetChannels reads the `--channel a,b` list into the exact
+// parseReleaseSetChannels reads the `--channel a,b` list into the exact
 // channel names one publication advances: trimmed, unique, order preserved,
 // every one of them portable. An unusable name is refused here rather than
 // after the upload, where the registry's own answer names a concept the caller
 // never asked for.
-func ParseReleaseSetChannels(raw string) ([]string, error) {
+func parseReleaseSetChannels(raw string) ([]string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return nil, nil
 	}
@@ -607,7 +607,7 @@ func ParseReleaseSetChannels(raw string) ([]string, error) {
 	return channels, nil
 }
 
-// ParseReleaseSetBaselineChannel reads the `--baseline-channel <name>` value:
+// parseReleaseSetBaselineChannel reads the `--baseline-channel <name>` value:
 // one portable channel name the publication READS and never advances, or "" for
 // none.
 //
@@ -622,7 +622,7 @@ func ParseReleaseSetChannels(raw string) ([]string, error) {
 // cannot also read a baseline. Saying so at parse time costs nothing and names
 // the flag; discovering it at the provider would name a limit the caller never
 // asked about.
-func ParseReleaseSetBaselineChannel(raw string, advanced []string) (string, error) {
+func parseReleaseSetBaselineChannel(raw string, advanced []string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" {
 		return "", nil
@@ -639,7 +639,7 @@ func ParseReleaseSetBaselineChannel(raw string, advanced []string) (string, erro
 	return name, nil
 }
 
-// ParseReleaseSetInheritChannel reads the `--inherit-channel <name>` value:
+// parseReleaseSetInheritChannel reads the `--inherit-channel <name>` value:
 // one portable channel name the publication READS, never advances, and
 // inherits from, or "" for none.
 //
@@ -650,7 +650,7 @@ func ParseReleaseSetBaselineChannel(raw string, advanced []string) (string, erro
 // The bound is the baseline's: the ONE resolve names the advanced channels,
 // the baseline and the inherit channel, and a resolve request carries at most
 // MaxChannelsPerRelease channels.
-func ParseReleaseSetInheritChannel(raw string, advanced []string, baseline string) (string, error) {
+func parseReleaseSetInheritChannel(raw string, advanced []string, baseline string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" {
 		return "", nil
@@ -671,7 +671,7 @@ func ParseReleaseSetInheritChannel(raw string, advanced []string, baseline strin
 	return name, nil
 }
 
-// ParseReleaseSetReuseChannel reads the `--reuse-channel <name>` value: one
+// parseReleaseSetReuseChannel reads the `--reuse-channel <name>` value: one
 // portable channel name the publication READS and never advances, or "" for
 // none.
 //
@@ -686,7 +686,7 @@ func ParseReleaseSetInheritChannel(raw string, advanced []string, baseline strin
 // The bound is the baseline's: the ONE resolve names the advanced channels,
 // the baseline, the inherit channel and the reuse channel, and a resolve
 // request carries at most MaxChannelsPerRelease channels.
-func ParseReleaseSetReuseChannel(raw string, advanced []string, baseline, inherit string) (string, error) {
+func parseReleaseSetReuseChannel(raw string, advanced []string, baseline, inherit string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" {
 		return "", nil
@@ -716,7 +716,7 @@ func ParseReleaseSetReuseChannel(raw string, advanced []string, baseline, inheri
 	return name, nil
 }
 
-// ParseReleaseSetReuseSourceRevision reads the `--reuse-source-revision
+// parseReleaseSetReuseSourceRevision reads the `--reuse-source-revision
 // <commit>` value against the parsed reuse channel. The two flags go together:
 // a reuse channel names where artifacts may come from, and this revision names
 // the only build whose artifacts may be reused, the channel's reviewed final
@@ -727,7 +727,7 @@ func ParseReleaseSetReuseChannel(raw string, advanced []string, baseline, inheri
 // The value is held to the rule PUTNAMI_SOURCE_REVISION follows: trimmed,
 // lowercased, and a full 40-hex commit, the shape a release-set member
 // records.
-func ParseReleaseSetReuseSourceRevision(raw, reuseChannel string) (string, error) {
+func parseReleaseSetReuseSourceRevision(raw, reuseChannel string) (string, error) {
 	revision := strings.ToLower(strings.TrimSpace(raw))
 	switch {
 	case revision == "" && reuseChannel == "":
@@ -800,7 +800,7 @@ func releaseSetBaselineHead(
 	return nil, ""
 }
 
-// ValidateReleaseSetSelection rejects a publish that names a channel the
+// validateReleaseSetSelection rejects a publish that names a channel the
 // release-set coordinator owns but a selection the coordinator cannot serve.
 //
 // A named channel only enters release-set coordination through --all or
@@ -811,12 +811,12 @@ func releaseSetBaselineHead(
 // channel the release creates (D1, D2). A tree with uncommitted changes is
 // refused there, because the tag would then name content that is not what was
 // tagged.
-func ValidateReleaseSetSelection(options ReleaseSetOptions) error {
+func validateReleaseSetSelection(options ReleaseSetOptions) error {
 	if !options.Publishes && !options.PlannedPublish {
 		return nil
 	}
 	for _, name := range options.Channels {
-		if ProtectedChannel(options.Policy, name) {
+		if protectedChannel(options.Policy, name) {
 			return cmderr.Usagef("channel %s is protected; only a user moves it, with the release-set provider's channel command", name)
 		}
 	}
@@ -1004,13 +1004,13 @@ func ReleaseSetPlansEveryProject(options ReleaseSetOptions) bool {
 	if options.PlannedPublish {
 		return false
 	}
-	return RequestedReleaseSetMode(options) == ReleaseSetAll || ReleaseSetMeasuresAgainstHead(options)
+	return RequestedReleaseSetMode(options) == ReleaseSetAll || releaseSetMeasuresAgainstHead(options)
 }
 
-// TaggedReleaseSetPublish reports a publish that HEAD's tag turned into its
+// taggedReleaseSetPublish reports a publish that HEAD's tag turned into its
 // line's cohort. It is the one predicate every tagged behavior reads, so the
 // engine's precomputed flag and the run's own versions can never disagree.
-func TaggedReleaseSetPublish(options ReleaseSetOptions) bool {
+func taggedReleaseSetPublish(options ReleaseSetOptions) bool {
 	return taggedLineVersion(options) != nil
 }
 
@@ -1045,12 +1045,12 @@ func taggedReleaseChannel(options ReleaseSetOptions) (string, error) {
 	return channel, nil
 }
 
-// PlannedCommandProjects returns the deterministic project selection actually
+// plannedCommandProjects returns the deterministic project selection actually
 // represented by the planned jobs include accepts. It is used only after
 // planning, so a dependent command's local apps/projectIf policy — not the
 // outer CLI's wider selection — defines the publish jobs the release set may
 // rely on. include is never called with a job that has no definition.
-func PlannedCommandProjects(planned []*jobmodel.ScheduledJob, include func(*jobmodel.ScheduledJob) bool) []*workspace.Project {
+func plannedCommandProjects(planned []*jobmodel.ScheduledJob, include func(*jobmodel.ScheduledJob) bool) []*workspace.Project {
 	byID := make(map[string]*workspace.Project)
 	for _, job := range planner.SchedulableJobs(planned) {
 		if job == nil || job.JobDef == nil || !include(job) {
@@ -1096,7 +1096,7 @@ func PrepareDependentRun(
 	if err != nil {
 		return nil, fmt.Errorf("release-set publish: %w", err)
 	}
-	if err := PrepareDeployTargets(ctx, deploy, ws, discovered, planned, run != nil); err != nil {
+	if err := prepareDeployTargets(ctx, deploy, ws, discovered, planned, run != nil); err != nil {
 		return nil, err
 	}
 	return run, nil
@@ -1117,7 +1117,7 @@ func prepareDependentReleaseSet(
 	if prepared != nil || (len(options.Channels) == 0 && !options.Tagged) {
 		return prepared, nil
 	}
-	projects := PlannedCommandProjects(planned, jobmodel.PublishesToRegistry)
+	projects := plannedCommandProjects(planned, jobmodel.PublishesToRegistry)
 	if len(projects) == 0 {
 		return nil, nil
 	}
@@ -1243,7 +1243,7 @@ func PrepareReleaseSet(
 	if fingerprints != nil {
 		options.Fingerprints = fingerprints
 	}
-	if err := ValidateReleaseSetSelection(options); err != nil {
+	if err := validateReleaseSetSelection(options); err != nil {
 		return nil, err
 	}
 	mode := RequestedReleaseSetMode(options)
@@ -1359,7 +1359,7 @@ func prepareReleaseSetRun(
 	}
 	run := &ReleaseSetRun{
 		plan: plan, provider: provider, dryRun: options.DryRun,
-		headMeasured: ReleaseSetMeasuresAgainstHead(options), routes: routes,
+		headMeasured: releaseSetMeasuresAgainstHead(options), routes: routes,
 		sourceRevision: provenance.revision,
 		sourceTree:     provenance.tree, root: ws.Root,
 		publication:        publication,
@@ -1371,10 +1371,10 @@ func prepareReleaseSetRun(
 	if run.immutableChannel, err = taggedReleaseChannel(options); err != nil {
 		return nil, err
 	}
-	if run.visibility, err = BuildVisibilityChain(ws, options.Policy, options.Visibility, plan.Members); err != nil {
+	if run.visibility, err = buildVisibilityChain(ws, options.Policy, options.Visibility, plan.Members); err != nil {
 		return nil, err
 	}
-	if run.mirrors, err = BuildMirrorTargets(options.Policy); err != nil {
+	if run.mirrors, err = buildMirrorTargets(options.Policy); err != nil {
 		return nil, err
 	}
 	if run.channelLevels, err = releaseChannelLevels(options.Policy, plan.Channels); err != nil {
@@ -1433,13 +1433,13 @@ func resolveReleaseSetHeads(
 // releaseChannelLevels resolves the level every listed channel confers. A
 // channel the repository is silent about confers the repository level.
 func releaseChannelLevels(policy *ciproto.Distribution, channels []string) (map[string]distribution.Visibility, error) {
-	repo, err := RepoVisibility(policy)
+	repo, err := repoVisibility(policy)
 	if err != nil {
 		return nil, err
 	}
 	levels := make(map[string]distribution.Visibility, len(channels))
 	for _, name := range channels {
-		level, err := ChannelVisibility(policy, name, repo)
+		level, err := channelVisibility(policy, name, repo)
 		if err != nil {
 			return nil, err
 		}
@@ -1539,7 +1539,7 @@ func PrepareReleaseSetRun(
 	// Fingerprinting assumes a coordinator-owned selection and may otherwise
 	// report a missing package route for an unrelated workspace member instead
 	// of the actionable --all/--impacted usage error.
-	if err := ValidateReleaseSetSelection(options); err != nil {
+	if err := validateReleaseSetSelection(options); err != nil {
 		return nil, err
 	}
 	options, err := resolveSelectionFingerprints(options, ws, discovered, keying, commandParams, cache)
@@ -1605,7 +1605,7 @@ func resolveSelectionFingerprints(
 		return options, err
 	}
 	options.Profiles = profiles
-	members, err := ReleaseSetMembers(ws.Projects, profiles)
+	members, err := releaseSetMembers(ws.Projects, profiles)
 	if err != nil {
 		return options, err
 	}
@@ -2131,11 +2131,11 @@ func releaseProjects(projects []*workspace.Project, profiles *extproto.ProfileRe
 	return result, nil
 }
 
-// ReleaseSetMembers projects the workspace's release-set members onto the
+// releaseSetMembers projects the workspace's release-set members onto the
 // project that produces each one. The engine needs exactly this to compute one
 // selection fingerprint per member, before it knows whether a plan will be
 // built at all.
-func ReleaseSetMembers(projects []*workspace.Project, profiles *extproto.ProfileRegistry) (map[string]*workspace.Project, error) {
+func releaseSetMembers(projects []*workspace.Project, profiles *extproto.ProfileRegistry) (map[string]*workspace.Project, error) {
 	candidates, err := releaseProjects(projects, profiles, nil)
 	if err != nil {
 		return nil, err
@@ -2209,7 +2209,7 @@ func buildReleaseSetPlan(
 		return nil, err
 	}
 
-	tagged := TaggedReleaseSetPublish(options)
+	tagged := taggedReleaseSetPublish(options)
 	keys := slices.Sorted(maps.Keys(candidates))
 	selected := make(map[string]struct{}, len(keys))
 	for _, key := range keys {
@@ -2388,7 +2388,7 @@ func reuseSelectedMembers(
 	floors map[string][]string,
 	reuseHead *distribution.ChannelHead,
 ) (map[string]distribution.ReleaseSetMember, error) {
-	if options.ReuseChannel == "" || options.ReuseSourceRevision == "" || options.All || TaggedReleaseSetPublish(options) ||
+	if options.ReuseChannel == "" || options.ReuseSourceRevision == "" || options.All || taggedReleaseSetPublish(options) ||
 		reuseHead == nil || len(selected) == 0 {
 		return nil, nil
 	}
@@ -3170,7 +3170,7 @@ func (run *ReleaseSetRun) commit(ctx context.Context, results map[string]*jobmod
 		}
 		channels = append(channels, request)
 	}
-	mirrors, withheld := ReleasedMirrorTargets(run.mirrors, finalSet.Members)
+	mirrors, withheld := releasedMirrorTargets(run.mirrors, finalSet.Members)
 	reportWithheldMirrors(run.mirrors, withheld)
 	request := &distribution.ReleaseRequest{
 		ProtocolVersion: distribution.ProtocolVersion,

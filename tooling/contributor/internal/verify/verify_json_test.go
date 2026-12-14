@@ -230,7 +230,7 @@ func TestVerifierHelpWinsOverEveryOtherArgument(t *testing.T) {
 	if err := (Verifier{Dir: t.TempDir(), Stdout: &stdout}).Run([]string{"--record", "--help", "--unknown"}); err != nil {
 		t.Fatalf("Run = %v, want nil", err)
 	}
-	if stdout.String() != VerifyUsage {
+	if stdout.String() != verifyUsage {
 		t.Fatalf("stdout = %q, want the usage line", stdout.String())
 	}
 }

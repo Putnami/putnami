@@ -19,13 +19,13 @@ func TestResolveHTTPTimeout(t *testing.T) {
 		in   string
 		want time.Duration
 	}{
-		{"empty falls back to default", "", DefaultHTTPTimeout},
+		{"empty falls back to default", "", defaultHTTPTimeout},
 		{"duration string", "90s", 90 * time.Second},
 		{"minutes", "2m", 2 * time.Minute},
 		{"bare integer = seconds", "120", 120 * time.Second},
-		{"invalid input falls back", "not-a-duration", DefaultHTTPTimeout},
-		{"negative zero falls back", "0", DefaultHTTPTimeout},
-		{"negative falls back", "-5", DefaultHTTPTimeout},
+		{"invalid input falls back", "not-a-duration", defaultHTTPTimeout},
+		{"negative zero falls back", "0", defaultHTTPTimeout},
+		{"negative falls back", "-5", defaultHTTPTimeout},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -111,8 +111,8 @@ func TestDoWithRetry_StopsAfterMaxAttempts(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error after exhausting retries")
 	}
-	if got := len(srv.Requests()); got != HTTPRetryAttempts {
-		t.Errorf("expected %d calls, got %d", HTTPRetryAttempts, got)
+	if got := len(srv.Requests()); got != httpRetryAttempts {
+		t.Errorf("expected %d calls, got %d", httpRetryAttempts, got)
 	}
 }
 

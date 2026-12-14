@@ -31,7 +31,7 @@ import (
 // guessed at, because a wrong contract record is worse than a missing one: the
 // slice that requires contract v3 reads this field to fail closed.
 
-// migrate vnext outcomes (also VNextReport.Outcome).
+// migrate vnext outcomes (also vNextReport.Outcome).
 const (
 	// VNextOutcomeClean means the lock is already at the target format and
 	// every resolvable manifest's contract is recorded correctly.
@@ -42,7 +42,7 @@ const (
 	VNextOutcomeApplied = "applied"
 )
 
-// migrate vnext change kinds (VNextChange.Kind).
+// migrate vnext change kinds (vNextChange.Kind).
 const (
 	// VNextChangeLockVersion is the format version bump itself.
 	VNextChangeLockVersion = "lockVersion"
@@ -51,7 +51,7 @@ const (
 	VNextChangeTaskContract = "taskContract"
 )
 
-// migrate vnext drift reasons (VNextDrift.Reason).
+// migrate vnext drift reasons (vNextDrift.Reason).
 const (
 	// VNextDriftManifestUnavailable: the locked extension is not installed, so
 	// its contract level cannot be read.
@@ -60,8 +60,8 @@ const (
 	VNextDriftManifestUnreadable = "manifestUnreadable"
 )
 
-// VNextReport is the machine-readable result of `putnami migrate vnext`.
-type VNextReport struct {
+// vNextReport is the machine-readable result of `putnami migrate vnext`.
+type vNextReport struct {
 	// Lock is the lock file name this report describes.
 	Lock string `json:"lock"`
 	// LockVersion is the format version the lock carries on disk.
@@ -74,15 +74,15 @@ type VNextReport struct {
 	// Changes are the mechanical conversions --apply performs (or performed),
 	// in a deterministic order: the version bump first, then one entry per
 	// extension in name order.
-	Changes []VNextChange `json:"changes,omitempty"`
+	Changes []vNextChange `json:"changes,omitempty"`
 	// Drift lists locked extensions whose contract level could not be read, in
 	// name order. These are reported, never guessed, and do not fail --check:
 	// they are fixed by installing the extension, not by migrating the lock.
-	Drift []VNextDrift `json:"drift,omitempty"`
+	Drift []vNextDrift `json:"drift,omitempty"`
 }
 
-// VNextChange is one mechanical conversion.
-type VNextChange struct {
+// vNextChange is one mechanical conversion.
+type vNextChange struct {
 	// Kind is VNextChangeLockVersion or VNextChangeTaskContract.
 	Kind string `json:"kind"`
 	// Extension names the lock entry a taskContract change applies to, and is
@@ -94,8 +94,8 @@ type VNextChange struct {
 	To int `json:"to"`
 }
 
-// VNextDrift is one locked extension whose declared contract could not be read.
-type VNextDrift struct {
+// vNextDrift is one locked extension whose declared contract could not be read.
+type vNextDrift struct {
 	// Extension is the locked extension name.
 	Extension string `json:"extension"`
 	// Reason is VNextDriftManifestUnavailable or VNextDriftManifestUnreadable.
@@ -153,8 +153,8 @@ func MigrateVNext(root string, apply bool, outputFormat string) error {
 // planVNextMigration computes the conversion without touching anything. The
 // same plan drives --check and --apply, so what --check reports is exactly what
 // --apply writes.
-func planVNextMigration(root string, lf *lockfile.LockFile) VNextReport {
-	report := VNextReport{
+func planVNextMigration(root string, lf *lockfile.LockFile) vNextReport {
+	report := vNextReport{
 		Lock:          lockfile.LockFilename,
 		LockVersion:   lf.Version,
 		TargetVersion: lockfile.MaxSupportedVersion,
@@ -162,7 +162,7 @@ func planVNextMigration(root string, lf *lockfile.LockFile) VNextReport {
 	}
 
 	if lf.Version < lockfile.MaxSupportedVersion {
-		report.Changes = append(report.Changes, VNextChange{
+		report.Changes = append(report.Changes, vNextChange{
 			Kind: VNextChangeLockVersion,
 			From: lf.Version,
 			To:   lockfile.MaxSupportedVersion,
@@ -190,7 +190,7 @@ func planVNextMigration(root string, lf *lockfile.LockFile) VNextReport {
 		if entry.TaskContract == contract {
 			continue
 		}
-		report.Changes = append(report.Changes, VNextChange{
+		report.Changes = append(report.Changes, vNextChange{
 			Kind:      VNextChangeTaskContract,
 			Extension: name,
 			From:      entry.TaskContract,
@@ -206,7 +206,7 @@ func planVNextMigration(root string, lf *lockfile.LockFile) VNextReport {
 
 // applyVNextMigration folds the planned contract records into lf. The version
 // projection is MigrateLockFileToCurrent's job, so it is not replayed here.
-func applyVNextMigration(lf *lockfile.LockFile, report VNextReport) {
+func applyVNextMigration(lf *lockfile.LockFile, report vNextReport) {
 	for _, change := range report.Changes {
 		if change.Kind != VNextChangeTaskContract {
 			continue
@@ -225,7 +225,7 @@ func applyVNextMigration(lf *lockfile.LockFile, report VNextReport) {
 // could not. Probe order is fixed (stable symlink, versioned artifact
 // directory) so the answer does not depend on the environment beyond which of
 // them exists.
-func installedTaskContract(root, name, version string) (int, *VNextDrift) {
+func installedTaskContract(root, name, version string) (int, *vNextDrift) {
 	for _, dir := range installedExtensionDirs(root, name, version) {
 		path := filepath.Join(dir, extension.ManifestFilename)
 		if _, err := os.Stat(path); err != nil {
@@ -233,7 +233,7 @@ func installedTaskContract(root, name, version string) (int, *VNextDrift) {
 		}
 		manifest, err := extension.LoadManifest(path)
 		if err != nil {
-			return 0, &VNextDrift{
+			return 0, &vNextDrift{
 				Extension: name,
 				Reason:    VNextDriftManifestUnreadable,
 				Detail:    err.Error(),
@@ -241,7 +241,7 @@ func installedTaskContract(root, name, version string) (int, *VNextDrift) {
 		}
 		return extension.ManifestProtocolVersion(manifest), nil
 	}
-	return 0, &VNextDrift{Extension: name, Reason: VNextDriftManifestUnavailable}
+	return 0, &vNextDrift{Extension: name, Reason: VNextDriftManifestUnavailable}
 }
 
 // installedExtensionDirs lists the directories an installed extension's
@@ -259,7 +259,7 @@ func installedExtensionDirs(root, name, version string) []string {
 // envelope and a pending migration emits nothing here — the dispatcher writes
 // the failure envelope with the report attached via WithResultData, exactly as
 // `contracts check` does.
-func renderVNextCheck(outputFormat string, report VNextReport) error {
+func renderVNextCheck(outputFormat string, report vNextReport) error {
 	err := vnextCheckError(report)
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		if err == nil {
@@ -274,7 +274,7 @@ func renderVNextCheck(outputFormat string, report VNextReport) error {
 
 // renderVNextApply writes the apply result. Applying is a success either way:
 // a lock that needed nothing is as migrated as one that was just converted.
-func renderVNextApply(outputFormat string, report VNextReport) error {
+func renderVNextApply(outputFormat string, report vNextReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
 			protocolcli.NewResultV2("migrate vnext", report, nil))
@@ -286,7 +286,7 @@ func renderVNextApply(outputFormat string, report VNextReport) error {
 
 // vnextCheckError classifies a pending migration as an invalid-config failure
 // (exit 2) carrying the report, and suggests the command that fixes it.
-func vnextCheckError(report VNextReport) error {
+func vnextCheckError(report vNextReport) error {
 	if report.Outcome != VNextOutcomeMigrate {
 		return nil
 	}
@@ -298,7 +298,7 @@ func vnextCheckError(report VNextReport) error {
 }
 
 // printVNextReport prints the human-readable summary.
-func printVNextReport(w *os.File, report VNextReport) {
+func printVNextReport(w *os.File, report vNextReport) {
 	iox.Fprintf(w, "\n  Lock migration (%s)\n\n", report.Lock)
 	iox.Fprintf(w, "    format version: %d → %d\n", report.LockVersion, report.TargetVersion)
 
@@ -326,7 +326,7 @@ func printVNextReport(w *os.File, report VNextReport) {
 	iox.Fprintln(w)
 }
 
-func printVNextChanges(w *os.File, changes []VNextChange) {
+func printVNextChanges(w *os.File, changes []vNextChange) {
 	for _, change := range changes {
 		switch change.Kind {
 		case VNextChangeLockVersion:
@@ -347,7 +347,7 @@ func vnextContractLabel(version int) string {
 	return fmt.Sprintf("v%d", version)
 }
 
-func vnextDriftMessage(drift VNextDrift) string {
+func vnextDriftMessage(drift vNextDrift) string {
 	switch drift.Reason {
 	case VNextDriftManifestUnreadable:
 		return "manifest did not load (" + drift.Detail + ")"

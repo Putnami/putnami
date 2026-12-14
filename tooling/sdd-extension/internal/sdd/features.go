@@ -82,8 +82,8 @@ type FeatureCounts struct {
 	Unclassified       int `json:"unclassified"`
 }
 
-// FeatureDiagnosticCounts makes warning-only validation success explicit.
-type FeatureDiagnosticCounts struct {
+// featureDiagnosticCounts makes warning-only validation success explicit.
+type featureDiagnosticCounts struct {
 	Errors   int `json:"errors"`
 	Warnings int `json:"warnings"`
 	Info     int `json:"info"`
@@ -97,7 +97,7 @@ type FeatureValidationReport struct {
 	Selection   SelectionReport         `json:"selection"`
 	Summary     FeatureCounts           `json:"summary"`
 	Diagnostics []diag.Diagnostic       `json:"diagnostics"`
-	Counts      FeatureDiagnosticCounts `json:"diagnosticCounts"`
+	Counts      featureDiagnosticCounts `json:"diagnosticCounts"`
 }
 
 // FeatureSnapshotReport flattens the deliberately provisional engine snapshot
@@ -121,16 +121,16 @@ type FeatureInspectionReport struct {
 	Candidates          []string                               `json:"candidates,omitempty"`
 	CandidateCount      int                                    `json:"candidateCount,omitempty"`
 	Diagnostics         []diag.Diagnostic                      `json:"diagnostics"`
-	Design              *FeatureDesignInspection               `json:"design,omitempty"`
+	Design              *featureDesignInspection               `json:"design,omitempty"`
 	// Surface is the command and tool surface the feature's manifest
 	// declaration lists, as declared and never resolved.
 	Surface *featureproto.FeatureSurface `json:"surface,omitempty"`
 }
 
-// FeatureDesignInspection is the scoped, disposable design projection for one
+// featureDesignInspection is the scoped, disposable design projection for one
 // product feature. Multiple framework implementations of the same feature ID
 // remain separate so their provenance and paths cannot be conflated.
-type FeatureDesignInspection struct {
+type featureDesignInspection struct {
 	Compatibility   string                        `json:"compatibility"`
 	ID              string                        `json:"id"`
 	Name            string                        `json:"name"`
@@ -168,29 +168,29 @@ type FeatureCatalogReport struct {
 	Query         string                    `json:"query,omitempty"`
 	Graphs        int                       `json:"graphs"`
 	Manifests     int                       `json:"manifests"`
-	Features      []FeatureDesignSummary    `json:"features"`
-	Unreadable    []FeatureDesignGraphIssue `json:"unreadable,omitempty"`
+	Features      []featureDesignSummary    `json:"features"`
+	Unreadable    []featureDesignGraphIssue `json:"unreadable,omitempty"`
 }
 
-// FeatureDesignGraphIssue names one authority artifact that exists but could
+// featureDesignGraphIssue names one authority artifact that exists but could
 // not be projected. The historical type name is retained for wire and source
 // compatibility now that the same field also reports invalid durable feature
 // manifests. Discovery degrades around either artifact instead of hiding every
 // healthy feature in the workspace.
-type FeatureDesignGraphIssue struct {
+type featureDesignGraphIssue struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
 }
 
-// FeatureDesignSummary is one semantic feature identity merged across durable
+// featureDesignSummary is one semantic feature identity merged across durable
 // manifests and the project-local design graphs that implement it.
-type FeatureDesignSummary struct {
+type featureDesignSummary struct {
 	ID           string                        `json:"id"`
 	Name         string                        `json:"name"`
 	Outcome      string                        `json:"outcome"`
 	Owner        string                        `json:"owner"`
 	Projects     []string                      `json:"projects"`
-	Declarations []FeatureAuthorityDeclaration `json:"declarations,omitempty"`
+	Declarations []featureAuthorityDeclaration `json:"declarations,omitempty"`
 	// Conflicts retains the historical native-graph project view. The first
 	// declaration in source order wins so the catalog stays deterministic, and
 	// all exact authority records remain available in Declarations.
@@ -201,11 +201,11 @@ type FeatureDesignSummary struct {
 	ConflictingSources []string `json:"conflictingSources,omitempty"`
 }
 
-// FeatureAuthorityDeclaration preserves one exact declaration that minted a
+// featureAuthorityDeclaration preserves one exact declaration that minted a
 // feature identity. A manifest declaration carries its durable fields; a
 // design-graph declaration carries the native producer provenance. Specs,
 // directory names, and inferred technical facts never enter this collection.
-type FeatureAuthorityDeclaration struct {
+type featureAuthorityDeclaration struct {
 	Kind         string                         `json:"kind"`
 	Source       string                         `json:"source"`
 	Project      string                         `json:"project,omitempty"`
@@ -657,8 +657,8 @@ func summarizeFeatures(snapshot *featureengine.Snapshot) FeatureCounts {
 	return counts
 }
 
-func countFeatureDiagnostics(diagnostics []diag.Diagnostic) FeatureDiagnosticCounts {
-	var counts FeatureDiagnosticCounts
+func countFeatureDiagnostics(diagnostics []diag.Diagnostic) featureDiagnosticCounts {
+	var counts featureDiagnosticCounts
 	for _, finding := range diagnostics {
 		switch finding.Severity {
 		case diag.Error:
@@ -786,7 +786,7 @@ func externalManifestPaths(scope *featureengine.Scope, manifests []featureproto.
 }
 
 func loadFeatureAuthorities(ws *workspace.Workspace, scope *featureengine.Scope) (
-	[]nativeDesignGraphSource, featureengine.AuthoredManifestResult, []FeatureDesignGraphIssue, error,
+	[]nativeDesignGraphSource, featureengine.AuthoredManifestResult, []featureDesignGraphIssue, error,
 ) {
 	graphs, unreadable, err := loadNativeDesignGraphs(ws, scope)
 	if err != nil {
@@ -806,7 +806,7 @@ func loadFeatureAuthorities(ws *workspace.Workspace, scope *featureengine.Scope)
 		if !scope.SeedRoot(featureengine.ManifestRoot(artifact)) {
 			continue
 		}
-		unreadable = append(unreadable, FeatureDesignGraphIssue{
+		unreadable = append(unreadable, featureDesignGraphIssue{
 			Path:   artifact,
 			Reason: fmt.Sprintf("%s: %s", finding.Code, finding.Message),
 		})
@@ -824,7 +824,7 @@ func loadFeatureAuthorities(ws *workspace.Workspace, scope *featureengine.Scope)
 // native inspection path stays honest about what it could not read. Warnings
 // never fail the run, so a stale .gen file degrades the answer visibly instead
 // of silently narrowing it.
-func unreadableDesignGraphDiagnostics(unreadable []FeatureDesignGraphIssue) []diag.Diagnostic {
+func unreadableDesignGraphDiagnostics(unreadable []featureDesignGraphIssue) []diag.Diagnostic {
 	diagnostics := make([]diag.Diagnostic, 0, len(unreadable))
 	for _, issue := range unreadable {
 		diagnostics = append(diagnostics, diag.Warningf(
@@ -837,9 +837,9 @@ func unreadableDesignGraphDiagnostics(unreadable []FeatureDesignGraphIssue) []di
 	return diagnostics
 }
 
-func filterFeatureDesignSummaries(features []FeatureDesignSummary, query string) []FeatureDesignSummary {
+func filterFeatureDesignSummaries(features []featureDesignSummary, query string) []featureDesignSummary {
 	tokens := strings.Fields(strings.ToLower(query))
-	filtered := make([]FeatureDesignSummary, 0, len(features))
+	filtered := make([]featureDesignSummary, 0, len(features))
 	for _, feature := range features {
 		semantic := []string{feature.ID, feature.Name, feature.Outcome, feature.Owner}
 		for _, declaration := range feature.Declarations {
@@ -872,7 +872,7 @@ const (
 // context and cannot become a feature because its name happens to match.
 type featureAuthorityEntry struct {
 	id          string
-	declaration FeatureAuthorityDeclaration
+	declaration featureAuthorityDeclaration
 }
 
 func collectFeatureAuthorityDeclarations(ws *workspace.Workspace, graphs []nativeDesignGraphSource, manifests []featureproto.ManifestSource) []featureAuthorityEntry {
@@ -886,7 +886,7 @@ func collectFeatureAuthorityDeclarations(ws *workspace.Workspace, graphs []nativ
 			if id == "" {
 				continue
 			}
-			declaration := FeatureAuthorityDeclaration{
+			declaration := featureAuthorityDeclaration{
 				Kind: featureAuthorityDesignGraph, Source: designGraphRelativePath(ws.Root, source.path),
 				Project: source.graph.Project, Name: node.Name,
 				Outcome: node.Properties["outcome"], Owner: node.Properties["owner"],
@@ -915,7 +915,7 @@ func collectFeatureAuthorityDeclarations(ws *workspace.Workspace, graphs []nativ
 	for _, source := range manifests {
 		for index, authored := range source.Manifest.Features {
 			canonical := featureproto.CanonicalManifest(&featureproto.Manifest{Features: []featureproto.Feature{authored}}).Features[0]
-			declarations = append(declarations, featureAuthorityEntry{id: canonical.ID, declaration: FeatureAuthorityDeclaration{
+			declarations = append(declarations, featureAuthorityEntry{id: canonical.ID, declaration: featureAuthorityDeclaration{
 				Kind: featureAuthorityManifest, Source: source.Path,
 				Project: projectByManifest[featureengine.ManifestRoot(source.Path)], Name: canonical.Name,
 				Outcome: canonical.Outcome, Owner: canonical.Owner,
@@ -947,18 +947,18 @@ func collectFeatureAuthorityDeclarations(ws *workspace.Workspace, graphs []nativ
 	return declarations
 }
 
-func summarizeFeatureAuthorities(ws *workspace.Workspace, graphs []nativeDesignGraphSource, manifests []featureproto.ManifestSource) []FeatureDesignSummary {
+func summarizeFeatureAuthorities(ws *workspace.Workspace, graphs []nativeDesignGraphSource, manifests []featureproto.ManifestSource) []featureDesignSummary {
 	entries := collectFeatureAuthorityDeclarations(ws, graphs, manifests)
-	features := make([]FeatureDesignSummary, 0)
+	features := make([]featureDesignSummary, 0)
 	for start := 0; start < len(entries); {
 		end := start + 1
 		for end < len(entries) && entries[end].id == entries[start].id {
 			end++
 		}
 		first := entries[start].declaration
-		summary := FeatureDesignSummary{
+		summary := featureDesignSummary{
 			ID: entries[start].id, Name: first.Name, Outcome: first.Outcome, Owner: first.Owner,
-			Declarations: make([]FeatureAuthorityDeclaration, 0, end-start),
+			Declarations: make([]featureAuthorityDeclaration, 0, end-start),
 		}
 		projects := make(map[string]bool)
 		conflicts := make(map[string]bool)
@@ -995,7 +995,7 @@ func summarizeFeatureAuthorities(ws *workspace.Workspace, graphs []nativeDesignG
 	return features
 }
 
-func featureAuthorityDeclarationsDiverge(left, right FeatureAuthorityDeclaration) bool {
+func featureAuthorityDeclarationsDiverge(left, right featureAuthorityDeclaration) bool {
 	if left.Name != right.Name || left.Outcome != right.Outcome || left.Owner != right.Owner {
 		return true
 	}
@@ -1036,7 +1036,7 @@ func featureAuthorityDeclarationsDiverge(left, right FeatureAuthorityDeclaration
 // unreadable — which is why a broken graph outside the selection leaves no
 // trace at all in a scoped answer.
 func loadNativeDesignGraphs(ws *workspace.Workspace, scope *featureengine.Scope) (
-	[]nativeDesignGraphSource, []FeatureDesignGraphIssue, error,
+	[]nativeDesignGraphSource, []featureDesignGraphIssue, error,
 ) {
 	if ws == nil {
 		// Core loaded one here. An extension has no loader, and a design graph read
@@ -1056,7 +1056,7 @@ func loadNativeDesignGraphs(ws *workspace.Workspace, scope *featureengine.Scope)
 	}
 	seenLocations := make(map[string]bool)
 	graphs := make([]nativeDesignGraphSource, 0)
-	var unreadable []FeatureDesignGraphIssue
+	var unreadable []featureDesignGraphIssue
 	for _, location := range locations {
 		artifact := filepath.Join(location, ".gen", filepath.FromSlash(featureproto.DesignGraphArtifact))
 		if seenLocations[artifact] {
@@ -1068,7 +1068,7 @@ func loadNativeDesignGraphs(ws *workspace.Workspace, scope *featureengine.Scope)
 		case !found:
 			continue
 		case reason != "":
-			unreadable = append(unreadable, FeatureDesignGraphIssue{
+			unreadable = append(unreadable, featureDesignGraphIssue{
 				Path:   designGraphRelativePath(wsRoot, artifact),
 				Reason: reason,
 			})
@@ -1121,7 +1121,7 @@ func (err *nativeFeatureSelectorAmbiguity) Error() string {
 	return fmt.Sprintf("native feature selector is ambiguous across %d candidates", len(err.candidates))
 }
 
-func inspectNativeFeatureDesign(ws *workspace.Workspace, selector string) (*FeatureDesignInspection, []FeatureDesignGraphIssue, error) {
+func inspectNativeFeatureDesign(ws *workspace.Workspace, selector string) (*featureDesignInspection, []featureDesignGraphIssue, error) {
 	// Exact-feature inspection, so the whole workspace stays in play.
 	graphs, unreadable, err := loadNativeDesignGraphs(ws, nil)
 	if err != nil {
@@ -1166,8 +1166,8 @@ func inspectNativeFeatureDesign(ws *workspace.Workspace, selector string) (*Feat
 // inspectLoadedNativeFeatureDesign scopes the already validated native graphs
 // for one exact feature ID. It rejects divergent native semantics, because the
 // caller named one feature and there is no coherent single answer to return.
-func inspectLoadedNativeFeatureDesign(ws *workspace.Workspace, graphs []nativeDesignGraphSource, target string) (*FeatureDesignInspection, error) {
-	design := &FeatureDesignInspection{
+func inspectLoadedNativeFeatureDesign(ws *workspace.Workspace, graphs []nativeDesignGraphSource, target string) (*featureDesignInspection, error) {
+	design := &featureDesignInspection{
 		Compatibility:   featureproto.DesignGraphCompatibility,
 		ID:              target,
 		Implementations: []FeatureDesignImplementation{},
@@ -1210,7 +1210,7 @@ func inspectLoadedNativeFeatureDesign(ws *workspace.Workspace, graphs []nativeDe
 // a relationship the model does not state stays absent rather than guessed.
 // Projects and commands are deliberately their own node kinds — a project or
 // declared binary is never represented as a product feature.
-func enrichFeatureDesignWithWorkspace(design *FeatureDesignInspection, ws *workspace.Workspace) {
+func enrichFeatureDesignWithWorkspace(design *featureDesignInspection, ws *workspace.Workspace) {
 	implementers := make(map[string]bool, len(design.Implementations))
 	for _, implementation := range design.Implementations {
 		implementers[implementation.Project] = true

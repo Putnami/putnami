@@ -13,12 +13,12 @@ import (
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
 
-// ActivationWitnessFilename is the file, under a workspace's `.putnami/`, that
+// activationWitnessFilename is the file, under a workspace's `.putnami/`, that
 // keeps the plan's step activation answers with their witnesses between runs:
 // a run whose witnesses hold answers a step's gate with a stat per path
 // instead of a walk and a read per file (the directory rule of the probe
 // witness, applied to activation).
-const ActivationWitnessFilename = "activation-witness.json"
+const activationWitnessFilename = "activation-witness.json"
 
 // activationWitnessVersion is the file's format.
 const activationWitnessVersion = 1
@@ -172,7 +172,7 @@ func (f *activationFile) load(root string) {
 	if f.program == "" {
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(root, ".putnami", ActivationWitnessFilename)) //nolint:gosec // the workspace's own state file
+	data, err := os.ReadFile(filepath.Join(root, ".putnami", activationWitnessFilename)) //nolint:gosec // the workspace's own state file
 	if err != nil {
 		return
 	}
@@ -306,7 +306,7 @@ func SaveActivationWitnesses(root string, policy SnapshotWritePolicy) {
 	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // the workspace's state directory
 		return
 	}
-	temp, err := os.CreateTemp(dir, "."+ActivationWitnessFilename+".*")
+	temp, err := os.CreateTemp(dir, "."+activationWitnessFilename+".*")
 	if err != nil {
 		return
 	}
@@ -319,7 +319,7 @@ func SaveActivationWitnesses(root string, policy SnapshotWritePolicy) {
 	if temp.Close() != nil {
 		return
 	}
-	_ = os.Rename(name, filepath.Join(dir, ActivationWitnessFilename))
+	_ = os.Rename(name, filepath.Join(dir, activationWitnessFilename))
 }
 
 func persistActivation(root, key string, w *activationWitness, index map[string]int, file *persistedActivations) (persistedActivation, bool) {

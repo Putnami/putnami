@@ -107,7 +107,7 @@ func readLastUsed(blobDir string) (time.Time, int64) {
 		}
 	}
 	if data, err := os.ReadFile(filepath.Join(blobDir, "meta.json")); err == nil {
-		if m, err := UnmarshalMetadata(data); err == nil && !m.CreatedAt.IsZero() {
+		if m, err := unmarshalMetadata(data); err == nil && !m.CreatedAt.IsZero() {
 			return m.CreatedAt, -1
 		}
 	}

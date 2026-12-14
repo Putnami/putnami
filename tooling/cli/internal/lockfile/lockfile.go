@@ -97,11 +97,11 @@ func (e *OutdatedVersionError) Error() string {
 		LockFilename, e.Found, e.Min)
 }
 
-// VocabularyError reports a lock file whose members break the vocabulary of
+// vocabularyError reports a lock file whose members break the vocabulary of
 // the format version it records: a member that version does not define, or a
 // version 5 toolchain entry that breaks that version's entry rules. Like the
 // version errors above, it refuses the file instead of acting on part of it.
-type VocabularyError struct {
+type vocabularyError struct {
 	// Version is the format version the file records.
 	Version int
 	// Diagnostics name each offending member, in file order: the CLI entry,
@@ -109,7 +109,7 @@ type VocabularyError struct {
 	Diagnostics []diag.Diagnostic
 }
 
-func (e *VocabularyError) Error() string {
+func (e *vocabularyError) Error() string {
 	problems := make([]string, 0, len(e.Diagnostics))
 	for _, d := range e.Diagnostics {
 		problems = append(problems, d.Field+": "+d.Message)
@@ -364,7 +364,7 @@ func ParseLockFile(data []byte) (*LockFile, error) {
 // Archives are the exception to the third rule, because a reader acts on them:
 // an entry below FormatVersionV5 that carries archives, a version 5 extension,
 // CLI or template entry that carries them, and a version 5 toolchain entry that
-// breaks that version's entry rules are each a *VocabularyError.
+// breaks that version's entry rules are each a *vocabularyError.
 func parseLockFile(data []byte, minVersion, maxVersion int) (*LockFile, error) {
 	var lf LockFile
 	if err := json.Unmarshal(data, &lf); err != nil {
@@ -377,7 +377,7 @@ func parseLockFile(data []byte, minVersion, maxVersion int) (*LockFile, error) {
 		return nil, &OutdatedVersionError{Found: lf.Version, Min: minVersion}
 	}
 	if diags := lf.vocabularyDiagnostics(); len(diags) > 0 {
-		return nil, &VocabularyError{Version: lf.Version, Diagnostics: diags}
+		return nil, &vocabularyError{Version: lf.Version, Diagnostics: diags}
 	}
 
 	initEntryMaps(&lf)
@@ -555,7 +555,7 @@ func writeLockFile(workspaceRoot string, lf *LockFile) error {
 // vocabulary the file's own format version defines.
 //
 // A version 5 toolchain entry that breaks that version's entry rules after the
-// projection, such as one without archives, is a *VocabularyError: the CLI
+// projection, such as one without archives, is a *vocabularyError: the CLI
 // never writes a lock its next read refuses.
 //
 // Determinism is structural, not incidental: every collection in the file is a
@@ -577,7 +577,7 @@ func writeLockFile(workspaceRoot string, lf *LockFile) error {
 func MarshalLockFile(lf *LockFile) ([]byte, error) {
 	out := lf.canonicalFor(lf.Version)
 	if diags := out.vocabularyDiagnostics(); len(diags) > 0 {
-		return nil, &VocabularyError{Version: out.Version, Diagnostics: diags}
+		return nil, &vocabularyError{Version: out.Version, Diagnostics: diags}
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

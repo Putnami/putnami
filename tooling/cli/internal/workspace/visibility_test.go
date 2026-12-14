@@ -100,7 +100,7 @@ func visibilityProvider(t *testing.T) []ProviderBinding {
 func visibilityFindingsIn(diagnostics []diag.Diagnostic) []diag.Diagnostic {
 	var found []diag.Diagnostic
 	for _, d := range diagnostics {
-		if d.Code == VisibilityDiagnosticCode {
+		if d.Code == visibilityDiagnosticCode {
 			found = append(found, d)
 		}
 	}
@@ -258,26 +258,26 @@ func TestSynchronizeIgnoresADeclaredEdgeWithNoImport(t *testing.T) {
 }
 
 func TestResolveVisibilityMode(t *testing.T) {
-	mode, err := ResolveVisibilityMode(nil)
+	mode, err := resolveVisibilityMode(nil)
 	if err != nil || mode != VisibilityModeEnforce {
-		t.Fatalf("ResolveVisibilityMode(nil) = (%q, %v), want (%q, nil)", mode, err, VisibilityModeEnforce)
+		t.Fatalf("resolveVisibilityMode(nil) = (%q, %v), want (%q, nil)", mode, err, VisibilityModeEnforce)
 	}
-	mode, err = ResolveVisibilityMode(&wsproto.Config{})
+	mode, err = resolveVisibilityMode(&wsproto.Config{})
 	if err != nil || mode != VisibilityModeEnforce {
-		t.Fatalf("ResolveVisibilityMode(no switch) = (%q, %v), want (%q, nil)", mode, err, VisibilityModeEnforce)
+		t.Fatalf("resolveVisibilityMode(no switch) = (%q, %v), want (%q, nil)", mode, err, VisibilityModeEnforce)
 	}
 
-	for _, declared := range ValidVisibilityModes {
-		mode, err = ResolveVisibilityMode(workspaceVisibilityConfig(string(declared)))
+	for _, declared := range validVisibilityModes {
+		mode, err = resolveVisibilityMode(workspaceVisibilityConfig(string(declared)))
 		if err != nil || mode != declared {
-			t.Fatalf("ResolveVisibilityMode(%q) = (%q, %v)", declared, mode, err)
+			t.Fatalf("resolveVisibilityMode(%q) = (%q, %v)", declared, mode, err)
 		}
 	}
 
-	if _, err = ResolveVisibilityMode(workspaceVisibilityConfig("warn")); err == nil {
+	if _, err = resolveVisibilityMode(workspaceVisibilityConfig("warn")); err == nil {
 		t.Fatal("an unknown mode was accepted; a typo must not decide whether a violation fails a run")
 	}
-	if _, err = ResolveVisibilityMode(workspaceVisibilityConfig(true)); err == nil {
+	if _, err = resolveVisibilityMode(workspaceVisibilityConfig(true)); err == nil {
 		t.Fatal("a non-string mode was accepted")
 	}
 }
@@ -301,12 +301,12 @@ func TestSynchronizeNamesAnUnreadableModeInTheRefusal(t *testing.T) {
 	if findings := visibilityFindingsIn(failure.Diagnostics); len(findings) != 1 {
 		t.Fatalf("findings = %v, want the one violation it refused", findings)
 	}
-	switchWarnings := diagnosticsWithCode(failure.Diagnostics, VisibilityModeInvalidCode)
+	switchWarnings := diagnosticsWithCode(failure.Diagnostics, visibilityModeInvalidCode)
 	if len(switchWarnings) != 1 || switchWarnings[0].Severity != diag.Warning ||
 		!strings.Contains(switchWarnings[0].Message, `"warn"`) {
 		t.Fatalf("diagnostics = %v, want one warning naming the unreadable switch", failure.Diagnostics)
 	}
-	if failure.Diagnostics[0].Code != VisibilityModeInvalidCode {
+	if failure.Diagnostics[0].Code != visibilityModeInvalidCode {
 		t.Fatalf("diagnostics = %v, want the switch warning ahead of the findings", failure.Diagnostics)
 	}
 	if !strings.HasPrefix(failure.Message, "1 import(s)") || !strings.Contains(failure.Message, "the default") {
@@ -335,7 +335,7 @@ func TestSynchronizeReportsAnUnreadableModeWhenNothingIsViolated(t *testing.T) {
 	if findings := visibilityFindingsIn(outcome.Diagnostics); len(findings) != 0 {
 		t.Fatalf("findings = %v, want none", findings)
 	}
-	if warnings := diagnosticsWithCode(outcome.Diagnostics, VisibilityModeInvalidCode); len(warnings) != 1 {
+	if warnings := diagnosticsWithCode(outcome.Diagnostics, visibilityModeInvalidCode); len(warnings) != 1 {
 		t.Fatalf("diagnostics = %v, want the unreadable switch reported once", outcome.Diagnostics)
 	}
 }

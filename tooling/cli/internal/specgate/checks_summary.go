@@ -16,8 +16,8 @@ import (
 // verification is reported under: <project>:specs~verify.
 const SpecVerdictTask = "specs~verify"
 
-// MaxSummaryLines bounds the checks summary a human run prints.
-const MaxSummaryLines = 10
+// maxSummaryLines bounds the checks summary a human run prints.
+const maxSummaryLines = 10
 
 // summaryNamedProjects bounds the projects one summary line names.
 const summaryNamedProjects = 2
@@ -25,10 +25,10 @@ const summaryNamedProjects = 2
 // summaryNamedChecks bounds the failed checks the summary names.
 const summaryNamedChecks = 3
 
-// SummaryInput is what a session's checks found: the planned tasks and their
+// summaryInput is what a session's checks found: the planned tasks and their
 // results, the commands whose tasks are checks, the spec verification record
 // when the spec gate ran, and the evidence warnings of the counted projects.
-type SummaryInput struct {
+type summaryInput struct {
 	Planned []*jobs.ScheduledJob
 	Results map[string]*jobs.JobResult
 	// Checks names the commands whose tasks are checks: the commands of the
@@ -97,11 +97,11 @@ func (t tally) where() string {
 	return fmt.Sprintf("in %s and %d more project%s", strings.Join(names[:summaryNamedProjects], ", "), rest, plural(rest))
 }
 
-// SummaryLines states what a session's checks found in plain words, in at most
-// MaxSummaryLines lines: what passed, what failed, what proof is missing, what
+// summaryLines states what a session's checks found in plain words, in at most
+// maxSummaryLines lines: what passed, what failed, what proof is missing, what
 // needs a person, and what to do next. It returns nil when the session ran no
 // check and the spec gate recorded nothing.
-func SummaryLines(in SummaryInput) []string {
+func summaryLines(in summaryInput) []string {
 	passed, canceled := 0, 0
 	var failedNames []string
 	ran, othersFailed := false, false
@@ -138,7 +138,7 @@ func SummaryLines(in SummaryInput) []string {
 		if result.Status != string(jobs.TaskStatusFailed) {
 			continue
 		}
-		if project, ok := strings.CutSuffix(key, ":"+EvidenceVerdictTask); ok {
+		if project, ok := strings.CutSuffix(key, ":"+evidenceVerdictTask); ok {
 			failedNames = append(failedNames, "the evidence of "+project)
 		} else if project, ok := strings.CutSuffix(key, ":"+SpecVerdictTask); ok {
 			failedNames = append(failedNames, "the specs of "+project)
@@ -289,11 +289,11 @@ func joinWords(names []string) string {
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
-// SummarizesChecks says a run states its checks in a summary for a person:
+// summarizesChecks says a run states its checks in a summary for a person:
 // its output is text. A machine output (json, jsonl, cloud-logging, or the
 // cloud-logging a hosted service selects) keeps the detail lines it always
 // printed on stderr, and no summary.
-func SummarizesChecks(output string) bool {
+func summarizesChecks(output string) bool {
 	switch output {
 	case "json", "jsonl", "cloud-logging":
 		return false
@@ -305,14 +305,14 @@ func SummarizesChecks(output string) bool {
 // project and finding: stderr for a machine output and with --verbose or
 // --debug (verbose), nowhere for a text run, whose checks summary states them.
 func ChecksDetail(output string, verbose bool) io.Writer {
-	if !SummarizesChecks(output) || verbose {
+	if !summarizesChecks(output) || verbose {
 		return os.Stderr
 	}
 	return io.Discard
 }
 
 // SummaryPrinter states, after the evidence verdict, what a session's checks
-// found in at most MaxSummaryLines lines, on a text run. After computes the
+// found in at most maxSummaryLines lines, on a text run. After computes the
 // summary inside the session; Print writes it once the renderer finished, so
 // a live terminal's last frame does not erase it and the failures it points
 // to are above it.
@@ -341,14 +341,14 @@ func (p *SummaryPrinter) After(evidence func(map[string]*jobs.JobResult)) func(m
 	return func(results map[string]*jobs.JobResult) {
 		p.warnings, p.lines = nil, nil
 		evidence(results)
-		if !SummarizesChecks(p.Output) {
+		if !summarizesChecks(p.Output) {
 			return
 		}
-		in := SummaryInput{Planned: p.Planned, Results: results, Checks: p.Checks, Warnings: p.warnings, Detailed: p.Verbose}
+		in := summaryInput{Planned: p.Planned, Results: results, Checks: p.Checks, Warnings: p.warnings, Detailed: p.Verbose}
 		if p.Spec != nil {
 			in.Spec = p.Spec()
 		}
-		lines := SummaryLines(in)
+		lines := summaryLines(in)
 		if p.Quiet && len(lines) <= 2 {
 			return
 		}

@@ -150,8 +150,8 @@ func IsCacheEnabled(job *jobmodel.ScheduledJob, bypass CacheBypass) bool {
 
 const GenResourceID = "gen"
 
-// JobWritesSourceTree detects the resource that serializes source rewriters.
-func JobWritesSourceTree(job *jobmodel.ScheduledJob) bool {
+// jobWritesSourceTree detects the resource that serializes source rewriters.
+func jobWritesSourceTree(job *jobmodel.ScheduledJob) bool {
 	if job == nil || job.JobDef == nil {
 		return false
 	}
@@ -183,7 +183,7 @@ func RewritesSourceTree(job *jobmodel.ScheduledJob) bool {
 // its key reads: it declares mutatesSources or writes the sources resource. A
 // job that declares only rewrites writes the files it names and no other.
 func RewritesSourcesAnywhere(job *jobmodel.ScheduledJob) bool {
-	return taskMutatesSources(job) || JobWritesSourceTree(job)
+	return taskMutatesSources(job) || jobWritesSourceTree(job)
 }
 
 // CacheTaskName is the common task identity used by cache-key and batch-key
@@ -415,7 +415,7 @@ func taskCacheParamNames(job *jobmodel.ScheduledJob) map[string]struct{} {
 	return names
 }
 
-// ProjectFilePatterns returns "filePatterns" declared in the project's option
+// projectFilePatterns returns "filePatterns" declared in the project's option
 // layers for this job — options.{cmd}, options.{ext}, and options.{ext}:{cmd}.
 // The extension layer is matched both by the extension's canonical name
 // (e.g. "@putnami/typescript") and by any reference string the project's
@@ -423,7 +423,7 @@ func taskCacheParamNames(job *jobmodel.ScheduledJob) map[string]struct{} {
 // naturally key their options by the same ref they declared, and a
 // canonical-name-only match silently drops those declarations. Patterns are
 // project-relative globs, like a job definition's own filePatterns.
-func ProjectFilePatterns(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func projectFilePatterns(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
 	proj := job.Project
 	if proj == nil || proj.Config == nil || proj.Config.Options == nil {
 		return nil
@@ -551,8 +551,8 @@ func workspaceExtensionReferences(ws *workspace.Workspace) []string {
 // extension reference the project's own `extensions` array uses for this
 // extension (e.g. "/typescript/extension") and its :{cmd} variant. A project
 // keys its options by the same ref it declared, so matching only the canonical
-// extension name silently drops those declarations. ProjectFilePatterns and
-// ProjectEnvInputs read the SAME layers, so file and env cache-key inputs are
+// extension name silently drops those declarations. projectFilePatterns and
+// projectEnvInputs read the SAME layers, so file and env cache-key inputs are
 // declared uniformly; keeping the layer list in one place stops the two readers
 // from drifting. Callers guard proj/Config/Options non-nil before calling.
 //
@@ -584,7 +584,7 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 	return layers
 }
 
-// ProjectEnvInputs returns the environment-variable NAMES a project declares as
+// projectEnvInputs returns the environment-variable NAMES a project declares as
 // cache-key inputs in its option layers for this job, under the `envInputs`
 // key — the env-var sibling of filePatterns, read from the same layers of the
 // workspace and of the project. An
@@ -605,7 +605,7 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 // not deduplicate, so declaring the same var twice — once literally and once via
 // a glob that also matches it — must collapse here, or the duplicate would
 // destabilize the key relative to declaring it once.
-func ProjectEnvInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func projectEnvInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
 	decls := optionLayerStrings(ws, job, "envInputs")
 	if len(decls) == 0 {
 		return nil
@@ -736,7 +736,7 @@ func KeyFilePatterns(
 		files = append(files, job.JobDef.FilePatterns...)
 	}
 	files = append(files, ParamStrings(commandParams, "filePatterns")...)
-	files = append(files, ProjectFilePatterns(ws, job)...)
+	files = append(files, projectFilePatterns(ws, job)...)
 	return workspace.StopAtNestedRoots(ws, job.Project, files, job.ReadsNestedProjects()), workspaceFiles
 }
 
@@ -866,9 +866,9 @@ func computeJobKey(
 	// vars the key otherwise ignores — declares those vars so a run with the env
 	// set keys differently from an env-less run, closing the "0 succeeded, N
 	// cached" hole where the env-set run silently serves the env-less run's
-	// cached skip. ProjectEnvInputs already sorts+dedupes; policy.Env flows into
+	// cached skip. projectEnvInputs already sorts+dedupes; policy.Env flows into
 	// the key via hashEnvVars.
-	if extra := ProjectEnvInputs(ws, job); len(extra) > 0 {
+	if extra := projectEnvInputs(ws, job); len(extra) > 0 {
 		policy.Env = append(policy.Env, extra...)
 	}
 	// An env input reads the value the task's process receives.
@@ -928,7 +928,7 @@ func computeJobKey(
 	if environment != "" {
 		policy.RuntimeIdentity = append(policy.RuntimeIdentity, environment)
 	}
-	if delivered := DeliveredParamsIdentity(ws, job, commandParams); delivered != "" {
+	if delivered := deliveredParamsIdentity(ws, job, commandParams); delivered != "" {
 		policy.RuntimeIdentity = append(policy.RuntimeIdentity, delivered)
 	}
 

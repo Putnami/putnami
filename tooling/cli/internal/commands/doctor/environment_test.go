@@ -72,7 +72,7 @@ func environmentWorkspace(t *testing.T) string {
 }
 
 // runEnvironment sets env on this process, then reports root's projects.
-func runEnvironment(t *testing.T, root string, env map[string]string) (EnvironmentReport, string, string) {
+func runEnvironment(t *testing.T, root string, env map[string]string) (environmentReport, string, string) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -93,9 +93,9 @@ func runEnvironment(t *testing.T, root string, env map[string]string) (Environme
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := EnvironmentRun(ws, ws.Projects, extensions, os.Environ())
+	report := environmentRun(ws, ws.Projects, extensions, os.Environ())
 	var text bytes.Buffer
-	WriteEnvironment(&text, report)
+	writeEnvironment(&text, report)
 	data, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func runEnvironment(t *testing.T, root string, env map[string]string) (Environme
 	return report, text.String(), string(data)
 }
 
-func variable(t *testing.T, report EnvironmentReport, name string) EnvironmentVariable {
+func variable(t *testing.T, report environmentReport, name string) EnvironmentVariable {
 	t.Helper()
 	for _, v := range report.Projects[0].Extensions[1].Variables {
 		if v.Name == name {

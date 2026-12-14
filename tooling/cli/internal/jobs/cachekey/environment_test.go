@@ -101,10 +101,10 @@ func (f *environmentFixture) setSetting(layer map[string]extension.ParamMap, nam
 		options = extension.ParamMap{}
 		layer[f.extension.Name] = options
 	}
-	table, _ := options[EnvironmentOptionKey].(extension.ParamMap)
+	table, _ := options[environmentOptionKey].(extension.ParamMap)
 	if table == nil {
 		table = extension.ParamMap{}
-		options[EnvironmentOptionKey] = table
+		options[environmentOptionKey] = table
 	}
 	table[name] = value
 }
@@ -329,7 +329,7 @@ func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-capability-keys-by-presence-not-by-value")
 	f := newEnvironmentFixture(t)
 	_, other := f.readerAndOther()
-	f.ws.Config.Options["build"] = extension.ParamMap{CapabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
+	f.ws.Config.Options["build"] = extension.ParamMap{capabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
 	t.Setenv("SAMPLE_CLOUD_TOKEN", "")
 	absent := f.key(other)
 	t.Setenv("SAMPLE_CLOUD_TOKEN", "token-1")

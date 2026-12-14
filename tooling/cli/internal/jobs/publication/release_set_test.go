@@ -111,11 +111,11 @@ func TestRequestedReleaseSetModeRequiresExplicitOrPlannedPublish(t *testing.T) {
 func TestAReleaseSetConsumerIsNotMeasuredAgainstTheHead(t *testing.T) {
 	spectest.Proves(t, "cli/deploy-environments", "deploy-follows-the-environment-channel", "a-release-set-consumer-narrows-to-channel-members")
 	options := ReleaseSetOptions{Commands: []string{"publish", "deploy"}, Publishes: true, Impacted: true, Channels: []string{"canary"}}
-	if !ReleaseSetMeasuresAgainstHead(options) {
+	if !releaseSetMeasuresAgainstHead(options) {
 		t.Fatal("a publish beside a deploy that consumes no release set is not measured against the head")
 	}
 	options.Commands, options.ConsumesReleaseSet = []string{"publish", "rollout"}, true
-	if ReleaseSetMeasuresAgainstHead(options) {
+	if releaseSetMeasuresAgainstHead(options) {
 		t.Fatal("a publish beside a release-set consumer is measured against the head")
 	}
 
@@ -1383,24 +1383,24 @@ func TestPrepareReleaseSetResolvesEveryListedChannel(t *testing.T) {
 // The channel list is parsed once, at the CLI boundary: unusable names are
 // refused before anything is packaged.
 func TestParseReleaseSetChannels(t *testing.T) {
-	got, err := ParseReleaseSetChannels(" canary , next ,canary")
+	got, err := parseReleaseSetChannels(" canary , next ,canary")
 	if err != nil || len(got) != 2 || got[0] != "canary" || got[1] != "next" {
-		t.Fatalf("ParseReleaseSetChannels = %v, %v; want the unique names in order", got, err)
+		t.Fatalf("parseReleaseSetChannels = %v, %v; want the unique names in order", got, err)
 	}
-	if got, err := ParseReleaseSetChannels("  "); err != nil || got != nil {
+	if got, err := parseReleaseSetChannels("  "); err != nil || got != nil {
 		t.Fatalf("empty channel flag = %v, %v; want no channels and no error", got, err)
 	}
-	if _, err := ParseReleaseSetChannels("Canary"); err == nil {
+	if _, err := parseReleaseSetChannels("Canary"); err == nil {
 		t.Fatal("a non-portable channel name was accepted")
 	}
-	if _, err := ParseReleaseSetChannels(","); err == nil {
+	if _, err := parseReleaseSetChannels(","); err == nil {
 		t.Fatal("a list that names no channel was accepted")
 	}
 	many := make([]string, distribution.MaxChannelsPerRelease+1)
 	for index := range many {
 		many[index] = fmt.Sprintf("c%d", index)
 	}
-	if _, err := ParseReleaseSetChannels(strings.Join(many, ",")); err == nil {
+	if _, err := parseReleaseSetChannels(strings.Join(many, ",")); err == nil {
 		t.Fatal("a list beyond the protocol bound was accepted")
 	}
 }
@@ -2457,7 +2457,7 @@ var testProfiles = sync.OnceValue(func() *extensionproto.ProfileRegistry {
 // selection fingerprint per (ecosystem, coordinate) member of the workspace.
 func releaseSetTestFingerprints(t *testing.T, ws *workspace.Workspace) map[string]string {
 	t.Helper()
-	members, err := ReleaseSetMembers(ws.Projects, testProfiles())
+	members, err := releaseSetMembers(ws.Projects, testProfiles())
 	if err != nil {
 		t.Fatalf("release-set members: %v", err)
 	}
@@ -2716,7 +2716,7 @@ func digestFor(char byte) string { return "sha256:" + strings.Repeat(string(char
 // `409 dist-tag canary is managed by the canonical release-set channel`,
 // leaving the version published but unreferenced.
 func TestValidateReleaseSetSelectionRejectsChannelWithoutReleaseSetSelection(t *testing.T) {
-	err := ValidateReleaseSetSelection(ReleaseSetOptions{
+	err := validateReleaseSetSelection(ReleaseSetOptions{
 		Commands: []string{"publish"}, Publishes: true,
 		Channels: []string{"canary"},
 	})
@@ -2760,7 +2760,7 @@ func TestValidateReleaseSetSelectionAllowsServableSelections(t *testing.T) {
 		"not a publish":  {Commands: []string{"build"}, Channels: []string{"canary"}},
 		"planned expand": {Commands: []string{"deploy"}, Channels: []string{"canary"}, PlannedPublish: true, All: true},
 	} {
-		if err := ValidateReleaseSetSelection(options); err != nil {
+		if err := validateReleaseSetSelection(options); err != nil {
 			t.Errorf("%s: unexpected refusal: %v", name, err)
 		}
 	}
@@ -2910,7 +2910,7 @@ func TestTaggedPublishRefusesADirtyTree(t *testing.T) {
 	spectest.Proves(t, "cli/channels", "tagged-publish-is-a-cohort", "a-dirty-tree-is-refused")
 	options := taggedPublishOptions()
 	options.Versions["typescript"].IsDirty = true
-	err := ValidateReleaseSetSelection(options)
+	err := validateReleaseSetSelection(options)
 	if err == nil || !strings.Contains(err.Error(), "clean tree") {
 		t.Fatalf("dirty tagged publish = %v, want a usage refusal", err)
 	}
@@ -2930,7 +2930,7 @@ func TestPublishRefusesAProtectedChannel(t *testing.T) {
 			"latest": {Visibility: "public", Protected: true},
 		},
 	}
-	err := ValidateReleaseSetSelection(options)
+	err := validateReleaseSetSelection(options)
 	if err == nil || !strings.Contains(err.Error(), "channel latest is protected") ||
 		!errors.Is(err, protocolcli.ErrUsage) {
 		t.Fatalf("protected-channel publish = %v, want a usage refusal naming the protected channel", err)
@@ -3221,16 +3221,16 @@ func TestPrepareReleaseSetPrefersTheAdvancedChannelsOwnHead(t *testing.T) {
 // read at all: the flag is answered before anything is packaged.
 func TestReleaseSetBaselineChannelIsRefusedWhereItCannotBeRead(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-baseline-channel-that-cannot-be-read-is-refused")
-	if _, err := ParseReleaseSetBaselineChannel("  ", []string{"canary"}); err != nil {
+	if _, err := parseReleaseSetBaselineChannel("  ", []string{"canary"}); err != nil {
 		t.Fatalf("an unset baseline = %v, want no error", err)
 	}
-	if got, err := ParseReleaseSetBaselineChannel(" canary ", []string{"pr-7"}); err != nil || got != "canary" {
-		t.Fatalf("ParseReleaseSetBaselineChannel = %q, %v; want the trimmed name", got, err)
+	if got, err := parseReleaseSetBaselineChannel(" canary ", []string{"pr-7"}); err != nil || got != "canary" {
+		t.Fatalf("parseReleaseSetBaselineChannel = %q, %v; want the trimmed name", got, err)
 	}
-	if _, err := ParseReleaseSetBaselineChannel("Canary", []string{"pr-7"}); err == nil {
+	if _, err := parseReleaseSetBaselineChannel("Canary", []string{"pr-7"}); err == nil {
 		t.Fatal("a non-portable baseline channel was accepted")
 	}
-	if _, err := ParseReleaseSetBaselineChannel("canary", []string{"pr-7", "canary"}); err == nil {
+	if _, err := parseReleaseSetBaselineChannel("canary", []string{"pr-7", "canary"}); err == nil {
 		t.Fatal("a baseline this publication also advances was accepted")
 	}
 
@@ -3240,10 +3240,10 @@ func TestReleaseSetBaselineChannelIsRefusedWhereItCannotBeRead(t *testing.T) {
 	for index := range full {
 		full[index] = fmt.Sprintf("c%d", index)
 	}
-	if _, err := ParseReleaseSetBaselineChannel("canary", full); err == nil {
+	if _, err := parseReleaseSetBaselineChannel("canary", full); err == nil {
 		t.Fatalf("%d advanced channels plus a baseline was accepted", distribution.MaxChannelsPerRelease)
 	}
-	if _, err := ParseReleaseSetBaselineChannel("canary", full[:len(full)-1]); err != nil {
+	if _, err := parseReleaseSetBaselineChannel("canary", full[:len(full)-1]); err != nil {
 		t.Fatalf("%d advanced channels plus a baseline = %v, want the exact bound accepted", len(full)-1, err)
 	}
 
@@ -3280,12 +3280,12 @@ func TestReleaseSetBaselineChannelIsRefusedWhereItCannotBeRead(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := ValidateReleaseSetSelection(tc.options)
+			err := validateReleaseSetSelection(tc.options)
 			if refused := err != nil; refused != tc.refused {
-				t.Fatalf("ValidateReleaseSetSelection = %v, refused = %t", err, tc.refused)
+				t.Fatalf("validateReleaseSetSelection = %v, refused = %t", err, tc.refused)
 			}
 			if tc.refused && !errors.Is(err, cmderr.ErrUsage) {
-				t.Fatalf("ValidateReleaseSetSelection error = %v, want a usage error", err)
+				t.Fatalf("validateReleaseSetSelection error = %v, want a usage error", err)
 			}
 		})
 	}
@@ -3445,19 +3445,19 @@ func TestPrepareReleaseSetRefusesAnInheritChannelWithoutAHead(t *testing.T) {
 // anything is packaged.
 func TestReleaseSetInheritChannelIsRefusedWhereItCannotApply(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "release-set", "an-inherit-channel-that-cannot-apply-is-refused")
-	if got, err := ParseReleaseSetInheritChannel("  ", []string{"canary"}, ""); err != nil || got != "" {
+	if got, err := parseReleaseSetInheritChannel("  ", []string{"canary"}, ""); err != nil || got != "" {
 		t.Fatalf("an unset inherit channel = %q, %v; want none", got, err)
 	}
-	if got, err := ParseReleaseSetInheritChannel(" stage-1 ", []string{"canary"}, ""); err != nil || got != "stage-1" {
-		t.Fatalf("ParseReleaseSetInheritChannel = %q, %v; want the trimmed name", got, err)
+	if got, err := parseReleaseSetInheritChannel(" stage-1 ", []string{"canary"}, ""); err != nil || got != "stage-1" {
+		t.Fatalf("parseReleaseSetInheritChannel = %q, %v; want the trimmed name", got, err)
 	}
-	if got, err := ParseReleaseSetInheritChannel("canary", []string{"pr-7"}, "canary"); err != nil || got != "canary" {
+	if got, err := parseReleaseSetInheritChannel("canary", []string{"pr-7"}, "canary"); err != nil || got != "canary" {
 		t.Fatalf("an inherit channel that is the baseline = %q, %v; want it accepted", got, err)
 	}
-	if _, err := ParseReleaseSetInheritChannel("Stage-1", []string{"canary"}, ""); err == nil {
+	if _, err := parseReleaseSetInheritChannel("Stage-1", []string{"canary"}, ""); err == nil {
 		t.Fatal("a non-portable inherit channel was accepted")
 	}
-	if _, err := ParseReleaseSetInheritChannel("canary", []string{"pr-7", "canary"}, ""); err == nil {
+	if _, err := parseReleaseSetInheritChannel("canary", []string{"pr-7", "canary"}, ""); err == nil {
 		t.Fatal("an inherit channel this publication also advances was accepted")
 	}
 
@@ -3468,16 +3468,16 @@ func TestReleaseSetInheritChannelIsRefusedWhereItCannotApply(t *testing.T) {
 	for index := range full {
 		full[index] = fmt.Sprintf("c%d", index)
 	}
-	if _, err := ParseReleaseSetInheritChannel("stage-1", full, ""); err == nil {
+	if _, err := parseReleaseSetInheritChannel("stage-1", full, ""); err == nil {
 		t.Fatalf("%d advanced channels plus an inherit channel was accepted", len(full))
 	}
-	if _, err := ParseReleaseSetInheritChannel("stage-1", full[:len(full)-1], ""); err != nil {
+	if _, err := parseReleaseSetInheritChannel("stage-1", full[:len(full)-1], ""); err != nil {
 		t.Fatalf("%d advanced channels plus an inherit channel = %v, want the exact bound accepted", len(full)-1, err)
 	}
-	if _, err := ParseReleaseSetInheritChannel("stage-1", full[:len(full)-1], "canary"); err == nil {
+	if _, err := parseReleaseSetInheritChannel("stage-1", full[:len(full)-1], "canary"); err == nil {
 		t.Fatalf("%d advanced channels plus a baseline and an inherit channel was accepted", len(full)-1)
 	}
-	if _, err := ParseReleaseSetInheritChannel("canary", full[:len(full)-1], "canary"); err != nil {
+	if _, err := parseReleaseSetInheritChannel("canary", full[:len(full)-1], "canary"); err != nil {
 		t.Fatalf("an inherit channel that is the baseline counted twice: %v", err)
 	}
 
@@ -3517,12 +3517,12 @@ func TestReleaseSetInheritChannelIsRefusedWhereItCannotApply(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := ValidateReleaseSetSelection(tc.options)
+			err := validateReleaseSetSelection(tc.options)
 			if refused := err != nil; refused != tc.refused {
-				t.Fatalf("ValidateReleaseSetSelection = %v, refused = %t", err, tc.refused)
+				t.Fatalf("validateReleaseSetSelection = %v, refused = %t", err, tc.refused)
 			}
 			if tc.refused && (!errors.Is(err, cmderr.ErrUsage) || !strings.Contains(err.Error(), "--inherit-channel stage-1")) {
-				t.Fatalf("ValidateReleaseSetSelection error = %v, want a usage error naming the flag", err)
+				t.Fatalf("validateReleaseSetSelection error = %v, want a usage error naming the flag", err)
 			}
 		})
 	}
@@ -4012,7 +4012,7 @@ func TestReleaseSetTaggedPublicationIgnoresTheReuseChannel(t *testing.T) {
 			t.Fatalf("tagged options = tagged %t, reuse %q at %q, ignored %q",
 				options.Tagged, options.ReuseChannel, options.ReuseSourceRevision, options.IgnoredReuseChannel)
 		}
-		if err := ValidateReleaseSetSelection(options); err != nil {
+		if err := validateReleaseSetSelection(options); err != nil {
 			t.Fatalf("tagged publish with --channel %q refused: %v", channel, err)
 		}
 		if resolved := releaseSetResolveChannels(options, options.Channels); slices.Contains(resolved, "pr-7") {
@@ -4027,7 +4027,7 @@ func TestReleaseSetTaggedPublicationIgnoresTheReuseChannel(t *testing.T) {
 	direct := ReleaseSetOptions{
 		Commands: []string{"publish"}, Publishes: true, ReuseChannel: "pr-7", ReuseSourceRevision: reuseTestRevision, Tagged: true, Versions: tagged,
 	}
-	if err := ValidateReleaseSetSelection(direct); err != nil {
+	if err := validateReleaseSetSelection(direct); err != nil {
 		t.Fatalf("a tagged publish without --channel = %v, want no refusal for the reuse channel", err)
 	}
 
@@ -4051,11 +4051,11 @@ func TestReleaseSetReuseSourceRevisionGoesWithItsChannel(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-channel-without-its-source-revision-is-refused")
 	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-source-revision-without-a-reuse-channel-is-refused")
 	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-source-revision-that-is-not-a-full-commit-is-refused")
-	if got, err := ParseReleaseSetReuseSourceRevision("  ", ""); err != nil || got != "" {
+	if got, err := parseReleaseSetReuseSourceRevision("  ", ""); err != nil || got != "" {
 		t.Fatalf("no reuse pair = %q, %v; want none", got, err)
 	}
-	if got, err := ParseReleaseSetReuseSourceRevision(" "+strings.ToUpper(reuseTestRevision)+"\n", "pr-7"); err != nil || got != reuseTestRevision {
-		t.Fatalf("ParseReleaseSetReuseSourceRevision = %q, %v; want the trimmed lowercase commit", got, err)
+	if got, err := parseReleaseSetReuseSourceRevision(" "+strings.ToUpper(reuseTestRevision)+"\n", "pr-7"); err != nil || got != reuseTestRevision {
+		t.Fatalf("parseReleaseSetReuseSourceRevision = %q, %v; want the trimmed lowercase commit", got, err)
 	}
 	refusals := []struct {
 		name, raw, channel, message string
@@ -4068,8 +4068,8 @@ func TestReleaseSetReuseSourceRevisionGoesWithItsChannel(t *testing.T) {
 	}
 	for _, tc := range refusals {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := ParseReleaseSetReuseSourceRevision(tc.raw, tc.channel); err == nil || !strings.Contains(err.Error(), tc.message) {
-				t.Fatalf("ParseReleaseSetReuseSourceRevision(%q, %q) = %v, want %q", tc.raw, tc.channel, err, tc.message)
+			if _, err := parseReleaseSetReuseSourceRevision(tc.raw, tc.channel); err == nil || !strings.Contains(err.Error(), tc.message) {
+				t.Fatalf("parseReleaseSetReuseSourceRevision(%q, %q) = %v, want %q", tc.raw, tc.channel, err, tc.message)
 			}
 			if _, err := BuildReleaseSetOptions(ReleaseSetRequest{
 				Commands: []string{"publish"}, Publishes: true, WorkspaceRoot: t.TempDir(), Channel: "canary",
@@ -4098,11 +4098,11 @@ func TestReleaseSetReuseSourceRevisionGoesWithItsChannel(t *testing.T) {
 // publication ignores it instead (TestReleaseSetTaggedPublicationIgnoresTheReuseChannel).
 func TestReleaseSetReuseChannelIsRefusedWhereItCannotApply(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "release-set", "a-reuse-channel-that-cannot-apply-is-refused")
-	if got, err := ParseReleaseSetReuseChannel("  ", []string{"canary"}, "", ""); err != nil || got != "" {
+	if got, err := parseReleaseSetReuseChannel("  ", []string{"canary"}, "", ""); err != nil || got != "" {
 		t.Fatalf("an unset reuse channel = %q, %v; want none", got, err)
 	}
-	if got, err := ParseReleaseSetReuseChannel(" pr-7 ", []string{"canary"}, "", ""); err != nil || got != "pr-7" {
-		t.Fatalf("ParseReleaseSetReuseChannel = %q, %v; want the trimmed name", got, err)
+	if got, err := parseReleaseSetReuseChannel(" pr-7 ", []string{"canary"}, "", ""); err != nil || got != "pr-7" {
+		t.Fatalf("parseReleaseSetReuseChannel = %q, %v; want the trimmed name", got, err)
 	}
 	refusals := []struct {
 		name     string
@@ -4117,7 +4117,7 @@ func TestReleaseSetReuseChannelIsRefusedWhereItCannotApply(t *testing.T) {
 		{"the inherit channel", "stage-1", []string{"canary"}, "", "stage-1"},
 	}
 	for _, tc := range refusals {
-		if _, err := ParseReleaseSetReuseChannel(tc.raw, tc.advanced, tc.baseline, tc.inherit); err == nil {
+		if _, err := parseReleaseSetReuseChannel(tc.raw, tc.advanced, tc.baseline, tc.inherit); err == nil {
 			t.Fatalf("a reuse channel that is %s was accepted", tc.name)
 		}
 	}
@@ -4128,23 +4128,23 @@ func TestReleaseSetReuseChannelIsRefusedWhereItCannotApply(t *testing.T) {
 	for index := range full {
 		full[index] = fmt.Sprintf("c%d", index)
 	}
-	if _, err := ParseReleaseSetReuseChannel("pr-7", full, "", ""); err == nil {
+	if _, err := parseReleaseSetReuseChannel("pr-7", full, "", ""); err == nil {
 		t.Fatalf("%d advanced channels plus a reuse channel was accepted", len(full))
 	}
-	if _, err := ParseReleaseSetReuseChannel("pr-7", full[:len(full)-1], "", ""); err != nil {
+	if _, err := parseReleaseSetReuseChannel("pr-7", full[:len(full)-1], "", ""); err != nil {
 		t.Fatalf("%d advanced channels plus a reuse channel = %v, want the exact bound accepted", len(full)-1, err)
 	}
-	if _, err := ParseReleaseSetReuseChannel("pr-7", full[:len(full)-1], "canary", ""); err == nil {
+	if _, err := parseReleaseSetReuseChannel("pr-7", full[:len(full)-1], "canary", ""); err == nil {
 		t.Fatalf("%d advanced channels plus a baseline and a reuse channel was accepted", len(full)-1)
 	}
-	if _, err := ParseReleaseSetReuseChannel("pr-7", full[:len(full)-2], "canary", ""); err != nil {
+	if _, err := parseReleaseSetReuseChannel("pr-7", full[:len(full)-2], "canary", ""); err != nil {
 		t.Fatalf("%d advanced channels plus a baseline and a reuse channel = %v, want the exact bound accepted", len(full)-2, err)
 	}
 	// An inherit channel counts once more, unless it is the baseline itself.
-	if _, err := ParseReleaseSetReuseChannel("pr-7", full[:len(full)-2], "canary", "stage-1"); err == nil {
+	if _, err := parseReleaseSetReuseChannel("pr-7", full[:len(full)-2], "canary", "stage-1"); err == nil {
 		t.Fatalf("%d advanced channels plus a baseline, an inherit and a reuse channel was accepted", len(full)-2)
 	}
-	if _, err := ParseReleaseSetReuseChannel("pr-7", full[:len(full)-2], "canary", "canary"); err != nil {
+	if _, err := parseReleaseSetReuseChannel("pr-7", full[:len(full)-2], "canary", "canary"); err != nil {
 		t.Fatalf("an inherit channel that is the baseline counted twice: %v", err)
 	}
 
@@ -4170,12 +4170,12 @@ func TestReleaseSetReuseChannelIsRefusedWhereItCannotApply(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := ValidateReleaseSetSelection(tc.options)
+			err := validateReleaseSetSelection(tc.options)
 			if refused := err != nil; refused != tc.refused {
-				t.Fatalf("ValidateReleaseSetSelection = %v, refused = %t", err, tc.refused)
+				t.Fatalf("validateReleaseSetSelection = %v, refused = %t", err, tc.refused)
 			}
 			if tc.refused && !errors.Is(err, cmderr.ErrUsage) {
-				t.Fatalf("ValidateReleaseSetSelection error = %v, want a usage error", err)
+				t.Fatalf("validateReleaseSetSelection error = %v, want a usage error", err)
 			}
 		})
 	}

@@ -42,14 +42,14 @@ func TestPolicyAutoMergeTakesSquashOrFalse(t *testing.T) {
 	f, _, _, _ := finalizerFixture(t)
 	for publication, want := range map[string]AutoMerge{`{}`: "", `{"autoMerge":false}`: "", `{"autoMerge":"squash"}`: "squash"} {
 		withPublication(t, f, publication)
-		policy, err := ReadPolicy(f.Root)
+		policy, err := readPolicy(f.Root)
 		if err != nil || policy.Publication.AutoMerge != want {
 			t.Fatalf("%s: autoMerge %q, %v; want %q", publication, policy.Publication.AutoMerge, err, want)
 		}
 	}
 	for _, publication := range []string{`{"autoMerge":true}`, `{"autoMerge":"merge"}`, `{"autoMerge":"rebase"}`, `{"autoMerge":"Squash"}`, `{"autoMerge":1}`} {
 		withPublication(t, f, publication)
-		_, err := ReadPolicy(f.Root)
+		_, err := readPolicy(f.Root)
 		if err == nil || !strings.Contains(err.Error(), `publication.autoMerge must be "squash" or false`) {
 			t.Fatalf("%s was accepted: %v", publication, err)
 		}

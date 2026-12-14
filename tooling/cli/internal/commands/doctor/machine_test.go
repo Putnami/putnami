@@ -31,18 +31,18 @@ func TestMachineLoad_RatioOrUnknown(t *testing.T) {
 		{"missing cpu func", LoadReader{OS: "linux"}, "unknown"},
 	}
 	for _, c := range cases {
-		if got := MachineLoad(c.reader).String(); got != c.want {
+		if got := machineLoad(c.reader).String(); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
 }
 
 func TestWriteMachineLoad_Formats(t *testing.T) {
-	known := MachineLoad(linuxReader("2.00 1 1 1/1 1", 4))
+	known := machineLoad(linuxReader("2.00 1 1 1/1 1", 4))
 	var human, structured, unknown bytes.Buffer
-	_ = WriteMachineLoad(&human, "", known)
-	_ = WriteMachineLoad(&structured, "json", known)
-	_ = WriteMachineLoad(&unknown, "json", LoadSample{})
+	_ = writeMachineLoad(&human, "", known)
+	_ = writeMachineLoad(&structured, "json", known)
+	_ = writeMachineLoad(&unknown, "json", loadSample{})
 	if human.String() != "0.50\n" {
 		t.Errorf("human = %q", human.String())
 	}
@@ -56,17 +56,17 @@ func TestWriteMachineLoad_Formats(t *testing.T) {
 
 func TestMachineLoadKnownAndUnknown(t *testing.T) {
 	read := LoadReader{OS: "linux", NumCPU: func() int { return 4 }, ReadFile: func(string) ([]byte, error) { return []byte("2.00 1.00 0.50 1/4 100"), nil }}
-	sample := MachineLoad(read)
+	sample := machineLoad(read)
 	if !sample.Known || sample.CPUs != 4 || sample.Ratio != 0.5 || sample.String() != "0.50" {
 		t.Fatalf("sample %+v", sample)
 	}
 	read.OS = "windows"
-	if sample := MachineLoad(read); sample.Known || sample.String() != "unknown" {
+	if sample := machineLoad(read); sample.Known || sample.String() != "unknown" {
 		t.Fatalf("unsupported host %+v", sample)
 	}
 	read.OS = "linux"
 	read.ReadFile = func(string) ([]byte, error) { return []byte("invalid"), nil }
-	if MachineLoad(read).Known {
+	if machineLoad(read).Known {
 		t.Fatal("invalid load was reported as known")
 	}
 	read = LoadReader{OS: "darwin", NumCPU: func() int { return 4 }, Command: func(name string, args ...string) ([]byte, error) {
@@ -75,12 +75,12 @@ func TestMachineLoadKnownAndUnknown(t *testing.T) {
 		}
 		return []byte("{ 2.00 1.00 0.50 }"), nil
 	}}
-	if sample := MachineLoad(read); !sample.Known || sample.Ratio != 0.5 {
+	if sample := machineLoad(read); !sample.Known || sample.Ratio != 0.5 {
 		t.Fatalf("absolute Darwin load probe failed: %+v", sample)
 	}
 	for _, platform := range []string{"freebsd", "openbsd", "netbsd"} {
 		read.OS = platform
-		if sample := MachineLoad(read); sample.Known {
+		if sample := machineLoad(read); sample.Known {
 			t.Fatalf("unverified %s path was treated as trustworthy: %+v", platform, sample)
 		}
 	}

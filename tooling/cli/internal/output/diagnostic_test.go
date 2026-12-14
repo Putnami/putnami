@@ -23,7 +23,7 @@ func TestRenderDiagnosticEvent(t *testing.T) {
 			},
 		}
 
-		RenderDiagnosticEvent(&buf, event, "  ", false)
+		renderDiagnosticEvent(&buf, event, "  ", false)
 		output := buf.String()
 
 		if !strings.Contains(output, "error") {
@@ -49,7 +49,7 @@ func TestRenderDiagnosticEvent(t *testing.T) {
 			},
 		}
 
-		RenderDiagnosticEvent(&buf, event, "  ", false)
+		renderDiagnosticEvent(&buf, event, "  ", false)
 		output := buf.String()
 
 		if !strings.Contains(output, "src/main.ts:42:5") {
@@ -68,7 +68,7 @@ func TestRenderDiagnosticEvent(t *testing.T) {
 			},
 		}
 
-		RenderDiagnosticEvent(&buf, event, "  ", false)
+		renderDiagnosticEvent(&buf, event, "  ", false)
 		output := buf.String()
 
 		if !strings.Contains(output, "TS2304") {
@@ -96,7 +96,7 @@ func TestRenderDiagnosticEvent(t *testing.T) {
 			},
 		}
 
-		RenderDiagnosticEvent(&buf, event, "", false)
+		renderDiagnosticEvent(&buf, event, "", false)
 		output := buf.String()
 
 		if !strings.Contains(output, "const b = 2;") {

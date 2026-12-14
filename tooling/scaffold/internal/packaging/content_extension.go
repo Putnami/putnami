@@ -70,7 +70,7 @@ func encodeArtifactName(name string) string {
 	return name
 }
 
-// ContentExtension packages one content-only extension: an extension that
+// contentExtension packages one content-only extension: an extension that
 // declares agentContent and runs nothing. Content dispatches to it for a
 // project whose putnami.extension.json declares agentContent.
 //
@@ -86,7 +86,7 @@ func encodeArtifactName(name string) string {
 // .putnami/out/{projectPath}/~package/archives/ on the archives channel, the
 // same layout and channel the Go packager gives extension archives, so the
 // archive uploader publishes it and every host's install resolves it.
-func ContentExtension(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
+func contentExtension(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
 	projectDir := filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path)
 	flags := cli.ParseFlags(args)
 	stable := cli.FlagBool(flags, "stable", false)

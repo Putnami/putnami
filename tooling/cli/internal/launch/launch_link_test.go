@@ -19,9 +19,9 @@ func TestRelaunchSourceWorkspaceResolvesADirectoryLinkedRoot(t *testing.T) {
 	}
 	var cap capture
 	c := baseConfig(&cap, workspaceEngine(t, real))
-	c.getenv = envFunc(map[string]string{FromSourceEnv: real})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: real})
 	mustRun(t, link, c, "a directory-linked spelling of the same workspace root")
 
-	c.getenv = envFunc(map[string]string{FromSourceEnv: link})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: link})
 	mustRun(t, real, c, "the real spelling of a directory-linked workspace root")
 }

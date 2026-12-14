@@ -88,7 +88,7 @@ func RequireKeyedFormatterInputs(workspaceRoot, projectRel string) error {
 		return fmt.Errorf("resolve the Biome configuration of %s: %w", projectRel, err)
 	}
 	for _, input := range inputs {
-		if !FormatterInputKeyed(input, projectRel) {
+		if !formatterInputKeyed(input, projectRel) {
 			return fmt.Errorf("the Biome configuration of %s reads %s, which the client-generate-ts cache key does not fold; "+
 				"extend the workspace root biome.json or a configuration an installed extension ships in its config folder", projectRel, input)
 		}
@@ -110,11 +110,11 @@ func requireKeyedProjectFormatterInputs(workspaceRoot, project string) error {
 	return RequireKeyedFormatterInputs(workspaceRoot, projectRel)
 }
 
-// FormatterInputKeyed reports whether a key glob of FormatterKeyPatterns folds
+// formatterInputKeyed reports whether a key glob of FormatterKeyPatterns folds
 // the workspace-relative input of the client in projectRel. It applies the
 // CLI's two scopes: project globs match below the project, workspace globs
 // below the root.
-func FormatterInputKeyed(input, projectRel string) bool {
+func formatterInputKeyed(input, projectRel string) bool {
 	return CoveredByKey(input, projectRel, formatterKeyProjectFiles, formatterKeyWorkspaceFiles)
 }
 

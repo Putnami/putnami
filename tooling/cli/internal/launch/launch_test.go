@@ -116,11 +116,11 @@ func mustFailClosed(t *testing.T, ws string, c config, cap *capture, wantExit in
 }
 
 func TestIsExemptCommand(t *testing.T) {
-	if !IsExemptCommand("pin") {
+	if !isExemptCommand("pin") {
 		t.Error("pin must be exempt from relaunch")
 	}
 	for _, c := range []string{"build", "test", "version", "upgrade", ""} {
-		if IsExemptCommand(c) {
+		if isExemptCommand(c) {
 			t.Errorf("%q should not be exempt from relaunch", c)
 		}
 	}
@@ -792,7 +792,7 @@ func envFunc(values map[string]string) func(string) string {
 // sourceStoreBlob creates the immutable from-source blob `./putnamiw` publishes —
 // $PUTNAMI_HOME/artifacts/cli-source/<key>/putnami — and returns the home it put
 // it under, the key, and the blob path. A test that must be ADMITTED runs AS that
-// blob with the key in FromSourceKeyEnv; the blob is content-addressed and never
+// blob with the key in fromSourceKeyEnv; the blob is content-addressed and never
 // rewritten, which is why a concurrent ./putnamiw cannot take the proof away.
 func sourceStoreBlob(t *testing.T, key string) (home, blob string) {
 	t.Helper()
@@ -842,8 +842,8 @@ func TestRelaunchSourceWorkspaceAdmitsThePinnedBlobAfterAConcurrentRelink(t *tes
 	var cap capture
 	c := baseConfig(&cap, blob)
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 		putnamiHomeEnv:   home,
 	})
 	mustRun(t, ws, c, "a pinned from-source blob whose workspace link was re-pointed mid-run")
@@ -868,8 +868,8 @@ func TestRelaunchSourceWorkspaceAdmitsAReentrantChildOfAPinnedEngine(t *testing.
 	var cap capture
 	c := baseConfig(&cap, blob)
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 		putnamiHomeEnv:   home,
 	})
 	mustRun(t, ws, c, "a re-entrant child running the pinned blob")
@@ -889,8 +889,8 @@ func TestRelaunchSourceWorkspaceRefusesAPinnedKeyOnAForeignBinary(t *testing.T) 
 	var cap capture
 	c := baseConfig(&cap, "/usr/local/bin/putnami")
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 		putnamiHomeEnv:   home,
 	})
 	err := mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
@@ -914,16 +914,16 @@ func TestRelaunchSourceWorkspaceResolvesThePinUnderPutnamiHome(t *testing.T) {
 	var cap capture
 	c := baseConfig(&cap, blob)
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 		putnamiHomeEnv:   home,
 	})
 	mustRun(t, ws, c, "a pinned blob under the home putnamiw published to")
 
 	// Same blob, same key, a home that does not contain it.
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 		putnamiHomeEnv:   t.TempDir(),
 	})
 	mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
@@ -936,8 +936,8 @@ func TestRelaunchSourceWorkspaceResolvesThePinUnderPutnamiHome(t *testing.T) {
 	}
 	c.self = touch(t, filepath.Join(dir, "putnami"))
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 	})
 	c.homeDir = func() (string, error) { return userHome, nil }
 	mustRun(t, ws, c, "a pinned blob under the user home directory")
@@ -957,8 +957,8 @@ func TestRelaunchSourceWorkspaceHasNoStoreWithoutAHome(t *testing.T) {
 	var cap capture
 	c := baseConfig(&cap, touch(t, filepath.Join(dir, "putnami")))
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 	})
 	if root := sourceStoreRoot(c); root != "" {
 		t.Fatalf("store root without a home = %q, want none", root)
@@ -1002,8 +1002,8 @@ func TestRelaunchSourceWorkspaceFindsTheWindowsEngineName(t *testing.T) {
 	c := baseConfig(&cap, touch(t, filepath.Join(dir, "putnami.exe")))
 	c.goos = "windows"
 	c.getenv = envFunc(map[string]string{
-		FromSourceEnv:    ws,
-		FromSourceKeyEnv: key,
+		fromSourceEnv:    ws,
+		fromSourceKeyEnv: key,
 		putnamiHomeEnv:   home,
 	})
 	mustRun(t, ws, c, "a pinned putnami.exe blob on Windows")
@@ -1016,7 +1016,7 @@ func TestRelaunchSourceWorkspaceFindsTheWindowsEngineName(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.self = touch(t, filepath.Join(engineDir, "putnami.exe"))
-	c.getenv = envFunc(map[string]string{FromSourceEnv: ws})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: ws})
 	mustRun(t, ws, c, "the workspace's .putnami/bin/putnami.exe on Windows")
 	if got := engineProof(ws, c.self, "windows"); got != ".putnami/bin/putnami.exe is this binary" {
 		t.Fatalf("engineProof = %q", got)
@@ -1054,8 +1054,8 @@ func TestRelaunchSourceWorkspaceRefusesAPinKeyThatEscapesTheStore(t *testing.T) 
 		var cap capture
 		c := baseConfig(&cap, blob)
 		c.getenv = envFunc(map[string]string{
-			FromSourceEnv:    ws,
-			FromSourceKeyEnv: key,
+			fromSourceEnv:    ws,
+			fromSourceKeyEnv: key,
 			putnamiHomeEnv:   home,
 		})
 		if _, err := relaunch(context.Background(), ws, c); err == nil {
@@ -1069,7 +1069,7 @@ func TestRelaunchSourceWorkspaceRunsBinaryBuiltFromIt(t *testing.T) {
 	writeSourceWorkspaceLock(t, ws)
 	var cap capture
 	c := baseConfig(&cap, workspaceEngine(t, ws))
-	c.getenv = envFunc(map[string]string{FromSourceEnv: ws})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: ws})
 	mustRun(t, ws, c, "a binary ./putnamiw built from this workspace")
 	if cap.calls != 0 {
 		t.Error("a source workspace has nothing to exec into")
@@ -1091,14 +1091,14 @@ func TestRelaunchSourceWorkspaceResolvesSymlinkedRoots(t *testing.T) {
 	c := baseConfig(&cap, workspaceEngine(t, real))
 	// The launcher discovered the symlinked spelling; putnamiw exported the real
 	// one (or the other way round — both directions must match).
-	c.getenv = envFunc(map[string]string{FromSourceEnv: real})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: real})
 	mustRun(t, link, c, "a symlinked spelling of the same workspace root")
 
-	c.getenv = envFunc(map[string]string{FromSourceEnv: link})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: link})
 	mustRun(t, real, c, "the real spelling of a symlinked workspace root")
 
 	// Trailing separators and "." segments are still the same directory.
-	c.getenv = envFunc(map[string]string{FromSourceEnv: real + string(filepath.Separator) + "."})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: real + string(filepath.Separator) + "."})
 	mustRun(t, real, c, "a non-canonical spelling of the workspace root")
 }
 
@@ -1115,7 +1115,7 @@ func TestRelaunchSourceWorkspaceRefusesAForeignBinary(t *testing.T) {
 	for _, want := range []string{
 		lockfile.LockFilename,
 		lockfile.SourceWorkspace,
-		FromSourceEnv,
+		fromSourceEnv,
 		"/usr/local/bin/putnami",
 	} {
 		if !strings.Contains(err.Error(), want) {
@@ -1152,7 +1152,7 @@ func TestRelaunchSourceWorkspaceRefusesAMarkerForAnotherWorkspace(t *testing.T) 
 	writeSourceWorkspaceLock(t, ws)
 	var cap capture
 	c := baseConfig(&cap, "/usr/local/bin/putnami")
-	c.getenv = envFunc(map[string]string{FromSourceEnv: other})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: other})
 	mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
 }
 
@@ -1163,7 +1163,7 @@ func TestRelaunchSourceWorkspaceEmptyMarkerNeverMatches(t *testing.T) {
 	writeSourceWorkspaceLock(t, ws)
 	var cap capture
 	c := baseConfig(&cap, "/usr/local/bin/putnami")
-	c.getenv = envFunc(map[string]string{FromSourceEnv: "   "})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: "   "})
 	mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
 }
 
@@ -1180,7 +1180,7 @@ func TestRelaunchSourceWorkspaceRefusesACorrectMarkerOnAForeignBinary(t *testing
 
 	var cap capture
 	c := baseConfig(&cap, "/usr/local/bin/putnami")
-	c.getenv = envFunc(map[string]string{FromSourceEnv: ws})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: ws})
 	err := mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
 	if !strings.Contains(err.Error(), lockfile.SourceWorkspace) {
 		t.Errorf("message %q must name the sentinel", err)
@@ -1197,7 +1197,7 @@ func TestRelaunchSourceWorkspaceRefusesWhenNoEngineHasBeenBuilt(t *testing.T) {
 	writeSourceWorkspaceLock(t, ws)
 	var cap capture
 	c := baseConfig(&cap, "/usr/local/bin/putnami")
-	c.getenv = envFunc(map[string]string{FromSourceEnv: ws})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: ws})
 	mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
 }
 
@@ -1221,7 +1221,7 @@ func TestRelaunchSourceWorkspaceRefusalNamesTheMissingProof(t *testing.T) {
 		{
 			name:  "no marker and no engine",
 			setup: func(*testing.T) string { return "" },
-			want:  []string{FromSourceEnv + " is unset", ".putnami/bin/putnami does not exist"},
+			want:  []string{fromSourceEnv + " is unset", ".putnami/bin/putnami does not exist"},
 		},
 		{
 			name:  "marker for another workspace",
@@ -1235,7 +1235,7 @@ func TestRelaunchSourceWorkspaceRefusalNamesTheMissingProof(t *testing.T) {
 				return ws
 			},
 			want: []string{
-				FromSourceEnv + " names this workspace root",
+				fromSourceEnv + " names this workspace root",
 				".putnami/bin/putnami is another file, not this binary",
 			},
 		},
@@ -1263,7 +1263,7 @@ func TestRelaunchSourceWorkspaceRefusalNamesTheMissingProof(t *testing.T) {
 			marker := tc.setup(t)
 			var cap capture
 			c := baseConfig(&cap, "/usr/local/bin/putnami")
-			c.getenv = envFunc(map[string]string{FromSourceEnv: marker})
+			c.getenv = envFunc(map[string]string{fromSourceEnv: marker})
 			err := mustFailClosed(t, ws, c, &cap, protocolcli.ExitUsage, "./putnamiw build --all")
 			for _, want := range tc.want {
 				if !strings.Contains(err.Error(), want) {
@@ -1276,7 +1276,7 @@ func TestRelaunchSourceWorkspaceRefusalNamesTheMissingProof(t *testing.T) {
 
 // The pin clause has its own three outcomes, and they have different causes: no
 // pin at all is a marker that outlived its key (a Restart, or a hand-written
-// FromSourceEnv); a pin whose blob is gone is the artifact GC or a `cache clean`;
+// fromSourceEnv); a pin whose blob is gone is the artifact GC or a `cache clean`;
 // a pin whose blob is another file is a foreign engine under a borrowed key. A
 // message that lumps them together sends the reader to the wrong fix.
 func TestRelaunchSourceWorkspaceRefusalNamesTheMissingPin(t *testing.T) {
@@ -1292,28 +1292,28 @@ func TestRelaunchSourceWorkspaceRefusalNamesTheMissingPin(t *testing.T) {
 		{
 			name: "no pin at all",
 			env: func(*testing.T) map[string]string {
-				return map[string]string{FromSourceEnv: ws}
+				return map[string]string{fromSourceEnv: ws}
 			},
-			want: []string{"no from-source build is pinned (" + FromSourceKeyEnv + " is unset)"},
+			want: []string{"no from-source build is pinned (" + fromSourceKeyEnv + " is unset)"},
 		},
 		{
 			name: "the pinned blob is another file",
 			env: func(t *testing.T) map[string]string {
 				home, _ := sourceStoreBlob(t, key)
 				return map[string]string{
-					FromSourceEnv: ws, FromSourceKeyEnv: key, putnamiHomeEnv: home,
+					fromSourceEnv: ws, fromSourceKeyEnv: key, putnamiHomeEnv: home,
 				}
 			},
-			want: []string{FromSourceKeyEnv + " pins " + key, "not this binary"},
+			want: []string{fromSourceKeyEnv + " pins " + key, "not this binary"},
 		},
 		{
 			name: "the pinned blob was reaped",
 			env: func(t *testing.T) map[string]string {
 				return map[string]string{
-					FromSourceEnv: ws, FromSourceKeyEnv: key, putnamiHomeEnv: t.TempDir(),
+					fromSourceEnv: ws, fromSourceKeyEnv: key, putnamiHomeEnv: t.TempDir(),
 				}
 			},
-			want: []string{FromSourceKeyEnv + " pins " + key, "is gone"},
+			want: []string{fromSourceKeyEnv + " pins " + key, "is gone"},
 		},
 	}
 
@@ -1348,15 +1348,15 @@ func TestRestartEnvSetsTheGivenEntries(t *testing.T) {
 func TestRestartEnvDropsTheFromSourceMarker(t *testing.T) {
 	env := restartEnv([]string{
 		"PATH=/usr/bin",
-		FromSourceEnv + "=/some/workspace",
-		FromSourceKeyEnv + "=726e724cdeadbeef",
+		fromSourceEnv + "=/some/workspace",
+		fromSourceKeyEnv + "=726e724cdeadbeef",
 		LaunchedEnv + "=" + testSHA,
 		NoRelaunchEnv + "=1",
 	})
 	// The engine pin must go with the marker. A freshly installed CLI is not the
 	// blob the pin names, so keeping it would hand that CLI a pin it cannot
 	// satisfy — and keeping the pin without the marker is just as wrong.
-	for _, dropped := range []string{FromSourceEnv, FromSourceKeyEnv} {
+	for _, dropped := range []string{fromSourceEnv, fromSourceKeyEnv} {
 		for _, entry := range env {
 			if strings.HasPrefix(entry, dropped+"=") {
 				t.Fatalf("restart env still carries %s: %v", dropped, env)
@@ -1407,9 +1407,9 @@ func TestRelaunchPublishedPinUnaffectedByTheSentinelBranch(t *testing.T) {
 
 	var cap capture
 	c := baseConfig(&cap, self)
-	// A stray FromSourceEnv must not suppress a published pin: the marker is
+	// A stray fromSourceEnv must not suppress a published pin: the marker is
 	// evidence for a SOURCE workspace only.
-	c.getenv = envFunc(map[string]string{FromSourceEnv: ws})
+	c.getenv = envFunc(map[string]string{fromSourceEnv: ws})
 	c.resolve = func(context.Context, *lockfile.LockEntry, string, string) (string, error) {
 		return resolved, nil
 	}

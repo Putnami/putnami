@@ -126,10 +126,10 @@ func ResolveScratchRoot(workspaceRoot string) string {
 	return filepath.Join(workspaceRoot, putnamiDir, scratchDirName)
 }
 
-// GlobalStoreParent returns ~/.putnami/store — the directory that holds every
+// globalStoreParent returns ~/.putnami/store — the directory that holds every
 // per-repo store — and whether it could be resolved (false when $HOME is
 // unavailable).
-func GlobalStoreParent() (string, bool) {
+func globalStoreParent() (string, bool) {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return "", false
@@ -137,15 +137,15 @@ func GlobalStoreParent() (string, bool) {
 	return filepath.Join(home, putnamiDir, storeDirName), true
 }
 
-// StoreRootsForGC returns the set of per-repo store roots GC should manage.
+// storeRootsForGC returns the set of per-repo store roots GC should manage.
 // With $PUTNAMI_STORE_DIR set the user opted out of the standard location, so
 // GC manages only that single store; otherwise it manages every per-repo store
 // under ~/.putnami/store.
-func StoreRootsForGC() []string {
+func storeRootsForGC() []string {
 	if dir := os.Getenv(storeDirEnv); dir != "" {
 		return []string{dir}
 	}
-	parent, ok := GlobalStoreParent()
+	parent, ok := globalStoreParent()
 	if !ok {
 		return nil
 	}
@@ -167,9 +167,9 @@ func StoreRootsForGC() []string {
 // given workspace actually resolves to. This guarantees the current repo's store
 // is always covered — including the $HOME-unavailable fallback
 // (<workspaceRoot>/.putnami/store), which lives outside ~/.putnami/store and so
-// is not enumerated by StoreRootsForGC alone.
+// is not enumerated by storeRootsForGC alone.
 func StoreRootsForGCIncluding(workspaceRoot string) []string {
-	roots := StoreRootsForGC()
+	roots := storeRootsForGC()
 	if workspaceRoot == "" {
 		return roots
 	}

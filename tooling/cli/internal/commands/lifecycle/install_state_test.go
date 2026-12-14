@@ -460,7 +460,7 @@ func TestEvalInstall_LockFileRemovedIsStale(t *testing.T) {
 func TestEvalInstall_VersionMismatchIsStale(t *testing.T) {
 	ws := t.TempDir()
 	writeLock(t, ws, "putnami.lock.json", `{}`)
-	if err := writeInstallStateRaw(ws, &InstallState{Version: installStateVersion + 1}); err != nil {
+	if err := writeInstallStateRaw(ws, &installState{Version: installStateVersion + 1}); err != nil {
 		t.Fatal(err)
 	}
 	if stale, _ := evalInstall(ws); !stale {

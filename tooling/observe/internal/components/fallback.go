@@ -21,20 +21,20 @@ const (
 	// no detector recognizes is split.
 	CodeFallbackSplit = "observe.fallback_split"
 	// CodeFallbackWalkBounded is the warning of a top-level directory whose
-	// walk reached MaxFallbackWalkedEntries before it found a source file.
+	// walk reached maxFallbackWalkedEntries before it found a source file.
 	CodeFallbackWalkBounded = "observe.fallback_walk_bounded"
 )
 
-// MaxFallbackWalkedEntries bounds the entries the directory split reads in
+// maxFallbackWalkedEntries bounds the entries the directory split reads in
 // one top-level directory while it looks for a source file.
-const MaxFallbackWalkedEntries = 200000
+const maxFallbackWalkedEntries = 200000
 
-// fallbackWalkBudget is the bound holdsSource applies, MaxFallbackWalkedEntries.
-var fallbackWalkBudget = MaxFallbackWalkedEntries
+// fallbackWalkBudget is the bound holdsSource applies, maxFallbackWalkedEntries.
+var fallbackWalkBudget = maxFallbackWalkedEntries
 
-// CodeownersFiles are the CODEOWNERS locations the split reads, in GitHub's
+// codeownersFiles are the CODEOWNERS locations the split reads, in GitHub's
 // order: the first that exists is the one read.
-var CodeownersFiles = []string{".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"}
+var codeownersFiles = []string{".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"}
 
 // fallbackSkipped are the top-level directories the directory split leaves
 // out, besides dot directories.
@@ -73,7 +73,7 @@ func fallbackSplit(root string) ([]Component, []diag.Diagnostic) {
 			"no detector found a component and no CODEOWNERS names a directory, so the repository is split into the %d top-level directories%s that hold a source file", len(dirs), readAll))
 	}
 	return []Component{{
-		ID: evidence.RootComponent, Ecosystem: FallbackEcosystem, Source: evidence.SourceFallback, Detector: evidence.SourceFallback,
+		ID: evidence.RootComponent, Ecosystem: fallbackEcosystem, Source: evidence.SourceFallback, Detector: evidence.SourceFallback,
 	}}, append(diags, splitInfo("no detector found a component, no CODEOWNERS names a directory and no top-level directory%s holds a source file, so the repository is one component", read))
 }
 
@@ -84,7 +84,7 @@ func splitInfo(format string, args ...any) diag.Diagnostic {
 func fallbackComponents(dirs []string, source string) []Component {
 	out := make([]Component, 0, len(dirs))
 	for _, dir := range dirs {
-		out = append(out, Component{ID: dir, Name: path.Base(dir), Ecosystem: FallbackEcosystem, Source: source, Detector: source})
+		out = append(out, Component{ID: dir, Name: path.Base(dir), Ecosystem: fallbackEcosystem, Source: source, Detector: source})
 	}
 	return out
 }
@@ -94,7 +94,7 @@ func fallbackComponents(dirs []string, source string) []Component {
 // directory when, without its leading slash and a trailing /, /* or /**, it
 // holds no wildcard and is a directory of the repository.
 func codeownersDirectories(root string) (string, []string) {
-	for _, file := range CodeownersFiles {
+	for _, file := range codeownersFiles {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
 		if err != nil {
 			continue
@@ -153,7 +153,7 @@ func codeownersDirectory(line string) (string, bool) {
 // sourceDirectories returns the top-level directories that hold a source
 // file at any depth, sorted. It leaves out fallbackSkipped and dot directories
 // at the top level, and dot and node_modules directories below it. A
-// directory whose walk reaches MaxFallbackWalkedEntries before a source file
+// directory whose walk reaches maxFallbackWalkedEntries before a source file
 // is left out with a warning.
 func sourceDirectories(root string) ([]string, []diag.Diagnostic) {
 	entries, err := os.ReadDir(root)
@@ -180,7 +180,7 @@ func sourceDirectories(root string) ([]string, []diag.Diagnostic) {
 }
 
 // holdsSource reports whether the directory start holds a source file, and
-// whether its walk stopped at MaxFallbackWalkedEntries first.
+// whether its walk stopped at maxFallbackWalkedEntries first.
 func holdsSource(start string) (found, bounded bool) {
 	walked := 0
 	_ = filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {

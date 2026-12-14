@@ -39,8 +39,8 @@ type JobCommandContext struct {
 	Identity         *protocolcli.TaskIdentity   `json:"identity,omitempty"`
 	WorkspaceRoot    string                      `json:"workspaceRoot"`
 	Workspace        JobContextWorkspace         `json:"workspace"`
-	Project          *JobContextProject          `json:"project,omitempty"`
-	SelectedProjects []JobContextSelectedProject `json:"selectedProjects,omitempty"`
+	Project          *jobContextProject          `json:"project,omitempty"`
+	SelectedProjects []jobContextSelectedProject `json:"selectedProjects,omitempty"`
 	// Selection is the invocation's RESOLVED project selection: the mode, whether
 	// the run is narrowed, the baseline `--impacted` resolved to, and the project
 	// ids in scope. It is the protocol's own type, not a fourth local copy (as
@@ -65,8 +65,8 @@ type JobCommandContext struct {
 	// workspace, so a project-scoped validation without this member reported a
 	// real cross-project relation as dangling.
 	WorkspaceProjects []cachekey.JobContextProjectRef `json:"workspaceProjects"`
-	Extension         JobContextExtension             `json:"extension"`
-	Job               JobContextJob                   `json:"job"`
+	Extension         jobContextExtension             `json:"extension"`
+	Job               jobContextJob                   `json:"job"`
 	Params            map[string]any                  `json:"params"`
 	Version           *cachekey.JobContextVersion     `json:"version,omitempty"`
 	// Invocation is the non-secret locator (id + private artifact root) of the
@@ -116,7 +116,7 @@ type JobContextWorkspace struct {
 	Options  map[string]map[string]any `json:"options,omitempty"`
 }
 
-// JobContextProject describes the project in the context file.
+// jobContextProject describes the project in the context file.
 //
 // The npm-shaped members (`main`, `bin`, `exports`) are GONE. They were
 // package.json fields that core parsed, carried in its own
@@ -129,7 +129,7 @@ type JobContextWorkspace struct {
 // extension reads its own `metadata["@putnami/typescript"]` block; every other
 // provider is free to publish whatever its own tasks need without asking core to
 // grow a member for it.
-type JobContextProject struct {
+type jobContextProject struct {
 	Name     string                    `json:"name"`
 	Path     string                    `json:"path"`
 	FullPath string                    `json:"fullPath"`
@@ -165,8 +165,8 @@ type JobContextProject struct {
 	GeneratedFrom *protocoljob.GeneratedFrom `json:"generatedFrom,omitempty"`
 }
 
-// JobContextSelectedProject is one project in the resolved command selection.
-type JobContextSelectedProject struct {
+// jobContextSelectedProject is one project in the resolved command selection.
+type jobContextSelectedProject struct {
 	ID       string `json:"id,omitempty"`
 	Name     string `json:"name"`
 	Path     string `json:"path"`
@@ -193,16 +193,16 @@ type JobContextSelectedProject struct {
 	Dependencies []string `json:"dependencies,omitempty"`
 }
 
-// JobContextExtension describes the extension in the context file.
-type JobContextExtension struct {
+// jobContextExtension describes the extension in the context file.
+type jobContextExtension struct {
 	Name        string `json:"name"`
 	Root        string `json:"root"`
 	RuntimePath string `json:"runtimePath,omitempty"`
 	CacheRoot   string `json:"cacheRoot,omitempty"`
 }
 
-// JobContextJob describes the job in the context file.
-type JobContextJob struct {
+// jobContextJob describes the job in the context file.
+type jobContextJob struct {
 	Name string `json:"name"`
 }
 
@@ -279,14 +279,14 @@ func buildJobContext(
 			RootPath: ws.Root,
 			Version:  cachekey.LineBaseVersion(versions, job.Project),
 		},
-		Extension: JobContextExtension{
+		Extension: jobContextExtension{
 			Name:        job.Extension.Name,
 			Root:        cachekey.JobExtensionRoot(ws, job),
 			RuntimePath: jobRuntimePath(job),
 			// The machine-global directory THIS extension owns.
 			CacheRoot: extensionproto.MachineCacheRoot(job.Extension.Name, ws.Root),
 		},
-		Job: JobContextJob{
+		Job: jobContextJob{
 			Name: cmdName,
 		},
 		// cacheRoot is per-WORKSPACE arbitrary mutable scratch (job-context temp
@@ -314,7 +314,7 @@ func buildJobContext(
 
 	// Project context
 	projRoot := filepath.Join(ws.Root, job.Project.Path)
-	ctx.Project = &JobContextProject{
+	ctx.Project = &jobContextProject{
 		Name:              job.Project.Name,
 		Path:              job.Project.Path,
 		FullPath:          projRoot,
@@ -367,16 +367,16 @@ func buildJobContext(
 	return ctx
 }
 
-func selectedProjectsContext(ws *workspace.Workspace, versions cachekey.RunVersions, projects []*workspace.Project, cmdName string) []JobContextSelectedProject {
+func selectedProjectsContext(ws *workspace.Workspace, versions cachekey.RunVersions, projects []*workspace.Project, cmdName string) []jobContextSelectedProject {
 	if len(projects) == 0 {
 		return nil
 	}
-	out := make([]JobContextSelectedProject, 0, len(projects))
+	out := make([]jobContextSelectedProject, 0, len(projects))
 	for _, project := range projects {
 		if project == nil {
 			continue
 		}
-		out = append(out, JobContextSelectedProject{
+		out = append(out, jobContextSelectedProject{
 			ID:       project.ID,
 			Name:     project.Name,
 			Path:     project.Path,
@@ -508,9 +508,9 @@ func projectContextOptions(project *workspace.Project) map[string]map[string]any
 	return project.Config.Options
 }
 
-// WriteContextFile serializes a JobCommandContext to a temporary JSON file
+// writeContextFile serializes a JobCommandContext to a temporary JSON file
 // and returns its path. The caller must delete the file when done.
-func WriteContextFile(ctx *JobCommandContext, cacheRoot string) (string, error) {
+func writeContextFile(ctx *JobCommandContext, cacheRoot string) (string, error) {
 	data, err := json.Marshal(ctx)
 	if err != nil {
 		return "", fmt.Errorf("marshal job context: %w", err)
@@ -618,7 +618,7 @@ func BuildEnvVars(ctx *JobCommandContext) []string {
 	return vars
 }
 
-func selectedProjectField(projects []JobContextSelectedProject, field string) []string {
+func selectedProjectField(projects []jobContextSelectedProject, field string) []string {
 	out := make([]string, 0, len(projects))
 	for _, project := range projects {
 		var value string

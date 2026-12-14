@@ -122,7 +122,7 @@ func contractFor(t *testing.T, paths ...string) *qualifyproto.Contract {
 
 func urlTargetFor(t *testing.T, rawURL, sha string) Target {
 	t.Helper()
-	target, err := NewURLTarget(rawURL, sha)
+	target, err := newURLTarget(rawURL, sha)
 	if err != nil {
 		t.Fatalf("NewURLTarget: %v", err)
 	}
@@ -408,10 +408,10 @@ func TestVerdict_NeverPassedWithAnyNonPassPhase(t *testing.T) {
 		}
 		return phases
 	}
-	if ReduceState(passed()) != qualifyproto.StatePassed {
+	if reduceState(passed()) != qualifyproto.StatePassed {
 		t.Fatal("all phases passed must reduce to passed")
 	}
-	if ReduceState(nil) != qualifyproto.StateNotRun {
+	if reduceState(nil) != qualifyproto.StateNotRun {
 		t.Error("no phase at all must not reduce to passed")
 	}
 	for index := range qualifyproto.PhaseNames {
@@ -421,7 +421,7 @@ func TestVerdict_NeverPassedWithAnyNonPassPhase(t *testing.T) {
 			}
 			phases := passed()
 			phases[index].State = state
-			if got := ReduceState(phases); got.IsPass() || got != state {
+			if got := reduceState(phases); got.IsPass() || got != state {
 				t.Errorf("phase %s=%s reduced to %s", phases[index].Name, state, got)
 			}
 		}
@@ -429,7 +429,7 @@ func TestVerdict_NeverPassedWithAnyNonPassPhase(t *testing.T) {
 	// The first non-pass phase wins over a later one.
 	phases := passed()
 	phases[1].State, phases[3].State = qualifyproto.StateTimedOut, qualifyproto.StateFailed
-	if got := ReduceState(phases); got != qualifyproto.StateTimedOut {
+	if got := reduceState(phases); got != qualifyproto.StateTimedOut {
 		t.Errorf("reduced to %s, want the first non-pass state", got)
 	}
 
@@ -457,7 +457,7 @@ func TestExecute_TargetFailuresAndTeardown(t *testing.T) {
 	// A composition failure is its own state, and teardown still runs.
 	composition := &fakeTarget{
 		binding: tree,
-		openErr: &TargetError{State: qualifyproto.StateCompositionFailed, Code: qualifyproto.PhaseCodeCompositionFailed, Err: errors.New("member /app never became ready")},
+		openErr: &targetError{State: qualifyproto.StateCompositionFailed, Code: qualifyproto.PhaseCodeCompositionFailed, Err: errors.New("member /app never became ready")},
 		cleanup: &qualifyproto.Cleanup{State: qualifyproto.CleanupClean},
 	}
 	verdict := execute(t, context.Background(), contractFor(t, "GET /items"), composition, fastOptions())
@@ -529,24 +529,24 @@ func TestExecute_TreeBindingIsProvenAgainOnceTheTargetIsReady(t *testing.T) {
 func TestParseTargetURLAndExpectSHA(t *testing.T) {
 	spectest.Proves(t, "tooling/workload-qualification", "remote-verdict-binds-to-the-deployed-sha", "a-url-target-without-expect-sha-is-a-usage-error")
 	for _, raw := range []string{"http://127.0.0.1:3910", "https://pr-1.preview.example/app/"} {
-		if _, err := ParseTargetURL(raw); err != nil {
+		if _, err := parseTargetURL(raw); err != nil {
 			t.Errorf("%s refused: %v", raw, err)
 		}
 	}
 	for _, raw := range []string{"ftp://host", "localhost:3000", "http://", "https://user:token@host", "http://host/?a=1", "http://host/?", "http://host/#x", "http://%zz"} {
-		if _, err := ParseTargetURL(raw); err == nil {
+		if _, err := parseTargetURL(raw); err == nil {
 			t.Errorf("%s accepted", raw)
 		}
 	}
 	for _, sha := range []string{"", "abc123", "DEADBEEF", "deadbeefz", strings.Repeat("a", 65)} {
-		if err := ValidateExpectSHA(sha); err == nil {
+		if err := validateExpectSHA(sha); err == nil {
 			t.Errorf("expect-sha %q accepted", sha)
 		}
-		if _, err := NewURLTarget("http://127.0.0.1:1", sha); err == nil {
+		if _, err := newURLTarget("http://127.0.0.1:1", sha); err == nil {
 			t.Errorf("NewURLTarget accepted expect-sha %q", sha)
 		}
 	}
-	if _, err := NewURLTarget("ssh://host", deployedSHA); err == nil {
+	if _, err := newURLTarget("ssh://host", deployedSHA); err == nil {
 		t.Error("NewURLTarget accepted a non-http URL")
 	}
 }
@@ -555,7 +555,7 @@ func TestRender(t *testing.T) {
 	server := newDeployment(t, &deployment{sha: deployedSHA})
 	verdict := execute(t, context.Background(), contractFor(t, "GET /boom"), urlTargetFor(t, server.URL, deployedSHA[:7]), fastOptions())
 	var out bytes.Buffer
-	if err := RenderVerdictText(&out, verdict); err != nil {
+	if err := renderVerdictText(&out, verdict); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -570,7 +570,7 @@ func TestRender(t *testing.T) {
 		Binding: qualifyproto.Binding{Kind: qualifyproto.BindingTree, Fingerprint: strings.Repeat("b", 64), Dirty: true},
 		Phases:  []qualifyproto.Phase{{Name: qualifyproto.PhaseSmoke, State: qualifyproto.StateNotRun}}}
 	out.Reset()
-	if err := RenderVerdictText(&out, tree); err != nil {
+	if err := renderVerdictText(&out, tree); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "- smoke not_run 0ms") || !strings.Contains(out.String(), "tree bbbbbbbbbbbb dirty") {
@@ -578,14 +578,14 @@ func TestRender(t *testing.T) {
 	}
 	out.Reset()
 	tree.Binding = qualifyproto.Binding{Kind: "other"}
-	_ = RenderVerdictText(&out, tree)
+	_ = renderVerdictText(&out, tree)
 	if !strings.Contains(out.String(), "(/app, local, other)") {
 		t.Errorf("unknown binding text:\n%s", out.String())
 	}
 
 	out.Reset()
 	contract := contractFor(t, "GET /items")
-	if err := RenderContractText(&out, contract, &Unsupported{Reason: ReasonNoDerivableRequest, Remedy: "declare a GET route"}); err != nil {
+	if err := renderContractText(&out, contract, &Unsupported{Reason: ReasonNoDerivableRequest, Remedy: "declare a GET route"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"contract: /app (sha256:", "derived from: app/schema/http-routes.json", "GET /items  maxStatus 499  provenance typed-api", "requests: 1", "unsupported: no_derivable_request — declare a GET route"} {
@@ -595,16 +595,16 @@ func TestRender(t *testing.T) {
 	}
 }
 
-// startupTarget is a fakeTarget that observes its workload's process: it
+// fakeStartupTarget is a fakeTarget that observes its workload's process: it
 // reports completed startup once started closes, or fails with err.
-type startupTarget struct {
+type fakeStartupTarget struct {
 	*fakeTarget
 	started chan struct{}
 	err     error
 	awaited atomic.Int32
 }
 
-func (s *startupTarget) AwaitStartup(ctx context.Context) error {
+func (s *fakeStartupTarget) AwaitStartup(ctx context.Context) error {
 	s.awaited.Add(1)
 	if s.err != nil {
 		return s.err
@@ -617,9 +617,9 @@ func (s *startupTarget) AwaitStartup(ctx context.Context) error {
 	}
 }
 
-func newStartupTarget(t *testing.T, baseURL string) *startupTarget {
+func newStartupTarget(t *testing.T, baseURL string) *fakeStartupTarget {
 	t.Helper()
-	return &startupTarget{
+	return &fakeStartupTarget{
 		fakeTarget: &fakeTarget{
 			baseURL: baseURL,
 			binding: qualifyproto.Binding{Kind: qualifyproto.BindingTree, Fingerprint: strings.Repeat("a", 64), HeadSHA: deployedSHA},
@@ -689,7 +689,7 @@ func TestExecute_CompletedStartupThatNeverArrivesIsTimedOut(t *testing.T) {
 
 	// A workload that exits before its startup report fails as the target says.
 	exited := newStartupTarget(t, server.URL)
-	exited.err = &TargetError{State: qualifyproto.StateCompositionFailed, Code: qualifyproto.PhaseCodeCompositionFailed,
+	exited.err = &targetError{State: qualifyproto.StateCompositionFailed, Code: qualifyproto.PhaseCodeCompositionFailed,
 		Err: errors.New("serve.member_exited: /app: the serve step exited before its application reported completed startup (phase readiness)")}
 	failed := execute(t, context.Background(), contractFor(t, "GET /items"), exited, fastOptions())
 	if got := phaseStates(failed); got != "resolve-target=passed readiness=composition_failed version-binding=not_run smoke=not_run teardown=passed" {
@@ -748,7 +748,7 @@ func TestExecute_ADeclaredReadinessRouteIsStillPolled(t *testing.T) {
 
 	// A URL target cannot observe a process: it polls the route whatever the inventory says.
 	remoteTarget := urlTargetFor(t, server.URL, deployedSHA[:7])
-	if _, ok := remoteTarget.(StartupTarget); ok {
+	if _, ok := remoteTarget.(startupTarget); ok {
 		t.Fatal("a URL target reports a startup it cannot observe")
 	}
 	before := d.readyCalls.Load()

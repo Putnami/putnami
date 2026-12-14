@@ -121,7 +121,7 @@ func TestRuntimeToolchainRequiredFailureNamesEveryCandidateInDeclarationOrder(t 
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {
 		t.Errorf("resolution error = %v, want it to unwrap to the probe's exit status 3", err)
 	}
-	if errors.Is(err, ErrToolchainProbeTimeout) {
+	if errors.Is(err, errToolchainProbeTimeout) {
 		t.Errorf("resolution error = %v, want no probe timeout", err)
 	}
 }
@@ -177,7 +177,7 @@ func TestRuntimeToolchainProbeTimeoutIsFiveSecondsUnlessTheCallerSetsOne(t *test
 }
 
 // A required toolchain whose probe timed out fails with the text of any other
-// mismatch, and unwraps to ErrToolchainProbeTimeout: a caller tells a slow
+// mismatch, and unwraps to errToolchainProbeTimeout: a caller tells a slow
 // toolchain from an absent one by the error, never by its text. The program
 // that times out polls for a file that never appears, so its counters move
 // after the first sample whenever that sample was taken, and its deadline
@@ -188,7 +188,7 @@ func TestRuntimeToolchainMismatchUnwrapsToAProbeThatTimedOut(t *testing.T) {
 	_, probeErr := probeNoArgs(context.Background(), path, []string{"PATH=/usr/bin:/bin"}, procdeadline.HostProcessDeadline(100*time.Millisecond))
 	// The deadline ends the probe, or on a loaded host the bound on time the
 	// deadline does not count does. Both are a probe timeout.
-	if probeErr == nil || !errors.Is(probeErr, ErrToolchainProbeTimeout) {
+	if probeErr == nil || !errors.Is(probeErr, errToolchainProbeTimeout) {
 		t.Fatalf("probe of a program that waits for a file that never appears = %v, want a probe timeout", probeErr)
 	}
 	absent := runtimeToolchainRejection{candidate: `candidate 1 (path "compiler")`, reason: "path missing"}
@@ -200,10 +200,10 @@ func TestRuntimeToolchainMismatchUnwrapsToAProbeThatTimedOut(t *testing.T) {
 	if err.Error() != want {
 		t.Fatalf("error = %v\nwant %s", err, want)
 	}
-	if !errors.Is(err, ErrToolchainProbeTimeout) {
-		t.Errorf("error = %v, want it to unwrap to %v", err, ErrToolchainProbeTimeout)
+	if !errors.Is(err, errToolchainProbeTimeout) {
+		t.Errorf("error = %v, want it to unwrap to %v", err, errToolchainProbeTimeout)
 	}
-	if err := newRuntimeToolchainMismatchError("example", "compiler", "1.2.3", []runtimeToolchainRejection{absent}); errors.Is(err, ErrToolchainProbeTimeout) {
+	if err := newRuntimeToolchainMismatchError("example", "compiler", "1.2.3", []runtimeToolchainRejection{absent}); errors.Is(err, errToolchainProbeTimeout) {
 		t.Errorf("error of an absent toolchain = %v, want no probe timeout", err)
 	}
 }
@@ -217,8 +217,8 @@ func TestRuntimeToolchainMismatchNamesInstallUnlessItDoesNotHelp(t *testing.T) {
 	absent := runtimeToolchainRejection{candidate: `candidate 1 (path "compiler")`, reason: "path missing"}
 	timedOut := runtimeToolchainRejection{
 		candidate: `candidate 2 (path "compiler")`,
-		reason:    ErrToolchainProbeTimeout.Error(),
-		err:       fmt.Errorf("%w after 100ms", ErrToolchainProbeTimeout),
+		reason:    errToolchainProbeTimeout.Error(),
+		err:       fmt.Errorf("%w after 100ms", errToolchainProbeTimeout),
 	}
 
 	err := newRuntimeToolchainMismatchError("example", "compiler", "1.2.3", []runtimeToolchainRejection{absent})
@@ -284,9 +284,9 @@ func TestRuntimeToolchainProbeNamesWhyTheOutputIsNoVersion(t *testing.T) {
 				strings.HasPrefix(err.Error(), "probe timed out at its "+procdeadline.UncountedTimeBound.String()+" bound on time not counted: the host held it "))) {
 				t.Fatalf("probe = %q, %v; want error %q", got, err, tc.want)
 			}
-			// Only a timeout is ErrToolchainProbeTimeout.
-			if errors.Is(err, ErrToolchainProbeTimeout) != timedOut {
-				t.Fatalf("errors.Is(%q, ErrToolchainProbeTimeout) = %t, want %t", err, !timedOut, timedOut)
+			// Only a timeout is errToolchainProbeTimeout.
+			if errors.Is(err, errToolchainProbeTimeout) != timedOut {
+				t.Fatalf("errors.Is(%q, errToolchainProbeTimeout) = %t, want %t", err, !timedOut, timedOut)
 			}
 		})
 	}
@@ -375,7 +375,7 @@ func TestRuntimeToolchainProbeDeadlineCountsFromTheFirstInstruction(t *testing.T
 }
 
 // TestProbeTimeoutStatesTheTimeNotCounted pins both probe timeout messages.
-// They unwrap to ErrToolchainProbeTimeout and hold no "; ", which separates
+// They unwrap to errToolchainProbeTimeout and hold no "; ", which separates
 // the candidates of a mismatch.
 func TestProbeTimeoutStatesTheTimeNotCounted(t *testing.T) {
 	deadline := procdeadline.ProcessDeadline{Run: 5 * time.Second, Uncounted: 2 * time.Minute}
@@ -399,8 +399,8 @@ func TestProbeTimeoutStatesTheTimeNotCounted(t *testing.T) {
 	}
 	for _, tc := range cases {
 		err := probeTimeout(deadline, tc.timing)
-		if err.Error() != tc.want || !errors.Is(err, ErrToolchainProbeTimeout) || strings.Contains(err.Error(), "; ") {
-			t.Errorf("%s: probeTimeout = %v, want %q unwrapping to %v", tc.name, err, tc.want, ErrToolchainProbeTimeout)
+		if err.Error() != tc.want || !errors.Is(err, errToolchainProbeTimeout) || strings.Contains(err.Error(), "; ") {
+			t.Errorf("%s: probeTimeout = %v, want %q unwrapping to %v", tc.name, err, tc.want, errToolchainProbeTimeout)
 		}
 	}
 }

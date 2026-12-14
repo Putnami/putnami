@@ -11,20 +11,14 @@ import (
 	"go.putnami.dev/tooling/cli/internal/machine"
 )
 
-// machineV2Renderer emits the machine documents for --output=json and
-// --output=jsonl. It is the ONLY renderer either format selects: the v1
-// JSONRenderer/JSONLRenderer and the branch that chose between them are gone,
-// which is why nothing here is conditional on a contract version.
-//
-// It was written as a whole renderer rather than a branch inside the v1 pair on
-// purpose, and that is what made the deletion a file removal instead of an
-// unpicking of conditionals from inside a shipped wire.
+// machineDocumentRenderer emits the machine documents for --output=json and
+// --output=jsonl. It is the only renderer either format selects.
 //
 // Both modes are one type because both render the SAME documents from the same
 // projection — the aggregated envelope is the stream's session:end verdict with
-// the invocation stamped on it. Splitting them would recreate the "two surfaces
-// that disagree about one run" v2 exists to end.
-type machineV2Renderer struct {
+// the invocation stamped on it — so the two surfaces cannot disagree about one
+// run.
+type machineDocumentRenderer struct {
 	out io.Writer
 	// command is the invoked command path, recorded in the envelope.
 	command string
@@ -58,14 +52,14 @@ type machineV2Renderer struct {
 	maxDockerPushes      int
 }
 
-// newMachineV2Renderer creates the v2 renderer. stream selects the JSONL
+// newMachineDocumentRenderer creates the renderer. stream selects the JSONL
 // session stream; otherwise the aggregated JSON envelope is written at Finish.
-func newMachineV2Renderer(out io.Writer, command string, stream bool) *machineV2Renderer {
-	return newMachineV2RendererMode(out, command, stream, protocolcli.MachineOutputModeNormal)
+func newMachineDocumentRenderer(out io.Writer, command string, stream bool) *machineDocumentRenderer {
+	return newMachineDocumentRendererMode(out, command, stream, protocolcli.MachineOutputModeNormal)
 }
 
-func newMachineV2RendererMode(out io.Writer, command string, stream bool, mode string) *machineV2Renderer {
-	return &machineV2Renderer{
+func newMachineDocumentRendererMode(out io.Writer, command string, stream bool, mode string) *machineDocumentRenderer {
+	return &machineDocumentRenderer{
 		out:       out,
 		command:   command,
 		stream:    stream,
@@ -76,7 +70,7 @@ func newMachineV2RendererMode(out io.Writer, command string, stream bool, mode s
 	}
 }
 
-// WritePreviewPlan writes the v2 plan-only document selected by an explicit
+// WritePreviewPlan writes the plan-only document selected by an explicit
 // JSON output mode. It returns false for human/cloud modes so the caller can
 // retain its existing presentation. Neither document contains a run or a
 // machineOutput artifact: planning succeeded, but no session executed.
@@ -122,7 +116,7 @@ func WritePreviewPlan(w io.Writer, mode, command string, planned []*jobs.Schedul
 // stream two outputs of this renderer's one sanitized record path. It returns
 // true so WithSessionRecording knows no wrapper (and therefore no second set of
 // counters or timestamps) is needed.
-func (r *machineV2Renderer) configureMachineSession(sessionID string, appendLine func([]byte) error, mode string) bool {
+func (r *machineDocumentRenderer) configureMachineSession(sessionID string, appendLine func([]byte) error, mode string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sessionID = sessionID
@@ -136,7 +130,7 @@ func (r *machineV2Renderer) configureMachineSession(sessionID string, appendLine
 // disableMachineArtifact selects the complete legacy stream fallback when the
 // engine could not create an artifact before execution. It keeps task/run
 // semantics and exit status unchanged while avoiding a false artifact claim.
-func (r *machineV2Renderer) disableMachineArtifact() bool {
+func (r *machineDocumentRenderer) disableMachineArtifact() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.bounded = false
@@ -147,9 +141,9 @@ func (r *machineV2Renderer) disableMachineArtifact() bool {
 }
 
 // Start records the run's start and the plan. The plan is kept because it is
-// what names every task: v2 carries a typed identity, and the identity of a
+// what names every task: a result carries a typed identity, and the identity of a
 // result the renderer was never told about can only come from the plan node.
-func (r *machineV2Renderer) Start(planned []*jobs.ScheduledJob) {
+func (r *machineDocumentRenderer) Start(planned []*jobs.ScheduledJob) {
 	r.mu.Lock()
 	r.start = time.Now()
 	r.planned = planned
@@ -164,7 +158,7 @@ func (r *machineV2Renderer) Start(planned []*jobs.ScheduledJob) {
 // SetPublishConcurrency receives the scheduler's configured cap before work
 // begins. It is an optional jobs.Renderer capability rather than part of the
 // base renderer interface because text/live output does not need it.
-func (r *machineV2Renderer) SetPublishConcurrency(configuredCap int) {
+func (r *machineDocumentRenderer) SetPublishConcurrency(configuredCap int) {
 	r.mu.Lock()
 	r.publishConfiguredCap = configuredCap
 	r.mu.Unlock()
@@ -172,13 +166,13 @@ func (r *machineV2Renderer) SetPublishConcurrency(configuredCap int) {
 
 // JobStart emits task:start. The aggregated envelope reports nothing before
 // Finish, so its stdout stays exactly one JSON object.
-func (r *machineV2Renderer) JobStart(job *jobs.ScheduledJob) {
+func (r *machineDocumentRenderer) JobStart(job *jobs.ScheduledJob) {
 	r.emitRecord(machine.TaskStart(job, time.Now()))
 }
 
 // JobEvent forwards one runtime event as task:event, with the event payload
 // carried opaquely (protocols/runtime owns it).
-func (r *machineV2Renderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
+func (r *machineDocumentRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
 	if job != nil && event.Type == jobs.EventTypePhase && event.Data["name"] == "docker-push" {
 		action, _ := event.Data["action"].(string)
 		if action == "start" || action == "end" {
@@ -204,14 +198,14 @@ func (r *machineV2Renderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEv
 
 // BatchJobEvent emits the physical batch stream once under its truthful
 // workspace identity. The callback runs before per-task retention.
-func (r *machineV2Renderer) BatchJobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
+func (r *machineDocumentRenderer) BatchJobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
 	r.emitRecord(machine.BatchTaskEvent(job, event, time.Now()))
 }
 
 // BatchMemberJobEvent intentionally emits nothing: those events are a display
 // projection of the raw batch stream already emitted above. Task terminals
 // still carry each member's attributed structured result.
-func (r *machineV2Renderer) BatchMemberJobEvent(_ *jobs.ScheduledJob, _ jobs.RawJobEvent) {}
+func (r *machineDocumentRenderer) BatchMemberJobEvent(_ *jobs.ScheduledJob, _ jobs.RawJobEvent) {}
 
 // JobComplete emits task:end with the task's terminal record.
 //
@@ -225,7 +219,7 @@ func (r *machineV2Renderer) BatchMemberJobEvent(_ *jobs.ScheduledJob, _ jobs.Raw
 // result already carries its canonical task (JobResult.Canonical), so this is a
 // copy, and the event walk happens at most once per completion, for results
 // assembled by hand.
-func (r *machineV2Renderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResult) {
+func (r *machineDocumentRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResult) {
 	if job != nil {
 		r.mu.Lock()
 		delete(r.activeDockerPushes, job.Key())
@@ -241,7 +235,7 @@ func (r *machineV2Renderer) JobComplete(job *jobs.ScheduledJob, result *jobs.Job
 
 // RecordSessionEvent retains non-task scheduler/recovery audit signals through
 // the same artifact/live path as task records.
-func (r *machineV2Renderer) RecordSessionEvent(record jobs.SessionRecord) {
+func (r *machineDocumentRenderer) RecordSessionEvent(record jobs.SessionRecord) {
 	if event, ok := machineSessionEvent(record, time.Now()); ok {
 		r.emitRecord(event)
 	}
@@ -250,7 +244,7 @@ func (r *machineV2Renderer) RecordSessionEvent(record jobs.SessionRecord) {
 // Finish closes the run: session:end for the stream, the aggregated envelope
 // otherwise. Both read one reduction of the same results, so the streamed
 // verdict and the aggregated one cannot disagree.
-func (r *machineV2Renderer) Finish(results map[string]*jobs.JobResult, outcome jobs.SessionOutcome) {
+func (r *machineDocumentRenderer) Finish(results map[string]*jobs.JobResult, outcome jobs.SessionOutcome) {
 	r.mu.Lock()
 	planned := r.planned
 	start := r.start
@@ -309,7 +303,7 @@ func (r *machineV2Renderer) Finish(results map[string]*jobs.JobResult, outcome j
 	}
 }
 
-func (r *machineV2Renderer) writeLegacyFinalLocked(run machine.Run, durationMs int64) {
+func (r *machineDocumentRenderer) writeLegacyFinalLocked(run machine.Run, durationMs int64) {
 	summary := run.Summary(durationMs)
 	final := protocolcli.SessionStreamRecord{
 		ProtocolVersion: protocolcli.ResultProtocolVersion,
@@ -322,7 +316,7 @@ func (r *machineV2Renderer) writeLegacyFinalLocked(run machine.Run, durationMs i
 	}
 }
 
-func (r *machineV2Renderer) emitMissingTaskEnds(run machine.Run) {
+func (r *machineDocumentRenderer) emitMissingTaskEnds(run machine.Run) {
 	for _, task := range run.Tasks {
 		r.mu.Lock()
 		seen := r.completed[task.Identity.Key]
@@ -339,7 +333,7 @@ func (r *machineV2Renderer) emitMissingTaskEnds(run machine.Run) {
 // emitRecord emits records as one group: it holds the lock across the group,
 // so no record another goroutine emits lands between two of them. A record
 // that does not sanitize is dropped.
-func (r *machineV2Renderer) emitRecord(records ...protocolcli.SessionStreamRecord) {
+func (r *machineDocumentRenderer) emitRecord(records ...protocolcli.SessionStreamRecord) {
 	lines := make([][]byte, 0, len(records))
 	sanitized := make([]protocolcli.SessionStreamRecord, 0, len(records))
 	for _, record := range records {
@@ -374,13 +368,13 @@ func (r *machineV2Renderer) emitRecord(records ...protocolcli.SessionStreamRecor
 	}
 }
 
-func (r *machineV2Renderer) sessionRecordingError() error {
+func (r *machineDocumentRenderer) sessionRecordingError() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.artifactErr
 }
 
-func (r *machineV2Renderer) appendArtifactLocked(line []byte) {
+func (r *machineDocumentRenderer) appendArtifactLocked(line []byte) {
 	if r.appendArtifact == nil || r.artifactErr != nil {
 		return
 	}
@@ -389,12 +383,12 @@ func (r *machineV2Renderer) appendArtifactLocked(line []byte) {
 	}
 }
 
-func (r *machineV2Renderer) write(document []byte) {
+func (r *machineDocumentRenderer) write(document []byte) {
 	r.mu.Lock()
 	r.writeLocked(document)
 	r.mu.Unlock()
 }
 
-func (r *machineV2Renderer) writeLocked(document []byte) {
+func (r *machineDocumentRenderer) writeLocked(document []byte) {
 	iox.Fprintf(r.out, "%s\n", document)
 }

@@ -20,11 +20,11 @@ const (
 	CentralPackages = "Directory.Packages.props"
 )
 
-// ReadNuGetLock reads a NuGet packages.lock.json: each package each target
+// readNuGetLock reads a NuGet packages.lock.json: each package each target
 // framework of its dependencies resolves, direct, transitive or central, at
 // its resolved version. A Project entry is the repository's own project and
 // is left out.
-func ReadNuGetLock(data []byte) (Packages, error) {
+func readNuGetLock(data []byte) (Packages, error) {
 	var lock struct {
 		Dependencies map[string]map[string]struct {
 			Type     string `json:"type"`

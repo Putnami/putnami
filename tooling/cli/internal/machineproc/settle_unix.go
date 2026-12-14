@@ -108,7 +108,7 @@ func newPendingSettle(req request, root string) *pendingSettle {
 // run (others_unix.go). A run that another worker starts meanwhile stops it,
 // up to maxYields times; it then returns p itself, which settles again once
 // no other run was served for settleAfter.
-func settleUntilRequest(run RunFunc, p *pendingSettle, runs <-chan forwarded) (next forwarded, arrived, ok bool, follow *pendingSettle) {
+func settleUntilRequest(run runFunc, p *pendingSettle, runs <-chan forwarded) (next forwarded, arrived, ok bool, follow *pendingSettle) {
 	busy := false
 	for {
 		quiet, moved := others.quiet()
@@ -180,7 +180,7 @@ func settleUntilRequest(run RunFunc, p *pendingSettle, runs <-chan forwarded) (n
 // settleOnce runs p's request as a settling run and returns the settling run
 // that follows it, or nil. It runs nothing when the worktree changed since
 // the run it settles returned.
-func settleOnce(ctx context.Context, run RunFunc, p *pendingSettle) *pendingSettle {
+func settleOnce(ctx context.Context, run runFunc, p *pendingSettle) *pendingSettle {
 	w := memoryWatcher()
 	if w == nil || p.count >= maxSettles {
 		return nil

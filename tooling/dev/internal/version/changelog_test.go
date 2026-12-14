@@ -108,7 +108,7 @@ func TestPrependChangelogWritesUnderTheTitle(t *testing.T) {
 		if err := os.WriteFile(path, []byte(test.existing), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := PrependChangelog(path, "# Changelog — other", entry+"\n"); err != nil {
+		if err := prependChangelog(path, "# Changelog — other", entry+"\n"); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := os.ReadFile(path); err != nil || string(got) != test.want {
@@ -130,7 +130,7 @@ func TestPrependChangelogCreatesTheFileWithItsTitle(t *testing.T) {
 	}
 	for path, title := range map[string]string{missing: changelogTitle("typescript"), empty: changelogTitle("")} {
 		for _, notes := range []string{"## 0.4.0\n\n- fix: a (1111111)\n", "## 0.5.0\n\n- feat: b (2222222)\n\n"} {
-			if err := PrependChangelog(path, title, notes); err != nil {
+			if err := prependChangelog(path, title, notes); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -153,10 +153,10 @@ func TestPrependChangelogReportsAPathItCannotWrite(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("a file"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := PrependChangelog(filepath.Join(blocker, "CHANGELOG.md"), "# Changelog", "## 0.1.0\n"); err == nil || !strings.Contains(err.Error(), "CHANGELOG.md") && !strings.Contains(err.Error(), "changelog") {
+	if err := prependChangelog(filepath.Join(blocker, "CHANGELOG.md"), "# Changelog", "## 0.1.0\n"); err == nil || !strings.Contains(err.Error(), "CHANGELOG.md") && !strings.Contains(err.Error(), "changelog") {
 		t.Fatalf("err = %v, want the changelog named", err)
 	}
-	if err := PrependChangelog(dir, "# Changelog", "## 0.1.0\n"); err == nil || !strings.HasPrefix(err.Error(), "read ") {
+	if err := prependChangelog(dir, "# Changelog", "## 0.1.0\n"); err == nil || !strings.HasPrefix(err.Error(), "read ") {
 		t.Fatalf("err = %v, want the read error of a directory", err)
 	}
 }

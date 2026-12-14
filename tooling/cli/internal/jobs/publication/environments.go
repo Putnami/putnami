@@ -22,12 +22,12 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 )
 
-// DeployTargetParamName is the one structured job-context parameter through
+// deployTargetParamName is the one structured job-context parameter through
 // which the orchestrator hands a deploy job its workload contract. It is not a
 // user flag and no manifest declares it: the environment, the set, and the
 // members are decided by the CLI from the repository's CI document and the
 // release-set provider (§14).
-const DeployTargetParamName = "deployTarget"
+const deployTargetParamName = "deployTarget"
 
 // DeployTarget is what ONE deploy job receives: the environment being
 // synchronized and the contract of every workload that job covers.
@@ -49,10 +49,10 @@ type DeployTarget struct {
 	Environment string `json:"environment"`
 	// Workloads is the contract of every workload this job covers, ordered by
 	// project id.
-	Workloads []DeployWorkloadTarget `json:"workloads"`
+	Workloads []deployWorkloadTarget `json:"workloads"`
 }
 
-// DeployWorkloadTarget is one workload's own contract: the immutable set it
+// deployWorkloadTarget is one workload's own contract: the immutable set it
 // converges on, the members of that set it owns, and the rollout and
 // constraints the environment declared for it.
 //
@@ -63,7 +63,7 @@ type DeployTarget struct {
 // backend applies migrations forward, then the configuration, then the image,
 // and refuses a rollback behind migrations that are neither reversible nor
 // compatible.
-type DeployWorkloadTarget struct {
+type deployWorkloadTarget struct {
 	// Project is the workspace id of the workload this contract is for. It is
 	// named here because a workspace-scoped deploy job carries several of them
 	// and its own project is none of them.
@@ -269,7 +269,7 @@ func workloadRuleMatches(ws *workspace.Workspace, name string, environment cipro
 	return matched, nil
 }
 
-// PrepareDeployTargets is the ONE deploy seam the engine calls, after the plan
+// prepareDeployTargets is the ONE deploy seam the engine calls, after the plan
 // exists and before the release-set barrier is attached.
 //
 // It resolves the set every selected workload synchronizes on — the head of
@@ -285,7 +285,7 @@ func workloadRuleMatches(ws *workspace.Workspace, name string, environment cipro
 // exist yet: the contract is bound without one and the release-set barrier
 // completes it from the set it just released, which is what keeps a publish
 // and the deploy that follows it on exactly one snapshot.
-func PrepareDeployTargets(
+func prepareDeployTargets(
 	ctx context.Context,
 	options DeployOptions,
 	ws *workspace.Workspace,
@@ -307,16 +307,16 @@ func PrepareDeployTargets(
 	if err := requireReleaseSetProvider(discovered, name); err != nil {
 		return err
 	}
-	workloads, err := selectWorkloads(ws, name, environment, PlannedCommandProjects(planned, consumesReleaseSet))
+	workloads, err := selectWorkloads(ws, name, environment, plannedCommandProjects(planned, consumesReleaseSet))
 	if err != nil {
 		return err
 	}
 	if len(workloads) == 0 {
 		return nil
 	}
-	targets := make(map[string]*DeployWorkloadTarget, len(workloads))
+	targets := make(map[string]*deployWorkloadTarget, len(workloads))
 	for _, workload := range workloads {
-		targets[workload.project.ID] = &DeployWorkloadTarget{
+		targets[workload.project.ID] = &deployWorkloadTarget{
 			Project: workload.project.ID, Rollout: workload.rollout, Constraints: workload.constraints,
 			Domains: workload.domains,
 		}
@@ -358,7 +358,7 @@ func resolveDeployTargets(
 	ws *workspace.Workspace,
 	discovered *extension.DiscoveryResult,
 	workloads []deployWorkload,
-	targets map[string]*DeployWorkloadTarget,
+	targets map[string]*deployWorkloadTarget,
 ) error {
 	heads, err := resolveDeployHeads(ctx, options, ws, discovered, workloads)
 	if err != nil {
@@ -516,7 +516,7 @@ func deployMemberKeys(project *workspace.Project) (map[string]struct{}, error) {
 // A contract the release completes is bound on a job that can no longer be
 // served from the cache: its input exists only after this session's release,
 // so an entry keyed before it would answer for a different set.
-func bindDeployTargets(planned []*jobmodel.ScheduledJob, environment string, targets map[string]*DeployWorkloadTarget, releasing bool) error {
+func bindDeployTargets(planned []*jobmodel.ScheduledJob, environment string, targets map[string]*deployWorkloadTarget, releasing bool) error {
 	bound := make(map[string]struct{}, len(targets))
 	for _, job := range planner.SchedulableJobs(planned) {
 		if job == nil || job.JobDef == nil || job.Project == nil || !consumesReleaseSet(job) {
@@ -531,7 +531,7 @@ func bindDeployTargets(planned []*jobmodel.ScheduledJob, environment string, tar
 		if definition.BoundParams == nil {
 			definition.BoundParams = extension.ParamMap{}
 		}
-		definition.BoundParams[DeployTargetParamName] = &DeployTarget{Environment: environment, Workloads: covered}
+		definition.BoundParams[deployTargetParamName] = &DeployTarget{Environment: environment, Workloads: covered}
 		if releasing {
 			definition.Cache = false
 		}
@@ -562,9 +562,9 @@ func bindDeployTargets(planned []*jobmodel.ScheduledJob, environment string, tar
 // selected under it — the same projects whose package and publish tasks it
 // already depends on. Entries are ordered by project id, so two runs of the
 // same plan bind the same bytes.
-func deployJobWorkloads(job *jobmodel.ScheduledJob, targets map[string]*DeployWorkloadTarget) []DeployWorkloadTarget {
+func deployJobWorkloads(job *jobmodel.ScheduledJob, targets map[string]*deployWorkloadTarget) []deployWorkloadTarget {
 	if target, selected := targets[job.Project.ID]; selected {
-		return []DeployWorkloadTarget{*target}
+		return []deployWorkloadTarget{*target}
 	}
 	covered := make(map[string]struct{}, len(job.SelectedProjects))
 	for _, project := range job.SelectedProjects {
@@ -572,7 +572,7 @@ func deployJobWorkloads(job *jobmodel.ScheduledJob, targets map[string]*DeployWo
 			covered[project.ID] = struct{}{}
 		}
 	}
-	workloads := make([]DeployWorkloadTarget, 0, len(covered))
+	workloads := make([]deployWorkloadTarget, 0, len(covered))
 	for _, projectID := range slices.Sorted(maps.Keys(targets)) {
 		if _, carries := covered[projectID]; carries {
 			workloads = append(workloads, *targets[projectID])
@@ -639,6 +639,6 @@ func deployTargetOf(job *jobmodel.ScheduledJob) (*DeployTarget, bool) {
 	if job == nil || job.JobDef == nil || job.Project == nil {
 		return nil, false
 	}
-	target, bound := job.JobDef.BoundParams[DeployTargetParamName].(*DeployTarget)
+	target, bound := job.JobDef.BoundParams[deployTargetParamName].(*DeployTarget)
 	return target, bound
 }

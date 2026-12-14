@@ -14,7 +14,7 @@ Two parts of that work already exist:
 
 - `putnami observe` finds each stack's components and the edges between them,
   without running the build: the detectors under
-  `tooling/observe/internal/detect` (Cargo, Composer, Gradle, Maven, Swift,
+  `tooling/observe/detect` (Cargo, Composer, Gradle, Maven, Swift,
   Dart, .NET, Ruby).
 - `go.putnami.dev/evidence/readers` (`tooling/evidence-readers`) reads the
   reports those builds write: JUnit, TRX, JaCoCo, Cobertura, Clover, LCOV.
@@ -76,11 +76,10 @@ with its profile's markers: `Cargo.toml` for Rust.
   source name, and its component name is its directory, the same on every
   checkout.
 
-The detectors move from `tooling/observe/internal/detect/<stack>` to a public
-package of the observe module, `go.putnami.dev/tooling/observe/detect/<stack>`,
-so `putnami observe` and the stack extensions read a repository the same way,
-and a detector fix reaches both. Their fixtures move with them and become the
-extensions' fixtures.
+The detectors live in a public package of the observe module,
+`go.putnami.dev/tooling/observe/detect/<stack>`, so `putnami observe` and the
+stack extensions read a repository the same way, and a detector fix reaches
+both.
 
 ### The stack profile
 

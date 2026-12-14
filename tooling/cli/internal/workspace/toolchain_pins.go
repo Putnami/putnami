@@ -13,12 +13,12 @@ import (
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
-// ToolchainMovementFunc returns, sorted, the runtime toolchain aliases of
+// toolchainMovementFunc returns, sorted, the runtime toolchain aliases of
 // ext whose identity a task key holds differs between the lock base and the
 // lock head, a nil lock pinning nothing. With foreign, the run executes on
 // another platform. The toolchain resolution owns it
 // (toolchain.MovedRuntimeToolchains).
-type ToolchainMovementFunc func(ext *extension.ExtensionDescription, base, head *lockfile.LockFile, foreign bool) []string
+type toolchainMovementFunc func(ext *extension.ExtensionDescription, base, head *lockfile.LockFile, foreign bool) []string
 
 // ToolchainComparison is the answer CompareToolchains gives for one loaded
 // extension some of whose runtime toolchains moved.
@@ -51,7 +51,7 @@ func CompareToolchainPins(
 	extensions []*extension.ExtensionDescription,
 	diffBase string,
 	foreign bool,
-	movement ToolchainMovementFunc,
+	movement toolchainMovementFunc,
 ) []ToolchainComparison {
 	if ws == nil || movement == nil {
 		return nil

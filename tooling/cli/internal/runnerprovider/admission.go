@@ -49,11 +49,11 @@ type Admission struct {
 	Bound []string
 	// Unbound names, per task and in plan order, the ignored files that task's
 	// key hashes only through the whole-tree fallback.
-	Unbound []UnboundInputs
+	Unbound []unboundInputs
 }
 
-// UnboundInputs is one task's ignored fallback inputs.
-type UnboundInputs struct {
+// unboundInputs is one task's ignored fallback inputs.
+type unboundInputs struct {
 	// Task is the plan key of the task whose key hashes these paths.
 	Task string
 	// Paths are the sorted workspace-relative ignored paths that do not travel.
@@ -158,7 +158,7 @@ func (a *Admission) addUnbound(task, name string) {
 			return
 		}
 	}
-	a.Unbound = append(a.Unbound, UnboundInputs{Task: task, Paths: []string{name}})
+	a.Unbound = append(a.Unbound, unboundInputs{Task: task, Paths: []string{name}})
 }
 
 // ReportUnbound writes one diagnostic per task whose ignored fallback inputs

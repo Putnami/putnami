@@ -215,10 +215,10 @@ func baselineOrigin(source git.BaselineSource) string {
 // .gitignore, and nothing under them is ever a change an operator made.
 var putnamiWrittenDirs = map[string]bool{".gen": true, ".putnami": true}
 
-// PutnamiWrittenPath reports whether the workspace-relative path sits under a
+// putnamiWrittenPath reports whether the workspace-relative path sits under a
 // directory a Putnami run writes. --impacted leaves such paths out of the diff
 // whether or not .gitignore lists them.
-func PutnamiWrittenPath(rel string) bool {
+func putnamiWrittenPath(rel string) bool {
 	segments := strings.Split(filepath.ToSlash(rel), "/")
 	for _, segment := range segments[:len(segments)-1] {
 		if putnamiWrittenDirs[segment] {
@@ -332,11 +332,11 @@ type ImpactTraceRecord struct {
 	Scopes           []ImpactTraceScope `json:"scopes"`
 	// RuntimeComparisons are the extensions the selection compared with the
 	// runtime the diff's base prepares, and what it found.
-	RuntimeComparisons []ImpactTraceRuntime `json:"runtimeComparisons,omitempty"`
+	RuntimeComparisons []impactTraceRuntime `json:"runtimeComparisons,omitempty"`
 }
 
-// ImpactTraceRuntime is one RuntimeComparison in the trace record.
-type ImpactTraceRuntime struct {
+// impactTraceRuntime is one RuntimeComparison in the trace record.
+type impactTraceRuntime struct {
 	Project   string `json:"project"`
 	Unchanged bool   `json:"unchanged"`
 	Reason    string `json:"reason,omitempty"`
@@ -385,7 +385,7 @@ func (s ImpactedSelection) TraceRecord() ImpactTraceRecord {
 		}
 	}
 	for _, comparison := range s.RuntimeComparisons {
-		record.RuntimeComparisons = append(record.RuntimeComparisons, ImpactTraceRuntime(comparison))
+		record.RuntimeComparisons = append(record.RuntimeComparisons, impactTraceRuntime(comparison))
 	}
 	return record
 }
@@ -696,7 +696,7 @@ type RuntimeComparison struct {
 }
 
 // ImpactedSelectionWithOptions is ImpactedSelectionForBaseline refined by
-// opts. The diff leaves out the paths Putnami writes (PutnamiWrittenPath) and
+// opts. The diff leaves out the paths Putnami writes (putnamiWrittenPath) and
 // the paths this run wrote (ImpactedSelectionOptions.RunStart) before any of
 // it reaches the mapping.
 func ImpactedSelectionWithOptions(
@@ -739,7 +739,7 @@ func ImpactedSelectionWithOptions(
 	}
 	// A change to an extension's manifest is measured against the manifest the
 	// diff's base records (TaskImpactIndex.TasksOfManifestChange).
-	tasks = WithManifestBaseline(tasks, func(path string) ([]byte, bool) {
+	tasks = withManifestBaseline(tasks, func(path string) ([]byte, bool) {
 		return git.FileAtRevision(ws.Root, diff.Base, path)
 	})
 
@@ -799,7 +799,7 @@ func excludeRunWrittenPaths(root string, diff *git.WorkingTreeDiff, runStart []s
 			before[path] = true
 		}
 		for _, path := range diff.Uncommitted {
-			if !before[path] && !PutnamiWrittenPath(path) {
+			if !before[path] && !putnamiWrittenPath(path) {
 				if candidates == nil {
 					candidates = make(map[string]bool)
 				}
@@ -819,7 +819,7 @@ func excludeRunWrittenPaths(root string, diff *git.WorkingTreeDiff, runStart []s
 			delete(candidates, path)
 		}
 	}
-	keep := func(path string) bool { return !PutnamiWrittenPath(path) && !candidates[path] }
+	keep := func(path string) bool { return !putnamiWrittenPath(path) && !candidates[path] }
 	diff.Files = slices.DeleteFunc(diff.Files, func(path string) bool { return !keep(path) })
 	diff.Uncommitted = slices.DeleteFunc(diff.Uncommitted, func(path string) bool { return !keep(path) })
 	if len(diff.Uncommitted) == 0 {

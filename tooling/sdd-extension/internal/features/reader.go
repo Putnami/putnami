@@ -56,22 +56,22 @@ const (
 	ReaderErrorEvidenceFileLimit ReaderErrorKind = "evidence-file-limit"
 )
 
-// ReaderError is intentionally redaction-safe. The underlying host error is
+// readerError is intentionally redaction-safe. The underlying host error is
 // retained for errors.Is but never rendered by the feature engine.
-type ReaderError struct {
+type readerError struct {
 	Kind ReaderErrorKind
 	err  error
 }
 
-func (err *ReaderError) Error() string { return "feature reader: " + string(err.Kind) }
-func (err *ReaderError) Unwrap() error { return err.err }
+func (err *readerError) Error() string { return "feature reader: " + string(err.Kind) }
+func (err *readerError) Unwrap() error { return err.err }
 
 func newReaderError(kind ReaderErrorKind, err error) error {
-	return &ReaderError{Kind: kind, err: err}
+	return &readerError{Kind: kind, err: err}
 }
 
 func readerErrorKind(err error) (ReaderErrorKind, bool) {
-	var target *ReaderError
+	var target *readerError
 	if errors.As(err, &target) {
 		return target.Kind, true
 	}

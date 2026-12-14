@@ -482,7 +482,7 @@ func resolveReadyTimeout(raw string) (time.Duration, error) {
 // proxy. The member's own log may name the port its process listens on behind
 // that address, which changes at each restart. With several such members, each
 // line names its project.
-func writeOpenLines(w io.Writer, members []MemberStatus) {
+func writeOpenLines(w io.Writer, members []memberStatus) {
 	type target struct{ project, address string }
 	var targets []target
 	for _, member := range members {

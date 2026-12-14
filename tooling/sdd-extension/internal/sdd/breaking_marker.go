@@ -56,14 +56,14 @@ type BreakingMarkerReport struct {
 	// Commits counts the commits read, merges included.
 	Commits int `json:"commits"`
 	// Breaking lists the commits that declare a breaking change, newest first.
-	Breaking []BreakingCommit `json:"breaking,omitempty"`
+	Breaking []breakingCommit `json:"breaking,omitempty"`
 	// Diagnostics carries one finding per breaking commit the squash message
 	// drops.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
 }
 
-// BreakingCommit is one commit that declares a breaking change.
-type BreakingCommit struct {
+// breakingCommit is one commit that declares a breaking change.
+type breakingCommit struct {
 	// Commit is the first 12 characters of the commit ID.
 	Commit string `json:"commit"`
 	// Subject is the commit's subject.
@@ -125,7 +125,7 @@ func BuildBreakingMarkerResultFrom(history *job.ChangeHistory, root, message, ba
 	report.Commits = len(commits)
 	for _, commit := range commits {
 		if declared, ok := protocolcli.ParseConventionalCommit(commit.Subject, commit.Body); ok && declared.Breaking {
-			report.Breaking = append(report.Breaking, BreakingCommit{Commit: shortCommit(commit.SHA), Subject: commit.Subject})
+			report.Breaking = append(report.Breaking, breakingCommit{Commit: shortCommit(commit.SHA), Subject: commit.Subject})
 		}
 	}
 	if len(report.Breaking) == 0 || report.Declares {

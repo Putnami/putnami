@@ -20,7 +20,7 @@ func workspaceConfigWithDebt(t *testing.T, debt []string) string {
 	t.Helper()
 	sdd := map[string]any{"owners": []string{"@team"}}
 	if debt != nil {
-		sdd[FeatureCoverageOption] = map[string]any{"debt": debt}
+		sdd[featureCoverageOption] = map[string]any{"debt": debt}
 	}
 	encoded, err := json.MarshalIndent(map[string]any{"name": "w", "options": map[string]any{"sdd": sdd}}, "", "  ")
 	if err != nil {
@@ -73,7 +73,7 @@ func TestCoverageRatchetFailsANewEntryNamingIt(t *testing.T) {
 	if !strings.Contains(err.Error(), "1 new debt entry") {
 		t.Errorf("error = %v, want it to count one new entry", err)
 	}
-	want := []string{ErrorCodeGrownCoverageDebt + " putnami.workspace.json#options.sdd.featureCoverage.debt[1]"}
+	want := []string{errorCodeGrownCoverageDebt + " putnami.workspace.json#options.sdd.featureCoverage.debt[1]"}
 	if got := coverageRatchetFindings(report); !reflect.DeepEqual(got, want) {
 		t.Fatalf("findings = %v, want %v", got, want)
 	}
@@ -230,7 +230,7 @@ func TestCoverageRatchetFailsClosed(t *testing.T) {
 			if err == nil {
 				t.Fatal("an unreadable list at the merge base passed")
 			}
-			want := []string{ErrorCodeCoverageDebtBaselineUnavailable + " putnami.workspace.json"}
+			want := []string{errorCodeCoverageDebtBaselineUnavailable + " putnami.workspace.json"}
 			if got := coverageRatchetFindings(report); !reflect.DeepEqual(got, want) {
 				t.Errorf("findings = %v, want %v", got, want)
 			}

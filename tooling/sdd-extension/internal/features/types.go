@@ -40,13 +40,13 @@ type Result struct {
 	// Scope explains what the evaluation actually covered. It is present on
 	// every result, scoped or not, so a caller never has to infer the projection
 	// from the counts.
-	Scope ScopeSummary
+	Scope scopeSummary
 }
 
-// ScopeSummary is the deterministic selection metadata a scoped evaluation
+// scopeSummary is the deterministic selection metadata a scoped evaluation
 // reports. Every field is sorted, so the same selection over the same tree
 // produces the same bytes.
-type ScopeSummary struct {
+type scopeSummary struct {
 	// Scoped distinguishes a narrowed run from the whole-workspace default.
 	Scoped bool `json:"scoped"`
 	// SelectedRoots are the seed discovery roots, "" being the workspace root.
@@ -93,14 +93,14 @@ type FeatureAssessment struct {
 	Requirements []RequirementAssessment    `json:"requirements"`
 }
 
-// VerificationState is the closed derived requirement-state vocabulary.
-type VerificationState string
+// verificationState is the closed derived requirement-state vocabulary.
+type verificationState string
 
 const (
-	VerificationVerified     VerificationState = "verified"
-	VerificationMissing      VerificationState = "missing"
-	VerificationStale        VerificationState = "stale"
-	VerificationContradicted VerificationState = "contradicted"
+	VerificationVerified     verificationState = "verified"
+	VerificationMissing      verificationState = "missing"
+	VerificationStale        verificationState = "stale"
+	VerificationContradicted verificationState = "contradicted"
 )
 
 // RequirementAssessment retains every requirement, including requirements
@@ -110,17 +110,17 @@ type RequirementAssessment struct {
 	Stage         featureproto.MaturityStage  `json:"stage"`
 	EvidenceKinds []featureproto.EvidenceKind `json:"evidenceKinds"`
 	Claimed       bool                        `json:"claimed"`
-	State         VerificationState           `json:"state"`
+	State         verificationState           `json:"state"`
 	Evidence      []EvidenceAssessment        `json:"evidence"`
 }
 
-// EvidenceState says whether a structurally valid assertion is current for
+// evidenceState says whether a structurally valid assertion is current for
 // this evaluation. StaleReasons contains bounded stable reason codes.
-type EvidenceState string
+type evidenceState string
 
 const (
-	EvidenceActive EvidenceState = "active"
-	EvidenceStale  EvidenceState = "stale"
+	EvidenceActive evidenceState = "active"
+	EvidenceStale  evidenceState = "stale"
 )
 
 const (
@@ -145,7 +145,7 @@ type EvidenceAssessment struct {
 	Persistent                 bool                            `json:"persistent,omitempty"`
 	ObservedAt                 string                          `json:"observedAt,omitempty"`
 	ObservedRepositoryRevision string                          `json:"observedRepositoryRevision,omitempty"`
-	State                      EvidenceState                   `json:"state"`
+	State                      evidenceState                   `json:"state"`
 	StaleReasons               []string                        `json:"staleReasons,omitempty"`
 	Contribution               *ContributionAssessment         `json:"contribution,omitempty"`
 }

@@ -1033,8 +1033,8 @@ func TestUpgrade_AHostedRunIsRefusedBeforeAnyPhase(t *testing.T) {
 			t.Fatal(err)
 		}
 		err := Upgrade(context.Background(), dir, wsproto.Load(dir), "1.0.0", t.TempDir(), flags, env)
-		if !errors.Is(err, ErrHostedUpgrade) || !errors.Is(err, cmderr.ErrUsage) || !strings.Contains(err.Error(), runcredential.Flag) {
-			t.Errorf("hosted Upgrade(%+v) = %v, want ErrHostedUpgrade, a usage error naming %s", flags, err, runcredential.Flag)
+		if !errors.Is(err, errHostedUpgrade) || !errors.Is(err, cmderr.ErrUsage) || !strings.Contains(err.Error(), runcredential.Flag) {
+			t.Errorf("hosted Upgrade(%+v) = %v, want errHostedUpgrade, a usage error naming %s", flags, err, runcredential.Flag)
 		}
 	}
 	restore()
@@ -1043,7 +1043,7 @@ func TestUpgrade_AHostedRunIsRefusedBeforeAnyPhase(t *testing.T) {
 	}
 
 	err := Upgrade(context.Background(), t.TempDir(), &wsproto.Config{}, "1.0.0", t.TempDir(), UpgradeFlags{CLI: true}, env)
-	if errors.Is(err, ErrHostedUpgrade) || updates != 1 {
+	if errors.Is(err, errHostedUpgrade) || updates != 1 {
 		t.Errorf("Upgrade without the run credential = %v after %d CLI updates, want the CLI phase to run", err, updates)
 	}
 }

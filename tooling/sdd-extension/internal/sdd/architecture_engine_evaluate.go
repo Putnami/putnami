@@ -14,7 +14,7 @@ import (
 // EvaluateWorkspace performs one contained discovery, validates the declared
 // repository, extracts current project edges, loads the prior frozen baseline,
 // and publishes a snapshot only when structural inputs are valid.
-func EvaluateWorkspace(ws *workspace.Workspace, options EvaluationOptions) Result {
+func EvaluateWorkspace(ws *workspace.Workspace, options evaluationOptions) Result {
 	if ws == nil {
 		return Result{Diagnostics: []diag.Diagnostic{diag.Errorf(ErrorCodeReadFailure, "workspace", "workspace is required")}}
 	}
@@ -48,7 +48,7 @@ func EvaluateWorkspace(ws *workspace.Workspace, options EvaluationOptions) Resul
 	// parse produces a diagnostic rather than an absence, because treating a
 	// broken producer artifact as "implements nothing" would turn a failed build
 	// into a clean architecture verdict.
-	evidence, evidenceDiagnostics := DetectFrameworkEvidence(ws, discovery.Sources)
+	evidence, evidenceDiagnostics := detectFrameworkEvidence(ws, discovery.Sources)
 	diagnostics = append(diagnostics, evidenceDiagnostics...)
 
 	var (
@@ -82,7 +82,7 @@ func EvaluateWorkspace(ws *workspace.Workspace, options EvaluationOptions) Resul
 		return result
 	}
 	graph := archproto.BuildGraph(discovery.Sources)
-	observed := archproto.Observations{Edges: DetectProjectDependencies(ws, discovery.Sources)}
+	observed := archproto.Observations{Edges: detectProjectDependencies(ws, discovery.Sources)}
 	observed.Evidence = evidence
 	result.Snapshot = archproto.BuildSnapshot(graph, observed, discovery.Baseline, discovery.Waivers, ratchetOptions)
 	return result
@@ -106,7 +106,7 @@ func validateWorkspaceProjects(ws *workspace.Workspace, sources []archproto.Mani
 	return diagnostics
 }
 
-func loadPreviousBaseline(root string, current *archproto.Baseline, options EvaluationOptions) (*archproto.Baseline, archproto.RatchetOptions, BaselineStatus, []diag.Diagnostic) {
+func loadPreviousBaseline(root string, current *archproto.Baseline, options evaluationOptions) (*archproto.Baseline, archproto.RatchetOptions, BaselineStatus, []diag.Diagnostic) {
 	status := BaselineStatus{Requested: options.BaselineRef}
 	if current == nil {
 		return nil, archproto.RatchetOptions{}, status, nil

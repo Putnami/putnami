@@ -156,16 +156,16 @@ func (p *Plan) SelectedIDs() []string {
 }
 
 // PlanFor resolves the composition of one target, as `putnami qualify
-// --target local` composes it: PlanSystem of a selection of target alone,
+// --target local` composes it: planSystem of a selection of target alone,
 // under compose's own serveable rule. A target that rule refuses is an error.
 func PlanFor(ws *Workspace, target *Project) (*Plan, error) {
 	if ws == nil || target == nil {
 		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace or target project")
 	}
-	return PlanSystem(ws, Selection{Selected: []string{target.ID}})
+	return planSystem(ws, Selection{Selected: []string{target.ID}})
 }
 
-// PlanSystem resolves the members of a selection: the
+// planSystem resolves the members of a selection: the
 // selected serveable projects and the transitive closure of their upstream
 // within the serveable set, minus the excluded projects. A member's upstream
 // is the projects its runsWith names and the provider the core binds each
@@ -179,7 +179,7 @@ func PlanFor(ws *Workspace, target *Project) (*Plan, error) {
 // is not serveable, a client bound to no provider and an excluded upstream
 // project are notes of the member that names them. Members that form a cycle
 // start in one wave.
-func PlanSystem(ws *Workspace, sel Selection) (*Plan, error) {
+func planSystem(ws *Workspace, sel Selection) (*Plan, error) {
 	if ws == nil {
 		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace")
 	}

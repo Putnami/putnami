@@ -32,7 +32,7 @@ type Options struct {
 	PlatformPrefix string
 	// ReadinessRoute reports that the workload serves GET
 	// <PlatformPrefix>/readyz (Platform.ReadinessRoute). Readiness polls it
-	// then, and always on a target that is not a StartupTarget; otherwise
+	// then, and always on a target that is not a startupTarget; otherwise
 	// readiness is the target's completed-startup report.
 	ReadinessRoute bool
 	// ReadyTimeout bounds the readiness phase; zero means DefaultReadyTimeout.
@@ -154,7 +154,7 @@ func (r *execution) unsupported() {
 }
 
 func (r *execution) finish() *qualifyproto.Verdict {
-	r.verdict.State = ReduceState(r.verdict.Phases)
+	r.verdict.State = reduceState(r.verdict.Phases)
 	if r.verdict.State.IsPass() && len(r.verdict.Requests) == 0 {
 		r.verdict.State = qualifyproto.StateUnsupported
 	}
@@ -162,10 +162,10 @@ func (r *execution) finish() *qualifyproto.Verdict {
 	return r.verdict
 }
 
-// ReduceState is the verdict rule: the first phase state that is neither passed
+// reduceState is the verdict rule: the first phase state that is neither passed
 // nor not_run. Phases that all passed give passed; a phase set holding a
 // not_run and nothing worse gives not_run, never passed.
-func ReduceState(phases []qualifyproto.Phase) qualifyproto.State {
+func reduceState(phases []qualifyproto.Phase) qualifyproto.State {
 	if len(phases) == 0 {
 		return qualifyproto.StateNotRun
 	}
@@ -195,7 +195,7 @@ func (r *execution) resolve(ctx context.Context, target Target, phase *qualifypr
 		if interrupted(ctx, phase) {
 			return
 		}
-		var targetErr *TargetError
+		var targetErr *targetError
 		if errors.As(err, &targetErr) {
 			fail(phase, targetErr.State, targetErr.Code, "%v", targetErr.Err)
 			return
@@ -226,22 +226,22 @@ func (r *execution) endpoint(routePath string, platform bool) string {
 }
 
 // readiness waits, within ReadyTimeout, until the target can be smoked. A
-// workload that serves a readiness route proves it there. A StartupTarget whose
+// workload that serves a readiness route proves it there. A startupTarget whose
 // workload declares none proves it with its application's completed-startup
 // report instead: an answer from any other route proves only that a listener is
 // bound (an auth denial or a 404 answers long before every starter and start
 // hook returned), so it is never taken for readiness.
 func (r *execution) readiness(ctx context.Context, target Target, phase *qualifyproto.Phase) {
-	if startup, ok := target.(StartupTarget); ok && !r.opts.ReadinessRoute {
+	if startup, ok := target.(startupTarget); ok && !r.opts.ReadinessRoute {
 		r.awaitStartup(ctx, startup, phase)
 		return
 	}
 	r.pollReadiness(ctx, phase)
 }
 
-// awaitStartup is the readiness of a StartupTarget whose workload declares no
+// awaitStartup is the readiness of a startupTarget whose workload declares no
 // readiness route.
-func (r *execution) awaitStartup(ctx context.Context, target StartupTarget, phase *qualifyproto.Phase) {
+func (r *execution) awaitStartup(ctx context.Context, target startupTarget, phase *qualifyproto.Phase) {
 	if interrupted(ctx, phase) {
 		return
 	}
@@ -255,7 +255,7 @@ func (r *execution) awaitStartup(ctx context.Context, target StartupTarget, phas
 	if interrupted(ctx, phase) {
 		return
 	}
-	var targetErr *TargetError
+	var targetErr *targetError
 	switch {
 	case errors.As(err, &targetErr):
 		fail(phase, targetErr.State, targetErr.Code, "%v", targetErr.Err)
@@ -374,7 +374,7 @@ func (r *execution) treeBinding(ctx context.Context, target Target, phase *quali
 		return
 	}
 	promised := r.verdict.Binding
-	worktree, ok := target.(WorktreeTarget)
+	worktree, ok := target.(worktreeTarget)
 	if !ok {
 		fail(phase, qualifyproto.StateDigestMismatch, qualifyproto.PhaseCodeVersionMissing,
 			"the target cannot re-read the worktree it serves, so the verdict cannot name the tree it proved")

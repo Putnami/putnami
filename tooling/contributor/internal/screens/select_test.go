@@ -145,7 +145,7 @@ func TestATemplatePageTakesItsValuesFromTheFixtures(t *testing.T) {
 	t.Parallel()
 	inv := webInventory(t, "template /tasks/{id} src/app/tasks/[id]/page.tsx",
 		"template /docs/{slug...}/edit src/app/docs/[...slug]/edit/page.tsx")
-	fixtures, err := ParseFixtures([]byte(`{"/tasks/{id}": {"id": "a b"}, "/docs/{slug...}/edit": {"slug": "guide/intro"}}`))
+	fixtures, err := parseFixtures([]byte(`{"/tasks/{id}": {"id": "a b"}, "/docs/{slug...}/edit": {"slug": "guide/intro"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestATemplatePageTakesItsValuesFromTheFixtures(t *testing.T) {
 	if pages[0].Path != "/tasks/a%20b" || pages[1].Path != "/docs/guide/intro/edit" {
 		t.Fatalf("paths = %q, %q", pages[0].Path, pages[1].Path)
 	}
-	if _, err := ParseFixtures([]byte(`{"/tasks/{id}": "1"}`)); err == nil {
+	if _, err := parseFixtures([]byte(`{"/tasks/{id}": "1"}`)); err == nil {
 		t.Fatal("a fixture that is no object of values was accepted")
 	}
 	spectest.Proves(t, screensFeature, visitedPath, "a-template-page-takes-its-values-from-the-fixtures")
@@ -188,7 +188,7 @@ func prove(t *testing.T, inv *Inventory, path, feature, requirement, at string) 
 	t.Helper()
 	for i := range inv.Routes {
 		if inv.Routes[i].Path == path && inv.Routes[i].IsPage() {
-			inv.Routes[i].Proves = append(inv.Routes[i].Proves, RouteProof{Feature: feature, Requirement: requirement, At: at})
+			inv.Routes[i].Proves = append(inv.Routes[i].Proves, routeProof{Feature: feature, Requirement: requirement, At: at})
 			return
 		}
 	}

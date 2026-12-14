@@ -94,7 +94,7 @@ func (r redactor) redactEnvelope(envelope collab.Envelope, mutating bool) collab
 		}
 		if mutating {
 			envelope.Outcome = collab.OutcomeUnresolved
-			envelope.Error.Reconcile = "the provider reported the write as done; " + ReconcileHint(envelope.Contract, envelope.Operation)
+			envelope.Error.Reconcile = "the provider reported the write as done; " + reconcileHint(envelope.Contract, envelope.Operation)
 		}
 		return envelope
 	}

@@ -10,8 +10,8 @@ import (
 // Mode names what produced a report. The guard is the only producer left.
 type Mode string
 
-// ModeCheck inspects the committed inputs without trusting build rewrites.
-const ModeCheck Mode = "check"
+// modeCheck inspects the committed inputs without trusting build rewrites.
+const modeCheck Mode = "check"
 
 // Classification distinguishes strict Putnami contracts from external inputs.
 type Classification string
@@ -33,10 +33,10 @@ type Finding struct {
 	Message   string `json:"message"`
 }
 
-// TransportCallsite is one concrete source expression that opens or executes
+// transportCallsite is one concrete source expression that opens or executes
 // a low-level transport. Line and column are one-based and point at the called
 // transport identifier.
-type TransportCallsite struct {
+type transportCallsite struct {
 	Path        string `json:"path"`
 	Line        int    `json:"line"`
 	Column      int    `json:"column"`
@@ -45,10 +45,10 @@ type TransportCallsite struct {
 	Fingerprint string `json:"fingerprint"`
 }
 
-// ExternalCallsite is the durable identity authorized by the external
+// externalCallsite is the durable identity authorized by the external
 // inventory. Source coordinates are omitted deliberately: inserting a line
 // above an unchanged expression must not invalidate its authority.
-type ExternalCallsite struct {
+type externalCallsite struct {
 	Path        string `json:"path"`
 	Transport   string `json:"transport"`
 	Symbol      string `json:"symbol"`
@@ -60,16 +60,16 @@ type Adaptation struct {
 	Path        string              `json:"path"`
 	Language    string              `json:"language"`
 	ServiceID   string              `json:"serviceId"`
-	Callsite    *TransportCallsite  `json:"callsite,omitempty"`
+	Callsite    *transportCallsite  `json:"callsite,omitempty"`
 	Evidence    []string            `json:"evidence"`
-	Bindings    []AdaptationBinding `json:"bindings"`
+	Bindings    []adaptationBinding `json:"bindings"`
 	Disposition string              `json:"disposition"`
 	Reason      string              `json:"reason"`
 }
 
-// AdaptationBinding is a generated registration a consumer can call instead of
-// a handwritten transport. Every symbol derives from a ClientReport.
-type AdaptationBinding struct {
+// adaptationBinding is a generated registration a consumer can call instead of
+// a handwritten transport. Every symbol derives from a clientReport.
+type adaptationBinding struct {
 	ProviderProject string `json:"providerProject"`
 	ImportPath      string `json:"importPath"`
 	Service         string `json:"service"`
@@ -77,23 +77,23 @@ type AdaptationBinding struct {
 	BindingSymbol   string `json:"bindingSymbol"`
 }
 
-// ClientReport is one generated client of a provider: a client project that
+// clientReport is one generated client of a provider: a client project that
 // names the provider's service in generatedFrom, or the in-module Go client
 // the provider's committed clientgen.json declares. Its symbols derive from
 // the committed contract and the generation options, never from generated
 // bytes, which Git does not hold.
-type ClientReport struct {
+type clientReport struct {
 	// Project is the project that generates the client: the client project,
 	// or the provider for an in-module client.
 	Project    string                           `json:"project"`
 	Language   clientcontract.GeneratedLanguage `json:"language"`
 	ImportPath string                           `json:"importPath"`
 	// Bindings lists the generated service registrations in canonical order.
-	Bindings []ClientBinding `json:"bindings"`
+	Bindings []clientBinding `json:"bindings"`
 }
 
-// ClientBinding is one generated service registration of a client.
-type ClientBinding struct {
+// clientBinding is one generated service registration of a client.
+type clientBinding struct {
 	// Service is the generated service the registration binds.
 	Service string `json:"service"`
 	// ClientSymbol is the generated public client type name.
@@ -107,21 +107,21 @@ type ExternalContract struct {
 	Project   string             `json:"project"`
 	Authority string             `json:"authority"`
 	Adapter   string             `json:"adapter"`
-	Callsites []ExternalCallsite `json:"callsites"`
+	Callsites []externalCallsite `json:"callsites"`
 	Owner     string             `json:"owner"`
 	Tests     []string           `json:"tests"`
 	Reason    string             `json:"reason"`
 }
 
-// FrameworkTransport records a low-level callsite that no generated binding can
+// frameworkTransport records a low-level callsite that no generated binding can
 // replace. Runtime is validated against the exact indexed project identity, so
 // a consumer cannot claim framework ownership for its own calls.
-type FrameworkTransport struct {
+type frameworkTransport struct {
 	Project   string             `json:"project"`
 	Runtime   string             `json:"runtime"`
 	Status    string             `json:"status"`
 	Adapter   string             `json:"adapter"`
-	Callsites []ExternalCallsite `json:"callsites"`
+	Callsites []externalCallsite `json:"callsites"`
 	Owner     string             `json:"owner"`
 	Tests     []string           `json:"tests"`
 	Reason    string             `json:"reason"`
@@ -157,7 +157,7 @@ type ProviderReport struct {
 	ServiceID      string         `json:"serviceId,omitempty"`
 	Audience       string         `json:"audience,omitempty"`
 	ContractSHA256 string         `json:"contractSha256,omitempty"`
-	Clients        []ClientReport `json:"clients,omitempty"`
+	Clients        []clientReport `json:"clients,omitempty"`
 	// EmptyContract marks a first-party provider whose contract declares a
 	// service identity and no first-party operation: every route is owned by an
 	// external authority, or none is served. It is the report's half of the
@@ -176,7 +176,7 @@ type Report struct {
 	Mode                Mode                 `json:"mode"`
 	Providers           []ProviderReport     `json:"providers"`
 	ExternalContracts   []ExternalContract   `json:"externalContracts"`
-	FrameworkTransports []FrameworkTransport `json:"frameworkTransports"`
+	FrameworkTransports []frameworkTransport `json:"frameworkTransports"`
 	AdaptationQueue     []Adaptation         `json:"adaptationQueue"`
 	Findings            []Finding            `json:"findings"`
 	// PendingTransports are handwritten-transport verdicts the workspace's

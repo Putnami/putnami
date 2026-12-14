@@ -25,14 +25,14 @@ import (
 // catalog names; the test capabilities its project declares, by presence;
 // and the catalog itself.
 
-// EnvironmentOptionKey is the member of an extension's option layer that
+// environmentOptionKey is the member of an extension's option layer that
 // holds the values of the catalog's settings.
-const EnvironmentOptionKey = extensionproto.EnvironmentOptionMember
+const environmentOptionKey = extensionproto.EnvironmentOptionMember
 
-// CapabilitiesOptionKey is the member of an option layer that lists the
+// capabilitiesOptionKey is the member of an option layer that lists the
 // variables a task receives as capabilities: by presence in its key, never by
 // value.
-const CapabilitiesOptionKey = "capabilities"
+const capabilitiesOptionKey = "capabilities"
 
 // absentValue is the value a setting, a registry entry or a path program
 // folds when there is none.
@@ -79,7 +79,7 @@ func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inheri
 		return inherited
 	}
 	req := toolchain.TaskEnvironmentRequest{
-		Declared: append(optionLayerStrings(ws, job, "envInputs"), optionLayerStrings(ws, job, CapabilitiesOptionKey)...),
+		Declared: append(optionLayerStrings(ws, job, "envInputs"), optionLayerStrings(ws, job, capabilitiesOptionKey)...),
 		Settings: map[string]string{},
 	}
 	if ws != nil {
@@ -113,7 +113,7 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
 		settings, registries = policy.Key.Settings, policy.Key.Registries
 	}
-	capabilities := optionLayerStrings(ws, job, CapabilitiesOptionKey)
+	capabilities := optionLayerStrings(ws, job, capabilitiesOptionKey)
 	configured, err := ConfiguredSettings(ws, job)
 	if err != nil {
 		return "", err
@@ -212,13 +212,13 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 		}
 	}
 	for _, options := range sources {
-		raw, ok := options[EnvironmentOptionKey]
+		raw, ok := options[environmentOptionKey]
 		if !ok || raw == nil {
 			continue
 		}
 		table, ok := raw.(extension.ParamMap)
 		if !ok {
-			return nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, EnvironmentOptionKey)
+			return nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, environmentOptionKey)
 		}
 		for name, value := range table {
 			if err := checkConfigurableSetting(job.Extension.Name, job.Extension.Environment, name); err != nil {
@@ -226,7 +226,7 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 			}
 			text, ok := value.(string)
 			if !ok {
-				return nil, fmt.Errorf("options[%q].%s.%s must be a string", job.Extension.Name, EnvironmentOptionKey, name)
+				return nil, fmt.Errorf("options[%q].%s.%s must be a string", job.Extension.Name, environmentOptionKey, name)
 			}
 			if configured == nil {
 				configured = map[string]string{}
@@ -240,17 +240,17 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 func checkConfigurableSetting(extensionName string, catalog *extensionproto.EnvironmentCatalog, name string) error {
 	if catalog == nil {
 		return fmt.Errorf("options[%q].%s names %s, but %s declares no environment catalog",
-			extensionName, EnvironmentOptionKey, name, extensionName)
+			extensionName, environmentOptionKey, name, extensionName)
 	}
 	variable, ok := catalog.Class(name)
 	switch {
 	case !ok || variable.Class != extensionproto.EnvironmentClassSetting:
 		return fmt.Errorf("options[%q].%s names %s, which the environment catalog of %s does not declare as a setting; settings: %s",
-			extensionName, EnvironmentOptionKey, name, extensionName,
+			extensionName, environmentOptionKey, name, extensionName,
 			strings.Join(catalog.NamesOfClass(extensionproto.EnvironmentClassSetting), ", "))
 	case variable.File != "":
 		return fmt.Errorf("options[%q].%s names %s, which %s reads from its native file: write %s in %s instead",
-			extensionName, EnvironmentOptionKey, name, extensionName, variable.Entry, variable.File)
+			extensionName, environmentOptionKey, name, extensionName, variable.Entry, variable.File)
 	}
 	return nil
 }

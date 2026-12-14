@@ -85,7 +85,7 @@ func localMissionsTarget(t *testing.T) providertest.Target {
 	clock := time.Date(2026, 10, 26, 9, 0, 0, 0, time.UTC)
 	p := &Provider{Now: func() time.Time { return clock }}
 	workspace := t.TempDir()
-	s := store.Open(filepath.Join(workspace, filepath.FromSlash(DefaultRoot)))
+	s := store.Open(filepath.Join(workspace, filepath.FromSlash(defaultRoot)))
 	posted := 0
 	return providertest.Target{
 		Handlers:       p.Handlers(),

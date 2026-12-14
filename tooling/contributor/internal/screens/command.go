@@ -218,7 +218,7 @@ func (c Command) run(ctx context.Context, opts options, invocation string) (Resu
 		if err != nil {
 			return result, fmt.Errorf("--fixtures %s: %w", opts.fixtures, err)
 		}
-		if fixtures, err = ParseFixtures(data); err != nil {
+		if fixtures, err = parseFixtures(data); err != nil {
 			return result, fmt.Errorf("--fixtures %s: %w", opts.fixtures, err)
 		}
 	}
@@ -238,11 +238,11 @@ func (c Command) run(ctx context.Context, opts options, invocation string) (Resu
 	}
 	var state *StorageState
 	if opts.storageState != "" {
-		if state, err = ReadStorageState(resolve(invocation, opts.storageState)); err != nil {
+		if state, err = readStorageState(resolve(invocation, opts.storageState)); err != nil {
 			return result, err
 		}
 	}
-	browser, err := FindBrowser(opts.browser, c.Getenv, c.LookPath)
+	browser, err := findBrowser(opts.browser, c.Getenv, c.LookPath)
 	if err != nil {
 		return result, err
 	}

@@ -359,7 +359,7 @@ empty=annotationProcessor,testAnnotationProcessor
 			"org.jetbrains:annotations":          {"13.0"},
 		})
 	}
-	if _, err := ReadGradleLockfile([]byte("com.google.guava:guava=compileClasspath\n")); err == nil {
+	if _, err := readGradleLockfile([]byte("com.google.guava:guava=compileClasspath\n")); err == nil {
 		t.Error("a line without a version reads")
 	}
 	changes := Diff(Packages{"com.google.guava:guava": {"33.3.1-jre"}}, Packages{"com.google.guava:guava": {"33.4.0-jre"}})
@@ -418,7 +418,7 @@ versions = { id = "com.github.ben-manes.versions" }
 		"org.jetbrains.kotlin.jvm":                      {"2.0.21"},
 		"com.android.library":                           {"8.7.3"},
 	})
-	if _, err := ReadVersionCatalog([]byte("[libraries\n")); err == nil {
+	if _, err := readVersionCatalog([]byte("[libraries\n")); err == nil {
 		t.Error("a malformed catalog reads")
 	}
 }
@@ -465,7 +465,7 @@ func TestPackageResolvedListsItsPins(t *testing.T) {
 		t.Errorf("ecosystem %q", kind.Ecosystem)
 	}
 	for _, bad := range []string{"{", `{"version": 2}`} {
-		if _, err := ReadPackageResolved([]byte(bad)); err == nil {
+		if _, err := readPackageResolved([]byte(bad)); err == nil {
 			t.Errorf("%q read without an error", bad)
 		}
 	}
@@ -514,7 +514,7 @@ COCOAPODS: 1.16.2
 		"Firebase":        {"11.4.0"},
 		"GoogleUtilities": {"8.0.2"},
 	})
-	if _, err := ReadPodfileLock([]byte("COCOAPODS: 1.16.2\n")); err == nil {
+	if _, err := readPodfileLock([]byte("COCOAPODS: 1.16.2\n")); err == nil {
 		t.Error("a Podfile.lock without PODS read without an error")
 	}
 }
@@ -566,7 +566,7 @@ sdks:
 		"not YAML":           "packages:\n  a: [1\n",
 		"packages not a map": "packages:\n  - a\n",
 	} {
-		if _, err := ReadPubspecLock([]byte(content)); err == nil {
+		if _, err := readPubspecLock([]byte(content)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
@@ -617,7 +617,7 @@ BUNDLED WITH
 
 func TestAGemfileLockListsItsGemAndGitSpecs(t *testing.T) {
 	spectest.Proves(t, "tooling/observe-ruby", "ruby-gemfile-lock", "a-gemfile-lock-lists-its-gem-and-git-specs")
-	got, err := ReadGemfileLock([]byte(strings.ReplaceAll(gemfileLock, "\n", "\r\n")))
+	got, err := readGemfileLock([]byte(strings.ReplaceAll(gemfileLock, "\n", "\r\n")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,11 +627,11 @@ func TestAGemfileLockListsItsGemAndGitSpecs(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("packages\n got %v\nwant %v", got, want)
 	}
-	if _, err := ReadGemfileLock([]byte("source 'https://rubygems.org'\ngem 'rails'\n")); err == nil {
+	if _, err := readGemfileLock([]byte("source 'https://rubygems.org'\ngem 'rails'\n")); err == nil {
 		t.Error("a Gemfile reads as a Gemfile.lock")
 	}
 	bumped := strings.Replace(gemfileLock, "    actionpack (7.2.2.1)", "    actionpack (7.2.2.2)", 1)
-	head, err := ReadGemfileLock([]byte(bumped))
+	head, err := readGemfileLock([]byte(bumped))
 	if err != nil {
 		t.Fatal(err)
 	}

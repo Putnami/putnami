@@ -311,7 +311,7 @@ func TestEmptyImpactedRunSucceedsExplicitly(t *testing.T) {
 	}
 }
 
-func hasUnreadable(issues []FeatureDesignGraphIssue, path string) bool {
+func hasUnreadable(issues []featureDesignGraphIssue, path string) bool {
 	for _, issue := range issues {
 		if issue.Path == path {
 			return true

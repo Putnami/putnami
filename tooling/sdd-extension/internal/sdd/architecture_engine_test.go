@@ -53,7 +53,7 @@ func TestDetectProjectDependenciesReportsOnlyMappedCrossDomainEdges(t *testing.T
 		{Path: "consumer/" + archproto.ManifestFilename, Manifest: mustParseArchitectureManifest(t, architectureConsumerManifest(true))},
 	}
 
-	edges := DetectProjectDependencies(ws, sources)
+	edges := detectProjectDependencies(ws, sources)
 	if len(edges) != 1 {
 		t.Fatalf("observed edges = %+v, want one mapped cross-domain edge", edges)
 	}
@@ -87,7 +87,7 @@ func TestDetectProjectDependenciesSkipsAModuleGraphDependency(t *testing.T) {
 				{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"/producer"},
 					ModuleGraphDependencies: test.moduleGraph},
 			})
-			if edges := DetectProjectDependencies(ws, sources); len(edges) != test.want {
+			if edges := detectProjectDependencies(ws, sources); len(edges) != test.want {
 				t.Fatalf("observed edges = %+v, want %d", edges, test.want)
 			}
 		})
@@ -113,7 +113,7 @@ func TestEvaluateWorkspaceUsesOneDeclaredObservedInterpretation(t *testing.T) {
 				{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"producer"}},
 			})
 
-			result := EvaluateWorkspace(ws, EvaluationOptions{Today: architectureEngineTestDate()})
+			result := EvaluateWorkspace(ws, evaluationOptions{Today: architectureEngineTestDate()})
 			if len(result.Diagnostics) != 0 {
 				t.Fatalf("structural diagnostics = %+v", result.Diagnostics)
 			}
@@ -156,7 +156,7 @@ func TestEvaluateWorkspaceReportsEachSemanticDiagnosticOnce(t *testing.T) {
 		{ID: "/producer", Name: "producer", Path: "producer"},
 	})
 
-	result := EvaluateWorkspace(ws, EvaluationOptions{Today: architectureEngineTestDate()})
+	result := EvaluateWorkspace(ws, evaluationOptions{Today: architectureEngineTestDate()})
 	if result.Snapshot != nil {
 		t.Fatal("invalid repository published a snapshot")
 	}
@@ -170,7 +170,7 @@ func TestEvaluateWorkspaceFailsClosedOnTypedIncompleteProviderView(t *testing.T)
 	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "architecture-test"}, nil)
 	ws.AddWarning(workspace.WarningCodeProviderViewUnavailable, "this human wording may change freely")
 
-	result := EvaluateWorkspace(ws, EvaluationOptions{Today: architectureEngineTestDate()})
+	result := EvaluateWorkspace(ws, evaluationOptions{Today: architectureEngineTestDate()})
 	if result.Snapshot != nil || len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != ErrorCodeIncompleteProjectGraph {
 		t.Fatalf("incomplete provider view did not fail closed: %+v", result)
 	}
@@ -230,7 +230,7 @@ func TestEvaluateWorkspaceLoadsPriorBaselineFromImmutableGitObjects(t *testing.T
 		{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"producer"}},
 	})
 
-	result := EvaluateWorkspace(ws, EvaluationOptions{BaselineRef: base, Today: architectureEngineTestDate()})
+	result := EvaluateWorkspace(ws, evaluationOptions{BaselineRef: base, Today: architectureEngineTestDate()})
 	if len(result.Diagnostics) != 0 || result.Snapshot == nil {
 		t.Fatalf("evaluation = %+v", result)
 	}

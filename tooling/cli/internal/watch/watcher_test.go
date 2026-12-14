@@ -12,10 +12,10 @@ import (
 )
 
 func TestNewWatcher_Defaults(t *testing.T) {
-	w := NewWatcher(WatcherConfig{Roots: []string{"/tmp"}})
+	w := NewWatcher(watcherConfig{Roots: []string{"/tmp"}})
 
-	if w.cfg.Debounce != DefaultDebounce {
-		t.Errorf("Debounce = %v, want %v", w.cfg.Debounce, DefaultDebounce)
+	if w.cfg.Debounce != defaultDebounce {
+		t.Errorf("Debounce = %v, want %v", w.cfg.Debounce, defaultDebounce)
 	}
 	if w.cfg.PollInterval != DefaultPollInterval {
 		t.Errorf("PollInterval = %v, want %v", w.cfg.PollInterval, DefaultPollInterval)
@@ -26,7 +26,7 @@ func TestNewWatcher_Defaults(t *testing.T) {
 }
 
 func TestWatcher_ShouldIgnore(t *testing.T) {
-	w := NewWatcher(WatcherConfig{
+	w := NewWatcher(watcherConfig{
 		Roots:          []string{"/tmp"},
 		IgnorePatterns: []string{".git", "node_modules", "*.tmp"},
 	})
@@ -60,7 +60,7 @@ func TestWatcher_TakeSnapshot(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".git", "objects"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/main"), 0o644)
 
-	w := NewWatcher(WatcherConfig{Roots: []string{dir}})
+	w := NewWatcher(watcherConfig{Roots: []string{dir}})
 
 	if err := w.TakeSnapshot(); err != nil {
 		t.Fatalf("TakeSnapshot: %v", err)
@@ -82,7 +82,7 @@ func TestWatcher_DetectChanges(t *testing.T) {
 	mainFile := filepath.Join(dir, "main.go")
 	os.WriteFile(mainFile, []byte("package main"), 0o644)
 
-	w := NewWatcher(WatcherConfig{Roots: []string{dir}})
+	w := NewWatcher(watcherConfig{Roots: []string{dir}})
 	if err := w.TakeSnapshot(); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestWatcher_DropsGitIgnoredChanges(t *testing.T) {
 		writeRepoFile(t, dir, rel, content)
 	}
 
-	w := NewWatcher(WatcherConfig{Roots: []string{dir}, Ignored: gitIgnored(dir)})
+	w := NewWatcher(watcherConfig{Roots: []string{dir}, Ignored: gitIgnored(dir)})
 	if err := w.TakeSnapshot(); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestWatcher_Watch(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main"), 0o644)
 
-	w := NewWatcher(WatcherConfig{
+	w := NewWatcher(watcherConfig{
 		Roots:        []string{dir},
 		Debounce:     50 * time.Millisecond,
 		PollInterval: 20 * time.Millisecond,
@@ -248,7 +248,7 @@ func TestMergeChanges(t *testing.T) {
 }
 
 func TestWatcher_RelativePath(t *testing.T) {
-	w := NewWatcher(WatcherConfig{Roots: []string{"/home/user/project"}})
+	w := NewWatcher(watcherConfig{Roots: []string{"/home/user/project"}})
 
 	// The relative path keeps this platform's separators; the change-to-project
 	// mapping cleans it the same way it cleans the project paths it indexes.

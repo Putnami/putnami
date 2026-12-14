@@ -83,8 +83,8 @@ type lockFingerprint struct {
 	Hash    string `json:"hash"`
 }
 
-// InstallState is the sidecar marker contents.
-type InstallState struct {
+// installState is the sidecar marker contents.
+type installState struct {
 	Version     int               `json:"version"`
 	InstalledAt string            `json:"installedAt"`
 	Fingerprint string            `json:"fingerprint"`
@@ -148,7 +148,7 @@ func combinedFingerprint(files []lockFingerprint) string {
 
 // readInstallState reads the sidecar marker. A missing marker returns (nil, nil)
 // — that is the fresh-checkout signal, not an error.
-func readInstallState(wsRoot string) (*InstallState, error) {
+func readInstallState(wsRoot string) (*installState, error) {
 	data, err := os.ReadFile(installStatePath(wsRoot))
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -156,7 +156,7 @@ func readInstallState(wsRoot string) (*InstallState, error) {
 		}
 		return nil, err
 	}
-	var st InstallState
+	var st installState
 	if err := json.Unmarshal(data, &st); err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func readInstallState(wsRoot string) (*InstallState, error) {
 
 // writeInstallStateRaw atomically writes the given marker (create temp + rename,
 // never rewrite in place — matching the layout package's symlink discipline).
-func writeInstallStateRaw(wsRoot string, st *InstallState) error {
+func writeInstallStateRaw(wsRoot string, st *installState) error {
 	path := installStatePath(wsRoot)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -194,7 +194,7 @@ func writeInstallState(wsRoot string) error {
 	if err != nil {
 		return err
 	}
-	return writeInstallStateRaw(wsRoot, &InstallState{
+	return writeInstallStateRaw(wsRoot, &installState{
 		Version:     installStateVersion,
 		InstalledAt: time.Now().UTC().Format(time.RFC3339),
 		Fingerprint: combinedFingerprint(files),
@@ -205,7 +205,7 @@ func writeInstallState(wsRoot string) error {
 // statFastMatch reports whether every recorded lock file is still present with
 // the same size and mtime, and no new lock file appeared. This is the ~0.015ms
 // steady-state path: pure stat, no reads, no hashing.
-func statFastMatch(st *InstallState, wsRoot string) bool {
+func statFastMatch(st *installState, wsRoot string) bool {
 	recorded := make(map[string]lockFingerprint, len(st.LockFiles))
 	for _, f := range st.LockFiles {
 		recorded[f.Path] = f
@@ -242,7 +242,7 @@ func statFastMatch(st *InstallState, wsRoot string) bool {
 // locks. A current marker would skip the hosted install and, with it, the
 // workspace-fetch that downloads the dependencies before any repository code,
 // and the remote cache provider start that follows it.
-func evalInstall(wsRoot string) (stale bool, repair *InstallState) {
+func evalInstall(wsRoot string) (stale bool, repair *installState) {
 	if runcredential.Hosted() {
 		return true, nil
 	}

@@ -85,7 +85,7 @@ func loadFileChecksFixture(t *testing.T) *workspace.Workspace {
 
 func TestAFileADecisionCheckReadsListsTheDecision(t *testing.T) {
 	spectest.Proves(t, "cli/context-discovery", "touched-file-checks", "a-file-a-decision-check-reads-lists-the-decision")
-	checks := ContextFileChecks(loadFileChecksFixture(t), []string{"sites/web/putnami.json"})
+	checks := contextFileChecks(loadFileChecksFixture(t), []string{"sites/web/putnami.json"})
 	if len(checks.Decisions) != 1 {
 		t.Fatalf("decisions = %+v, want the one decision", checks.Decisions)
 	}
@@ -108,7 +108,7 @@ func TestAFileADecisionCheckReadsListsTheDecision(t *testing.T) {
 
 func TestAFileOfAFeatureListsItsRequirementsAndBudgets(t *testing.T) {
 	spectest.Proves(t, "cli/context-discovery", "touched-file-checks", "a-file-of-a-feature-lists-its-requirements-and-budgets")
-	checks := ContextFileChecks(loadFileChecksFixture(t), []string{"libs/work/work.go"})
+	checks := contextFileChecks(loadFileChecksFixture(t), []string{"libs/work/work.go"})
 	if len(checks.Requirements) != 2 {
 		t.Fatalf("requirements = %+v, want the budget and the ordering", checks.Requirements)
 	}
@@ -132,7 +132,7 @@ func TestAFileOfAFeatureListsItsRequirementsAndBudgets(t *testing.T) {
 
 	// The dependency declaration of the work project crosses its domain's
 	// boundary: the domain and what it may import are listed.
-	boundary := ContextFileChecks(loadFileChecksFixture(t), []string{"libs/work/go.mod"}).Boundaries
+	boundary := contextFileChecks(loadFileChecksFixture(t), []string{"libs/work/go.mod"}).Boundaries
 	if len(boundary) != 1 || boundary[0].Domain != "work" || boundary[0].Manifest != "libs/putnami.architecture.json" || strings.Join(boundary[0].Imports, ",") != "platform" {
 		t.Errorf("boundaries = %+v", boundary)
 	}
@@ -149,7 +149,7 @@ func TestAnUnrelatedFileListsNoCheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if checks := ContextFileChecks(ws, []string{file}); !checks.Empty() {
+		if checks := contextFileChecks(ws, []string{file}); !checks.Empty() {
 			t.Errorf("%s listed %+v", file, checks)
 		}
 	}
@@ -202,7 +202,7 @@ func TestTouchedFileChecksStayBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checks := ContextFileChecks(ws, []string{"libs/big/big.go"})
+	checks := contextFileChecks(ws, []string{"libs/big/big.go"})
 	if len(checks.Requirements) != fileChecksMaxRequirements || checks.Omitted["requirements"] != 30 {
 		t.Errorf("requirements = %d, omitted %v", len(checks.Requirements), checks.Omitted)
 	}

@@ -25,15 +25,15 @@ import (
 // `ready` per stream is legal (protocols/runtime fixtures/v2/valid/serve-restart.jsonl).
 //
 // The signal also keeps the port the iteration's last claim announced
-// (ReadyClaim), which is the listener a `--port 0` serve waits on between
+// (readyClaim), which is the listener a `--port 0` serve waits on between
 // restarts: port 0 names none.
 //
-// grep: jobs.IsServeReadyEvent, serveReadySignal, ReadyClaim.
+// grep: jobs.IsServeReadyEvent, serveReadySignal, readyClaim.
 
-// ReadyClaim is the target of a readiness claim and the port a client should
+// readyClaim is the target of a readiness claim and the port a client should
 // reach it on: the first http or https endpoint, because the CLI's consumers
 // speak HTTP, else the first endpoint, else 0 for a claim that carries none.
-func ReadyClaim(event jobs.RawJobEvent) (target string, port int) {
+func readyClaim(event jobs.RawJobEvent) (target string, port int) {
 	data, err := runtimeproto.ExtractReadyData(event.Data)
 	if err != nil || data == nil {
 		return "", 0
@@ -85,7 +85,7 @@ func (s *serveReadySignal) observe(event jobs.RawJobEvent) {
 	if !jobs.IsServeReadyEvent(event) {
 		return
 	}
-	if _, port := ReadyClaim(event); port > 0 {
+	if _, port := readyClaim(event); port > 0 {
 		s.port.Store(int64(port))
 	}
 

@@ -68,14 +68,14 @@ func TestFindBrowserTakesTheFlagAsItsExplicitPath(t *testing.T) {
 	t.Parallel()
 	none := func(string) (string, error) { return "", exec.ErrNotFound }
 	noEnv := func(string) string { return "" }
-	if got, _ := FindBrowser("/x/chrome", noEnv, none); got != "/x/chrome" {
+	if got, _ := findBrowser("/x/chrome", noEnv, none); got != "/x/chrome" {
 		t.Fatalf("flag: %q", got)
 	}
 	if path, err := chromium.Find("", noEnv, none); err == nil {
 		t.Logf("not checked: %s is installed", path)
 		return
 	}
-	if _, err := FindBrowser("", noEnv, none); !errors.Is(err, chromium.ErrNotFound) || !strings.Contains(err.Error(), "--browser") {
+	if _, err := findBrowser("", noEnv, none); !errors.Is(err, chromium.ErrNotFound) || !strings.Contains(err.Error(), "--browser") {
 		t.Fatalf("none: %v", err)
 	}
 }
@@ -84,9 +84,9 @@ func TestFindBrowserTakesTheFlagAsItsExplicitPath(t *testing.T) {
 // an origin on another port of the same host, and of no other host.
 func TestTheStorageScriptMatchesTheHostWhateverThePort(t *testing.T) {
 	t.Parallel()
-	state := &StorageState{Origins: []StateOrigin{
-		{Origin: "http://127.0.0.1:3000", LocalStorage: []StateItem{{Name: "token", Value: "t"}}},
-		{Origin: "http://example.test", LocalStorage: []StateItem{{Name: "other", Value: "o"}}},
+	state := &StorageState{Origins: []stateOrigin{
+		{Origin: "http://127.0.0.1:3000", LocalStorage: []stateItem{{Name: "token", Value: "t"}}},
+		{Origin: "http://example.test", LocalStorage: []stateItem{{Name: "other", Value: "o"}}},
 	}}
 	script := state.storageScript("http://127.0.0.1:4000/tasks")
 	if !strings.Contains(script, `"token":"t"`) || strings.Contains(script, "other") {
@@ -105,7 +105,7 @@ func TestTheStorageScriptMatchesTheHostWhateverThePort(t *testing.T) {
 // a real browser; a machine without one cannot run them.
 func testBrowser(t *testing.T, state *StorageState) *Browser {
 	t.Helper()
-	path, err := FindBrowser("", os.Getenv, exec.LookPath)
+	path, err := findBrowser("", os.Getenv, exec.LookPath)
 	if err != nil {
 		t.Skipf("no Chromium on this machine: %v", err)
 	}
@@ -276,8 +276,8 @@ func TestTheBrowserReportsTheDocumentStatus(t *testing.T) {
 func TestTheStorageStateSignsTheBrowserIn(t *testing.T) {
 	server := colorPage(t)
 	state := &StorageState{
-		Cookies: []StateCookie{{Name: "session", Value: "abc", Domain: "127.0.0.1", Path: "/", Expires: -1, SameSite: "Lax"}},
-		Origins: []StateOrigin{{Origin: "http://127.0.0.1:1", LocalStorage: []StateItem{{Name: "token", Value: "xyz"}}}},
+		Cookies: []stateCookie{{Name: "session", Value: "abc", Domain: "127.0.0.1", Path: "/", Expires: -1, SameSite: "Lax"}},
+		Origins: []stateOrigin{{Origin: "http://127.0.0.1:1", LocalStorage: []stateItem{{Name: "token", Value: "xyz"}}}},
 	}
 	dir := t.TempDir()
 	file := filepath.Join(dir, "state.json")
@@ -285,7 +285,7 @@ func TestTheStorageStateSignsTheBrowserIn(t *testing.T) {
 	if err := os.WriteFile(file, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	read, err := ReadStorageState(file)
+	read, err := readStorageState(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,8 +421,8 @@ func TestTheStorageStateReachesTheBrowserWithoutChromium(t *testing.T) {
 	go peer.serve(t, toPeerR, fromPeerW)
 	defer func() { _ = toPeerW.Close(); _ = fromPeerW.Close() }()
 	state := &StorageState{
-		Cookies: []StateCookie{{Name: "session", Value: "abc", Domain: "127.0.0.1", Expires: -1, SameSite: "Lax", HTTPOnly: true}},
-		Origins: []StateOrigin{{Origin: "http://127.0.0.1:3000", LocalStorage: []StateItem{{Name: "token", Value: "xyz"}}}},
+		Cookies: []stateCookie{{Name: "session", Value: "abc", Domain: "127.0.0.1", Expires: -1, SameSite: "Lax", HTTPOnly: true}},
+		Origins: []stateOrigin{{Origin: "http://127.0.0.1:3000", LocalStorage: []stateItem{{Name: "token", Value: "xyz"}}}},
 	}
 	b := &Browser{chromium: chromium.Connect(fromPeerR, toPeerW), state: state, Timeout: 10 * time.Second}
 	ctx := context.Background()

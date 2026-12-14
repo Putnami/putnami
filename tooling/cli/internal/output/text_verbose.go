@@ -30,7 +30,7 @@ func (r *TextRenderer) computeVerboseLayout(planned []*jobs.ScheduledJob) {
 }
 
 func (r *TextRenderer) verboseLine(job *jobs.ScheduledJob, icon seg, duration string, detail ...seg) string {
-	noColor := !ColorsEnabled()
+	noColor := !colorsEnabled()
 	var b strings.Builder
 	b.WriteString("  ")
 	b.WriteString(r.verbosePrefix(job, icon, duration, noColor))

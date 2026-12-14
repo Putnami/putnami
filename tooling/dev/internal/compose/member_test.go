@@ -23,7 +23,7 @@ func TestMemberEnv_ProductionKeepsTheLocalConfigEnvironment(t *testing.T) {
 		t.Errorf("production member env = %v, overrode the exported APP_ENV", env)
 	}
 	// The CONFIG_DATA document travels in the environment document, as is.
-	if env := memberEnv(false, []byte(`{"clients":{}}`)); env[ConfigDataEnv] != `{"clients":{}}` {
+	if env := memberEnv(false, []byte(`{"clients":{}}`)); env[configDataEnv] != `{"clients":{}}` {
 		t.Errorf("member env = %v, want the CONFIG_DATA document", env)
 	}
 }

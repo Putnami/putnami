@@ -34,8 +34,8 @@ type declaration struct {
 	Store   string `json:"store"`
 }
 
-// ErrNoReference is a record that names no cache entry.
-var ErrNoReference = errors.New("the record names no cache entry")
+// errNoReference is a record that names no cache entry.
+var errNoReference = errors.New("the record names no cache entry")
 
 // ErrUnavailable is a reference whose result no store this reader opens
 // holds: its entry was collected and no pin kept the result, or the store was
@@ -125,7 +125,7 @@ func Of(dir string) Entries {
 // session stream, without its LF, whose cacheReference names a cache entry:
 // the task:event and test:case records the entry yields, each without its
 // LF, as the recorder writes them for a task it records whole, and line
-// without its reference. It returns ErrNoReference for a line that carries
+// without its reference. It returns errNoReference for a line that carries
 // none, ErrUnavailable when entries holds no result the reference names, and
 // a *ProjectionError when this CLI's projection is not the one that recorded
 // the reference, or the result, whose bytes entries verified, yields other
@@ -133,7 +133,7 @@ func Of(dir string) Entries {
 func Resolve(entries Entries, line []byte) ([][]byte, []byte, error) {
 	end, reference, ok := output.SplitCacheReference(line)
 	if !ok {
-		return nil, nil, ErrNoReference
+		return nil, nil, errNoReference
 	}
 	if reference.Projection != output.CachedRecordsProjection {
 		return nil, nil, &ProjectionError{Recorded: reference.Projection}

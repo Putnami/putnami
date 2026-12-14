@@ -651,16 +651,16 @@ func enterProcess(args []string) error {
 	return requireHostedArtifactStore(runcredential.Hosted(), store.GlobalArtifactRoot)
 }
 
-// ErrHostedArtifactStore refuses a hosted run whose artifact store would fall
+// errHostedArtifactStore refuses a hosted run whose artifact store would fall
 // back to the workspace: with no $HOME and no PUTNAMI_ARTIFACT_DIR, the store
 // is <workspace>/.putnami/artifacts, where the repository can commit the
 // pinned CLI or an extension runtime that the run then trusts without a
 // download.
-var ErrHostedArtifactStore = fmt.Errorf("a hosted run (%s) needs an artifact store outside the workspace: "+
+var errHostedArtifactStore = fmt.Errorf("a hosted run (%s) needs an artifact store outside the workspace: "+
 	"set HOME or PUTNAMI_ARTIFACT_DIR", runcredential.Flag)
 
 // requireHostedArtifactStore refuses a hosted run whose artifact store
-// resolves inside the workspace (ErrHostedArtifactStore). globalRoot is
+// resolves inside the workspace (errHostedArtifactStore). globalRoot is
 // store.GlobalArtifactRoot, which reports false when the store would fall
 // back to the workspace.
 func requireHostedArtifactStore(hosted bool, globalRoot func() (string, bool)) error {
@@ -668,7 +668,7 @@ func requireHostedArtifactStore(hosted bool, globalRoot func() (string, bool)) e
 		return nil
 	}
 	if _, ok := globalRoot(); !ok {
-		return cmderr.Classify(ErrHostedArtifactStore, cmderr.ErrUsage)
+		return cmderr.Classify(errHostedArtifactStore, cmderr.ErrUsage)
 	}
 	return nil
 }

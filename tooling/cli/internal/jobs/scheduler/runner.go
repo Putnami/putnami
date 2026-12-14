@@ -444,7 +444,7 @@ func prepareJobInvocation(
 		return nil, nil, nil, err
 	}
 
-	contextFile, err := WriteContextFile(jobCtx, jobCtx.CacheRoot)
+	contextFile, err := writeContextFile(jobCtx, jobCtx.CacheRoot)
 	if err != nil {
 		_ = scratchLease.Close()
 		return nil, nil, nil, fmt.Errorf("write context file: %w", err)
@@ -470,7 +470,7 @@ func prepareJobInvocation(
 	return ctx, func() { cancel(); inv.credential.close(); closeScratch() }, inv, nil
 }
 
-func addSelectionTemplateVars(vars map[string]string, projects []JobContextSelectedProject) {
+func addSelectionTemplateVars(vars map[string]string, projects []jobContextSelectedProject) {
 	if len(projects) == 0 {
 		return
 	}

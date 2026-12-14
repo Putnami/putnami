@@ -8,14 +8,14 @@ import (
 	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
 )
 
-// DetectProjectDependencies extracts exact cross-domain dependencies from the
+// detectProjectDependencies extracts exact cross-domain dependencies from the
 // already-resolved Putnami graph. Edges with an unmapped endpoint stay outside
 // v1 coverage rather than being guessed from paths or names. An edge only the
 // consumer's module graph needs, such as a Go `// indirect` require or a
 // replace alone that no source imports, is no project dependency: the
 // consumer's code reads none of it, and its own dependency that does import
 // the module is observed on its own.
-func DetectProjectDependencies(ws *workspace.Workspace, sources []archproto.ManifestSource) []archproto.ObservedEdge {
+func detectProjectDependencies(ws *workspace.Workspace, sources []archproto.ManifestSource) []archproto.ObservedEdge {
 	if ws == nil || ws.Graph == nil {
 		return nil
 	}

@@ -177,7 +177,7 @@ func TestASessionWhoseReadersCannotResolveWritesTheRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	var live bytes.Buffer
-	if RecordReusedTasksByReference(WithSessionRecording(newMachineV2Renderer(&live, "test", true), session, false), func([]PinnedReference) error { return nil }) {
+	if RecordReusedTasksByReference(WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false), func([]PinnedReference) error { return nil }) {
 		t.Fatal("the machine renderer's recorder records by reference")
 	}
 	session.Close()

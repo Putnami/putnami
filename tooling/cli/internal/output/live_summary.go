@@ -445,7 +445,7 @@ func (r *LiveRenderer) printFailureDetails(results map[string]*jobs.JobResult, p
 				truncated = true
 				break
 			}
-			RenderDiagnosticEvent(r.errOut, ev, "    ", true)
+			renderDiagnosticEvent(r.errOut, ev, "    ", true)
 			printed++
 		}
 		for _, l := range failureLogLines(result.Events) {

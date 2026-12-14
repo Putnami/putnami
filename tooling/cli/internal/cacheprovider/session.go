@@ -52,9 +52,6 @@ const (
 	defaultShutdownTimeout = 5 * time.Second
 )
 
-// ErrSessionClosed is returned by ops issued after the session has been closed.
-var ErrSessionClosed = errors.New("cache provider session closed")
-
 // LaunchSpec describes how to start the provider subprocess. In production the
 // command is resolved from the detected provider extension (see the extension
 // package's capability gate); tests point it at a fake provider.

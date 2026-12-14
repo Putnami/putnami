@@ -20,7 +20,7 @@ func (n *nullRenderer) Finish(map[string]*jobs.JobResult, jobs.SessionOutcome) {
 
 func TestWatchRenderer_IterationStart_Initial(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.IterationStart(0, nil)
 
@@ -32,7 +32,7 @@ func TestWatchRenderer_IterationStart_Initial(t *testing.T) {
 
 func TestWatchRenderer_IterationStart_Subsequent(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.IterationStart(1, []string{"src/main.go", "src/lib.go"})
 
@@ -47,7 +47,7 @@ func TestWatchRenderer_IterationStart_Subsequent(t *testing.T) {
 
 func TestWatchRenderer_IterationStart_TruncatesFiles(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	files := make([]string, 10)
 	for i := range files {
@@ -64,7 +64,7 @@ func TestWatchRenderer_IterationStart_TruncatesFiles(t *testing.T) {
 
 func TestWatchRenderer_IterationEnd_Success(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.IterationEnd(1, true, 2*time.Second)
 
@@ -79,7 +79,7 @@ func TestWatchRenderer_IterationEnd_Success(t *testing.T) {
 
 func TestWatchRenderer_IterationEnd_Failure(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.IterationEnd(1, false, 500*time.Millisecond)
 
@@ -91,7 +91,7 @@ func TestWatchRenderer_IterationEnd_Failure(t *testing.T) {
 
 func TestWatchRenderer_ServeRestarting(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, true)
+	r := newWatchRenderer(&nullRenderer{}, &buf, true)
 
 	r.ServeRestarting([]string{"src/main.go", "src/routes.go"})
 
@@ -106,7 +106,7 @@ func TestWatchRenderer_ServeRestarting(t *testing.T) {
 
 func TestWatchRenderer_Shutdown(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.Shutdown()
 
@@ -118,7 +118,7 @@ func TestWatchRenderer_Shutdown(t *testing.T) {
 
 func TestWatchRenderer_AffectedProjects(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.AffectedProjects([]string{"lib", "app"})
 
@@ -130,7 +130,7 @@ func TestWatchRenderer_AffectedProjects(t *testing.T) {
 
 func TestWatchRenderer_ServeModeNoClears(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, true)
+	r := newWatchRenderer(&nullRenderer{}, &buf, true)
 
 	r.IterationStart(1, []string{"main.go"})
 
@@ -166,7 +166,7 @@ func TestFormatDuration(t *testing.T) {
 // user's own interrupt as a verdict on their code.
 func TestWatchRenderer_IterationInterrupted(t *testing.T) {
 	var buf bytes.Buffer
-	r := NewWatchRenderer(&nullRenderer{}, &buf, false)
+	r := newWatchRenderer(&nullRenderer{}, &buf, false)
 
 	r.IterationInterrupted(1500 * time.Millisecond)
 
@@ -186,7 +186,7 @@ func TestWatchRenderer_IterationInterrupted(t *testing.T) {
 // where the serve-readiness adapter is wired (serve_ready.go owns what counts as
 // ready).
 func TestWatchRenderer_WiresServeReadinessThroughJobEvents(t *testing.T) {
-	r := NewWatchRenderer(&nullRenderer{}, &bytes.Buffer{}, true)
+	r := newWatchRenderer(&nullRenderer{}, &bytes.Buffer{}, true)
 	ready := r.ResetServeReadySignal()
 
 	r.JobEvent(nil, serverReadyEvent(t))
@@ -202,7 +202,7 @@ func TestWatchRenderer_WiresServeReadinessThroughJobEvents(t *testing.T) {
 // --watch` has no server to wait for, so a job's readiness event must never
 // reach its loop as a lifecycle signal.
 func TestWatchRenderer_NonServeModeIgnoresReadiness(t *testing.T) {
-	r := NewWatchRenderer(&nullRenderer{}, &bytes.Buffer{}, false)
+	r := newWatchRenderer(&nullRenderer{}, &bytes.Buffer{}, false)
 	ready := r.ResetServeReadySignal()
 
 	r.JobEvent(nil, serverReadyEvent(t))

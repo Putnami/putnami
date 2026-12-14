@@ -53,10 +53,10 @@ func Description(o observe.Observation) string {
 		changed, dependent, lines, count(len(a.DependencyChanges), "dependency change"))
 }
 
-// StatusDescription is Description followed by what level 3 would have held
+// statusDescription is Description followed by what level 3 would have held
 // on the change, when the reporter answered a preview and the whole fits in
 // maxDescription characters, in fewer words when only those fit.
-func StatusDescription(o observe.Observation, preview *level3.Preview) string {
+func statusDescription(o observe.Observation, preview *level3.Preview) string {
 	description := Description(o)
 	if preview == nil {
 		return description

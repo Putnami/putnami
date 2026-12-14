@@ -67,7 +67,7 @@ func Content(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 	case isTemplate:
 		return Template(ctx, emit, args)
 	case isContentExtension:
-		return ContentExtension(ctx, emit, args)
+		return contentExtension(ctx, emit, args)
 	default:
 		emit.Summary("Skipped: no " + templateManifestFilename + " and no " + extensionManifestFilename + " declaring agentContent in " + projectDir)
 		return "SKIP", nil, nil

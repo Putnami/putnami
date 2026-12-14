@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// MaxAddedLines bounds the added lines AddedLines keeps, all files together.
-const MaxAddedLines = 1_000_000
+// maxAddedLines bounds the added lines AddedLines keeps, all files together.
+const maxAddedLines = 1_000_000
 
 // AddedLines returns, per path at head, the numbers of the lines the diff from
 // base to head adds or modifies, in increasing order, renames detected. A
@@ -50,7 +50,7 @@ func parseAddedLines(out []byte) (map[string][]int, error) {
 			if err != nil {
 				return nil, err
 			}
-			if total+count > MaxAddedLines {
+			if total+count > maxAddedLines {
 				return lines, nil
 			}
 			total += count

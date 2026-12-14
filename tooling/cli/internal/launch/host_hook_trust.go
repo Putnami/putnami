@@ -35,9 +35,9 @@ type hostHookTrustRecord struct {
 	Repositories []string `json:"repositories"`
 }
 
-// HostHookTrustPath is the record of the repositories the relay serves, under
+// hostHookTrustPath is the record of the repositories the relay serves, under
 // home.
-func HostHookTrustPath(home string) string {
+func hostHookTrustPath(home string) string {
 	return filepath.Join(home, filepath.FromSlash(hostHookTrustRel))
 }
 
@@ -45,8 +45,8 @@ func HostHookTrustPath(home string) string {
 // so the relay serves it. A repository already recorded leaves the record as
 // it is, so a command that runs often reads it and writes nothing.
 func RecordHostHookRepository(home, root string) error {
-	identity := HostHookRepository(root)
-	path := HostHookTrustPath(home)
+	identity := hostHookRepository(root)
+	path := hostHookTrustPath(home)
 	record, err := readHostHookTrust(path)
 	if err != nil {
 		return err
@@ -84,8 +84,8 @@ func RecordHostHookRepository(home, root string) error {
 // HostHookRepositoryRecorded reports whether the repository of the workspace
 // at root is recorded under home. An unreadable record records nothing.
 func HostHookRepositoryRecorded(home, root string) bool {
-	record, err := readHostHookTrust(HostHookTrustPath(home))
-	return err == nil && slices.Contains(record.Repositories, HostHookRepository(root))
+	record, err := readHostHookTrust(hostHookTrustPath(home))
+	return err == nil && slices.Contains(record.Repositories, hostHookRepository(root))
 }
 
 func readHostHookTrust(path string) (hostHookTrustRecord, error) {
@@ -103,10 +103,10 @@ func readHostHookTrust(path string) (hostHookTrustRecord, error) {
 	return record, nil
 }
 
-// HostHookRepository names the repository of the workspace at root: the Git
+// hostHookRepository names the repository of the workspace at root: the Git
 // common directory of its checkout, shared by every worktree of the clone, or
 // the root itself outside Git. The name is absolute, with links resolved.
-func HostHookRepository(root string) string {
+func hostHookRepository(root string) string {
 	dotGit := filepath.Join(root, ".git")
 	info, err := os.Lstat(dotGit)
 	switch {

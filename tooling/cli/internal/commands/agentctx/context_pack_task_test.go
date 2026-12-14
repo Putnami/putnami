@@ -122,13 +122,13 @@ func TestTaskPackStaysUnderItsBoundAndKeepsThePage(t *testing.T) {
 
 // ContextTaskPackOf returns the task pack of task for the web project of the
 // fixture at root.
-func ContextTaskPackOf(t *testing.T, root, task string) TaskPackReport {
+func ContextTaskPackOf(t *testing.T, root, task string) taskPackReport {
 	t.Helper()
 	ws, err := workspace.Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := ContextTaskPack(ws, []string{"--project", "web"}, task)
+	report, err := contextTaskPack(ws, []string{"--project", "web"}, task)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestTaskPackJSONCarriesTheTaskTheSourcesAndTheContent(t *testing.T) {
 	var envelope struct {
 		Command string         `json:"command"`
 		Status  string         `json:"status"`
-		Data    TaskPackReport `json:"data"`
+		Data    taskPackReport `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(out), &envelope); err != nil {
 		t.Fatalf("decode: %v\n%s", err, out)
@@ -219,10 +219,10 @@ func TestTaskPackJSONCarriesTheTaskTheSourcesAndTheContent(t *testing.T) {
 	if envelope.Command != "context pack" || envelope.Status != "success" {
 		t.Fatalf("envelope = %s / %s", envelope.Command, envelope.Status)
 	}
-	want := TaskPackReport{
+	want := taskPackReport{
 		Task:    "web-app",
 		Project: "/apps/web",
-		Sources: []TaskPackSource{{Path: "apps/web/node_modules/@putnami/web/doc/build-a-web-app.md", Bytes: len(taskFixturePage)}},
+		Sources: []taskPackSource{{Path: "apps/web/node_modules/@putnami/web/doc/build-a-web-app.md", Bytes: len(taskFixturePage)}},
 		Content: text,
 	}
 	got := envelope.Data

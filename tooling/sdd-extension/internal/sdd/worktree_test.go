@@ -232,7 +232,7 @@ func TestWorktreeOutsideAGitWorkTreeReadsTheDisk(t *testing.T) {
 func TestRecipesVerdictFollowsTheGitKey(t *testing.T) {
 	root := candidateWorkspace(t)
 	writeFixtureFile(t, filepath.Join(root, ".gitignore"), "*.log\n")
-	writeFixtureFile(t, filepath.Join(root, "go", "samples", RecipeIndexFilename), migrationRecipeIndex)
+	writeFixtureFile(t, filepath.Join(root, "go", "samples", recipeIndexFilename), migrationRecipeIndex)
 	sample := filepath.Join(root, "go", "samples", "migrations-feature")
 	writeFixtureFile(t, filepath.Join(sample, "main.go"), "package main\n")
 	verdict := func() string {

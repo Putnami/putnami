@@ -128,7 +128,7 @@ func TestCredentialProbeReadsTheHelpListing(t *testing.T) {
 
 // A hosted relaunch probes the pinned CLI before it hands it
 // the run credential, and refuses a CLI below this CLI's custody level with
-// exit 2 and ErrPinBelowCustodyLevel: one whose help does not list the flag,
+// exit 2 and errPinBelowCustodyLevel: one whose help does not list the flag,
 // lists it with no level, as an older build does, or advertises a lower
 // level. It accepts a CLI at this level or above. The probe runs the pinned
 // CLI in an empty directory with only PATH, HOME and the two opt-outs, and no
@@ -201,8 +201,8 @@ func TestHostedRelaunchProbesThePinnedCLI(t *testing.T) {
 				if !strings.Contains(err.Error(), c.wantText) {
 					t.Errorf("error = %q, want %q", err, c.wantText)
 				}
-				if got := errors.Is(err, ErrPinBelowCustodyLevel); got != c.below {
-					t.Errorf("errors.Is(%q, ErrPinBelowCustodyLevel) = %t, want %t", err, got, c.below)
+				if got := errors.Is(err, errPinBelowCustodyLevel); got != c.below {
+					t.Errorf("errors.Is(%q, errPinBelowCustodyLevel) = %t, want %t", err, got, c.below)
 				}
 				if want := []string{"serve", "resolve", "restore"}; !slices.Equal(events, want) {
 					t.Errorf("events = %v, want %v", events, want)

@@ -24,9 +24,9 @@ const specVerificationFile = features.SpecVerificationRecordFilename
 // is the session reporter's.
 const LogStateFile = "log-reporting.json"
 
-// LogEventsBatchInterval is the longest a live log reporter chunk shorter than
+// logEventsBatchInterval is the longest a live log reporter chunk shorter than
 // one frame waits before it leaves.
-const LogEventsBatchInterval = 2 * time.Second
+const logEventsBatchInterval = 2 * time.Second
 
 // Capability is one native reporting capability: a declared subscriber of the
 // session event stream, served by the extension its selector names through a
@@ -79,7 +79,7 @@ var LogReporter = Capability{
 	Name: protocolcli.LogReporterCommand, Label: "log reporter", Activity: "log reporting",
 	SelectorEnv: protocolcli.LogReporterEnv, TokenEnv: protocolcli.LogReporterTokenEnv,
 	Artifacts:     protocolcli.SessionReportingArtifacts(protocolcli.LogReporterCommand),
-	BatchInterval: LogEventsBatchInterval, StateFile: LogStateFile, LockFile: "log-reporting.lock",
+	BatchInterval: logEventsBatchInterval, StateFile: LogStateFile, LockFile: "log-reporting.lock",
 }
 
 // Capabilities is every reporting capability, in the order the engine starts

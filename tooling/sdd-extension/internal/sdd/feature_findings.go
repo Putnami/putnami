@@ -21,9 +21,9 @@ import (
 	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
 )
 
-// FeatureFindingsFormat is the source format of the finding fragments the
+// featureFindingsFormat is the source format of the finding fragments the
 // feature validation states.
-const FeatureFindingsFormat = "putnami-sdd"
+const featureFindingsFormat = "putnami-sdd"
 
 // FeatureFindingsReport is the result data of the workspace feature
 // validation. The findings themselves are the fragments the task writes; the
@@ -39,7 +39,7 @@ type FeatureFindingsReport struct {
 	// evaluations assessed.
 	Summary FeatureCounts `json:"summary"`
 	// Findings counts the stated findings by severity.
-	Findings FeatureDiagnosticCounts `json:"findings"`
+	Findings featureDiagnosticCounts `json:"findings"`
 }
 
 // BuildFeatureFindingsResult validates the features of every project of ws
@@ -61,19 +61,19 @@ type FeatureFindingsReport struct {
 // in project order, so the bytes do not depend on workers. The error is a
 // failure to read the cut, never a finding.
 func BuildFeatureFindingsResult(ws *workspace.Workspace, extensionReferences []string, workers int) (FeatureFindingsReport, []evidence.Fragment, error) {
-	return BuildFeatureFindingsResultWithMemo(ws, extensionReferences, workers, FeatureFindingsMemo{})
+	return buildFeatureFindingsResultWithMemo(ws, extensionReferences, workers, FeatureFindingsMemo{})
 }
 
-// BuildFeatureFindingsResultWithMemo is BuildFeatureFindingsResult that
+// buildFeatureFindingsResultWithMemo is BuildFeatureFindingsResult that
 // reuses, from the memo, the evaluation of each project whose reads answer as
 // they did, and keeps this run's evaluations there for the next
 // (FeatureFindingsMemo). The report and the fragments are the bytes
 // BuildFeatureFindingsResult returns, whatever the memo holds.
-func BuildFeatureFindingsResultWithMemo(ws *workspace.Workspace, extensionReferences []string, workers int, memo FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, error) {
+func buildFeatureFindingsResultWithMemo(ws *workspace.Workspace, extensionReferences []string, workers int, memo FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, error) {
 	return BuildFeatureFindingsResultWithOptions(ws, workspaceSDDBlock(ws), extensionReferences, workers, memo)
 }
 
-// BuildFeatureFindingsResultWithOptions is BuildFeatureFindingsResultWithMemo
+// BuildFeatureFindingsResultWithOptions is buildFeatureFindingsResultWithMemo
 // judging requirement evidence under sddOptions, the options.sdd block of the
 // workspace config, which a job context carries apart from the workspace view.
 func BuildFeatureFindingsResultWithOptions(ws *workspace.Workspace, sddOptions map[string]any, extensionReferences []string, workers int, memo FeatureFindingsMemo) (FeatureFindingsReport, []evidence.Fragment, error) {
@@ -383,7 +383,7 @@ func featureFinding(finding diag.Diagnostic, project *workspace.Project, project
 	return evidence.Fragment{
 		ProtocolVersion: evidence.FragmentProtocolVersion,
 		Kind:            evidence.FragmentKindFinding,
-		Source:          evidence.FragmentSource{Format: FeatureFindingsFormat},
+		Source:          evidence.FragmentSource{Format: featureFindingsFormat},
 		Subject:         featureFindingSubject(finding, project, projectRoots),
 		Rule:            finding.Code,
 		Severity:        severity,

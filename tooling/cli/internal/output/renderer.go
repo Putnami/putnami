@@ -81,7 +81,7 @@ func (c Config) err() io.Writer {
 
 // NewRenderer creates the appropriate renderer based on config and environment.
 func NewRenderer(cfg Config) jobs.Renderer {
-	SetColorsEnabled(!cfg.NoColor)
+	setColorsEnabled(!cfg.NoColor)
 
 	// Both stdout machine wires are the version-2 documents, and only those:
 	// they shipped behind an opt-in, then became the default, and the v1
@@ -90,15 +90,15 @@ func NewRenderer(cfg Config) jobs.Renderer {
 	// internal/machine.
 	switch cfg.Output {
 	case "json":
-		renderer := newMachineV2RendererMode(cfg.out(), cfg.Command, false, machineOutputMode(cfg))
+		renderer := newMachineDocumentRendererMode(cfg.out(), cfg.Command, false, machineOutputMode(cfg))
 		renderer.workspaceWarnings = cfg.WorkspaceWarnings
 		return renderer
 	case "jsonl":
-		var stream *machineV2Renderer
+		var stream *machineDocumentRenderer
 		if machineOutputMode(cfg) == protocolcli.MachineOutputModeNormal {
-			stream = newMachineV2Renderer(cfg.out(), cfg.Command, true)
+			stream = newMachineDocumentRenderer(cfg.out(), cfg.Command, true)
 		} else {
-			stream = newMachineV2RendererMode(cfg.out(), cfg.Command, true, machineOutputMode(cfg))
+			stream = newMachineDocumentRendererMode(cfg.out(), cfg.Command, true, machineOutputMode(cfg))
 		}
 		if cfg.ServeLog != nil {
 			return newServeLogRenderer(stream, cfg)
@@ -119,7 +119,7 @@ func NewRenderer(cfg Config) jobs.Renderer {
 // renderer retains warnings and failures.
 func NewLifecycleRenderer(cfg Config, interactive bool) jobs.Renderer {
 	terminalOutput := !cfg.NoColor && ShouldUseLiveRenderer(cfg.err())
-	SetColorsEnabled(terminalOutput)
+	setColorsEnabled(terminalOutput)
 	if !cfg.Quiet && cfg.Debug {
 		return NewTextRenderer(cfg.out(), cfg.err(), TextRendererConfig{Debug: true, Verbose: true, ServeMode: cfg.ServeMode})
 	}
@@ -127,7 +127,7 @@ func NewLifecycleRenderer(cfg Config, interactive bool) jobs.Renderer {
 		return NewTextRenderer(cfg.out(), cfg.err(), TextRendererConfig{Verbose: true, ServeMode: cfg.ServeMode})
 	}
 	if interactive && !cfg.Quiet && terminalOutput {
-		r := NewLiveRenderer(cfg.out(), cfg.err())
+		r := newLiveRenderer(cfg.out(), cfg.err())
 		r.lifecycleMode = true
 		return r
 	}
@@ -167,7 +167,7 @@ func autoDetectRenderer(cfg Config) jobs.Renderer {
 
 	// Use live renderer when TTY supports it (no CI, not dumb terminal)
 	if ShouldUseLiveRenderer(errOut) && !cfg.NoColor {
-		r := NewLiveRenderer(out, errOut)
+		r := newLiveRenderer(out, errOut)
 		if cfg.CoverageReplay != nil {
 			r.coverageReplay = maps.Clone(cfg.CoverageReplay())
 		}

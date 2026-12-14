@@ -9,38 +9,38 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
-// EvidenceOptionNamespace is the workspace option block that lists where the
+// evidenceOptionNamespace is the workspace option block that lists where the
 // repository's documents are: options.evidence.documents.
-const EvidenceOptionNamespace = "evidence"
+const evidenceOptionNamespace = "evidence"
 
-// DocumentTypeDocs is the document type whose entries select the documents
+// documentTypeDocs is the document type whose entries select the documents
 // the link check reads.
-const DocumentTypeDocs = "docs"
+const documentTypeDocs = "docs"
 
 // documentTypes are the types an entry of options.evidence.documents may
 // name. Only docs entries are read here; the
 // other types belong to the checks of their documents.
-var documentTypes = []string{"spec", "decision", "architecture", DocumentTypeDocs}
+var documentTypes = []string{"spec", "decision", "architecture", documentTypeDocs}
 
 // documentEntryMembers are the members an entry may hold.
 var documentEntryMembers = []string{"type", "format", "patterns"}
 
-// DocsPatternSet is one docs entry of options.evidence.documents: its
+// docsPatternSet is one docs entry of options.evidence.documents: its
 // position in the list, which names it in a finding, and its patterns.
-type DocsPatternSet struct {
+type docsPatternSet struct {
 	Field    string
 	Patterns []string
 }
 
-// ConfiguredDocsPatterns returns the docs entries of options.evidence.documents,
+// configuredDocsPatterns returns the docs entries of options.evidence.documents,
 // in declaration order. configured is false when the workspace lists no
 // entry of type docs, which keeps the link check on its default documents.
 // Every entry is checked, whatever its type: one that is not an object, whose
 // type is not a document type, that holds a member other than type, format
 // and patterns, or whose patterns hold no include is an error naming it. A
 // configuration the check cannot read is never read as no configuration.
-func ConfiguredDocsPatterns(workspaceOptions map[string]map[string]any) (sets []DocsPatternSet, configured bool, err error) {
-	block, ok := workspaceOptions[EvidenceOptionNamespace]
+func configuredDocsPatterns(workspaceOptions map[string]map[string]any) (sets []docsPatternSet, configured bool, err error) {
+	block, ok := workspaceOptions[evidenceOptionNamespace]
 	if !ok {
 		return nil, false, nil
 	}
@@ -81,8 +81,8 @@ func ConfiguredDocsPatterns(workspaceOptions map[string]map[string]any) (sets []
 		if err != nil {
 			return nil, false, err
 		}
-		if kind == DocumentTypeDocs {
-			sets = append(sets, DocsPatternSet{Field: field, Patterns: patterns})
+		if kind == documentTypeDocs {
+			sets = append(sets, docsPatternSet{Field: field, Patterns: patterns})
 		}
 	}
 	return sets, len(sets) > 0, nil

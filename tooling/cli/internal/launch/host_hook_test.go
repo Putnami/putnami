@@ -56,7 +56,7 @@ func runHostHookChild() int {
 	dir, _ := os.Getwd()
 	stdin, _ := io.ReadAll(os.Stdin)
 	var env []string
-	for _, name := range []string{LaunchedEnv, NoRelaunchEnv, FromSourceEnv, FromSourceKeyEnv, "KEPT"} {
+	for _, name := range []string{LaunchedEnv, NoRelaunchEnv, fromSourceEnv, fromSourceKeyEnv, "KEPT"} {
 		if value, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+value)
 		}
@@ -225,8 +225,8 @@ func TestRelayChildDropsTheLauncherGuards(t *testing.T) {
 	environ := []string{
 		LaunchedEnv + "=abc",
 		NoRelaunchEnv + "=1",
-		FromSourceEnv + "=/elsewhere",
-		FromSourceKeyEnv + "=key",
+		fromSourceEnv + "=/elsewhere",
+		fromSourceKeyEnv + "=key",
 		"KEPT=yes",
 	}
 
@@ -262,7 +262,7 @@ func TestRelayRefusesNoPathAndAnOversizedEvent(t *testing.T) {
 		stdin io.Reader
 	}{
 		"no path":   {nil, strings.NewReader(hostHookEventIn(sub))},
-		"oversized": {[]string{"agent", "hook"}, io.LimitReader(spaceReader{}, HostHookEventMax+1)},
+		"oversized": {[]string{"agent", "hook"}, io.LimitReader(spaceReader{}, hostHookEventMax+1)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -351,20 +351,20 @@ func TestHostHookRepositoryNamesTheCloneOfAWorktree(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(impostor, ".git"), []byte("gitdir: "+gitDir+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := HostHookRepository(impostor); got != impostor {
+	if got := hostHookRepository(impostor); got != impostor {
 		t.Fatalf("an impostor .git file names %q, want its own root", got)
 	}
-	if got := HostHookRepository(main); got != common {
+	if got := hostHookRepository(main); got != common {
 		t.Fatalf("main checkout names %q, want %q", got, common)
 	}
-	if got := HostHookRepository(tree); got != common {
+	if got := hostHookRepository(tree); got != common {
 		t.Fatalf("worktree names %q, want %q", got, common)
 	}
 	plain := filepath.Join(base, "plain")
 	if err := os.MkdirAll(plain, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := HostHookRepository(plain); got != plain {
+	if got := hostHookRepository(plain); got != plain {
 		t.Fatalf("a directory outside Git names %q", got)
 	}
 
@@ -379,7 +379,7 @@ func TestHostHookRepositoryNamesTheCloneOfAWorktree(t *testing.T) {
 	if err := RecordHostHookRepository(home, tree); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(HostHookTrustPath(home))
+	data, err := os.ReadFile(hostHookTrustPath(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestHostHookRepositoryNamesTheCloneOfAWorktree(t *testing.T) {
 		t.Fatalf("record:\n%s", data)
 	}
 	// An unreadable record records nothing, and is not overwritten.
-	if err := os.WriteFile(HostHookTrustPath(home), []byte("{"), 0o600); err != nil {
+	if err := os.WriteFile(hostHookTrustPath(home), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if HostHookRepositoryRecorded(home, main) || RecordHostHookRepository(home, plain) == nil {

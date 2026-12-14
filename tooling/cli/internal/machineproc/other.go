@@ -7,8 +7,8 @@ import (
 	"errors"
 )
 
-// RunFunc runs one command in this process.
-type RunFunc func(ctx context.Context, args []string) int
+// runFunc runs one command in this process.
+type runFunc func(ctx context.Context, args []string) int
 
 // ErrNotRunning says no supervisor answers.
 var ErrNotRunning = errors.New("no machine process is running")
@@ -26,7 +26,7 @@ func StartIfWanted() {}
 func Supervise() int { return 1 }
 
 // Work refuses on a platform without a machine process.
-func Work(RunFunc) int { return 1 }
+func Work(runFunc) int { return 1 }
 
 // LastLocal is why the last command meant for the machine process ran in its
 // own process.

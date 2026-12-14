@@ -83,7 +83,7 @@ func TestCatalog_WorkspaceRequirementMatchesHandlers(t *testing.T) {
 		}
 		// Every handler that requires a workspace returns before touching the
 		// filesystem, the network, or the config, so this invocation is inert.
-		err := registered.run(&CommandEnv{
+		err := registered.run(&commandEnv{
 			Ctx:    context.Background(),
 			Cfg:    &wsproto.Config{},
 			WsRoot: "",

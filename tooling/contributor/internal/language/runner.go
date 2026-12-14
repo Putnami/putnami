@@ -156,7 +156,7 @@ func (s *languageScan) files(args []string) error {
 		return err
 	}
 	for _, path := range paths {
-		if ExcludedLanguagePath(path) {
+		if excludedLanguagePath(path) {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(s.runner.Root, path))

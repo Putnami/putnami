@@ -49,7 +49,7 @@ func TestAnEntryThePreviousCLIWroteReadsAsItDid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := EntryResultHead{Status: previous.Status, Error: previous.Error}
+	want := entryResultHead{Status: previous.Status, Error: previous.Error}
 	if !reflect.DeepEqual(entry.ResultHead, want) {
 		t.Errorf("head = %+v, want %+v", entry.ResultHead, want)
 	}

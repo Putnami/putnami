@@ -228,8 +228,8 @@ func TestWithoutExtensionPins(t *testing.T) {
 		{"trailing document", false, `{"extensions":{"@x/a":"1"}} {}`, `{"extensions":{"@x/a":"1"}} {}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := string(WithoutExtensionPins([]byte(tc.in), tc.lock)); got != tc.want {
-				t.Errorf("WithoutExtensionPins(%s) = %s, want %s", tc.in, got, tc.want)
+			if got := string(withoutExtensionPins([]byte(tc.in), tc.lock)); got != tc.want {
+				t.Errorf("withoutExtensionPins(%s) = %s, want %s", tc.in, got, tc.want)
 			}
 		})
 	}

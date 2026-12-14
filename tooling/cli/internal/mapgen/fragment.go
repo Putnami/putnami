@@ -13,13 +13,13 @@ import (
 // Fragment is one project's map contribution.
 type Fragment struct {
 	// Project is the project-scoped half of a map entry.
-	Project FragmentProject `json:"project"`
+	Project fragmentProject `json:"project"`
 }
 
-// FragmentProject is everything about a project that is derivable WITHOUT
+// fragmentProject is everything about a project that is derivable WITHOUT
 // looking at any other project. The reduce turns it into a ProjectEntry by
 // resolving Dependencies against the live set and adding the reverse edge.
-type FragmentProject struct {
+type fragmentProject struct {
 	ID          string   `json:"id"`
 	Path        string   `json:"path"`
 	Name        string   `json:"name"`
@@ -35,7 +35,7 @@ type FragmentProject struct {
 	Endpoints    []Endpoint  `json:"endpoints,omitempty"`
 	ConfigKeys   []ConfigKey `json:"configKeys,omitempty"`
 	// Schemas are the project-relative paths of the JSON artifacts committed
-	// directly under SchemaDir, sorted.
+	// directly under schemaDir, sorted.
 	Schemas []string `json:"schemas,omitempty"`
 }
 
@@ -54,8 +54,8 @@ func path3(parts ...string) string {
 // contents keyed by project-relative path (absent files are missing from the
 // map) and the schema listing.
 func readInputs(projDir string) (map[string][]byte, []string, error) {
-	contents := make(map[string][]byte, len(ProjectInputFiles))
-	for _, rel := range ProjectInputFiles {
+	contents := make(map[string][]byte, len(projectInputFiles))
+	for _, rel := range projectInputFiles {
 		data, err := os.ReadFile(filepath.Join(projDir, filepath.FromSlash(rel)))
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -78,13 +78,13 @@ func readInputs(projDir string) (map[string][]byte, []string, error) {
 // and returns them as sorted project-relative paths. A missing (or
 // non-directory) schema/ lists nothing.
 func readSchemaListing(projDir string) ([]string, error) {
-	dir := filepath.Join(projDir, filepath.FromSlash(SchemaDir))
+	dir := filepath.Join(projDir, filepath.FromSlash(schemaDir))
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return nil, nil
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, fmt.Errorf("read map input %s/: %w", SchemaDir, err)
+		return nil, fmt.Errorf("read map input %s/: %w", schemaDir, err)
 	}
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
@@ -97,7 +97,7 @@ func readSchemaListing(projDir string) ([]string, error) {
 
 	rels := make([]string, 0, len(names))
 	for _, name := range names {
-		rels = append(rels, SchemaDir+"/"+name)
+		rels = append(rels, schemaDir+"/"+name)
 	}
 	if len(rels) == 0 {
 		rels = nil
@@ -137,10 +137,10 @@ func projectIdentity(p *workspace.Project) identityView {
 	}
 }
 
-// BuildFragment computes a project's fragment from its four declared inputs plus
+// buildFragment computes a project's fragment from its four declared inputs plus
 // its workspace-resolved identity. It is a pure function of those inputs: no
 // timestamps, no absolute paths, no CLI version.
-func BuildFragment(wsRoot string, p *workspace.Project) (*Fragment, error) {
+func buildFragment(wsRoot string, p *workspace.Project) (*Fragment, error) {
 	projDir := filepath.Join(wsRoot, filepath.FromSlash(p.Path))
 	contents, schemas, err := readInputs(projDir)
 	if err != nil {
@@ -149,7 +149,7 @@ func BuildFragment(wsRoot string, p *workspace.Project) (*Fragment, error) {
 	view := projectIdentity(p)
 
 	projPath := filepath.ToSlash(p.Path)
-	project := FragmentProject{
+	project := fragmentProject{
 		ID:           view.ID,
 		Path:         view.Path,
 		Name:         view.Name,

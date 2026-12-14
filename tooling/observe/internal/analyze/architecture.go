@@ -20,9 +20,9 @@ import (
 // pattern: it matches nothing.
 const CodePatternInvalid = "observe.archunit_pattern_invalid"
 
-// CodeArchitectureBounded is a run whose architecture rules or violations
+// codeArchitectureBounded is a run whose architecture rules or violations
 // exceed the evidence bounds.
-const CodeArchitectureBounded = "observe.architecture_bounded"
+const codeArchitectureBounded = "observe.architecture_bounded"
 
 // maxSourceBytes caps what is read of a test source to find an ArchUnit
 // import.

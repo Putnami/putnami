@@ -39,7 +39,7 @@ type Options struct {
 // its packages yield.
 func Default(opts Options) []Detector {
 	scan := &swiftScan{}
-	return []Detector{NxDetector{}, MoonDetector{GraphFile: opts.MoonGraph}, PantsDetector{GraphFile: opts.PantsGraph}, RushDetector{}, NodeDetector{}, ComposerDetector{}, GoDetector{}, PythonDetector{}, GradleDetector{}, MavenDetector{}, SwiftPMDetector{scan: scan}, XcodeDetector{scan: scan}, DartDetector{}, DotnetDetector{}, RubyDetector{}, CargoDetector{}, BazelDetector{GraphFile: opts.BazelGraph}}
+	return []Detector{nxDetector{}, moonDetector{GraphFile: opts.MoonGraph}, pantsDetector{GraphFile: opts.PantsGraph}, rushDetector{}, nodeDetector{}, composerDetector{}, goDetector{}, pythonDetector{}, gradleDetector{}, MavenDetector{}, swiftPMDetector{scan: scan}, xcodeDetector{scan: scan}, dartDetector{}, dotnetDetector{}, rubyDetector{}, CargoDetector{}, BazelDetector{GraphFile: opts.BazelGraph}}
 }
 
 // fromProbe turns the projects of a probe answer into components.
@@ -60,18 +60,18 @@ func fromProbe(projects []wsproto.ProbeProject, describe func(wsproto.ProbeProje
 	return out
 }
 
-// NxDetector adapts the Nx detector: a graph export is an orchestrator
+// nxDetector adapts the Nx detector: a graph export is an orchestrator
 // source, the Nx configuration a workspace one.
-type NxDetector struct {
+type nxDetector struct {
 	// GraphFile is the graph export to read; empty reads graph.json.
 	GraphFile string
 }
 
 // Name implements Detector.
-func (NxDetector) Name() string { return "nx" }
+func (nxDetector) Name() string { return "nx" }
 
 // Detect implements Detector.
-func (d NxDetector) Detect(root string) Found {
+func (d nxDetector) Detect(root string) Found {
 	result := nx.Probe(root, wsproto.ProbeRequest{Version: wsproto.ProbeProtocolVersion, Extension: nx.Extension}, nx.Options{GraphFile: d.GraphFile})
 	return Found{
 		Diagnostics: result.Diagnostics,
@@ -85,18 +85,18 @@ func (d NxDetector) Detect(root string) Found {
 	}
 }
 
-// MoonDetector adapts the moon detector: a graph export is an orchestrator
+// moonDetector adapts the moon detector: a graph export is an orchestrator
 // source, the moon configuration a workspace one.
-type MoonDetector struct {
+type moonDetector struct {
 	// GraphFile is the graph export to read; empty reads moon-graph.json.
 	GraphFile string
 }
 
 // Name implements Detector.
-func (MoonDetector) Name() string { return "moon" }
+func (moonDetector) Name() string { return "moon" }
 
 // Detect implements Detector.
-func (d MoonDetector) Detect(root string) Found {
+func (d moonDetector) Detect(root string) Found {
 	result := moon.Probe(root, wsproto.ProbeRequest{Version: wsproto.ProbeProtocolVersion, Extension: moon.Extension}, moon.Options{GraphFile: d.GraphFile})
 	return Found{
 		Diagnostics: result.Diagnostics,
@@ -144,15 +144,15 @@ func (d BazelDetector) Detect(root string) Found {
 	return found
 }
 
-// ComposerDetector adapts the Composer detector: each composer.json is a
+// composerDetector adapts the Composer detector: each composer.json is a
 // manifest component.
-type ComposerDetector struct{}
+type composerDetector struct{}
 
 // Name implements Detector.
-func (ComposerDetector) Name() string { return "composer" }
+func (composerDetector) Name() string { return "composer" }
 
 // Detect implements Detector.
-func (ComposerDetector) Detect(root string) Found {
+func (composerDetector) Detect(root string) Found {
 	result := composer.Detect(root)
 	return Found{
 		Diagnostics: result.Diagnostics,
@@ -162,15 +162,15 @@ func (ComposerDetector) Detect(root string) Found {
 	}
 }
 
-// PythonDetector adapts the Python detector: each uv workspace member is a
+// pythonDetector adapts the Python detector: each uv workspace member is a
 // workspace component, each other pyproject.toml project a manifest one.
-type PythonDetector struct{}
+type pythonDetector struct{}
 
 // Name implements Detector.
-func (PythonDetector) Name() string { return "python" }
+func (pythonDetector) Name() string { return "python" }
 
 // Detect implements Detector.
-func (PythonDetector) Detect(root string) Found {
+func (pythonDetector) Detect(root string) Found {
 	result := python.Detect(root)
 	return Found{
 		Diagnostics: result.Diagnostics,
@@ -184,19 +184,19 @@ func (PythonDetector) Detect(root string) Found {
 	}
 }
 
-// PantsDetector adapts the Pants detector: each directory of a peek export is
+// pantsDetector adapts the Pants detector: each directory of a peek export is
 // an orchestrator component, each directory of a BUILD file a workspace one.
 // It also reads the lockfiles of the Python resolves.
-type PantsDetector struct {
+type pantsDetector struct {
 	// GraphFile is the export to read; empty reads pants-graph.json.
 	GraphFile string
 }
 
 // Name implements Detector.
-func (PantsDetector) Name() string { return "pants" }
+func (pantsDetector) Name() string { return "pants" }
 
 // Detect implements Detector.
-func (d PantsDetector) Detect(root string) Found {
+func (d pantsDetector) Detect(root string) Found {
 	detection := pants.Detect(root, pants.Options{GraphFile: d.GraphFile})
 	found := Found{Diagnostics: detection.Diagnostics}
 	for _, c := range detection.Components {
@@ -215,15 +215,15 @@ func (d PantsDetector) Detect(root string) Found {
 	return found
 }
 
-// GradleDetector adapts the Gradle detector: each project the settings
+// gradleDetector adapts the Gradle detector: each project the settings
 // include is a workspace component.
-type GradleDetector struct{}
+type gradleDetector struct{}
 
 // Name implements Detector.
-func (GradleDetector) Name() string { return "gradle" }
+func (gradleDetector) Name() string { return "gradle" }
 
 // Detect implements Detector.
-func (GradleDetector) Detect(root string) Found {
+func (gradleDetector) Detect(root string) Found {
 	detection := gradle.Detect(root)
 	found := Found{Diagnostics: detection.Diagnostics}
 	for _, c := range detection.Components {
@@ -282,18 +282,18 @@ func (s *swiftScan) detect(root string) swift.Detection {
 	return s.detection
 }
 
-// SwiftPMDetector adapts the Swift detector to its Swift packages: each
+// swiftPMDetector adapts the Swift detector to its Swift packages: each
 // package and each of its targets is a workspace component. It also places
 // the JUnit cases of the packages' test targets by their class names.
-type SwiftPMDetector struct {
+type swiftPMDetector struct {
 	scan *swiftScan
 }
 
 // Name implements Detector.
-func (SwiftPMDetector) Name() string { return "swiftpm" }
+func (swiftPMDetector) Name() string { return "swiftpm" }
 
 // Detect implements Detector.
-func (d SwiftPMDetector) Detect(root string) Found {
+func (d swiftPMDetector) Detect(root string) Found {
 	detection := d.scan.detect(root)
 	found := Found{}
 	for _, d := range detection.Diagnostics {
@@ -310,18 +310,18 @@ func (d SwiftPMDetector) Detect(root string) Found {
 	return found
 }
 
-// XcodeDetector adapts the Swift detector to its Xcode projects: each
+// xcodeDetector adapts the Swift detector to its Xcode projects: each
 // directory that holds an .xcodeproj is a manifest component, with an edge to
 // each local package the project references.
-type XcodeDetector struct {
+type xcodeDetector struct {
 	scan *swiftScan
 }
 
 // Name implements Detector.
-func (XcodeDetector) Name() string { return "xcode" }
+func (xcodeDetector) Name() string { return "xcode" }
 
 // Detect implements Detector.
-func (d XcodeDetector) Detect(root string) Found {
+func (d xcodeDetector) Detect(root string) Found {
 	detection := d.scan.detect(root)
 	found := Found{}
 	for _, d := range detection.Diagnostics {
@@ -338,16 +338,16 @@ func (d XcodeDetector) Detect(root string) Found {
 	return found
 }
 
-// DartDetector adapts the Dart detector: each pub workspace member and melos
+// dartDetector adapts the Dart detector: each pub workspace member and melos
 // package is a workspace component, each other pubspec.yaml package a
 // manifest one.
-type DartDetector struct{}
+type dartDetector struct{}
 
 // Name implements Detector.
-func (DartDetector) Name() string { return "dart" }
+func (dartDetector) Name() string { return "dart" }
 
 // Detect implements Detector.
-func (DartDetector) Detect(root string) Found {
+func (dartDetector) Detect(root string) Found {
 	detection := dart.Detect(root)
 	found := Found{Diagnostics: detection.Diagnostics}
 	for _, c := range detection.Components {
@@ -356,17 +356,17 @@ func (DartDetector) Detect(root string) Found {
 	return found
 }
 
-// DotnetDetector adapts the .NET detector: each project a root solution lists
+// dotnetDetector adapts the .NET detector: each project a root solution lists
 // is a workspace component, each other project file a manifest one. It also
 // maps a test assembly to its project, and reads Directory.Packages.props in a
 // repository without NuGet lock files.
-type DotnetDetector struct{}
+type dotnetDetector struct{}
 
 // Name implements Detector.
-func (DotnetDetector) Name() string { return "dotnet" }
+func (dotnetDetector) Name() string { return "dotnet" }
 
 // Detect implements Detector.
-func (DotnetDetector) Detect(root string) Found {
+func (dotnetDetector) Detect(root string) Found {
 	detection := dotnet.Detect(root)
 	found := Found{Diagnostics: detection.Diagnostics}
 	if len(detection.Components) == 0 {
@@ -387,15 +387,15 @@ func (DotnetDetector) Detect(root string) Found {
 	return found
 }
 
-// RubyDetector adapts the Ruby detector: each packwerk pack is a workspace
+// rubyDetector adapts the Ruby detector: each packwerk pack is a workspace
 // component, each other directory with a gemspec or a Gemfile a manifest one.
-type RubyDetector struct{}
+type rubyDetector struct{}
 
 // Name implements Detector.
-func (RubyDetector) Name() string { return "ruby" }
+func (rubyDetector) Name() string { return "ruby" }
 
 // Detect implements Detector.
-func (RubyDetector) Detect(root string) Found {
+func (rubyDetector) Detect(root string) Found {
 	detection := ruby.Detect(root)
 	found := Found{Diagnostics: detection.Diagnostics}
 	for _, c := range detection.Components {

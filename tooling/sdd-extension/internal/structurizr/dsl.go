@@ -139,8 +139,8 @@ type dslParser struct {
 	pending   []rawRelationship
 }
 
-// ParseDSL reads a Structurizr DSL workspace. file names the source in errors.
-func ParseDSL(data []byte, file string) (*Workspace, error) {
+// parseDSL reads a Structurizr DSL workspace. file names the source in errors.
+func parseDSL(data []byte, file string) (*Workspace, error) {
 	tokens, err := tokenize(strings.TrimPrefix(string(data), "\uFEFF"), file)
 	if err != nil {
 		return nil, err

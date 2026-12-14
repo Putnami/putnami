@@ -52,7 +52,7 @@ func gitLine(t *testing.T, dir string, args ...string) string {
 
 // assertAncestry fails t unless snapshot is bound to revision, read whole,
 // and contains exactly the commits in, none of out.
-func assertAncestry(t *testing.T, snapshot *AncestrySnapshot, revision string, in, out []string) {
+func assertAncestry(t *testing.T, snapshot *ancestrySnapshot, revision string, in, out []string) {
 	t.Helper()
 	if snapshot == nil || snapshot.Err() != nil {
 		t.Fatalf("snapshot = %+v, err %v; want one read whole", snapshot, snapshot.Err())
@@ -177,7 +177,7 @@ func TestAncestrySnapshotIgnoresReplaceRefs(t *testing.T) {
 
 	runCLISelectionGit(t, root, "replace", "--graft", head, orphan)
 	runCLISelectionGit(t, root, "merge-base", "--is-ancestor", orphan, head)
-	assertAncestry(t, captureAncestrySnapshot(root, MaxAncestryCommits), head, []string{head, first}, []string{orphan})
+	assertAncestry(t, captureAncestrySnapshot(root, maxAncestryCommits), head, []string{head, first}, []string{orphan})
 
 	runCLISelectionGit(t, root, "replace", "-d", head)
 	grafts := filepath.Join(gitLine(t, root, "rev-parse", "--absolute-git-dir"), "info", "grafts")
@@ -190,7 +190,7 @@ func TestAncestrySnapshotIgnoresReplaceRefs(t *testing.T) {
 	if !strings.Contains(runCLISelectionGit(t, root, "rev-list", head), orphan) {
 		t.Skip("this git ignores info/grafts, so the graft file grafts nothing to ignore")
 	}
-	assertAncestry(t, captureAncestrySnapshot(root, MaxAncestryCommits), head, []string{head, first}, []string{orphan})
+	assertAncestry(t, captureAncestrySnapshot(root, maxAncestryCommits), head, []string{head, first}, []string{orphan})
 }
 
 // A shallow clone answers with the commits it has and says it is shallow.
@@ -198,7 +198,7 @@ func TestAncestrySnapshotNamesAShallowClone(t *testing.T) {
 	spectest.Proves(t, "cli/provider-publication", "ancestry-is-read-before-repository-code", "a-shallow-clone-is-named")
 	t.Setenv(git.SourceRevisionEnv, "")
 	root, first, head, _ := ancestryRepo(t)
-	if full := captureAncestrySnapshot(root, MaxAncestryCommits); full.Shallow() {
+	if full := captureAncestrySnapshot(root, maxAncestryCommits); full.Shallow() {
 		t.Fatal("a full clone reads as shallow")
 	}
 
@@ -208,7 +208,7 @@ func TestAncestrySnapshotNamesAShallowClone(t *testing.T) {
 	}
 	clone := filepath.Join(t.TempDir(), "clone")
 	runCLISelectionGit(t, root, "clone", "-q", "--depth", "1", "file://"+source, clone)
-	shallow := captureAncestrySnapshot(clone, MaxAncestryCommits)
+	shallow := captureAncestrySnapshot(clone, maxAncestryCommits)
 	if !shallow.Shallow() {
 		t.Fatal("a depth-1 clone does not read as shallow")
 	}
@@ -224,23 +224,23 @@ func TestAncestrySnapshotHoldsNothingAboveTheLimit(t *testing.T) {
 	root, first, head, _ := ancestryRepo(t)
 
 	capped := captureAncestrySnapshot(root, 1)
-	if !errors.Is(capped.Err(), ErrAncestryLimit) || capped.Commits() != 0 || capped.Contains(head) {
-		t.Fatalf("capped snapshot = %d commits, contains head %v, err %v; want ErrAncestryLimit and none",
+	if !errors.Is(capped.Err(), errAncestryLimit) || capped.Commits() != 0 || capped.Contains(head) {
+		t.Fatalf("capped snapshot = %d commits, contains head %v, err %v; want errAncestryLimit and none",
 			capped.Commits(), capped.Contains(head), capped.Err())
 	}
 	assertAncestry(t, captureAncestrySnapshot(root, 2), head, []string{head, first}, nil)
 
 	t.Setenv(git.SourceRevisionEnv, first)
-	assertAncestry(t, captureAncestrySnapshot(root, MaxAncestryCommits), first, []string{first}, []string{head})
+	assertAncestry(t, captureAncestrySnapshot(root, maxAncestryCommits), first, []string{first}, []string{head})
 
 	t.Setenv(git.SourceRevisionEnv, unboundCommit)
 	t.Setenv(git.SourceCommitTimeEnv, "1767323045")
-	missing := captureAncestrySnapshot(root, MaxAncestryCommits)
+	missing := captureAncestrySnapshot(root, maxAncestryCommits)
 	if missing.Err() == nil || missing.Contains(unboundCommit) || missing.Commits() != 0 {
 		t.Fatalf("a bound commit the repository lacks = %d commits, err %v; want an error and none", missing.Commits(), missing.Err())
 	}
 
-	var none *AncestrySnapshot
+	var none *ancestrySnapshot
 	if none.Contains(head) || none.Commits() != 0 || none.Shallow() || none.SourceRevision() != "" || none.Err() != nil {
 		t.Fatal("a nil snapshot answers")
 	}

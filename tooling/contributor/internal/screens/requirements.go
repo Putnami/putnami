@@ -24,10 +24,10 @@ func (r Requirement) String() string { return r.Feature + "#" + r.Requirement }
 // commit holds it.
 type ReadAt func(commit, file string) ([]byte, bool, error)
 
-// FeatureFile reports whether a workspace-relative path is a feature
+// featureFile reports whether a workspace-relative path is a feature
 // declaration: a putnami.features.json, or a .json file directly under a
 // features/ directory.
-func FeatureFile(file string) bool {
+func featureFile(file string) bool {
 	dir, name := path.Split(file)
 	if name == features.ManifestFilename {
 		return true
@@ -45,7 +45,7 @@ func TouchedRequirements(changed []string, base, head string, read ReadAt) (map[
 	// declaration, is not touched by the move.
 	before, after := map[Requirement][]byte{}, map[Requirement][]byte{}
 	for _, file := range changed {
-		if !FeatureFile(file) {
+		if !featureFile(file) {
 			continue
 		}
 		for _, side := range []struct {

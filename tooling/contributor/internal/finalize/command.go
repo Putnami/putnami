@@ -50,7 +50,7 @@ func (c Command) stages() SessionStages {
 	if c.Stages != nil {
 		return c.Stages
 	}
-	return AgentSessionStages(c.Root)
+	return agentSessionStages(c.Root)
 }
 
 // Run runs the command with args, the flags after `change finalize`, and
@@ -78,8 +78,8 @@ func (c Command) Run(ctx context.Context, args []string) int {
 	}
 	owners := onceOwners(c.Host.Owners)
 	f := Finalizer{Root: c.Root, Git: c.Git, Wait: c.Wait, Now: c.Now, Call: c.Host.Call,
-		Verify: DossierVerify(c.Root, c.Host.Recover), Workflow: HostedWorkflowVerify(c.Root, c.Host.Recover),
-		Stages: c.stages(), Screens: HostScreens(c.Root, owners)}
+		Verify: dossierVerify(c.Root, c.Host.Recover), Workflow: hostedWorkflowVerify(c.Root, c.Host.Recover),
+		Stages: c.stages(), Screens: hostScreens(c.Root, owners)}
 	result, err := f.Run(ctx, options)
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "change finalize: %v\n", err)
@@ -139,7 +139,7 @@ func (c Command) Run(ctx context.Context, args []string) int {
 // reportScreenshotsUpload writes what became of the accepted screenshots:
 // one line per manifest the provider stored, and a warning when it stored
 // none.
-func reportScreenshotsUpload(stderr io.Writer, upload *ScreenshotsUpload) {
+func reportScreenshotsUpload(stderr io.Writer, upload *screenshotsUpload) {
 	if upload == nil {
 		return
 	}

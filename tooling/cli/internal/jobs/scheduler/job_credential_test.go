@@ -464,8 +464,8 @@ func jobEnvironment(t *testing.T, job *ScheduledJob, runtime string) []string {
 	return buildJobInvocation(ws, job, &JobCommandContext{
 		WorkspaceRoot: ws.Root,
 		Workspace:     JobContextWorkspace{Name: "ws"},
-		Extension:     JobContextExtension{Name: "@test/ext"},
-		Job:           JobContextJob{Name: job.JobDef.Name},
+		Extension:     jobContextExtension{Name: "@test/ext"},
+		Job:           jobContextJob{Name: job.JobDef.Name},
 	}, nil, runtime).env
 }
 

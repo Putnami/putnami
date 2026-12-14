@@ -43,7 +43,7 @@ func TestPlanSystem_MembersAreTheSelectedServeableProjectsAndTheirUpstream(t *te
 	ws := planWorkspace(t, web, api, store, other)
 	serveable := []string{"/apps/api", "/apps/other", "/apps/store", "/apps/web"}
 
-	plan, err := PlanSystem(ws, Selection{Serveable: serveable, Selected: []string{"/apps/web"}})
+	plan, err := planSystem(ws, Selection{Serveable: serveable, Selected: []string{"/apps/web"}})
 	if err != nil {
 		t.Fatalf("PlanSystem: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestPlanSystem_MembersAreTheSelectedServeableProjectsAndTheirUpstream(t *te
 	}
 
 	// The whole workspace: every serveable project, and no single target.
-	all, err := PlanSystem(ws, Selection{Serveable: serveable, Selected: serveable, WholeWorkspace: true})
+	all, err := planSystem(ws, Selection{Serveable: serveable, Selected: serveable, WholeWorkspace: true})
 	if err != nil {
 		t.Fatalf("PlanSystem all: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestPlanSystem_AnExcludedProjectIsNoMember(t *testing.T) {
 	store := &Project{ID: "/apps/store", Name: "store"}
 	ws := planWorkspace(t, web, api, store)
 
-	plan, err := PlanSystem(ws, Selection{
+	plan, err := planSystem(ws, Selection{
 		Serveable: []string{"/apps/api", "/apps/store", "/apps/web"},
 		Selected:  []string{"/apps/web"},
 		Excluded:  []string{"/apps/api"},
@@ -99,7 +99,7 @@ func TestPlanSystem_ASelectedProjectThatIsNotServeableIsSkipped(t *testing.T) {
 	items := client("/clients/items", "items", "")
 	ws := planWorkspace(t, web, items)
 
-	plan, err := PlanSystem(ws, Selection{Serveable: []string{"/apps/web"}, Selected: []string{"/apps/web", "/clients/items"}})
+	plan, err := planSystem(ws, Selection{Serveable: []string{"/apps/web"}, Selected: []string{"/apps/web", "/clients/items"}})
 	if err != nil {
 		t.Fatalf("PlanSystem: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestPlanSystem_ASelectedProjectThatIsNotServeableIsSkipped(t *testing.T) {
 		t.Errorf("members %v, skipped %v", plan.ProjectIDs(), plan.Skipped)
 	}
 
-	_, err = PlanSystem(ws, Selection{Serveable: []string{"/apps/web"}, Selected: []string{"/clients/items"}})
+	_, err = planSystem(ws, Selection{Serveable: []string{"/apps/web"}, Selected: []string{"/clients/items"}})
 	if composeErr := composeError(t, err); composeErr.Code != CodeNothingToServe || !strings.Contains(composeErr.Message, "/clients/items") {
 		t.Errorf("error = %v, want %s naming the skipped client", err, CodeNothingToServe)
 	}
@@ -121,7 +121,7 @@ func TestPlanSystem_ABoundClientBringsItsProvider(t *testing.T) {
 	provider := &Project{ID: "/apps/provider", Name: "provider"}
 	ws := planWorkspace(t, consumer, items, provider)
 
-	plan, err := PlanSystem(ws, Selection{Serveable: []string{"/apps/consumer", "/apps/provider"}, Selected: []string{"/apps/consumer"}})
+	plan, err := planSystem(ws, Selection{Serveable: []string{"/apps/consumer", "/apps/provider"}, Selected: []string{"/apps/consumer"}})
 	if err != nil {
 		t.Fatalf("PlanSystem: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestPlanSystem_ALibraryOrAModuleGraphDependencyBringsNoProvider(t *testing.
 	billingApp := &Project{ID: "/apps/billing", Name: "billing-app"}
 	ws := planWorkspace(t, consumer, shared, items, billing, itemsApp, billingApp)
 
-	plan, err := PlanSystem(ws, Selection{Serveable: []string{"/apps/billing", "/apps/consumer", "/apps/items"}, Selected: []string{"/apps/consumer"}})
+	plan, err := planSystem(ws, Selection{Serveable: []string{"/apps/billing", "/apps/consumer", "/apps/items"}, Selected: []string{"/apps/consumer"}})
 	if err != nil {
 		t.Fatalf("PlanSystem: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestPlanSystem_AnUnboundClientIsNoted(t *testing.T) {
 	stripe := client("/clients/stripe", "stripe", "")
 	ws := planWorkspace(t, consumer, stripe)
 
-	plan, err := PlanSystem(ws, Selection{Serveable: []string{"/apps/consumer"}, Selected: []string{"/apps/consumer"}})
+	plan, err := planSystem(ws, Selection{Serveable: []string{"/apps/consumer"}, Selected: []string{"/apps/consumer"}})
 	if err != nil {
 		t.Fatalf("PlanSystem: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestPlanSystem_MembersStartInWavesAndACycleSharesOne(t *testing.T) {
 	store := &Project{ID: "/store", Name: "store"}
 	ws := planWorkspace(t, web, a, b, c, store)
 
-	plan, err := PlanSystem(ws, Selection{Selected: []string{"/web"}})
+	plan, err := planSystem(ws, Selection{Selected: []string{"/web"}})
 	if err != nil {
 		t.Fatalf("PlanSystem: %v", err)
 	}

@@ -130,7 +130,7 @@ func TestEachWayToCollectFilesIsRecordedOrNot(t *testing.T) {
 					t.Fatal(err)
 				}
 				recordInputDigest(record, key, hash, witness)
-				_, _, recorded = record.Answer(InputDigestTable, key, record.Hold)
+				_, _, recorded = record.Answer(inputDigestTable, key, record.Hold)
 			}
 			if recorded != c.recorded {
 				t.Fatalf("recorded = %v, want %v", recorded, c.recorded)

@@ -19,7 +19,7 @@ import (
 // often a stale `--profile <trace-path>` invocation, whose Chrome-trace output
 // now belongs on --trace-profile. Resolution runs once, before command
 // dispatch, so job commands (parsed.Global) and structured commands
-// (CommandEnv.Global) read the same resolved value.
+// (commandEnv.Global) read the same resolved value.
 func resolveProfile(g *GlobalFlags, cfg *wsproto.Config) error {
 	// The flag wins outright; a bad flag value is almost always stale trace-path
 	// usage, so its error points back at --trace-profile.

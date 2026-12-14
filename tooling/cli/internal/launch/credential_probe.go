@@ -32,10 +32,10 @@ const (
 // this process. They let it start and find nothing else.
 var probeInheritedEnv = []string{"PATH", "HOME"}
 
-// ErrPinBelowCustodyLevel names the refusal of a hosted relaunch: the pinned
+// errPinBelowCustodyLevel names the refusal of a hosted relaunch: the pinned
 // CLI advertises a custody level below this CLI's runcredential.CustodyLevel,
 // or none.
-var ErrPinBelowCustodyLevel = errors.New("the pinned CLI is below this CLI's custody level")
+var errPinBelowCustodyLevel = errors.New("the pinned CLI is below this CLI's custody level")
 
 // probeResult is what the probe reads from the pinned CLI's help.
 type probeResult struct {
@@ -118,7 +118,7 @@ func (b *cappedBuffer) Bytes() []byte {
 
 // olderPinError refuses a pinned CLI below this CLI's custody level: one that
 // does not accept runcredential.Flag, or advertises a lower level, or none.
-// It wraps ErrPinBelowCustodyLevel and is InvalidConfig because the pin is
+// It wraps errPinBelowCustodyLevel and is InvalidConfig because the pin is
 // what has to change. `putnami pin` is exempt from the relaunch, so the
 // running CLI can move the pin.
 func olderPinError(version string, probed probeResult) error {
@@ -133,7 +133,7 @@ func olderPinError(version string, probed probeResult) error {
 		protocolcli.Classify(fmt.Errorf(
 			"%w: %s pins CLI %q, which %s; a hosted run hands the run credential only to a CLI at "+
 				"custody level %d or above, so move the pin to one",
-			ErrPinBelowCustodyLevel, lockfile.LockFilename, version, pinned, runcredential.CustodyLevel),
+			errPinBelowCustodyLevel, lockfile.LockFilename, version, pinned, runcredential.CustodyLevel),
 			protocolcli.ErrInvalidConfig),
 		"putnami pin <version>")
 }

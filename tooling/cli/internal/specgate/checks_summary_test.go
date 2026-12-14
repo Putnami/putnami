@@ -25,7 +25,7 @@ func checkJob(project, command, name string) *jobs.ScheduledJob {
 
 // summaryRun is a run of three checks that passed and a build that is no
 // check.
-func summaryRun() SummaryInput {
+func summaryRun() summaryInput {
 	planned := []*jobs.ScheduledJob{
 		checkJob("/billing", "validate", "validate~specs"),
 		checkJob("/ledger", "validate", "validate~specs"),
@@ -36,7 +36,7 @@ func summaryRun() SummaryInput {
 	for _, job := range planned {
 		results[job.Key()] = &jobs.JobResult{Status: "success"}
 	}
-	return SummaryInput{Planned: planned, Results: results, Checks: []string{"validate", "validate-workspace"}}
+	return summaryInput{Planned: planned, Results: results, Checks: []string{"validate", "validate-workspace"}}
 }
 
 func warningsOf(rule string, perProject map[string]int) []Finding {
@@ -59,8 +59,8 @@ func specGroup(project string, counts features.SpecVerificationCounts) features.
 func assertSummary(t *testing.T, lines []string, want ...string) string {
 	t.Helper()
 	text := strings.Join(lines, "\n")
-	if len(lines) == 0 || len(lines) > MaxSummaryLines {
-		t.Fatalf("summary has %d lines, want 1 to %d:\n%s", len(lines), MaxSummaryLines, text)
+	if len(lines) == 0 || len(lines) > maxSummaryLines {
+		t.Fatalf("summary has %d lines, want 1 to %d:\n%s", len(lines), maxSummaryLines, text)
 	}
 	if strings.Contains(text, "features.") || strings.Contains(text, "~") || strings.Contains(text, ":validate") {
 		t.Fatalf("summary speaks in codes:\n%s", text)
@@ -81,7 +81,7 @@ func TestSummaryOfAPassingChange(t *testing.T) {
 		// A group the gate does not evaluate automatically counts nothing.
 		{Project: "/ledger", Counts: features.SpecVerificationCounts{SpecRequirements: 9}},
 	}}
-	lines := SummaryLines(in)
+	lines := summaryLines(in)
 	text := assertSummary(t, lines,
 		"Checks of this change",
 		"Passed: 3 checks; 4 of 4 spec requirements proved by a test. Nothing is missing and nothing needs a person. Next: nothing, for these checks.")
@@ -98,7 +98,7 @@ func TestSummaryOfAChangeWithMissingEvidence(t *testing.T) {
 	in.Spec = &features.SpecVerificationRecord{Groups: []features.SpecVerificationGroup{
 		specGroup("/billing", features.SpecVerificationCounts{SpecRequirements: 5, Verified: 2, Unobserved: 3}),
 	}}
-	assertSummary(t, SummaryLines(in),
+	assertSummary(t, summaryLines(in),
 		"Passed: 3 checks; 2 of 5 spec requirements proved by a test.",
 		"Missing: 413 feature requirements without evidence, in /billing, /ledger and 1 more project. Next: prove each with a test or a source, or remove it.",
 		"Missing: 3 spec requirements without a passing test in this run, in /billing. Next: run the tests that prove them, or add them.",
@@ -113,7 +113,7 @@ func TestSummaryOfAChangeThatNeedsAPerson(t *testing.T) {
 	in.Spec = &features.SpecVerificationRecord{Groups: []features.SpecVerificationGroup{
 		specGroup("/billing", features.SpecVerificationCounts{SpecRequirements: 3, Verified: 2, Contradicted: 1}),
 	}}
-	text := assertSummary(t, SummaryLines(in),
+	text := assertSummary(t, summaryLines(in),
 		"Needs a person: 2 requirements a test contradicts, or waiting for an approval, in /billing and /ledger. Next: ask the owner whether the spec or the code is right.",
 		"Detail: run the same command again with --verbose.")
 	if strings.Contains(text, "Missing:") {
@@ -130,7 +130,7 @@ func TestSummaryOfAFailedCheckNamesItAndStaysShort(t *testing.T) {
 		in.Results[job.Key()] = &jobs.JobResult{Status: "failed"}
 	}
 	in.Results["/billing:"+SpecVerdictTask] = &jobs.JobResult{Status: "failed"}
-	in.Results["/ledger:"+EvidenceVerdictTask] = &jobs.JobResult{Status: "failed"}
+	in.Results["/ledger:"+evidenceVerdictTask] = &jobs.JobResult{Status: "failed"}
 	in.Results["/ledger:"+"unrelated~task"] = &jobs.JobResult{Status: "failed"}
 	in.Warnings = append(append(warningsOf(features.WarningCodeMissingEvidence, map[string]int{"/a": 1, "/b": 1, "/c": 1}),
 		warningsOf(features.WarningCodeContradictedEvidence, map[string]int{"/a": 1})...),
@@ -138,7 +138,7 @@ func TestSummaryOfAFailedCheckNamesItAndStaysShort(t *testing.T) {
 	in.Spec = &features.SpecVerificationRecord{Groups: []features.SpecVerificationGroup{
 		specGroup("/billing", features.SpecVerificationCounts{SpecRequirements: 3, Verified: 1, Missing: 1, Contradicted: 1}),
 	}}
-	lines := SummaryLines(in)
+	lines := summaryLines(in)
 	assertSummary(t, lines,
 		"Failed: 8 checks (",
 		" and 5 more). Next: fix what each failure above says, then run again.",
@@ -146,22 +146,22 @@ func TestSummaryOfAFailedCheckNamesItAndStaysShort(t *testing.T) {
 		"Missing: 3 feature requirements", "Missing: 1 spec requirement without", "Needs a person: 2 requirements", "Also: 1 other warning, in /b.")
 	sanctioned := summaryRun()
 	sanctioned.Results["/billing:"+SpecVerdictTask] = &jobs.JobResult{Status: "failed"}
-	sanctioned.Results["/ledger:"+EvidenceVerdictTask] = &jobs.JobResult{Status: "failed"}
-	assertSummary(t, SummaryLines(sanctioned), "Failed: 2 checks (the specs of /billing, the evidence of /ledger).")
+	sanctioned.Results["/ledger:"+evidenceVerdictTask] = &jobs.JobResult{Status: "failed"}
+	assertSummary(t, summaryLines(sanctioned), "Failed: 2 checks (the specs of /billing, the evidence of /ledger).")
 	in.Detailed = true
-	if detailed := SummaryLines(in); len(detailed) != len(lines)-1 || strings.Contains(strings.Join(detailed, "\n"), "Detail:") {
+	if detailed := summaryLines(in); len(detailed) != len(lines)-1 || strings.Contains(strings.Join(detailed, "\n"), "Detail:") {
 		t.Fatalf("a run that prints the detail does not point to it:\n%s", strings.Join(detailed, "\n"))
 	}
 }
 
 func TestSummaryOfARunWithoutChecksIsEmpty(t *testing.T) {
-	in := SummaryInput{
+	in := summaryInput{
 		Planned: []*jobs.ScheduledJob{checkJob("/billing", "build", "build~go")},
 		Results: map[string]*jobs.JobResult{},
 		Checks:  []string{"validate"},
 		Spec:    &features.SpecVerificationRecord{},
 	}
-	if lines := SummaryLines(in); lines != nil {
+	if lines := summaryLines(in); lines != nil {
 		t.Fatalf("lines = %q, want none for a run with no check", lines)
 	}
 }
@@ -255,14 +255,14 @@ func TestSummaryOfACutShortRunIsNeverClean(t *testing.T) {
 	canceled := checkJob("/ledger", "validate-workspace", "validate-workspace~feature-coverage")
 	in.Planned = append(in.Planned, canceled)
 	in.Results[canceled.Key()] = &jobs.JobResult{Status: "canceled"}
-	text := assertSummary(t, SummaryLines(in), "Not run: 1 check, stopped by a failure. Next: fix it, then run again.")
+	text := assertSummary(t, summaryLines(in), "Not run: 1 check, stopped by a failure. Next: fix it, then run again.")
 	if strings.Contains(text, "Nothing is missing") {
 		t.Fatalf("a canceled check was called clean:\n%s", text)
 	}
 	// A failed build drops the spec gate: the run is not judged clean either.
 	failed := summaryRun()
 	failed.Results[failed.Planned[3].Key()] = &jobs.JobResult{Status: "failed"}
-	text = assertSummary(t, SummaryLines(failed), "Not judged: the run failed, so its proof is not counted.")
+	text = assertSummary(t, summaryLines(failed), "Not judged: the run failed, so its proof is not counted.")
 	if strings.Contains(text, "Nothing is missing") {
 		t.Fatalf("a failed run was called clean:\n%s", text)
 	}

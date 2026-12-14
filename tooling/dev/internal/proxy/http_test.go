@@ -99,7 +99,7 @@ func TestAMemberPortInUseFailsTheListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = first.Close(context.Background()) }()
-	if PortFree(first.Port()) {
+	if portFree(first.Port()) {
 		t.Fatal("PortFree reports a bound port free")
 	}
 	_, err = ListenMember("b", first.Port())
@@ -248,11 +248,11 @@ func TestPortFreeSeesAnAcceptingListener(t *testing.T) {
 	}
 	defer listener.Close()
 	port := listener.Addr().(*net.TCPAddr).Port
-	if PortFree(port) {
+	if portFree(port) {
 		t.Fatal("PortFree reports an accepting port free")
 	}
 	_ = listener.Close()
-	if !PortFree(port) {
+	if !portFree(port) {
 		t.Fatal("PortFree reports a released port busy")
 	}
 }

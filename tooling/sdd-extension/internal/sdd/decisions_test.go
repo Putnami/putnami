@@ -59,7 +59,7 @@ func decisionsWorkspace(t *testing.T) string {
 // registry.
 func sddProject(name, path string) *workspace.Project {
 	project := appProject(name, path)
-	project.Extensions = []string{SDDExtensionName}
+	project.Extensions = []string{sddExtensionName}
 	return project
 }
 
@@ -507,9 +507,9 @@ func TestDecisionsReviewOnlyWarnsWithItsWaysOut(t *testing.T) {
 		t.Fatalf("diagnostics = %+v, want one warning for the review-only decision and none for the checked one", report.Diagnostics)
 	}
 	warning := report.Diagnostics[0]
-	if warning.Severity != diag.Warning || warning.Code != ErrorCodeReviewOnlyDecision ||
+	if warning.Severity != diag.Warning || warning.Code != errorCodeReviewOnlyDecision ||
 		warning.Field != "decisions/pull-requests-name-deletions.json#reviewOnly" {
-		t.Fatalf("warning = %+v, want a %s warning on the decision file", warning, ErrorCodeReviewOnlyDecision)
+		t.Fatalf("warning = %+v, want a %s warning on the decision file", warning, errorCodeReviewOnlyDecision)
 	}
 	for _, want := range []string{
 		`decision pull-requests-name-deletions "every pull request names what it deletes" is review-only: no check holds it`,

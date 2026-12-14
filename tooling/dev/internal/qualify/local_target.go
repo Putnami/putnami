@@ -66,12 +66,12 @@ type localTarget struct {
 	failedCleanup *qualifyproto.Cleanup
 }
 
-// NewLocalTarget returns the target that composes opts.Project on this machine.
+// newLocalTarget returns the target that composes opts.Project on this machine.
 //
 // It fingerprints the worktree first, and fails when it cannot: a local verdict
 // states which tree it proved, and a target that cannot name its tree would
 // produce a verdict that proves nothing.
-func NewLocalTarget(opts LocalOptions) (Target, error) {
+func newLocalTarget(opts LocalOptions) (Target, error) {
 	if opts.Project == nil || opts.Workspace == nil {
 		return nil, errors.New("--target local needs a project to compose")
 	}
@@ -136,7 +136,7 @@ func (t *localTarget) Open(ctx context.Context) (string, qualifyproto.Binding, e
 	composition, err := compose.Up(ctx, t.options)
 	if err != nil {
 		t.recordFailedStart(err)
-		return "", binding, &TargetError{
+		return "", binding, &targetError{
 			State: qualifyproto.StateCompositionFailed,
 			Code:  qualifyproto.PhaseCodeCompositionFailed,
 			Err:   err,
@@ -147,7 +147,7 @@ func (t *localTarget) Open(ctx context.Context) (string, qualifyproto.Binding, e
 	t.composition, t.baseURL = composition, endpoint
 	t.mu.Unlock()
 	if !ok {
-		return "", binding, &TargetError{
+		return "", binding, &targetError{
 			State: qualifyproto.StateCompositionFailed,
 			Code:  qualifyproto.PhaseCodeCompositionFailed,
 			Err:   fmt.Errorf("the composition serves no endpoint for %s", t.project),
@@ -198,7 +198,7 @@ func (t *localTarget) AwaitStartup(ctx context.Context) error {
 	composition := t.composition
 	t.mu.Unlock()
 	if composition == nil {
-		return &TargetError{
+		return &targetError{
 			State: qualifyproto.StateCompositionFailed,
 			Code:  qualifyproto.PhaseCodeCompositionFailed,
 			Err:   fmt.Errorf("no composition serves %s", t.project),
@@ -207,7 +207,7 @@ func (t *localTarget) AwaitStartup(ctx context.Context) error {
 	err := composition.WaitStartup(ctx, t.project)
 	var composeErr *compose.Error
 	if errors.As(err, &composeErr) {
-		return &TargetError{
+		return &targetError{
 			State: qualifyproto.StateCompositionFailed,
 			Code:  qualifyproto.PhaseCodeCompositionFailed,
 			Err:   err,

@@ -270,9 +270,9 @@ func TestReleaseSetBarrierCompletesTheDeployContractFromTheReleasedSet(t *testin
 	}}
 	deploy := &jobmodel.ScheduledJob{Project: workload, Extension: ext, JobDef: &modelextension.JobDefinition{
 		Name: "deploy~cloud", CommandName: "deploy", ExtensionName: ext.Name, Traits: releaseSetConsumer,
-		BoundParams: modelextension.ParamMap{DeployTargetParamName: &DeployTarget{
+		BoundParams: modelextension.ParamMap{deployTargetParamName: &DeployTarget{
 			Environment: "prod",
-			Workloads:   []DeployWorkloadTarget{{Project: workload.ID}},
+			Workloads:   []deployWorkloadTarget{{Project: workload.ID}},
 		}},
 	}, DependsOn: []string{publish.Key()}}
 	planned, internal, err := run.AttachBarrier([]*jobmodel.ScheduledJob{publish, deploy})
@@ -316,9 +316,9 @@ func TestReleaseSetBarrierFailsWhenAWorkloadIsNotInTheReleasedSet(t *testing.T) 
 	}}
 	deploy := &jobmodel.ScheduledJob{Project: workload, Extension: ext, JobDef: &modelextension.JobDefinition{
 		Name: "deploy~cloud", CommandName: "deploy", ExtensionName: ext.Name, Traits: releaseSetConsumer,
-		BoundParams: modelextension.ParamMap{DeployTargetParamName: &DeployTarget{
+		BoundParams: modelextension.ParamMap{deployTargetParamName: &DeployTarget{
 			Environment: "prod",
-			Workloads:   []DeployWorkloadTarget{{Project: workload.ID}},
+			Workloads:   []deployWorkloadTarget{{Project: workload.ID}},
 		}},
 	}, DependsOn: []string{publish.Key()}}
 	_, internal, err := run.AttachBarrier([]*jobmodel.ScheduledJob{publish, deploy})

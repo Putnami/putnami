@@ -9,7 +9,7 @@ import (
 )
 
 // cliTestSHA is a valid 64-char lowercase-hex digest. AdmitCLI delegates content
-// verification to the StageFunc, so the staged bytes need not actually hash to
+// verification to the stageFunc, so the staged bytes need not actually hash to
 // it for these store-level tests.
 const cliTestSHA = "1111111111111111111111111111111111111111111111111111111111111111"
 

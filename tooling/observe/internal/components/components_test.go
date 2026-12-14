@@ -121,7 +121,7 @@ func TestARepositoryWithoutDetectedComponentsIsOneComponent(t *testing.T) {
 		t.Fatal(err)
 	}
 	set := Detect(root, Default(Options{}))
-	if len(set.Components) != 1 || set.Components[0].ID != evidence.RootComponent || set.Components[0].Source != evidence.SourceFallback || set.Components[0].Ecosystem != FallbackEcosystem {
+	if len(set.Components) != 1 || set.Components[0].ID != evidence.RootComponent || set.Components[0].Source != evidence.SourceFallback || set.Components[0].Ecosystem != fallbackEcosystem {
 		t.Fatalf("components %+v", set.Components)
 	}
 	if owner, ok := set.Owner("README.md"); !ok || owner != "." {
