@@ -785,6 +785,7 @@
           "kind": "acceptance",
           "checks": [
             "create-runs-project-setup-with-the-path-and-the-channel",
+            "create-runs-the-workspace-sync-task-after-the-setup",
             "a-failed-setup-keeps-the-project-and-names-the-create-to-run-again",
             "create-reads-the-toolchains-the-setup-job-resolves",
             "create-runs-the-setup-once-when-its-toolchains-resolve",

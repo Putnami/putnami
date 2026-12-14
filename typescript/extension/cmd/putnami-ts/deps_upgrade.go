@@ -988,6 +988,26 @@ func collectWorkspacePackageNames(wsRoot string) map[string]bool {
 // [...]}), and expands glob patterns the way Bun does; a pnpm exclusion (a
 // pattern starting with "!") selects no directory.
 func workspaceMemberDirs(wsRoot string) []string {
+	var dirs []string
+	for _, pattern := range workspaceMemberPatterns(wsRoot) {
+		if strings.HasPrefix(pattern, "!") {
+			continue
+		}
+		pattern = filepath.FromSlash(pattern)
+		full := filepath.Join(wsRoot, pattern)
+		if strings.ContainsAny(pattern, "*?[") {
+			matches, _ := filepath.Glob(full)
+			dirs = append(dirs, matches...)
+			continue
+		}
+		dirs = append(dirs, full)
+	}
+	return dirs
+}
+
+// workspaceMemberPatterns returns the member entries of the list the
+// workspace's package manager reads, as workspaceMemberDirs selects it.
+func workspaceMemberPatterns(wsRoot string) []string {
 	fromPNPM := func() ([]string, bool) {
 		data, err := os.ReadFile(pnpmWorkspaceFile(wsRoot))
 		if err != nil {
@@ -1018,22 +1038,7 @@ func workspaceMemberDirs(wsRoot string) []string {
 	if !ok {
 		patterns, _ = second()
 	}
-
-	var dirs []string
-	for _, pattern := range patterns {
-		if strings.HasPrefix(pattern, "!") {
-			continue
-		}
-		pattern = filepath.FromSlash(pattern)
-		full := filepath.Join(wsRoot, pattern)
-		if strings.ContainsAny(pattern, "*?[") {
-			matches, _ := filepath.Glob(full)
-			dirs = append(dirs, matches...)
-			continue
-		}
-		dirs = append(dirs, full)
-	}
-	return dirs
+	return patterns
 }
 
 // parseWorkspacePatterns extracts the member glob patterns from a "workspaces"

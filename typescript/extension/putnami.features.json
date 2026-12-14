@@ -374,6 +374,7 @@
               "a-pnpm-add-writes-the-pnpm-workspace-catalog",
               "an-npm-add-writes-the-version-in-the-project",
               "an-add-of-a-member-package-writes-workspace",
+              "an-add-of-a-project-the-package-manager-does-not-list-writes-workspace-and-lists-it",
               "a-remove-drops-an-entry-no-member-references",
               "a-prune-drops-the-target-package",
               "a-failed-install-restores-the-edited-files",

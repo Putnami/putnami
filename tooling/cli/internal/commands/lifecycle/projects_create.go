@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	protocolcli "go.putnami.dev/protocol/cli"
@@ -203,9 +204,53 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 	}
 	created := createdProject{name: name, installErr: installErr}
 
+	// The sync task of the template's extension lists the new project where
+	// its package manager reads the members, as an install does, so a `deps
+	// add` that follows resolves its package in the workspace, never on a
+	// registry. Like `projects sync`, that task may also align the package
+	// names of other projects with their scope's namePattern. It runs after
+	// the setup, which pins the toolchains of an extension that declares one.
+	// The project exists by then: a failed sync, such as one whose toolchain
+	// no lock pins yet, warns and names the install, which pins it and lists
+	// the members.
+	if err := syncCreatedProject(ctx, wsRoot, foundTemplate.Extension, env); err != nil {
+		iox.Fprintf(os.Stderr, "  Warning: %s is not listed as a package manager member yet (%v); run putnami install\n", name, err)
+	}
+
 	iox.Fprintf(os.Stdout, "  Created project %s from template %s (%s)\n", name, flags.template, foundTemplate.Extension)
 	iox.Fprintf(os.Stdout, "  Path: %s\n", targetDir)
 	return created, nil
+}
+
+// syncCreatedProject runs the workspace sync task of the extension extName
+// over the membership that now holds the created project, with the display of
+// the create. An extension that declares no sync task runs nothing.
+func syncCreatedProject(ctx context.Context, wsRoot, extName string, env LifecycleEnv) error {
+	cfg := wsproto.Load(wsRoot)
+	adapters := discoverWorkspaceAdapters(ctx, wsRoot, cfg)
+	if adapters.discoveryErr != nil {
+		return adapters.discoveryErr
+	}
+	adapters.adapters = slices.DeleteFunc(adapters.adapters, func(a workspaceAdapter) bool {
+		return a.ext == nil || a.ext.Name != extName
+	})
+	workspace.InvalidateLoadCache(wsRoot)
+	for _, command := range adapters.syncCommands() {
+		result, err := runWorkspaceJob(ctx, env, WorkspaceJobRequest{
+			WorkspaceRoot: wsRoot,
+			Config:        cfg,
+			Job:           command,
+			Display:       env.Display,
+			OnAction:      env.OnAction,
+		})
+		if err != nil {
+			return fmt.Errorf("%s: %w", command, err)
+		}
+		if result.Outcome == WorkspaceJobFailed {
+			return fmt.Errorf("%s failed", command)
+		}
+	}
+	return nil
 }
 
 func parseProjectsCreateArgs(args []string) (string, createFlags, error) {

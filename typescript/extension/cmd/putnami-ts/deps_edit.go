@@ -141,7 +141,7 @@ func runDepsEdit(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 		return "OK", nil, nil
 	}
 	written := state.changedFiles()
-	if len(written) == 0 {
+	if len(written) == 0 && len(state.referenced) == 0 {
 		state.report = append(state.report, "No file changed")
 		emit.SummaryWithData(strings.Join(state.report, "\n"), map[string]any{"visibility": "always"})
 		return "OK", nil, nil
@@ -172,6 +172,17 @@ func runDepsEdit(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 	defer stop()
 	if err := state.write(); err != nil {
 		return restored(err.Error()), nil, nil
+	}
+	// The member the add references must be one the package manager lists,
+	// or the install resolves its name on a registry or fails to find it.
+	if len(state.referenced) > 0 {
+		if err := ensureWorkspaceMembership(ctx, emit, manager); err != nil {
+			return restored(err.Error()), nil, nil
+		}
+		if missing := state.stillUnlisted(); len(missing) > 0 {
+			return restored(fmt.Sprintf("%s does not list the workspace package %s, so the install would look for it on a registry; list its project there",
+				state.memberListLabel(), strings.Join(missing, ", "))), nil, nil
+		}
 	}
 
 	emit.PhaseStart("install")
@@ -289,6 +300,20 @@ type depsEditState struct {
 	// members are the packages the workspace members publish, by name, with
 	// their version.
 	members map[string]string
+	// unlisted are the members that a workspace project publishes and the
+	// package manager's member list does not hold yet, such as the package of
+	// a project `projects create` just added, with the workspace-relative path
+	// of that project.
+	unlisted map[string]string
+	// referenced are the unlisted members an add references, by name, with
+	// the workspace-relative path of their project: the edit lists every
+	// workspace project where the package manager reads its members, as an
+	// install does, and checks these are listed before it installs.
+	referenced map[string]string
+	// projects maps the name of a workspace project whose package carries
+	// another name to that package name: an add of the project name refuses,
+	// rather than resolve that name on a registry.
+	projects map[string]string
 	// removed are the catalog entries a remove or prune stopped referencing,
 	// by catalog and name.
 	removed map[[2]string]bool
@@ -298,13 +323,17 @@ type depsEditState struct {
 }
 
 func newDepsEditState(ctx *pctx.Context, emit *jsonl.Emitter, manager packageManager) (*depsEditState, error) {
+	members, unlisted, projectPackages := workspacePackageVersions(ctx.WorkspaceRoot, ctx.WorkspaceProjects, memberListMatcher(ctx.WorkspaceRoot, manager))
 	s := &depsEditState{
-		ctx:       ctx,
-		emit:      emit,
-		manager:   manager,
-		manifests: map[string]*manifestFile{},
-		members:   workspacePackageVersions(ctx.WorkspaceRoot),
-		removed:   map[[2]string]bool{},
+		ctx:        ctx,
+		emit:       emit,
+		manager:    manager,
+		manifests:  map[string]*manifestFile{},
+		members:    members,
+		unlisted:   unlisted,
+		referenced: map[string]string{},
+		projects:   projectPackages,
+		removed:    map[[2]string]bool{},
 	}
 	switch manager.Name {
 	case managerBun:
@@ -425,11 +454,18 @@ func (s *depsEditState) add(project string, m *manifestFile, spec string) error 
 
 	var want string
 	memberVersion, member := s.members[name]
+	if pkg, ok := s.projects[name]; ok && !member {
+		return fmt.Errorf("deps add: %s is the workspace project whose package is %s; add %s", name, pkg, pkg)
+	}
 	switch {
 	case member:
 		want = s.memberSpec(memberVersion)
 		if version != "" {
 			s.note(fmt.Sprintf("%s is a workspace package: %s depends on it as %s, not %s", name, project, want, version))
+		}
+		if path, ok := s.unlisted[name]; ok && s.referenced[name] == "" {
+			s.referenced[name] = path
+			s.note(fmt.Sprintf("%s is the package of a workspace project that %s does not list yet: the add lists every workspace project there", name, s.memberListLabel()))
 		}
 	case version == "" && current != "" && !strings.HasPrefix(current, catalog.Protocol) && !strings.HasPrefix(current, "workspace:"):
 		// The spec names no version and the project already pins one: keep it
@@ -558,23 +594,115 @@ func (s *depsEditState) memberSpec(version string) string {
 }
 
 // workspacePackageVersions returns the packages the workspace members
-// publish, by name, with the version each declares.
-func workspacePackageVersions(wsRoot string) map[string]string {
-	versions := map[string]string{}
-	for _, dir := range workspaceMemberDirs(wsRoot) {
+// publish, by name, with the version each declares: the members the package
+// manager lists, and the workspace projects, from the job context, that carry
+// a package.json. unlisted names the packages of the projects that listed, the
+// member list the package manager reads, does not include, with the path of
+// their project: a name the workspace declares is never resolved on a
+// registry, where another author's package may carry it. projectPackages maps
+// the name of each such project, resolved and declared, to its package name
+// where the two differ.
+func workspacePackageVersions(wsRoot string, projects []pctx.ProjectRef, listed func(rel string) bool) (versions map[string]string, unlisted, projectPackages map[string]string) {
+	versions, unlisted, projectPackages = map[string]string{}, map[string]string{}, map[string]string{}
+	read := func(dir string) (name, version string) {
 		data, err := os.ReadFile(filepath.Join(dir, "package.json"))
 		if err != nil {
-			continue
+			return "", ""
 		}
 		var pkg struct {
 			Name    string `json:"name"`
 			Version string `json:"version"`
 		}
-		if json.Unmarshal(data, &pkg) == nil && pkg.Name != "" {
-			versions[pkg.Name] = pkg.Version
+		if json.Unmarshal(data, &pkg) != nil {
+			return "", ""
+		}
+		return pkg.Name, pkg.Version
+	}
+	for _, dir := range workspaceMemberDirs(wsRoot) {
+		if name, version := read(dir); name != "" {
+			versions[name] = version
 		}
 	}
-	return versions
+	for _, member := range typeScriptMembers(wsRoot, projects) {
+		name, version := read(filepath.Join(wsRoot, filepath.FromSlash(member.Path)))
+		if name == "" {
+			continue
+		}
+		for _, project := range []string{member.Name, member.SourceName} {
+			if project != "" && project != name {
+				projectPackages[project] = name
+			}
+		}
+		if _, known := versions[name]; !known {
+			versions[name] = version
+		}
+		if !listed(member.Path) {
+			unlisted[name] = member.Path
+		}
+	}
+	return versions, unlisted, projectPackages
+}
+
+// memberListMatcher reports whether the member list the package manager
+// reads includes a workspace-relative directory, with the matcher the sync
+// writes that list with. It reads that list alone, never the other one: an
+// npm workspace ignores a pnpm-workspace.yaml. A pnpm-workspace.yaml without
+// packages takes every package, as syncPNPMWorkspacePackages describes.
+func memberListMatcher(wsRoot string, manager packageManager) func(rel string) bool {
+	var entries []string
+	if manager.listsMembersInPNPMWorkspace() {
+		data, err := os.ReadFile(pnpmWorkspaceFile(wsRoot))
+		if err == nil {
+			packages, found, _ := pnpmworkspace.Packages(string(data))
+			if !found {
+				return func(string) bool { return true }
+			}
+			entries = packages
+		}
+	} else if data, err := os.ReadFile(filepath.Join(wsRoot, "package.json")); err == nil {
+		var root struct {
+			Workspaces json.RawMessage `json:"workspaces"`
+		}
+		if json.Unmarshal(data, &root) == nil && len(root.Workspaces) > 0 {
+			entries = parseWorkspacePatterns(root.Workspaces)
+		}
+	}
+	var included, excluded []string
+	for _, entry := range entries {
+		if _, negated := memberPattern(entry); negated {
+			excluded = append(excluded, entry)
+		} else {
+			included = append(included, entry)
+		}
+	}
+	return func(rel string) bool {
+		return memberListNames(included, rel) && !memberListNames(excluded, rel)
+	}
+}
+
+// stillUnlisted names, sorted, the members the add references that the
+// package manager's member list does not include once the membership is
+// written, such as one in an adopted repository whose root manifest lists no
+// workspaces.
+func (s *depsEditState) stillUnlisted() []string {
+	listed := memberListMatcher(s.ctx.WorkspaceRoot, s.manager)
+	var missing []string
+	for name, path := range s.referenced {
+		if !listed(path) {
+			missing = append(missing, name)
+		}
+	}
+	sort.Strings(missing)
+	return missing
+}
+
+// memberListLabel names where the package manager reads the workspace
+// members.
+func (s *depsEditState) memberListLabel() string {
+	if s.manager.listsMembersInPNPMWorkspace() {
+		return pnpmworkspace.File + " packages"
+	}
+	return "package.json workspaces"
 }
 
 // setDependency writes name: spec into the field of m.

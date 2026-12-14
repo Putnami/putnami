@@ -207,6 +207,200 @@ func TestAnAddOfAMemberPackageWritesWorkspace(t *testing.T) {
 	}
 }
 
+// A workspace project that the package manager does not list yet, such as the
+// one `projects create` just added, is still a member: an add of its package
+// writes workspace:*, never asks the registry for a package of the same name,
+// and lists the project where the package manager reads the members before
+// it installs.
+func TestAnAddOfAProjectThePackageManagerDoesNotListWritesWorkspaceAndListsIt(t *testing.T) {
+	spectest.Proves(t, depsEditFeature, depsEditRequirement, "an-add-of-a-project-the-package-manager-does-not-list-writes-workspace-and-lists-it")
+	projects := []pctx.ProjectRef{{Name: "conduit", Path: "apps/conduit"}, {Name: "domain", Path: "libs/domain"}}
+	edits := []depsEditEntry{{Project: "conduit", Path: "apps/conduit", Modules: []string{"domain"}}}
+
+	t.Run("bun", func(t *testing.T) {
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              "{\n  \"name\": \"conduit-ws\",\n  \"workspaces\": [\n    \"apps/conduit\"\n  ]\n}\n",
+			"bun.lock":                  "{}",
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		asked := stubRegistry(t, map[string]string{"domain@latest": "0.0.1"})
+		stubBun(t)
+		calls := recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), "{\n  \"name\": \"conduit\",\n  \"dependencies\": {\n    \"domain\": \"workspace:*\"\n  }\n}\n")
+		if got := readFile(t, filepath.Join(dir, "package.json")); !strings.Contains(got, `"libs/domain"`) || strings.Contains(got, "catalog") {
+			t.Fatalf("the root package.json does not list libs/domain, or holds a catalog entry:\n%s", got)
+		}
+		if len(*asked) != 0 {
+			t.Fatalf("the package of a workspace project needs no registry lookup, got %v", *asked)
+		}
+		if len(*calls) != 1 {
+			t.Fatalf("the add ran %v, want one bun install", *calls)
+		}
+	})
+
+	t.Run("pnpm", func(t *testing.T) {
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              `{"name":"conduit-ws","private":true,"packageManager":"pnpm@10.26.1"}`,
+			"pnpm-workspace.yaml":       "packages:\n  - apps/conduit\n",
+			"pnpm-lock.yaml":            "lockfileVersion: '9.0'\n",
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		asked := stubRegistry(t, nil)
+		mockLookPath(t, map[string]string{"pnpm": "/usr/bin/pnpm"})
+		recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		assertFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), "packages:\n  - apps/conduit\n  - libs/domain\n")
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), "{\n  \"name\": \"conduit\",\n  \"dependencies\": {\n    \"domain\": \"workspace:*\"\n  }\n}\n")
+		if len(*asked) != 0 {
+			t.Fatalf("the package of a workspace project needs no registry lookup, got %v", *asked)
+		}
+	})
+
+	t.Run("a nested project a ** entry lists is listed", func(t *testing.T) {
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":                   `{"name":"conduit-ws","private":true,"packageManager":"pnpm@10.26.1"}`,
+			"pnpm-workspace.yaml":            "packages:\n  - apps/*\n  - libs/**\n",
+			"pnpm-lock.yaml":                 "lockfileVersion: '9.0'\n",
+			"apps/conduit/package.json":      `{"name":"conduit"}`,
+			"libs/group/domain/package.json": `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = []pctx.ProjectRef{{Name: "conduit", Path: "apps/conduit"}, {Name: "domain", Path: "libs/group/domain"}}
+		asked := stubRegistry(t, nil)
+		mockLookPath(t, map[string]string{"pnpm": "/usr/bin/pnpm"})
+		recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		assertFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n  - libs/**\n")
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), "{\n  \"name\": \"conduit\",\n  \"dependencies\": {\n    \"domain\": \"workspace:*\"\n  }\n}\n")
+		if len(*asked) != 0 {
+			t.Fatalf("the package of a workspace project needs no registry lookup, got %v", *asked)
+		}
+	})
+
+	t.Run("a project name that is not its package name is refused", func(t *testing.T) {
+		root := "{\n  \"name\": \"conduit-ws\",\n  \"workspaces\": [\n    \"apps/conduit\"\n  ]\n}\n"
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              root,
+			"bun.lock":                  "{}",
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"@acme/domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		asked := stubRegistry(t, map[string]string{"domain@latest": "0.0.1"})
+		stubBun(t)
+		calls := recordCalls(t)
+
+		if status, _, _ := runDepsEdit(ctx, jsonl.New(), nil); status != "FAILED" {
+			t.Fatalf("an add of a project name whose package is @acme/domain = %q, want FAILED", status)
+		}
+		if len(*asked) != 0 || len(*calls) != 0 {
+			t.Fatalf("the refused add asked the registry %v and ran %v, want neither", *asked, *calls)
+		}
+		assertFile(t, filepath.Join(dir, "package.json"), root)
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), `{"name":"conduit"}`)
+	})
+
+	t.Run("an npm workspace ignores a stale pnpm list", func(t *testing.T) {
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              `{"name":"conduit-ws","packageManager":"npm@10.9.0"}`,
+			"package-lock.json":         "{}",
+			"pnpm-workspace.yaml":       "packages:\n  - apps/*\n  - libs/*\n",
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		asked := stubRegistry(t, nil)
+		mockLookPath(t, map[string]string{"npm": "/usr/bin/npm"})
+		recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		if got := readFile(t, filepath.Join(dir, "package.json")); !strings.Contains(got, `"libs/domain"`) {
+			t.Fatalf("the root package.json does not list libs/domain for npm:\n%s", got)
+		}
+		if len(*asked) != 0 {
+			t.Fatalf("the package of a workspace project needs no registry lookup, got %v", *asked)
+		}
+	})
+
+	t.Run("a pnpm list without packages takes every project", func(t *testing.T) {
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              `{"name":"conduit-ws","private":true,"packageManager":"pnpm@10.26.1"}`,
+			"pnpm-workspace.yaml":       "catalog:\n  react: ^19.0.0\n",
+			"pnpm-lock.yaml":            "lockfileVersion: '9.0'\n",
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		stubRegistry(t, nil)
+		mockLookPath(t, map[string]string{"pnpm": "/usr/bin/pnpm"})
+		recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		assertFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), "catalog:\n  react: ^19.0.0\n")
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), "{\n  \"name\": \"conduit\",\n  \"dependencies\": {\n    \"domain\": \"workspace:*\"\n  }\n}\n")
+	})
+
+	t.Run("a member list the sync does not write fails the add", func(t *testing.T) {
+		// An adopted npm repository whose root manifest lists no workspaces:
+		// the sync writes nothing, and an install would resolve ^0.0.1 on a
+		// registry.
+		root := `{"name":"conduit-ws","private":true}`
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              root,
+			"package-lock.json":         "{}",
+			"putnami.workspace.json":    `{"options":{"@putnami/typescript":{"mode":"import"}}}`,
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		stubRegistry(t, nil)
+		mockLookPath(t, map[string]string{"npm": "/usr/bin/npm"})
+		calls := recordCalls(t)
+
+		if status, _, _ := runDepsEdit(ctx, jsonl.New(), nil); status != "FAILED" {
+			t.Fatalf("an add whose member stays unlisted = %q, want FAILED", status)
+		}
+		if len(*calls) != 0 {
+			t.Fatalf("the add ran %v, want no install", *calls)
+		}
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), `{"name":"conduit"}`)
+	})
+
+	t.Run("a failed install unlists it again", func(t *testing.T) {
+		root := "{\n  \"name\": \"conduit-ws\",\n  \"workspaces\": [\n    \"apps/conduit\"\n  ]\n}\n"
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"package.json":              root,
+			"bun.lock":                  "{}",
+			"apps/conduit/package.json": `{"name":"conduit"}`,
+			"libs/domain/package.json":  `{"name":"domain","version":"0.0.1"}`,
+		}, depsEditAdd, edits, false)
+		ctx.WorkspaceProjects = projects
+		stubRegistry(t, nil)
+		stubBun(t)
+		mockAllExec(t, func(string, []string, ...exec.Option) (*exec.Result, error) {
+			return &exec.Result{Success: false, ExitCode: 1, Stderr: "error: install failed"}, nil
+		})
+
+		if status, _, _ := runDepsEdit(ctx, jsonl.New(), nil); status != "FAILED" {
+			t.Fatalf("an add whose install fails = %q, want FAILED", status)
+		}
+		assertFile(t, filepath.Join(dir, "package.json"), root)
+		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), `{"name":"conduit"}`)
+	})
+}
+
 // A remove drops the package from the project and the catalog entry no other
 // member references; an entry another member still references stays. A
 // package the project does not list fails the remove.

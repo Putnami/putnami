@@ -132,6 +132,72 @@ func TestCreateRunsProjectSetupWithThePathAndTheChannel(t *testing.T) {
 	}
 }
 
+// Create runs the workspace sync task of the template's extension after the
+// project-setup job, which pins the toolchains the sync runs on, so the new
+// project is a member where its package manager reads the members before the
+// command returns, and a deps add that follows resolves its package in the
+// workspace. A failed sync keeps the created project and names the install.
+// It is not parallel: it captures os.Stderr, where the warning goes.
+func TestCreateRunsTheWorkspaceSyncTaskAfterTheSetup(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
+		"create-runs-the-workspace-sync-task-after-the-setup")
+	root := t.TempDir()
+	writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), `{"name":"sync-ws","includes":["ts-extension"]}`)
+	if err := lockfile.WriteLockFile(root, lockfile.NewLockFile()); err != nil {
+		t.Fatal(err)
+	}
+	writeRawFile(t, filepath.Join(root, "package.json"), `{"name":"sync-ws","workspaces":[]}`)
+	writeRawFile(t, filepath.Join(root, "ts-extension", "putnami.json"), `{"name":"@fixture/ts"}`)
+	writeRawFile(t, filepath.Join(root, "ts-extension", "putnami.extension.json"), adapterExtensionManifest)
+	template := filepath.Join(root, "fixture", "templates", "library")
+	writeRawFile(t, filepath.Join(template, "putnami.template.json"),
+		`{"name":"library","description":"Library","extension":"@fixture/ts","version":"0.1.0"}`)
+	writeRawFile(t, filepath.Join(template, "putnami.json.template"), `{"name":"<%= projectName %>"}`)
+	writeRawFile(t, filepath.Join(template, "package.json.template"), `{"name":"<%= projectName %>","version":"0.0.1"}`)
+	workspace.InvalidateLoadCache(root)
+	t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+
+	recorder := &jobRecorder{outcome: WorkspaceJobOK}
+	var out bytes.Buffer
+	if err := ProjectsCreate(context.Background(), root, wsproto.Load(root),
+		[]string{"domain", "--template", "library", "--path", "libs/domain"}, LifecycleEnv{Out: &out, RunJob: recorder.run}); err != nil {
+		t.Fatalf("create: %v\n%s", err, out.String())
+	}
+	var jobs []string
+	for _, req := range recorder.asked() {
+		jobs = append(jobs, req.Job)
+	}
+	if !slices.Equal(jobs, []string{toolchain.ProjectSetupCommand, "workspace-sync"}) {
+		t.Fatalf("create ran %v, want the project setup, then the workspace sync", jobs)
+	}
+
+	// A failed sync keeps the created project and names the install.
+	failing := &jobRecorder{outcome: WorkspaceJobFailed}
+	var createErr error
+	warning := captureStderr(t, func() {
+		createErr = createInitProjectFiles(context.Background(), root, wsproto.Load(root),
+			[]string{"core", "--template", "library", "--path", "libs/core"}, LifecycleEnv{Out: &out, RunJob: failingSyncOnly(failing)})
+	})
+	if createErr != nil {
+		t.Fatalf("create with a failed sync = %v, want the project kept", createErr)
+	}
+	if !strings.Contains(warning, "run putnami install") {
+		t.Fatalf("create with a failed sync warned %q on stderr, want the install named", warning)
+	}
+}
+
+// failingSyncOnly answers the project-setup job OK and records every job
+// with r, whose outcome answers the others.
+func failingSyncOnly(r *jobRecorder) WorkspaceJobRunner {
+	return func(ctx context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
+		result, err := r.run(ctx, req)
+		if req.Job == toolchain.ProjectSetupCommand {
+			return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
+		}
+		return result, err
+	}
+}
+
 // A failed project-setup keeps the rendered project, runs the job once, and
 // names the create to run again with --force.
 func TestCreateKeepsTheProjectWhenTheSetupFails(t *testing.T) {
