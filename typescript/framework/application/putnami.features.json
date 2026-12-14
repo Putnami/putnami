@@ -1712,7 +1712,7 @@
       "id": "typescript/generated-routes",
       "type": "feature",
       "name": "TypeScript generated routes",
-      "outcome": "Opted in, each compiled endpoint of a TypeScript workload is served by one generated function that holds only the lines of the features switched on, and falls back to the compiled route when the running server differs",
+      "outcome": "Each compiled endpoint of a TypeScript workload is served by one generated function that holds only the lines of the features switched on, and falls back to the compiled route when the running server differs",
       "owner": "typescript",
       "target": "coded",
       "requirements": [

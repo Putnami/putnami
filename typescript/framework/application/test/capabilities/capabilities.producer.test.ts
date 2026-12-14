@@ -510,29 +510,18 @@ describe('capabilities producer', () => {
     expect(JSON.parse(manifest)).toMatchObject({ protocolVersion: 2, project: 'example/workload' });
   });
 
-  it('publishes only the v1 activation contract for a complete legacy scheduler stamp', async () => {
-    const root = projectRoot('legacy-scheduler-compatibility');
-    mkdirSync(join(root, '.gen', 'schema', 'feature-evidence'), { recursive: true });
-    writeFileSync(manifestPath(root), 'stale\n');
-    writeFileSync(join(root, '.gen', 'schema', 'feature-evidence', 'typescript-framework.json'), 'stale\n');
-    const loaderPath = join(root, '.gen', 'src', 'api.gen.ts');
-    mkdirSync(join(root, '.gen', 'src'), { recursive: true });
-    writeFileSync(loaderPath, 'export const route = true;\n');
+  it('refuses a scheduler stamp without a source root instead of publishing a manifest', async () => {
+    const root = projectRoot('stamp-without-source-root');
     const producer = createCapabilitiesProducer({
       projectRoot: root,
       project: 'example/workload',
       capabilityPackages: [{ package: 'example/workload', version: '1.0.0', evidencePath: 'package.json' }],
+      registeredConfigDefinitions: () => [],
     });
-    const result = await producer.postGenerate?.(application(), {
-      exports: { 'api-loader': loaderPath },
-    });
-    expect(result?.assets).toEqual({ 'schema/capabilities.json': manifestPath(root) });
-    expect(JSON.parse(readFileSync(manifestPath(root), 'utf8'))).toMatchObject({
-      protocolVersion: 1,
-      project: 'example/workload',
-      schemas: [{ name: 'api-loader', kind: 'route', path: '.gen/src/api.gen.ts' }],
-    });
-    expect(existsSync(join(root, '.gen', 'schema', 'feature-evidence', 'typescript-framework.json'))).toBe(false);
+    await expect(producer.postGenerate?.(application(), {})).rejects.toThrow(
+      'capabilityPackages[0] is incomplete or malformed',
+    );
+    expect(existsSync(manifestPath(root))).toBe(false);
   });
 
   // Twin of TestReconcileCapabilityManifestV2_SlottedLoadersAreSourceDiscoverersAndActivate

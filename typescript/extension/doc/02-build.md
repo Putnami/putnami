@@ -216,11 +216,10 @@ your shell sets, so it reads the `local` configuration environment. The
 inherited `APP_ENV`, `ENV`, `K_SERVICE` and `CONFIG_DATA`, the host platform
 identity variables and the job variables do not reach it.
 
-When the checked-out framework is newer than the running scheduler, a complete
-pre-source-binding scheduler stamp produces a protocol-v1 activation manifest
-without feature evidence. The extension reads that manifest through the same
-v1/v2 activation projection, keeping this ordering and loader set unchanged
-until the scheduler can stamp v2 source provenance.
+The scheduler stamps v2 source provenance, and the framework writes a
+protocol-v2 activation manifest from it. A persisted protocol-v1 manifest of a
+dependency is still read through the same v1/v2 activation projection, keeping
+this ordering and loader set unchanged.
 
 The route inventory uses `putnami.http-routes.v1`. It includes typed API
 endpoints, file-system pages and actions, bounded hashed-asset prefixes, and

@@ -1,11 +1,14 @@
 # OpenAPI → IR mapping (client generation contract)
 
-This is the canonical, fixture-backed contract that every per-language client
-emitter consumes. The OpenAPI spec emitted by `openapi()` is the **single v1
-source** (`schema/openapi.json` by default, or `.gen/schema/openapi.json` when
+This is the contract that every per-language client emitter consumes. The
+OpenAPI spec emitted by `openapi()` is the **single v1 source**
+(`schema/openapi.json` by default, or `.gen/schema/openapi.json` when
 `output: false`); both the TypeScript reader (`src/generator/openapi-reader.ts`)
-and the Go reader (Phase 2b) produce the same intermediate representation (IR)
-from it, so the two emitters cannot drift.
+and the Go reader (`go/framework/api`) produce the same intermediate
+representation (IR) from it. The canonical fixtures are
+`protocols/clientcontract/fixtures`: both readers assert
+`fixtures/ir/full.ir.json` from the same OpenAPI input, so the two emitters
+cannot drift.
 
 The marked OpenAPI document is authoritative, and a Proto artifact never wins
 over it. A first-party document carries the `x-putnami-client` contract, so
@@ -115,7 +118,9 @@ with `go.output` naming the package directory.
 
 ## Golden fixtures
 
-`test/generator/fixtures/openapi/*.openapi.json` are the shared inputs; the
-expected IR lives in `test/generator/fixtures/ir/*.ir.json`. `specHash` is
-excluded from the comparison (it is a derived drift token, not structural). The
-Go reader (Phase 2b) asserts against the **same** `*.openapi.json` inputs.
+The cross-language golden is `protocols/clientcontract/fixtures/ir/full.ir.json`,
+read by `test/generator/client-contract-reader.test.ts` and by
+`go/framework/api/clientir_test.go`. `test/generator/fixtures/openapi/*.openapi.json`
+and their expected IR in `test/generator/fixtures/ir/*.ir.json` cover the
+TypeScript reader's own mapping cases. `specHash` is excluded from the
+comparison (it is a derived drift token, not structural).

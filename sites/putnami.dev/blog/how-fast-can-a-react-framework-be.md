@@ -94,9 +94,9 @@ From [2026-12-07-web-bun][bun], "Where Putnami loses":
 
 1. **Client JavaScript.** 108.3 KiB gzipped on the home page, 43.1 KiB more than React alone. Astro sends none, Waku 85.2 KiB, Vike 95.5 KiB. A page rendered on each request still hydrates in full. Work: [#2105][i2105].
 2. **Its own cost.** On one core, React alone serves 35,628 home pages per second, `@putnami/web` 14,337. Work: [#2106][i2106].
-3. **Latency on a large page.** At 18 requests per second on 1,000 rows, its 99th percentile is 5.14 ms, against 3.76 ms for Astro and 3.49 ms for React alone. Work: [#2107][i2107].
-4. **Memory under load.** 124 MiB on B `/user/live`, against 65 to 107 MiB for TanStack Start, Astro, Vike and React Router. Work: [#2108][i2108].
-5. **Uncompressed HTML.** 53,944 bytes on B `/static`, 7,830 gzipped. Work: [#2109][i2109].
+3. **Latency on a large page.** At 18 requests per second on 1,000 rows, its 99th percentile is 5.14 ms, against 3.76 ms for Astro and 3.49 ms for React alone. Kept: the decision `web-fixed-rate-tail-is-kept` holds this p99 at up to 85 % over React alone, about half of it a GC timing loop.
+4. **Memory under load.** 124 MiB on B `/user/live`, against 65 to 107 MiB for TanStack Start, Astro, Vike and React Router. Kept: the decision `web-memory-under-load-is-kept` accounts for the 60.4 MiB over React alone, item by item.
+5. **Uncompressed HTML.** 53,944 bytes on B `/static`, 7,830 gzipped. Fixed: `@putnami/web` now compresses page HTML by default, Brotli then gzip.
 6. **The rebuild after a publish.** 6,215 µs of CPU time, against 5,535 µs for Astro and 2,818 µs for React alone. Work: [#2110][i2110].
 
 ## What this result does not say
@@ -155,9 +155,6 @@ web/harness/campaign.sh --runtime bun
 [bunsummary]: https://github.com/Putnami/bench/blob/2026-12-07-web/results/2026-12-07-web-bun/summary.md
 [i2105]: https://github.com/Putnami/putnami/issues/2105
 [i2106]: https://github.com/Putnami/putnami/issues/2106
-[i2107]: https://github.com/Putnami/putnami/issues/2107
-[i2108]: https://github.com/Putnami/putnami/issues/2108
-[i2109]: https://github.com/Putnami/putnami/issues/2109
 [i2110]: https://github.com/Putnami/putnami/issues/2110
 [rscnext]: https://nextjs.org/docs/app/getting-started/server-and-client-components
 [rscnextpages]: https://nextjs.org/docs/app/guides/migrating/app-router-migration

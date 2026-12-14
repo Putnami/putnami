@@ -263,7 +263,7 @@ class RedisCacheStorage implements CacheStorage {
 
 ## Integration with React SSR
 
-The cache system integrates seamlessly with Putnami React loaders and pages:
+The cache system integrates seamlessly with `@putnami/web` loaders and pages:
 
 ```typescript
 // src/app/posts/loader.ts

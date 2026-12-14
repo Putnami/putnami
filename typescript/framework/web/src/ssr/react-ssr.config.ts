@@ -69,7 +69,7 @@ export const PutnamiReactConfig = Config('putnami.react', {
    * returning visitor downloads only the application code. A first visit with
    * an empty cache pays about 4.4 KB gzip and one request more. Set to `false`
    * to keep React in each bundle. The generate step reads it; `react()`
-   * cannot change it. Default: `true`.
+   * does not take it. Default: `true`.
    */
   vendorChunk: Default(Boolean, true),
 });
@@ -80,8 +80,8 @@ const PAGES_FOLDER_SETTING =
 
 /**
  * The options earlier docs showed that no reader applies, with what happens
- * instead. `react()` and the generation configuration warn about each one
- * they are given.
+ * instead. The generation configuration warns about each one it is given, and
+ * the server about `scanFolder` and `autoScan` under `putnami.react:`.
  */
 export const RETIRED_REACT_OPTIONS = {
   minify: 'the production client build is always minified',

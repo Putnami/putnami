@@ -8,11 +8,10 @@ import { readOpenApiSpec } from '../../src/generator/openapi-reader';
 /**
  * Golden parity harness.
  *
- * One shared set of OpenAPI fixtures (`fixtures/openapi/*.openapi.json`) is
- * asserted against the expected intermediate representation
- * (`fixtures/ir/*.ir.json`). The TS reader runs against them here; the Go reader
- * (Phase 2b) consumes the *same* `*.openapi.json` inputs, so the two emitters
- * cannot drift on operation set, naming, optionality, or type mapping.
+ * The TypeScript reader's mapping cases (`fixtures/openapi/*.openapi.json`) are
+ * asserted against their expected intermediate representation
+ * (`fixtures/ir/*.ir.json`). The cross-language golden both readers assert is
+ * `protocols/clientcontract/fixtures/ir/full.ir.json`.
  *
  * `specHash` is excluded from the comparison: it is a derived drift token over
  * the raw document bytes, not part of the structural IR contract.

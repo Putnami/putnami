@@ -4,7 +4,7 @@ This guide covers client-side features including hydration, hooks, navigation, a
 
 ## Hydration Process
 
-Hydration is the process of making server-rendered HTML interactive on the client. Putnami React handles this automatically.
+Hydration is the process of making server-rendered HTML interactive on the client. `@putnami/web` handles this automatically.
 
 ### How Hydration Works
 

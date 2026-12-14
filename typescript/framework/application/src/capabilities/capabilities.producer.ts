@@ -32,7 +32,6 @@ import {
   type CapabilityDiagnostic,
   type CapabilityManifestInput,
   CapabilityManifestValidationError,
-  serializeCapabilityManifest,
   validateCapabilityManifest,
   validateCapabilityManifestStructure,
 } from './manifest';
@@ -203,15 +202,7 @@ function emitCapabilityManifest(
     return undefined;
   }
 
-  // Hosted CI can compile this framework with the previous scheduler while a
-  // CLI rollout is in flight. That scheduler carries enough provenance for the
-  // v1 activation contract but not enough to make v2 source-binding claims.
-  // Keep the manifest authoritative for TypeScript loader/config activation by
-  // emitting v1 in that one compatibility case.
-  const legacyScheduler = legacyCapabilitySchedulerMetadata(project, schedulerPackages);
-  const inventory = legacyScheduler
-    ? buildLegacyPackageInventory(project, schedulerPackages)
-    : buildPackageInventory(project, schedulerPackages);
+  const inventory = buildPackageInventory(project, schedulerPackages);
   const migrations = collectMigrations(plugins, inventory);
   const generatedInventory = collectGeneratedCapabilities(generated, projectRoot, inventory);
   const staticInventory = collectStaticCapabilities(plugins, projectRoot, inventory);
@@ -237,15 +228,6 @@ function emitCapabilityManifest(
     requiredCapabilities: collectRequiredCapabilities(plugins, inventory),
   };
 
-  if (legacyScheduler) {
-    mergeDependencyCapabilityManifestsV1(
-      projectRoot,
-      options.capabilityRoot ?? version.capabilityRoot ?? '.',
-      input,
-      inventory,
-    );
-  }
-
   // Validate runtime contributor values before deterministic sorting: a plugin
   // can be plain JavaScript or cast through `unknown`, so compile-time types do
   // not make malformed names/requires/provenance safe to serialize.
@@ -255,31 +237,25 @@ function emitCapabilityManifest(
   }
 
   const manifest = buildCapabilityManifest(input);
-  const diagnostics = [
-    ...migrations.diagnostics,
-    ...(legacyScheduler ? validateCompleteV1Provenance(manifest) : []),
-    ...validateCapabilityManifest(manifest),
-  ];
+  const diagnostics = [...migrations.diagnostics, ...validateCapabilityManifest(manifest)];
   if (diagnostics.length > 0) {
     throw new CapabilityManifestValidationError(diagnostics);
   }
-  if (legacyScheduler) return writeLegacyCapabilityManifest(projectRoot, manifest);
-  const sourceBoundInventory = inventory as SourceBoundPackageInventory;
   const manifestV2 = upgradeLocalManifestToV2(
     manifest,
-    sourceBoundInventory,
+    inventory,
     migrations.kinds,
-    collectDomainAccess(plugins, sourceBoundInventory),
+    collectDomainAccess(plugins, inventory),
   );
   mergeDependencyCapabilityManifests(
     projectRoot,
     options.capabilityRoot ?? version.capabilityRoot ?? '.',
     manifestV2,
-    sourceBoundInventory,
+    inventory,
   );
   const v2Diagnostics = validateCapabilityManifestV2(manifestV2);
   if (v2Diagnostics.length > 0) throw new CapabilityManifestValidationError(v2Diagnostics);
-  const evidence = buildFeatureEvidenceDocument(owner, projectRoot, manifestV2, sourceBoundInventory);
+  const evidence = buildFeatureEvidenceDocument(owner, projectRoot, manifestV2, inventory);
   return writeCapabilityArtifacts(projectRoot, manifestV2, evidence);
 }
 
@@ -381,38 +357,6 @@ interface SourceBoundPackageInventory extends PackageInventory {
 
 function cmp(first: string, second: string): number {
   return Buffer.compare(Buffer.from(first, 'utf8'), Buffer.from(second, 'utf8'));
-}
-
-function legacyCapabilitySchedulerMetadata(project: string, packages: CapabilityPackageStamp[]): boolean {
-  if (!project.trim() || !Array.isArray(packages) || packages.length === 0) return false;
-  const seen = new Set<string>();
-  let workloadPresent = false;
-  for (const metadata of packages) {
-    if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata)) return false;
-    const unknownKeys = Object.keys(metadata).filter(
-      (key) => !['package', 'version', 'evidencePath', 'capabilityManifestPath'].includes(key),
-    );
-    if (
-      unknownKeys.length > 0 ||
-      metadata.sourceRoot !== undefined ||
-      metadata.sourceBinding !== undefined ||
-      metadata.sourceBindingUnavailable !== undefined ||
-      typeof metadata.package !== 'string' ||
-      !metadata.package.trim() ||
-      typeof metadata.version !== 'string' ||
-      !isResolvedVersion(metadata.version) ||
-      typeof metadata.evidencePath !== 'string' ||
-      !canonicalWorkspaceRelativePath(metadata.evidencePath, false) ||
-      (metadata.capabilityManifestPath !== undefined &&
-        (typeof metadata.capabilityManifestPath !== 'string' || !metadata.capabilityManifestPath.trim())) ||
-      seen.has(metadata.package)
-    ) {
-      return false;
-    }
-    seen.add(metadata.package);
-    workloadPresent ||= metadata.package === project;
-  }
-  return workloadPresent;
 }
 
 function buildPackageInventory(
@@ -517,50 +461,6 @@ function buildPackageInventory(
     throw new Error('capabilityPackages mixes available and unavailable source-v1 bindings');
   }
   if (packages !== undefined && !byPackage.has(project)) {
-    throw new Error(`capabilityPackages is missing the workload package ${JSON.stringify(project)}`);
-  }
-  return {
-    project,
-    packages: byPackage,
-    ordered: [...byPackage.values()].sort((a, b) => cmp(a.package, b.package)),
-  };
-}
-
-/**
- * Validate the complete pre-source-binding scheduler shape without fabricating
- * any v2 fields. The returned inventory is used only to reproduce the v1
- * activation manifest during a rolling CLI upgrade.
- */
-function buildLegacyPackageInventory(project: string, packages: CapabilityPackageStamp[]): PackageInventory {
-  const byPackage = new Map<string, CapabilityPackageStamp>();
-  for (const [index, metadata] of packages.entries()) {
-    if (
-      typeof metadata !== 'object' ||
-      metadata === null ||
-      Array.isArray(metadata) ||
-      typeof metadata.package !== 'string' ||
-      !metadata.package.trim() ||
-      typeof metadata.version !== 'string' ||
-      !isResolvedVersion(metadata.version) ||
-      typeof metadata.evidencePath !== 'string' ||
-      !canonicalWorkspaceRelativePath(metadata.evidencePath, false) ||
-      (metadata.capabilityManifestPath !== undefined &&
-        (typeof metadata.capabilityManifestPath !== 'string' || !metadata.capabilityManifestPath.trim()))
-    ) {
-      throw new Error(`capabilityPackages[${index}] is incomplete or malformed`);
-    }
-    const normalized: CapabilityPackageStamp = {
-      package: metadata.package,
-      version: metadata.version,
-      evidencePath: metadata.evidencePath,
-      capabilityManifestPath: metadata.capabilityManifestPath?.replaceAll('\\', '/'),
-    };
-    if (byPackage.has(normalized.package)) {
-      throw new Error(`capability package ${JSON.stringify(normalized.package)} has conflicting scheduler metadata`);
-    }
-    byPackage.set(normalized.package, normalized);
-  }
-  if (!byPackage.has(project)) {
     throw new Error(`capabilityPackages is missing the workload package ${JSON.stringify(project)}`);
   }
   return {
@@ -1119,101 +1019,6 @@ function stringArray(value: unknown, label: string): void {
   });
 }
 
-/** Merge only v1 dependencies while the previous scheduler is still active. */
-function mergeDependencyCapabilityManifestsV1(
-  projectRoot: string,
-  capabilityRoot: string,
-  target: CapabilityManifestInput,
-  inventory: PackageInventory,
-): void {
-  const root = resolve(projectRoot, capabilityRoot);
-  for (const metadata of inventory.ordered) {
-    if (!metadata.capabilityManifestPath) continue;
-    const path = resolve(projectRoot, metadata.capabilityManifestPath);
-    const rel = relative(root, path);
-    if (rel === '..' || rel.startsWith(`..${pathSeparator()}`) || isAbsolute(rel)) {
-      throw new Error(
-        `dependency capability manifest ${JSON.stringify(metadata.package)} escapes the stamped workspace root`,
-      );
-    }
-    if (path.replaceAll('\\', '/').split('/').slice(-2).join('/') !== `schema/${MANIFEST_FILENAME}`) {
-      throw new Error(
-        `dependency capability manifest ${JSON.stringify(metadata.package)} must target schema/${MANIFEST_FILENAME}`,
-      );
-    }
-    if (!existsSync(path)) continue;
-    if (statSync(path).isDirectory()) throw new Error(`dependency capability manifest is a directory: ${path}`);
-    const realRoot = realpathSync(root);
-    const realPath = realpathSync(path);
-    const realRel = relative(realRoot, realPath);
-    if (realRel === '..' || realRel.startsWith(`..${pathSeparator()}`) || isAbsolute(realRel)) {
-      throw new Error(
-        `dependency capability manifest ${JSON.stringify(metadata.package)} escapes the stamped workspace root`,
-      );
-    }
-    const dependency = parseStrictCapabilityManifestV1(readFileSync(path, 'utf8'), metadata.package);
-    target.configDefinitions = [...(target.configDefinitions ?? []), ...(dependency.configDefinitions ?? [])];
-    target.schemas = [...(target.schemas ?? []), ...(dependency.schemas ?? [])];
-    target.discoverers = [...(target.discoverers ?? []), ...(dependency.discoverers ?? [])];
-    target.migrations = [...(target.migrations ?? []), ...(dependency.migrations ?? [])];
-    target.infraRequirements = [...(target.infraRequirements ?? []), ...(dependency.infraRequirements ?? [])];
-    target.healthContributors = [...(target.healthContributors ?? []), ...(dependency.healthContributors ?? [])];
-    target.lifecycleHooks = [...(target.lifecycleHooks ?? []), ...(dependency.lifecycleHooks ?? [])];
-    target.requiredCapabilities = [...(target.requiredCapabilities ?? []), ...(dependency.requiredCapabilities ?? [])];
-  }
-}
-
-function parseStrictCapabilityManifestV1(text: string, label: string): Manifest {
-  let document: ReturnType<typeof parseCapabilityManifestDocument>;
-  try {
-    document = parseCapabilityManifestDocument(text);
-  } catch (error) {
-    throw new Error(`invalid dependency capability manifest ${JSON.stringify(label)}: ${String(error)}`);
-  }
-  if (document.protocolVersion === 2) {
-    throw new Error(
-      `dependency capability manifest ${JSON.stringify(label)} uses protocol v2 and cannot be aggregated by the rolling v1 activation producer without a lossy projection`,
-    );
-  }
-  const diagnostics = validateCompleteV1Provenance(document.manifest);
-  if (diagnostics.length > 0) throw new CapabilityManifestValidationError(diagnostics);
-  return document.manifest;
-}
-
-function validateCompleteV1Provenance(manifest: Manifest): CapabilityDiagnostic[] {
-  const diagnostics: CapabilityDiagnostic[] = [];
-  const inspect = (field: string, provenance: Provenance): void => {
-    const missing = (['package', 'version', 'evidencePath'] as const).filter(
-      (key) => typeof provenance?.[key] !== 'string' || !provenance[key]?.trim(),
-    );
-    if (missing.length > 0) {
-      diagnostics.push({
-        severity: 'error',
-        code: CAPABILITY_DIAGNOSTIC_CODES.missingProvenance,
-        field: `${field}.provenance`,
-        message: `emitted contribution is missing traceable ${missing.join(', ')}`,
-      });
-    }
-  };
-  const collections: [string, Array<{ provenance: Provenance }> | undefined][] = [
-    ['configDefinitions', manifest.configDefinitions],
-    ['schemas', manifest.schemas],
-    ['discoverers', manifest.discoverers],
-    ['migrations', manifest.migrations],
-    ['infraRequirements', manifest.infraRequirements],
-    ['healthContributors', manifest.healthContributors],
-    ['lifecycleHooks', manifest.lifecycleHooks],
-    ['packageVersions', manifest.packageVersions],
-    ['requiredCapabilities', manifest.requiredCapabilities],
-  ];
-  for (const [name, entries] of collections) {
-    entries?.forEach((entry, index) => {
-      inspect(`${name}[${index}]`, entry.provenance);
-    });
-  }
-  return diagnostics;
-}
-
 function mergeDependencyCapabilityManifests(
   projectRoot: string,
   capabilityRoot: string,
@@ -1593,30 +1398,6 @@ function readGeneratedVersion(projectRoot: string): GeneratedVersion {
     capabilityRoot: value['capabilityRoot'] as string | undefined,
     capabilityPackages: value['capabilityPackages'] as CapabilityPackageStamp[] | undefined,
   };
-}
-
-/**
- * Publish the legacy activation contract without feature evidence. This path is
- * used only when the running scheduler predates source bindings; v2 remains the
- * sole output once source-bound metadata is available.
- */
-function writeLegacyCapabilityManifest(projectRoot: string, manifest: Manifest): EmittedCapabilityArtifacts {
-  const dir = joinPath(projectRoot, EMIT_DIR);
-  mkdirSync(dir, { recursive: true });
-  const manifestPath = joinPath(dir, MANIFEST_FILENAME);
-  const evidencePath = joinPath(dir, 'feature-evidence', FEATURE_EVIDENCE_FILENAME);
-  const manifestTmp = `${manifestPath}.${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    robustRemoveSync(evidencePath);
-    writeFileSync(manifestTmp, serializeCapabilityManifest(manifest));
-    robustRenameSync(manifestTmp, manifestPath);
-  } catch (error) {
-    rmSync(manifestTmp, { force: true });
-    robustRemoveSync(manifestPath);
-    robustRemoveSync(evidencePath);
-    throw error;
-  }
-  return { manifestPath };
 }
 
 /** Publish optional evidence first and the capability manifest commit marker last. */

@@ -1,7 +1,7 @@
 /**
- * Each option `react()` takes either reaches the plugin or is reported: an
- * option the docs used to show and that nothing applies logs one warning that
- * says so, and names where the setting lives when it lives elsewhere.
+ * Each option `react()` takes reaches the application that serves the pages;
+ * the served folder, the server settings and the pages folder come from the
+ * configuration files alone.
  */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,97 +43,6 @@ const PAGES_FOLDER =
 /** The folders the plugin looks for the pages in. */
 const pageFolders = (plugin: ReactPlugin) => (plugin as unknown as { pageFolders: string[] }).pageFolders;
 
-const RETIRED = [
-  ['minify', false, 'the production client build is always minified'],
-  ['sourcemap', 'inline', 'the production client build writes no source maps'],
-  ['splitting', false, 'the production client build always splits its chunks'],
-  ['buildEnable', false, 'the generate step always builds the client'],
-  ['scriptsFolder', 'bundles', 'the client scripts are written under react/ in .gen/<publicFolder>/'],
-  ['scanFolder', 'routes', PAGES_FOLDER],
-  ['autoScan', false, PAGES_FOLDER],
-] as const;
-
-for (const [key, value, effect] of RETIRED) {
-  specTest(`react({ ${key} }) warns that it has no effect`, { ...SPEC, check: 'a-retired-react-option-warns' }, () => {
-    const plugin = react({ [key]: value });
-
-    expect(warnings()).toEqual([`react({ ${key} }) has no effect: ${effect}. Remove the option.`]);
-    expect(applicationConfig(plugin)).not.toHaveProperty(key);
-  });
-}
-
-specTest(
-  'react({ publicFolder }) serves the configured folder and names where to set another',
-  { ...SPEC, check: 'a-public-folder-other-than-the-served-one-warns' },
-  () => {
-    const plugin = react({ publicFolder: 'static' });
-
-    expect(applicationConfig(plugin)['publicFolder']).toBe('public');
-    expect(warnings()).toEqual([
-      'react({ publicFolder: "static" }) has no effect: the pages are served from "public". Set publicFolder ' +
-        'under putnami: in a configuration file (conf/.env.yaml), which the generate step, the client build and ' +
-        'the server all read.',
-    ]);
-  },
-);
-
-specTest(
-  'react({ assetsDir }) serves the configured directory and names where to set another',
-  { ...SPEC, check: 'a-public-folder-other-than-the-served-one-warns' },
-  () => {
-    const plugin = react({ assetsDir: '/srv/assets' });
-
-    expect(applicationConfig(plugin)['assetsDir']).toBeUndefined();
-    expect(warnings()).toEqual([
-      'react({ assetsDir: "/srv/assets" }) has no effect: the server reads assetsDir under putnami: in a ' +
-        'configuration file, or PUTNAMI_ASSETS_DIR.',
-    ]);
-  },
-);
-
-specTest(
-  'react({ publicFolder }) set to the served folder logs nothing',
-  { ...SPEC, check: 'a-public-folder-other-than-the-served-one-warns' },
-  () => {
-    react({ publicFolder: 'public' });
-
-    expect(warnings()).toEqual([]);
-  },
-);
-
-for (const [key, value] of [
-  ['port', 8080],
-  ['skipLoading', true],
-] as const) {
-  specTest(
-    `react({ ${key} }) warns that the server reads it from a configuration file`,
-    { ...SPEC, check: 'a-server-option-in-react-warns' },
-    () => {
-      const plugin = react({ [key]: value });
-
-      expect(applicationConfig(plugin)[key]).not.toBe(value);
-      expect(warnings()).toEqual([
-        `react({ ${key} }) has no effect: set ${key} under putnami: in a configuration file (conf/.env.yaml), ` +
-          'which the generate step, the client build and the server read.',
-      ]);
-    },
-  );
-}
-
-specTest(
-  'react({ vendorChunk }) warns and names where the client build reads it',
-  { ...SPEC, check: 'a-build-option-in-react-warns' },
-  () => {
-    react({ vendorChunk: false });
-
-    expect(warnings()).toEqual([
-      'react({ vendorChunk: false }) has no effect: the client build reads it from ' +
-        'options["@putnami/web:generate"].react.vendorChunk in putnami.json, or under putnami.react: in a ' +
-        'configuration file (conf/.env.yaml).',
-    ]);
-  },
-);
-
 specTest(
   'react({ page }) and the runtime options reach the application that renders the pages',
   { ...SPEC, check: 'a-runtime-option-reaches-the-application' },
@@ -149,24 +58,25 @@ specTest(
 );
 
 specTest(
-  'react({ scanPath, scanRoots }) warns, and the server looks for the pages in the folder the configuration files name',
+  'react() takes no setting that only the configuration files hold',
   {
     feature: SPEC.feature,
     requirement: 'pages-folder-from-configuration-files',
-    check: 'a-pages-folder-in-react-warns',
+    check: 'react-takes-no-configuration-file-setting',
   },
   () => {
-    const plugin = react({ scanPath: 'src/elsewhere', scanRoots: [{ path: 'src/projects/web' }] });
+    // @ts-expect-error The pages folder lives under putnami.react: in a configuration file.
+    react({ scanPath: 'src/elsewhere' });
+    // @ts-expect-error The served folder lives under putnami: in a configuration file.
+    react({ publicFolder: 'static' });
+    // @ts-expect-error The generate step reads vendorChunk.
+    react({ vendorChunk: false });
+    // A setting a caller passes anyway, past the types, never moves the pages folder.
+    const plugin = react({ scanPath: 'src/elsewhere', scanRoots: [{ path: 'src/projects/web' }] } as never);
 
     expect(pageFolders(plugin)).toEqual([join(getProjectRoot(), 'src', 'app')]);
     expect(applicationConfig(plugin)).not.toHaveProperty('scanPath');
     expect(applicationConfig(plugin)).not.toHaveProperty('scanRoots');
-    const fix = (key: string) =>
-      `set ${key} under putnami.react: in a configuration file (conf/.env.yaml), which the generate step and the server read.`;
-    expect(warnings()).toEqual([
-      `react({ scanPath }) has no effect: ${fix('scanPath')}`,
-      `react({ scanRoots }) has no effect: ${fix('scanRoots')}`,
-    ]);
   },
 );
 

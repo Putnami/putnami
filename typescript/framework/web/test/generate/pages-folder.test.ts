@@ -1,9 +1,9 @@
 /**
  * The generate step and the server read the pages folder from the
  * configuration files alone: with `putnami.react.scanPath: src/pages` in
- * conf/.env.yaml, another folder in package.json#putnami and a third in
- * react(), the generate step writes the route module of src/pages and the
- * server loads it and answers the home page.
+ * conf/.env.yaml and another folder in package.json#putnami, the generate
+ * step writes the route module of src/pages and the server loads it and
+ * answers the home page.
  *
  * It runs `bun test` on a copy of the 03-web sample whose pages live in
  * src/pages, so the pages come from the module the generate step writes, as
@@ -37,11 +37,10 @@ afterEach(async () => {
 });
 
 it('serves the pages of the folder the configuration files name', async () => {
-  testApp = await createTestApp({ plugins: [react({ scanPath: 'src/ignored' })] });
+  testApp = await createTestApp({ plugins: [react()] });
   const gen = join(process.cwd(), '.gen');
   expect(existsSync(join(gen, 'src', 'pages', '.react-application.gen.tsx'))).toBe(true);
   expect(existsSync(join(gen, 'src', 'elsewhere'))).toBe(false);
-  expect(existsSync(join(gen, 'src', 'ignored'))).toBe(false);
 
   const res = await testApp.fetch('/');
   expect(res.status).toBe(200);

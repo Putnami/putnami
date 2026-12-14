@@ -337,7 +337,6 @@ function normalizeConfiguredCredential(
     'oauth-extension-grant',
     'gcp-id-token',
     'forwarded-user',
-    'forwarded-user-token',
     'static',
   ]);
   if (!sources.has(binding.source)) {

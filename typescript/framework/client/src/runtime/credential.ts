@@ -18,8 +18,6 @@ export type CredentialSourceKind =
   | 'oauth-extension-grant'
   | 'gcp-id-token'
   | 'forwarded-user'
-  /** @deprecated Use `forwarded-user`, matching the Go runtime config. */
-  | 'forwarded-user-token'
   | 'static';
 
 export interface CredentialRequest {
@@ -464,7 +462,7 @@ function serviceTokenAudience(
 }
 
 function isForwardedUserSource(source: CredentialSourceKind | undefined): boolean {
-  return source === 'forwarded-user' || source === 'forwarded-user-token';
+  return source === 'forwarded-user';
 }
 
 function recordCredential(request: ClientRequest, profile: string, header: string, value: string): void {

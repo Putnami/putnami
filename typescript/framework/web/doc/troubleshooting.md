@@ -73,8 +73,9 @@ Common issues and solutions when building React applications with `@putnami/web`
 2. **Verify the scanned folder:**
    The generate step and the server look for the pages in `src/app`, or in
    the folder `scanPath` (or `scanRoots`) names under `putnami.react:` in a
-   configuration file such as `conf/.env.yaml`. The same key in `react()`,
-   `putnami.json` or `package.json#putnami` has no effect and logs a warning.
+   configuration file such as `conf/.env.yaml`. `react()` does not take it,
+   and the same key in `putnami.json` or `package.json#putnami` has no effect
+   and logs a warning.
 
 3. **Check file location:**
    ```

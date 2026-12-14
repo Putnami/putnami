@@ -1,6 +1,6 @@
 # React Routing
 
-`@putnami/web` uses file-based routing built on React Router. Routes are automatically discovered from your file structure, with support for dynamic segments, nested layouts, and error boundaries.
+`@putnami/web` uses file-based routing on a router of its own. Routes are automatically discovered from your file structure, with support for dynamic segments, nested layouts, and error boundaries.
 
 ## File conventions
 

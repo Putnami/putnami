@@ -3,9 +3,9 @@
   "protocolVersion": 1,
   "feature": "typescript/generated-routes",
   "outcomes": [
-    "Opted in, each compiled endpoint is served by one generated TypeScript function that anyone can read line by line, and answers as its compiled route does"
+    "Each compiled endpoint is served by one generated TypeScript function that anyone can read line by line, and answers as its compiled route does"
   ],
-  "nonGoals": ["Being the default before the differential test covers a route shape"],
+  "nonGoals": ["Generating a route shape the differential test does not cover"],
   "requirements": [
     {
       "id": "generated-route",

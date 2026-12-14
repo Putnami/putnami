@@ -13,12 +13,9 @@ import { useConfig, type InferConfig, useLogger, useRawConfigSection } from '@pu
 import { fileExists, getProjectRoot, isAbsolutePath, joinPath, relativePath } from '@putnami/utils';
 import type { ReactApplication } from './react-application.js';
 import {
-  configurationFileWarning,
   PAGES_FOLDER_KEYS,
-  pagesFolderWarning,
   PutnamiReactConfig,
   type PutnamiReactConfigExtras,
-  RETIRED_REACT_OPTIONS,
   retiredOptionWarning,
 } from './react-ssr.config';
 import { resolvePagesFolder } from './scan-roots.utils';
@@ -176,117 +173,32 @@ export class ReactPlugin implements Plugin {
 }
 
 /**
- * Options `react()` accepts and does not apply. The docs used to show them,
- * so a call that passes them still compiles, and `react()` logs a warning
- * that says where the setting lives, if anywhere.
+ * The settings `react()` does not take: the pages folder and the client
+ * build's `vendorChunk` come from the configuration files alone, which the
+ * generate step reads too.
  */
-export interface ReactIgnoredOptions {
-  /** @deprecated No effect: the production client build is always minified. */
-  minify?: boolean;
-  /** @deprecated No effect: the production client build writes no source maps. */
-  sourcemap?: string;
-  /** @deprecated No effect: the production client build always splits its chunks. */
-  splitting?: boolean;
-  /** @deprecated No effect: the generate step always builds the client. */
-  buildEnable?: boolean;
-  /** @deprecated No effect: the client scripts are written under `react/` in `.gen/<publicFolder>/`. */
-  scriptsFolder?: string;
-  /**
-   * @deprecated No effect: the pages are served from the folder the build
-   * wrote. Set `publicFolder` under `putnami:` in a configuration file, which
-   * the generate step, the client build and the server all read.
-   */
-  publicFolder?: string;
-  /**
-   * @deprecated No effect: the pages are served from the folder the build
-   * wrote. Set `assetsDir` under `putnami:` in a configuration file, or
-   * `PUTNAMI_ASSETS_DIR`, which the server reads.
-   */
-  assetsDir?: string;
-  /** @deprecated No effect: set `port` under `putnami:` in a configuration file, which the server reads. */
-  port?: number;
-  /** @deprecated No effect: set `skipLoading` under `putnami:` in a configuration file, which the server reads. */
-  skipLoading?: boolean;
-  /**
-   * @deprecated No effect: set `scanPath` under `putnami.react:` in a
-   * configuration file, which the generate step and the server read.
-   */
-  scanPath?: string;
-  /**
-   * @deprecated No effect: set `scanRoots` under `putnami.react:` in a
-   * configuration file, which the generate step and the server read.
-   */
-  scanRoots?: { path: string; routePrefix?: string }[];
-  /** @deprecated No effect: the pages folder is `scanPath` under `putnami.react:` in a configuration file. */
-  scanFolder?: string;
-  /** @deprecated No effect: the pages folder is `scanPath` under `putnami.react:` in a configuration file. */
-  autoScan?: boolean;
-  /**
-   * @deprecated No effect: the client build reads `vendorChunk` from
-   * `options["@putnami/web:generate"].react` in `putnami.json`, or under
-   * `putnami.react:` in a configuration file.
-   */
-  vendorChunk?: boolean;
-}
-
-/** The `react()` options that only the configuration files set, whatever their value. */
-const CONFIGURATION_FILE_OPTIONS = ['port', 'skipLoading'] as const;
-
-/** The options `react()` takes. */
-export type ReactOptions = Partial<Omit<ReactPluginConfig, keyof ReactIgnoredOptions>> &
-  PutnamiReactConfigExtras &
-  ReactIgnoredOptions;
+const CONFIGURATION_FILE_ONLY_KEYS = [...PAGES_FOLDER_KEYS, 'vendorChunk'] as const;
 
 /**
- * Warn about each option given to `react()` that does not take effect, so an
- * application that followed an older doc learns it instead of believing it.
- * A warning, not an error: such an application starts and serves as before.
+ * The options `react()` takes: the runtime settings of `putnami.react:` and
+ * the page shells. The `putnami:` settings (`port`, `publicFolder`,
+ * `assetsDir`, `skipLoading`), the pages folder (`scanPath`, `scanRoots`) and
+ * `vendorChunk` live in the configuration files.
  */
-function warnIgnoredOptions(
-  options: ReactOptions,
-  served: { publicFolder: string; assetsDir?: string | undefined },
-): void {
-  const logger = useLogger('@putnami/web');
-  for (const key of Object.keys(RETIRED_REACT_OPTIONS) as (keyof typeof RETIRED_REACT_OPTIONS)[]) {
-    if (options[key] !== undefined) logger.warn(retiredOptionWarning(`react({ ${key} })`, key));
-  }
-  for (const key of CONFIGURATION_FILE_OPTIONS) {
-    if (options[key] !== undefined) logger.warn(configurationFileWarning(`react({ ${key} })`, key));
-  }
-  for (const key of PAGES_FOLDER_KEYS) {
-    if (options[key] !== undefined) logger.warn(pagesFolderWarning(`react({ ${key} })`, key));
-  }
-  if (options.vendorChunk !== undefined) {
-    logger.warn(
-      `react({ vendorChunk: ${JSON.stringify(options.vendorChunk)} }) has no effect: the client build reads it from ` +
-        'options["@putnami/web:generate"].react.vendorChunk in putnami.json, or under putnami.react: in a ' +
-        'configuration file (conf/.env.yaml).',
-    );
-  }
-  if (options.publicFolder !== undefined && options.publicFolder !== served.publicFolder) {
-    logger.warn(
-      `react({ publicFolder: ${JSON.stringify(options.publicFolder)} }) has no effect: the pages are served from ` +
-        `${JSON.stringify(served.publicFolder)}. Set publicFolder under putnami: in a configuration file ` +
-        '(conf/.env.yaml), which the generate step, the client build and the server all read.',
-    );
-  }
-  if (options.assetsDir !== undefined && options.assetsDir !== served.assetsDir) {
-    logger.warn(
-      `react({ assetsDir: ${JSON.stringify(options.assetsDir)} }) has no effect: the server reads assetsDir ` +
-        'under putnami: in a configuration file, or PUTNAMI_ASSETS_DIR.',
-    );
-  }
-}
+export type ReactOptions = Partial<
+  Omit<InferConfig<typeof PutnamiReactConfig>, (typeof CONFIGURATION_FILE_ONLY_KEYS)[number]>
+> &
+  PutnamiReactConfigExtras;
 
-/** The settings that name the pages folder, which react() leaves to the configuration files. */
-const PAGES_FOLDER_OPTIONS: readonly string[] = [...PAGES_FOLDER_KEYS, 'scanFolder', 'autoScan'];
-
-/** The options without the ones that name the pages folder. */
-function withoutPagesFolder(options: ReactOptions | undefined): ReactOptions | undefined {
-  if (!options) return undefined;
+/** The runtime settings of the options, without a setting only the configuration files hold. */
+function runtimeSettings(options: ReactOptions | undefined): Partial<InferConfig<typeof PutnamiReactConfig>> {
+  if (!options) return {};
+  const configurationFileOnly: readonly string[] = CONFIGURATION_FILE_ONLY_KEYS;
   return Object.fromEntries(
-    Object.entries(options).filter(([key]) => !PAGES_FOLDER_OPTIONS.includes(key)),
-  ) as ReactOptions;
+    Object.entries(options).filter(
+      ([key]) => Object.hasOwn(PutnamiReactConfig.schema, key) && !configurationFileOnly.includes(key),
+    ),
+  );
 }
 
 /**
@@ -308,9 +220,14 @@ export const react = (pConfig?: ReactOptions) => {
   // The putnami: settings and the pages folder come from the configuration
   // files alone, as the generate step and the client build read them.
   const putnami = useConfig(PutnamiConfig);
-  const reactConf = useConfig(PutnamiReactConfig, { confInit: withoutPagesFolder(pConfig) });
-  if (pConfig) warnIgnoredOptions(pConfig, putnami);
+  const reactConf = useConfig(PutnamiReactConfig, { confInit: runtimeSettings(pConfig) });
   warnRetiredPagesFolderSettings();
-  const config = { ...putnami, ...reactConf, page: pConfig?.page, notFound: pConfig?.notFound };
+  const config = {
+    ...putnami,
+    ...reactConf,
+    page: pConfig?.page,
+    notFound: pConfig?.notFound,
+    preloadedModule: pConfig?.preloadedModule,
+  };
   return new ReactPlugin(config);
 };

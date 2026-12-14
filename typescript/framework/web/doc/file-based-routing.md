@@ -1,6 +1,6 @@
 # File-based Routing
 
-Putnami React uses file-based routing to automatically generate routes from your file structure. This convention-over-configuration approach makes routing intuitive and maintainable.
+`@putnami/web` uses file-based routing to automatically generate routes from your file structure. This convention-over-configuration approach makes routing intuitive and maintainable.
 
 ## Basic Concepts
 

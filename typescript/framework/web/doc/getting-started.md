@@ -39,7 +39,7 @@ Create `src/app/page.tsx`:
 export default function HomePage() {
   return (
     <div>
-      <h1>Welcome to Putnami React</h1>
+      <h1>Welcome to @putnami/web</h1>
       <p>Your first SSR React app!</p>
     </div>
   );

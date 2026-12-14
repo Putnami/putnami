@@ -47,11 +47,8 @@ stable declaration/artifact provenance. It does not copy the scheduler's
 volatile source binding into `capabilities.json`; indexing systems compute
 integrity against the revision they selected. A complete scheduler
 `sourceRoot`/`sourceBinding` stamp remains required for generated feature
-evidence. During a rolling CLI upgrade, a complete
-legacy stamp publishes only the protocol-v1 activation contract (and no feature
-evidence), so bundled loader/config behavior remains available without
-inventing v2 provenance. Partially present or malformed binding metadata fails
-closed.
+evidence. A stamp without `sourceRoot`, or with partially present or malformed
+binding metadata, fails closed.
 
 New features belong on their native module with `.feature(...)`. API, event,
 data, migration, DI, and generated-client plugins beneath that module populate

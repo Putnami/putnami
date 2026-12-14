@@ -1,6 +1,6 @@
 # Document Management
 
-Putnami React provides document helpers for managing HTML document metadata, SEO, and head elements. These helpers work on both server and client.
+`@putnami/web` provides document helpers for managing HTML document metadata, SEO, and head elements. These helpers work on both server and client.
 
 ## Overview
 

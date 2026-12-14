@@ -28,8 +28,10 @@ under `putnami.react` (`putnami` for the shared ones) in a configuration file
 or in `CONFIG_DATA`; a value set there takes precedence over the one given to
 `react()`.
 
-`react()` logs a warning for an option it does not apply; see
-[Options with no effect](#options-with-no-effect).
+`react()` does not take the settings that only the configuration files hold:
+the shared `putnami:` settings (`publicFolder`, `assetsDir`, `port`,
+`skipLoading`), the pages folder (`scanPath`, `scanRoots`) and `vendorChunk`.
+TypeScript rejects them in a `react({...})` call.
 
 ## Configuration Reference
 
@@ -38,8 +40,9 @@ or in `CONFIG_DATA`; a value set there takes precedence over the one given to
 The pages live in `src/app` unless a configuration file names another folder
 under `putnami.react:`. The generate step and the server both read it there,
 so the server loads the routes from the folder the generate step wrote them
-from. Set it nowhere else: `scanPath` or `scanRoots` given to `react()`, or in
-`putnami.json` or `package.json#putnami`, takes no effect and logs a warning.
+from. Set it nowhere else: `react()` does not take `scanPath` nor `scanRoots`,
+and the same keys in `putnami.json` or `package.json#putnami` take no effect
+and log a warning.
 
 #### `scanPath`
 
@@ -382,10 +385,8 @@ putnami:
 Set them there, not in `react()` nor in `putnami.json`: the generate step, the
 client build and the server all read them from the configuration files, so the
 prerendered pages, the client scripts and the route manifest land in the folder
-the server serves. `react({ publicFolder })` takes no effect and logs a warning
-when it names another folder; `react({ port })`, `react({ skipLoading })` and
-the same keys in `putnami.json` or `package.json#putnami` take no effect and log
-a warning.
+the server serves. `react()` does not take them, and the same keys in
+`putnami.json` or `package.json#putnami` take no effect and log a warning.
 
 ## Configuration File
 
@@ -486,8 +487,8 @@ react({
 The production client build is always minified, split into chunks and built
 without source maps, and its scripts are written under `react/` in
 `.gen/<publicFolder>/`.
-`react()` still accepts the options earlier versions of this page showed, and
-logs a warning for each one it is given:
+The generate step logs a warning for each of these keys it is given in
+`putnami.json` or `package.json#putnami`:
 
 | Option | What happens instead |
 |---|---|
@@ -498,8 +499,7 @@ logs a warning for each one it is given:
 | `assetsDir` | The server reads it under `putnami:` in a configuration file, or from `PUTNAMI_ASSETS_DIR`. |
 | `port`, `skipLoading` | The server reads them under `putnami:` in a configuration file. |
 | `scanPath`, `scanRoots` | The generate step and the server read them under `putnami.react:` in a configuration file: see [Pages Folder](#pages-folder). |
-| `scanFolder`, `autoScan` | The pages folder is `scanPath` or `scanRoots` under `putnami.react:` in a configuration file. Remove the option, from `react()` or from a configuration file. |
-| `vendorChunk` | The client build reads it from `options["@putnami/web:generate"].react` in `putnami.json`, or under `putnami.react:` in a configuration file: see [`vendorChunk`](#vendorchunk). |
+| `scanFolder`, `autoScan` | The pages folder is `scanPath` or `scanRoots` under `putnami.react:` in a configuration file. Remove the option; the server warns about it under `putnami.react:` in a configuration file too. |
 
 The client build runs in a Bun process of its own, started from the Bun that
 runs the build: `BUN_PATH` is not read, so the build cannot run a Bun other

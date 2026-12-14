@@ -229,7 +229,7 @@
             "kind": "acceptance",
             "checks": [
               "a-pages-folder-in-the-generation-configuration-warns",
-              "a-pages-folder-in-react-warns",
+              "react-takes-no-configuration-file-setting",
               "the-generate-step-and-the-server-read-one-pages-folder"
             ]
           }
@@ -266,12 +266,9 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "a-public-folder-other-than-the-served-one-warns",
               "a-retired-generation-key-warns",
               "a-retired-react-option-warns",
-              "a-runtime-option-reaches-the-application",
-              "a-server-option-in-react-warns",
-              "a-build-option-in-react-warns"
+              "a-runtime-option-reaches-the-application"
             ]
           }
         },

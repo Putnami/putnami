@@ -1,9 +1,8 @@
 # Capability Manifest Protocol
 
 > **Status: v2 producers, v1/v2 readers.** This package freezes the v1 wire
-> contract for compatibility and implements the current v2 contract. A complete
-> legacy scheduler stamp may still select the documented v1 compatibility
-> behavior.
+> contract for compatibility and implements the current v2 contract. No
+> producer emits v1; persisted v1 documents stay readable.
 
 Both wire versions are live. v1 is frozen: its types, API, diagnostics, and
 fixture corpus stay as they were so existing documents keep validating and
@@ -76,10 +75,9 @@ generates the bundled entrypoint. This captures loaders emitted by later hooks
 such as `@putnami/web`'s `react-loader`. Reconciliation strictly parses and
 semantically validates the document it finds and reconciles loader activation in
 that same version, rejects registry-key or path conflicts, canonical-sorts every
-collection, and publishes the result atomically. The rolling v1 aggregation path
-in the application producer is reachable only under a complete legacy scheduler
-stamp; it refuses a v2 dependency manifest with an explicit
-no-lossy-projection error rather than downgrading it.
+collection, and publishes the result atomically. The application producer
+aggregates only v2 dependency manifests; it refuses a v1 dependency manifest
+rather than inventing the identity, migration kind, and declaration v2 needs.
 
 This convention deliberately does not reconstruct runtime config validators
 from `configDefinitions[].fields`: that projection is review metadata and is
@@ -89,10 +87,7 @@ the constructed application graph, and startup verifies every manifest config
 path is present before the DI container is built.
 
 **V1 provenance** is `{ project, package?, version?, sourceKind ∈ {framework, manual, generated}, evidencePath? }`.
-The wire protocol requires `project` and `sourceKind`; when the Go and
-TypeScript application emitters take the v1 compatibility path they apply the
-stronger inventory contract that every emitted contribution also has `package`,
-resolved `version`, and `evidencePath`.
+The wire protocol requires `project` and `sourceKind`.
 
 A **`requiredCapability`** expresses a logical capability that depends on a set
 of other capability kinds. Example: a `sql` capability `requires`
@@ -300,8 +295,8 @@ to `<project>/schema/capabilities.json`:
 - the `@putnami/application` capabilities producer, whose activation metadata is
   then reconciled by the TypeScript extension's build step.
 
-Both stamp `ProtocolVersionV2` unless a complete legacy scheduler stamp selects
-the v1 compatibility path.
+Both stamp `ProtocolVersionV2`. The Go emitter publishes nothing for a complete
+source-unbound scheduler stamp; the TypeScript producer refuses it.
 
 **Consumers** read the committed manifest, never a re-derivation of it:
 

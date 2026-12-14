@@ -37,9 +37,8 @@ package capabilities
 
 // ProtocolVersion is the frozen v1 capabilities-manifest protocol version: the
 // version schemas/capabilities.json pins and v1 readers accept. Current
-// producers stamp ProtocolVersionV2; v1 stays readable for existing documents
-// and for the legacy scheduler compatibility path, and its shape, API, and
-// diagnostics do not change.
+// producers stamp ProtocolVersionV2; v1 stays readable for existing documents,
+// and its shape, API, and diagnostics do not change.
 const ProtocolVersion = 1
 
 // Canonical filenames and paths used by the protocol.

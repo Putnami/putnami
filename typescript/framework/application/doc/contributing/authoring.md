@@ -36,10 +36,8 @@ keeps `package` requirements satisfiable. Indexers resolve package versions and
 compute capability integrity from the selected build/revision; the scheduler
 snapshot remains available for generated feature evidence. `CapabilityInventoryContributor`
 supplies static route/OpenAPI/proto and discoverer metadata; OpenAPI/proto
-entries are retained only when their actual artifacts exist. A complete legacy
-stamp without source bindings emits only a protocol-v1 activation manifest and
-no feature evidence, preserving bundled loader/config behavior across a rolling
-CLI upgrade without inventing v2 provenance.
+entries are retained only when their actual artifacts exist. The producer
+emits only protocol v2; it never emits a v1 manifest.
 
 A stamp whose packages all carry `sourceBindingUnavailable: true` with an empty
 `sourceBinding` comes from a workspace root Git does not manage. It means the

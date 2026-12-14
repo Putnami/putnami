@@ -1,6 +1,6 @@
 # Forms & Actions
 
-Forms in Putnami React use progressive enhancement - they work without JavaScript, but provide a better experience with it. This guide covers form submission patterns, validation, and best practices.
+Forms in `@putnami/web` use progressive enhancement - they work without JavaScript, but provide a better experience with it. This guide covers form submission patterns, validation, and best practices.
 
 ## Overview
 

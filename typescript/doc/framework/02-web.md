@@ -44,11 +44,11 @@ configuration file, so both read one setting. The build writes to, and the serve
 serves, the `publicFolder` set under `putnami:` in a configuration file. The
 production client build is always minified and split, with no source maps.
 
-`react()` does not apply `publicFolder`, `port`, `skipLoading`, `scanPath`,
-`scanRoots`, `scanFolder`, `autoScan`, `minify`, `sourcemap`, `splitting`,
-`buildEnable` or `scriptsFolder`, and logs a warning for each one it is given.
-`putnami.json` does not set `publicFolder` nor the pages folder either: the
-generate step reads them from the configuration files, as the server does.
+`react()` does not take `publicFolder`, `assetsDir`, `port`, `skipLoading`,
+`scanPath`, `scanRoots` or `vendorChunk`: these settings live in the
+configuration files. `putnami.json` does not set `publicFolder` nor the pages
+folder either: the generate step reads them from the configuration files, as
+the server does.
 
 React routes enable security headers and action CSRF validation by default.
 Opting out is explicit; see [Security defaults](#security-defaults).

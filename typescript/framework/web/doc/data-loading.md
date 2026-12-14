@@ -1,6 +1,6 @@
 # Data Loading
 
-Data loading in Putnami React happens on the server before rendering, ensuring fast initial page loads and SEO-friendly content. This guide covers loaders, actions, and best practices for data fetching.
+Data loading in `@putnami/web` happens on the server before rendering, ensuring fast initial page loads and SEO-friendly content. This guide covers loaders, actions, and best practices for data fetching.
 
 ## Overview
 
