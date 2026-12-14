@@ -24,7 +24,7 @@ Do not use this package for:
 | `DOCUMENT_KIND` | `resultEnvelope`, `sessionStreamRecord`, `sessionFile`, `sessionPlanFile`, `reportFile` |
 | `validateSessionStream(live, artifact)` | The violations of a JSONL stream against its session artifact |
 | `runSucceeded(run)` | The unified success verdict of a run summary; `aborted` is a third outcome |
-| `ResultV2`, `Result`, `isResult`, `isResultError` | Result types; version 1 is kept for reading older output |
+| `ResultV2`, `ResultV1`, `isResultV1`, `isResultError` | Result types; version 1 is kept for reading older output |
 | `machineOutputBudgetFor`, `sanitizeMachineOutputValue` | The bounded JSONL profile's budgets and sanitizer |
 
 ## Reading one result
@@ -67,8 +67,9 @@ if (!runSucceeded(result.run)) {
 ## Versions
 
 `protocolVersion: 2` marks a version-2 document. A document **without** the field
-is version 1 — the `Result` / `ResultError` types are kept exported for reading
+is version 1 — the `ResultV1` / `ResultError` types are kept exported for reading
 output recorded by older CLI builds, not for producing anything new.
+`isResultV1` refuses a document that carries `protocolVersion`, whatever its value.
 
 ## Contract ownership
 

@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { specTest } from '@putnami/spectest';
 import {
-  isResult,
+  isResultV1,
   isResultError,
   RESULT_ERROR_CODE,
-  RESULT_SCHEMA_ID,
+  RESULT_V1_SCHEMA_ID,
   RESULT_STATUS,
-  type Result,
+  type ResultV1,
   type ResultError,
 } from '../src/index';
 
@@ -34,14 +34,14 @@ const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as JsonSchema;
 
 describe('CLI result-envelope protocol conformance', () => {
   it('agrees with the schema $id constant', () => {
-    expect(schema.$id).toBe(RESULT_SCHEMA_ID);
+    expect(schema.$id).toBe(RESULT_V1_SCHEMA_ID);
   });
 
-  it('Result fields match the schema properties', () => {
-    // Required<Result> forces every field (including the optional data/error) to
+  it('ResultV1 fields match the schema properties', () => {
+    // Required<ResultV1> forces every field (including the optional data/error) to
     // be present, so adding a field to the interface fails to compile until it
     // is listed here and, in turn, added to the schema.
-    const sample: Required<Result> = {
+    const sample: Required<ResultV1> = {
       command: 'build',
       status: 'success',
       data: null,
@@ -83,13 +83,13 @@ describe('result guards', () => {
     () => {
       // The version-1 envelope has no protocolVersion field at all: recorded
       // v1 output stays readable through the exported guard.
-      expect(isResult({ command: 'build', status: 'success', data: { ok: true }, exitCode: 0 })).toBe(true);
+      expect(isResultV1({ command: 'build', status: 'success', data: { ok: true }, exitCode: 0 })).toBe(true);
     },
   );
 
   it('accepts a valid failure result with an error', () => {
     expect(
-      isResult({
+      isResultV1({
         command: 'cloud status',
         status: 'failure',
         error: { code: 'auth', message: 'expired' },
@@ -99,13 +99,20 @@ describe('result guards', () => {
   });
 
   it('rejects malformed results', () => {
-    expect(isResult(null)).toBe(false);
-    expect(isResult({ status: 'success', exitCode: 0 })).toBe(false); // missing command
-    expect(isResult({ command: 'x', status: 'done', exitCode: 0 })).toBe(false); // bad status
-    expect(isResult({ command: 'x', status: 'success', exitCode: '0' })).toBe(false); // exitCode not a number
-    expect(isResult({ command: 'x', status: 'failure', exitCode: 1, error: { code: 'nope', message: 'm' } })).toBe(
+    expect(isResultV1(null)).toBe(false);
+    expect(isResultV1({ status: 'success', exitCode: 0 })).toBe(false); // missing command
+    expect(isResultV1({ command: 'x', status: 'done', exitCode: 0 })).toBe(false); // bad status
+    expect(isResultV1({ command: 'x', status: 'success', exitCode: '0' })).toBe(false); // exitCode not a number
+    expect(isResultV1({ command: 'x', status: 'failure', exitCode: 1, error: { code: 'nope', message: 'm' } })).toBe(
       false,
     ); // bad error code
+  });
+
+  it('rejects a document that carries protocolVersion', () => {
+    const v1 = { command: 'build', status: 'success', exitCode: 0 };
+    expect(isResultV1(v1)).toBe(true);
+    expect(isResultV1({ ...v1, protocolVersion: 2 })).toBe(false);
+    expect(isResultV1({ ...v1, protocolVersion: 1 })).toBe(false);
   });
 
   it('validates result errors', () => {

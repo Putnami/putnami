@@ -15,7 +15,7 @@ import (
 // A serve iteration must not arm the file watcher until the server is actually
 // listening, or the watcher's own startup writes restart the server it just
 // started. Readiness is the typed `ready` event of runtime event protocol v2
-// (protocols/runtime/doc/05-event-v2.md), which every first-party serve wrapper
+// (protocols/runtime/doc/02-event-format.md#ready), which every first-party serve wrapper
 // emits through the extension SDK's shared forwarder.
 //
 // The consumer contract the protocol states is: arm on the FIRST `ready` event

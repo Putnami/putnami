@@ -9,7 +9,7 @@
  * The canonical source of the v1 shape is the JSON schema at
  * `protocols/cli/schemas/result.json` (`$id`
  * `https://putnami.dev/schemas/putnami-cli-result.json`), also implemented in Go
- * as `go.putnami.dev/protocol/cli` (`Result`/`ResultError`).
+ * as `go.putnami.dev/protocol/cli` (`ResultV1`/`ResultError`).
  *
  * These types are hand-authored and kept in lock-step with the schema by
  * `test/protocol-conformance.test.ts` — the TypeScript analog of the Go
@@ -27,9 +27,9 @@ export * from './session-reporting';
 export * from './session-subscribers';
 
 /** The `$id` of the version-1 result-envelope JSON schema. */
-export const RESULT_SCHEMA_ID = 'https://putnami.dev/schemas/putnami-cli-result.json' as const;
+export const RESULT_V1_SCHEMA_ID = 'https://putnami.dev/schemas/putnami-cli-result.json' as const;
 
-/** `Result.status` values. */
+/** `ResultV1.status` values. */
 export const RESULT_STATUS = {
   success: 'success',
   failure: 'failure',
@@ -54,7 +54,7 @@ export const RESULT_ERROR_CODE = {
 /** The stable error class carried by a failed result. */
 export type ResultErrorCode = (typeof RESULT_ERROR_CODE)[keyof typeof RESULT_ERROR_CODE];
 
-/** The error member of a failed {@link Result}. */
+/** The error member of a failed {@link ResultV1}. */
 export interface ResultError {
   /** Stable error class matching the exit-code taxonomy. */
   code: ResultErrorCode;
@@ -69,7 +69,7 @@ export interface ResultError {
  * `--output=json` mode. Current builds emit {@link ResultV2}; this shape reads
  * documents without `protocolVersion`.
  */
-export interface Result {
+export interface ResultV1 {
   /** Full command path, e.g. "build" or "cloud status". */
   command: string;
   /** "success" or "failure". */
@@ -96,12 +96,19 @@ export function isResultError(value: unknown): value is ResultError {
   );
 }
 
-/** Reports whether value conforms to the {@link Result} shape. */
-export function isResult(value: unknown): value is Result {
+/**
+ * Reports whether value conforms to the {@link ResultV1} shape. A document that
+ * carries a `protocolVersion` member is not version 1, whatever its value: only
+ * its absence marks version 1, as the Go reader rules.
+ */
+export function isResultV1(value: unknown): value is ResultV1 {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
   const obj = value as Record<string, unknown>;
+  if (Object.hasOwn(obj, 'protocolVersion')) {
+    return false;
+  }
   if (typeof obj['command'] !== 'string') {
     return false;
   }

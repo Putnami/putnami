@@ -14,7 +14,7 @@ package runtime
 // task:event / task:end / session:end, stamped protocolVersion: 2 — belongs to
 // protocols/cli (its doc/02-result-v2.md). This package owns the INNER event
 // that travels in a task:event record's `event` member, and versions it here;
-// see doc/05-event-v2.md. The unversioned job:* envelopes this package used to
+// see doc/02-event-format.md#who-owns-what. The unversioned job:* envelopes this package used to
 // declare beside it were deleted rather than frozen once their last producer was
 // removed, so the outer record now has exactly one owner rather than one live
 // owner and one frozen one.

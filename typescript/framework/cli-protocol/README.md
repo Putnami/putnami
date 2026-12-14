@@ -27,10 +27,11 @@ hand-authored and kept in lock-step with the schema by a conformance test (the
 TypeScript analog of the Go `drift_test.go`).
 
 ```ts
-import { type Result, isResult, RESULT_STATUS } from '@putnami/cli-protocol';
+import { type ResultV1, isResultV1, RESULT_STATUS } from '@putnami/cli-protocol';
 
-const parsed: unknown = JSON.parse(await runPutnami('build', '--output=json'));
-if (isResult(parsed) && parsed.status === RESULT_STATUS.failure) {
+// Output an older build recorded under --output=json, before protocolVersion 2.
+const parsed: unknown = JSON.parse(await readRecordedOutput('build.json'));
+if (isResultV1(parsed) && parsed.status === RESULT_STATUS.failure) {
   console.error(`${parsed.command} failed (${parsed.error?.code}): ${parsed.error?.message}`);
   if (parsed.error?.next) console.error(`Next: ${parsed.error.next}`);
   process.exit(parsed.exitCode);
@@ -43,11 +44,11 @@ When present, `ResultError.next` is a suggested recovery command or documentatio
 
 | Symbol | Purpose |
 |--------|---------|
-| `Result` / `ResultError` | The `--output=json` envelope types |
+| `ResultV1` / `ResultError` | The version-1 `--output=json` envelope types, for output recorded by older builds |
 | `ResultStatus` / `RESULT_STATUS` | `success` \| `failure` |
 | `ResultErrorCode` / `RESULT_ERROR_CODE` | `usage` \| `auth` \| `api` \| `signal` \| `failure` |
-| `isResult` / `isResultError` | Runtime type guards |
-| `RESULT_SCHEMA_ID` | `$id` of the canonical JSON schema |
+| `isResultV1` / `isResultError` | Runtime type guards; `isResultV1` refuses a document that carries `protocolVersion` |
+| `RESULT_V1_SCHEMA_ID` | `$id` of the version-1 JSON schema |
 
 ## Machine contract version 2
 

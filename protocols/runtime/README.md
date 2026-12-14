@@ -32,8 +32,9 @@ Use this package when implementing a job runner, reading extension output, or bu
 
 - **v2** (`v: 2`, `ProtocolVersion`) — the nine event types plus the typed
   `ready` event; every emitter writes it, and CLI contract 3 requires it.
-  [`doc/02-event-format.md`](doc/02-event-format.md) (envelope and event types),
-  [`doc/05-event-v2.md`](doc/05-event-v2.md) (`ready` and negotiation),
+  [`doc/02-event-format.md`](doc/02-event-format.md) (envelope, event types,
+  [`ready`](doc/02-event-format.md#ready) and
+  [negotiation](doc/02-event-format.md#choosing-a-version-negotiation)),
   [`schemas/event-v2.json`](schemas/event-v2.json), corpus `fixtures/v2/`.
 - **v1** (`v: 1`) — the nine event types without `ready`; parsed and validated
   here, written by no emitter. [`schemas/event.json`](schemas/event.json),
@@ -77,7 +78,7 @@ a producer-less, consumer-less protocol is deleted rather than frozen.
   It pins the one successful outcome, dry-run and failure omission, missing and
   duplicate rejection, CAS conflict, and the immutable ref retained across a
   later channel move.
-- Prose: [`doc/`](doc), from workload types through the v2 event format.
+- Prose: [`doc/`](doc), from workload types through the output contract.
 
 ## Test cases
 
