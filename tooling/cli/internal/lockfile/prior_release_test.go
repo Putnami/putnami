@@ -471,6 +471,8 @@ func TestCompatibilityBudgetDocumentMatchesTheCode(t *testing.T) {
 			MinSupportedVersion, MaxSupportedVersion, DefaultWriteVersion),
 		fmt.Sprintf("implements CLI ↔ extension contract %d", protocolcli.CurrentContract),
 		fmt.Sprintf("at most at the latest contract it reads (currently %d)", protocolcli.LatestContract),
+		fmt.Sprintf("| %d – %d, at least what the manifest's vocabulary requires",
+			protocolcli.CurrentContract, protocolcli.LatestContract),
 		fmt.Sprintf("carries machine result protocol version %d", protocolcli.ResultProtocolVersion),
 		fmt.Sprintf("every version from 1 to the reader's own (currently %d)", protocolcli.CommandSurfaceVersion),
 	}

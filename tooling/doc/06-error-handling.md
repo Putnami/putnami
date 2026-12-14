@@ -13,7 +13,7 @@ In text mode (default), errors are printed to stderr:
 With `--output=jsonl`, each task writes `task:start`, `task:event` and `task:end` records, and the run ends with one `session:end` record. A diagnostic of a task is the `event` of a `task:event` record:
 
 ```jsonl
-{"protocolVersion":2,"record":"task:event","time":"2026-10-24T10:15:30Z","identity":{"key":"/apps/web:build~compile","scope":"project","project":{"id":"/apps/web","name":"web"},"task":{"name":"build~compile","command":"build","step":"compile","kind":"build"}},"event":{"type":"diagnostic","severity":"error","message":"Cannot find name 'foo'","code":"TS2304","location":{"file":"src/app.ts","line":10,"column":5}}}
+{"protocolVersion":2,"record":"task:event","time":"2026-10-24T10:15:30Z","identity":{"key":"/apps/web:build~compile","scope":"project","provider":{"extension":"@putnami/typescript"},"project":{"id":"/apps/web","name":"web"},"task":{"name":"build~compile","command":"build","step":"compile","kind":"build"}},"event":{"type":"diagnostic","severity":"error","message":"Cannot find name 'foo'","code":"TS2304","location":{"file":"src/app.ts","line":10,"column":5}}}
 ```
 
 The `task:end` record carries the task's `status` (`success`, `failed`, `canceled` or `skipped`) and `session:end` the verdict of the run; the fields are in the [machine result contract](https://github.com/Putnami/putnami/blob/main/protocols/cli/doc/02-result-v2.md).

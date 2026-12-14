@@ -20,9 +20,9 @@ The installer verifies the download against the registry's SHA-256 and never use
 | `--version <v>` | `PUTNAMI_VERSION` | Channel (`latest`, `stable`, `canary`) or exact version; default `latest` |
 | `--install-dir <dir>` | `PUTNAMI_INSTALL_DIR` | Install as `putnami` in this directory |
 | `--no-agent-hosts` | `PUTNAMI_NO_AGENT_HOSTS=1` | Leave the Claude Code and Codex configuration alone |
-| | `PUTNAMI_REGISTRY_URL` | Registry to install from; plain `http` is refused unless it is loopback |
+| | `PUTNAMI_REGISTRY_URL` | Registry to install from; plain `http` is refused unless it is loopback or `PUTNAMI_ALLOW_INSECURE_REGISTRY=1` is set |
 
-To install an older CLI, pass its version: `curl -fsSL https://putnami.dev/install.sh | bash -s -- --version 1.2.3`. To make one workspace run an older CLI without touching the installed one, use `putnami pin 1.2.3`.
+`install.sh --help` lists the remaining options. To install an older CLI, pass its version: `curl -fsSL https://putnami.dev/install.sh | bash -s -- --version 1.2.3`. To make one workspace run an older CLI without touching the installed one, use `putnami pin 1.2.3`.
 
 To run one extension command in any directory, with no workspace, use the run form (`--run <command>` or `PUTNAMI_RUN` set the same value). It installs the CLI, pins the extension for your user, and runs `putnami <command>`:
 
@@ -113,7 +113,7 @@ These built-in commands manage workspace infrastructure. `putnami help <command>
 - An extension is a workspace project: `putnami test <project>` and `putnami package <project>` work on it.
 - `putnami upgrade` works against the `stable` channel. An extension or template that `putnami.workspace.json` pins to one exact release gets its new release written to that pin and to `putnami.lock.json`; ranges, channels and unpinned entries stay as they are. See the [Upgrade Putnami](/docs/how-to/upgrade-putnami) guide.
 - A fresh checkout, a new worktree or a CI runner runs `putnami install` once before its first command, and again only when `putnami.lock.json` or an extension's lockfile changed. Set `PUTNAMI_NO_AUTO_INSTALL=1` to turn it off, for a pipeline that installs explicitly.
-- `install`, `init` and `upgrade` write agent host hooks into `.claude/settings.json` (Claude Code) and `.codex/hooks.json` (Codex), keeping every entry they did not write. `putnami doctor` reports a host whose hook file lacks them.
+- `install`, `init` and `upgrade` write the host hooks an extension declares into `.claude/settings.json` (Claude Code) and `.codex/hooks.json` (Codex) when the workspace opts into that extension's agent content and binds the collaboration contract the hooks need. They keep every entry they did not write and remove their own when the opt-in or the binding goes away. `putnami doctor` reports a host whose hook file lacks them.
 - `putnami doctor --environment` reports, read-only, the environment cached tasks will receive: for each selected project, the inherited variables its extensions' catalogs class (with the line to write for a setting that contradicts the configuration), the machine files that exist, its unlocked sources, and the extensions that declare no catalog.
 - `putnami config` merges three scopes, a later one overriding an earlier one: `~/.putnami/config.json` (user-wide), `putnami.workspace.json` at the workspace root, and the `putnami.json` of the current directory when it is not the root. `PUTNAMI_REGISTRY_URL` overrides the registry the CLI updates from (default `https://put.putnami.dev`).
 - `putnami cache clean` deletes this repository's shared build cache, `--all` every repository's store; `cache verify` runs the workspace gate twice and fails on a cache key or restore that differs.
@@ -177,7 +177,7 @@ putnami build frontend                       # Group (from groups)
 putnami build /a,/b,-/c                      # Union and subtraction
 ```
 
-`.` targets the current project, or all projects under the current directory. `--tag` overrides the workspace `excludeTags` for the tags it matches. `--impacted` compares against `--baseline`; without it, the workspace `baseline`, then the trunk (`origin/HEAD`, `origin/main`, `origin/master`, local `main`/`master`).
+`.` targets the current project, or all projects under the current directory. `--tag` overrides the workspace `excludeTags` for the tags it matches. `--impacted` compares against `--baseline`; [Dependency graph and `--impacted`](01-workspace.md#dependency-graph-and---impacted) gives how the baseline resolves when it is omitted.
 
 With no target, a feature branch targets the projects impacted against the trunk, and `main`/`master` targets the projects impacted since the last run of the same command, or all projects when there is none. Use `.` for current-directory scope instead.
 
@@ -222,6 +222,8 @@ With no target, a feature branch targets the projects impacted against the trunk
 | `--no-color` | Disable color output |
 | `--trace-profile <path>` | Collect trace events (Chrome trace format) |
 <!-- catalog:flags:generated:end -->
+
+`--debug` implies `--verbose`. `putnami --version` (`-V`) prints the CLI version.
 
 A core command that does not declare a flag refuses it: `putnami projects list --dry-run` fails. `--profile` resolves from the flag, then `PUTNAMI_PROFILE`, then the workspace `profile`, then `dev`.
 

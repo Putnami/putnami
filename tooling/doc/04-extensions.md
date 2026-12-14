@@ -336,7 +336,7 @@ The shipped providers are [`@putnami/github-collaboration`](../github-collaborat
 
 ## The JSONL event protocol
 
-Extensions communicate with the CLI via JSON Lines on stdout. Each line is a JSON object with protocol version `v: 2` and a `type` field. An extension that emits v1 does not load: a script that emits JSONL by hand must stamp `"v": 2` on every line. Stderr is reserved for human-readable diagnostic output.
+Extensions communicate with the CLI via JSON Lines on stdout. Each line is a JSON object with protocol version `v: 2` and a `type` field. A job stream line stamped v1 is rejected: a script that emits JSONL by hand must stamp `"v": 2` on every line. Stderr is reserved for human-readable diagnostic output.
 
 ### Invocation
 
@@ -697,7 +697,7 @@ hook that only writes generated sources, and raise it for a hook that must
 observe what the others generated — for example one that imports the workload
 entry point.
 
-A `preBuild` hook runs once per extension and project before the first job, with a 120-second default timeout, and returns exports and assets in a JSONL `summary` event that stays at `"v": 1`. A file a hook writes inside a task's declared directory output is gone once that task executes or is restored: write outside declared outputs, or under a subpath the task cedes (`excludes`) or preserves (`preserves`). `onInstall` hooks run when the extension is installed.
+A `preBuild` hook runs once per extension and project before the first job, with a 120-second default timeout, and returns exports and assets in a JSONL `summary` event on a separate channel that stays at `"v": 1`. A file a hook writes inside a task's declared directory output is gone once that task executes or is restored: write outside declared outputs, or under a subpath the task cedes (`excludes`) or preserves (`preserves`). `onInstall` hooks run when the extension is installed.
 
 ## Registering local extensions
 
@@ -716,7 +716,7 @@ Paths can be relative (resolved from workspace root) or absolute. Each path must
 
 ## Command priority
 
-When several extensions provide the same command name, every one that matches a project contributes to one plan. `priority` only orders the contributors: a higher value runs earlier (default 0), ties broken by extension name.
+When several extensions provide the same command name, every one that matches a project contributes to one plan. `priority` orders the contributors in the plan: a higher value comes first (default 0), ties prefer an extension the project lists, then the extension name.
 
 ```json
 {

@@ -137,7 +137,8 @@ advances the minor before 1.0 and the major after, `feat` the patch before 1.0
 and the minor after, `fix` and `perf` the patch; other commits advance nothing,
 and a commit that touches only `preview` or `experimental` projects of
 [`putnami.support.json`](../../protocols/support/README.md) a patch at most. A
-commit with no release tag is a pre-release, `<next>-<yyyymmddHHMMSS>-<sha>`.
+commit with no release tag is a pre-release, `<next>-<yyyymmddHHMMSS>-<sha>`, with
+`-<dirtyHash>` appended for a dirty tree.
 A shallow clone is refused: run `git fetch --unshallow --tags`.
 
 `putnami version tag --scope <line> --dry-run` prints the proposed tag and
@@ -180,7 +181,7 @@ A scope is not a project: only its `includes` run jobs. Set `activate: true` to
 make the scope directory a project too, for scope-shaped artifacts such as
 workspace-level infrastructure:
 
-```json
+```jsonc
 // cloud/putnami.json
 {
   "name": "cloud",

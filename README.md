@@ -34,8 +34,8 @@ You do not need Bun first. Putnami installs Bun under `~/.putnami` when the
 machine has no version that fits. The installer checks each download and never
 asks for `sudo`. [Getting started](https://putnami.dev/docs/getting-started)
 covers what you need and what comes next.
-[Installation](tooling/doc/02-cli.md#installation) covers every install
-option.
+[Installation](tooling/doc/02-cli.md#installation) covers the install
+options.
 
 ## A Go route, a typed TypeScript call
 

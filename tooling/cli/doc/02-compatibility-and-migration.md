@@ -139,8 +139,8 @@ design, not a missing feature.
 
 ## Extension contract stamp — `cliContract`
 
-This CLI implements CLI ↔ extension contract 4 and the additive contract 5,
-which covers the extension `agentContent` contribution. It loads a manifest
+This CLI implements CLI ↔ extension contract 4 and reads every later additive
+contract; contract 5 covers the extension `agentContent` contribution. It loads a manifest
 stamped at least at the contract its vocabulary requires — 4, or 5 for a
 manifest that declares agent content, higher for later vocabulary — and at most at the latest contract it reads (currently 40). The stamp is *earned*
 at package time — the packager validates the staged manifest strictly and
