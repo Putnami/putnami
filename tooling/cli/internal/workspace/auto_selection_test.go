@@ -83,6 +83,63 @@ func TestResolveAutoSelection_UnbornMainUsesAll(t *testing.T) {
 	}
 }
 
+// A repository whose only branch is the work branch has no trunk to compare
+// with, so a bare run covers every project and says why, instead of failing.
+func TestResolveAutoSelection_BranchWithoutATrunkUsesAll(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "safe-baseline", "a-branch-without-a-trunk-selects-every-project")
+	tmp := t.TempDir()
+	gitInitWithBaseline(t, tmp)
+	runGitForImpact(t, tmp, "branch", "-M", "work/x")
+
+	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	got, err := ResolveAutoSelection(ws, []string{"lint"}, nil)
+	if err != nil {
+		t.Fatalf("ResolveAutoSelection: %v", err)
+	}
+	want := AutoSelection{Mode: AutoSelectionAll, Branch: "work/x", Reason: AutoSelectionReasonNoTrunk}
+	if got != want {
+		t.Errorf("ResolveAutoSelection = %+v, want %+v", got, want)
+	}
+}
+
+// A branch whose trunk git cannot read because no git program runs names the
+// missing git, not a missing trunk.
+func TestResolveAutoSelection_BranchWithoutAGitProgramNamesGit(t *testing.T) {
+	tmp := t.TempDir()
+	gitInitWithBaseline(t, tmp)
+	runGitForImpact(t, tmp, "update-ref", "refs/remotes/origin/main", "HEAD")
+	runGitForImpact(t, tmp, "checkout", "-b", "work/x")
+	t.Setenv("PATH", t.TempDir())
+
+	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	got, err := ResolveAutoSelection(ws, []string{"lint"}, nil)
+	if err != nil {
+		t.Fatalf("ResolveAutoSelection: %v", err)
+	}
+	if got.Mode != AutoSelectionAll || got.Reason != AutoSelectionReasonNoRepository {
+		t.Errorf("ResolveAutoSelection = %+v, want all with reason no-repository", got)
+	}
+}
+
+// A branch whose repository git cannot read keeps git's error: the selection
+// does not widen to every project as if the trunk were missing.
+func TestResolveAutoSelection_UnreadableRepositoryStaysAnError(t *testing.T) {
+	tmp := t.TempDir()
+	gitInitWithBaseline(t, tmp)
+	runGitForImpact(t, tmp, "branch", "-M", "work/x")
+	runGitForImpact(t, tmp, "config", "core.repositoryformatversion", "1")
+	runGitForImpact(t, tmp, "config", "extensions.putnamiUnknown", "true")
+
+	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	got, err := ResolveAutoSelection(ws, []string{"lint"}, nil)
+	if err == nil {
+		t.Fatalf("ResolveAutoSelection = %+v, want git's error", got)
+	}
+	if !strings.Contains(err.Error(), "putnamiunknown") {
+		t.Errorf("error = %v, want it to name the unknown extension", err)
+	}
+}
+
 func TestResolveAutoSelection_MainPreviousBuildUsesLastSHA(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "safe-baseline", "trunk-builds-use-the-last-build-or-all")
 	tmp := t.TempDir()

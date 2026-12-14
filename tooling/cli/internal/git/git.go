@@ -3,6 +3,7 @@ package git
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -450,8 +451,18 @@ func ResolveTrunk(repoRoot string) (string, error) {
 	if ref := gitread.TrunkRef(repoRoot); ref != "" {
 		return ref, nil
 	}
-	return "", fmt.Errorf("resolve git trunk: no origin/HEAD, origin/main, origin/master, local main, or local master ref was found")
+	// TrunkRef answers "" for a git failure too. Listing the refs must succeed
+	// before a missing trunk is reported, so a repository git cannot read keeps
+	// its own error instead of widening the selection.
+	if _, err := gitread.Run(repoRoot, "for-each-ref", "--count=1", "--format=%(refname)"); err != nil {
+		return "", fmt.Errorf("resolve git trunk: %w", err)
+	}
+	return "", ErrNoTrunk
 }
+
+// ErrNoTrunk reports a repository git reads that has none of the trunk refs
+// ResolveTrunk looks for.
+var ErrNoTrunk = errors.New("resolve git trunk: no origin/HEAD, origin/main, origin/master, local main, or local master ref was found")
 
 // nearestEpicBaseline picks the candidate whose merge-base with HEAD is the
 // most recent by ancestry, among the configured epic branches and the trunk.

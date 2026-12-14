@@ -1,6 +1,7 @@
 package git
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -862,8 +863,26 @@ func TestResolveTrunk_ErrorWhenNoCandidateExists(t *testing.T) {
 	dir := initGitRepo(t)
 	runGit(t, dir, "branch", "-M", "feature")
 
-	if got, err := ResolveTrunk(dir); err == nil {
-		t.Fatalf("ResolveTrunk = %q, want error", got)
+	if got, err := ResolveTrunk(dir); !errors.Is(err, ErrNoTrunk) {
+		t.Fatalf("ResolveTrunk = %q, %v; want ErrNoTrunk", got, err)
+	}
+}
+
+// A repository git cannot read keeps git's error: it is not reported as a
+// repository with no trunk.
+func TestResolveTrunk_GitFailureIsNotAMissingTrunk(t *testing.T) {
+	t.Parallel()
+	dir := initGitRepo(t)
+	runGit(t, dir, "branch", "-M", "feature")
+	runGit(t, dir, "config", "core.repositoryformatversion", "1")
+	runGit(t, dir, "config", "extensions.putnamiUnknown", "true")
+
+	got, err := ResolveTrunk(dir)
+	if err == nil || errors.Is(err, ErrNoTrunk) {
+		t.Fatalf("ResolveTrunk = %q, %v; want git's own error", got, err)
+	}
+	if !strings.Contains(err.Error(), "putnamiunknown") {
+		t.Errorf("error = %v, want it to name the unknown extension", err)
 	}
 }
 

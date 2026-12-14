@@ -179,7 +179,7 @@ putnami build /a,/b,-/c                      # Union and subtraction
 
 `.` targets the current project, or all projects under the current directory. `--tag` overrides the workspace `excludeTags` for the tags it matches. `--impacted` compares against `--baseline`; [Dependency graph and `--impacted`](01-workspace.md#dependency-graph-and---impacted) gives how the baseline resolves when it is omitted.
 
-With no target, a feature branch targets the projects impacted against the trunk, and `main`/`master` targets the projects impacted since the last run of the same command, or all projects when there is none. Use `.` for current-directory scope instead.
+With no target, a feature branch targets the projects impacted against the trunk, and `main`/`master` targets the projects impacted since the last run of the same command, or all projects when there is none. A feature branch in a repository with no trunk ref, such as a new repository whose only branch is the work branch, targets all projects and says `all projects (no trunk branch)`. Use `.` for current-directory scope instead.
 
 ## Global flags
 

@@ -228,6 +228,7 @@ const (
 	AutoSelectionReasonTrunk      = model.AutoSelectionReasonTrunk
 
 	AutoSelectionReasonNoRepository = model.AutoSelectionReasonNoRepository
+	AutoSelectionReasonNoTrunk      = model.AutoSelectionReasonNoTrunk
 )
 
 // --- Lowercase spellings kept for this package's own call sites ---

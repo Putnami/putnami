@@ -141,6 +141,7 @@
           "checks": [
             "a-feature-branch-compares-with-the-trunk",
             "trunk-builds-use-the-last-build-or-all",
+            "a-branch-without-a-trunk-selects-every-project",
             "the-workspace-configured-baseline-wins",
             "every-run-states-its-base-and-its-origin"
           ]

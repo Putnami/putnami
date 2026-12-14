@@ -23,6 +23,8 @@ func printAutoProjectSelectionNote(w io.Writer, note autoProjectSelectionNote, c
 			detail = "all projects (first build on " + note.branch + ")"
 		case workspace.AutoSelectionReasonNoRepository:
 			detail = "all projects (no git repository)"
+		case workspace.AutoSelectionReasonNoTrunk:
+			detail = "all projects (no trunk branch)"
 		}
 		iox.Fprintf(w, "  · %s — %s\n", detail, projectCountSummary(count))
 	case workspace.AutoSelectionImpacted:

@@ -23,6 +23,11 @@ const (
 	// AutoSelectionReasonNoRepository is a workspace root Git does not manage:
 	// there is no baseline to compare with, so the run covers every project.
 	AutoSelectionReasonNoRepository AutoSelectionReason = "no-repository"
+	// AutoSelectionReasonNoTrunk is a branch other than main or master in a
+	// repository with no trunk ref, such as a new repository whose only branch
+	// is the work branch: there is no trunk to compare with, so the run covers
+	// every project.
+	AutoSelectionReasonNoTrunk AutoSelectionReason = "no-trunk"
 )
 
 // LastBuildLookup returns the last fully successful build SHA for a branch and
