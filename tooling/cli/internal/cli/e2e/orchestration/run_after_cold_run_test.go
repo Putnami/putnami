@@ -169,8 +169,39 @@ func TestTheRunAfterAColdRunDoesTheWorkOfARunInARow(t *testing.T) {
 	if !t.Failed() {
 		proves("cli/job-planning-execution", "single-engine",
 			"without-it-the-run-after-a-cold-run-does-the-work-of-a-run-in-a-row")
+		// The go case's workspace configures Go settings and a module proxy,
+		// and the unchanged run in a row keyed no task and started no job. It
+		// needs no provisioned lint tool, so a machine without them proves it
+		// too, where TestTheExtensionCounts skips the go case.
+		proves("cli/task-environment", "an-unchanged-go-workspace-with-settings-executes-no-task",
+			"the-go-case-with-settings-settles")
 	}
 
+}
+
+// TestARunInARowReadsNoMachineFileANullDeviceNames holds that a machine file
+// a variable points at /dev/null, as a CI runner points GIT_CONFIG_GLOBAL and
+// GIT_CONFIG_SYSTEM to turn git's user and system configuration off, is no
+// file a run reads: the go case keys it as absent, and an unchanged run in a
+// row reads nothing.
+func TestARunInARowReadsNoMachineFileANullDeviceNames(t *testing.T) {
+	repotest.Require(t)
+	clitest.RequireShell(t)
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	tc := extensionCaseNamed(t, "go")
+	tc.provisioned = nil
+	tc.command = []string{"build", "--all", "--max-parallel", "1"}
+	root := prepareExtensionCase(t, t.TempDir(), tc)
+	settle := func() { time.Sleep(fileindex.Margin + 100*time.Millisecond) }
+	settle()
+	countRun(t, root, tc.command...)
+	settle()
+	countRun(t, root, tc.command...)
+	settle()
+	if again := countRun(t, root, tc.command...); len(again.read) != 0 {
+		t.Errorf("an unchanged run in a row with GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM at %s read %v, want nothing", os.DevNull, again.read)
+	}
 }
 
 // keepFragmentDir returns what publishes a proof of t once the test cleared

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "go/go-environment",
+  "outcomes": [
+    "A setting that changes what a Go tool produces is written in the workspace configuration, the keys of the Go tasks that run the tool read it, and no Go task's output depends on an environment value its key does not read"
+  ],
+  "nonGoals": [
+    "How the CLI builds a task's environment and key from a catalog, which the CLI owns"
+  ],
+  "requirements": [
+    {
+      "id": "environment-catalog",
+      "text": "The manifest catalogs every environment name the Go tools read, with its class, as the inventory the extension pins."
+    },
+    {
+      "id": "settings-re-key-the-go-tasks",
+      "text": "Each Go setting is a setting input of exactly the tasks that run go, golangci-lint or staticcheck; GORACE and GOTRACEBACK of the test runs only."
+    },
+    {
+      "id": "registries-key-the-tidy",
+      "text": "A registries.go change re-keys build-tidy only; its private and sumdb entries set GOPRIVATE, GONOPROXY, GONOSUMDB and GOSUMDB on every go command."
+    },
+    {
+      "id": "tidy-check-runs-offline",
+      "text": "The tidy check reaches no module proxy, whatever the offline signal says."
+    },
+    {
+      "id": "test-database-mode-is-a-parameter",
+      "text": "The test database mode is the infra parameter, in the test keys, and reaches the tests as PUTNAMI_TEST_DB_MODE; CI never changes the test environment."
+    },
+    {
+      "id": "describe-reads-its-declared-environment",
+      "text": "build-describe keys the configuration files and the APP_ENV, CONFIG_DATA and K_SERVICE values its binary reads."
+    },
+    {
+      "id": "lifecycle-jobs-share-the-go-environment",
+      "text": "The lifecycle jobs run go with the environment every other Go task gets."
+    },
+    {
+      "id": "inherited-go-settings-are-refused",
+      "text": "The catalog classes every Go setting, so the CLI refuses an inherited value that contradicts the configured one and names the line to write, such as registries.go.proxy for GOPROXY; an equal value passes, and a machine variable such as PKG_CONFIG_PATH is never refused."
+    }
+  ],
+  "decisions": []
+}

@@ -74,6 +74,16 @@ sources. A dependency's test file does not re-run its dependents' lint; any
 other Go edit re-runs the lint of every project that depends on it. Embedded
 files of a dependency stay out of the key: they move no type.
 
+### The configuration files are in the key
+
+The golangci-lint tasks key every `.golangci.yml` and `.golangci.yaml` of the
+workspace, which holds the ones the configuration resolution below walks
+between the project and the workspace root, and the `--config` flag. The
+staticcheck task keys every `staticcheck.conf` of the workspace; a
+`staticcheck.conf` above the workspace root, which staticcheck reads as well,
+is a machine file whose content is in the key. Editing one re-runs the lint
+tasks, and only them.
+
 ## GolangCI-Lint batching
 
 When the scheduler has several compatible `golangci-lint` jobs ready at the same

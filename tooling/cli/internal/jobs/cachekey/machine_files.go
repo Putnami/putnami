@@ -121,6 +121,12 @@ func machineFileDigest(p string, file extensionproto.MachineFile) string {
 	if info.IsDir() {
 		return machineFileUnreadable
 	}
+	if !info.Mode().IsRegular() {
+		// A device, such as the /dev/null a variable names to turn a tool's
+		// configuration off, a pipe or a socket holds no configuration: it
+		// keys as absent and is not read.
+		return machineFileAbsent
+	}
 	excludes, _ := json.Marshal(file.Exclude)
 	digest, err := fileindex.Digest(p, "machine-file/"+string(excludes), func() ([]byte, error) {
 		data, err := os.ReadFile(p)

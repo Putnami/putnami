@@ -29,6 +29,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/tooling/cli/internal/repotest"
+
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	registryproto "go.putnami.dev/protocol/registry"
@@ -70,6 +72,7 @@ const (
 // same for the package the e2e tests were carved out of.
 func Main(m *testing.M) int {
 	AnswerRegistryTokenSeam()
+	repotest.UnsetInjectedGoSettings()
 	// No test run reaches the user's machine process.
 	_ = os.Setenv(machineproc.Env, "off")
 	// No test run records or sends usage telemetry, nor prints its notice,

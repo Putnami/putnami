@@ -412,8 +412,16 @@ job before `go test` starts.
 
 ### Test process environment
 
-The `go test` subprocess inherits the extension's environment with two
-deliberate edits.
+A cached test task runs in the environment the CLI builds for it, not your
+shell's: the machine base, the Go settings of
+`options["@putnami/go"].environment`, `TZ=UTC` and `LANG=C.UTF-8`, so a test
+that formats a time or a number gives the same answer on every machine. A
+variable your tests read reaches them only when the project declares it: in
+`envInputs`, which puts its value in the test key, or, for a credential such
+as a private test key, in `options.test.capabilities`, which keys its presence
+only. `GORACE` and `GOTRACEBACK` are settings of the test runs.
+
+The `go test` subprocess inherits that environment with two deliberate edits.
 
 `GOWORK` is re-pointed at the governing `go.work` (a leaked `GOWORK=off` would
 send each framework `require ... v0.0.0` placeholder to the proxy as a doomed
@@ -450,8 +458,8 @@ resolves `DATABASE_TEST_BINDINGS` in this order:
 1. An externally set `DATABASE_TEST_BINDINGS` — forwarded untouched, always wins.
 2. The binding this invocation provisioned. When the project commits an
    `infra/requirements.json` declaring a database, the `test` pipeline runs a
-   `test-env-up` step that resolves the `--infra` policy (`auto` locally,
-   `require` on CI, `skip` to opt out) and, in `auto` mode, starts a throwaway
+   `test-env-up` step that reads the `--infra` mode (`auto` by default,
+   `require` by default on CI, `skip` to opt out) and, in `auto` mode, starts a throwaway
    Postgres and writes the resolved binding into a private, owner-only file
    for this run alone. The server is a Docker container when a Docker daemon
    answers; otherwise it is the PostgreSQL installed on the machine (`initdb`,
@@ -466,16 +474,19 @@ resolves `DATABASE_TEST_BINDINGS` in this order:
 3. The project's test config (`conf/.env.test.yaml`, merged config under
    `.gen/conf/.env.test.yaml`, and adjacent secrets), when it declares a test
    database. When the config states no `mode`, the binding carries the run's:
-   `require` under `--require-test-db` or when `CI` is set, the `--infra` mode
-   otherwise (`auto` on a developer run).
+   `require` under `--require-test-db`, the `--infra` mode otherwise.
 4. Under `--require-test-db` and none of the above, an empty binding in the
    `require` mode, so a suite that asks for a test database fails.
 
 `--require-test-db` puts the `require` mode on whichever binding the run
 hands `go test`, the provisioned one included, while the run still starts the
-local server it may start. A suite that provisions through
-`testprovider.ForTest` then fails, naming the binding it tried, when its
-database does not answer; without the flag and off CI it is skipped. After the
+local server it may start. The `infra` mode and `--require-test-db` are
+parameters of the test tasks, so they are in their keys; `CI` reaches no test
+task, and only its default for `--infra` differs on CI. The test process reads
+the resolved mode from `PUTNAMI_TEST_DB_MODE`, and test code reads that
+variable, never `CI`. A suite that provisions through `testprovider.ForTest`
+fails, naming the binding it tried, when its database does not answer and the
+mode is `require`; otherwise it is skipped. After the
 run, `putnami test` names the suites skipped that way in one warning (read
 from the `go test -json` transcript, so `--test-json=false` drops it; it shows
 with `--verbose` and in the run's JSON output and session):

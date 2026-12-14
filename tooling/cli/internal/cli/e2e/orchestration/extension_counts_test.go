@@ -112,8 +112,11 @@ const registries = `{"npm": {"scopes": {"@putnami": "https://npm.putnami.dev"}},
 
 var goFiles = map[string]string{
 	".gitignore": ".putnami\n.gen\n",
+	// The workspace configures Go settings, which key the Go tasks: an
+	// unchanged run still executes no task.
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/go", "/.ext/dev"], "includes": ["lib"],` +
-		` "registries": ` + registries + `}` + "\n",
+		` "registries": ` + registries + `,` +
+		` "options": {"@putnami/go": {"environment": {"GOFLAGS": "-tags=counts", "CGO_CFLAGS": "-O2"}}}}` + "\n",
 	"lib/putnami.json": `{"name": "lib", "extensions": ["@putnami/go"]}` + "\n",
 	"lib/go.mod":       "module example.com/lib\n\ngo 1.26\n",
 	"lib/lib.go":       "// Package lib adds.\npackage lib\n\n// Add returns a plus b.\nfunc Add(a, b int) int { return a + b }\n",
@@ -441,7 +444,7 @@ var extensionCases = []extensionCase{
 func TestTheExtensionCounts(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
-	held, unwritten := holdExtensionCounts(t, false)
+	held, unwritten, goSettled := holdExtensionCounts(t, false)
 	// Each extension's plan holds its git calls alone: the handshakes, the
 	// toolchain probes and the workspace probe are read from what the runs
 	// before recorded. The proof needs a case that ran.
@@ -455,6 +458,11 @@ func TestTheExtensionCounts(t *testing.T) {
 		spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty",
 			"an-unchanged-run-writes-no-file-in-the-work-tree")
 	}
+	// The go case's workspace configures Go settings and a module proxy.
+	if goSettled {
+		spectest.Proves(t, "cli/task-environment", "an-unchanged-go-workspace-with-settings-executes-no-task",
+			"the-go-case-with-settings-settles")
+	}
 }
 
 // TestTheFrameworkExtensionCounts is TestTheExtensionCounts for the cases that
@@ -464,13 +472,15 @@ func TestTheExtensionCounts(t *testing.T) {
 func TestTheFrameworkExtensionCounts(t *testing.T) {
 	repotest.RequireFramework(t)
 	clitest.RequireShell(t)
-	holdExtensionCounts(t, true)
+	_, _, _ = holdExtensionCounts(t, true)
 }
 
 // holdExtensionCounts runs each extension case whose framework field is
 // framework as a subtest, and returns how many cases planned the unchanged
 // workspace with git calls alone and how many settling cases wrote nothing.
-func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
+// It also reports whether the go case, whose workspace configures Go
+// settings, executed no task in its unchanged run.
+func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int, goSettled bool) {
 	t.Helper()
 	// The cases share one Putnami home, so its copies are made once. They run
 	// one after another: each sets the process environment of its runs with
@@ -518,6 +528,8 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 				}
 				if !slices.Equal(sorted(executed), sorted(tc.everyRun)) {
 					t.Errorf("a run after a run of the unchanged workspace executed %v, want only %v", executed, tc.everyRun)
+				} else if tc.name == "go" {
+					goSettled = true
 				}
 				if unchangedRunWritesNothing(t, root, tc.command) {
 					unwritten++
@@ -553,7 +565,7 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 	if ran == 0 {
 		t.Fatalf("no extension case has framework %v", framework)
 	}
-	return held, unwritten
+	return held, unwritten, goSettled
 }
 
 // startsOnlyGit reports whether a plan's ledger names no process but the

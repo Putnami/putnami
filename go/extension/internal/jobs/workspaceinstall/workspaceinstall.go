@@ -21,6 +21,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/mod/modfile"
+
 	"go.putnami.dev/go/extension/internal/workspacejob"
 	registry "go.putnami.dev/protocol/registry"
 	pctx "go.putnami.dev/sdk/extension/context"
@@ -83,8 +85,8 @@ const downloadBatch = 100
 func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
 	j := workspacejob.New(context.Background(), emit, os.Environ(), ctx.WorkspaceRoot, ctx.Project.FullPath)
 	defer j.Trap().Disarm()
-	origin := workspacejob.ParamText(ctx.Params, "registries", "go", "origin")
-	return run(j, parseForce(args), origin, workspacejob.MemberPaths(ctx.WorkspaceProjects)), nil, nil
+	j.Registries = ctx.Params["registries"]
+	return run(j, parseForce(args), workspacejob.MemberPaths(ctx.WorkspaceProjects)), nil, nil
 }
 
 // RunFetch is the workspace-fetch job: it downloads what workspace-install
@@ -102,8 +104,8 @@ func RunFetch(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 		j.Emit.Diagnostic("error", "Cannot read the registry credential the engine handed workspace-fetch: "+err.Error(), "", 0)
 		return statusFailed, nil, nil
 	}
-	origin := workspacejob.ParamText(ctx.Params, "registries", "go", "origin")
-	return fetch(j, parseForce(args), origin, workspacejob.MemberPaths(ctx.WorkspaceProjects), credential), nil, nil
+	j.Registries = ctx.Params["registries"]
+	return fetch(j, parseForce(args), workspacejob.MemberPaths(ctx.WorkspaceProjects), credential), nil, nil
 }
 
 // parseForce reads --force and --no-force; the last one wins.
@@ -142,21 +144,21 @@ type install struct {
 // members are the project paths of the workspace membership. With the
 // offline signal (workspacejob.Job.OfflineDependencies) the run downloads
 // nothing.
-func run(j *workspacejob.Job, force bool, contextOrigin string, members []string) string {
+func run(j *workspacejob.Job, force bool, members []string) string {
 	m := modeInstall
 	if j.OfflineDependencies() {
 		m = modeOffline
 	}
-	return execute(j, force, contextOrigin, members, m, nil)
+	return execute(j, force, members, m, nil)
 }
 
 // fetch executes the workspace-fetch phases and returns the result status.
 // credential is the read credential the engine handed the job, or nil.
-func fetch(j *workspacejob.Job, force bool, contextOrigin string, members []string, credential *registry.Credential) string {
-	return execute(j, force, contextOrigin, members, modeFetch, credential)
+func fetch(j *workspacejob.Job, force bool, members []string, credential *registry.Credential) string {
+	return execute(j, force, members, modeFetch, credential)
 }
 
-func execute(j *workspacejob.Job, force bool, contextOrigin string, members []string, m mode, credential *registry.Credential) string {
+func execute(j *workspacejob.Job, force bool, members []string, m mode, credential *registry.Credential) string {
 	projects, legacy := workspacejob.WorkspaceGoProjects(j.WorkspaceRoot, members)
 	w := &install{
 		Job:        j,
@@ -189,14 +191,10 @@ func execute(j *workspacejob.Job, force bool, contextOrigin string, members []st
 		j.Emit.PhaseEnd("go", "failed")
 		return statusFailed
 	}
-	origin := contextOrigin
-	if registry := j.Env.Get("GO_REGISTRY_URL"); registry != "" {
-		origin = registry
-	}
 	if m == modeFetch {
-		j.SetupFetchGoEnv(workspacejob.OriginHost(origin))
+		j.SetupFetchGoEnv()
 	} else {
-		j.SetupGoEnv(workspacejob.OriginHost(origin))
+		j.SetupGoEnv()
 	}
 	goVersion := j.GoVersion()
 	goWorkVersion := goVersion
@@ -467,6 +465,7 @@ func (w *install) warmModules() bool {
 			}
 			total += count
 		}
+		w.warmTidyModules()
 	} else {
 		w.Emit.Log("info", "No go.work or root go.mod; nothing to pre-download")
 	}
@@ -480,6 +479,139 @@ func (w *install) warmModules() bool {
 	w.Emit.Metric("modules-downloaded", total, "count")
 	w.Emit.PhaseEnd("modules", "success")
 	return true
+}
+
+// warmTidyModules runs `go mod tidy -diff` in each Go project, with module
+// downloads allowed, so the module cache holds every module the offline tidy
+// check reads: tidy loads the tests of the packages its module imports, whose
+// modules the build list leaves out. Tidy reads no go.work, so it runs on a
+// copy of the project's go.mod that replaces each module go.work uses or
+// replaces as go.work does (tidyModFile): no module the workspace provides is
+// downloaded. -diff writes no file, and its exit status is no verdict here:
+// the build's tidy check judges the module. A project whose graph does not
+// resolve is logged; its tidy check names the cause.
+func (w *install) warmTidyModules() {
+	var work workspacejob.WorkFile
+	if workspacejob.FileExists(w.goWork) {
+		parsed, err := w.ReadWorkFile(w.goWork)
+		if err != nil {
+			w.Emit.Log("warn", "Cannot read go.work to fill the module cache the tidy checks read: "+err.Error())
+			return
+		}
+		work = parsed
+	}
+	for _, project := range w.projects {
+		dir := filepath.Join(w.WorkspaceRoot, project)
+		goMod := filepath.Join(dir, "go.mod")
+		if !workspacejob.FileExists(goMod) {
+			continue
+		}
+		modFile, cleanup, err := w.tidyModFile(goMod, work)
+		if err != nil {
+			w.Emit.Log("warn", "Cannot fill the module cache with what the tidy check of "+project+" reads: "+err.Error())
+			continue
+		}
+		w.withCredential([]string{"GOWORK=off"}, func(env []string) bool {
+			if output, err := w.Combined(env, w.GoBinary, "-C", dir, "mod", "tidy", "-diff", "-modfile="+modFile); err != nil && tidyResolutionFailed(output) {
+				w.Emit.Log("warn", "Cannot fill the module cache with what the tidy check of "+project+" reads: "+failureCause(output, err))
+			}
+			return true
+		})
+		cleanup()
+	}
+}
+
+// tidyModFile writes, in a directory of its own, a copy of goMod and of its
+// go.sum whose replace directives add those of work and one for each module
+// work uses, so tidy resolves each module the workspace provides from its
+// directory. A module goMod itself replaces keeps its replacement. It returns
+// the copy's path and the function that removes it.
+func (w *install) tidyModFile(goMod string, work workspacejob.WorkFile) (string, func(), error) {
+	data, err := os.ReadFile(goMod)
+	if err != nil {
+		return "", nil, err
+	}
+	file, err := modfile.Parse(goMod, data, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	replaced := map[string]bool{}
+	if file.Module != nil {
+		replaced[file.Module.Mod.Path] = true
+	}
+	for _, r := range file.Replace {
+		replaced[r.Old.Path] = true
+	}
+	workDir := filepath.Dir(w.goWork)
+	local := func(path string) string {
+		if filepath.IsAbs(path) {
+			return path
+		}
+		return filepath.Join(workDir, filepath.FromSlash(path))
+	}
+	for _, r := range work.Replace {
+		if replaced[r.Old.Path] {
+			continue
+		}
+		newPath := r.New.Path
+		if r.New.Version == "" {
+			newPath = local(newPath)
+		}
+		if err := file.AddReplace(r.Old.Path, r.Old.Version, newPath, r.New.Version); err != nil {
+			return "", nil, err
+		}
+		replaced[r.Old.Path] = true
+	}
+	for _, use := range work.Use {
+		dir := local(use.DiskPath)
+		modulePath := use.ModulePath
+		if modulePath == "" {
+			if used, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
+				modulePath = modfile.ModulePath(used)
+			}
+		}
+		if modulePath == "" || replaced[modulePath] {
+			continue
+		}
+		if err := file.AddReplace(modulePath, "", dir, ""); err != nil {
+			return "", nil, err
+		}
+		replaced[modulePath] = true
+	}
+	out, err := file.Format()
+	if err != nil {
+		return "", nil, err
+	}
+	tmp, err := os.MkdirTemp("", "putnami-tidy-warm-")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { _ = os.RemoveAll(tmp) }
+	copyPath := filepath.Join(tmp, "go.mod")
+	if err := os.WriteFile(copyPath, out, 0o644); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if sum, err := os.ReadFile(strings.TrimSuffix(goMod, ".mod") + ".sum"); err == nil {
+		if err := os.WriteFile(filepath.Join(tmp, "go.sum"), sum, 0o644); err != nil {
+			cleanup()
+			return "", nil, err
+		}
+	}
+	return copyPath, cleanup, nil
+}
+
+// tidyResolutionFailed reports whether `go mod tidy -diff` output shows a
+// module it could not resolve, rather than only the diff it prints when the
+// module is untidy.
+func tidyResolutionFailed(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		if strings.HasPrefix(line, "go: ") && !strings.HasPrefix(line, "go: downloading ") &&
+			!strings.HasPrefix(line, "go: finding ") && !strings.HasPrefix(line, "go: found ") {
+			return true
+		}
+	}
+	return false
 }
 
 // workspaceModuleHint names the cause when the go command failed on a version

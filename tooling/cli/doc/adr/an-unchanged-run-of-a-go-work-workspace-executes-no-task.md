@@ -106,14 +106,10 @@ check classifies the failure of `go mod tidy -diff`:
 
 The task declares `cache.deterministic`, and its key gains what tidy reads
 besides the module files: the module's Go sources, its tests included, the
-Go sources, `go.mod` and `go.sum` of its dependency closure, and the go
-command's lookup variables (`GOPRIVATE`, `GONOPROXY`, `GONOSUMDB`,
-`GOSUMDB`, `GOINSECURE`, `GOAUTH`, `GOFLAGS`). The workspace's
-`registries` and `GO_REGISTRY_URL`, which every key leaves out on purpose,
-route the lookups but are not in the key: a recorded skip names only modules
-whose version the workspace's build takes from `go.work`, and a routing change
-that reaches a proxy serving such a version leaves the recorded skip standing
-until an input moves (What would reopen it). A recorded skip, like a recorded
+Go sources, `go.mod` and `go.sum` of its dependency closure, and the Go
+settings. The check runs offline, against the module cache: no proxy routing
+reaches it, so none is in its key, and a recorded skip names only modules
+whose version the workspace's build takes from `go.work`. A recorded skip, like a recorded
 success, moves when an import changes. `build` waits for the client
 generation of the project's dependencies, as `lint` and `test` do, so a
 client a closure project generates is written before the check keys it. A
@@ -210,8 +206,7 @@ What still executed then:
 
 A proxy that serves a version of a module `go.work` provides that it once
 answered as absent, or that answers absent to a request without a
-credential it would answer with one; a module cache that holds a version the
-proxy answers as absent, which tidy would resolve on a host that has it; or a
-change of `registries` or `GO_REGISTRY_URL` that routes the lookups to a proxy
-that serves the version: a recorded skip then stands until an input of the
-check moves.
+credential it would answer with one; or a module cache that holds a version
+the proxy answers as absent, which the offline check would resolve on a host
+whose cache has it: a recorded skip then stands until an input of the check
+moves.

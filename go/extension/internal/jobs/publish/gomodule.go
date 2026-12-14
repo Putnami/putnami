@@ -97,11 +97,10 @@ func goModule(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[s
 	// The publication endpoint is the workspace's declared `registries.go.origin`,
 	// resolved through the same reader every `go` command's environment uses, so
 	// the registry this job writes to is by construction the host GONOPROXY
-	// routes to and the host the credential is minted for. GO_REGISTRY_URL stays
-	// the one explicit override, for a job pinned at a fixture registry.
+	// routes to and the host the credential is minted for.
 	registryURL := toolchain.DeclaredGoOrigin(os.Environ(), ctx.WorkspaceRoot)
 	if registryURL == "" {
-		const missing = "no Go module origin declared: set registries.go.origin in putnami.workspace.json, or GO_REGISTRY_URL"
+		const missing = "no Go module origin declared: set registries.go.origin in putnami.workspace.json"
 		emit.Diagnostic("error", missing, "", 0)
 		return "FAILED", nil, fmt.Errorf("%s", missing)
 	}

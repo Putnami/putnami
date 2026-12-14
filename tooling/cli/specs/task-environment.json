@@ -27,6 +27,10 @@
       "text": "A toolchain's settings probe of an extension with a catalog runs with what a closed task receives that names no task or project; an extension runtime is built without the Go settings that change a binary, and with GOENV=off."
     },
     {
+      "id": "an-unchanged-go-workspace-with-settings-executes-no-task",
+      "text": "An unchanged run of a Go workspace that configures Go settings and a module proxy executes no task."
+    },
+    {
       "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
       "text": "A run of an unchanged TypeScript workspace that configures a setting of its extension executes no task."
     }

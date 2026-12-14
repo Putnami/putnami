@@ -100,13 +100,15 @@ The Go endpoints come from the workspace's `registries.go` entry, overridable pe
   "registries": {
     "go": {
       "origin": "https://go.example.com",
-      "proxy": ["https://proxy.golang.org", "direct"]
+      "proxy": ["https://proxy.golang.org", "direct"],
+      "private": ["git.example.com/*"],
+      "sumdb": "sum.golang.org"
     }
   }
 }
 ```
 
-`origin` is the vanity module server a publication uploads to and `upgrade --channel` resolves `@v/<channel>.info` on, **per module** — one channel carries a different version per module, so each module is pinned to its own. `proxy` is the ordered `GOPROXY` list and never leads with the origin. `GO_REGISTRY_URL` stays a one-off override. There is no `options.publish.goRegistryUrl`.
+`origin` is the vanity module server a publication uploads to and `upgrade --channel` resolves `@v/<channel>.info` on, **per module** — one channel carries a different version per module, so each module is pinned to its own. `proxy` is the ordered `GOPROXY` list and never leads with the origin. `private` is `GOPRIVATE`, and with the origin's pattern `GONOPROXY` and `GONOSUMDB`; `sumdb` is `GOSUMDB`. The shell's values of those variables never reach a Go task. There is no `options.publish.goRegistryUrl` and no environment override.
 
 ## Archives and module publishing
 

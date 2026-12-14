@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,6 +69,23 @@ func TestATidyThatRewritesItsModuleSettlesInOneRun(t *testing.T) {
 	}
 }
 
+// withGoProxy returns files with the workspace's registries.go.proxy set to
+// proxy, which routes every go command the run starts, in place of the
+// shell's GOPROXY the Go catalog refuses.
+func withGoProxy(files map[string]string, proxy string) map[string]string {
+	out := make(map[string]string, len(files))
+	for path, content := range files {
+		out[path] = content
+	}
+	const head = `{"name": `
+	ws := out["putnami.workspace.json"]
+	if !strings.HasPrefix(ws, head) || strings.Contains(ws, `"registries"`) {
+		panic("withGoProxy: the workspace file does not start with its name, or already names registries: " + ws)
+	}
+	out["putnami.workspace.json"] = `{"registries": {"go": {"proxy": [` + strconv.Quote(proxy) + `]}}, ` + ws[1:]
+	return out
+}
+
 // prepareGoTidyCase writes goTidyFiles with overrides, commits it, and leaves
 // uncommitted edits in the tree: a modified tracked file and an untracked one.
 func prepareGoTidyCase(t *testing.T, overrides map[string]string) (string, []string) {
@@ -93,8 +111,7 @@ func prepareGoTidyCase(t *testing.T, overrides map[string]string) (string, []str
 	// tidy that needed one would fail instead of reaching the network.
 	proxy := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(proxy.Close)
-	t.Setenv("GOPROXY", proxy.URL)
-	t.Setenv("GOFLAGS", "")
+	tc.files = withGoProxy(files, proxy.URL)
 	root := prepareExtensionCase(t, t.TempDir(), tc)
 	for rel, content := range map[string]string{
 		"app/main.go":        "// Package main serves.\npackage main\n\n// Version is uncommitted.\nconst Version = \"dev\"\n\nfunc main() {}\n",

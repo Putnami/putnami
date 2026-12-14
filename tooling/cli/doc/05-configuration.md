@@ -341,8 +341,8 @@ A project overrides an entry in its own `putnami.json` under the same key. The
 override **replaces the workspace entry whole** for that ecosystem: a project
 that names a different npm registry does not inherit the workspace's `scopes`
 map. Environment overrides still exist for one-off use — `DOCKER_REGISTRY`,
-`GO_REGISTRY_URL`, `PUTNAMI_REGISTRY_URL` — and rank below the command-line flag
-and above nothing else.
+`PUTNAMI_REGISTRY_URL` — and rank below the command-line flag and above nothing
+else. The Go entry has none: the Go tools read `registries.go` alone.
 
 An external registry (npmjs.org, docker.io) is outside the visibility chain.
 Direct native publication uses that registry's credentials and access control.

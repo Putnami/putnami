@@ -23,6 +23,17 @@ import (
 // rewrites. These tests pin the rollback invariants: a failed tidy must never
 // leave the cache-key inputs churned.
 
+// useGoProxy routes the go commands of the test to the proxy chain given,
+// with no checksum database, as a workspace's registries.go entry does.
+func useGoProxy(t *testing.T, proxy string) {
+	t.Helper()
+	entry, err := json.Marshal(map[string]any{"go": map[string]any{"proxy": strings.Split(proxy, ","), "sumdb": "off"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(toolchain.UseContextRegistries(entry))
+}
+
 func writeTidyFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
@@ -260,7 +271,7 @@ func TestRunTidyFailureReportsSkip(t *testing.T) {
 	}
 	// A proxy the phase runs against, whatever the host exports: an inherited
 	// GOPROXY=off is the configuration case, which runs no command at all.
-	t.Setenv("GOPROXY", "file://"+filepath.ToSlash(t.TempDir()))
+	useGoProxy(t, "file://"+filepath.ToSlash(t.TempDir()))
 
 	dir := t.TempDir()
 	writeTidyFile(t, dir, "go.mod", "not valid go.mod\n")
@@ -380,8 +391,7 @@ func TestRunTidyFailure_EmitsWarningDiagnostic(t *testing.T) {
 	// Force module mode so the missing replace fails fast, and point the proxy
 	// at an empty directory so nothing resolves without reaching the network.
 	t.Setenv("GOWORK", "off")
-	t.Setenv("GOPROXY", "file://"+filepath.ToSlash(t.TempDir()))
-	t.Setenv("GOSUMDB", "off")
+	useGoProxy(t, "file://"+filepath.ToSlash(t.TempDir()))
 	t.Setenv("GOFLAGS", "")
 
 	var status string
@@ -436,7 +446,7 @@ func TestRunTidy_DisabledModuleDownloadsRunNoCommand(t *testing.T) {
 	}
 	root, appDir := tidyWorkspace(t)
 	t.Setenv("GOWORK", "off")
-	t.Setenv("GOPROXY", "off")
+	useGoProxy(t, "off")
 	t.Setenv("GOFLAGS", "")
 
 	before := readTidyFile(t, appDir, "go.mod")
@@ -492,7 +502,7 @@ func TestRunTidy_OfflineSignalRunsNoCommand(t *testing.T) {
 	}
 	root, appDir := tidyWorkspace(t)
 	t.Setenv("GOWORK", "off")
-	t.Setenv("GOPROXY", "https://proxy.golang.org,direct")
+	useGoProxy(t, "https://proxy.golang.org,direct")
 	t.Setenv("GOFLAGS", "")
 	t.Setenv("PUTNAMI_OFFLINE_DEPENDENCIES", "1")
 
@@ -581,7 +591,7 @@ func runTidyCheckIn(t *testing.T, dir string) (string, []map[string]any) {
 	}
 	t.Setenv("GOWORK", "off")
 	t.Setenv("GOFLAGS", "")
-	t.Setenv("GOPROXY", "file://"+filepath.ToSlash(t.TempDir()))
+	useGoProxy(t, "file://"+filepath.ToSlash(t.TempDir()))
 	var status string
 	events := captureEvents(t, func(emit *jsonl.Emitter) {
 		var err error

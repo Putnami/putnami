@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 
+	"go.putnami.dev/go/extension/internal/toolchain"
 	"go.putnami.dev/go/extension/internal/workspacejob"
 	"go.putnami.dev/go/extension/internal/workspacejob/jobtest"
 	"go.putnami.dev/protocol/features/spectest"
@@ -114,22 +115,6 @@ func TestEnvPrependPathKeepsTheExistingSpelling(t *testing.T) {
 	}
 	if want := []string{"Path=/system", "PATH=/tool"}; !reflect.DeepEqual(entries, want) {
 		t.Fatalf("Environ() = %v, want %v", entries, want)
-	}
-}
-
-func TestCommaValues(t *testing.T) {
-	for _, tc := range []struct{ list, value, appended, removed string }{
-		{"", "a/*", "a/*", ""},
-		{"b/*", "a/*", "b/*,a/*", "b/*"},
-		{"a/*,b/*,a/*", "a/*", "a/*,b/*,a/*,a/*", "b/*"},
-		{",b/*,,", "a/*", ",b/*,,,a/*", "b/*"},
-	} {
-		if got := workspacejob.AppendCommaValue(tc.list, tc.value); got != tc.appended {
-			t.Errorf("AppendCommaValue(%q, %q) = %q, want %q", tc.list, tc.value, got, tc.appended)
-		}
-		if got := workspacejob.RemoveCommaValue(tc.list, tc.value); got != tc.removed {
-			t.Errorf("RemoveCommaValue(%q, %q) = %q, want %q", tc.list, tc.value, got, tc.removed)
-		}
 	}
 }
 
@@ -360,7 +345,7 @@ func TestSetupGoEnvLeavesNetrcToTheUser(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env := append([]string{"HOME=" + t.TempDir(), "PUTNAMI_GO_CACHE_DIR=" + t.TempDir()}, tc.extra...)
 			j := workspacejob.New(context.Background(), &jobtest.Recorder{}, env, t.TempDir(), "")
-			j.SetupGoEnv("")
+			j.SetupGoEnv()
 			// Unset means Go reads $HOME/.netrc, where the per-user registry
 			// credential is written.
 			if got := j.Env.Get("NETRC"); got != tc.want {
@@ -373,41 +358,51 @@ func TestSetupGoEnvLeavesNetrcToTheUser(t *testing.T) {
 func TestSetupGoEnvUsesTheDeclaredModuleOrigin(t *testing.T) {
 	cache := t.TempDir()
 	j := workspacejob.New(context.Background(), &jobtest.Recorder{}, []string{
-		"PUTNAMI_GO_CACHE_DIR=" + cache, "GOPROXY=", "GONOPROXY=", "GONOSUMDB=corp.example/*",
+		"PUTNAMI_GO_CACHE_DIR=" + cache, "GOPROXY=https://inherited.example.test", "GONOPROXY=inherited.example/*",
+		"GONOSUMDB=corp.example/*", "GOPRIVATE=inherited.example/*", "GOSUMDB=inherited",
 	}, t.TempDir(), "")
-	j.SetupGoEnv("vanity.example.test")
+	j.Registries = []byte(`{"go":{"origin":"https://vanity.example.test","proxy":["https://mirror.example.test","direct"],"private":["corp.example/*"],"sumdb":"off"}}`)
+	j.SetupGoEnv()
 	for key, want := range map[string]string{
-		"GOPROXY":      "https://proxy.golang.org,direct",
-		"GONOPROXY":    "vanity.example.test/*",
-		"GONOSUMDB":    "corp.example/*,vanity.example.test/*",
-		"GONOSUMCHECK": "vanity.example.test/*",
-		"GOTOOLCHAIN":  "local",
-		"GOCACHE":      filepath.Join(cache, "build"),
-		"GOMODCACHE":   filepath.Join(cache, "mod"),
+		"GOPROXY":     "https://mirror.example.test,direct",
+		"GOPRIVATE":   "corp.example/*",
+		"GONOPROXY":   "corp.example/*,vanity.example.test/*",
+		"GONOSUMDB":   "corp.example/*,vanity.example.test/*",
+		"GOSUMDB":     "off",
+		"GOTOOLCHAIN": "local",
+		"GOCACHE":     filepath.Join(cache, "build"),
+		"GOMODCACHE":  filepath.Join(cache, "mod"),
 	} {
 		if got := j.Env.Get(key); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
+	}
+	if got := j.Env.Get("GONOSUMCHECK"); got != "" {
+		t.Errorf("GONOSUMCHECK = %q, want it unset: Go reads no such variable", got)
 	}
 	for _, dir := range []string{"build", "mod"} {
 		if info, err := os.Stat(filepath.Join(cache, dir)); err != nil || !info.IsDir() {
 			t.Errorf("cache directory %s was not created: %v", dir, err)
 		}
 	}
+}
 
-	// A caller-named proxy stays, and the origin leaves GONOPROXY: it exists
-	// only beside the default proxy the job supplies.
-	named := workspacejob.New(context.Background(), &jobtest.Recorder{}, []string{
-		"PUTNAMI_GO_CACHE_DIR=" + t.TempDir(), "GOPROXY=https://mirror.example.test",
-		"GONOPROXY=vanity.example.test/*,corp.example/*",
-		"GO_REGISTRY_URL=https://user@vanity.example.test/go/",
-	}, t.TempDir(), "")
-	named.SetupGoEnv("")
-	if got := named.Env.Get("GOPROXY"); got != "https://mirror.example.test" {
-		t.Errorf("GOPROXY = %q, want the caller's", got)
+// TestSetupGoEnvExportsGoCommandEnv pins the lifecycle jobs to the
+// environment every Go task runs with: SetupGoEnv exports what
+// toolchain.GoCommandEnvFor returns for the same input.
+func TestSetupGoEnvExportsGoCommandEnv(t *testing.T) {
+	spectest.Proves(t, "go/go-environment", "lifecycle-jobs-share-the-go-environment", "workspace-install-exports-gocommandenv")
+	environ := []string{
+		"PATH=/usr/bin", "PUTNAMI_GO_CACHE_DIR=" + t.TempDir(), "GOFLAGS=-trimpath",
+		"GOPROXY=https://inherited.example.test", "GONOPROXY=inherited.example/*",
 	}
-	if got := named.Env.Get("GONOPROXY"); got != "corp.example/*" {
-		t.Errorf("GONOPROXY = %q, want the origin removed", got)
+	registries := []byte(`{"go":{"origin":"https://vanity.example.test","proxy":["https://mirror.example.test"],"private":["corp.example/*"],"sumdb":"sum.example.test"}}`)
+	j := workspacejob.New(context.Background(), &jobtest.Recorder{}, environ, t.TempDir(), "")
+	j.Registries = registries
+	j.SetupGoEnv()
+	want := toolchain.GoCommandEnvFor(environ, j.GoBinary, registries)
+	if got := j.Env.Environ(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("SetupGoEnv =\n%q\nwant GoCommandEnvFor's\n%q", got, want)
 	}
 }
 

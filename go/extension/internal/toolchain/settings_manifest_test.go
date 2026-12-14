@@ -15,18 +15,10 @@ import (
 
 const goEnvironmentRequirement = "task-inputs"
 
-// goEnvironmentSettings are the variables the go command reads that change
-// what it produces (go help environment): the build flags and target, the
-// architecture levels, and the cgo tools and flags. GOPROXY and its kin only
-// resolve modules go.sum pins, GOCACHE, GOPATH and GOMODCACHE only place files,
-// the toolchain pins GOROOT and GOTOOLCHAIN, and GODEBUG cannot be set with
-// go env -w and changes no compiled output.
-var goEnvironmentSettings = []string{
-	"GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED", "GOEXPERIMENT", "GOFIPS140", "GO111MODULE",
-	"GO_EXTLINK_ENABLED", "GO386", "GOAMD64", "GOARM", "GOARM64", "GOMIPS", "GOMIPS64",
-	"GOPPC64", "GORISCV64", "GOWASM", "CC", "CXX", "FC", "AR", "PKG_CONFIG", "CGO_CFLAGS",
-	"CGO_CPPFLAGS", "CGO_CXXFLAGS", "CGO_FFLAGS", "CGO_LDFLAGS",
-}
+// goEnvironmentSettings are the settings whose default the host decides: GOOS
+// and GOARCH from the host, CGO_ENABLED from a C compiler on PATH. Every other
+// setting the go command reads is a setting input of the tasks that run it.
+var goEnvironmentSettings = []string{"GOOS", "GOARCH", "CGO_ENABLED"}
 
 // shippedGoSettings returns the settings the shipped manifest's Go toolchain
 // declares.
@@ -80,44 +72,31 @@ func TestGoToolchainDeclaresTheGoEnvironment(t *testing.T) {
 	}
 }
 
-// TestGoSettingsFollowTheGOFLAGSGoUses reproduces the steps of the cache bug: a
-// run under GOFLAGS=-tags=sometag must not share the settings answer, which
-// keys every Go task, of a run without it, and a run under the same GOFLAGS
-// must share it. The answer is the value go uses: Go's environment file counts
-// when the variable is unset or empty.
-func TestGoSettingsFollowTheGOFLAGSGoUses(t *testing.T) {
+// TestGoSettingsIgnoreTheGoEnvironmentFile pins the settings answer to the
+// host: under the extension's fixed GOENV=off, a GOOS or a GOFLAGS that `go
+// env -w` wrote leaves the answer unchanged, and so does an inherited GOFLAGS,
+// which is a setting input of the tasks instead.
+func TestGoSettingsIgnoreTheGoEnvironmentFile(t *testing.T) {
 	goBinary, err := exec.LookPath("go")
 	if err != nil {
 		t.Skipf("go binary unavailable: %v", err)
 	}
 	args := shippedGoSettings(t)
-	dir := t.TempDir()
-	emptyFile := filepath.Join(dir, "empty")
-	tagFile := filepath.Join(dir, "tags")
-	if err := os.WriteFile(emptyFile, nil, 0o644); err != nil {
+	envFile := filepath.Join(t.TempDir(), "env")
+	if err := os.WriteFile(envFile, []byte("GOOS=plan9\nGOFLAGS=-tags=sometag\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(tagFile, []byte("GOFLAGS=-tags=sometag\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	base := removeEnv(removeEnv(os.Environ(), "GOFLAGS"), "GOENV")
+	base := removeEnv(removeEnv(removeEnv(os.Environ(), "GOFLAGS"), "GOENV"), "GOOS")
 	with := func(entries ...string) []string { return append(slices.Clone(base), entries...) }
 
-	plain := goSettingsAnswer(t, goBinary, args, with("GOENV="+emptyFile))
-	tagged := goSettingsAnswer(t, goBinary, args, with("GOENV="+emptyFile, "GOFLAGS=-tags=sometag"))
-	again := goSettingsAnswer(t, goBinary, args, with("GOENV="+emptyFile, "GOFLAGS=-tags=sometag"))
-	if plain == tagged {
-		t.Fatalf("GOFLAGS=-tags=sometag left the settings answer %q unchanged", plain)
-	}
-	if tagged != again {
-		t.Fatalf("an unchanged GOFLAGS moved the settings answer: %q, then %q", tagged, again)
-	}
-	spectest.Proves(t, "go/go-project-toolchain", goEnvironmentRequirement, "a-changed-goflags-rebuilds-and-an-unchanged-one-restores")
-
-	for _, env := range [][]string{with("GOENV=" + tagFile), with("GOENV="+tagFile, "GOFLAGS=")} {
-		if fromFile := goSettingsAnswer(t, goBinary, args, env); fromFile != tagged {
-			t.Fatalf("GOFLAGS from Go's environment file answered %q, want the answer of the same GOFLAGS variable %q", fromFile, tagged)
+	plain := goSettingsAnswer(t, goBinary, args, with("GOENV=off"))
+	for _, env := range [][]string{with("GOENV=off", "GOFLAGS=-tags=sometag")} {
+		if got := goSettingsAnswer(t, goBinary, args, env); got != plain {
+			t.Fatalf("settings answer %q under %v, want the host's %q", got, env, plain)
 		}
 	}
-	spectest.Proves(t, "go/go-project-toolchain", goEnvironmentRequirement, "a-go-env-file-goflags-keys-the-task")
+	if fromFile := goSettingsAnswer(t, goBinary, args, with("GOENV="+envFile)); fromFile == plain {
+		t.Fatalf("the environment file left the answer %q unchanged; the probe does not read it", fromFile)
+	}
+	spectest.Proves(t, "go/go-project-toolchain", goEnvironmentRequirement, "the-go-env-file-is-neutralized")
 }

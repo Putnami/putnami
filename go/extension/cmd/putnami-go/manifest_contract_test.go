@@ -252,6 +252,14 @@ func TestCoverageScopeKeysTheTestTask(t *testing.T) {
 func TestModuleAwareCachedTasksKeyWorkspaceGraphFiles(t *testing.T) {
 	m := loadExtensionManifest(t)
 	wantFiles := []string{"go.work", "go.work.sum"}
+	// The lint tools read their configuration files anywhere between the
+	// project and the workspace root.
+	golangci := []string{"**/.golangci.yml", "**/.golangci.yaml"}
+	configFiles := map[string][]string{
+		"lint-golangci-fix":      golangci,
+		"lint-golangci-readonly": golangci,
+		"lint-staticcheck":       {"**/staticcheck.conf"},
+	}
 	for _, taskName := range []string{
 		"test-exec", "test-race-exec", "build-tidy", "build-generate", "build-describe",
 		"build-compile", "build-cross-compile", "lint-golangci-fix",
@@ -272,11 +280,12 @@ func TestModuleAwareCachedTasksKeyWorkspaceGraphFiles(t *testing.T) {
 			continue
 		}
 		key := proto.DeriveTaskCacheKey(task.Inputs)
-		if len(key.WorkspaceFiles) != len(wantFiles) {
-			t.Errorf("%s workspace cache files = %v, want %v", taskName, key.WorkspaceFiles, wantFiles)
+		want := append(append([]string(nil), wantFiles...), configFiles[taskName]...)
+		if len(key.WorkspaceFiles) != len(want) {
+			t.Errorf("%s workspace cache files = %v, want %v", taskName, key.WorkspaceFiles, want)
 			continue
 		}
-		for _, file := range wantFiles {
+		for _, file := range want {
 			if !containsString(key.WorkspaceFiles, file) {
 				t.Errorf("%s workspace cache files = %v, missing %q", taskName, key.WorkspaceFiles, file)
 			}
@@ -312,17 +321,18 @@ func TestTidyKeysOnTheProxyAndCachesNoFailedRun(t *testing.T) {
 	if !ok {
 		t.Fatal("build-tidy is missing")
 	}
-	// The offline signal turns GOPROXY off in every go command
-	// (toolchain.OfflineDependencies) whatever the inherited GOPROXY says, so
-	// it decides the no-op as much as GOPROXY does.
+	// GOPROXY comes from registries.go, and the offline signal turns it off
+	// in every go command (toolchain.OfflineDependencies), so both decide the
+	// no-op.
 	key := proto.DeriveTaskCacheKey(task.Inputs)
-	for _, name := range []string{"GOPROXY", proto.OfflineDependenciesEnv} {
-		if input, found := task.Inputs[name]; !found || input.From != proto.TaskInputFromEnv {
-			t.Errorf("build-tidy %s input = %+v, present=%t; want an env-scoped input", name, input, found)
-		}
-		if !containsString(key.Env, name) {
-			t.Errorf("build-tidy env cache inputs = %v, missing %s: an offline no-op would answer an online run", key.Env, name)
-		}
+	if !slices.Equal(key.Registries, []string{"go"}) {
+		t.Errorf("build-tidy registries = %v, want [go]: the proxy chain decides what tidy resolves", key.Registries)
+	}
+	if input, found := task.Inputs[proto.OfflineDependenciesEnv]; !found || input.From != proto.TaskInputFromEnv {
+		t.Errorf("build-tidy %s input = %+v, present=%t; want an env-scoped input", proto.OfflineDependenciesEnv, input, found)
+	}
+	if !containsString(key.Env, proto.OfflineDependenciesEnv) {
+		t.Errorf("build-tidy env cache inputs = %v, missing %s: an offline no-op would answer an online run", key.Env, proto.OfflineDependenciesEnv)
 	}
 	if task.Cache == nil || !task.Cache.IsEnabled() {
 		t.Fatalf("build-tidy cache = %+v, want enabled: the offline no-op has nowhere to land", task.Cache)
@@ -1528,7 +1538,7 @@ func TestTaskEffectTable(t *testing.T) {
 		"build-cross-compile":    {"network", "toolchain-cache"},
 		"build-describe":         {"network", "toolchain-cache"},
 		"build-tidy":             {"network", "toolchain-cache"},
-		"build-tidy-check":       {"network", "toolchain-cache"},
+		"build-tidy-check":       {"toolchain-cache"},
 		"deps-upgrade-exec":      {"network", "toolchain-cache", "workspace-files"},
 		"deps-edit-exec":         {"network", "toolchain-cache", "workspace-files"},
 		"project-setup-exec":     {"network", "toolchain-cache", "workspace-files"},
@@ -3112,7 +3122,11 @@ func TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies(t *testing.
 			}
 		}
 		network := task.Declares != nil && slices.Contains(task.Declares.Effects, proto.EffectNetwork)
-		if network && task.Cache.IsEnabled() && len(task.Inputs) > 0 && len(declared) == 0 {
+		keyed := false
+		for _, port := range task.Inputs {
+			keyed = keyed || port.From != proto.TaskInputFromSetting
+		}
+		if network && task.Cache.IsEnabled() && keyed && len(declared) == 0 {
 			t.Errorf("cached task %q reaches the network and keys its inputs, but declares no lockfile-verified dependency", name)
 		}
 	}

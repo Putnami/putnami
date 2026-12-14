@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -111,7 +112,6 @@ func TestWithRegistryCredential_RefreshesBeforeAFetchingJobAndNeverBlocksIt(t *t
 		Message: "not signed in for " + declaredOriginHost + "; " + "run putnami cloud login",
 	})
 	t.Setenv("NETRC", "")
-	t.Setenv("GO_REGISTRY_URL", "")
 
 	ran := false
 	job := withRegistryCredential("build", func(*pctx.Context, *jsonl.Emitter, []string) (string, map[string]any, error) {
@@ -149,7 +149,6 @@ func TestWithRegistryCredential_WarnsWhenTheOriginRefusesAFetch(t *testing.T) {
 	const message = "no registry credential for " + declaredOriginHost + ": needs a signed-in user; PUTNAMI_CLOUD_TOKEN cannot read it; continuing with the existing credential"
 	stubGoCredential(t, registrycred.Outcome{Kind: registrycred.KindNotSignedIn, Level: "warn", Message: message})
 	t.Setenv("NETRC", "")
-	t.Setenv("GO_REGISTRY_URL", "")
 
 	for _, tc := range []struct {
 		name   string
@@ -217,7 +216,6 @@ func TestWithRegistryCredential_LeavesLocalJobsAlone(t *testing.T) {
 func TestRefreshModuleOriginCredential_SkipsWithoutADeclaredOrigin(t *testing.T) {
 	hosts := stubGoCredential(t, registrycred.Outcome{Kind: registrycred.KindMaterialized})
 	t.Setenv("NETRC", "")
-	t.Setenv("GO_REGISTRY_URL", "")
 
 	// A workspace that declares no vanity module server has no private modules.
 	refreshModuleOriginCredential(&pctx.Context{WorkspaceRoot: t.TempDir()}, jsonl.New())
@@ -250,7 +248,6 @@ func TestRefreshModuleOriginCredential_SkipsOffline(t *testing.T) {
 	root := declaringWorkspace(t)
 	hosts := stubGoCredential(t, registrycred.Outcome{Kind: registrycred.KindMaterialized})
 	t.Setenv("NETRC", "")
-	t.Setenv("GO_REGISTRY_URL", "")
 	t.Setenv("PUTNAMI_OFFLINE_DEPENDENCIES", "1")
 
 	refreshModuleOriginCredential(&pctx.Context{WorkspaceRoot: root}, jsonl.New())
@@ -266,18 +263,6 @@ func TestRefreshModuleOriginCredential_SkipsOffline(t *testing.T) {
 	}
 }
 
-func TestRefreshModuleOriginCredential_PrefersTheEnvironmentDeclaration(t *testing.T) {
-	root := declaringWorkspace(t)
-	hosts := stubGoCredential(t, registrycred.Outcome{Kind: registrycred.KindMaterialized})
-	t.Setenv("NETRC", "")
-	t.Setenv("GO_REGISTRY_URL", "https://go.putnami.dev")
-
-	refreshModuleOriginCredential(&pctx.Context{WorkspaceRoot: root}, jsonl.New())
-	if len(*hosts) != 1 || (*hosts)[0] != "go.putnami.dev" {
-		t.Fatalf("hosts = %v, want [go.putnami.dev] — GO_REGISTRY_URL wins", *hosts)
-	}
-}
-
 // TestTheEngineMaterializesTheOriginOfEveryModuleFetchingTask pins the
 // manifest to the dispatch table: a task whose job refreshes the module
 // origin's credential declares it, so the engine materializes it once per run
@@ -290,10 +275,12 @@ func TestTheEngineMaterializesTheOriginOfEveryModuleFetchingTask(t *testing.T) {
 			continue
 		}
 		declared := task.NativeRegistryCredential
+		// The tidy check runs offline and fetches no module.
+		fetches := moduleFetchingJobs[task.Args[0]] && !slices.Contains(task.Args, "tidy-check")
 		switch {
-		case moduleFetchingJobs[task.Args[0]] && declared == nil:
+		case fetches && declared == nil:
 			t.Errorf("task %s runs job %s, which fetches modules, and declares no nativeRegistryCredential", name, task.Args[0])
-		case !moduleFetchingJobs[task.Args[0]] && declared != nil:
+		case !fetches && declared != nil:
 			t.Errorf("task %s runs job %s, which fetches no module, and declares a nativeRegistryCredential", name, task.Args[0])
 		case declared != nil && (declared.Registry != "go" || declared.Endpoint != "origin"):
 			t.Errorf("task %s declares %+v, want the go origin", name, *declared)

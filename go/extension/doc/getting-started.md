@@ -349,18 +349,34 @@ never counts or evicts it. The budget that bounds it is this extension's own:
 and never during a run. The runtime also
 disables
 implicit toolchain downloads with `GOTOOLCHAIN=local`, leaves `NETRC` alone so
-`go` reads the standard `~/.netrc`, preserves third-party `GOPROXY` settings, and
-applies the module-origin proxy/checksum defaults when callers do not provide
-them.
+`go` reads the standard `~/.netrc`, and sets the module routing of every `go`
+command from `registries.go`, never from the shell.
 
 The module origin is the vanity module server the workspace **declares**, not a
 host built into the tooling: `registries.go.origin` in
-`putnami.workspace.json`, overridable per project, with `GO_REGISTRY_URL` as a
-one-off override. `registries.go.proxy` is the ordered `GOPROXY` list, which
-defaults to `https://proxy.golang.org,direct` and never leads with the origin.
-An inherited `GOPROXY` led by that origin is normalized, and the
-workspace's own modules resolve through the origin's vanity import and `NETRC`,
-never through a public proxy fallback. Run your own vanity server and you get the
+`putnami.workspace.json`, overridable per project:
+
+```json
+{
+  "registries": {
+    "go": {
+      "origin": "https://go.example.com",
+      "proxy": ["https://proxy.golang.org", "direct"],
+      "private": ["git.example.com/*"],
+      "sumdb": "sum.golang.org"
+    }
+  }
+}
+```
+
+`proxy` is the ordered `GOPROXY` list, which defaults to
+`https://proxy.golang.org,direct` and never leads with the origin. `private`
+lists the module path patterns no proxy and no checksum database serves: it is
+`GOPRIVATE`, and with the origin's pattern `GONOPROXY` and `GONOSUMDB`.
+`sumdb` is `GOSUMDB` (`off` turns the checksum database off). A run whose
+shell sets one of those variables to another value stops and names the line to
+write. The workspace's own modules resolve through the origin's vanity import
+and `NETRC`, never through a public proxy fallback. Run your own vanity server and you get the
 same protection by declaring its URL. Declare nothing and you get stock Go
 behavior: no `GONOPROXY` or `GONOSUMDB` entry is injected.
 

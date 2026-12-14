@@ -11,17 +11,16 @@ import (
 
 // tidyFailureFromInputs reports whether a `go mod tidy -diff` that could not
 // resolve the module graph failed for a reason the check's key holds, so the
-// skip it ends in may be recorded under that key: every failed lookup is a
-// 404 or 410 answer of an http(s) proxy for a module that go.work, which the
-// key holds, provides through a use or a replace. That is a module whose
-// version the workspace's build takes from go.work, such as a framework
-// release a go.work replace pins over a placeholder that no proxy serves.
+// skip it ends in may be recorded under that key: every failed lookup is for a
+// module that go.work, which the key holds, provides through a use or a
+// replace, and was refused by GOPROXY=off or by a 404 or 410 answer of an
+// http(s) proxy. That is a module whose version the workspace's build takes
+// from go.work, such as a framework release a go.work replace pins over a
+// placeholder that no proxy serves.
 //
-// Any other failure is no verdict of the key: a connection, an authorization
-// or a server error, a lookup a file:// proxy or a version control fetch
-// failed, or an absent version of a module go.work does not provide, which a
-// later publication or another host's module cache may resolve. The skip is
-// then marked host-unsupported, so it is never recorded.
+// Any other failure is no verdict of the key: a lookup of a module go.work
+// does not provide, which the module cache lacks, or a failure that names no
+// lookup.
 //
 // The go command reports each failure as a statement that starts with "go: "
 // and continues on tab-indented lines; the line that names the failed lookup
@@ -48,13 +47,31 @@ func tidyFailureFromInputs(output string, provided map[string]bool) bool {
 		return false
 	}
 	for _, statement := range statements {
-		match := proxyAbsentVersion.FindStringSubmatch(statementCause(statement))
+		match := refusedLookup.FindStringSubmatch(statementCause(statement))
 		if match == nil || !provided[match[1]] {
 			return false
 		}
 	}
 	return true
 }
+
+// failedLookupModules returns the module paths whose version lookup a go
+// command reported failed, in order of first report.
+func failedLookupModules(output string) []string {
+	var modules []string
+	seen := map[string]bool{}
+	for _, match := range failedLookup.FindAllStringSubmatch(output, -1) {
+		if !seen[match[1]] {
+			seen[match[1]] = true
+			modules = append(modules, match[1])
+		}
+	}
+	return modules
+}
+
+// failedLookup matches a failed lookup of a module version and captures the
+// module path.
+var failedLookup = regexp.MustCompile(`(?m)(?:^|\s)([^\s@:]+)(?:@[^\s:]+: |: module lookup disabled by GOPROXY=off)`)
 
 // statementCause is the line of a failure statement that names the failed
 // lookup, `<module>@<version>: ...`: the server's own words, which the go
@@ -72,10 +89,11 @@ func statementCause(statement []string) string {
 // lookupLine matches a line that reports a failed lookup of a module version.
 var lookupLine = regexp.MustCompile(`(?:^|\s)[^\s@:]+@\S+: `)
 
-// proxyAbsentVersion matches the cause of a lookup an http(s) proxy answered
-// with 404 or 410, and captures the module path it looked up:
-// `<module>@<version>: reading http(s)://...: 404 Not Found`.
-var proxyAbsentVersion = regexp.MustCompile(`(?:^|\s)([^\s@:]+)@\S+: reading https?://\S+: (?:404|410)(?:\s|$)`)
+// refusedLookup matches the cause of a lookup GOPROXY=off refused, or an
+// http(s) proxy answered with 404 or 410, and captures the module path it
+// looked up: `<module>[@<version>]: module lookup disabled by GOPROXY=off`
+// or `<module>@<version>: reading http(s)://...: 404 Not Found`.
+var refusedLookup = regexp.MustCompile(`(?:^|\s)([^\s@:]+)(?:@\S+)?: (?:module lookup disabled by GOPROXY=off|reading https?://\S+: (?:404|410))(?:\s|$)`)
 
 // tidyProgressLine reports a line the go command prints while it resolves,
 // which reports no failure.

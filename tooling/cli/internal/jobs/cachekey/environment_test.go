@@ -503,3 +503,20 @@ func TestMachineFileProjections(t *testing.T) {
 		}
 	}
 }
+
+// A machine file that is a device, such as the /dev/null a variable names to
+// turn a tool's configuration off, keys as absent and is not read: an
+// unchanged run reads nothing it would have to read again.
+func TestAMachineFileThatIsADeviceKeysAsAbsent(t *testing.T) {
+	if _, err := os.Stat(os.DevNull); err != nil {
+		t.Skipf("no null device: %v", err)
+	}
+	file := extensionproto.MachineFile{Path: "{env:TOOL_CONFIG}", Default: "{home}/.toolrc"}
+	if got := machineFileDigest(os.DevNull, file); got != machineFileAbsent {
+		t.Fatalf("machineFileDigest(%s) = %q, want %q", os.DevNull, got, machineFileAbsent)
+	}
+	paths := resolveMachineFilePaths(file, []string{"TOOL_CONFIG=" + os.DevNull, "HOME=" + t.TempDir()}, t.TempDir())
+	if len(paths) != 1 || paths[0] != os.DevNull {
+		t.Fatalf("paths = %v, want the null device the variable names", paths)
+	}
+}

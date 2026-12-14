@@ -241,22 +241,62 @@ linux — so linux-only compile errors would pass CI.
 > `test-exec` had the same gap. It now keys on the test identity, which names
 > the platform its binaries are built for and folds the host platform.
 
-### The Go environment is in the cache key
+### Settings the Go tools read
 
-The Go toolchain declares the variables that change what `go` produces as its
-`settings`: `GOFLAGS`, `GOOS`, `GOARCH`, `CGO_ENABLED`, `GOEXPERIMENT`,
-`GOFIPS140`, `GO111MODULE`, `GO_EXTLINK_ENABLED`, the architecture levels
-(`GO386`, `GOAMD64`, `GOARM`, `GOARM64`, `GOMIPS`, `GOMIPS64`, `GOPPC64`,
-`GORISCV64`, `GOWASM`), and the cgo tools and flags (`CC`, `CXX`, `FC`, `AR`,
-`PKG_CONFIG`, `CGO_CFLAGS`, `CGO_CPPFLAGS`, `CGO_CXXFLAGS`, `CGO_FFLAGS`,
-`CGO_LDFLAGS`). Putnami asks `go env` for them once per run and keys every Go
-task on the answer, so the key holds the values `go` really uses, from the
-environment or from Go's environment file (`go env -w`). A run under
-`GOFLAGS=-tags=sometag` builds and tests again; the next run under the same
-value restores. The module proxy variables, `GOCACHE`, `GOPATH` and
-`GOMODCACHE` are not in the list: they change where `go` finds or places files,
-not what it compiles. `GODEBUG` is not either: it changes how a program runs,
-and `go env -w` cannot set it.
+Go tools never read the Go settings of your shell. A setting that changes
+what `go`, golangci-lint or staticcheck produces is written in the workspace
+configuration, the keys of the tasks that run those tools read it, and the
+CLI hands it to them.
+
+These settings live in `options["@putnami/go"].environment`, of
+`putnami.workspace.json` or of a project's `putnami.json`:
+
+- the build flags and experiments: `GOFLAGS`, `GOEXPERIMENT`, `GOFIPS140`,
+  `GO111MODULE`, `GO_EXTLINK_ENABLED`, `GODEBUG`, `GOINSECURE`, `GOVCS`;
+- the architecture levels: `GO386`, `GOAMD64`, `GOARM`, `GOARM64`, `GOMIPS`,
+  `GOMIPS64`, `GOPPC64`, `GORISCV64`, `GOWASM`;
+- the cgo tools and flags: `GCCGO`, `CC`, `CXX`, `FC`, `AR`, `PKG_CONFIG`,
+  `CGO_CFLAGS`, `CGO_CPPFLAGS`, `CGO_CXXFLAGS`, `CGO_FFLAGS`, `CGO_LDFLAGS`,
+  and each of their `_ALLOW` and `_DISALLOW` variables;
+- the test runtime: `GORACE` and `GOTRACEBACK`, read by the test runs only.
+
+```json
+{
+  "options": {
+    "@putnami/go": {
+      "environment": { "GOFLAGS": "-tags=netgo", "CGO_CFLAGS": "-O2" }
+    }
+  }
+}
+```
+
+Each of them keys exactly the tasks that run a Go tool: the build, describe,
+tidy, tidy check, lint, test and package tasks. The others live in a
+committed file: `GOOS` and `GOARCH` in `options["@putnami/go"].platforms`,
+`CGO_ENABLED` in `options["@putnami/go"].cgo`, `GOPROXY` in
+`registries.go.proxy`, `GOPRIVATE`, `GONOPROXY` and `GONOSUMDB` in
+`registries.go.private`, and `GOSUMDB` in `registries.go.sumdb`.
+
+The extension sets `GOCACHE`, `GOMODCACHE`, `GOCACHEPROG`, `GOWORK` and, for
+a managed toolchain, `GOROOT` itself, so an inherited value of those moves no
+key and reaches no Go tool: every go command that builds or tests names the
+`go.work` at or above its project, and the key holds that file.
+
+A run whose shell sets one of these settings to another value than the
+configured one stops before it runs a task, with a diagnostic that names the
+line to write; an equal value passes. A machine variable, such as
+`PKG_CONFIG_PATH`, `CPATH`, `LD_LIBRARY_PATH` or `SDKROOT`, is passed to the
+tools, its digest is in the key of every cached Go task, and it is never
+refused.
+
+Every cached Go task runs with `GOENV=off` and `GOTOOLCHAIN=local`: `go`
+ignores the file `go env -w` writes, so a value written there no longer
+applies. Putnami asks `go env` for `GOOS`, `GOARCH` and `CGO_ENABLED`, the
+settings whose default the host decides, and keys every Go task on the
+answer. The resolved paths of the C compilers, `pkg-config`, `ar` and `git`
+are in the key too, and so are a `go.work` or a `staticcheck.conf` above the
+workspace and the git configuration that decides the VCS stamp, without its
+credentials.
 
 ### Why test files are not in the build cache key
 
@@ -412,30 +452,27 @@ the project's files, and kept until one of them changes.
    the default when the `CI` environment variable is set, build runs
    `go mod tidy -diff` instead and
    writes neither file: an untidy module fails with the diff and names
-   `putnami build --tidy --fix --projects <project>`. A check that cannot
-   resolve the module graph skips with a warning. That skip is cached under
-   the check's key only when every failed lookup is a 404 or 410 answer of an
-   http(s) proxy for a module `go.work` uses or replaces, as when a `go.mod`
-   requires a framework version only a `go.work` replace provides. Any other
-   failure, such as a refused connection, a `file://` proxy, or an absent
-   version of a module `go.work` does not provide, marks the skip
-   `host-unsupported`, and it is never cached. The check's key holds
-   `go.work`, the module's Go sources, and its dependency closure's Go
-   sources, `go.mod` and `go.sum`, so an import change re-keys a cached skip.
-   The workspace's `registries` and the module cache are in no key: a cached
-   skip covers only modules the build takes from `go.work`, and stands, until
-   an input moves, after a registry change or a module cache that would let
-   tidy resolve the version.
+   `putnami build --tidy --fix --projects <project>`. The check runs offline,
+   against the module cache, and reaches no proxy: run `putnami install`
+   first on a fresh machine, which fills the module cache. A check that
+   cannot resolve the module graph skips with a warning, cached under the
+   check's key, when every failed lookup is for a module `go.work` uses or
+   replaces, as when a `go.mod` requires a framework version only a `go.work`
+   replace provides. Any other failed lookup fails the check with a
+   diagnostic that names the module and `putnami install`. The check's key
+   holds `go.work`, the module's Go sources, its dependency closure's Go
+   sources, `go.mod` and `go.sum`, and the Go settings, so an import change
+   re-keys a cached skip.
    Otherwise:
    - Scans Go imports for matches against workspace modules
    - Adds `replace` directives to `go.mod` for workspace dependencies
-   - Runs `go mod tidy`, unless the environment disables module downloads
-     (`GOPROXY=off`). Tidy resolves the full module graph — every imported
+   - Runs `go mod tidy`, unless module downloads are off (`registries.go.proxy`
+     is `["off"]`, or the run is offline). Tidy resolves the full module graph — every imported
      package's test dependencies, and a fresh version query for each
      requirement it has to add — which is wider than the build list `putnami
      install` warms, so an offline run reports the phase as a no-op, logs why,
-     and leaves `go.mod`/`go.sum` as it found them. `GOPROXY` is a cache-key
-     input of `build-tidy`, so that entry is reused by the next offline build
+     and leaves `go.mod`/`go.sum` as it found them. `registries.go` is a
+     cache-key input of `build-tidy`, so that entry is reused by the next offline build
      of the same tree and never answers a run that can resolve modules. A tidy
      that ran and failed is still an uncacheable skip, so a transient network
      failure is retried rather than recorded.

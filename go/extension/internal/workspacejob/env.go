@@ -44,6 +44,18 @@ func (e *Env) Get(key string) string {
 	return e.values[envkeys.Host.Canonical(key)].value
 }
 
+// Lookup returns the value of key and whether it is set.
+func (e *Env) Lookup(key string) (string, bool) {
+	entry, ok := e.values[envkeys.Host.Canonical(key)]
+	return entry.value, ok
+}
+
+// Replace makes the environment hold exactly the "KEY=value" entries of
+// environ, as NewEnv does.
+func (e *Env) Replace(environ []string) {
+	*e = *NewEnv(environ)
+}
+
 // Set exports key with value.
 func (e *Env) Set(key, value string) {
 	folded := envkeys.Host.Canonical(key)
@@ -104,26 +116,4 @@ func pathEnvName(e *Env) string {
 		return entry.name
 	}
 	return "PATH"
-}
-
-// appendCommaValue appends value to a comma-separated list, as the script's
-// "${LIST:+${LIST},}${value}" did: nothing is removed or deduplicated.
-func appendCommaValue(list, value string) string {
-	if list == "" {
-		return value
-	}
-	return list + "," + value
-}
-
-// removeCommaValue drops every entry of a comma-separated list that is empty
-// or equal to value, keeping the others in order.
-func removeCommaValue(list, value string) string {
-	kept := make([]string, 0, strings.Count(list, ",")+1)
-	for _, entry := range strings.Split(list, ",") {
-		if entry == "" || entry == value {
-			continue
-		}
-		kept = append(kept, entry)
-	}
-	return strings.Join(kept, ",")
 }

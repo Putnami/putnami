@@ -794,20 +794,18 @@ func copyFile(src, dst string) error {
 // module is doing what it was asked, on every project it selects.
 const tidyOfflineMessage = "module downloads are disabled (GOPROXY=off): go mod tidy is not run and go.mod/go.sum are left as committed"
 
-// runTidyCheck runs `go mod tidy -diff`, which prints the changes tidy would
-// make and writes nothing. A diff fails the task and names the command that
-// applies it. A check that could not resolve the module graph is a warning and
-// a SKIP. The task is deterministic, so the skip is recorded when every failed
-// lookup is an absent version of a module go.work provides
-// (tidyFailureFromInputs); any other failure marks the skip host-unsupported,
-// and it is never recorded. With module downloads
-// disabled, the check is the same no-op as tidy.
+// runTidyCheck runs `go mod tidy -diff` offline, with
+// toolchain.OfflineGoOverrides applied whatever the offline signal says: it
+// reads the module cache and reaches no proxy, so its verdict is one of its
+// key. It prints the changes tidy would make and writes nothing; a diff fails
+// the task and names the command that applies it. A check that could not
+// resolve the module graph is a warning and a recorded SKIP when every failed
+// lookup is for a module go.work provides (tidyFailureFromInputs); any other
+// failure fails the task, naming the modules the module cache lacks and
+// `putnami install`, which fills it.
 func runTidyCheck(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string) (string, map[string]any, error) {
 	env := toolchain.WorkspaceBuildEnv(os.Environ(), moduleRoot(ctx), goBinary)
-	if toolchain.ModuleDownloadsDisabled(env) {
-		emit.Log("info", tidyOfflineMessage)
-		return "OK", nil, nil
-	}
+	env = append(env, toolchain.OfflineGoOverrides(toolchain.EnvLookup(env)("GOFLAGS"))...)
 	emit.PhaseStart("setup")
 	cmd := exec.Command(goBinary, "mod", "tidy", "-diff")
 	cmd.Dir = ctx.Project.FullPath
@@ -824,14 +822,34 @@ func runTidyCheck(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string) (stri
 		emit.Diagnostic("error", tidyCheckMessage(ctx.Project.Name, ctx.Project.FullPath, stdout.String()), "go.mod", 0)
 		emit.PhaseEnd("setup", "failed")
 		return "FAILED", nil, nil
-	default:
+	case tidyFailureFromInputs(stderr.String(), goWorkProvidedModules(toolchain.FindGoWork(ctx.Project.FullPath))):
 		emit.Diagnostic("warning", tidyFailureMessage(ctx.WorkspaceRoot, ctx.Project.FullPath, stderr.String()), "", 0)
-		if !tidyFailureFromInputs(stderr.String(), goWorkProvidedModules(toolchain.FindGoWork(ctx.Project.FullPath))) {
-			emit.MarkHostUnsupported()
-		}
 		emit.PhaseEnd("setup", "skipped")
 		return "SKIP", nil, nil
+	default:
+		emit.Diagnostic("error", tidyOfflineFailureMessage(ctx.Project.FullPath, stderr.String()), "go.mod", 0)
+		emit.PhaseEnd("setup", "failed")
+		return "FAILED", nil, nil
 	}
+}
+
+// tidyOfflineFailureMessage reports a tidy check the module cache cannot
+// answer: the modules whose lookup failed, and `putnami install`, which fills
+// the module cache.
+func tidyOfflineFailureMessage(projectDir, output string) string {
+	module := toolchain.GoModModulePath(filepath.Join(projectDir, "go.mod"))
+	if module == "" {
+		module = filepath.Base(projectDir)
+	}
+	msg := "go mod tidy -diff cannot resolve the module graph of " + module + " from the module cache"
+	if missing := failedLookupModules(output); len(missing) > 0 {
+		msg += ": it lacks " + strings.Join(missing, ", ")
+	}
+	msg += "; run `putnami install`, which fills the module cache, then build again"
+	if trimmed := strings.TrimSpace(output); trimmed != "" {
+		msg += "\n" + trimmed
+	}
+	return msg
 }
 
 // tidyCheckMessage reports an untidy module with the diff tidy would apply and

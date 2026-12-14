@@ -132,7 +132,8 @@
             "checks": [
               "the-provider-parses-the-binding-and-honors-the-mode",
               "the-provider-isolates-each-datasource",
-              "the-provider-passes-the-selection-corpus"
+              "the-provider-passes-the-selection-corpus",
+              "ci-does-not-make-a-suite-fail"
             ]
           }
         },

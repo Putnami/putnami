@@ -537,14 +537,21 @@ func TestManifestStaticcheckBatchKeepsPerProjectCacheIdentity(t *testing.T) {
 		t.Fatal("lint-staticcheck must stay a noOutput task; batching produces no artifact to share")
 	}
 	wantInputs := map[string]string{
-		"sources":          "project",
-		"modules":          "project",
-		"workspaceModules": "workspace",
-		"dependencies":     "closure",
-		"extensionVersion": "runtime",
+		"sources":            "project",
+		"modules":            "project",
+		"workspaceModules":   "workspace",
+		"dependencies":       "closure",
+		"extensionVersion":   "runtime",
+		"staticcheck-config": "workspace",
 	}
-	if len(task.Inputs) != len(wantInputs) {
-		t.Fatalf("lint-staticcheck inputs = %v, want exactly %v", task.Inputs, wantInputs)
+	fileInputs := 0
+	for _, input := range task.Inputs {
+		if input.From != "setting" {
+			fileInputs++
+		}
+	}
+	if fileInputs != len(wantInputs) {
+		t.Fatalf("lint-staticcheck inputs = %v, want exactly %v beside its settings", task.Inputs, wantInputs)
 	}
 	for name, from := range wantInputs {
 		input, ok := task.Inputs[name]

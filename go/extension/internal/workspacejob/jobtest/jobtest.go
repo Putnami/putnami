@@ -206,10 +206,39 @@ func (p Printer) SummaryWithData(message string, data map[string]any) {
 func NewJob(t *testing.T, rec *Recorder, environ []string, workspace string) (j *workspacejob.Job, stdout, stderr *bytes.Buffer) {
 	t.Helper()
 	j = workspacejob.New(context.Background(), rec, environ, workspace, "")
+	j.Registries = FixtureRegistries(environ)
 	stdout, stderr = &bytes.Buffer{}, &bytes.Buffer{}
 	j.Stdout, j.Stderr = stdout, stderr
 	t.Cleanup(func() { j.Trap().Disarm() })
 	return j, stdout, stderr
+}
+
+// FixtureRegistries is the `registries` member that routes a job's go
+// commands to the GOPROXY, GOSUMDB and GOPRIVATE (else GONOPROXY) of environ,
+// as the job context of a workspace that declares them carries it; nil when
+// environ names no GOPROXY.
+func FixtureRegistries(environ []string) []byte {
+	env := workspacejob.NewEnv(environ)
+	proxy := env.Get("GOPROXY")
+	if proxy == "" {
+		return nil
+	}
+	entry := map[string]any{"proxy": strings.Split(proxy, ",")}
+	if sumdb := env.Get("GOSUMDB"); sumdb != "" {
+		entry["sumdb"] = sumdb
+	}
+	private := env.Get("GOPRIVATE")
+	if private == "" {
+		private = env.Get("GONOPROXY")
+	}
+	if private != "" {
+		entry["private"] = strings.Split(private, ",")
+	}
+	raw, err := json.Marshal(map[string]any{"go": entry})
+	if err != nil {
+		panic(err)
+	}
+	return raw
 }
 
 // RequireGo skips the test when no go command is on PATH.
@@ -387,6 +416,8 @@ type ProxyModule struct {
 	Version string
 	GoMod   string
 	Source  string
+	// Test, when set, is the module's module_test.go.
+	Test string
 }
 
 // SimpleProxyModules returns one trivial module per path at version.
@@ -432,10 +463,14 @@ func WriteModuleProxyAt(t *testing.T, dir string, modules ...ProxyModule) {
 		var archive bytes.Buffer
 		writer := zip.NewWriter(&archive)
 		root := module.Path + "@" + module.Version
-		for _, entry := range []struct{ name, content string }{
+		entries := []struct{ name, content string }{
 			{path.Join(root, "go.mod"), module.GoMod},
 			{path.Join(root, "module.go"), module.Source},
-		} {
+		}
+		if module.Test != "" {
+			entries = append(entries, struct{ name, content string }{path.Join(root, "module_test.go"), module.Test})
+		}
+		for _, entry := range entries {
 			file, err := writer.Create(entry.name)
 			if err != nil {
 				t.Fatal(err)

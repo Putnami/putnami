@@ -19,7 +19,6 @@ const (
 	goWorkEnvVar        = "GOWORK"
 	workspaceRootEnvVar = "PUTNAMI_WORKSPACE_ROOT"
 	extensionRootEnvVar = "PUTNAMI_EXTENSION_ROOT"
-	goRegistryURLEnvVar = "GO_REGISTRY_URL"
 	workspaceConfigFile = "putnami.workspace.json"
 	defaultGoProxy      = "https://proxy.golang.org,direct"
 )
@@ -31,14 +30,27 @@ const (
 // export the same policy through internal/workspacejob.
 //
 // NETRC is left alone entirely, so Go reads the standard ~/.netrc (see below).
-// Third-party GOPROXY values are preserved. An inherited GOPROXY that leads with
-// the declared module origin is an unsafe legacy configuration and is normalized
-// to the workspace's declared chain (`registries.go.proxy`, else the public
-// default). Putnami's cache paths, local toolchain policy, and checksum
-// exclusions are authoritative. When goBinary is one of the workspace-managed
+// The module routing comes from the effective `registries.go` entry and never
+// from the inherited environment (see withModuleRouting). Putnami's
+// cache paths and local toolchain policy are authoritative. When goBinary is one of the workspace-managed
 // candidates, GOROOT and PATH are aligned with the binary's real installation
 // root.
 func GoCommandEnv(env []string, goBinary string) []string {
+	return goCommandEnv(env, goBinary, declaredGoRegistries(env))
+}
+
+// GoCommandEnvFor is GoCommandEnv with the module routing of the `go` entry of
+// registries, a raw `registries` member; a member without a `go` entry routes
+// as GoCommandEnv does.
+func GoCommandEnvFor(env []string, goBinary string, registries []byte) []string {
+	entry, ok := goEntryOf(registries)
+	if !ok {
+		entry = declaredGoRegistries(env)
+	}
+	return goCommandEnv(env, goBinary, entry)
+}
+
+func goCommandEnv(env []string, goBinary string, registries goRegistries) []string {
 	out := append([]string(nil), env...)
 
 	// The cache root is resolved by THIS extension (gocache.go), not read from a
@@ -70,66 +82,7 @@ func GoCommandEnv(env []string, goBinary string) []string {
 	// NETRC still wins, because we no longer touch the variable.
 
 	out = setEnvValue(out, "GOTOOLCHAIN", "local")
-	// The module origin never leads GOPROXY. GONOPROXY routes the workspace's
-	// own modules around the public mirror; the vanity meta tag
-	// `<meta name="go-import" content="<host>/x mod https://<host>">` names the
-	// origin as that module's proxy, and NETRC supplies credentials.
-	//
-	// The host is DECLARED, never assumed: a workspace with no vanity server
-	// declares nothing and keeps stock Go behavior. See moduleOriginHost.
-	//
-	// The GONOPROXY entry exists if and only if this function supplied the
-	// default proxy or repaired an inherited origin-leading configuration. When
-	// the caller names another proxy, only this function's own inherited entry
-	// is dropped; patterns the caller owns are left alone.
-	//
-	// GONOSUMDB is set whenever an origin is declared, whichever proxy serves
-	// the workspace's own modules.
-	registries := declaredGoRegistries(out)
-	originHost := moduleOriginHost(out)
-	originPattern := moduleOriginPattern(originHost)
-	// The declared chain is what we supply and what we repair to; a workspace
-	// that declares no `registries.go.proxy` gets the public default.
-	declaredProxy := goProxyChain(registries, originHost)
-	proxy := strings.TrimSpace(envValue(out, "GOPROXY"))
-	switch {
-	case originPattern == "":
-		if proxy == "" {
-			out = setEnvValue(out, "GOPROXY", declaredProxy)
-		}
-	case proxy == "" || proxyLeadsWithOrigin(proxy, originHost):
-		out = setEnvValue(out, "GOPROXY", declaredProxy)
-		out = setEnvValue(
-			out,
-			"GONOPROXY",
-			appendCommaValue(envValue(out, "GONOPROXY"), originPattern),
-		)
-	default:
-		// Dropping our own inherited entry is NOT enough to hand the caller's
-		// proxy the origin's modules. GOPRIVATE and GONOPROXY also live in Go's
-		// own env file (`go env -w`), which this process environment cannot see
-		// or edit, and Go falls GONOPROXY back to GOPRIVATE whenever GONOPROXY is
-		// EMPTY — so both "unset" and "set to empty" silently re-enable origin
-		// routing and bypass the proxy the caller just chose. Measured: a
-		// developer machine with `GOPRIVATE=<origin>/*` sent a fixture-proxy job
-		// straight to the real origin and it answered 401.
-		//
-		// Only a non-empty value overrides the file. Keep the caller's own
-		// patterns, and fall back to Go's match-nothing sentinel when removing
-		// ours leaves the list empty.
-		remaining := removeCommaValue(envValue(out, "GONOPROXY"), originPattern)
-		if remaining == "" {
-			remaining = "none"
-		}
-		out = setEnvValue(out, "GONOPROXY", remaining)
-	}
-	if originPattern != "" {
-		out = setEnvValue(
-			out,
-			"GONOSUMDB",
-			appendCommaValue(envValue(out, "GONOSUMDB"), originPattern),
-		)
-	}
+	out = withModuleRouting(out, registries)
 
 	// On a hosted run the workspace-fetch job already downloaded every module,
 	// and no go command a task runs may download one (OfflineGoOverrides).
@@ -151,6 +104,48 @@ func GoCommandEnv(env []string, goBinary string) []string {
 	return out
 }
 
+// withModuleRouting sets the module routing of every go command from the
+// effective `registries.go` entry: GOPROXY is goProxyChain; GOPRIVATE is
+// the private patterns; GONOPROXY and GONOSUMDB are the private patterns plus
+// the origin's pattern, so the workspace's own modules reach the origin
+// directly, where NETRC supplies their credential; GOSUMDB is the declared
+// checksum database. A variable whose declared value is empty is unset.
+//
+// The origin is DECLARED, never assumed: a workspace with no vanity server
+// declares nothing and keeps stock Go behavior. See moduleOriginHost.
+func withModuleRouting(env []string, registries goRegistries) []string {
+	originHost := hostOfRegistryURL(registries.Origin)
+	private := cleanPatterns(registries.Private)
+	direct := private
+	if pattern := moduleOriginPattern(originHost); pattern != "" {
+		direct = append(append([]string(nil), private...), pattern)
+	}
+	env = setEnvValue(env, "GOPROXY", goProxyChain(registries, originHost))
+	env = setOrRemove(env, "GOPRIVATE", strings.Join(private, ","))
+	env = setOrRemove(env, "GONOPROXY", strings.Join(direct, ","))
+	env = setOrRemove(env, "GONOSUMDB", strings.Join(direct, ","))
+	return setOrRemove(env, "GOSUMDB", strings.TrimSpace(registries.SumDB))
+}
+
+// cleanPatterns returns the non-empty trimmed module path patterns.
+func cleanPatterns(patterns []string) []string {
+	var out []string
+	for _, pattern := range patterns {
+		if pattern = strings.TrimSpace(pattern); pattern != "" {
+			out = append(out, pattern)
+		}
+	}
+	return out
+}
+
+// setOrRemove sets key to value, or removes key when value is empty.
+func setOrRemove(env []string, key, value string) []string {
+	if value == "" {
+		return removeEnv(env, key)
+	}
+	return setEnvValue(env, key, value)
+}
+
 // ModuleDownloadsDisabled reports whether env forbids EVERY module download,
 // which is Go's `GOPROXY=off` contract.
 //
@@ -163,12 +158,9 @@ func GoCommandEnv(env []string, goBinary string) []string {
 // "downloads are allowed", which is the fail-safe direction: the caller runs the
 // command and reads the real outcome instead of assuming one.
 //
-// An inherited `off` reaches this predicate unchanged, because GoCommandEnv
-// rewrites GOPROXY only when it is empty or leads with the declared module
-// origin. The other `off` it sets comes from the offline signal
-// (OfflineDependencies). That is what keeps the value a `go` command observes
-// and the values a cache key hashes in agreement: build-tidy keys on GOPROXY
-// and on the offline signal.
+// GoCommandEnv sets GOPROXY from `registries.go.proxy`, or `off` under the
+// offline signal (OfflineDependencies), so the value a `go` command observes
+// is the one build-tidy keys on: its registries entry and the offline signal.
 func ModuleDownloadsDisabled(env []string) bool {
 	proxy := strings.TrimSpace(envValue(env, "GOPROXY"))
 	if i := strings.IndexAny(proxy, ",|"); i >= 0 {
@@ -201,21 +193,6 @@ func RegistryCredentialHost(env []string, workspaceRoot string) string {
 	return moduleOriginHost(env)
 }
 
-// proxyLeadsWithOrigin reports whether the first GOPROXY entry targets the
-// declared module origin. The first entry owns Go's checksum-database probe, so
-// it must never be the origin even when that legacy value came from go env. An
-// undeclared origin matches nothing: there is no host to compare against, and
-// guessing one would be the assumption this seam exists to avoid.
-func proxyLeadsWithOrigin(proxy, host string) bool {
-	if host == "" {
-		return false
-	}
-	leader, _, _ := strings.Cut(strings.TrimSpace(proxy), ",")
-	leader, _, _ = strings.Cut(leader, "|")
-	parsed, err := url.Parse(strings.TrimSpace(leader))
-	return err == nil && strings.EqualFold(parsed.Hostname(), host)
-}
-
 // moduleOriginPattern is the GONOPROXY/GONOSUMDB glob covering every module
 // served by host, or "" when no origin is declared.
 func moduleOriginPattern(host string) string {
@@ -236,6 +213,12 @@ type goRegistries struct {
 	Origin string `json:"origin"`
 	// Proxy is the GOPROXY chain, in order. Empty falls back to defaultGoProxy.
 	Proxy []string `json:"proxy"`
+	// Private are the module path patterns, in GOPRIVATE syntax, that no
+	// proxy and no checksum database serves.
+	Private []string `json:"private"`
+	// SumDB is the GOSUMDB value; `off` disables the checksum database, and
+	// empty keeps Go's default.
+	SumDB string `json:"sumdb"`
 }
 
 // UseContextRegistries records the `registries` member a job context carries, so
@@ -247,14 +230,23 @@ type goRegistries struct {
 // extension process runs one job, so recording it once at dispatch is the whole
 // seam. A context with no `registries` member leaves the workspace file in
 // charge.
-func UseContextRegistries(registries []byte) {
-	entry, ok := goEntryOf(registries)
-	if !ok {
-		return
-	}
+//
+// It returns the function that restores the entry recorded before.
+func UseContextRegistries(registries []byte) (restore func()) {
 	declaredGoRegistryMu.Lock()
 	defer declaredGoRegistryMu.Unlock()
+	previous := contextGoRegistries
+	restore = func() {
+		declaredGoRegistryMu.Lock()
+		defer declaredGoRegistryMu.Unlock()
+		contextGoRegistries = previous
+	}
+	entry, ok := goEntryOf(registries)
+	if !ok {
+		return restore
+	}
 	contextGoRegistries = &entry
+	return restore
 }
 
 // goEntryOf decodes the `go` entry out of a raw `registries` map. A malformed
@@ -288,35 +280,25 @@ func goEntryOf(registries []byte) (goRegistries, bool) {
 // element, and a pattern built from it would route every github.com module
 // direct, breaking public dependency resolution.
 //
-// Resolution follows the same seam the publish job already reads, so a client
-// declares the host exactly once:
-//
-//  1. GO_REGISTRY_URL, the environment form publish already honors;
-//  2. registries.go.origin, from the job context's entry when there is one,
-//     else from putnami.workspace.json.
+// It is registries.go.origin, from the job context's entry when there is one,
+// else from putnami.workspace.json; the publish job reads the same entry, so a
+// client declares the host exactly once.
 //
 // A workspace that declares neither has no vanity server. It resolves to "",
 // no pattern is injected, and Go behaves exactly as it does outside Putnami.
 func moduleOriginHost(env []string) string {
-	raw := strings.TrimSpace(envValue(env, goRegistryURLEnvVar))
-	if raw == "" {
-		raw = declaredGoRegistries(env).Origin
-	}
-	return hostOfRegistryURL(raw)
+	return hostOfRegistryURL(declaredGoRegistries(env).Origin)
 }
 
 // DeclaredGoOrigin returns the Go module origin this workspace publishes to, as
 // the endpoint a publisher writes to — not just its host.
 //
-// It is the SAME resolution GoCommandEnv routes with, in the same order, so the
+// It is the SAME resolution GoCommandEnv routes with, so the
 // registry a publish writes to and the host `go` presents a credential to can
 // never be two different places. workspaceRoot supplies the declaration source
 // when the environment does not already carry PUTNAMI_WORKSPACE_ROOT; env is
 // not mutated.
 func DeclaredGoOrigin(env []string, workspaceRoot string) string {
-	if raw := strings.TrimSpace(envValue(env, goRegistryURLEnvVar)); raw != "" {
-		return raw
-	}
 	if root := strings.TrimSpace(workspaceRoot); root != "" {
 		env = append(append([]string(nil), env...), workspaceRootEnvVar+"="+root)
 	}
@@ -652,40 +634,6 @@ func setEnvValue(env []string, key, value string) []string {
 
 func removeEnv(env []string, key string) []string {
 	return envkeys.Host.Remove(env, key)
-}
-
-func appendCommaValue(current, value string) string {
-	var values []string
-	seen := make(map[string]struct{})
-	for _, entry := range strings.Split(current, ",") {
-		entry = strings.TrimSpace(entry)
-		if entry == "" {
-			continue
-		}
-		if _, ok := seen[entry]; ok {
-			continue
-		}
-		seen[entry] = struct{}{}
-		values = append(values, entry)
-	}
-	if _, ok := seen[value]; !ok {
-		values = append(values, value)
-	}
-	return strings.Join(values, ",")
-}
-
-// removeCommaValue drops every occurrence of value from a comma-separated list,
-// keeping the remaining entries in order. It is the inverse of appendCommaValue.
-func removeCommaValue(current, value string) string {
-	var values []string
-	for _, entry := range strings.Split(current, ",") {
-		entry = strings.TrimSpace(entry)
-		if entry == "" || entry == value {
-			continue
-		}
-		values = append(values, entry)
-	}
-	return strings.Join(values, ",")
 }
 
 func prependPath(current, entry string) string {

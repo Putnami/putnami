@@ -25,8 +25,18 @@ func TestTheTidyCheckKeysItsSourcesAndClosure(t *testing.T) {
 	if task.Cache == nil || !task.Cache.RecordsSkips {
 		t.Fatal("build-tidy-check does not declare cache.recordsSkips, so a CLI below contract 37 would record its marked skips")
 	}
-	if task.Declares == nil || !slices.Contains(task.Declares.Effects, proto.EffectNetwork) {
-		t.Fatalf("build-tidy-check effects = %+v, want network", task.Declares)
+	// The check runs offline: it declares no network effect, and its key
+	// reads no proxy setting, which could not change its verdict.
+	spectest.Proves(t, "go/go-environment", "tidy-check-runs-offline", "the-tidy-check-reaches-no-proxy")
+	if task.Declares == nil || slices.Contains(task.Declares.Effects, proto.EffectNetwork) {
+		t.Fatalf("build-tidy-check effects = %+v, want no network", task.Declares)
+	}
+	if task.NativeRegistryCredential != nil {
+		t.Errorf("build-tidy-check declares %+v; an offline check needs no registry credential", *task.NativeRegistryCredential)
+	}
+	key := proto.DeriveTaskCacheKey(task.Inputs)
+	if len(key.Registries) != 0 || !slices.Equal(key.Env, []string{proto.OfflineDependenciesEnv}) {
+		t.Errorf("build-tidy-check registries %v and env %v, want none and the offline signal alone", key.Registries, key.Env)
 	}
 	// The closure port's `!**/*_test.go` would exclude the project's own test
 	// files from `**/*.go`: the go-embed:test selector, whose files are added

@@ -61,7 +61,20 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	os.Exit(m.Run())
+	root, err := os.MkdirTemp("", "origin-workspace")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	config := `{"registries":{"go":{"origin":"https://` + testModuleOrigin + `"}}}`
+	if err := os.WriteFile(filepath.Join(root, workspaceConfigFile), []byte(config), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	testOriginEnv = workspaceRootEnvVar + "=" + root
+	code := m.Run()
+	_ = os.RemoveAll(root)
+	os.Exit(code)
 }
 
 // runFakeProgram behaves as the fake program this binary is, and reports false

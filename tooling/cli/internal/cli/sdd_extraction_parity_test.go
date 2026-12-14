@@ -420,6 +420,9 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Unsetenv(extension.PrivatePutRegistryURLEnv)
+	// A CLI a test runs starts from a user's shell, without the Go settings
+	// the Go extension sets on this test process.
+	repotest.UnsetInjectedGoSettings()
 	// No test records or sends usage telemetry, nor prints its notice, unless
 	// it turns telemetry on itself, as the telemetry session tests do; the
 	// endpoint refuses, so none of them reaches a receiver.

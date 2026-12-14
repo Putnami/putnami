@@ -10,11 +10,9 @@ import (
 	"strings"
 
 	"go.putnami.dev/go/extension/internal/toolchain"
+	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/pkgmeta"
 )
-
-// defaultGoProxy is the GOPROXY a job exports when the caller named none.
-const defaultGoProxy = "https://proxy.golang.org,direct"
 
 // LookPath returns the absolute path of the executable name on the job's
 // PATH, or "". An entry that is not an absolute directory is skipped, as
@@ -414,12 +412,13 @@ func (j *Job) isManagedGo(binary string) bool {
 }
 
 // SetupGoEnv exports the Go environment every command of the job runs with:
-// the machine-global caches, GOTOOLCHAIN=local, the proxy chain around the
-// declared module origin host, and GOROOT for a managed go command. On a
+// toolchain.GoCommandEnv's, which every Go task runs with too (the
+// machine-global caches, GOTOOLCHAIN=local, the module routing of
+// registries.go), and GOROOT for a managed go command. On a
 // hosted run (OfflineDependencies) it also forbids every module download, as
 // toolchain.GoCommandEnv does for a task.
-func (j *Job) SetupGoEnv(originHost string) {
-	j.setupGoEnv(originHost)
+func (j *Job) SetupGoEnv() {
+	j.setupGoEnv()
 	if j.OfflineDependencies() {
 		j.ForbidModuleDownloads()
 	}
@@ -429,8 +428,8 @@ func (j *Job) SetupGoEnv(originHost string) {
 // downloads allowed whatever the offline signal says: workspace-fetch is the
 // job that downloads the modules every other job of a hosted run then reads
 // offline.
-func (j *Job) SetupFetchGoEnv(originHost string) {
-	j.setupGoEnv(originHost)
+func (j *Job) SetupFetchGoEnv() {
+	j.setupGoEnv()
 }
 
 // OfflineDependencies reports whether the engine runs the job on a hosted run
@@ -450,48 +449,26 @@ func (j *Job) ForbidModuleDownloads() {
 	}
 }
 
-func (j *Job) setupGoEnv(originHost string) {
-	if originHost == "" && j.Env.Get("GO_REGISTRY_URL") != "" {
-		originHost = OriginHost(j.Env.Get("GO_REGISTRY_URL"))
+func (j *Job) setupGoEnv() {
+	// The offline policy is SetupGoEnv's to apply, so GoCommandEnv reads no
+	// offline signal; the signal keeps its place and its value.
+	environ := j.Env.Environ()
+	offline, hasOffline := j.Env.Lookup(extensionproto.OfflineDependenciesEnv)
+	if hasOffline {
+		environ = append(environ, extensionproto.OfflineDependenciesEnv+"=")
 	}
-	pattern := ""
-	if originHost != "" {
-		pattern = originHost + "/*"
+	env := toolchain.GoCommandEnvFor(environ, j.GoBinary, j.Registries)
+	if toolchain.ResolveGoCacheRoot(toolchain.EnvLookup(env)) == "" {
+		root := j.GoCacheRoot()
+		buildCache := filepath.Join(root, "build")
+		moduleCache := filepath.Join(root, "mod")
+		_ = os.MkdirAll(buildCache, 0o755)
+		_ = os.MkdirAll(moduleCache, 0o755)
+		env = append(env, "GOCACHE="+buildCache, "GOMODCACHE="+moduleCache)
 	}
-
-	root := j.GoCacheRoot()
-	buildCache := filepath.Join(root, "build")
-	moduleCache := filepath.Join(root, "mod")
-	j.Env.Set("GOCACHE", buildCache)
-	j.Env.Set("GOMODCACHE", moduleCache)
-	_ = os.MkdirAll(buildCache, 0o755)
-	_ = os.MkdirAll(moduleCache, 0o755)
-
-	// NETRC is left alone, so Go reads the standard ~/.netrc that
-	// `putnami cloud registry-token --materialize` writes.
-
-	// The job selected a go command whose own version satisfies the workspace,
-	// so Go must not download and switch to another one.
-	j.Env.Set("GOTOOLCHAIN", "local")
-
-	// The declared origin never leads GOPROXY: Go asks only the first proxy
-	// whether it relays the checksum database, and a vanity catch-all answers
-	// yes and then serves nothing. GONOPROXY routes the workspace's own modules
-	// to the origin instead, and it exists only beside the default proxy the job
-	// supplied: an inherited GONOPROXY loses the entry when the caller names its
-	// own proxy.
-	if j.Env.Get("GOPROXY") == "" {
-		j.Env.Set("GOPROXY", defaultGoProxy)
-		if pattern != "" {
-			j.Env.Set("GONOPROXY", appendCommaValue(j.Env.Get("GONOPROXY"), pattern))
-		}
-	} else if pattern != "" && j.Env.Get("GONOPROXY") != "" {
-		j.Env.Set("GONOPROXY", removeCommaValue(j.Env.Get("GONOPROXY"), pattern))
-	}
-	// Modules the declared origin serves are not in the public checksum database.
-	if pattern != "" {
-		j.Env.Set("GONOSUMCHECK", appendCommaValue(j.Env.Get("GONOSUMCHECK"), pattern))
-		j.Env.Set("GONOSUMDB", appendCommaValue(j.Env.Get("GONOSUMDB"), pattern))
+	j.Env.Replace(env)
+	if hasOffline {
+		j.Env.Set(extensionproto.OfflineDependenciesEnv, offline)
 	}
 
 	// A managed go command runs from its own GOROOT, ahead of any other go.

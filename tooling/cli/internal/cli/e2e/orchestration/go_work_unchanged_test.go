@@ -141,7 +141,6 @@ func TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask(t *testing.T) {
 		},
 		tools:      []string{"go"},
 		toolchains: []string{"go"},
-		files:      goWorkFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		// lint is left out: its tools are provisioned only where a lint ran,
 		// and a skipped case proves nothing. The tidy check and the Config
@@ -152,8 +151,7 @@ func TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask(t *testing.T) {
 	// placeholder version only a go.work replace provides.
 	proxy := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(proxy.Close)
-	t.Setenv("GOPROXY", proxy.URL)
-	t.Setenv("GOFLAGS", "")
+	tc.files = withGoProxy(goWorkFiles, proxy.URL)
 	root := prepareExtensionCase(t, t.TempDir(), tc)
 
 	holdWorkloadKeyedBeforeTheNestedClient(t, root)

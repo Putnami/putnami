@@ -79,6 +79,19 @@
         }
       },
       {
+        "id": "an-unchanged-go-workspace-with-settings-executes-no-task",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-go-case-with-settings-settles"
+          ]
+        }
+      },
+      {
         "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
         "stage": "coded",
         "evidenceKinds": [
