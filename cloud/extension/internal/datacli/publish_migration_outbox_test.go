@@ -37,11 +37,8 @@ func writeOutboxTestBundle(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	appDir := filepath.Join(root, filepath.FromSlash(outboxTestApp))
-	bundleDir := stagedBundleDir(root, outboxTestApp)
+	bundleDir := filepath.Join(appDir, ".gen", "migration-bundle")
 	if err := os.MkdirAll(filepath.Join(bundleDir, "payload"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(appDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeJSONFile(t, filepath.Join(appDir, "putnami.json"), map[string]any{"name": outboxTestApp})

@@ -1061,7 +1061,7 @@
         },
         "app": {
           "type": "string",
-          "description": "For `db migrations publish`: app name; defaults to the workspace-root putnami.json name."
+          "description": "For `db migrations publish`: app name; defaults to the project of the working directory."
         },
         "bundle-from": {
           "type": "string",
@@ -1223,7 +1223,7 @@
         },
         "app": {
           "type": "string",
-          "description": "App name; defaults to the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "archives-from": {
           "type": "string",
@@ -2080,7 +2080,7 @@
       "flags": {
         "app": {
           "type": "string",
-          "description": "App name; defaults to the cwd project or the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "auth-url": {
           "type": "string",
@@ -2142,7 +2142,7 @@
       "flags": {
         "app": {
           "type": "string",
-          "description": "App name; defaults to the cwd project or the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "auth-url": {
           "type": "string",
@@ -2207,7 +2207,7 @@
       "flags": {
         "app": {
           "type": "string",
-          "description": "App name; defaults to the cwd project or the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "auth-url": {
           "type": "string",
@@ -2483,7 +2483,7 @@
         },
         "app": {
           "type": "string",
-          "description": "For `config publish`: app name; defaults to the workspace-root putnami.json name."
+          "description": "For `config publish`: app name; defaults to the project of the working directory."
         }
       },
       "run": [
@@ -3222,7 +3222,7 @@
       "reads": [
         "gen"
       ],
-      "description": "Send the selected project's migration bundle to Data when one was built; an existing bundle requires an explicit project namespace. It reads the bundle from the build's staged output and the version from the project's .gen/version.json, so it declares the gen resource: no other generate of the session rewrites .gen while it reads.",
+      "description": "Send the selected project's migration bundle to Data when one was built; an existing bundle requires an explicit project namespace. It reads the bundle from the project's .gen, so it declares the gen resource: no other generate of the session rewrites .gen while it reads.",
       "timeoutMs": 120000
     },
     "cloud-package-site-content": {

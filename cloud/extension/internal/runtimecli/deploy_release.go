@@ -184,9 +184,8 @@ func cloudRunRevisionLeafForOutput(revision string) string {
 }
 
 // addReleaseObservationOutput makes the JSON/JSONL terminal object explicit
-// about execution, counts, and timing while retaining its pre-existing flat
-// result fields. The current API response is copied wholesale only for
-// `deploy status`; deploy itself preserves the long-standing result-map shape.
+// about execution, counts, and timing. The current API response is copied
+// wholesale only for `deploy status`.
 func addReleaseObservationOutput(out map[string]any, ctx *deployCtx, targets []deployTarget, resp *deployResponse) {
 	if out == nil || resp == nil {
 		return

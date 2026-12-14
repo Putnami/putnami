@@ -1127,7 +1127,7 @@ func updateManifestLinkJSON(data []byte, linkData map[string]any) ([]byte, error
 // it differs from the public default, the control-plane URL. Everything else
 // (environment, repository, display name, link timestamp, schema version) is
 // resolved from the control plane or defaulted at use time, so it stays out of
-// the source-controlled manifest and is only mirrored to the local cache.
+// the source-controlled manifest.
 func marshalManifestWorkspaceLink(linkData map[string]any) ([]byte, error) {
 	type manifestWorkspaceLink struct {
 		WorkspaceID     string `json:"workspace_id"`

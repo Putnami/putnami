@@ -15,8 +15,7 @@ import (
 )
 
 // cacheFileRelative is the workspace-root-relative path to the remote build
-// cache config the native CLI reads. It sits next to the workspace link so a
-// single `.putnami/` directory holds all workspace-local Cloud state.
+// cache config the native CLI reads.
 const cacheFileRelative = ".putnami/cache.json"
 
 // defaultCacheURL is the managed remote build cache endpoint. It matches the
