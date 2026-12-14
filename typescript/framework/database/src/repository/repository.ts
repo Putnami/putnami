@@ -136,13 +136,14 @@ class FindStatement<T extends TableDefinition, R> extends RecordedStatement<R> {
   }
 
   read(result: unknown): R {
+    // A compiled find's rows hold the columns it selects: read in place by the reader of their shape.
     if (this.pick === firstOf) {
       // The find of findOne: its one row read into its entity, with no array.
-      const entity = driverEntity<T, Entity<T>>(this.helper, result);
+      const entity = this.helper.selectedEntity<Entity<T>>(result);
       this.recorded(entity === undefined ? 0 : 1);
       return entity as R;
     }
-    const entities = this.helper.driverEntities<Entity<T>>(result);
+    const entities = this.helper.selectedEntities<Entity<T>>(result);
     this.recorded(entities.length);
     return this.pick(entities);
   }
@@ -174,27 +175,34 @@ export class Repository<T extends TableDefinition> {
 
   /** Lazily resolve and cache the slow query threshold — avoids a DI lookup on every query. */
   private get slowQueryThresholdMs(): number {
-    if (this._slowQueryThresholdMs === undefined) {
-      try {
-        this._slowQueryThresholdMs = this.useConfig().slowQueryThresholdMs;
-      } catch {
-        this._slowQueryThresholdMs = 0;
-      }
-    }
-    return this._slowQueryThresholdMs;
+    if (this._slowQueryThresholdMs === undefined) this.tune();
+    return this._slowQueryThresholdMs as number;
   }
 
   /** Lazily resolve and cache the hard `find()` row-limit ceiling. */
   private get maxRowLimit(): number {
-    if (this._maxRowLimit === undefined) {
-      try {
-        const configured = this.useConfig().maxRowLimit;
-        this._maxRowLimit = configured > 0 ? configured : DEFAULT_FIND_LIMIT;
-      } catch {
-        this._maxRowLimit = DEFAULT_FIND_LIMIT;
-      }
+    if (this._maxRowLimit === undefined) this.tune();
+    return this._maxRowLimit as number;
+  }
+
+  /**
+   * Resolves and caches the tuning this Repository reads of its datasource's
+   * configuration, both values from one resolution: a Repository built per
+   * request resolves its datasource's configuration once for them, not once
+   * for each. A configuration that does not resolve leaves both at their
+   * defaults.
+   */
+  private tune(): void {
+    let conf: InferConfig<typeof PostgresConfig>;
+    try {
+      conf = this.useConfig();
+    } catch {
+      this._slowQueryThresholdMs ??= 0;
+      this._maxRowLimit ??= DEFAULT_FIND_LIMIT;
+      return;
     }
-    return this._maxRowLimit;
+    this._slowQueryThresholdMs ??= conf.slowQueryThresholdMs;
+    this._maxRowLimit ??= conf.maxRowLimit > 0 ? conf.maxRowLimit : DEFAULT_FIND_LIMIT;
   }
 
   /**

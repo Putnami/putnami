@@ -469,6 +469,45 @@ the framework against itself, where bytes repeat within 2 % over 5 s
 windows, and `--equal-cadence` refuses `--write-baseline`, the budget runs and
 the bytes regression limit.
 
+## What a database read still costs
+
+A profile of `bare` on `get` and `list` (`bun --cpu-prof` on the pinned
+server under wrk, main at `c18d480e`), split by what the stack does, against
+`plain`'s profile: on `get` the database path took about 3.8 µs more than
+plain's driver call, the rest of the request path 1.2 µs more, validation 0.4
+µs more. On `list`, 8.1 µs more on the database path, of which about 3.8 µs
+reading the 20 rows (plain hands the driver's rows out as they are). The
+sizes below are in-process microbenchmarks on one pinned CPU of the host of
+the CPU mode, Bun 1.4.5.
+
+Cut by this change:
+
+- **Row reading of a compiled find.** A compiled find selects the schema's
+  columns under their properties; its rows are now read in place by one
+  function per table, built once, that reads each column under its own name,
+  with no column list read from each result's first row. 20 rows: about
+  1.75 µs to 0.8 µs; one row: about 160 ns to 75 ns. A row it does not read
+  in place is read as before (`test/entity-helper-selected-rows.test.ts`).
+- **Configuration of a fresh Repository.** A Repository built per request
+  resolved its datasource's configuration twice for its two tunings; once now
+  (about 12 to 21 ns a resolution).
+- **Pool lease.** The most recently released member is taken with `pop`, not
+  `splice`, and a release with no waiter does not `shift` an empty queue.
+
+What stays, per query, with its reason:
+
+| Cost | Size | Why it stays |
+| --- | --- | --- |
+| Datasource resolution (`openClient`, through `effectiveConfig`) | 23 to 36 ns, of which 2 `process.env` reads, 9 ns | A query follows a change of `DATABASE_URL` or `DATABASE_BINDINGS`: the documented test flow sets `DATABASE_URL` in test files, and `provision()` writes `DATABASE_BINDINGS` at runtime; a cache would query the old database (`test/database-url.test.ts`, "follows DATABASE_URL when it changes") |
+| Clock read at the start | 44 ns | The failure record (`query failed`, its histogram) carries the query's duration; a failure is not known in advance |
+| Pool clock at the lease | 44 ns | The member's lifetime and the stall guard are checked against it |
+| Pool clock at the release of a shared member | 44 ns | The stall guard reads when the last statement finished (requirement `operations-share-a-connection`, check `a-stalled-member-takes-no-joiner`) |
+| The statement object, its 3 continuations and its answer promise | 55 to 95 ns, and 17 ns for the promise | The answer rejects at once on the request's abort, before the driver settles; the member goes back when the driver settles; flattening the classes measured no gain |
+| The request context read | 10 ns | The abort hooks, the transaction and the logger of the request |
+| Compiled statement lookup | 24 to 38 ns | The filter's keys and the `orderBy` pick the compiled template; a request may send any of them |
+| The dropped DEBUG `query executed` record | 24 ns in all: logger 6, level check 6, dropped call 15 | The runtime counts every dropped record (`log.records{outcome=dropped}`) for telemetry; the level can change live |
+| The count of `list` | one more statement | The handler asks for it after its find; it is compiled once and sent in the call's turn on a shared member, as a find is, as a template with no parameter (the extended protocol, as plain's) |
+
 ## Reading a result
 
 CPU time depends on the machine and its load, so the bench's CPU is not part

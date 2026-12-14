@@ -40,6 +40,8 @@ export class EntityHelper<T extends TableDefinition> {
   private readers: readonly FieldReader[] | undefined;
   /** Where each field is read in a driver row of the last column list read: one list per table. */
   private driverShape: DriverShape | undefined;
+  /** The shape of the rows of a compiled find that selects {@link inPlaceOutputs}, `null` when it selects `*`. */
+  private selectedShape: DriverShape | null | undefined;
   /** The check of each field compiled on its own, `undefined` for a field none compiles; built on the first validation. */
   private fieldChecks: ReadonlyMap<string, AcceptedInput | undefined> | undefined;
   /** The check of the full schema, `null` when it holds a field none compiles; built on the first full validation. */
@@ -275,6 +277,61 @@ export class EntityHelper<T extends TableDefinition> {
     return entities;
   }
 
+  /**
+   * @internal The entities of the driver result of a compiled find (see
+   * find-statement.ts), as {@link driverEntities} reads them: its rows hold
+   * the columns {@link inPlaceOutputs} names, in order, as the statement
+   * selects them, so no column list is read from its first row, and each row
+   * is read in place by the reader of that shape. A row it does not read
+   * (not a plain object, or a column with no value) is read as
+   * {@link driverEntities} reads a row of its own columns. A find that
+   * selects `*` reads its result with {@link driverEntities}. With `count`,
+   * only the entities of the first `count` rows.
+   */
+  selectedEntities<E = unknown>(result: unknown, count = Number.POSITIVE_INFINITY): E[] {
+    const shape = this.selectedShape === undefined ? this.selectShape() : this.selectedShape;
+    if (shape === null || !Array.isArray(result)) return this.driverEntities<E>(result, count);
+    const entities = new Array<E>(Math.min(result.length, count));
+    for (let i = 0; i < entities.length; i++) {
+      entities[i] = this.selectedRow(result[i], shape) as E;
+    }
+    return entities;
+  }
+
+  /**
+   * @internal The entity of the first row of a compiled find's driver result,
+   * as {@link selectedEntities} reads it, or `undefined` when it has none: a
+   * find of one entity reads its row with no array of entities.
+   */
+  selectedEntity<E = unknown>(result: unknown): E | undefined {
+    const shape = this.selectedShape === undefined ? this.selectShape() : this.selectedShape;
+    if (shape === null || !Array.isArray(result)) return this.driverEntities<E>(result, 1)[0];
+    return result.length === 0 ? undefined : (this.selectedRow(result[0], shape) as E);
+  }
+
+  /** One row of a compiled find's result: read in place by `shape`'s reader, else as a row of its own columns. */
+  private selectedRow(row: unknown, shape: DriverShape): unknown {
+    const read = this.readDriverRow(row, shape);
+    if (read !== undefined) return read;
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) {
+      return this.clientEntities([row], 1)[0];
+    }
+    const own = this.driverShapeOf(row as Record<string, unknown>);
+    return this.readDriverRow(row, own) ?? this.toEntity(clientRow(row, own.columns) as never);
+  }
+
+  /** Builds {@link selectedShape}: the in-place shape of the columns a compiled find selects, or `null`. */
+  private selectShape(): DriverShape | null {
+    const outputs = this.inPlaceOutputs();
+    const shape =
+      outputs === undefined || outputs.length === 0
+        ? undefined
+        : driverShape([...outputs], this.readers ?? this.buildReaders());
+    const read = shape?.inPlace ? compileInPlaceReader(shape.props, shape.asIs, shape.converted) : undefined;
+    this.selectedShape = shape !== undefined && read !== undefined ? { ...shape, read } : null;
+    return this.selectedShape;
+  }
+
   /** The entities of a driver result read as the client's rows: the path of any result {@link driverEntities} does not read itself. */
   private clientEntities<E>(result: unknown, count: number): E[] {
     const rows = clientRows(result) as ArrayLike<Record<string, DatabaseValue>>;
@@ -313,7 +370,10 @@ export class EntityHelper<T extends TableDefinition> {
   private readDriverRow(row: unknown, shape: DriverShape): unknown {
     if (row === null || typeof row !== 'object' || Array.isArray(row)) return undefined;
     if (shape.inPlace && Object.getPrototypeOf(row) === Object.prototype) {
-      const read = readInPlace(row as Record<string, unknown>, shape.sources);
+      const read =
+        shape.read !== undefined
+          ? shape.read(row as Record<string, unknown>)
+          : readInPlace(row as Record<string, unknown>, shape);
       if (read !== undefined) return read;
     }
     const entity: Record<string, unknown> = {};
@@ -428,6 +488,31 @@ interface DriverShape {
    * else. Such a row becomes its entity in place, with no copy.
    */
   readonly inPlace: boolean;
+  /** The property of each field, in order: the columns a row read in place must all hold. */
+  readonly props: readonly string[];
+  /**
+   * The properties of the fields a row read in place holds as the driver gave
+   * them, but for the client's conversion of an object (see `clientValue`):
+   * no `fromDatabase`, not a DateIso, not a number.
+   */
+  readonly asIs: readonly string[];
+  /** The sources of every other field, read as {@link EntityHelper.readDriverRow} reads them. */
+  readonly converted: readonly DriverSource[];
+  /**
+   * {@link readInPlace} of this shape, compiled: set on the shape of a
+   * compiled find's rows, which a table keeps for good, where the runtime
+   * builds functions from source. A shape of a column list read from a row
+   * changes with the statement, and is read by the loop.
+   */
+  readonly read: InPlaceReader | undefined;
+}
+
+/** Reads one plain row in place, or answers undefined with the row untouched: see {@link readInPlace}. */
+type InPlaceReader = (row: Record<string, unknown>) => unknown;
+
+/** Whether a row read in place holds the value of `reader`'s field as the driver gave it, but for an object's conversion. */
+function readAsIs(reader: FieldReader): boolean {
+  return !reader.options.fromDatabase && !reader.dateIso && !reader.numeric;
 }
 
 /** The one driver column a source reads, or undefined when it reads two. */
@@ -443,13 +528,29 @@ function soleColumn(source: DriverSource): string | undefined {
  * the row untouched, when a column has no value: the copy then leaves its
  * field out.
  */
-function readInPlace(row: Record<string, unknown>, sources: readonly DriverSource[]): unknown {
-  for (let i = 0; i < sources.length; i++) {
-    if (row[(sources[i] as DriverSource).reader.prop] === undefined) return undefined;
+function readInPlace(row: Record<string, unknown>, shape: DriverShape): unknown {
+  const props = shape.props;
+  for (let i = 0; i < props.length; i++) {
+    if (row[props[i] as string] === undefined) return undefined;
   }
+  // A primitive or null is what the client hands out: only an object can be converted.
+  const asIs = shape.asIs;
+  for (let i = 0; i < asIs.length; i++) {
+    const prop = asIs[i] as string;
+    const value = row[prop];
+    if (typeof value === 'object' && value !== null) {
+      const plain = clientValue(value);
+      if (plain !== value) row[prop] = plain;
+    }
+  }
+  return shape.converted.length === 0 ? row : convertInPlace(row, shape.converted);
+}
+
+/** The fields of `converted` of a row read in place, read as {@link EntityHelper.readDriverRow} reads them: `row`. */
+function convertInPlace(row: Record<string, unknown>, converted: readonly DriverSource[]): unknown {
   let transforms = false;
-  for (let i = 0; i < sources.length; i++) {
-    const reader = (sources[i] as DriverSource).reader;
+  for (let i = 0; i < converted.length; i++) {
+    const reader = (converted[i] as DriverSource).reader;
     const value = row[reader.prop];
     const plain = clientValue(value);
     if (reader.options.fromDatabase) {
@@ -460,8 +561,42 @@ function readInPlace(row: Record<string, unknown>, sources: readonly DriverSourc
       if (read !== value) row[reader.prop] = read;
     }
   }
-  if (transforms) transformFields(row, sources);
+  if (transforms) transformFields(row, converted);
   return row;
+}
+
+/**
+ * {@link readInPlace} of one shape as one function: each column read once,
+ * under its own name, where the loop reads each under a name it holds in a
+ * variable. It reads what readInPlace reads, in the same order, and answers
+ * the same. Undefined when the runtime builds no function from source: the
+ * shape is then read by readInPlace.
+ */
+function compileInPlaceReader(
+  props: readonly string[],
+  asIs: readonly string[],
+  converted: readonly DriverSource[],
+): InPlaceReader | undefined {
+  if (props.length === 0) return undefined;
+  const at = (prop: string): string => `row[${JSON.stringify(prop)}]`;
+  const lines: string[] = [];
+  for (let i = 0; i < props.length; i++) lines.push(`const v${i} = ${at(props[i] as string)};`);
+  lines.push(`if (${props.map((_, i) => `v${i} === undefined`).join(' || ')}) return undefined;`);
+  for (const prop of asIs) {
+    const i = props.indexOf(prop);
+    lines.push(
+      `if (typeof v${i} === 'object' && v${i} !== null) { const c = plain(v${i}); if (c !== v${i}) ${at(prop)} = c; }`,
+    );
+  }
+  lines.push(converted.length === 0 ? 'return row;' : 'return convert(row);');
+  const convert = (row: Record<string, unknown>): unknown => convertInPlace(row, converted);
+  try {
+    const factory = new Function('plain', 'convert', `return function readRow(row) {\n${lines.join('\n')}\n};`);
+    return factory(clientValue, convert) as InPlaceReader;
+  } catch {
+    // A runtime that refuses code from source reads the shape with the loop.
+    return undefined;
+  }
 }
 
 /** The longest identifier PostgreSQL keeps whole, in bytes: a longer name comes back truncated. */
@@ -525,7 +660,10 @@ function driverShape(columns: string[], readers: readonly FieldReader[]): Driver
     const source = sources[i] as DriverSource;
     inPlace = source.reader.prop === columns[i] && soleColumn(source) === columns[i];
   }
-  return { columns, sources, inPlace };
+  const props = sources.map((source) => source.reader.prop);
+  const asIs = sources.filter((source) => readAsIs(source.reader)).map((source) => source.reader.prop);
+  const converted = sources.filter((source) => !readAsIs(source.reader));
+  return { columns, sources, inPlace, props, asIs, converted, read: undefined };
 }
 
 /**
