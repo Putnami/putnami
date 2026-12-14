@@ -64,6 +64,10 @@
     {
       "id": "publish-spans",
       "text": "A publish inside a sampled span records a producer span; a failure records a type, never the transport message."
+    },
+    {
+      "id": "handler-loader-activation",
+      "text": "Every handler folder, inside the project or not, is served from a generated loader under the project's .gen."
     }
   ]
 }

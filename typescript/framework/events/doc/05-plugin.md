@@ -312,6 +312,18 @@ the handlers of every folder, and a plugin with `autoScan: false` loads only the
 it. The build writes one infra requirements file with the topics of every folder. Subscribing one
 topic from two plugins with different `delivery` values fails the build.
 
+A handler folder can lie outside the project, such as the `src/events` folder a workspace library
+exports:
+
+```typescript nocheck
+import { eventHandlers } from '@acme/events'; // resolve(import.meta.dir, 'events') in the library
+
+application().use(events({ scanPath: eventHandlers }));
+```
+
+Its loader is still generated under the project's `.gen/`, in `.gen/@external/`, so it resolves
+`@putnami/events` from the project and `putnami test` and the built workload subscribe its handlers.
+
 ## Push Delivery (serverless)
 
 `delivery: 'push'` lets handlers run on a scale-to-zero workload: instead of a long-lived pull/stream loop, the provider POSTs each event to a receiver route registered on the app's HTTP server.

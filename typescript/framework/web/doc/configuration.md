@@ -58,6 +58,20 @@ putnami:
     scanPath: src/routes
 ```
 
+The folder can lie outside the project, such as the `src/app` folder of a
+workspace library:
+
+```yaml
+# conf/.env.yaml
+putnami:
+  react:
+    scanPath: ../../libs/site/src/app
+```
+
+Its route module is still generated under the project's `.gen/`, in
+`.gen/@external/`, so it resolves `@putnami/web` from the project and
+`putnami test` and the built workload serve its pages.
+
 #### `scanRoots`
 
 **Type:** `Array<{ path: string; routePrefix?: string }> | undefined`

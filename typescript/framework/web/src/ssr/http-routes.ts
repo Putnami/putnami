@@ -43,11 +43,7 @@ export function buildWebPageHttpRoutes(pages: readonly WebPageRouteFact[]): Gene
         ...normalized,
         methods: ['GET', 'HEAD'],
         publicEdge: true,
-        provenance: {
-          package: '@putnami/web',
-          sourceKind: 'file-route',
-          evidencePath,
-        },
+        provenance: { package: '@putnami/web', sourceKind: 'file-route', ...projectEvidence(evidencePath) },
         ...(proves.length > 0 ? { proves: proves.map((proof) => ({ ...proof })) } : {}),
       });
       if (page.hasAction) {
@@ -58,7 +54,7 @@ export function buildWebPageHttpRoutes(pages: readonly WebPageRouteFact[]): Gene
           provenance: {
             package: '@putnami/web',
             sourceKind: 'file-route',
-            evidencePath: actionEvidencePath(evidencePath),
+            ...projectEvidence(actionEvidencePath(evidencePath)),
           },
         });
       }
@@ -75,6 +71,14 @@ export function buildWebPageHttpRoutes(pages: readonly WebPageRouteFact[]): Gene
   }
   if (errors.length > 0) throw new Error(`${errors.length} page proves error(s):\n${errors.join('\n')}`);
   return routes;
+}
+
+/**
+ * The route inventory names evidence inside the project only: a page of a
+ * pages folder outside it, such as a workspace library's, is reported without one.
+ */
+function projectEvidence(evidencePath: string): { evidencePath?: string } {
+  return evidencePath === '..' || evidencePath.startsWith('../') ? {} : { evidencePath };
 }
 
 function proofKey(proof: HttpRouteProof): string {

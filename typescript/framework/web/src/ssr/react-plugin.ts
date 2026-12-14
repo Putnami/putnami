@@ -10,7 +10,7 @@ import {
   applyPrefix,
 } from '@putnami/application';
 import { useConfig, type InferConfig, useLogger, useRawConfigSection } from '@putnami/runtime';
-import { fileExists, getProjectRoot, isAbsolutePath, joinPath, relativePath } from '@putnami/utils';
+import { fileExists, getProjectRoot, isAbsolutePath, joinPath, scanRootGenDir } from '@putnami/utils';
 import type { ReactApplication } from './react-application.js';
 import {
   PAGES_FOLDER_KEYS,
@@ -66,9 +66,10 @@ export class ReactPlugin implements Plugin {
   constructor(config: ReactPluginConfig & PutnamiReactConfigExtras) {
     const projectRoot = getProjectRoot();
     // The generate step resolves the same folder from the same settings, and
-    // writes the route module under .gen/ at its path.
+    // writes the route module in the folder scanRootGenDir gives it under .gen/,
+    // a pages folder outside the project included.
     const pagesFolder = resolvePagesFolder(projectRoot, config.scanPath);
-    const genScanDir = joinPath(projectRoot, '.gen', relativePath(projectRoot, pagesFolder));
+    const genScanDir = scanRootGenDir(projectRoot, pagesFolder);
     this.pageFolders = config.scanRoots?.length
       ? config.scanRoots.map((root) => resolvePagesFolder(projectRoot, root.path))
       : [pagesFolder];
