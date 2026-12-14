@@ -901,3 +901,117 @@ describe('driver pool — a member shared at once, with no lease object', () => 
     alone?.release();
   });
 });
+
+describe('driver pool — a member whose statement may still run', () => {
+  it('retires a member given back with discard instead of serving it again', async () => {
+    const { created, factory } = fakeMembers();
+    const pool = createDriverPool({ max: 2 }, factory);
+    const first = await leaseMember(pool, 'app');
+    if (!first) throw new Error('no lease');
+    first.session.searchPath = 'app';
+    first.release(true);
+    expect(created[0]?.ended).toBe(true);
+    // The next operation gets a new member, never the discarded one.
+    const next = leaseMemberNow(pool, 'app');
+    expect(next?.sql).not.toBe(first.sql);
+    expect(created).toHaveLength(2);
+    next?.release();
+  });
+
+  it('lets no operation join a discarded shared member, and retires it once its last share is back', async () => {
+    const { created, factory } = fakeMembers();
+    const pool = createDriverPool({ max: 1 }, factory, () => 0);
+    const primed = await leaseMember(pool, 'app');
+    if (!primed) throw new Error('no lease');
+    primed.session.searchPath = 'app';
+    primed.release();
+    const sharer = memberSharerNow(pool);
+    if (!sharer) throw new Error('no sharer');
+    const a = sharer.share('app') as NonNullable<ReturnType<typeof sharer.share>>;
+    const b = sharer.share('app') as NonNullable<ReturnType<typeof sharer.share>>;
+    expect(b.sql).toBe(a.sql);
+    // The driver gave up on a's statement: the connection may still run it.
+    sharer.release(a, true);
+    expect(sharer.share('app')).toBeUndefined();
+    expect(created[0]?.ended).toBe(false);
+    // An operation waiting for a member gets a new one once b is back.
+    const waiting = leaseMember(pool);
+    sharer.release(b);
+    expect(created[0]?.ended).toBe(true);
+    const granted = await waiting;
+    expect(granted?.sql).not.toBe(a.sql);
+    expect(created).toHaveLength(2);
+    granted?.release();
+  });
+
+  it('retires the member of a template call the driver gave up on', async () => {
+    const { created, factory } = fakeMembers();
+    const pool = createDriverPool({ max: 1 }, factory);
+    const cancelled = Object.assign(new Error('Query cancelled'), { code: 'ERR_POSTGRES_QUERY_CANCELLED' });
+    await expect(pool.begin(async () => Promise.reject(cancelled))).rejects.toBe(cancelled);
+    expect(created[0]?.ended).toBe(true);
+    // Any other failure gives the member back to serve again.
+    await expect(pool.begin(async () => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(created[1]?.ended).toBe(false);
+    // The member that served the second call serves again: no third one opens.
+    const again = leaseMemberNow(pool);
+    expect(again).toBeDefined();
+    expect(created).toHaveLength(2);
+    again?.release();
+  });
+});
+
+describe('driver pool — the cancel gate of a member', () => {
+  async function primed() {
+    const { created, factory } = fakeMembers();
+    const pool = createDriverPool({ max: 1 }, factory, () => 0);
+    const lease = await leaseMember(pool, 'app');
+    if (!lease) throw new Error('no lease');
+    lease.session.searchPath = 'app';
+    lease.release();
+    const sharer = memberSharerNow(pool);
+    if (!sharer) throw new Error('no sharer');
+    return { created, pool, sharer };
+  }
+
+  it('lets no operation join a member while one of its statements is being cancelled', async () => {
+    const { sharer } = await primed();
+    const first = sharer.share('app') as NonNullable<ReturnType<typeof sharer.share>>;
+    const gate = first.session.cancelGate;
+    if (!gate) throw new Error('no gate');
+    gate.hold();
+    expect(sharer.share('app')).toBeUndefined();
+    gate.release();
+    const joined = sharer.share('app');
+    expect(joined?.sql).toBe(first.sql);
+    sharer.release(joined as NonNullable<typeof joined>);
+    sharer.release(first);
+  });
+
+  it('says a statement is alone on its member only while no other operation shares it', async () => {
+    const { pool, sharer } = await primed();
+    const first = sharer.share('app') as NonNullable<ReturnType<typeof sharer.share>>;
+    const gate = first.session.cancelGate as NonNullable<typeof first.session.cancelGate>;
+    expect(gate.sole()).toBe(true);
+    const second = sharer.share('app') as NonNullable<ReturnType<typeof sharer.share>>;
+    expect(gate.sole()).toBe(false);
+    sharer.release(second);
+    expect(gate.sole()).toBe(true);
+    sharer.release(first);
+    const alone = leaseMemberNow(pool);
+    expect(alone?.session.cancelGate?.sole()).toBe(true);
+    alone?.release();
+  });
+
+  it('retires a reserved member released with discard', async () => {
+    const { created, factory } = fakeMembers();
+    const pool = createDriverPool({ max: 1 }, factory);
+    const reserved = (await pool.reserve()) as SQL & { release(discard?: boolean): void };
+    reserved.release(true);
+    expect(created[0]?.ended).toBe(true);
+    const kept = (await pool.reserve()) as SQL & { release(discard?: boolean): void };
+    kept.release();
+    expect(created[1]?.ended).toBe(false);
+    expect(created).toHaveLength(2);
+  });
+});

@@ -2,6 +2,7 @@ import { tryContext } from '@putnami/runtime';
 import type { QuerySpan } from './observability/database-tracing';
 import type { MemberSharer, SharedMember } from './postgres/driver-pool';
 import { normalizeError, type RunNow, type RunSettle } from './postgres/sql-query';
+import { cancelStatement, isDriverCancel } from './postgres/statement-cancel';
 import type { SqlQuery, SqlResult } from './sql-client';
 
 /**
@@ -115,7 +116,8 @@ export function throwIfAbortedIn(context: AbortContext | undefined): void {
  *   query runs only once something awaits it, so nothing is sent.
  * - Otherwise, on abort it calls `pending.cancel()`, which drops a query still
  *   waiting for a connection or sends a PostgreSQL protocol-level cancel
- *   request for a running one, and rejects at once with a `QueryAbortError`:
+ *   request for a running one, sent again until it settles (see
+ *   `cancelStatement`), and rejects at once with a `QueryAbortError`:
  *   the caller unwinds even when the connection is dead and the driver never
  *   settles the query.
  * - The listener is cleaned up once the query settles.
@@ -318,9 +320,9 @@ export abstract class AbortableStatement<R> implements RunSettle {
     if (this.done) return;
     this.done = true;
     // Rejects before the cancel can settle the statement, so the caller
-    // always sees the abort.
+    // always sees the abort. The cancel goes again until the statement settled.
     this.reject?.(failure(this, new QueryAbortError()));
-    this.query?.cancel();
+    cancelStatement(this.query, this.member?.session.cancelGate);
   };
 
   /** What the answer settles with, made of the driver's result; what it throws rejects the answer. */
@@ -341,9 +343,12 @@ export abstract class AbortableStatement<R> implements RunSettle {
 
   /** The driver's error, normalized: the member goes back, then the answer rejects. */
   readonly onError = (error: unknown): void => {
+    // A statement the driver dropped unanswered may still run on the
+    // connection: its member never serves another statement.
+    const discard = isDriverCancel(error);
     const reason = normalizeError(error);
     this.span?.fail(reason);
-    if (this.gaveBack()) this.error(reason);
+    if (this.gaveBack(discard)) this.error(reason);
   };
 
   hold(sharer: MemberSharer, member: SharedMember, span: QuerySpan | undefined): void {
@@ -356,12 +361,12 @@ export abstract class AbortableStatement<R> implements RunSettle {
    * Gives back the member the statement was sent on. A release that throws
    * settles the answer with what it threw, in place of the outcome: false.
    */
-  private gaveBack(): boolean {
+  private gaveBack(discard = false): boolean {
     const sharer = this.sharer;
     // Given back once, whatever calls the continuations.
     this.sharer = undefined;
     try {
-      sharer?.release(this.member as SharedMember);
+      sharer?.release(this.member as SharedMember, discard);
     } catch (releaseError) {
       this.error(normalizeError(releaseError));
       return false;
@@ -395,7 +400,7 @@ export abstract class AbortableStatement<R> implements RunSettle {
       // answer, and the statement is stopped; its result, if any, is dropped.
       this.done = true;
       this.reject?.(failure(this, error));
-      this.query?.cancel();
+      cancelStatement(this.query, this.member?.session.cancelGate);
     }
   }
 

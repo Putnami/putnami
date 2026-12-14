@@ -8,6 +8,7 @@ import {
   startTransactionSpan,
 } from '../observability/database-tracing';
 import type { MemberSharer, SharedMember } from './driver-pool';
+import { type CancelGate, cancelStatement, isDriverCancel } from './statement-cancel';
 import type {
   ReservedSqlClient,
   SqlClient,
@@ -613,6 +614,8 @@ export class CapturedQuery implements SqlQuery {
   #simple = false;
   #cancelled = false;
   #driver: DriverQuery | undefined;
+  /** The cancel gate of the pool member its driver query runs on, when it runs on one. */
+  #gate: CancelGate | undefined;
   #promise: Promise<unknown> | undefined;
   /** Whether runOn continued the first `then` with its callbacks, and the outcome once settled. */
   #fused: Fused = 'no';
@@ -674,9 +677,15 @@ export class CapturedQuery implements SqlQuery {
     return this;
   }
 
+  /**
+   * Drops the query before it is sent, or cancels it on the server: the
+   * cancel goes again while the sent statement has not settled, see
+   * {@link cancelStatement}. Later calls do nothing.
+   */
   cancel(): void {
+    if (this.#cancelled) return;
     this.#cancelled = true;
-    this.#driver?.cancel();
+    cancelStatement(this.#driver, this.#gate);
   }
 
   // biome-ignore lint/suspicious/noThenProperty: a query is awaitable by contract
@@ -794,10 +803,19 @@ export class CapturedQuery implements SqlQuery {
    * with that call's callbacks: the promise that call returns, one promise
    * and one job fewer than a promise of the result continued by them.
    *
+   * A cancel of the query reads `gate`, the cancel gate of the pool member
+   * `conn` belongs to: by default the one of `member`'s session.
+   *
    * In a sampled trace, the query records its span, the child of the active
    * one, with the attributes `target` gives (see database-tracing.ts).
    */
-  runOn(conn: DriverSql, debug = false, member?: Releasable, target?: DatabaseSpanTarget): Promise<unknown> {
+  runOn(
+    conn: DriverSql,
+    debug = false,
+    member?: Releasable,
+    target?: DatabaseSpanTarget,
+    gate: CancelGate | undefined = member?.session?.cancelGate,
+  ): Promise<unknown> {
     if (this.#cancelled) {
       return releasedRejection(member, queryCancelledError());
     }
@@ -807,6 +825,7 @@ export class CapturedQuery implements SqlQuery {
     try {
       query = this.build(conn);
       this.#driver = query;
+      this.#gate = gate;
       query.execute();
     } catch (error) {
       const reason = normalizeError(error);
@@ -842,7 +861,9 @@ export class CapturedQuery implements SqlQuery {
       (error) => {
         let reason: unknown;
         try {
-          member?.release();
+          // A query the driver dropped unanswered may still run on the
+          // connection: its member never serves another statement.
+          member?.release(isDriverCancel(error));
           reason = normalizeError(error);
         } catch (releaseError) {
           reason = releaseError;
@@ -865,7 +886,10 @@ function queryResult(result: unknown, mode: Mode, statement: object | undefined)
 
 /** What {@link CapturedQuery.runOn} gives back once its query settled: the pool member it ran on. */
 export interface Releasable {
-  release(): void;
+  /** Gives the member back; with `discard`, its connection may still run a statement, and it retires. */
+  release(discard?: boolean): void;
+  /** The member's session, whose cancel gate a cancel of the query reads. */
+  readonly session?: { readonly cancelGate?: CancelGate };
 }
 
 /**
@@ -968,12 +992,13 @@ export async function beginOn(
   fn: (sql: TransactionSqlClient) => unknown,
   pinned: PinnedOptions,
   setup?: (tx: DriverSql) => Promise<unknown>,
+  connection?: Releasable,
 ): Promise<unknown> {
   const span = startTransactionSpan(pinned.target);
   const around = span ? <T>(dispatch: () => T): T => span.run(dispatch) : undefined;
   const run = async (tx: DriverSql) => {
     await setup?.(tx);
-    return runCallback(fn, transactionClient(tx, pinned, around));
+    return runCallback(fn, transactionClient(tx, pinned, around, connection));
   };
   try {
     const result = await (options === undefined ? conn.begin(run as never) : conn.begin(options, run as never));
@@ -989,36 +1014,62 @@ export async function beginOn(
 /** Runs a dispatch, such as under the span of a transaction. */
 type Around = <T>(dispatch: () => T) => T;
 
+/**
+ * The parts of a client over the one connection `conn`. A query on it tells
+ * `connection`, the reservation `conn` runs on, when the driver gave it up
+ * unanswered: `connection.release(true)` only marks it, and the reservation
+ * retires its member once released.
+ */
 function pinnedParts(
   conn: DriverSql,
   pinned: PinnedOptions,
   extra: Record<string, unknown>,
   around?: Around,
+  connection?: Releasable,
 ): ClientParts {
   const dispatch = (query: CapturedQuery): Promise<unknown> =>
-    query.runOn(conn, pinned.debug, undefined, pinned.target);
+    query.runOn(conn, pinned.debug, connection, pinned.target);
   return {
     pool: pinned.pool,
     dispatch: around ? (query) => around(() => dispatch(query)) : dispatch,
     reserve: pinned.reserve,
-    begin: (options, fn) => beginOn(conn, options, fn, pinned),
+    begin: (options, fn) => beginOn(conn, options, fn, pinned, undefined, connection),
     end: async () => {},
     extra: { ...extra, [SPAN_TARGET]: pinned.target },
   };
 }
 
-/** A client whose queries all run on the reserved connection `conn`, in order. */
-export function reservedClient(conn: DriverSql & { release(): void }, pinned: PinnedOptions): ReservedSqlClient {
+/**
+ * A client whose queries all run on the reserved connection `conn`, in order.
+ * A statement the driver gave up on unanswered may still run on it: its
+ * release then discards the connection, `conn.release(true)`.
+ */
+export function reservedClient(
+  conn: DriverSql & { release(discard?: boolean): void },
+  pinned: PinnedOptions,
+): ReservedSqlClient {
   let released = false;
+  let discard = false;
+  const connection: Releasable = {
+    release: (dropped) => {
+      if (dropped) discard = true;
+    },
+  };
   return createSqlClient<ReservedSqlClient>(
-    pinnedParts(conn, pinned, {
-      release: () => {
-        if (!released) {
-          released = true;
-          conn.release();
-        }
+    pinnedParts(
+      conn,
+      pinned,
+      {
+        release: () => {
+          if (!released) {
+            released = true;
+            conn.release(discard);
+          }
+        },
       },
-    }),
+      undefined,
+      connection,
+    ),
   );
 }
 
@@ -1026,10 +1077,15 @@ export function reservedClient(conn: DriverSql & { release(): void }, pinned: Pi
  * A client whose queries all run in the transaction (or savepoint) `tx`,
  * each dispatch through `around` when given.
  */
-export function transactionClient(tx: DriverSql, pinned: PinnedOptions, around?: Around): TransactionSqlClient {
+export function transactionClient(
+  tx: DriverSql,
+  pinned: PinnedOptions,
+  around?: Around,
+  connection?: Releasable,
+): TransactionSqlClient {
   const savepoint = (first: unknown, second?: unknown): Promise<unknown> => {
     const fn = (typeof first === 'function' ? first : second) as (sql: TransactionSqlClient) => unknown;
-    const run = (sp: DriverSql) => runCallback(fn, transactionClient(sp, pinned, around));
+    const run = (sp: DriverSql) => runCallback(fn, transactionClient(sp, pinned, around, connection));
     const driver = tx as unknown as {
       savepoint(nameOrFn: unknown, fn?: unknown): Promise<unknown>;
     };
@@ -1038,7 +1094,7 @@ export function transactionClient(tx: DriverSql, pinned: PinnedOptions, around?:
       throw normalizeError(error);
     });
   };
-  return createSqlClient<TransactionSqlClient>(pinnedParts(tx, pinned, { savepoint }, around));
+  return createSqlClient<TransactionSqlClient>(pinnedParts(tx, pinned, { savepoint }, around, connection));
 }
 
 /**
@@ -1116,16 +1172,21 @@ export function poolClient(pool: DriverSql, debug = false): SqlClient {
       if (query.cancelled) {
         throw queryCancelledError();
       }
-      let reserved: DriverSql & { release(): void };
+      let reserved: DriverSql & { release(discard?: boolean): void };
       try {
-        reserved = (await pool.reserve()) as DriverSql & { release(): void };
+        reserved = (await pool.reserve()) as DriverSql & { release(discard?: boolean): void };
       } catch (error) {
         throw normalizeError(error);
       }
+      let discard = false;
       try {
         return await query.runOn(reserved, debug);
+      } catch (error) {
+        // A query the driver dropped unanswered may still run on the connection.
+        discard = isDriverCancel(error);
+        throw error;
       } finally {
-        reserved.release();
+        reserved.release(discard);
       }
     },
     reserve: pinned.reserve,

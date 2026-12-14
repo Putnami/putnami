@@ -1,4 +1,5 @@
 import { SQL } from 'bun';
+import { type CancelGate, isDriverCancel } from './statement-cancel';
 
 /**
  * The physical pool the package runs on:
@@ -75,14 +76,23 @@ export interface MemberSession {
   searchPath: string | typeof UNKNOWN_SEARCH_PATH;
   /** Counts the closes of the member's connection; a set compares it before and after. */
   closes: number;
+  /**
+   * What the cancel of a statement on the member reads of it: see
+   * {@link CancelGate}. Absent on a session the pool did not make.
+   */
+  readonly cancelGate?: CancelGate;
 }
 
 /** A member leased for one operation: its single-connection instance and its session state. */
 export interface LeasedMember {
   readonly sql: SQL;
   readonly session: MemberSession;
-  /** Gives the member back to the pool; later calls do nothing. */
-  release(): void;
+  /**
+   * Gives the member back to the pool; later calls do nothing. With
+   * `discard`, the connection may still run a statement the driver gave up
+   * on: the member serves no other operation and retires once none uses it.
+   */
+  release(discard?: boolean): void;
 }
 
 const LEASE: unique symbol = Symbol('putnami.database.lease');
@@ -107,7 +117,8 @@ export interface SharedMember {
  */
 export interface MemberSharer {
   share(searchPath: string): SharedMember | undefined;
-  release(member: SharedMember): void;
+  /** Gives a shared member back; `discard` retires it, as {@link LeasedMember.release} does. */
+  release(member: SharedMember, discard?: boolean): void;
 }
 
 /**
@@ -174,6 +185,13 @@ interface Member {
   exclusive: boolean;
   /** When a shared operation last joined an unused member or finished, in the pool clock's milliseconds. */
   progressAt: number;
+  /**
+   * Whether its connection may still run a statement the driver gave up on:
+   * no operation joins it, and it retires once none uses it.
+   */
+  discarded: boolean;
+  /** Cancels of its statements in progress: no operation joins it while one runs. */
+  cancelling: number;
 }
 
 interface Waiter {
@@ -201,10 +219,10 @@ class Grant implements LeasedMember {
     this.session = member.session;
   }
 
-  release(): void {
+  release(discard = false): void {
     if (!this.released) {
       this.released = true;
-      this.set.release(this);
+      this.set.release(this, discard);
     }
   }
 }
@@ -254,7 +272,16 @@ class MemberSet {
   }
 
   private create(): Member {
-    const session: MemberSession = { searchPath: UNKNOWN_SEARCH_PATH, closes: 0 };
+    const gate: CancelGate = {
+      hold: () => {
+        member.cancelling++;
+      },
+      release: () => {
+        if (member.cancelling > 0) member.cancelling--;
+      },
+      sole: () => member.exclusive || member.shared <= 1,
+    };
+    const session: MemberSession = { searchPath: UNKNOWN_SEARCH_PATH, closes: 0, cancelGate: gate };
     const created = this.now();
     const member: Member = {
       sql: this.open(session),
@@ -263,6 +290,8 @@ class MemberSet {
       shared: 0,
       exclusive: false,
       progressAt: created,
+      discarded: false,
+      cancelling: 0,
     };
     this.members.push(member);
     return member;
@@ -312,7 +341,14 @@ class MemberSet {
   private takeShared(searchPath: string, at: number): Member | undefined {
     let best: Member | undefined;
     for (const member of this.members) {
-      if (member.exclusive || member.shared === 0 || member.session.searchPath !== searchPath) continue;
+      if (
+        member.exclusive ||
+        member.discarded ||
+        member.cancelling > 0 ||
+        member.shared === 0 ||
+        member.session.searchPath !== searchPath
+      )
+        continue;
       if (at >= member.retiresAt || at - member.progressAt >= SHARED_STALL_MS) continue;
       if (best === undefined || member.shared < best.shared) best = member;
     }
@@ -339,7 +375,8 @@ class MemberSet {
 
   /**
    * Gives back a member no operation uses any more. A member past its lifetime
-   * at `at` retires, and the first waiter gets a new member when the pool has room.
+   * at `at`, or discarded, retires, and the first waiter gets a new member when
+   * the pool has room.
    * Otherwise the member goes to the first waiter; when that waiter shares it,
    * the waiters right behind it that need the same path share it too, up to
    * an even share of the waiting operations per member. Without a waiter, it
@@ -348,7 +385,7 @@ class MemberSet {
    */
   private settle(member: Member, at: number | undefined): void {
     let next = member;
-    if (at !== undefined && at >= member.retiresAt) {
+    if (member.discarded || (at !== undefined && at >= member.retiresAt)) {
       this.retire(member);
       if (this.waiters.length === 0 || this.members.length >= this.max) return;
       next = this.create();
@@ -437,12 +474,17 @@ class MemberSet {
    * clock, retires it past its lifetime. With the lifetime off, a release
    * reads the clock only for the stall guard.
    */
-  release(grant: Grant): void {
-    this.releaseMember(grant.member, grant.shared);
+  release(grant: Grant, discard = false): void {
+    this.releaseMember(grant.member, grant.shared, discard);
   }
 
-  /** {@link release} of `member`, held shared or alone, once. */
-  releaseMember(member: Member, shared: boolean): void {
+  /**
+   * {@link release} of `member`, held shared or alone, once. With `discard`,
+   * its connection may still run a statement: no operation joins it any
+   * more, and it retires once none uses it.
+   */
+  releaseMember(member: Member, shared: boolean, discard = false): void {
+    if (discard) member.discarded = true;
     if (shared) {
       // A member no operation shares has nothing to give back: a release
       // past its last share does not hand it out twice. Each share is still
@@ -496,15 +538,15 @@ export function createDriverPool(
   let listener: SQL | undefined;
   let ending: Promise<void> | undefined;
 
-  /** Leases a member alone; its path is unknown once given back. */
-  const leaseAlone = async (): Promise<{ sql: SQL; giveBack: () => void }> => {
+  /** Leases a member alone; its path is unknown once given back, and `discard` retires it. */
+  const leaseAlone = async (): Promise<{ sql: SQL; giveBack: (discard?: boolean) => void }> => {
     if (ending) throw poolClosedError();
     const granted = await set.lease(undefined);
     return {
       sql: granted.member.sql,
-      giveBack: () => {
+      giveBack: (discard = false) => {
         granted.member.session.searchPath = UNKNOWN_SEARCH_PATH;
-        set.release(granted);
+        set.release(granted, discard);
       },
     };
   };
@@ -519,11 +561,12 @@ export function createDriverPool(
       throw error;
     }
     let released = false;
-    const release = (): void => {
+    // With `discard`, a statement may still run on the connection: its member retires.
+    const release = (discard = false): void => {
       if (!released) {
         released = true;
         reserved.release();
-        giveBack();
+        giveBack(discard);
       }
     };
     return new Proxy(reserved, {
@@ -539,10 +582,15 @@ export function createDriverPool(
 
   const withMember = async <T>(fn: (member: SQL) => Promise<T>): Promise<T> => {
     const { sql, giveBack } = await leaseAlone();
+    let discard = false;
     try {
       return await fn(sql);
+    } catch (error) {
+      // A statement the driver gave up on may still run on the connection.
+      discard = isDriverCancel(error);
+      throw error;
     } finally {
-      giveBack();
+      giveBack(discard);
     }
   };
 
@@ -563,7 +611,7 @@ export function createDriverPool(
   /** The shared leases of {@link MemberSharer}: none once the pool ends. */
   const sharer: MemberSharer = {
     share: (searchPath) => (ending ? undefined : set.shareNow(searchPath)),
-    release: (member) => set.releaseMember(member as Member, true),
+    release: (member, discard) => set.releaseMember(member as Member, true, discard),
   };
 
   const helpers = (): SQL => {

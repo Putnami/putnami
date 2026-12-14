@@ -21,6 +21,7 @@ import {
   SPAN_TARGET,
   statementText,
 } from './sql-query';
+import { isDriverCancel } from './statement-cancel';
 
 /**
  * The datasource-bound logical client: a {@link SqlClient} over the shared
@@ -175,6 +176,7 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
    * member back once the query settled.
    */
   const runLeased = async (query: CapturedQuery, member: LeasedMember): Promise<unknown> => {
+    let discard = false;
     try {
       if (query.cancelled) {
         throw queryCancelledError();
@@ -200,9 +202,14 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
         throw queryCancelledError();
       }
       // Sent in the same turn as the check above: no close can come between.
-      return await query.runOn(member.sql, debug, undefined, target);
+      return await query.runOn(member.sql, debug, undefined, target, member.session.cancelGate);
+    } catch (error) {
+      // A query the driver dropped unanswered may still run on the
+      // connection: its member never serves another statement.
+      discard = isDriverCancel(error);
+      throw error;
     } finally {
-      member.release();
+      member.release(discard);
     }
   };
 
