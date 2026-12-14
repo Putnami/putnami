@@ -18,11 +18,7 @@ const testManifestPayload = `{"schemaVersion":2,"mediaType":"application/vnd.oci
 	`"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":"sha256:` +
 	"2222222222222222222222222222222222222222222222222222222222222222" + `","size":3}]}`
 
-var (
-	testConfigDigest   = "sha256:" + strings.Repeat("1", 64)
-	testLayerDigest    = "sha256:" + strings.Repeat("2", 64)
-	testManifestDigest = "sha256:" + strings.Repeat("d", 64)
-)
+var testManifestDigest = "sha256:" + strings.Repeat("d", 64)
 
 // testRepo is the single OCI repository every test in this file exercises.
 const testRepo = "ns/app"

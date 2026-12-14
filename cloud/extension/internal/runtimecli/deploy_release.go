@@ -228,14 +228,6 @@ func releaseTablePostResponse(ctx *deployCtx, resp *deployResponse) string {
 		releaseObservationHuman(resp.ExecutionBackend, resp.WorkerService, resp.WorkerRevision, resp.AttemptNumber, resp.AttemptStatus, counts, resp.Timings)
 }
 
-func releasePostObservationHuman(resp *deployResponse) string {
-	if resp == nil {
-		return ""
-	}
-	counts := releaseCountsForOutput(resp.State, resp.Projects, resp.RequestedWorkloadCount, resp.ServingNewRevisionCount, resp.ReusedWorkloadCount, resp.HeldWorkloadCount, resp.TerminalClassification)
-	return releaseObservationHuman(resp.ExecutionBackend, resp.WorkerService, resp.WorkerRevision, resp.AttemptNumber, resp.AttemptStatus, counts, resp.Timings)
-}
-
 func releaseObservationHuman(backend, workerService, workerRevision string, attemptNumber int64, attemptStatus string, counts releaseOutputCounts, timings *releaseTimings) string {
 	var b strings.Builder
 	if backend != "" || attemptNumber > 0 {

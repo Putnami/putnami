@@ -1,6 +1,7 @@
 package cloudcli
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -163,5 +164,23 @@ func TestResolveApp_UnknownParamReturnedVerbatim(t *testing.T) {
 	}
 	if got != "remote-only-app" {
 		t.Fatalf("resolveApp(remote-only-app) = %q, want remote-only-app", got)
+	}
+}
+
+// TestResolveApp_DoesNotTakeALoneRootManifestAsTheApp pins that a putnami.json
+// at the workspace root names no app when the working directory is outside
+// every project: the caller must pass the app or run from a workload.
+func TestResolveApp_DoesNotTakeALoneRootManifestAsTheApp(t *testing.T) {
+	root := tempWorkspace(t)
+	writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{"name": "solo"})
+	t.Chdir(t.TempDir())
+
+	got, err := clicore.ResolveApp(map[string]any{}, root)
+	if err == nil {
+		t.Fatalf("resolveApp = %q, want a could-not-determine-app error", got)
+	}
+	var exit *clicore.ExitError
+	if !errors.As(err, &exit) || exit.Code != clicore.ExitUsage || !strings.Contains(err.Error(), "could not determine app") {
+		t.Fatalf("resolveApp error = %v, want an ExitUsage could-not-determine-app error", err)
 	}
 }
