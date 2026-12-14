@@ -25,7 +25,7 @@ import { repositorySql } from './repository-sql';
 import { compiledCount, compiledFind } from './find-statement';
 import type { QueryFilters } from './query-builder';
 import { buildWhere, buildWhereFromColumnNames } from './repository-where';
-import { hasSaveKey, saveShape, saveTemplate } from './save-statement';
+import { hasSaveKey, type SaveShape, saveShape, saveTemplate } from './save-statement';
 
 /** Implicit page size for `find()` when no `limit` is supplied. */
 const DEFAULT_FIND_LIMIT = 1000;
@@ -53,6 +53,14 @@ const oneOrNone = (entity: unknown): number => (entity === undefined ? 0 : 1);
 
 /** The row count of a save: the one row it wrote. */
 const one = (): number => 1;
+
+/** Whether `record` holds a property of its own: `Object.keys(record).length > 0`, with no array. */
+function holdsOwnProperty(record: Record<string, unknown>): boolean {
+  for (const key in record) {
+    if (Object.hasOwn(record, key)) return true;
+  }
+  return false;
+}
 
 /** The row count recorded for a count: the total it read. */
 const identity = (total: number): number => total;
@@ -156,6 +164,41 @@ class CountStatement extends RecordedStatement<number> {
     const total = Number(rows[0]?.['total'] ?? 0);
     this.recorded(total);
     return total;
+  }
+}
+
+/**
+ * The statement of a save sent at once: the driver's row read into the saved
+ * entity, recorded as the one row it wrote. Every failure, the driver's, the
+ * abort's or a statement that returned no row, rejects as the
+ * `RepositoryError` the save on a connection rejects with, and is recorded as
+ * that error.
+ */
+class SaveStatement<T extends TableDefinition> extends RecordedStatement<Entity<T>> {
+  constructor(
+    private readonly helper: EntityHelper<T>,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    slowQueryThresholdMs: number,
+    context: AbortContext | undefined,
+  ) {
+    super('save', start, table, datasource, slowQueryThresholdMs, context);
+  }
+
+  read(result: unknown): Entity<T> {
+    const saved = driverEntity<T, Entity<T>>(this.helper, result);
+    if (saved === undefined) {
+      throw new RepositoryError('Insert/Update failed: no row returned', 'SAVE_FAILED');
+    }
+    this.recorded(1);
+    return saved;
+  }
+
+  override failed(error: unknown): void {
+    const failure = RepositoryError.fromDatabaseError('Failed to save entity', error);
+    super.failed(failure);
+    throw failure;
   }
 }
 
@@ -374,35 +417,105 @@ export class Repository<T extends TableDefinition> {
    * Save an entity (insert or update).
    * Use `{ strict: true }` to validate all required fields (recommended for inserts).
    */
-  async save(entity: Partial<Entity<T>>, options?: { strict?: boolean }): Promise<Entity<T>> {
-    if (!entity || Object.keys(entity).length === 0) {
-      throw new RepositoryError('Cannot save an empty entity', 'EMPTY_ENTITY');
-    }
+  save(entity: Partial<Entity<T>>, options?: { strict?: boolean }): Promise<Entity<T>> {
+    // What observe('save', …) does, in this frame, with one read of the
+    // context. Not an async function: a compiled save on the pool's client
+    // settles from the driver's row with no frame of its own (see saveNow);
+    // any failure still rejects.
+    let record: Record<string, unknown>;
+    let context: AbortContext | undefined;
+    let start: number;
+    let table: string;
+    let datasource: string | undefined;
+    try {
+      record = entity as Record<string, unknown>;
+      if (!entity || !holdsOwnProperty(record)) {
+        throw new RepositoryError('Cannot save an empty entity', 'EMPTY_ENTITY');
+      }
+      if (!hasSaveKey(this.helper, record)) {
+        throw new RepositoryError('Cannot save an entity without primary key', 'MISSING_PRIMARY_KEY');
+      }
 
-    const record = entity as Record<string, unknown>;
-    if (!hasSaveKey(this.helper, record)) {
-      throw new RepositoryError('Cannot save an entity without primary key', 'MISSING_PRIMARY_KEY');
-    }
+      // Validate entity against schema constraints
+      const validationErrors = options?.strict
+        ? this.helper.validateFullEntity(record)
+        : this.helper.validateEntity(record);
+      if (validationErrors.length > 0) {
+        const messages = validationErrors.map((e) => `${e.field}: ${e.message}`).join('; ');
+        throw new RepositoryError(`Validation failed: ${messages}`, 'VALIDATION_ERROR');
+      }
 
-    // Validate entity against schema constraints
-    const validationErrors = options?.strict
-      ? this.helper.validateFullEntity(record)
-      : this.helper.validateEntity(record);
-    if (validationErrors.length > 0) {
-      const messages = validationErrors.map((e) => `${e.field}: ${e.message}`).join('; ');
-      throw new RepositoryError(`Validation failed: ${messages}`, 'VALIDATION_ERROR');
+      context = currentContext();
+      throwIfAbortedIn(context);
+      start = performance.now();
+      table = this.helper.tableName;
+      datasource = this.datasourceName();
+    } catch (error) {
+      return Promise.reject(error);
     }
-
-    // What observe('save', …) does, in this frame, with one read of the context.
-    const context = currentContext();
-    throwIfAbortedIn(context);
-    const start = performance.now();
-    const table = this.helper.tableName;
-    const datasource = this.datasourceName();
 
     try {
+      // Each property's column is resolved and its value converted here,
+      // once, in order, whichever path sends the statement.
+      const values: unknown[] = [];
+      const shape = saveShape(this.helper, record, values);
+      const strings = saveTemplate(shape, values);
+      return (
+        (strings === undefined ? undefined : this.saveNow(strings, values, start, table, datasource, context)) ??
+        this.saveOnConnection(shape, values, strings, start, table, datasource, context)
+      );
+    } catch (error) {
+      recordQueryError('save', table, performance.now() - start, error, datasource, context);
+      return Promise.reject(error);
+    }
+  }
+
+  /**
+   * A compiled save sent in this turn, as {@link findNow} sends a find: on a
+   * member of the pool the datasource's client leases at once, outside a
+   * transaction, its driver row read into the saved entity with no frame
+   * between them. `undefined` when the save takes
+   * {@link saveOnConnection}: a subclass that overrides {@link conn}, in a
+   * transaction, a datasource not open yet, no member free or shareable now.
+   */
+  private saveNow(
+    strings: TemplateStringsArray,
+    values: readonly unknown[],
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    context: AbortContext | undefined,
+  ): Promise<Entity<T>> | undefined {
+    if (this.conn !== Repository.prototype.conn) {
+      return undefined;
+    }
+    const sql = poolClientNow(datasource, context);
+    const run = sql === undefined ? undefined : runNowOf(sql);
+    if (run === undefined) {
+      return undefined;
+    }
+    return abortableRun(
+      run,
+      strings,
+      values,
+      new SaveStatement(this.helper, start, table, datasource, this.slowQueryThresholdMs, context),
+      context,
+    );
+  }
+
+  /** A save on the connection `conn()` resolves: inside a transaction, its connection. */
+  private async saveOnConnection(
+    shape: SaveShape,
+    values: unknown[],
+    strings: TemplateStringsArray | undefined,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    context: AbortContext | undefined,
+  ): Promise<Entity<T>> {
+    try {
       const sql = await this.connIn(context);
-      const query = this.saveQuery(sql, record);
+      const query = strings !== undefined ? sql(strings, ...values) : this.composedSaveQuery(sql, shape, values);
       asDriverRows(query);
       let saved: Entity<T>;
       try {
@@ -428,21 +541,13 @@ export class Repository<T extends TableDefinition> {
   }
 
   /**
-   * The statement of a save: compiled once per shape, the properties the
-   * entity holds in their order (see save-statement.ts), else composed from
-   * fragments. Each property's column is resolved and its value converted
-   * here, once, in order. Identifiers are asserted safe and written as the
-   * client's `sql(...)` helpers write them, values are bound as parameters —
-   * no `sql.unsafe`.
+   * The statement of a save whose shape has no compiled template (see
+   * save-statement.ts), composed from fragments: a value that is a query of
+   * the client. Identifiers are asserted safe and written as the client's
+   * `sql(...)` helpers write them, values are bound as parameters — no
+   * `sql.unsafe`.
    */
-  private saveQuery(sql: SqlClient, entity: Record<string, unknown>): SqlQuery {
-    const values: unknown[] = [];
-    const shape = saveShape(this.helper, entity, values);
-    const strings = saveTemplate(shape, values);
-    if (strings !== undefined) {
-      return sql(strings, ...values);
-    }
-
+  private composedSaveQuery(sql: SqlClient, shape: SaveShape, values: readonly unknown[]): SqlQuery {
     // The insert row keyed by column name, for the client's row builder.
     const row: Record<string, unknown> = {};
     for (let i = 0; i < shape.columns.length; i++) {

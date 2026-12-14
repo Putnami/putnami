@@ -1,0 +1,28 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/unavailable-service-results",
+    "type": "feature",
+    "name": "Unavailable service results",
+    "outcome": "A task result that depends on whether a service answered is never served from the cache, so the run after the service answers executes the task",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-result-that-names-an-unavailable-service-is-not-cached",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-run-after-an-unavailable-service-executes-the-task-again"
+          ]
+        }
+      }
+    ]
+  }
+}

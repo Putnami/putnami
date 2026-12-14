@@ -7,6 +7,7 @@
     "monorepo/moon-adoption#a-moved-task-does-what-its-script-did",
     "monorepo/moon-adoption#a-moved-task-keeps-its-deps",
     "monorepo/moon-adoption#an-import-declares-only-what-moves",
+    "monorepo/moon-adoption#delegated-tasks-stay-uncached",
     "monorepo/moon-adoption#import-adopts-typescript-conventions",
     "monorepo/moon-adoption#import-attributes-the-edges-it-writes",
     "monorepo/moon-adoption#import-keeps-the-tool-that-checks-the-code",

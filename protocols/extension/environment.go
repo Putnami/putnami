@@ -125,6 +125,11 @@ type EnvironmentVariable struct {
 	// Entry names the setting inside File, as the tool's documentation
 	// spells it; required with File.
 	Entry string `json:"entry,omitempty"`
+	// Default is the value a setting without File has when the workspace
+	// configures none: the value its tasks run with, and the one an
+	// inherited value is compared with. Valid only on an exact name of a
+	// setting without File.
+	Default string `json:"default,omitempty"`
 }
 
 // MachineFile is one file outside the workspace that the tools read.
@@ -147,6 +152,10 @@ type MachineFileExclude struct {
 	// Match lists element paths (xml, json, toml: slash-separated) or key
 	// globs (properties, ini).
 	Match []string `json:"match"`
+	// Keep lists key globs of a properties projection whose keys stay in the
+	// digest: a key that a keep glob names stays when that glob has more
+	// literal characters than every match glob that names the key.
+	Keep []string `json:"keep,omitempty"`
 }
 
 // EnvironmentSource names the lockfiles of one ecosystem.
@@ -387,6 +396,10 @@ func validateCatalog(c *EnvironmentCatalog) []diag.Diagnostic {
 					"a native file is relative to the project or the workspace root"))
 			}
 		}
+		if variable.Default != "" && (variable.Class != EnvironmentClassSetting || variable.File != "" || strings.Contains(name, "*")) {
+			diags = append(diags, diag.Errorf("invalid-value", field+".default",
+				"a default is the value of an exactly named setting without a native file; %q is not one", name))
+		}
 		for _, other := range names {
 			if other <= name || !strings.Contains(name, "*") || !strings.Contains(other, "*") {
 				continue
@@ -412,6 +425,10 @@ func validateCatalog(c *EnvironmentCatalog) []diag.Diagnostic {
 			if !slices.Contains(ValidMachineFileExcludeKinds, exclude.Kind) {
 				diags = append(diags, diag.Errorf("invalid-enum", excludeField+".kind",
 					"invalid kind %q; must be one of: %s", exclude.Kind, strings.Join(ValidMachineFileExcludeKinds, ", ")))
+			}
+			if len(exclude.Keep) > 0 && exclude.Kind != MachineFileExcludeProperties {
+				diags = append(diags, diag.Errorf("invalid-value", excludeField+".keep",
+					"keep names key globs of a %s projection, not of a %s one", MachineFileExcludeProperties, exclude.Kind))
 			}
 			if len(exclude.Match) == 0 {
 				diags = append(diags, diag.Errorf("required-field", excludeField+".match",

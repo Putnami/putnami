@@ -80,11 +80,20 @@ func prepareWindowsPHP(root stacks.RootStep, emit *jsonl.Emitter) error {
 	return nil
 }
 
-// composerEnv returns env with Composer's package cache in the directory this
-// extension owns on the machine, which workspace-fetch fills and every install
-// reads, and with the network off when the dependencies are offline.
+// composerLayout is where every Composer the extension starts installs,
+// whatever the caller's environment names: composer.json at the stack root,
+// vendor/ and vendor/bin/ beside it, where the profile's steps run their
+// tools, with the dev dependencies the tests need. The catalog fixes the same
+// values on the cached tasks.
+var composerLayout = []string{"COMPOSER=composer.json", "COMPOSER_VENDOR_DIR=vendor", "COMPOSER_BIN_DIR=vendor/bin", "COMPOSER_NO_DEV=0"}
+
+// composerEnv returns env with the Composer layout, with Composer's package
+// cache in the directory this extension owns on the machine, which
+// workspace-fetch fills and every install reads, and with the network off
+// when the dependencies are offline. An entry a caller appends after these
+// wins over them.
 func composerEnv(env []string) []string {
-	out := slices.Clip(env)
+	out := append(slices.Clip(env), composerLayout...)
 	if cache := os.Getenv(extensionproto.MachineCacheRootEnv); cache != "" {
 		out = append(out, "COMPOSER_CACHE_DIR="+filepath.Join(cache, "composer"))
 	}

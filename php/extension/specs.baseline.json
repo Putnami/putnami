@@ -2,11 +2,14 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "php/php-environment#test-run-defaults-app-env-to-test",
     "php/stack-extension#cases-prove-checks-by-name",
     "php/stack-extension#components-become-projects",
     "php/stack-extension#coverage-driver-is-optional",
+    "php/stack-extension#environment-catalog",
     "php/stack-extension#fetches-the-locked-packages",
     "php/stack-extension#filters-the-tests",
+    "php/stack-extension#inherited-settings-are-refused",
     "php/stack-extension#inputs-per-task",
     "php/stack-extension#installs-its-dependencies",
     "php/stack-extension#machine-php-comes-first",
@@ -18,7 +21,10 @@
     "php/stack-extension#reports-become-the-summary",
     "php/stack-extension#runs-an-application-once",
     "php/stack-extension#serves-an-application",
+    "php/stack-extension#settings-re-key-the-tasks-that-run-them",
     "php/stack-extension#tasks-run-the-profile",
+    "php/stack-extension#the-vendor-directory-is-the-stack-root",
+    "php/stack-extension#unlocked-sources-are-keyed",
     "php/stack-extension#upgrades-the-dependencies",
     "php/stack-extension#workspace-install-runs-composer"
   ]

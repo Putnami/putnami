@@ -7,6 +7,7 @@ import type { HttpResponse } from './http-response';
 import { PROBLEM_JSON, statusProblem } from './problem-details';
 import type { RouteTraits } from './route-scope';
 import { type BodilessSecurityHeaders, bodilessSecurityHeadersOf } from './security-headers-bodiless';
+import { type RequestPasses, requestPassesOf } from './request-passes';
 import { securedRequest } from './url.scanner';
 
 /**
@@ -46,6 +47,29 @@ export function onlySecurityHeaders(
 }
 
 /**
+ * What a request with these acting middlewares runs before the server's own
+ * answer, when the chain would change nothing but may refuse it: the security
+ * headers, as {@link onlySecurityHeaders} gives them, and the checks of the
+ * middlewares that read from the native request alone whether they let it
+ * through (see {@link requestPassesOf}). `undefined` when any other
+ * middleware acts: the request keeps the pipeline.
+ */
+export function securityHeadersAndChecks(
+  acting: readonly HttpMiddleware[],
+  methods: HttpMiddleware | undefined,
+): { readonly headers: BodilessSecurityHeaders | null; readonly checks: readonly RequestPasses[] } | undefined {
+  const checks: RequestPasses[] = [];
+  const rest: HttpMiddleware[] = [];
+  for (const middleware of acting) {
+    const passes = requestPassesOf(middleware);
+    if (passes === undefined) rest.push(middleware);
+    else checks.push(passes);
+  }
+  const headers = onlySecurityHeaders(rest, methods);
+  return headers === undefined ? undefined : { headers, checks };
+}
+
+/**
  * The OPTIONS answer at a path whose methods give `allow`: 204 with `Allow`
  * and the security headers, built for a request, and, when the headers do not
  * depend on the request's scheme (no HSTS), as one static `Response` Bun can
@@ -74,7 +98,11 @@ export function nativeOptionsAnswer(
  * in. Built for each request: Bun would add an `ETag` to a static `Response`
  * with a body.
  */
-export function nativeWrongMethodAnswer(allow: string, problemDetails: boolean): (req: Request) => Response {
+export function nativeWrongMethodAnswer(
+  allow: string,
+  problemDetails: boolean,
+  checks: readonly RequestPasses[] = [],
+): (req: Request) => Response | undefined {
   const body = problemDetails
     ? JSON.stringify(statusProblem(405))
     : JSON.stringify({ error: 'Method Not Allowed', statusCode: 405 });
@@ -85,7 +113,12 @@ export function nativeWrongMethodAnswer(allow: string, problemDetails: boolean):
       ['Allow', allow],
     ] as [string, string][],
   });
-  return () => new Response(body, init);
+  if (checks.length === 0) return () => new Response(body, init);
+  // A middleware that may refuse the request decides it on the pipeline: `undefined` sends it there.
+  return (req) => {
+    for (const passes of checks) if (!passes(req)) return undefined;
+    return new Response(body, init);
+  };
 }
 
 /**

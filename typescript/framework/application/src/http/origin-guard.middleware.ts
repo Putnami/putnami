@@ -5,6 +5,7 @@ import { isMinimalRoute } from './minimal.util';
 import { middlewareFromForm } from './middleware-form';
 import { actsOnRoutes } from './route-scope';
 import { refusal } from './problem-details';
+import { markRequestPasses } from './request-passes';
 
 export interface OriginGuardOptions {
   /** Origins to trust for cross-origin requests (e.g. `'https://admin.example.com'`). */
@@ -48,6 +49,10 @@ export function OriginGuardMiddleware(options: OriginGuardOptions = {}): HttpMid
       return refusal(ctx, 403, { error: 'Cross-origin request blocked' }, 'Cross-origin request blocked');
     },
   });
+  // A request the guard lets through without reading its host, read from the
+  // native request: Bun's table answers it 405 at a path that does not serve
+  // its method, as the server would after the guard.
+  markRequestPasses(middleware, (req) => passesWithoutHost(req.headers, allowSameSite));
   // A route served on a safe method, or a minimal one, never runs it.
   return actsOnRoutes(middleware, (route) => !route.minimal && !SAFE_METHODS.has(route.method));
 }
@@ -74,6 +79,20 @@ function isOriginAllowed(ctx: HttpRequestContext, trustedHosts: Set<string>, all
   if (originHost === ctx.host()) return true;
   if (originHost && trustedHosts.has(originHost)) return true;
   return false;
+}
+
+/**
+ * Whether {@link isOriginAllowed} lets a request with these headers through
+ * whatever its host and the trusted origins: a non-browser request (no
+ * `Sec-Fetch-Site`, no `Origin`), or a `Sec-Fetch-Site` it accepts as is.
+ * `false` when the answer may read more: the guard itself decides then.
+ */
+function passesWithoutHost(headers: Headers, allowSameSite: boolean): boolean {
+  const secFetchSite = headers.get('Sec-Fetch-Site');
+  if (secFetchSite) {
+    return secFetchSite === 'same-origin' || secFetchSite === 'none' || (secFetchSite === 'same-site' && allowSameSite);
+  }
+  return !headers.get('Origin');
 }
 
 function extractHostFromOrigin(origin: string): string | undefined {

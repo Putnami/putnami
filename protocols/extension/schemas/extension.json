@@ -197,7 +197,8 @@
         "class": { "type": "string", "enum": ["setting", "machine", "source", "location", "credential"] },
         "evidence": { "type": "string", "description": "Why a source or location value does not change what the tool produces. Required for those two classes." },
         "file": { "type": "string", "description": "The committed native file, relative to the project or the workspace root, that holds a setting. Valid only on a setting." },
-        "entry": { "type": "string", "description": "The setting inside file, as the tool spells it. Required with file." }
+        "entry": { "type": "string", "description": "The setting inside file, as the tool spells it. Required with file." },
+        "default": { "type": "string", "description": "The value an exactly named setting without file has when the workspace configures none: the value its tasks run with and the one an inherited value is compared with." }
       }
     },
     "machineFile": {
@@ -218,7 +219,8 @@
       "additionalProperties": false,
       "properties": {
         "kind": { "type": "string", "enum": ["ini", "json", "properties", "toml", "xml"] },
-        "match": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Element paths (xml, json, toml) or key globs (properties, ini)." }
+        "match": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Element paths (xml, json, toml) or key globs (properties, ini)." },
+        "keep": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Key globs of a properties projection whose keys stay in the digest when the keep glob is more specific than every match glob that names the key." }
       }
     },
     "environmentSource": {

@@ -130,10 +130,15 @@ describe("Bun's table answers HEAD, OPTIONS and 405", () => {
     },
     async () => {
       const table = await expectSameAnswers({});
-      // The origin guard acts on unsafe methods: they keep the pipeline.
-      expect(methodsOf(table, '/health')).toEqual(['GET', 'OPTIONS']);
-      expect(methodsOf(table, '/items')).toEqual(['GET', 'OPTIONS', 'POST']);
-      expect(methodsOf(table, '/users/:id')).toEqual(['GET', 'OPTIONS', 'PUT']);
+      // The origin guard acts on unsafe methods: the table answers them when the guard lets the request
+      // through from its headers alone, and hands it to the pipeline otherwise (typescript/http-path-costs).
+      expect(methodsOf(table, '/health')).toEqual(['DELETE', 'GET', 'OPTIONS', 'PATCH', 'POST', 'PUT']);
+      expect(methodsOf(table, '/items')).toEqual(['DELETE', 'GET', 'OPTIONS', 'PATCH', 'POST', 'PUT']);
+      expect(methodsOf(table, '/users/:id')).toEqual(['DELETE', 'GET', 'OPTIONS', 'PATCH', 'POST', 'PUT']);
+      // A cross-site request, refused by the guard, and a same-origin one, answer as the pipeline too.
+      await expectSameAnswers({}, { Origin: 'https://evil.example' });
+      await expectSameAnswers({}, { 'Sec-Fetch-Site': 'cross-site' });
+      await expectSameAnswers({}, { 'Sec-Fetch-Site': 'same-origin' });
     },
   );
 

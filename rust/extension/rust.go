@@ -8,6 +8,7 @@ import (
 	_ "embed"
 	"fmt"
 	"path"
+	"path/filepath"
 
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -38,7 +39,19 @@ func Stack() (stacks.Stack, error) {
 		},
 		Tools:        Tools,
 		SelectorSets: []string{"package"},
+		Env: func(_ context.Context, r stacks.EnvRequest) ([]string, error) {
+			return []string{targetDirEnv(filepath.Join(r.Root, filepath.FromSlash(r.Meta.Root)))}, nil
+		},
 	}, nil
+}
+
+// targetDirEnv is the CARGO_TARGET_DIR entry of every cargo the extension
+// starts: target/ at the stack root, an absolute path, since cargo resolves a
+// relative one against its working directory, a member's directory for the
+// profile's steps. It wins over a committed build.target-dir, so the reports
+// and binaries the tasks read are always under {root}/target.
+func targetDirEnv(stackRootAbs string) string {
+	return "CARGO_TARGET_DIR=" + filepath.Join(stackRootAbs, "target")
 }
 
 // CaseComponent names the crate of a nextest JUnit case: the package of the

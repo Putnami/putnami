@@ -274,6 +274,42 @@
             "kind": "acceptance",
             "checks": ["a-passed-case-named-as-a-check-proves-it"]
           }
+        },
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-catalog-matches-the-inventory"]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["each-setting-re-keys-exactly-its-tasks"]
+          }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["an-inherited-rustflags-names-cargo-config", "an-official-rust-image-environment-is-not-refused"]
+          }
+        },
+        {
+          "id": "the-target-directory-is-the-stack-root",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["an-inherited-cargo-target-dir-moves-no-report"]
+          }
         }
       ]
     }

@@ -12,11 +12,11 @@
   "requirements": [
     {
       "id": "a-key-reads-the-environment-its-catalog-names",
-      "text": "A key folds each setting and registry entry its task reads, and no other key moves with them; a cached task of an extension with a catalog keys its catalog, machine variables, machine files without credentials, and PATH programs' real paths; a capability keys by presence; an unconfigurable setting fails the key; a task with none of these keys as before; kept and held keys read the same environment."
+      "text": "A key folds each setting and registry entry its task reads, and no other key moves with them; a cached task of an extension with a catalog keys its catalog, machine variables, machine files without credentials, and PATH programs' real paths; a capability keys by presence; an unconfigurable setting fails the key; a closed task of an extension without a catalog keys each registry entry and ciDefault flag value it receives; a task with none of these keys as before; kept and held keys read the same environment."
     },
     {
       "id": "a-closed-task-receives-only-what-its-key-reads",
-      "text": "A cached task of an extension with a catalog, a dependency fetch or install, and a producer another task binds receive the machine base, their catalog's machine and location names, sources and credentials only with the network effect, empty credential locations without it, declared env inputs and capabilities, configured settings, fixed values, TZ=UTC and LANG=C.UTF-8. Serve, run and publish keep the inherited environment. The key and the process read the same environment."
+      "text": "A cached task, a dependency fetch or install, and a producer another task binds, whatever their extension declares, receive the machine base, their catalog's machine and location names, sources and credentials only with the network effect, empty credential locations without it, declared env inputs and capabilities, configured settings, fixed values, TZ=UTC and LANG=C.UTF-8. Serve, run, publish and hooks keep the inherited environment. The key and the process read the same environment."
     },
     {
       "id": "an-inherited-setting-that-contradicts-the-configuration-fails",
@@ -24,7 +24,7 @@
     },
     {
       "id": "a-toolchain-probe-and-runtime-build-read-no-setting",
-      "text": "A toolchain's settings probe of an extension with a catalog runs with what a closed task receives that names no task or project; an extension runtime is built without the Go settings that change a binary, and with GOENV=off."
+      "text": "A toolchain's settings probe runs with what a closed task receives that names no task or project; an extension runtime is built without the Go settings that change a binary, and with GOENV=off."
     },
     {
       "id": "an-unchanged-go-workspace-with-settings-executes-no-task",
@@ -33,6 +33,10 @@
     {
       "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
       "text": "A run of an unchanged TypeScript workspace that configures a setting of its extension executes no task."
+    },
+    {
+      "id": "a-refusal-compares-with-the-value-the-task-runs-with",
+      "text": "An inherited setting is refused only for a task that reads it, and is compared with the value the task runs with: the configured one, else the catalog's default."
     }
   ],
   "decisions": []

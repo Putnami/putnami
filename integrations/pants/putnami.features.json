@@ -95,6 +95,15 @@
             "kind": "acceptance",
             "checks": ["a-pants-command-takes-no-budget"]
           }
+        },
+        {
+          "id": "delegated-tasks-stay-uncached",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["no-task-is-cached-or-bound"]
+          }
         }
       ]
     }

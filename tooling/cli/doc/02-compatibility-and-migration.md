@@ -240,6 +240,62 @@ installed, and the compatibility window for them has ended:
 See
 [Agent workflows](../../../sites/putnami.dev/doc/13-labs/02-agent-workflows.md#install-and-update-agent-workflows).
 
+## 0.7: the task environment
+
+From 0.7, a cached task, the dependency fetch and install, and a task that
+produces an invocation-scoped output another task binds receive a closed
+environment, whatever their extension declares. There is no compatibility
+flag. Serve, run, publish and hooks keep the inherited environment.
+
+- **What a closed task receives.** The machine base (the user, the home, the
+  temporary and runtime directories, the terminal, `PATH`, the proxies and
+  trust stores, the `PUTNAMI_*` names), the
+  names its extension's catalog classes `machine` or `location`, its `source`
+  and `credential` names when the task declares the network effect, the names
+  its `env` inputs read, and the names the project declares in `envInputs` or
+  `capabilities`. Then the CLI sets the settings the task reads, the catalog's
+  fixed values, empty credential locations for a task without the network
+  effect, `TZ=UTC` and `LANG=C.UTF-8`. A variable you exported and a task read
+  before, such as a tool's flags, no longer reaches it unless one of these
+  names it.
+- **A setting goes in the configuration.** Write a setting a catalog declares
+  in `options["<extension>"].environment.NAME`, in `putnami.workspace.json` or
+  the project's `putnami.json`, or in the native file the catalog names. An
+  inherited setting whose value differs from the configured one fails the run
+  with the line to write; unset it, or write the same value there. An equal
+  value passes. A variable a person sets per machine, such as `NODE_OPTIONS`,
+  `JAVA_TOOL_OPTIONS` or `MAVEN_OPTS`, is a `machine` variable: it is passed,
+  its value is in the key, and it is never refused.
+- **`putnami doctor --environment`** lists, for each project, the inherited
+  variables its extensions' catalogs class, with the line to write for each
+  contradicting setting and none for a machine variable, the machine files
+  that exist, and each unlocked source, whose registry configuration is in the
+  key of the tasks that resolve.
+- **A variable a test or a build reads by design** is declared:
+  `options.<command>.envInputs` in the workspace or the project passes it and
+  keys it by value; `options.test.capabilities` passes a variable that enables
+  tests (a token, a service address) and keys it by presence only.
+- **CI.** A closed task receives no `CI` variable, and a closed task of an
+  extension with a catalog no flag whose `ciDefault` its key does not read. The test database mode is the `infra`
+  parameter, `require` on CI through its `ciDefault`, which the test tasks
+  key.
+- **A third-party extension without a catalog.** Its cached tasks are closed
+  like every other: they receive the machine base, their `from: env` inputs,
+  the project's `envInputs` and `capabilities`, `TZ=UTC` and `LANG=C.UTF-8`,
+  and no other variable. The extension's author declares a catalog
+  (`cliContract` 40) for any other variable its tools read. Such a task
+  still receives the project's registry entries and its flags with a
+  `ciDefault`, and its key folds their values: a task that receives neither
+  keeps its key, one that receives them changes its key once. A container
+  engine's variables are not in the machine base: an extension whose cached
+  tasks run a container engine classes its address, context and certificate
+  variables `machine` and its client configuration `credential`, or its
+  tasks lose them. `putnami doctor --environment` names each extension a
+  project applies that declares no catalog.
+- **Keys move once.** A task of an extension that declares a catalog keys its
+  catalog, its settings, its machine variables and files and its PATH
+  programs, so its first run on 0.7 misses the cache once.
+
 ## Evidence
 
 | Claim | Where it is proven |

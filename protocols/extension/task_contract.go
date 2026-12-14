@@ -188,6 +188,14 @@ const OutputDriftDiagnosticCode = "generated-output-drift"
 // run at the same key executes the task again.
 const HostUnsupportedFailureCode = "host-unsupported"
 
+// UnavailableServiceDiagnosticCode is the code of a diagnostic a task emits
+// when a service its result depends on did not answer, such as a test
+// database whose suites the task skipped. The result describes the service's
+// state, which no cache key reads: the engine stores no cache entry for it,
+// locally or remotely, and the next run at the same key executes the task
+// again.
+const UnavailableServiceDiagnosticCode = "service-unavailable"
+
 // IsValidOutputDriftPolicy reports whether value is part of the closed drift
 // vocabulary.
 func IsValidOutputDriftPolicy(value string) bool {

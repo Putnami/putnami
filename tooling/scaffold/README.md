@@ -94,6 +94,14 @@ version rather than an archive digest. Uploading belongs to `publish`. Before
 v1.0.0, minor `0.x` releases may contain documented breaking changes — see
 [RELEASE.md](../../RELEASE.md).
 
+## Environment
+
+The extension declares an empty environment catalog. Its one task,
+`package-content`, reads no setting, machine variable or machine file: it
+receives the machine base, the project's `envInputs` and `capabilities`,
+`TZ=UTC` and `LANG=C.UTF-8`, and nothing is written in
+`options["@putnami/scaffold"].environment`.
+
 ## License
 
 [FSL-1.1-MIT](../../LICENSE.md)

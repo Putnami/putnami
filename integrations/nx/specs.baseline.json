@@ -8,6 +8,7 @@
     "monorepo/nx-adoption#a-moved-task-keeps-its-depends-on",
     "monorepo/nx-adoption#an-import-declares-only-what-moves",
     "monorepo/nx-adoption#delegate-imports-listed-projects",
+    "monorepo/nx-adoption#delegated-tasks-stay-uncached",
     "monorepo/nx-adoption#import-adopts-typescript-conventions",
     "monorepo/nx-adoption#import-keeps-eslint",
     "monorepo/nx-adoption#import-maps-a-tsc-build-target",

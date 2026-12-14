@@ -88,6 +88,13 @@ export interface RouteRuntime {
   form(route: GeneratedRoute, index: number): GeneratedForm;
   /** Serves `req` through the whole pipeline, as an unmatched request. */
   serve(req: Request, server: RouteServer): RouteAnswer;
+  /**
+   * Serves a request Bun handed `route`'s function with another method than
+   * its own (a HEAD at a GET route) as the route compiled at start serves it:
+   * its compiled HEAD, the GET route with its answer stripped of its body,
+   * when it has one, and the whole pipeline otherwise.
+   */
+  otherMethod(req: Request, server: RouteServer, route: GeneratedRoute): RouteAnswer;
   /** Whether Bun's decoded `params` are the ones the JS router reads, for the params the route's validation leaves open. */
   paramsAgree(params: Record<string, string>, route: GeneratedRoute): boolean;
   /** Whether another route may match the path Bun handed `route` with `params`: the JS router then picks. */
@@ -575,7 +582,13 @@ function emitRoute(shape: ServerRouteShape, route: GeneratedRouteShape, name: st
     head.push(line(4, 'if (rt.rewritten(req)) return rt.serve(req, server);', 'http().rewrite: on, routes elsewhere'));
   }
   if (route.method === 'GET') {
-    head.push(line(4, "if (req.method !== 'GET') return rt.serve(req, server);", 'Bun serves HEAD from GET'));
+    head.push(
+      line(
+        4,
+        `if (req.method !== 'GET') return rt.otherMethod(req, server, ${record});`,
+        'Bun serves HEAD from GET: the compiled route answers it',
+      ),
+    );
   }
   const params = route.params.length > 0 ? 'params' : 'undefined';
   if (route.rest) {

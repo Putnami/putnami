@@ -35,6 +35,10 @@
       "text": "Doctor --machine prints the one-minute load per CPU as a ratio, or unknown."
     },
     {
+      "id": "doctor-environment",
+      "text": "putnami doctor --environment lists, for each selected project, the inherited variables its extensions' catalogs class, with the line to write for a contradicting setting and none for a machine variable, the machine files that exist, each unlocked source, and each applied extension without a catalog; it prints no credential or source value."
+    },
+    {
       "id": "doctor-names-a-missing-readme",
       "text": "Doctor reports a project without a root README.md as advisory, with a remediation, except templates and generated clients."
     },

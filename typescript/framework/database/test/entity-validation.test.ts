@@ -116,6 +116,20 @@ describe('the validation of a save', () => {
     }
   });
 
+  it('reports the same errors once a table holds more key sequences than it keeps checks for', () => {
+    const helper = new EntityHelper(Users);
+    // Each unknown key after the id is a sequence of its own: past the kept ones, fields are checked one by one.
+    for (let i = 0; i < 300; i++) {
+      const entity = { id: ID, [`extra${i}`]: i, email: i % 2 === 0 ? 'a@b.co' : 'nope' };
+      expect(helper.validateEntity(entity)).toEqual(partialReference(Users, entity));
+    }
+    for (const entity of userEntities) {
+      const shifted = { [`late${Object.keys(entity).length}`]: 1, ...entity };
+      expect(helper.validateEntity(shifted)).toEqual(partialReference(Users, shifted));
+      expect(helper.validateEntity(entity)).toEqual(partialReference(Users, entity));
+    }
+  });
+
   it('validates a field no check compiles as before, partial and full', () => {
     const helper = new EntityHelper(Tagged);
     const entities: Record<string, unknown>[] = [

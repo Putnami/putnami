@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "monorepo/pants-delegated-stack#a-delegated-verb-runs-one-pants-command",
+    "monorepo/pants-delegated-stack#delegated-tasks-stay-uncached",
     "monorepo/pants-delegated-stack#manifest-follows-the-profile",
     "monorepo/pants-delegated-stack#packages-become-projects",
     "monorepo/pants-delegated-stack#pants-keeps-its-own-width",

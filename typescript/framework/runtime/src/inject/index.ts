@@ -32,4 +32,4 @@ export type { ProviderLookup, ProviderLookupContext, ScopeReachability, ScopeRea
 // excluded from the root `@putnami/runtime` barrel; treat them as
 // `@internal` with no semver guarantees.
 export { createScopeProxy } from './proxy';
-export { resolve, useContainer, resolveInjection, SCOPE_CONTAINER_KEY } from './scope';
+export { injectionResolver, resolve, useContainer, resolveInjection, SCOPE_CONTAINER_KEY } from './scope';

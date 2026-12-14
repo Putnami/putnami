@@ -137,9 +137,6 @@ var skippedExtensions = map[string]string{
 	"@putnami/dotnet": "its tasks run the .NET SDK, which Contributor CI does not provision",
 	"@putnami/dart":   "its tasks run the Dart SDK, which Contributor CI does not provision",
 	"@putnami/swift":  "its tasks run the Swift toolchain, which Contributor CI does not provision",
-	"@putnami/ruby":   "its tasks run Ruby and Bundler, which Contributor CI does not provision",
-	"@putnami/php": "its lint and test tasks run PHPStan and PHPUnit from vendor/bin, which Composer " +
-		"fetches from Packagist; Contributor CI provisions no Composer package offline",
 	"@putnami/analytics": "its manifest names its extension dependencies under no CLI contract, so a " +
 		"workspace that loads it from this tree skips it",
 	"@putnami/observe": "its one command prints the evidence document it writes in place of the run's " +

@@ -13,7 +13,7 @@
     },
     {
       "id": "inlined-protections",
-      "text": "With http({ routes }), a generated route runs the forms of the middlewares acting on it, the request deadline and the bound of its request body in its own lines, each naming the option that switched it on, without handing the request to the compiled path (a route whose Accept is matched keeps its compiled negotiation, and a HEAD request the full pipeline): it answers as its compiled route does, and refuses a request body over its limit as every compiled path does."
+      "text": "With http({ routes }), a generated route runs the forms of the middlewares acting on it, the request deadline and the bound of its request body in its own lines, each naming the option that switched it on, without handing the request to the compiled path (a route whose Accept is matched keeps its compiled negotiation, and a HEAD request its compiled route, as http-path-costs#head-compiled says): it answers as its compiled route does, and refuses a request body over its limit as every compiled path does."
     },
     {
       "id": "inlined-validators",

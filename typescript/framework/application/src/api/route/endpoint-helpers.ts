@@ -10,7 +10,7 @@ import type {
 import { bindAcceptedInput, emitAcceptedInput } from '@putnami/utils';
 import { isSchemaDescriptor } from '@putnami/runtime';
 import { useLogger } from '@putnami/runtime';
-import { resolveInjection, SCOPE_CONTAINER_KEY, type ScopeContext, useContainer } from '@putnami/runtime/inject';
+import { injectionResolver, SCOPE_CONTAINER_KEY, type ScopeContext, useContainer } from '@putnami/runtime/inject';
 import type { HttpRequestContext, HttpRequestContextInternal } from '../../http/http-context.type';
 import type { HttpMiddleware } from '../../http/http-middleware.type';
 import { withEndpointAnswer } from '../../http/endpoint-answer';
@@ -24,7 +24,7 @@ import { validateSchema } from './validate';
 import { extractResponseBody } from './response-body';
 import { validatingStandardSchemas } from './standard-validation';
 import { validatingCookies } from './typed-cookies';
-import { applyInputValidation } from './validation';
+import { applyInputValidation, prepareInputs } from './validation';
 import { isFormContentType } from './uploaded-files';
 import { isConcreteBinaryContentType } from './binary';
 
@@ -357,8 +357,9 @@ function validatingInput(
   aot?: AotValidators,
 ): RouteHandler | undefined {
   if (schemas?.returnsBinary?.streamed || (DEV_MODE && schemas?.returns)) return undefined;
+  const prepared = prepareInputs(schemas, aot);
   return (ctx: HttpRequestContext) => {
-    applyInputValidation(ctx, schemas, aot);
+    applyInputValidation(ctx, schemas, aot, prepared);
     return handler(ctx);
   };
 }
@@ -369,9 +370,10 @@ function wrapWithValidation(
   aot?: AotValidators,
 ): RouteHandler {
   const shouldValidateResponse = DEV_MODE && !!schemas?.returns;
+  const prepared = prepareInputs(schemas, aot);
 
   return async (ctx: HttpRequestContext) => {
-    applyInputValidation(ctx, schemas, aot);
+    applyInputValidation(ctx, schemas, aot, prepared);
 
     const result = await handler(ctx);
     if (schemas?.returnsBinary?.streamed && (!(result instanceof HttpResponse) || (result.status ?? 200) < 300)) {
@@ -425,11 +427,20 @@ export function wrapWithInjection(
   handler: (ctx: HttpRequestContext & { deps: unknown }) => unknown,
   tokens: Record<string, Token | TagSelector>,
 ): RouteHandler {
-  return async (ctx: HttpRequestContext) => {
-    // The request's own scope, which the request carries: it needs no async
-    // context (see the server's `asyncContext` option).
-    const scope = (ctx as unknown as Record<symbol, ScopeContext | undefined>)[SCOPE_CONTAINER_KEY] ?? useContainer();
-    const deps = resolveInjection(tokens, scope);
+  // The map's entries are read once, here, not on each request.
+  const resolve = injectionResolver(tokens);
+  // Not an async function: the handler's own answer is the route's, with no
+  // promise of the wrapper's around it. A failed resolution still rejects.
+  return (ctx: HttpRequestContext) => {
+    let deps: unknown;
+    try {
+      // The request's own scope, which the request carries: it needs no async
+      // context (see the server's `asyncContext` option).
+      const scope = (ctx as unknown as Record<symbol, ScopeContext | undefined>)[SCOPE_CONTAINER_KEY] ?? useContainer();
+      deps = resolve(scope);
+    } catch (error) {
+      return Promise.reject(error);
+    }
     (ctx as HttpRequestContext & { deps: unknown }).deps = deps;
     return handler(ctx as HttpRequestContext & { deps: unknown }) as RouteHandlerResult;
   };

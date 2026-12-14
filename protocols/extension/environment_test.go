@@ -95,7 +95,7 @@ func TestValidateEnvironment_AcceptsAWellFormedCatalog(t *testing.T) {
 }
 
 func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
-	for _, check := range []string{"each-name-has-one-class", "a-source-or-location-states-its-evidence", "a-native-file-setting-names-file-and-entry", "machine-files-fixed-values-and-path-tools-are-well-formed"} {
+	for _, check := range []string{"each-name-has-one-class", "a-source-or-location-states-its-evidence", "a-native-file-setting-names-file-and-entry", "a-default-is-the-value-of-a-setting-without-native-file", "machine-files-fixed-values-and-path-tools-are-well-formed"} {
 		spectest.Proves(t, "extension/manifest-contract", "the-environment-catalog-requires-rung-40", check)
 	}
 	for _, check := range []string{"a-setting-port-names-a-cataloged-setting", "a-registries-port-names-its-ecosystem", "an-env-port-reads-no-setting-source-location-or-credential"} {
@@ -143,6 +143,15 @@ func TestValidateEnvironment_RefusesEachInvalidShape(t *testing.T) {
 		"empty exclusion": {mutate: func(c *EnvironmentCatalog) {
 			c.MachineFiles = append(c.MachineFiles, MachineFile{Path: "/etc/a", Exclude: []MachineFileExclude{{Kind: MachineFileExcludeXML}}})
 		}, code: "required-field"},
+		"keep on a projection other than properties": {mutate: func(c *EnvironmentCatalog) {
+			c.MachineFiles = append(c.MachineFiles, MachineFile{Path: "/etc/a", Exclude: []MachineFileExclude{{Kind: MachineFileExcludeTOML, Match: []string{"a"}, Keep: []string{"b"}}}})
+		}, code: "invalid-value"},
+		"default on a native-file setting": {mutate: func(c *EnvironmentCatalog) {
+			c.Variables["X"] = EnvironmentVariable{Class: EnvironmentClassSetting, File: "a", Entry: "b", Default: "c"}
+		}, code: "invalid-value"},
+		"default on a machine variable": {mutate: func(c *EnvironmentCatalog) {
+			c.Variables["X"] = EnvironmentVariable{Class: EnvironmentClassMachine, Default: "c"}
+		}, code: "invalid-value"},
 		"fixed and cataloged": {mutate: func(c *EnvironmentCatalog) {
 			c.Fixed["LIB_PATH"] = ""
 		}, code: "invalid-value"},

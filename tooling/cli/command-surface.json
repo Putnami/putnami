@@ -388,6 +388,10 @@
       "path": "doctor",
       "flags": [
         {
+          "long": "--environment",
+          "type": "bool"
+        },
+        {
           "long": "--machine",
           "type": "bool"
         },

@@ -947,7 +947,7 @@ func (s *Scheduler) finalizeExecutedJob(
 	}
 
 	// Cache store (on success, or a deterministic in-job skip) always publishes
-	// a task-owned entry. cachekey.IsCacheEnabled admits only usesDeclaredCapture jobs.
+	// a task-owned entry, unless the result names an unavailable service. cachekey.IsCacheEnabled admits only usesDeclaredCapture jobs.
 	// The entry key is the cache key, except for a source-bound task: its key
 	// also binds the binding the execution was stamped with, and a stamp that
 	// named none stores nothing (source_bound.go).
@@ -957,7 +957,8 @@ func (s *Scheduler) finalizeExecutedJob(
 	// publishes its result.
 	entryKey := s.executedEntryKey(job, cacheEnabled, cacheHash, result)
 	expect, storable := shared.expectedCapture()
-	if storable && cacheEnabled && s.cache != nil && entryKey != "" && cachekey.IsCacheableResult(job, result) {
+	if storable && cacheEnabled && s.cache != nil && entryKey != "" && cachekey.IsCacheableResult(job, result) &&
+		!cachekey.ResultNamesUnavailableService(result) {
 		entry := s.storeDeclaredEntry(job, result, entryKey, expect)
 		shared.recordCapture(entry)
 		if entry != nil && !result.SourceMutated && s.remote != nil {

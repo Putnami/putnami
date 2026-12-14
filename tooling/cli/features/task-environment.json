@@ -28,7 +28,9 @@
             "an-unconfigurable-setting-fails-the-key",
             "a-task-without-a-catalog-keeps-its-key",
             "the-context-key-folds-the-environment-as-the-key-does",
-            "an-unchanged-run-with-a-catalog-executes-no-task"
+            "an-unchanged-run-with-a-catalog-executes-no-task",
+            "an-unchanged-stack-workspace-with-a-catalog-executes-no-task",
+            "a-delivered-registry-or-ci-default-keys-a-task-without-a-catalog"
           ]
         }
       },
@@ -46,7 +48,8 @@
             "the-fixed-values-and-settings-are-set-last",
             "the-key-and-the-process-receive-the-same-environment",
             "a-closed-task-receives-no-unkeyed-registry-or-ci-default",
-            "an-unchanged-run-with-an-undeclared-variable-change-executes-no-task"
+            "an-unchanged-run-with-an-undeclared-variable-change-executes-no-task",
+            "a-task-of-an-extension-without-a-catalog-is-closed"
           ]
         }
       },
@@ -101,6 +104,21 @@
           "kind": "acceptance",
           "checks": [
             "an-unchanged-typescript-run-with-a-setting-executes-no-task"
+          ]
+        }
+      },
+      {
+        "id": "a-refusal-compares-with-the-value-the-task-runs-with",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-task-is-not-refused-for-a-setting-it-does-not-read",
+            "an-inherited-setting-equal-to-its-default-passes",
+            "an-inherited-setting-other-than-its-default-is-refused"
           ]
         }
       }

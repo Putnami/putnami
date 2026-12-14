@@ -125,8 +125,8 @@ Cancellation contract:
   `conf/.env.test.yaml`: the Postgres service contributor CI runs on
   127.0.0.1:6432. Without a database that answers there, the suite fails on CI
   or under `--require-test-db`, and is skipped otherwise, with a
-  `TEST_DATABASE_DID_NOT_ANSWER` warning that names each skipped suite
-  (`--verbose` prints it). It covers Save→Load round-trip, pruning of dropped
+  `service-unavailable` warning that names each skipped suite
+  (`--verbose` prints it); the CLI does not cache such a run. It covers Save→Load round-trip, pruning of dropped
   keys within one keyring only, atomic rotation, the `retired_at` instant
   surviving a reload, rollback on a successor-insert conflict, non-applied
   outcomes, and the empty-keyring `ErrNoSigningKey`.

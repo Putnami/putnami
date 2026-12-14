@@ -121,12 +121,13 @@ export class Container {
    *
    * @param token - The token to resolve
    * @param fromChild - Whether this call originates from a child container
-   * @param originChain - The in-flight resolution chain of the container where
-   *   resolution originated. Threaded down the parent walk so a cross-container
-   *   miss reports the originating dependent(s) rather than the (empty) root
-   *   `resolving` set. Defaults to this container's own chain for top-level `get()`.
+   * @param origin - The container where resolution originated. Threaded down
+   *   the parent walk so a cross-container miss reports the originating
+   *   dependent(s), its in-flight `resolving` chain, rather than the (empty) root
+   *   `resolving` set. Defaults to this container for top-level `get()`. The
+   *   chain is copied only for the error: a resolution that hits copies nothing.
    */
-  private resolveToken<T>(token: Token<T>, fromChild: boolean, originChain?: Token[]): T {
+  private resolveToken<T>(token: Token<T>, fromChild: boolean, origin?: Container): T {
     if (this.closed) {
       throw new ContainerClosedError(this.name);
     }
@@ -152,17 +153,18 @@ export class Container {
       }
     }
 
-    // Capture the originating container's in-flight chain on the first hop so a
+    // Thread the originating container down the parent walk so a
     // cross-container/dynamic miss (where the root's `resolving` set is empty)
     // still reports the dependent provider that triggered this resolution.
-    const chain = originChain ?? [...this.resolving];
+    // Resolution is synchronous: its chain is the same when the miss is thrown.
+    const from = origin ?? this;
 
-    // Walk up to parent, threading the originating chain down the parent walk.
+    // Walk up to parent.
     if (this.parent) {
-      return this.parent.resolveToken(token, true, chain);
+      return this.parent.resolveToken(token, true, from);
     }
 
-    throw new NotRegisteredError(token, this.name, chain);
+    throw new NotRegisteredError(token, this.name, [...from.resolving]);
   }
 
   /**

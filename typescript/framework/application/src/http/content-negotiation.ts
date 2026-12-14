@@ -89,6 +89,18 @@ export function acceptsJsonAlone(acceptHeader: string | null): boolean {
 }
 
 /**
+ * Whether the negotiation answers JSON for `acceptHeader`: as
+ * {@link acceptsJsonAlone} does without parsing, else by the type the header
+ * chooses, kept by header value, so a client that sends the same Accept on
+ * each request (`application/json, text/plain, *​/*`, as HTTP client libraries
+ * do) parses it once. {@link negotiateResponse} answers such a request with
+ * `HttpResponse.json`, as an unnegotiated value is answered.
+ */
+export function negotiatesJson(acceptHeader: string | null): boolean {
+  return acceptsJsonAlone(acceptHeader) || chosenType(acceptHeader as string) === 'application/json';
+}
+
+/**
  * Serialise a handler result based on the negotiated content type.
  *
  * Supported serialisation targets:

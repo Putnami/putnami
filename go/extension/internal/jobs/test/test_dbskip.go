@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/jsonl"
 )
 
@@ -65,8 +66,9 @@ func skippedSuitesLine(names []string) string {
 		"Start the database, or pass --require-test-db to fail them.", len(names), strings.Join(shown, ", "), more)
 }
 
-// skippedSuitesCode is the diagnostic code of the summary line.
-const skippedSuitesCode = "TEST_DATABASE_DID_NOT_ANSWER"
+// skippedSuitesCode is the diagnostic code of the summary line: the result
+// depends on whether the test database answered, so the CLI does not cache it.
+const skippedSuitesCode = extensionproto.UnavailableServiceDiagnosticCode
 
 // emitSkippedWithoutTestDatabase reports once, as a warning diagnostic a
 // plain run shows, the suites the transcripts skipped without a test database.

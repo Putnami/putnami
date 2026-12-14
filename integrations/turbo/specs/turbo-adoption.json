@@ -118,6 +118,10 @@
       "text": [
         "A turbo command takes the job's CPU budget unless configured."
       ]
+    },
+    {
+      "id": "delegated-tasks-stay-uncached",
+      "text": "No delegated task is cached or binds another task's output, and the manifest declares no environment catalog."
     }
   ]
 }

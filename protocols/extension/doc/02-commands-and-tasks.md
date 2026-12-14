@@ -752,6 +752,12 @@ caches that skip. Such a manifest requires contract 37, since an older reader
 would cache the marked skip. A deterministic task that does not declare it
 keeps its stamp.
 
+A task whose result depends on whether a service answered, such as a test
+run that skipped the suites whose test database did not answer, emits a
+diagnostic with the code `service-unavailable` (contract 40). The CLI stores
+no cache entry for such a result, locally or remotely, and the next run at the
+same key executes the task again.
+
 #### Publish Channels
 
 `declares.publishChannels` names the publish channels a publish task
@@ -1085,6 +1091,12 @@ extension's cached tasks and to build their environment.
   classes a variable before any pattern does; of two patterns that match it,
   the one with more literal characters classes it, and two equally specific
   patterns that can match one name are refused.
+- A `setting` without a native `file` may state a `default`: the value its
+  tasks run with when the workspace configures none. The key folds it, the
+  task receives it, and an inherited value is compared with it.
+- An inherited `setting` stops the run only for a task that reads it: a task
+  with its `setting` port, or, for a setting in a native `file`, every cached
+  task of the extension. A value equal to the one the task runs with passes.
 - `machineFiles` are the files outside the workspace the tools read that no
   `fixed` value neutralizes. A path is absolute or starts with `{home}`,
   `{xdgConfig}`, `{env:NAME}` (with `default` when NAME is unset or empty) or
@@ -1092,7 +1104,10 @@ extension's cached tasks and to build their environment.
   matches every file of that name. Their content, without the parts `exclude`
   names (xml element paths, json or toml key paths, properties or ini key
   globs), is in the key of every cached task of the extension, so no
-  credential they hold enters a key.
+  credential they hold enters a key. A properties exclusion's `keep` key
+  globs keep a key a match glob names when the keep glob has more literal
+  characters, as `BUNDLE_MIRROR__*` keeps Bundler's mirrors in the digest
+  while `BUNDLE_*__*` drops its host credentials.
 - `fixed` values are set on every cached task of the extension, and may name
   `{workspaceRoot}` or `{projectRoot}`. A fixed name is not cataloged.
 - `pathTools` are the programs the tools find on PATH outside a locked
@@ -1107,9 +1122,9 @@ A `setting` port names a setting the catalog declares without a native
 file. A `registries` port names its `ecosystem`. An `env` port may not name a
 setting, source, location or credential.
 
-The CLI closes the environment of a cached task of an extension with a
-catalog, of the dependency fetch and install, and of a task that produces an
-invocation-scoped output another task binds. Such a task receives, of what the
+The CLI closes the environment of every cached task, of the dependency fetch
+and install, and of a task that produces an invocation-scoped output another
+task binds, whatever its extension declares. Such a task receives, of what the
 CLI inherits, only:
 
 - the machine base: the user, the home, the temporary and runtime directories,
@@ -1124,11 +1139,25 @@ CLI inherits, only:
 Then the CLI sets the settings the task reads, the `fixed` values, the empty
 credential locations of a task without the network effect, `TZ=UTC` and
 `LANG=C.UTF-8`. An inherited setting whose value differs from the configured
-one fails the run, naming the line to write instead. A closed task receives
-the project's registry entries only when a `registries` port reads them or
-it declares the network effect, and no flag with a `ciDefault` its key does
-not read. Serve, run and publish keep the inherited environment: no task
-binds what they produce.
+one fails the run, naming the line to write instead. A closed task of an
+extension with a catalog receives the project's registry entries only when a
+`registries` port reads them or it declares the network effect, and no flag
+with a `ciDefault` its key does not read. Serve, run, publish and hooks keep
+the inherited environment: no task binds what they produce.
+
+A task of an extension without a catalog is closed alike: it receives the
+machine base, the names its `env` ports read, the project's `envInputs` and
+`capabilities`, the empty credential locations without the network effect,
+`TZ=UTC` and `LANG=C.UTF-8`, and no other variable. It still receives the
+project's registry entries and its flags with a `ciDefault`, and its key folds
+their values. An extension whose tools read a variable declares it in its
+catalog, or its tasks do not receive it. An extension whose closed tasks run
+a container engine classes the engine's address, context and certificate
+variables `machine`, and its client configuration directory `credential`, or
+sets it in `credentialLocations` to `{workspaceRoot}/.putnami/no-credentials`
+for a task without the network effect.
+`putnami doctor --environment` lists what each catalog makes of the inherited
+environment of a project.
 
 ### Input Ports
 

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "php/php-environment",
+  "outcomes": [
+    "A PHP test run under hosted CI, which exports APP_ENV=test, runs unrefused, while an inherited APP_ENV that differs from the value the tests run with is still refused."
+  ],
+  "nonGoals": [
+    "Reading APP_ENV in tasks other than test."
+  ],
+  "requirements": [
+    {
+      "id": "test-run-defaults-app-env-to-test",
+      "text": "test-run runs with APP_ENV=test unless the workspace configures another value, so an inherited APP_ENV=test passes and an inherited value that differs is refused."
+    }
+  ]
+}

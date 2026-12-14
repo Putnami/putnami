@@ -22,7 +22,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
   const L0 = rt.literal(R0); // the handler answers a literal: its Response, built at start, with what http({ securityHeaders }) add to it
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R0); // Bun serves HEAD from GET: the compiled route answers it
     const literal = L0 === undefined ? undefined : L0(req); // the Response built at start, for a request the runtime answers from it
     if (literal !== undefined) return literal; // http({ requestTimeoutMs }): answered at once
     const ctx = C0(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
@@ -122,7 +122,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F1_0 = rt.form(R1, 0); // http({ securityHeaders })
   const C1 = rt.contextOf(R1); // the route's context: its constants, written with the request's fields
   function GET_answers_query(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R1); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C1(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -225,7 +225,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F2_0 = rt.form(R2, 0); // http({ securityHeaders })
   const C2 = rt.contextOf(R2); // the route's context: its constants, written with the request's fields
   function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R2); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C2(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -322,8 +322,11 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const H3 = R3.handler; // the handler
   const F3_0 = rt.form(R3, 0); // http({ securityHeaders })
   const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
+  const L3 = rt.literal(R3); // the handler answers a literal: its Response, built at start, with what http({ securityHeaders }) add to it
   function GET_livez(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R3); // Bun serves HEAD from GET: the compiled route answers it
+    const literal = L3 === undefined ? undefined : L3(req); // the Response built at start, for a request the runtime answers from it
+    if (literal !== undefined) return literal; // http({ requestTimeoutMs }): answered at once
     const ctx = C3(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -421,7 +424,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F4_0 = rt.form(R4, 0); // http({ securityHeaders })
   const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
   function GET_healthz(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R4); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C4(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -519,7 +522,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F5_0 = rt.form(R5, 0); // http({ securityHeaders })
   const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
   function GET_readyz(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R5); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C5(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -617,7 +620,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F6_0 = rt.form(R6, 0); // http({ securityHeaders })
   const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
   function GET_version(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R6); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C6(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -751,7 +754,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F7_0 = rt.form(R7, 0); // http({ securityHeaders })
   const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
   function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R7); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C7(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -872,7 +875,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F8_0 = rt.form(R8, 0); // http({ securityHeaders })
   const C8 = rt.contextOf(R8); // the route's context: its constants, written with the request's fields
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R8); // Bun serves HEAD from GET: the compiled route answers it
     const params = req.params; // path parameters: id
     const ctx = C8(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
@@ -972,7 +975,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
   const L9 = rt.literal(R9); // the handler answers a literal: its Response, built at start, with what http({ securityHeaders }) add to it
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R9); // Bun serves HEAD from GET: the compiled route answers it
     const literal = L9 === undefined ? undefined : L9(req); // the Response built at start, for a request the runtime answers from it
     if (literal !== undefined) return literal; // http({ requestTimeoutMs }): answered at once
     const ctx = C9(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
@@ -1093,7 +1096,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F10_0 = rt.form(R10, 0); // http({ securityHeaders })
   const C10 = rt.contextOf(R10); // the route's context: its constants, written with the request's fields
   function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R10); // Bun serves HEAD from GET: the compiled route answers it
     const params = req.params; // path parameters: word
     if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads word
     const ctx = C10(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
@@ -1203,7 +1206,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F11_0 = rt.form(R11, 0); // http({ securityHeaders })
   const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
   function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R11); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C11(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -1306,7 +1309,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F12_0 = rt.form(R12, 0); // http({ securityHeaders })
   const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
   function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R12); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C12(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -1409,7 +1412,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   const F13_0 = rt.form(R13, 0); // http({ securityHeaders })
   const C13 = rt.contextOf(R13); // the route's context: its constants, written with the request's fields
   function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R13); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C13(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -1973,7 +1976,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F0_1 = rt.form(R0, 1); // http({ securityHeaders })
   const C0 = rt.contextOf(R0); // the route's context: its constants, written with the request's fields
   function GET_plain(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R0); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C0(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2084,7 +2087,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F1_1 = rt.form(R1, 1); // http({ securityHeaders })
   const C1 = rt.contextOf(R1); // the route's context: its constants, written with the request's fields
   function GET_answers_query(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R1); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C1(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2201,7 +2204,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F2_1 = rt.form(R2, 1); // http({ securityHeaders })
   const C2 = rt.contextOf(R2); // the route's context: its constants, written with the request's fields
   function GET_page(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R2); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C2(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2312,7 +2315,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F3_1 = rt.form(R3, 1); // http({ securityHeaders })
   const C3 = rt.contextOf(R3); // the route's context: its constants, written with the request's fields
   function GET_livez(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R3); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C3(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2423,7 +2426,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F4_1 = rt.form(R4, 1); // http({ securityHeaders })
   const C4 = rt.contextOf(R4); // the route's context: its constants, written with the request's fields
   function GET_healthz(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R4); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C4(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2534,7 +2537,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F5_1 = rt.form(R5, 1); // http({ securityHeaders })
   const C5 = rt.contextOf(R5); // the route's context: its constants, written with the request's fields
   function GET_readyz(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R5); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C5(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2645,7 +2648,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F6_1 = rt.form(R6, 1); // http({ securityHeaders })
   const C6 = rt.contextOf(R6); // the route's context: its constants, written with the request's fields
   function GET_version(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R6); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C6(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2792,7 +2795,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F7_1 = rt.form(R7, 1); // http({ securityHeaders })
   const C7 = rt.contextOf(R7); // the route's context: its constants, written with the request's fields
   function GET_users(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R7); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C7(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -2926,7 +2929,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F8_1 = rt.form(R8, 1); // http({ securityHeaders })
   const C8 = rt.contextOf(R8); // the route's context: its constants, written with the request's fields
   function GET_users_id(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R8); // Bun serves HEAD from GET: the compiled route answers it
     const params = req.params; // path parameters: id
     const ctx = C8(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
@@ -3038,7 +3041,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F9_1 = rt.form(R9, 1); // http({ securityHeaders })
   const C9 = rt.contextOf(R9); // the route's context: its constants, written with the request's fields
   function GET_answers_sync(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R9); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C9(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -3176,7 +3179,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F10_1 = rt.form(R10, 1); // http({ securityHeaders })
   const C10 = rt.contextOf(R10); // the route's context: its constants, written with the request's fields
   function GET_answers_fields_word(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R10); // Bun serves HEAD from GET: the compiled route answers it
     const params = req.params; // path parameters: word
     if (!rt.paramsAgree(params, R10)) return rt.serve(req, server); // as the JS router reads word
     const ctx = C10(req, server, params); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
@@ -3295,7 +3298,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F11_1 = rt.form(R11, 1); // http({ securityHeaders })
   const C11 = rt.contextOf(R11); // the route's context: its constants, written with the request's fields
   function GET_answers_empty(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R11); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C11(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -3412,7 +3415,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F12_1 = rt.form(R12, 1); // http({ securityHeaders })
   const C12 = rt.contextOf(R12); // the route's context: its constants, written with the request's fields
   function GET_answers_throws(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R12); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C12(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {
@@ -3529,7 +3532,7 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
   const F13_1 = rt.form(R13, 1); // http({ securityHeaders })
   const C13 = rt.contextOf(R13); // the route's context: its constants, written with the request's fields
   function GET_answers_thenable(req: RouteRequest, server: RouteServer): RouteAnswer {
-    if (req.method !== 'GET') return rt.serve(req, server); // Bun serves HEAD from GET
+    if (req.method !== 'GET') return rt.otherMethod(req, server, R13); // Bun serves HEAD from GET: the compiled route answers it
     const ctx = C13(req, server, undefined); // the one object of the request; http({ requestTimeoutMs }): on, it records the arrival
     let answer: RouteResult;
     try {

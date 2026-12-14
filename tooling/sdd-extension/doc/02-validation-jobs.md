@@ -758,6 +758,24 @@ every finding in the diagnostics of its group. Under `report` the run prints the
 does not fail. To fix it, keep the proof in the project that owns the behavior
 and remove the other call, or give each implementation a check of its own.
 
+## The environment a task runs with
+
+The manifest declares an environment catalog, so a cached step receives and
+keys only what it names. The extension reads no setting: nothing is written
+in `options["@putnami/sdd"].environment`.
+
+- `DEVELOPER_DIR`, which selects the Xcode developer directory on macOS, is a
+  machine value: it reaches the step, and its value is in its key.
+- The Git configuration files `~/.gitconfig`, `$XDG_CONFIG_HOME/git/config`
+  and `/etc/gitconfig`, and the global ignore file
+  `$XDG_CONFIG_HOME/git/ignore`, are machine files: their content is in the
+  key, without the `credential`, `credential.*`, `http.extraheader`,
+  `http.*.extraheader` and `url.*` entries, which may hold credentials.
+- The real path of `git` on `PATH` is in the key.
+
+`putnami doctor --environment` lists what the catalog makes of the
+environment of a project.
+
 ## Caching, and the steps that are not cached
 
 A task may be cacheable only when its declared inputs cover what it reads.

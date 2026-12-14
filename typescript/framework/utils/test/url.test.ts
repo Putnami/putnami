@@ -40,6 +40,22 @@ describe('url.utils', () => {
   });
 
   describe('parseQueryString / parseQuery', () => {
+    it('reads every query string as URLSearchParams reads it, decoded or not', () => {
+      const parts = ['a', 'b', '=', '&', '%', '%2', '%20', '+', '?', '__proto__', 'é', 'constructor', '%zz', '%C3%A9'];
+      const cases = ['', '?', '&&', 'a=1&&b=2', '=x', 'a', 'a=1&a=2', 'limit=20&offset=0', '__proto__=1', 'x=%41+b'];
+      // Every sequence of up to three parts, then the fixed cases.
+      for (const first of ['', ...parts]) {
+        for (const second of ['', ...parts]) {
+          for (const third of ['', ...parts]) cases.push(first + second + third);
+        }
+      }
+      for (const query of cases) {
+        const parsed = parseQueryString(query);
+        expect(Object.entries(parsed)).toEqual(Object.entries(Object.fromEntries(new URLSearchParams(query))));
+        expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype);
+      }
+    });
+
     it('parses query string to object', () => {
       const result = parseQueryString('page=1&limit=10');
       expect(result).toEqual({ page: '1', limit: '10' });

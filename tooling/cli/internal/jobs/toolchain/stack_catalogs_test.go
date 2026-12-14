@@ -37,16 +37,19 @@ func TestTheStackCatalogsRefuseTheirSettingsAndPassTheirMachineValues(t *testing
 				t.Fatal(diags)
 			}
 			ext := &extensionmodel.ExtensionDescription{Name: m.Name, Environment: m.Environment}
+			// The task reads the setting, so an inherited value of it is
+			// refused, whether a native file or an option holds it.
 			if tc.setting != "" {
-				refusals := EnvironmentRefusals(ext, []string{tc.setting}, nil)
+				setting, _, _ := strings.Cut(tc.setting, "=")
+				refusals := EnvironmentRefusals(ext, []string{tc.setting}, nil, []string{setting})
 				if len(refusals) != 1 || !strings.Contains(refusals[0], tc.want) {
 					t.Errorf("an inherited %s: refusals %v, want one naming %s", tc.setting, refusals, tc.want)
 				}
 			}
-			if refusals := EnvironmentRefusals(ext, []string{tc.machine}, nil); len(refusals) != 0 {
-				t.Errorf("a machine value is never refused: %v", refusals)
-			}
 			name, _, _ := strings.Cut(tc.machine, "=")
+			if refusals := EnvironmentRefusals(ext, []string{tc.machine}, nil, []string{name}); len(refusals) != 0 {
+				t.Errorf("a machine value is never refused, even to a task that reads it: %v", refusals)
+			}
 			if variable, ok := m.Environment.Class(name); !ok || variable.Class != extensionproto.EnvironmentClassMachine {
 				t.Errorf("%s is no machine value of %s: %+v", name, m.Name, variable)
 			}

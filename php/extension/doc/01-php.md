@@ -264,6 +264,51 @@ reads the types of the dependencies, so a `composer.lock` change reruns it.
 PHPUnit configuration reruns test only. Local files such as `.env.local` and
 `.env.test.local` are no input: a run that depends on them is not shared.
 
+## Settings and the environment
+
+A setting that changes what PHP or Composer produces is written in the
+workspace, never taken from your shell. The manifest's `environment` catalog
+classes every variable and file the tools read:
+
+- **Settings in `options["@putnami/php"].environment`**: `XDEBUG_MODE` and
+  `XDEBUG_CONFIG` (lint and test), `APP_ENV` and `APP_DEBUG` (test) and
+  `COMPOSER_ROOT_VERSION` (lint, test and package, since it shapes the
+  installed tree). Each keys only the tasks that read it, and an inherited
+  value stops only those tasks. `APP_ENV` is `test` when the workspace
+  configures none, the value Symfony runs its tests with, so a CI that
+  exports `APP_ENV=test` runs as is, and any other inherited value is
+  refused:
+
+  ```json
+  { "options": { "@putnami/php": { "environment": { "XDEBUG_MODE": "coverage" } } } }
+  ```
+
+- **Fixed values**: Composer reads `composer.json` at the stack root and
+  installs into `vendor/` and `vendor/bin/` beside it, with the dev
+  dependencies: `COMPOSER`, `COMPOSER_VENDOR_DIR`, `COMPOSER_BIN_DIR` and
+  `COMPOSER_NO_DEV` are set on every Composer the extension starts and every
+  cached task, whatever your shell holds, so the steps always find
+  `{root}/vendor/bin`.
+- **Machine values** `PHPRC`, `PHP_INI_SCAN_DIR`, `COMPOSER_HOME` and the
+  phpenv, asdf and mise variables reach the tasks, and their digest is in every
+  key. So is the content of the user's Composer `config.json` (its
+  repositories included, its tokens and passwords left out), the `php.ini`
+  files and their `conf.d` directories, and `.php-version` and
+  `.tool-versions` above the workspace.
+- **Docker**: `package --docker-load` loads the image into the Docker
+  daemon, so `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH` and
+  `DOCKER_TLS_VERIFY` are machine values and `docker` a program found on PATH.
+- **Credentials**: `COMPOSER_AUTH`, `SSH_AUTH_SOCK`, `GIT_ASKPASS` and `DOCKER_CONFIG` reach
+  only the tasks that declare the network, and never a key.
+- **Locations** that change budgets, prompts or the network only,
+  `COMPOSER_CACHE_DIR`, `COMPOSER_PROCESS_TIMEOUT`, `COMPOSER_MEMORY_LIMIT`,
+  `COMPOSER_ALLOW_SUPERUSER`, `COMPOSER_NO_INTERACTION` and
+  `COMPOSER_DISABLE_NETWORK`, pass through out of the key.
+
+Package sources are in the key of the tasks that use the install:
+`composer.json`, `composer.lock` and the repositories of the user's Composer
+configuration.
+
 ## Override the profile
 
 A component overrides any value of the profile in its own `putnami.json`,

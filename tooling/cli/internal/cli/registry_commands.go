@@ -206,6 +206,12 @@ func cmdDoctor(env *CommandEnv) error {
 		}
 		return doctor.MachineCommand(env.OutputFormat, doctor.NativeLoadReader())
 	}
+	if slices.Contains(env.Args, "--environment") {
+		if env.Global.ProfileFlag {
+			return usageErrorf("doctor --environment reports the task environment and takes no --profile")
+		}
+		return doctor.EnvironmentCommand(env.WsRoot, env.Args, env.Global.Projects, env.OutputFormat)
+	}
 	return doctor.DoctorCommand(env.WsRoot, env.Args, env.Global.Projects, env.Global.EnvProfile, env.OutputFormat, func(wsRoot string) []shared.HostHookGap {
 		return agentctx.UserHostHookGaps(wsRoot, wsproto.Load(wsRoot))
 	})

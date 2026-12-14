@@ -1,7 +1,7 @@
 import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
-import { acceptsJsonAlone } from './content-negotiation';
-import { answersLiteral } from './literal-handler';
+import { negotiatesJson } from './content-negotiation';
+import { answersLiteral, constantJsonOf } from './literal-handler';
 import { type Server, serve } from 'bun';
 import { type ContainerContext, HttpException, runInContext, tryContext, useConfig, useLogger } from '@putnami/runtime';
 import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
@@ -55,6 +55,7 @@ import { HttpResponse } from './http-response';
 import {
   type FixedJsonHeaders,
   fixedJsonEffects,
+  formAtRoute,
   keepsNoStateOf,
   type MiddlewareForm,
   nativeJsonHeaders,
@@ -66,6 +67,7 @@ import {
   nativeOptionsAnswer,
   nativeWrongMethodAnswer,
   onlySecurityHeaders,
+  securityHeadersAndChecks,
   unmatchedTraits,
 } from './native-method-answers';
 import { UrlScanner } from './url.scanner';
@@ -142,7 +144,7 @@ interface MethodAnswers {
   /** The OPTIONS answer at a pattern's paths, or `undefined` when OPTIONS keeps the pipeline. */
   options(route: string): ReturnType<typeof nativeOptionsAnswer> | undefined;
   /** The 405 answer to `method` at a pattern's paths, or `undefined` when it keeps the pipeline. */
-  wrongMethod(method: string, route: string): ((req: Request) => Response) | undefined;
+  wrongMethod(method: string, route: string): ((req: Request) => Response | undefined) | undefined;
 }
 
 /** The methods Bun serves by name that a path's table answers 405 when no route serves them. */
@@ -1147,13 +1149,17 @@ export class HttpPlugin implements Plugin {
       wrongMethod: (method, route) => {
         if (!alone.has(route) || routedAt.get(route)?.has(method)) return undefined;
         // The security headers decorate no answer here: the server answers after the chain.
-        if (
-          onlySecurityHeaders(routeChains.middlewaresFor(unmatchedTraits(method, route)), methodsMiddleware) ===
-          undefined
-        ) {
-          return undefined;
-        }
-        return nativeWrongMethodAnswer(formatAllowHeader(methodsAt(route)), this.options.problemDetails === true);
+        // A middleware that reads from the native request whether it lets it through checks it first.
+        const acting = securityHeadersAndChecks(
+          routeChains.middlewaresFor(unmatchedTraits(method, route)),
+          methodsMiddleware,
+        );
+        if (acting === undefined) return undefined;
+        return nativeWrongMethodAnswer(
+          formatAllowHeader(methodsAt(route)),
+          this.options.problemDetails === true,
+          acting.checks,
+        );
       },
     };
     // The compiled endpoints, in the order Bun's table takes them: what route generation reads.
@@ -1202,7 +1208,7 @@ export class HttpPlugin implements Plugin {
               method === 'GET' || method === 'HEAD' ? undefined : requestBodyBound(compiled.matched, maxBodySizeBytes),
             ...checksOf(endpoint.match.handler as RouteHandler),
             ...(fixedJsonEffects(compiled.forms, compiled.matched, JSON_HEADERS) !== undefined &&
-            answersLiteral(handler)
+            (answersLiteral(handler) || constantJsonOf(handler) !== undefined)
               ? { literal: true as const }
               : {}),
           },
@@ -1255,10 +1261,18 @@ export class HttpPlugin implements Plugin {
           input.install(checks);
         },
         serve: (req, server) => serveRequest(req, server as Server<WsDataType>),
+        // The route's native handler serves Bun's HEAD from its GET entry: its compiled HEAD, or the pipeline.
+        otherMethod: (req, server, route) => {
+          const native = nativeOf.get(route as GeneratableRoute);
+          return native === undefined
+            ? serveRequest(req, server as Server<WsDataType>)
+            : native(req, server as Server<WsDataType>);
+        },
         form: (route, index) => {
           const form = (route as GeneratableRoute).compiled.forms[index];
           if (form === undefined) throw new Error(`the route ${describeRoute(route)} has no form ${index}`);
-          return form as unknown as GeneratedForm;
+          // A `passes` known at start answers its constant.
+          return formAtRoute(form, (route as GeneratableRoute).compiled.matched) as unknown as GeneratedForm;
         },
         paramsAgree: (params, route) => paramsAgree(params, (route as GeneratableRoute).endpoint.checkedParams),
         shadowed: (params, route) => {
@@ -1284,13 +1298,15 @@ export class HttpPlugin implements Plugin {
         },
         literal: (route) => {
           const { handler, parts, compiled } = route as GeneratableRoute;
+          // A framework route marked as answering one JSON value: that value.
+          const constant = constantJsonOf(handler);
           // Checked again here: the module may have been written where another printer read the source.
-          if (!answersLiteral(handler)) return undefined;
+          if (constant === undefined && !answersLiteral(handler)) return undefined;
           // The forms acting on the route: their effect on a JSON answer, known at start, or the route runs them.
           const effects = fixedJsonEffects(compiled.forms, compiled.matched, JSON_HEADERS);
           if (effects === undefined) return undefined;
           // The handler reads nothing: its value is the same on every call, and the same as at start.
-          const value = (handler as () => unknown)();
+          const value = constant ?? (handler as () => unknown)();
           const kind = typeof value;
           if (!((kind === 'object' && value !== null) || kind === 'number' || kind === 'boolean')) return undefined;
           // An endpoint answers its handler's value itself when it is not `undefined`, natively as JSON.
@@ -1307,10 +1323,12 @@ export class HttpPlugin implements Plugin {
           // HSTS: an HTTPS request carries it, as the security headers' leave adds it.
           const schemed = plain !== secured;
           const each = effects.each;
-          if (!contentNegotiation && each === undefined && !schemed) return () => new Response(text, plain);
+          // A constant JSON answer is JSON whatever the request accepts: no negotiation reads its Accept.
+          const negotiated = contentNegotiation && constant === undefined;
+          if (!negotiated && each === undefined && !schemed) return () => new Response(text, plain);
           return (req) => {
-            // http({ contentNegotiation }): an Accept that may take another type than JSON runs the route.
-            if (contentNegotiation && !acceptsJsonAlone(req.headers.get('Accept'))) return undefined;
+            // http({ contentNegotiation }): an Accept that chooses another type than JSON, or none, runs the route.
+            if (negotiated && !negotiatesJson(req.headers.get('Accept'))) return undefined;
             if (each !== undefined && !each()) return undefined;
             return new Response(text, schemed && securedRequest(req.url, req.headers) ? secured : plain);
           };
@@ -1707,11 +1725,11 @@ export class HttpPlugin implements Plugin {
     for (const [route, { byMethod, paramNames }] of answeredPatterns) {
       // A param Bun reads otherwise than the JS router sends the request to the pipeline, as its endpoint does.
       const guarded =
-        (answer: (req: Request) => Response): BunNativeHandler =>
+        (answer: (req: Request) => Response | undefined): BunNativeHandler =>
         (req, server) =>
-          paramsAgree((req as Request & { params: Record<string, string> }).params, paramNames)
+          (paramsAgree((req as Request & { params: Record<string, string> }).params, paramNames)
             ? answer(req)
-            : serveRequest(req, server);
+            : undefined) ?? serveRequest(req, server);
       const options = methodAnswers.options(route);
       if (options !== undefined && byMethod['OPTIONS'] === undefined) {
         byMethod['OPTIONS'] = paramNames.length > 0 ? guarded(options.answer) : (options.static ?? options.answer);
@@ -1722,7 +1740,9 @@ export class HttpPlugin implements Plugin {
         if (byMethod[method] !== undefined) continue;
         const wrong = methodAnswers.wrongMethod(method, route);
         if (wrong === undefined) continue;
-        const answer: BunNativeHandler = paramNames.length > 0 ? guarded(wrong) : wrong;
+        // An answer a middleware may refuse (`undefined`) keeps the pipeline.
+        const answer: BunNativeHandler =
+          paramNames.length > 0 ? guarded(wrong) : (req, server) => wrong(req) ?? serveRequest(req, server);
         // Bun serves HEAD from the GET entry: a HEAD request there keeps the pipeline.
         byMethod[method] =
           method === 'GET'

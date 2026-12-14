@@ -951,15 +951,17 @@ var catalog = []Command{
 		Category:    "Diagnostics",
 		Summary:     "Preflight production readiness under a deployment profile",
 		Description: "Run a read-only production-readiness preflight over the selected projects: derives production-safety findings (incomplete capabilities, missing required config, invalid committed schemas, config shadowing) from committed manifests and grades them by deployment profile. Under --profile production a high/critical finding fails with exit 2; dev/test stay advisory. Config values are never read or emitted",
-		Usage:       "putnami doctor [--profile <dev|test|production>] [--project <selector>] [--machine] [--output <format>]",
+		Usage:       "putnami doctor [--profile <dev|test|production>] [--project <selector>] [--machine | --environment] [--output <format>]",
 		Flags: []Flag{
 			{Long: "--profile", Type: FlagValue, ValueName: "<profile>", Description: "Deployment profile to evaluate under (dev|test|production); production is strictest"},
 			{Long: "--project", Type: FlagValue, ValueName: "<selector>", Description: "Project ID, path, or name (comma-separated); default is every workspace project"},
 			{Long: "--machine", Type: FlagBool, Description: "Report the one-minute load per logical CPU, or unknown, instead of the readiness preflight; takes neither --profile nor --project"},
+			{Long: "--environment", Type: FlagBool, Description: "Report, for the selected projects, the inherited variables their extensions' environment catalogs class with the line to write for a contradicting setting, the machine files that exist and each unlocked source, instead of the readiness preflight; read-only, takes no --profile"},
 		},
 		Examples: []string{
 			"putnami doctor",
 			"putnami doctor --machine",
+			"putnami doctor --environment --project /tooling/cli",
 			"putnami doctor --profile production",
 			"putnami doctor --profile production --project /tooling/cli",
 			"putnami doctor --profile production --output=jsonl",

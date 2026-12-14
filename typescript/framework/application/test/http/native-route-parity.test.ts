@@ -96,6 +96,66 @@ function raw(port: number, target: string): Promise<string> {
   });
 }
 
+/**
+ * Sends targets as written on the request line, one after another, over one
+ * kept-alive connection, and answers each status line and body as
+ * {@link raw} does: a set of thousands of requests opens no connection each.
+ * A response that closes the connection opens a new one for the next target.
+ */
+function session(port: number): { send(target: string): Promise<string>; close(): void } {
+  let socket: ReturnType<typeof connect> | undefined;
+  let buffer = Buffer.alloc(0);
+  let pending: { resolve: (text: string) => void; reject: (error: unknown) => void } | undefined;
+  const settle = (closed: boolean) => {
+    if (pending === undefined) return;
+    const end = buffer.indexOf('\r\n\r\n');
+    if (end === -1) {
+      if (closed) pending.reject(new Error('connection closed before a response'));
+      return;
+    }
+    const head = buffer.subarray(0, end).toString();
+    const length = /\r\ncontent-length:\s*(\d+)/i.exec(head);
+    const size = length === null ? undefined : Number(length[1]);
+    if (size === undefined ? !closed : buffer.length < end + 4 + size) return;
+    const body = buffer.subarray(end + 4, size === undefined ? buffer.length : end + 4 + size).toString();
+    buffer = size === undefined ? Buffer.alloc(0) : buffer.subarray(end + 4 + size);
+    const done = pending;
+    pending = undefined;
+    done.resolve(`${head.slice(0, head.indexOf('\r\n'))} ${body}`);
+  };
+  const open = () =>
+    new Promise<ReturnType<typeof connect>>((resolve, reject) => {
+      const opened = connect(port, '127.0.0.1', () => resolve(opened));
+      opened.on('data', (chunk: Buffer) => {
+        buffer = Buffer.concat([buffer, chunk]);
+        settle(false);
+      });
+      opened.on('close', () => {
+        if (socket === opened) socket = undefined;
+        settle(true);
+      });
+      opened.on('error', (error) => {
+        reject(error);
+        pending?.reject(error);
+      });
+    });
+  return {
+    async send(target) {
+      socket ??= await open();
+      buffer = Buffer.alloc(0);
+      const answer = new Promise<string>((resolve, reject) => {
+        pending = { resolve, reject };
+      });
+      socket.write(`GET ${target} HTTP/1.1\r\nHost: localhost\r\n\r\n`);
+      return answer;
+    },
+    close() {
+      socket?.destroy();
+      socket = undefined;
+    },
+  };
+}
+
 describe("Bun's router and the JS router", () => {
   const stops: (() => Promise<void> | void)[] = [];
   afterEach(async () => {
@@ -178,9 +238,15 @@ describe("Bun's router and the JS router", () => {
         const routes = routeSet(seed, seed > 30);
         const subject = await serve(routes, false);
         const reference = await serve(routes, true);
+        const toSubject = session(subject.port);
+        const toReference = session(reference.port);
+        stops.push(
+          () => toSubject.close(),
+          () => toReference.close(),
+        );
         for (const target of targets) {
           const before = subject.routed();
-          const [answer, expected] = await Promise.all([raw(subject.port, target), raw(reference.port, target)]);
+          const [answer, expected] = await Promise.all([toSubject.send(target), toReference.send(target)]);
           expect(`${routes.join(' ')} ${target} ${answer}`).toBe(`${routes.join(' ')} ${target} ${expected}`);
           if (expected.startsWith('HTTP/1.1 200')) {
             answered++;

@@ -86,7 +86,7 @@ func composerStub(t *testing.T, version string) string {
 if [ "$1" = "--version" ]; then echo "PHP `+version+` (cli)"; exit 0; fi
 if [ "$1" = "-r" ]; then echo "${STUB_PHP_MINOR:-8.4}"; exit 0; fi
 echo "$PWD: $*" >> "`+log+`"
-echo "cache=$COMPOSER_CACHE_DIR vendor=$COMPOSER_VENDOR_DIR network=$COMPOSER_DISABLE_NETWORK" >> "`+log+`.env"
+echo "cache=$COMPOSER_CACHE_DIR vendor=$COMPOSER_VENDOR_DIR network=$COMPOSER_DISABLE_NETWORK bin=$COMPOSER_BIN_DIR no-dev=$COMPOSER_NO_DEV composer=$COMPOSER" >> "`+log+`.env"
 vendor=${COMPOSER_VENDOR_DIR:-vendor}
 mkdir -p "$vendor/composer" && echo '{}' > "$vendor/composer/installed.json"
 if [ -n "$STUB_COMPOSER_FAILS" ]; then exit 3; fi
@@ -195,6 +195,46 @@ func TestAFailedInstallLeavesNoRecordOfTheLastOne(t *testing.T) {
 	ran, _ := os.ReadFile(log)
 	if lines := strings.Split(strings.TrimSpace(string(ran)), "\n"); len(lines) != 3 {
 		t.Errorf("the return to the old lock installs again: %q", ran)
+	}
+}
+
+// An install under a caller's environment that moves Composer's layout still
+// installs the dev dependencies into vendor/ at the stack root, where the
+// profile's steps read vendor/bin, and the catalog fixes the same layout on
+// the cached tasks.
+func TestComposerInstallsIntoVendor(t *testing.T) {
+	spectest.Proves(t, feature, "the-vendor-directory-is-the-stack-root", "composer-installs-into-vendor")
+	spectest.Proves(t, feature, "inherited-settings-are-refused", "an-inherited-composer-vendor-dir-is-replaced")
+	restore := setComposerDigest(t)
+	defer restore()
+	root := fixture(t)
+	t.Setenv("PUTNAMI_HOME", t.TempDir())
+	composerServer(t)
+	log := composerStub(t, "8.4.10")
+	elsewhere := t.TempDir()
+	t.Setenv("COMPOSER_VENDOR_DIR", elsewhere)
+	t.Setenv("COMPOSER_BIN_DIR", elsewhere)
+	t.Setenv("COMPOSER_NO_DEV", "1")
+	t.Setenv("COMPOSER", "other.json")
+	if status, err := runInstall(t, root, "."); status != "OK" || err != nil {
+		t.Fatalf("install: %s %v", status, err)
+	}
+	env, _ := os.ReadFile(log + ".env")
+	if !strings.Contains(string(env), "vendor=vendor ") || !strings.Contains(string(env), "bin=vendor/bin no-dev=0 composer=composer.json") {
+		t.Errorf("composer ran with %q", env)
+	}
+	if _, err := os.Stat(filepath.Join(root, "vendor", "composer", "installed.json")); err != nil {
+		t.Errorf("the install is in the stack root's vendor/: %v", err)
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) > 0 {
+		t.Errorf("composer installed into the inherited directory: %v", entries)
+	}
+	fixed := stackstest.ReadManifest(t, "putnami.extension.json").Environment.Fixed
+	for _, entry := range composerLayout {
+		name, value, _ := strings.Cut(entry, "=")
+		if fixed[name] != value {
+			t.Errorf("the catalog fixes %s = %q, want %q", name, fixed[name], value)
+		}
 	}
 }
 

@@ -117,6 +117,19 @@
               "the-tools-take-a-budget-of-2"
             ]
           }
+        },
+        {
+          "id": "delegated-tasks-stay-uncached",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "no-task-is-cached-or-bound"
+            ]
+          }
         }
       ]
     }

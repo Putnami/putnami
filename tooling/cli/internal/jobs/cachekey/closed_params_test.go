@@ -2,11 +2,13 @@ package cachekey
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // A closed task receives the project's registry entries only when its key
@@ -54,9 +56,52 @@ func TestAClosedTaskReceivesNoUnkeyedRegistryOrCIDefault(t *testing.T) {
 	f.extension.Environment = nil
 	open := DeliveredJobParams(other, params, nil)
 	if _, ok := open["registries"]; !ok {
-		t.Error("an open task lost the registries")
+		t.Error("a task of an extension without a catalog lost the registries")
 	}
 	if _, ok := open["infra"]; !ok {
-		t.Error("an open task lost a CI-default flag")
+		t.Error("a task of an extension without a catalog lost a CI-default flag")
+	}
+}
+
+// A closed task of an extension without a catalog receives the registries and
+// its ciDefault flags; its key reads what it receives, so a different
+// ciDefault value or registry entry moves it, and a task that receives
+// neither keeps its key.
+func TestADeliveredRegistryOrCIDefaultKeysATaskWithoutACatalog(t *testing.T) {
+	spectest.Proves(t, environmentSpec, "a-key-reads-the-environment-its-catalog-names", "a-delivered-registry-or-ci-default-keys-a-task-without-a-catalog")
+	f := newEnvironmentFixture(t)
+	f.extension.Environment = nil
+	_, plain := f.readerAndOther()
+	if got := DeliveredParamsIdentity(f.ws, plain, nil); got != "" {
+		t.Fatalf("a task that receives no registry and no ciDefault flag keys %q", got)
+	}
+
+	ci := "require"
+	f.extension.Jobs = map[string]*extension.JobDefinition{"build": {
+		Flags: map[string]extension.FlagDefinition{"infra": {Type: "string", Default: "auto", CIDefault: ci}},
+	}}
+	_, other := f.readerAndOther()
+	key := func(params extension.ParamMap) string {
+		t.Helper()
+		cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
+		h, err := ComputeJobCacheHash(f.ws, other, params, nil, cm, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	local, onCI := key(extension.ParamMap{"infra": "auto"}), key(extension.ParamMap{"infra": "require"})
+	if local == onCI {
+		t.Error("a different ciDefault flag value kept the key of a task without a catalog")
+	}
+	if key(extension.ParamMap{"infra": "auto"}) != local {
+		t.Error("the same ciDefault flag value moved the key")
+	}
+
+	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"url":"https://proxy"}`)}
+	before := key(extension.ParamMap{"infra": "auto"})
+	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"url":"https://mirror"}`)}
+	if key(extension.ParamMap{"infra": "auto"}) == before {
+		t.Error("a different registry entry kept the key of a task without a catalog")
 	}
 }
