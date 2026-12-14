@@ -33,7 +33,6 @@ Common options:
 - `--bundle <standalone|local|none>`
 - `--sourcemap <inline|external|none>`
 - `--minify <boolean>`
-- `--fast` to skip type generation
 - `--clear` to wipe the output folder first
 
 ## Test

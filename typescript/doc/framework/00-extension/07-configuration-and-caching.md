@@ -10,7 +10,7 @@ TypeScript jobs are cache-aware. Cache inputs are declared per phase so `--impac
 | `build` | `generate`, `^build` | Cached from source, config, package metadata, and docs/assets |
 | `test` | `generate` | Cached from source, tests, and package metadata |
 | `lint` | none | Cached from source, Biome config, and package metadata |
-| `serve` | `build --fast` | Never cached |
+| `serve` | `client-generate`, `^client-generate` | Never cached |
 | `publish` | `build --transpile --types`, `^publish` | Uses build outputs |
 
 ## Common cache inputs

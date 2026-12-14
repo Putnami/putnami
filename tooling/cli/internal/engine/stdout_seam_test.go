@@ -346,7 +346,7 @@ func TestTheSelectionDiagnosticQuotesTheRequestNotTheOutcome(t *testing.T) {
 		{
 			name:  "filters are part of the request",
 			flags: GlobalFlags{Projects: "/a", FilterTag: "go", ExcludeTag: "e2e", Exclude: "/b"},
-			want:  `--projects "/a" filtered by --filter-tag "go" --exclude-tag "e2e" --exclude "/b"`,
+			want:  `--projects "/a" filtered by --tag "go" --exclude-tag "e2e" --exclude "/b"`,
 		},
 	}
 	for _, tc := range cases {

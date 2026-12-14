@@ -628,7 +628,7 @@ func DescribeProjectSelection(g GlobalFlags) string {
 	}
 	var filters []string
 	if g.FilterTag != "" {
-		filters = append(filters, "--filter-tag "+strconv.Quote(g.FilterTag))
+		filters = append(filters, "--tag "+strconv.Quote(g.FilterTag))
 	}
 	if g.ExcludeTag != "" {
 		filters = append(filters, "--exclude-tag "+strconv.Quote(g.ExcludeTag))

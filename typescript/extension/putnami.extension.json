@@ -527,39 +527,10 @@
           "default": false,
           "description": "Write bun's markdown module-graph report (--metafile-md, Bun 1.4) next to the transpiled output, one per build graph"
         },
-        "publish-config-access": {
-          "type": "string",
-          "default": "public",
-          "description": "Package access level for npm"
-        },
-        "version-suffix": {
-          "type": "string",
-          "description": "Version suffix to use"
-        },
-        "fast": {
-          "type": "boolean",
-          "default": false,
-          "description": "Skip TypeScript declaration generation"
-        },
-        "skip-package-json": {
-          "type": "boolean",
-          "default": false,
-          "description": "Skip generating output package.json"
-        },
-        "skip-artifacts": {
-          "type": "boolean",
-          "default": false,
-          "description": "Skip copying build artifacts"
-        },
         "clear": {
           "type": "boolean",
           "default": false,
           "description": "Clear dist folder before building"
-        },
-        "release": {
-          "type": "boolean",
-          "default": false,
-          "description": "Build for stable release"
         },
         "compiler": {
           "type": "string",
@@ -1726,9 +1697,6 @@
           ]
         },
         "clear": {
-          "from": "params"
-        },
-        "release": {
           "from": "params"
         },
         "mode": {

@@ -34,14 +34,11 @@ putnami build . --compile
 # Type-check, then the production executable
 putnami build . --types --compile
 
-# Fast local build (skip type declarations)
-putnami build . --fast
+# Fast local build (transpile only, no type declarations)
+putnami build . --transpile
 
 # Bundle everything into the output (no externals)
 putnami build . --bundle bundled
-
-# Release build (strips pre-release version suffix)
-putnami build . --release
 
 # Build for Node.js target instead of Bun
 putnami build . --target node
@@ -64,9 +61,6 @@ putnami build . --compile --compile-target all
 
 # Clear generated files before building
 putnami build . --clear
-
-# Skip output package.json and artifact copying
-putnami build . --skip-package-json --skip-artifacts
 ```
 
 ## Pipeline
@@ -1028,18 +1022,7 @@ When no phase flag is set, generate + transpile + types run by default. Setting 
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--fast` | `boolean` | `false` | Skip TypeScript declaration generation (alias for running without types) |
 | `--clear` | `boolean` | `false` | Clear `.gen/` directory before generating |
-| `--skip-package-json` | `boolean` | `false` | Skip generating output `package.json` |
-| `--skip-artifacts` | `boolean` | `false` | Skip copying build artifacts to output |
-| `--release` | `boolean` | `false` | Build for stable release (strips pre-release version suffix) |
-
-#### Version Controls
-
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--version-suffix` | `string` | — | Override the auto-generated version suffix |
-| `--publish-config-access` | `string` | `public` | Package access level for npm (`public` or `restricted`) |
 
 ## Boundaries
 

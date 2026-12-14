@@ -186,7 +186,7 @@ func watchIterationRequest(
 //  3. The tag/exclude filters are cleared. The loop classifies against the whole
 //     workspace and hands over the result, exactly as it did before A5b;
 //     re-applying the outer filters here would narrow that set. (Whether watch
-//     SHOULD honor --filter-tag is a behavior question, not a refactor one.)
+//     SHOULD honor --tag is a behavior question, not a refactor one.)
 //  4. CacheTrust drops to "none", which disables the REMOTE cache while leaving
 //     the local one alone. Watch never negotiated a remote cache, and doing it per
 //     file save would put a network round trip — and a degraded-cache notice — in

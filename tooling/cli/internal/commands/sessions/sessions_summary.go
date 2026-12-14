@@ -441,7 +441,7 @@ func formatSummarySelection(selection *protocolcli.SessionSelection) string {
 	case protocolcli.SessionSelectionModeAll:
 		if selection.Scoped {
 			// `all` with a scope is the filtered whole-workspace projection
-			// (--filter-tag, --exclude): every project was considered, not every
+			// (--tag, --exclude): every project was considered, not every
 			// project was selected, and the count is the only honest summary.
 			return "--all filtered (" + strconv.Itoa(len(selection.Projects)) + ")"
 		}
