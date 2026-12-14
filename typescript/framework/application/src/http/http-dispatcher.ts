@@ -1,6 +1,6 @@
 import { HttpException, NotAcceptableException, runInContext, tryContext, useLogger } from '@putnami/runtime';
 import { stableWireCode } from '../api/route/error-codes';
-import { acceptsJsonAlone, negotiateResponse } from './content-negotiation';
+import { negotiateResponse, negotiatesJson } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
 import type { RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
@@ -522,7 +522,7 @@ function answersJsonNatively(answer: unknown, context: HttpRequestContextInterna
     return false;
   }
   if ((context as ContextWithCallback).__callbacks !== undefined) return false;
-  return !negotiate || acceptsJsonAlone(context.headers.get('Accept'));
+  return !negotiate || negotiatesJson(context.headers.get('Accept'));
 }
 
 /** The request's response callbacks applied to `r`, read from the request's own context. */

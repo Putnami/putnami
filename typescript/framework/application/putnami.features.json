@@ -1940,6 +1940,25 @@
       ]
     },
     {
+      "id": "typescript/content-negotiation-costs",
+      "type": "feature",
+      "name": "TypeScript content negotiation costs",
+      "outcome": "A TypeScript request whose Accept chooses JSON is answered natively, with the answer content negotiation gives it",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "json-chosen-natively",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["an-accept-that-chooses-json-is-answered-natively-as-the-pipeline-answers-it"]
+          }
+        }
+      ]
+    },
+    {
       "id": "typescript/service-telemetry",
       "type": "feature",
       "name": "TypeScript service telemetry",

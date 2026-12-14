@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/content-negotiation-costs",
+  "outcomes": [
+    "A request whose Accept chooses JSON is answered as natively as one that sends no Accept, with the answer content negotiation gives it"
+  ],
+  "nonGoals": [
+    "Changing what an Accept chooses: the offered types, their order, 406 and the absence of Vary stay as they were"
+  ],
+  "requirements": [
+    {
+      "id": "json-chosen-natively",
+      "text": "With http({ contentNegotiation }) on, a JSON value whose request's Accept chooses application/json, as the negotiation chooses it and keeps it by header value, is answered natively, and from the Response built at start on a literal route, as for no Accept, */* or application/json alone; every Accept is answered as on the pipeline: status, Content-Type, Vary and body, 406 included."
+    }
+  ]
+}

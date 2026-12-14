@@ -1,6 +1,6 @@
 import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
-import { acceptsJsonAlone } from './content-negotiation';
+import { negotiatesJson } from './content-negotiation';
 import { answersLiteral, constantJsonOf } from './literal-handler';
 import { type Server, serve } from 'bun';
 import { type ContainerContext, HttpException, runInContext, tryContext, useConfig, useLogger } from '@putnami/runtime';
@@ -1327,8 +1327,8 @@ export class HttpPlugin implements Plugin {
           const negotiated = contentNegotiation && constant === undefined;
           if (!negotiated && each === undefined && !schemed) return () => new Response(text, plain);
           return (req) => {
-            // http({ contentNegotiation }): an Accept that may take another type than JSON runs the route.
-            if (negotiated && !acceptsJsonAlone(req.headers.get('Accept'))) return undefined;
+            // http({ contentNegotiation }): an Accept that chooses another type than JSON, or none, runs the route.
+            if (negotiated && !negotiatesJson(req.headers.get('Accept'))) return undefined;
             if (each !== undefined && !each()) return undefined;
             return new Response(text, schemed && securedRequest(req.url, req.headers) ? secured : plain);
           };
