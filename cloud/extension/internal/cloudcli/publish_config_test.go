@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	configcli "go.putnami.dev/cloud/extension/internal/configcli"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	distributionproto "go.putnami.dev/protocol/distribution"
@@ -62,7 +64,7 @@ func TestManagedConfigPublishUsesExactPackagedSelectionAndEmitsMember(t *testing
 	params := configMemberPlan(prepared, planFingerprint)
 	params["registry-put-url"] = server.URL
 	var event map[string]any
-	err := publishConfig(params, nil, root, env, IO{Client: server.Client(), Artifact: func(id, name, kind, _ string, data map[string]any) error {
+	err := publishConfig(params, nil, root, env, clicore.IO{Client: server.Client(), Artifact: func(id, name, kind, _ string, data map[string]any) error {
 		if id != "config-workspace-native-my-app-config" || name != prepared.Coordinate || kind != extensionproto.PublishedMemberEventKind {
 			t.Fatalf("event envelope = %s/%s/%s", id, name, kind)
 		}
@@ -83,7 +85,7 @@ func TestManagedConfigPublishRejectsSelectionBeforeRegistryAccess(t *testing.T) 
 	params := configMemberPlan(prepared, "sha256:"+strings.Repeat("e", 64))
 	plan := params[releaseset.ContextParamName].(*releaseset.Plan)
 	plan.Members[0].SourceRevision = strings.Repeat("0", 40)
-	err := publishConfig(params, nil, root, nil, IO{Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	err := publishConfig(params, nil, root, nil, clicore.IO{Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		requests++
 		return nil, nil
 	})}})
@@ -104,7 +106,7 @@ func TestManagedConfigPublishVersionsTheMemberFromTheJobContext(t *testing.T) {
 		"version": map[string]any{"base": "1.2.3", "full": prepared.Version},
 	})
 	var output []string
-	err := RunCommand("config", IO{
+	err := RunCommand("config", clicore.IO{
 		Env:    map[string]string{"PUTNAMI_HOME": t.TempDir()},
 		Stdout: func(line string) { output = append(output, line) },
 	}, []string{"publish", "--putnamiContext", contextFile})
@@ -126,7 +128,7 @@ func TestManagedConfigPublishRefusesAJobContextVersionThePlanDidNotSelect(t *tes
 		"workspaceRoot": root, "params": params,
 		"version": map[string]any{"base": "1.2.3", "full": "1.2.4"},
 	})
-	err := RunCommand("config", IO{
+	err := RunCommand("config", clicore.IO{
 		Env:    map[string]string{"PUTNAMI_HOME": t.TempDir()},
 		Stdout: func(string) {},
 	}, []string{"publish", "--putnamiContext", contextFile})
@@ -195,7 +197,7 @@ func TestValidateConfigUsesLocalArtifactsWithoutPackagingOrNetwork(t *testing.T)
 	requests := 0
 	artifacts := 0
 	var stdout []string
-	err := validateConfig(map[string]any{}, []string{"my-app"}, root, IO{
+	err := validateConfig(map[string]any{}, []string{"my-app"}, root, clicore.IO{
 		Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			requests++
 			return nil, nil
@@ -233,7 +235,7 @@ func TestValidateConfigRejectsUndeclaredOpaqueDescendants(t *testing.T) {
 		t.Fatal(err)
 	}
 	requests := 0
-	err := validateConfig(map[string]any{}, []string{"my-app"}, root, IO{Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	err := validateConfig(map[string]any{}, []string{"my-app"}, root, clicore.IO{Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		requests++
 		return nil, nil
 	})}})
@@ -264,7 +266,7 @@ func TestValidateConfigAcceptsAMapEntryWithoutItsSensitiveField(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout []string
-	err := validateConfig(map[string]any{}, []string{"my-app"}, root, IO{Stdout: func(line string) { stdout = append(stdout, line) }})
+	err := validateConfig(map[string]any{}, []string{"my-app"}, root, clicore.IO{Stdout: func(line string) { stdout = append(stdout, line) }})
 	if err != nil {
 		t.Fatalf("map entry without its secret: %v", err)
 	}
@@ -279,7 +281,7 @@ func TestValidateConfigFailsClosedForMissingSchemaAndNamespace(t *testing.T) {
 		if err := os.Remove(filepath.Join(root, "schema", "config.json")); err != nil {
 			t.Fatal(err)
 		}
-		err := validateConfig(map[string]any{"if-present": true}, []string{"my-app"}, root, IO{})
+		err := validateConfig(map[string]any{"if-present": true}, []string{"my-app"}, root, clicore.IO{})
 		if err == nil || !strings.Contains(err.Error(), "no schema artifact") {
 			t.Fatalf("missing schema error = %v", err)
 		}
@@ -287,7 +289,7 @@ func TestValidateConfigFailsClosedForMissingSchemaAndNamespace(t *testing.T) {
 	t.Run("namespace", func(t *testing.T) {
 		root := configValidationFixture(t)
 		writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{"name": "my-app"})
-		err := validateConfig(map[string]any{"ifPresent": true}, []string{"my-app"}, root, IO{})
+		err := validateConfig(map[string]any{"ifPresent": true}, []string{"my-app"}, root, clicore.IO{})
 		if err == nil || !strings.Contains(err.Error(), "declares no native Config namespace") {
 			t.Fatalf("missing namespace error = %v", err)
 		}
@@ -333,7 +335,7 @@ func TestValidateConfigProjectChecksDeclaredMemberAndSkipsUnrelatedProjects(t *t
 	t.Run("declared production member", func(t *testing.T) {
 		root := configValidationFixture(t)
 		t.Chdir(root)
-		if err := validateConfigProject(map[string]any{"env": "dev"}, []string{"my-app"}, root, IO{Stdout: func(string) {}}); err != nil {
+		if err := validateConfigProject(map[string]any{"env": "dev"}, []string{"my-app"}, root, clicore.IO{Stdout: func(string) {}}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(configcli.AuthoredConfigMemberPath(root, "my-app")); !os.IsNotExist(err) {
@@ -346,7 +348,7 @@ func TestValidateConfigProjectChecksDeclaredMemberAndSkipsUnrelatedProjects(t *t
 			t.Fatal(err)
 		}
 		t.Chdir(root)
-		err := validateConfigProject(map[string]any{"if-present": true}, []string{"my-app"}, root, IO{})
+		err := validateConfigProject(map[string]any{"if-present": true}, []string{"my-app"}, root, clicore.IO{})
 		if err == nil || !strings.Contains(err.Error(), "no schema artifact") {
 			t.Fatalf("missing schema error = %v", err)
 		}
@@ -356,7 +358,7 @@ func TestValidateConfigProjectChecksDeclaredMemberAndSkipsUnrelatedProjects(t *t
 		writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{"name": "library"})
 		t.Chdir(root)
 		var output []string
-		err := validateConfigProject(map[string]any{}, []string{"library"}, root, IO{Stdout: func(line string) { output = append(output, line) }})
+		err := validateConfigProject(map[string]any{}, []string{"library"}, root, clicore.IO{Stdout: func(line string) { output = append(output, line) }})
 		if err != nil || !strings.Contains(strings.Join(output, "\n"), "skipping authored Config validation") {
 			t.Fatalf("unrelated project: err=%v output=%v", err, output)
 		}
@@ -406,7 +408,7 @@ func configMemberPackageFixture(t *testing.T) (string, *configcli.PreparedAuthor
 	t.Helper()
 	root := configMemberSourceFixture(t)
 	params := map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod"}
-	prepared, err := configcli.PackageAuthoredConfig(params, nil, root, IO{})
+	prepared, err := configcli.PackageAuthoredConfig(params, nil, root, clicore.IO{})
 	if err != nil {
 		t.Fatal(err)
 	}

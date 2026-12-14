@@ -149,7 +149,7 @@ func (c *shellTestCapture) evidence() []string {
 // bounded evidence a failure needs. A package var so unit tests record the exact
 // argv and drive the failure paths without a real suite.
 var shellTestRun = func(shell, harness, dir string, ioctx clicore.IO) (*shellTestCapture, error) {
-	cmd := exec.Command(shell, harness) //nolint:gosec // G204: argv is the resolved interpreter plus a project-local committed harness path; running it is the feature
+	cmd := exec.Command(shell, harness)
 	cmd.Dir = dir
 	capture := &shellTestCapture{}
 	stdout := &imageBuildLineWriter{emit: func(line string) {

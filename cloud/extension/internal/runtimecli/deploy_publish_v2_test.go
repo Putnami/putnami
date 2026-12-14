@@ -211,10 +211,15 @@ func TestAcceptPublishV2EnvironmentRejectsOpenResponseBeforeDeploy(t *testing.T)
 	}
 }
 
-func TestDeployDispatchesPublishV2(t *testing.T) {
-	err := Deploy(map[string]any{}, []string{"publish-v2"}, t.TempDir(), nil, clicore.IO{})
-	if err == nil || !strings.Contains(err.Error(), "--request-file") {
-		t.Fatalf("dispatch error = %v", err)
+func TestDeployDispatchesPublishAndItsHiddenAlias(t *testing.T) {
+	for _, name := range []string{"publish", "publish-v2"} {
+		err := Deploy(map[string]any{}, []string{name}, t.TempDir(), nil, clicore.IO{})
+		if err == nil || !strings.Contains(err.Error(), "--request-file") {
+			t.Fatalf("%s dispatch error = %v", name, err)
+		}
+	}
+	if strings.Contains(deployUsage, "publish-v2") {
+		t.Fatalf("usage names the hidden alias: %s", deployUsage)
 	}
 }
 

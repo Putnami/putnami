@@ -459,7 +459,7 @@ func TestLoginJSONLWritesTheCodeRecordBeforeItWaits(t *testing.T) {
 		t.Fatalf("the code record is not one JSON line: %q (%v)", seenAtFirstPoll[0], err)
 	}
 	want := map[string]any{
-		"type":                      DeviceRecordType,
+		"type":                      deviceRecordType,
 		"user_code":                 "BCDF-GHJK",
 		"verification_uri":          "https://verify.test/device",
 		"verification_uri_complete": "https://verify.test/device?code=BCDF-GHJK",

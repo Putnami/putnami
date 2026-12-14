@@ -21,10 +21,10 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
-// LogsDefaultEnvironment matches the deploy/secrets commands: an unqualified
+// logsDefaultEnvironment matches the deploy/secrets commands: an unqualified
 // `putnami logs <app>` targets the workspace's default environment (prod) so
 // the query scopes to the deployed tier rather than every environment at once.
-const LogsDefaultEnvironment = "prod"
+const logsDefaultEnvironment = "prod"
 
 // maxFollowPages caps `--all` cursor following so a pathological server that
 // keeps handing back a non-empty cursor cannot spin the CLI forever. Each page
@@ -106,7 +106,7 @@ func newQueryCtx(params map[string]any, workspaceRoot string, env map[string]str
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), LogsDefaultEnvironment)
+	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), logsDefaultEnvironment)
 	wctx, err := clicore.ResolveWorkspaceContextFromLink(params, link, env, ioctx)
 	if err != nil {
 		return nil, err

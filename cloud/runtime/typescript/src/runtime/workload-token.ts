@@ -287,7 +287,7 @@ function refusesToken(status: number): boolean {
 }
 
 /** `request` without the workload token. */
-export function withoutWorkloadToken(request: SyncFetchRequest): SyncFetchRequest {
+function withoutWorkloadToken(request: SyncFetchRequest): SyncFetchRequest {
   const { [WORKLOAD_TOKEN_HEADER]: _token, ...headers } = request.headers ?? {};
   return { ...request, headers, followRedirects: true };
 }

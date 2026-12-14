@@ -46,37 +46,36 @@ func TestDeployRequestRendersEveryRefusalShape(t *testing.T) {
 	rejections := `[{"index":0,"project":"accounts/workloads/a-server","error":"projects[0]: image not found"},` +
 		`{"index":2,"project":"accounts/workloads/c-server","error":"projects[2]: bundle not published"}]`
 	cases := []struct {
-		name     string
-		status   int
-		body     string
-		want     string
-		exit     int
-		conflict bool
+		name   string
+		status int
+		body   string
+		want   string
+		exit   int
 	}{
 		{"rejections", 400,
 			`{"code":"control.deploy.rejected","error":"projects[0]: image not found","message":"projects[0]: image not found","rejections":` + rejections + `,"details":{"rejections":` + rejections + `}}`,
-			twoRejections, clicore.ExitAPI, false},
-		{"single rejection names only error", 400, `{"error":"app is required"}`, "deploy: app is required", clicore.ExitAPI, false},
-		{"message wins over error", 422, `{"error":"coarse","message":"the specific detail"}`, "deploy: the specific detail", clicore.ExitAPI, false},
+			twoRejections, clicore.ExitAPI},
+		{"single rejection names only error", 400, `{"error":"app is required"}`, "deploy: app is required", clicore.ExitAPI},
+		{"message wins over error", 422, `{"error":"coarse","message":"the specific detail"}`, "deploy: the specific detail", clicore.ExitAPI},
 		{"manifest-support rejections are not a rejection list", 412,
 			`{"error":"manifest declares infrastructure this control-plane cannot provision yet","code":"unsupported_manifest","rejections":[{"kind":"events","workload":"acme/events","message":"events not supported"}]}`,
-			"deploy: manifest declares infrastructure this control-plane cannot provision yet", clicore.ExitAPI, false},
+			"deploy: manifest declares infrastructure this control-plane cannot provision yet", clicore.ExitAPI},
 		{"gcp body", 500,
 			`{"code":"control.cloud_failure","error":"internal","message":"ensure cloud run service: quota","gcp_response_body":"{\"error\":{\"code\":429}}","details":{"gcp_response_body":"{\"error\":{\"code\":429}}"}}`,
-			quota, clicore.ExitAPI, false},
+			quota, clicore.ExitAPI},
 		{"internal error without gcp body", 500, `{"error":"internal","message":"record deployment run: db down"}`,
-			"deploy: record deployment run: db down", clicore.ExitAPI, false},
+			"deploy: record deployment run: db down", clicore.ExitAPI},
 		{"release conflict without a code", 409, `{"error":"release_conflict","message":"release id already used"}`,
-			"deploy: release id already used", clicore.ExitAPI, false},
+			"deploy: release id already used", clicore.ExitAPI},
 		{"release conflict", 409,
 			`{"code":"control.deploy.release_conflict","error":"release_conflict","message":"release id already used","details":{"retryable":false}}`,
-			"deploy: release id already used", clicore.ExitAPI, false},
-		{"retryable release conflict", 409,
+			"deploy: release id already used", clicore.ExitAPI},
+		{"release conflict that says retryable", 409,
 			`{"code":"control.deploy.release_conflict","error":"busy","message":"another release is running","details":{"retryable":true}}`,
-			"deploy: another release is running", clicore.ExitAPI, true},
-		{"unauthorized", 401, `{"error":"Authentication required"}`, "deploy: Authentication required", clicore.ExitAuth, false},
-		{"body that is not JSON", 403, `<html>denied</html>`, "deploy: 403 Forbidden", clicore.ExitAPI, false},
-		{"empty body", 500, ``, "deploy: 500 Internal Server Error", clicore.ExitAPI, false},
+			"deploy: another release is running", clicore.ExitAPI},
+		{"unauthorized", 401, `{"error":"Authentication required"}`, "deploy: Authentication required", clicore.ExitAuth},
+		{"body that is not JSON", 403, `<html>denied</html>`, "deploy: 403 Forbidden", clicore.ExitAPI},
+		{"empty body", 500, ``, "deploy: 500 Internal Server Error", clicore.ExitAPI},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,9 +94,6 @@ func TestDeployRequestRendersEveryRefusalShape(t *testing.T) {
 			}
 			if code := clicore.ExitCode(err); code != tc.exit {
 				t.Errorf("exit code = %d, want %d", code, tc.exit)
-			}
-			if got := isRetryableConflict(err); got != tc.conflict {
-				t.Errorf("retryable conflict = %t, want %t", got, tc.conflict)
 			}
 		})
 	}

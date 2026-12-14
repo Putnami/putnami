@@ -90,7 +90,7 @@ func activeAuth(params map[string]any, env map[string]string, ioctx IO) (*Stored
 // machine token is valid, and ActiveAuth never accepts it. Any other error is
 // returned as is.
 func UserSessionError(err error, env map[string]string) error {
-	if refusal := DelegatedRefusal(err, ""); IsDelegatedRefusal(refusal) {
+	if refusal := DelegatedRefusal(err, ""); isDelegatedRefusal(refusal) {
 		return refusal
 	}
 	if err == nil || ExitCode(err) != ExitAuth || !tokenWithoutSession(env) {
@@ -106,7 +106,7 @@ func UserSessionError(err error, env map[string]string) error {
 func UserSessionStatus(id, title string, err error, env map[string]string) StatusNode {
 	fix := ""
 	err = UserSessionError(DelegatedRefusal(err, id), env)
-	if ExitCode(err) == ExitAuth && !IsDelegatedRefusal(err) && !tokenWithoutSession(env) {
+	if ExitCode(err) == ExitAuth && !isDelegatedRefusal(err) && !tokenWithoutSession(env) {
 		fix = "putnami cloud login"
 	}
 	return UnknownStatus(id, title, err, fix)
@@ -496,7 +496,7 @@ func refreshStoredAuth(params map[string]any, env map[string]string, ioctx IO, a
 
 // refreshError is a sign-in refresh the token endpoint refused or did not
 // answer. Its message and exit code are the cause's; it only marks the
-// failure as the session's, never a route's (RefusalStatus).
+// failure as the session's, never a route's (refusalStatus).
 type refreshError struct {
 	err error
 }

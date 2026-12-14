@@ -13,10 +13,8 @@ import (
 )
 
 // The small files of every hit, fetched by the prefetch. A small file is one of
-// at most cache.MaxInlineBlobBytes, which download-batch returns inline. Each
-// restore used to ask download-batch for the small files of its own entry, so
-// a run that restored N entries sent N requests, most of them for one file of
-// a few hundred bytes. The prefetch now asks for the small files of every hit
+// at most cache.MaxInlineBlobBytes, which download-batch returns inline. The
+// prefetch asks for the small files of every hit
 // it negotiated in a few requests, and a restore finds them in the exchange
 // directory. A late negotiate, which several restores share, does the same for
 // the hits it negotiated (see cachenegotiate.go).

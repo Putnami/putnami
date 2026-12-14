@@ -36,23 +36,23 @@ import (
 // envStatusParallelism bounds the channel-follow reads in flight at once.
 const envStatusParallelism = 8
 
-// EnvDeclaration is one environment putnami.ci.json declares: the channel it
+// envDeclaration is one environment putnami.ci.json declares: the channel it
 // follows and the workloads it selects. Problem says what is wrong with the
 // declaration, and is empty when nothing is.
-type EnvDeclaration struct {
+type envDeclaration struct {
 	Name      string
 	Channel   string
 	Workloads []EnvDoctorWorkload
 	Problem   string
 }
 
-// EnvStatusFacts is everything `env status` read. Named is the environment
+// envStatusRead is everything `env status` read. Named is the environment
 // the command names, empty for every environment. DeploymentsErr is set when
 // the deployments summary could not be read, and Follow holds each declared
 // environment's channel-follow answer by name.
-type EnvStatusFacts struct {
+type envStatusRead struct {
 	Named          string
-	Declared       []EnvDeclaration
+	Declared       []envDeclaration
 	Deployments    []deploymentSummaryEntry
 	DeploymentsErr error
 	Follow         map[string]statusChannelFollow
@@ -76,7 +76,7 @@ func EnvStatus(params map[string]any, args []string, workspaceRoot string, env m
 	if err != nil {
 		return err
 	}
-	return clicore.WriteStatus(params, ioctx, EnvStatusNodeFrom(facts))
+	return clicore.WriteStatus(params, ioctx, envStatusNodeFrom(facts))
 }
 
 // EnvStatusNode is the env line of `putnami cloud status`: every declared
@@ -90,7 +90,7 @@ func EnvStatusNode(params map[string]any, workspaceRoot string, env map[string]s
 	if err != nil {
 		return clicore.UnknownStatus("env", "env", err, "putnami cloud env status")
 	}
-	return EnvStatusNodeFrom(facts)
+	return envStatusNodeFrom(facts)
 }
 
 // envStatusName is the environment the command names: the positional, else
@@ -133,8 +133,8 @@ func runtimeCommandContext(ioctx clicore.IO) (context.Context, context.CancelFun
 // collectEnvStatus reads the declarations, the deployments summary and the
 // channel-follow answers. It fails only when nothing can be read: the
 // workspace cannot be resolved, or the control plane refuses the session.
-func collectEnvStatus(reqCtx context.Context, params map[string]any, named, workspaceRoot string, env map[string]string, ioctx clicore.IO) (EnvStatusFacts, error) {
-	facts := EnvStatusFacts{Named: named, Declared: envDeclarations(workspaceRoot)}
+func collectEnvStatus(reqCtx context.Context, params map[string]any, named, workspaceRoot string, env map[string]string, ioctx clicore.IO) (envStatusRead, error) {
+	facts := envStatusRead{Named: named, Declared: envDeclarations(workspaceRoot)}
 	ctx, err := clicore.ResolveWorkspaceContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
 		return facts, err
@@ -177,7 +177,7 @@ func collectEnvStatus(reqCtx context.Context, params map[string]any, named, work
 
 // envDeclarations reads every environment putnami.ci.json declares, sorted by
 // name. A file that cannot be read declares none.
-func envDeclarations(workspaceRoot string) []EnvDeclaration {
+func envDeclarations(workspaceRoot string) []envDeclaration {
 	document, err := readEnvCIDocument(workspaceRoot)
 	if err != nil {
 		return nil
@@ -187,10 +187,10 @@ func envDeclarations(workspaceRoot string) []EnvDeclaration {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	out := make([]EnvDeclaration, 0, len(names))
+	out := make([]envDeclaration, 0, len(names))
 	for _, name := range names {
 		row, _, workloads := envDoctorCIEnvs(workspaceRoot, name)
-		declaration := EnvDeclaration{Name: name, Channel: document.Envs[name].Channel, Workloads: workloads}
+		declaration := envDeclaration{Name: name, Channel: document.Envs[name].Channel, Workloads: workloads}
 		if row.Status != EnvDoctorOK {
 			declaration.Problem = row.Detail
 		}
@@ -199,13 +199,13 @@ func envDeclarations(workspaceRoot string) []EnvDeclaration {
 	return out
 }
 
-// EnvStatusNodeFrom folds what `env status` read into its node. A declared
+// envStatusNodeFrom folds what `env status` read into its node. A declared
 // workload that is Ready is ok; one still provisioning is degraded; one that
 // failed is failing; one declared and not deployed, or deployed and not
 // declared, is degraded. A declared workload the accepted environment
 // definition does not select is degraded too, and its fix is env enable.
-func EnvStatusNodeFrom(facts EnvStatusFacts) clicore.StatusNode {
-	declared := make(map[string]EnvDeclaration, len(facts.Declared))
+func envStatusNodeFrom(facts envStatusRead) clicore.StatusNode {
+	declared := make(map[string]envDeclaration, len(facts.Declared))
 	for _, declaration := range facts.Declared {
 		declared[declaration.Name] = declaration
 	}
@@ -267,7 +267,7 @@ func firstFixIn(children []clicore.StatusNode, state clicore.StatusState) string
 
 // envNames is every environment putnami.ci.json declares, then every
 // environment the summary names that it does not, each sorted.
-func envNames(facts EnvStatusFacts) []string {
+func envNames(facts envStatusRead) []string {
 	seen := map[string]bool{}
 	names := make([]string, 0, len(facts.Declared))
 	for _, declaration := range facts.Declared {
@@ -301,7 +301,7 @@ type envCounts struct {
 // envNode is one environment: its channel, then its declared workloads in
 // the order putnami.ci.json selects them, then the workloads it runs that
 // putnami.ci.json does not declare.
-func envNode(facts EnvStatusFacts, name string, declared map[string]EnvDeclaration) (clicore.StatusNode, envCounts) {
+func envNode(facts envStatusRead, name string, declared map[string]envDeclaration) (clicore.StatusNode, envCounts) {
 	node := clicore.StatusNode{ID: "env." + name, Title: name}
 	counts := envCounts{environment: name}
 	declaration, isDeclared := declared[name]
@@ -527,7 +527,7 @@ func envCustomDomainNode(parent string, domain customDomainTarget, platformHost 
 // definition does not select, by path. It is empty when the channel-follow
 // answer was not read, does not report the definition's workloads, or the
 // declaration itself has a problem: env doctor reports that one.
-func envUnaccepted(declaration EnvDeclaration, follow statusChannelFollow) map[string]bool {
+func envUnaccepted(declaration envDeclaration, follow statusChannelFollow) map[string]bool {
 	if declaration.Problem != "" || follow.Unavailable != "" || follow.Environment == "" || follow.Workloads == nil {
 		return nil
 	}
@@ -599,7 +599,7 @@ func shortRevision(revision string) string {
 
 // envChannelNode is the newest move of the channel the environment follows.
 // It answers the move's generation, and whether one was read.
-func envChannelNode(environment string, declaration EnvDeclaration, follow statusChannelFollow) (clicore.StatusNode, int64, bool) {
+func envChannelNode(environment string, declaration envDeclaration, follow statusChannelFollow) (clicore.StatusNode, int64, bool) {
 	title := "channel"
 	if declaration.Channel != "" {
 		title = "channel " + declaration.Channel

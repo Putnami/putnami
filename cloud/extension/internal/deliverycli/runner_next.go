@@ -54,7 +54,7 @@ func RunnerNext(args []string, input io.Reader, output io.Writer) int {
 		!runnerNextID.MatchString(*request.CompletedRunId) {
 		return runnerNextFailure
 	}
-	header, err := os.Open(args[2]) //nolint:gosec // G304: explicit host-only credential file, never a checkout path
+	header, err := os.Open(args[2])
 	if err != nil {
 		return runnerNextFailure
 	}

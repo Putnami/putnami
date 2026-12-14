@@ -23,18 +23,18 @@ func TestCIDimensionNodeMapsEveryState(t *testing.T) {
 		"check-backlog":        clicore.StatusFailing,
 		"something-new":        clicore.StatusDegraded,
 	} {
-		node := CIDimensionNode(CIStatusDimension{Name: "runner", State: state})
+		node := ciDimensionNode(CIStatusDimension{Name: "runner", State: state})
 		if node.State != want || node.Detail != state || node.ID != "ci.runner" {
 			t.Fatalf("dimension %s = %+v, want %s", state, node, want)
 		}
 	}
-	node := CIDimensionNode(CIStatusDimension{Name: "queue", State: "paused", Explanation: " paused by an operator. ", Recovery: "putnami cloud ci resume."})
+	node := ciDimensionNode(CIStatusDimension{Name: "queue", State: "paused", Explanation: " paused by an operator. ", Recovery: "putnami cloud ci resume."})
 	if node.Detail != "paused by an operator" || node.Fix != "putnami cloud ci resume" || node.Facts != nil {
 		t.Fatalf("node = %+v, want the explanation and the recovery without a trailing period", node)
 	}
 	// A long explanation keeps its first sentence on the line; a recovery
 	// that is a sentence gives the command it quotes, or no fix.
-	node = CIDimensionNode(CIStatusDimension{Name: "runner", State: "provenance-unknown",
+	node = ciDimensionNode(CIStatusDimension{Name: "runner", State: "provenance-unknown",
 		Explanation: "runner freshness NOT evaluated: no digest. This is unknown, not healthy.",
 		Recovery:    "start one run (`putnami cloud ci start`) and re-read this status"})
 	if node.Detail != "runner freshness NOT evaluated: no digest" || node.Fix != "putnami cloud ci start" ||
@@ -42,14 +42,14 @@ func TestCIDimensionNodeMapsEveryState(t *testing.T) {
 		node.Facts["recovery"] != "start one run (`putnami cloud ci start`) and re-read this status" {
 		t.Fatalf("node = %+v", node)
 	}
-	node = CIDimensionNode(CIStatusDimension{Name: "config", State: "degraded", Recovery: "configure delivery.ci; see the CI guide"})
+	node = ciDimensionNode(CIStatusDimension{Name: "config", State: "degraded", Recovery: "configure delivery.ci; see the CI guide"})
 	if node.Fix != "" || node.Facts["recovery"] != "configure delivery.ci; see the CI guide" {
 		t.Fatalf("node = %+v, want no fix and the recovery in the facts", node)
 	}
 }
 
 func TestCIStatusNodeFromTakesTheWorstDimension(t *testing.T) {
-	node := CIStatusNodeFrom(CIStatusResponse{Dimensions: []CIStatusDimension{
+	node := ciStatusNodeFrom(CIStatusResponse{Dimensions: []CIStatusDimension{
 		{Name: "runner", State: "healthy"},
 		{Name: "pipeline", State: "paused"},
 		{Name: "check-publish-outbox", State: "provenance-unknown"},
@@ -57,18 +57,18 @@ func TestCIStatusNodeFromTakesTheWorstDimension(t *testing.T) {
 	if node.State != clicore.StatusUnknown || node.Detail != "pipeline paused, check-publish-outbox provenance unknown" || len(node.Children) != 3 {
 		t.Fatalf("node = %+v, want unknown naming the two checks that are not ok", node)
 	}
-	healthy := CIStatusNodeFrom(CIStatusResponse{Healthy: true, QueueDepth: 3, Dimensions: []CIStatusDimension{{Name: "runner", State: "healthy"}}}, nil, nil)
+	healthy := ciStatusNodeFrom(CIStatusResponse{Healthy: true, QueueDepth: 3, Dimensions: []CIStatusDimension{{Name: "runner", State: "healthy"}}}, nil, nil)
 	if healthy.State != clicore.StatusOK || healthy.Detail != "1 of 1 checks healthy" {
 		t.Fatalf("healthy = %+v", healthy)
 	}
 	if queued := metricByID(healthy, "queued_runs"); queued == nil || queued.Value != 3 || queued.Kind != clicore.MetricHealth {
 		t.Fatalf("queued runs metric = %+v", queued)
 	}
-	unhealthy := CIStatusNodeFrom(CIStatusResponse{}, nil, nil)
+	unhealthy := ciStatusNodeFrom(CIStatusResponse{}, nil, nil)
 	if unhealthy.State != clicore.StatusDegraded || unhealthy.Detail != "not healthy" {
 		t.Fatalf("unhealthy without dimensions = %+v, want degraded", unhealthy)
 	}
-	stuck := CIStatusNodeFrom(CIStatusResponse{Healthy: true, StuckRuns: 2, QueueLowerBound: true}, nil, nil)
+	stuck := ciStatusNodeFrom(CIStatusResponse{Healthy: true, StuckRuns: 2, QueueLowerBound: true}, nil, nil)
 	if stuck.State != clicore.StatusFailing || !strings.Contains(stuck.Detail, "2 stuck runs") || stuck.Fix != "putnami cloud ci repair --reason <why>" {
 		t.Fatalf("stuck = %+v, want failing with the repair command", stuck)
 	}
@@ -82,12 +82,12 @@ func TestCIStatusNodeFromTakesTheWorstDimension(t *testing.T) {
 // oldest queued run) survive as checks or metrics, and that an unrecorded
 // provenance value reads unknown rather than blank.
 func TestCIStatusNodeFromKeepsEveryFact(t *testing.T) {
-	node := CIStatusNodeFrom(CIStatusResponse{
+	node := ciStatusNodeFrom(CIStatusResponse{
 		Healthy: true, QueueDepth: 1, OldestQueuedSeconds: 75,
 		DispatchAxis: "service", LastRunDigest: "sha256:abc", LastRunCLIVersion: "0.1.0-2c62ff1a",
 		LastRunRunnerChannel: "canary", LastRunRunnerSelector: "oci.example/runner:canary", LastRunSourceRevision: strings.Repeat("a", 40),
 		LiveRun: "run-42", LiveRunPhase: "gate", LiveRunSequence: 7, LiveRunHeartbeatSeconds: 8,
-		LastRun: "run-41", LastRunCache: &CIRunCache{Tasks: 10, Hits: 9, Misses: 1, HitPercent: 90, ServedMS: 90, ExecutedMS: 120000},
+		LastRun: "run-41", LastRunCache: &ciRunCache{Tasks: 10, Hits: 9, Misses: 1, HitPercent: 90, ServedMS: 90, ExecutedMS: 120000},
 		CheckOutboxPending: 4, CheckOutboxOldestPendingSeconds: 900,
 	}, nil, nil)
 	want := map[string]string{
@@ -117,18 +117,18 @@ func TestCIStatusNodeFromKeepsEveryFact(t *testing.T) {
 		t.Fatalf("undelivered checks metric = %+v", metric)
 	}
 
-	unrecorded := CIStatusNodeFrom(CIStatusResponse{Healthy: true, DispatchAxis: "service"}, nil, nil)
+	unrecorded := ciStatusNodeFrom(CIStatusResponse{Healthy: true, DispatchAxis: "service"}, nil, nil)
 	if got := unrecorded.Children[0].Detail; got != "service; last run channel unknown, image unknown, CLI unknown, source unknown" {
 		t.Fatalf("unrecorded provenance = %q, want every value stated unknown", got)
 	}
-	if idle := CIStatusNodeFrom(CIStatusResponse{Healthy: true}, nil, nil); len(idle.Children) != 0 || metricByID(idle, "reused_tasks") != nil {
+	if idle := ciStatusNodeFrom(CIStatusResponse{Healthy: true}, nil, nil); len(idle.Children) != 0 || metricByID(idle, "reused_tasks") != nil {
 		t.Fatalf("an idle workspace printed facts nobody measured: %+v", idle)
 	}
 }
 
 func TestCIStatusNodeFromReadsUsage(t *testing.T) {
 	status := CIStatusResponse{Healthy: true, Dimensions: []CIStatusDimension{{Name: "runner", State: "healthy"}}}
-	node := CIStatusNodeFrom(status, &CIUsageResponse{
+	node := ciStatusNodeFrom(status, &CIUsageResponse{
 		WindowHours: 168, ScannedRuns: 41, Spend: CIUsageSpend{Currency: "EUR", Estimated: true, TotalEUR: 12.3},
 	}, nil)
 	if node.Detail != "1 of 1 checks healthy; 41 runs, ~€12.30 in 7 days" {
@@ -142,7 +142,7 @@ func TestCIStatusNodeFromReadsUsage(t *testing.T) {
 		t.Fatalf("spend metric = %+v", spend)
 	}
 
-	unread := CIStatusNodeFrom(status, nil, errors.New("cloud ci usage: forbidden"))
+	unread := ciStatusNodeFrom(status, nil, errors.New("cloud ci usage: forbidden"))
 	last := unread.Children[len(unread.Children)-1]
 	if unread.State != clicore.StatusUnknown || last.ID != "ci.usage" || last.State != clicore.StatusUnknown ||
 		last.Detail != "runs and spend not read: cloud ci usage: forbidden" || last.Fix != "putnami cloud ci usage" {
@@ -177,7 +177,7 @@ func TestCIStatusPrintsTheStatusReport(t *testing.T) {
 			{Name: "pipeline", State: "healthy", Explanation: "pipeline is open."},
 			{Name: "runner", State: "provenance-unknown", Explanation: "runner freshness NOT evaluated: a newer run is pending.", Recovery: "Wait for the newest run, then run `putnami cloud ci status`."},
 		},
-		LastRun: "run-41", LastRunCache: &CIRunCache{Tasks: 645, Hits: 311, Misses: 334, HitPercent: 48, ServedMS: 4000, ExecutedMS: 3075000},
+		LastRun: "run-41", LastRunCache: &ciRunCache{Tasks: 645, Hits: 311, Misses: 334, HitPercent: 48, ServedMS: 4000, ExecutedMS: 3075000},
 	})
 	lines, err := captureCI(t, fake, []string{"status"})
 	if err != nil {
@@ -285,15 +285,15 @@ func metricByID(node clicore.StatusNode, id string) *clicore.StatusMetric {
 
 func TestCacheStatusNodeFromReadsTheConfigAndIdentity(t *testing.T) {
 	identity := map[string]any{"email": "dev@example.com"}
-	unconfigured := CacheStatusNodeFrom(nil, nil, identity, nil, nil)
+	unconfigured := cacheStatusNodeFrom(nil, nil, identity, nil, nil)
 	if unconfigured.State != clicore.StatusDegraded || unconfigured.Detail != "not configured" ||
 		unconfigured.Children[0].Fix != "putnami cloud setup" {
 		t.Fatalf("unconfigured = %+v, want degraded with the setup command", unconfigured)
 	}
 
 	enabled := &CacheConfig{Enabled: true, URL: "https://cache.test", Mode: "full", Token: &clicore.TokenSource{Command: cacheTokenCommand()}}
-	node := CacheStatusNodeFrom(enabled, nil, identity, &CIStatusResponse{
-		LastRunCache: &CIRunCache{Tasks: 645, Hits: 311, Misses: 334, ServedMS: 4000, ExecutedMS: 3075000},
+	node := cacheStatusNodeFrom(enabled, nil, identity, &CIStatusResponse{
+		LastRunCache: &ciRunCache{Tasks: 645, Hits: 311, Misses: 334, ServedMS: 4000, ExecutedMS: 3075000},
 	}, nil)
 	want := strings.Join([]string{
 		"cache  ok  enabled; last run reused 311 of 645 tasks",
@@ -311,31 +311,31 @@ func TestCacheStatusNodeFromReadsTheConfigAndIdentity(t *testing.T) {
 		t.Fatalf("cache status = %q, want %q", got, want)
 	}
 
-	unread := CacheStatusNodeFrom(enabled, nil, identity, nil, errors.New("no control-plane URL"))
+	unread := cacheStatusNodeFrom(enabled, nil, identity, nil, errors.New("no control-plane URL"))
 	if unread.State != clicore.StatusUnknown || unread.Children[2].ID != "cache.last_run" || unread.Detail != "enabled" {
 		t.Fatalf("unread last run = %+v, want an unknown last run check", unread)
 	}
 
-	disabled := CacheStatusNodeFrom(&CacheConfig{URL: "https://cache.test", Mode: "full"}, nil, identity, nil, nil)
+	disabled := cacheStatusNodeFrom(&CacheConfig{URL: "https://cache.test", Mode: "full"}, nil, identity, nil, nil)
 	if disabled.State != clicore.StatusOK || disabled.Detail != "disabled" {
 		t.Fatalf("disabled = %+v, want ok", disabled)
 	}
-	signedOut := CacheStatusNodeFrom(enabled, nil, nil, nil, nil)
+	signedOut := cacheStatusNodeFrom(enabled, nil, nil, nil, nil)
 	if signedOut.State != clicore.StatusDegraded || signedOut.Children[1].Fix != "putnami cloud login" {
 		t.Fatalf("signed out = %+v, want degraded with the login command", signedOut)
 	}
-	noSource := CacheStatusNodeFrom(&CacheConfig{Enabled: true, URL: "https://cache.test"}, nil, identity, nil, nil)
+	noSource := cacheStatusNodeFrom(&CacheConfig{Enabled: true, URL: "https://cache.test"}, nil, identity, nil, nil)
 	if noSource.State != clicore.StatusDegraded || noSource.Children[1].Fix != "putnami cloud setup" {
 		t.Fatalf("no token source = %+v, want degraded with the setup command", noSource)
 	}
 	if want := "dev@example.com, no token source in " + CacheFileRelative; noSource.Children[1].Detail != want {
 		t.Fatalf("no token source detail = %q, want %q", noSource.Children[1].Detail, want)
 	}
-	envOnly := CacheStatusNodeFrom(&CacheConfig{Enabled: true, URL: "https://cache.test", urlOrigin: cacheURLFromEnv, noFile: true}, nil, identity, nil, nil)
+	envOnly := cacheStatusNodeFrom(&CacheConfig{Enabled: true, URL: "https://cache.test", urlOrigin: cacheURLFromEnv, noFile: true}, nil, identity, nil, nil)
 	if want := "dev@example.com, no token source: " + CacheFileRelative + " does not exist"; envOnly.Children[1].Detail != want {
 		t.Fatalf("env-only identity detail = %q, want %q", envOnly.Children[1].Detail, want)
 	}
-	broken := CacheStatusNodeFrom(nil, errors.New("parse .putnami/cache.json: unexpected end of JSON input"), identity, nil, nil)
+	broken := cacheStatusNodeFrom(nil, errors.New("parse .putnami/cache.json: unexpected end of JSON input"), identity, nil, nil)
 	if broken.State != clicore.StatusUnknown || broken.Children[0].State != clicore.StatusUnknown {
 		t.Fatalf("unreadable = %+v, want unknown", broken)
 	}
@@ -371,7 +371,7 @@ func TestCacheStatusNodeReadsTheLocalConfig(t *testing.T) {
 // against the CI status route the reuse figures come from.
 func TestCacheStatusPrintsTheStatusReport(t *testing.T) {
 	fake := ciStatusFake(CIStatusResponse{Workspace: "ws-acme", Healthy: true, Dimensions: []CIStatusDimension{},
-		LastRunCache: &CIRunCache{Tasks: 4, Hits: 3, Misses: 1, ServedMS: 21, ExecutedMS: 41000}})
+		LastRunCache: &ciRunCache{Tasks: 4, Hits: 3, Misses: 1, ServedMS: 21, ExecutedMS: 41000}})
 	ioctx, root := newCITestIO(t, fake)
 	if err := WriteCacheConfig(root, &CacheConfig{Enabled: true, URL: "https://cache.test", Mode: "full",
 		Token: &clicore.TokenSource{Command: cacheTokenCommand()}}); err != nil {

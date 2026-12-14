@@ -131,7 +131,7 @@ var ciNoisyRecordKeys = map[string]struct{}{
 
 // ciRenderLogEntry renders one log entry for humans: a decoded protocol record
 // as a compact line, anything else as the entry's own body.
-func ciRenderLogEntry(entry CILogEntry) string {
+func ciRenderLogEntry(entry ciLogEntry) string {
 	body := strings.TrimSpace(entry.Body)
 	rendered, ok := ciRenderRecordBody(body)
 	if !ok {
@@ -399,7 +399,7 @@ func ciCompactStatus(status string) string {
 // ciFormatLogLineWith renders one entry with a REPLACEMENT body, reusing the
 // timestamp/severity prefix so a decoded line and a raw one align in the same
 // column layout.
-func ciFormatLogLineWith(entry CILogEntry, body string) string {
+func ciFormatLogLineWith(entry ciLogEntry, body string) string {
 	replaced := entry
 	replaced.Body = body
 	return ciFormatLogLine(replaced)
@@ -414,7 +414,7 @@ func ciFormatLogLineWith(entry CILogEntry, body string) string {
 // session is an error even when it carried no diagnostics at all. For everything
 // else it is the entry's own severity, which is the honest reading for a genuinely
 // free-text line such as a crashed runner's output.
-func ciEntrySeverity(entry CILogEntry) ciSeverity {
+func ciEntrySeverity(entry ciLogEntry) ciSeverity {
 	body := strings.TrimSpace(entry.Body)
 	if body == "" || body[0] != '{' {
 		return entry.Severity

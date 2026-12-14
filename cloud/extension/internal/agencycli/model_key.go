@@ -25,10 +25,10 @@ const (
 	modelKeyProvider        = "anthropic"
 )
 
-// ModelKey runs `putnami agency model-key set|status|revoke`: the
+// modelKey runs `putnami agency model-key set|status|revoke`: the
 // organization's Anthropic API key that Putnami jobs use, within a budget per
 // run. The key is read from input only and never printed.
-func ModelKey(params map[string]any, args []string, root string, env map[string]string, ioctx clicore.IO, input io.Reader) error {
+func modelKey(params map[string]any, args []string, root string, env map[string]string, ioctx clicore.IO, input io.Reader) error {
 	positionals := clicore.Positionals(args)
 	if len(positionals) == 0 || positionals[0] == "help" {
 		commands := []string{

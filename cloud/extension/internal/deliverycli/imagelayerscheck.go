@@ -265,7 +265,7 @@ func imageLayersDeclaredVersion(spec imageLayerSpec, workspaceRoot string) (stri
 // instead of reporting a hash mismatch against nothing.
 func imageLayersLoadRecord(outDir, name string) (imageLayerRecord, error) {
 	path := filepath.Join(outDir, name+".json")
-	data, err := os.ReadFile(path) //nolint:gosec // G304: a producer-owned output path under the resolved project root
+	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return imageLayerRecord{}, fmt.Errorf("no layer has been produced (%s is missing)", filepath.Base(path))
 	}

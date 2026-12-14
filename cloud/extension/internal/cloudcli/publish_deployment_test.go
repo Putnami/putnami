@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	distributionproto "go.putnami.dev/protocol/distribution"
@@ -330,8 +332,8 @@ func selectedDeploymentPlanMember() releaseset.PlannedMember {
 	}
 }
 
-func refusingDeploymentClient(requests *int) IO {
-	return IO{Stdout: func(string) {}, Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+func refusingDeploymentClient(requests *int) clicore.IO {
+	return clicore.IO{Stdout: func(string) {}, Client: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		*requests++
 		return nil, io.ErrUnexpectedEOF
 	})}}
@@ -380,7 +382,7 @@ func TestManagedDeploymentPublishStoresTheDeclarationByteForByteAndEmitsTheMembe
 	params["registry-put-url"] = server.URL
 	params["channel"] = "stable"
 	var event map[string]any
-	err := publishDeployment(params, nil, root, configMemberPutCredential(t, server.URL, bearer), IO{
+	err := publishDeployment(params, nil, root, configMemberPutCredential(t, server.URL, bearer), clicore.IO{
 		Client: server.Client(), Stdout: func(string) {},
 		Artifact: func(id, name, kind, _ string, data map[string]any) error {
 			if id != "deployment-cloud-shop-workloads-api-deployment" || name != deploymentFixtureCoordinate || kind != extensionproto.PublishedMemberEventKind {
@@ -620,7 +622,7 @@ func TestDeploymentMemberSelectionRefusesEveryDisagreement(t *testing.T) {
 
 func TestPublishedDeploymentMemberUsesTheNativeRuntimeArtifactEnvelope(t *testing.T) {
 	var output []string
-	runtimeIO := putnamiEventIO(IO{Stdout: func(line string) { output = append(output, line) }}, &eventState{}, runtimeproto.MaxKnownProtocolVersion)
+	runtimeIO := putnamiEventIO(clicore.IO{Stdout: func(line string) { output = append(output, line) }}, &eventState{}, runtimeproto.MaxKnownProtocolVersion)
 	err := emitDeploymentPublishedMember(runtimeIO, &distributioncli.DeploymentMemberPublicationResult{
 		Coordinate: deploymentFixtureCoordinate, Version: "rs-20261003-1", ArtifactDigest: "sha256:" + strings.Repeat("d", 64),
 	})
@@ -641,7 +643,7 @@ func TestPublishedDeploymentMemberUsesTheNativeRuntimeArtifactEnvelope(t *testin
 	if err := emitDeploymentPublishedMember(runtimeIO, &distributioncli.DeploymentMemberPublicationResult{Coordinate: deploymentFixtureCoordinate}); err == nil {
 		t.Fatal("an incomplete publication result must be refused before emission")
 	}
-	if err := emitDeploymentPublishedMember(IO{}, &distributioncli.DeploymentMemberPublicationResult{}); err != nil {
+	if err := emitDeploymentPublishedMember(clicore.IO{}, &distributioncli.DeploymentMemberPublicationResult{}); err != nil {
 		t.Fatalf("without a runtime emitter the step emits nothing: %v", err)
 	}
 }
@@ -670,7 +672,7 @@ func TestExtensionManifestRoutesTheDeploymentMemberToItsPublishStep(t *testing.T
 	if _, ok := publish["flags"].(map[string]any)["skip-publish-deployment"]; !ok {
 		t.Fatal("publish must expose skip-publish-deployment so the deployment step can be skipped alone")
 	}
-	if !isBooleanFlag("skip-publish-deployment") || !isBooleanFlag("skipPublishDeployment") {
+	if !clicore.IsBooleanFlag("skip-publish-deployment") || !clicore.IsBooleanFlag("skipPublishDeployment") {
 		t.Fatal("skip-publish-deployment must parse as a boolean flag")
 	}
 	task, ok := manifest["tasks"].(map[string]any)["cloud-publish-deployment-project"].(map[string]any)
@@ -696,7 +698,7 @@ func TestRunPublishDeploymentDispatchesAndSkipsWithoutAPlan(t *testing.T) {
 		"params":        map[string]any{"json": true, "app": deploymentFixturePath},
 	})
 	var output []string
-	code := RunMain([]string{"publish-deployment", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"publish-deployment", "--putnamiContext", contextFile}, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -758,7 +760,7 @@ func TestManagedDeploymentPublishPacksTheBytesTheDirectPathUploads(t *testing.T)
 	bearer := jwt(map[string]any{"aud": "distribution", "scope": "put", "sub": "fixture-publisher"})
 	direct := deploymentMemberPlanParams(selectedDeploymentPlanMember())
 	direct["registry-put-url"] = server.URL
-	if err := publishDeployment(direct, nil, root, configMemberPutCredential(t, server.URL, bearer), IO{
+	if err := publishDeployment(direct, nil, root, configMemberPutCredential(t, server.URL, bearer), clicore.IO{
 		Client: server.Client(), Stdout: func(string) {}, Artifact: func(string, string, string, string, map[string]any) error { return nil },
 	}); err != nil {
 		t.Fatalf("direct publish: %v", err)
@@ -766,7 +768,7 @@ func TestManagedDeploymentPublishPacksTheBytesTheDirectPathUploads(t *testing.T)
 
 	env, outbox := deploymentOutboxEnv(t)
 	var stdout []string
-	err := publishDeployment(deploymentMemberPlanParams(selectedDeploymentPlanMember()), nil, root, env, IO{
+	err := publishDeployment(deploymentMemberPlanParams(selectedDeploymentPlanMember()), nil, root, env, clicore.IO{
 		Client: refusingOutboxClient(t), Artifact: refusingArtifact(t),
 		Stdout: func(line string) { stdout = append(stdout, line) },
 	})
@@ -817,7 +819,7 @@ func TestDeploymentPublishUnderThePublicationOutboxPacksNothingElse(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			root := deploymentPublishFixture(t, canonicalDeploymentDeclaration(t))
 			env, outbox := deploymentOutboxEnv(t)
-			err := publishDeployment(test.params, nil, root, env, IO{
+			err := publishDeployment(test.params, nil, root, env, clicore.IO{
 				Client: refusingOutboxClient(t), Artifact: refusingArtifact(t), Stdout: func(string) {},
 			})
 			if (test.want == "" && err != nil) || (test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want))) {
@@ -834,7 +836,7 @@ func TestDeploymentPublishUnderThePublicationOutboxFailsOnAnInvalidDeclaration(t
 	valid := canonicalDeploymentDeclaration(t)
 	root := deploymentPublishFixture(t, append(append([]byte(nil), valid...), '\n'))
 	env, outbox := deploymentOutboxEnv(t)
-	err := publishDeployment(deploymentMemberPlanParams(selectedDeploymentPlanMember()), nil, root, env, IO{
+	err := publishDeployment(deploymentMemberPlanParams(selectedDeploymentPlanMember()), nil, root, env, clicore.IO{
 		Client: refusingOutboxClient(t), Artifact: refusingArtifact(t), Stdout: func(string) {},
 	})
 	if err == nil || !strings.Contains(err.Error(), "is invalid") {

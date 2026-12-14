@@ -654,7 +654,7 @@ func TestCacheStatusNamesTheMachineTokenIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	node := CacheStatusNodeFrom(cfg, nil, identity, nil, nil)
+	node := cacheStatusNodeFrom(cfg, nil, identity, nil, nil)
 	want := strings.Join([]string{
 		"cache  ok  enabled",
 		"",
@@ -733,7 +733,7 @@ func runCacheStatus(t *testing.T, root string, ioctx clicore.IO) string {
 func TestCacheStatusOfALinkedWorkspaceWithoutACacheConfig(t *testing.T) {
 	machineTokenSession(t, "")
 	fake := ciStatusFake(CIStatusResponse{Workspace: "ws-acme", Healthy: true, Dimensions: []CIStatusDimension{},
-		LastRunCache: &CIRunCache{Tasks: 4, Hits: 3, Misses: 1, ServedMS: 21, ExecutedMS: 41000}})
+		LastRunCache: &ciRunCache{Tasks: 4, Hits: 3, Misses: 1, ServedMS: 21, ExecutedMS: 41000}})
 	ioctx, root := newCITestIO(t, fake)
 	text := runCacheStatus(t, root, ioctx)
 	for _, want := range []string{
@@ -865,7 +865,7 @@ func TestCacheStatusReportsAMalformedCacheOverride(t *testing.T) {
 	if cfg != nil || err == nil {
 		t.Fatalf("status config = %v, error %v; want no config and an error", cfg, err)
 	}
-	config := CacheStatusNodeFrom(cfg, err, nil, nil, nil).Children[0]
+	config := cacheStatusNodeFrom(cfg, err, nil, nil, nil).Children[0]
 	if config.State != clicore.StatusUnknown || config.Fix != "" || !strings.Contains(config.Detail, remotecache.ReadOnlyEnv) {
 		t.Fatalf("config check = %+v, want unknown, naming %s, with no fix", config, remotecache.ReadOnlyEnv)
 	}
@@ -886,7 +886,7 @@ func TestCacheStatusReportsAConfigWithNoURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	node := CacheStatusNodeFrom(cfg, nil, nil, nil, nil)
+	node := cacheStatusNodeFrom(cfg, nil, nil, nil, nil)
 	config := node.Children[0]
 	if node.Detail != "not configured" || config.State != clicore.StatusDegraded ||
 		config.Detail != "not configured: no cache URL in "+CacheFileRelative || config.Fix != "putnami cloud setup" {

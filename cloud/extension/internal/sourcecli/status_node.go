@@ -22,17 +22,17 @@ const (
 	sourceStaleAfter = 14 * 24 * time.Hour
 )
 
-// SourceStatusFacts is what `putnami cloud source status` reads: the
+// sourceStatusFacts is what `putnami cloud source status` reads: the
 // repository view and, when one is connected, its open pull requests.
-type SourceStatusFacts struct {
+type sourceStatusFacts struct {
 	Repository sourceapiclient.SourceGitHubRepository
 	// PullRequests is nil when they were not read: no repository, or a read
 	// that failed. The pull requests never change the state.
-	PullRequests *SourcePullRequestCounts
+	PullRequests *sourcePullRequestCounts
 }
 
-// SourcePullRequestCounts counts the open pull requests of the repository.
-type SourcePullRequestCounts struct {
+// sourcePullRequestCounts counts the open pull requests of the repository.
+type sourcePullRequestCounts struct {
 	Open  int
 	Stale int
 	// Truncated is true when the read stopped at its page bound, so both
@@ -47,7 +47,7 @@ func sourceStatus(params map[string]any, workspaceRoot string, env map[string]st
 	if err != nil {
 		return err
 	}
-	return clicore.WriteStatus(params, ioctx, SourceStatusNodeFrom(facts))
+	return clicore.WriteStatus(params, ioctx, sourceStatusNodeFrom(facts))
 }
 
 // SourceStatusNode is the source line of `putnami cloud status`: whether a
@@ -58,17 +58,17 @@ func SourceStatusNode(params map[string]any, workspaceRoot string, env map[strin
 	if err != nil {
 		return clicore.UnknownStatus("source", "source", err, "putnami cloud source status")
 	}
-	return SourceStatusNodeFrom(facts)
+	return sourceStatusNodeFrom(facts)
 }
 
 // readSourceStatus reads the repository view, then the open pull requests
 // when a repository is connected. The pull request read is best effort.
-func readSourceStatus(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) (SourceStatusFacts, error) {
+func readSourceStatus(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) (sourceStatusFacts, error) {
 	runCtx, stop := sourceCommandContext(ioctx)
 	defer stop()
 	workspace, err := clicore.ResolveWorkspaceContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
-		return SourceStatusFacts{}, err
+		return sourceStatusFacts{}, err
 	}
 	view, err := sourceCall(runCtx, workspace, workspace.WorkspaceURL(githubSourcePath),
 		func(callCtx context.Context, api *sourceapiclient.SourceClient) (*sourceapiclient.SourceGitHubRepository, error) {
@@ -77,9 +77,9 @@ func readSourceStatus(params map[string]any, workspaceRoot string, env map[strin
 			})
 		})
 	if err != nil {
-		return SourceStatusFacts{}, err
+		return sourceStatusFacts{}, err
 	}
-	facts := SourceStatusFacts{Repository: *view}
+	facts := sourceStatusFacts{Repository: *view}
 	if clicore.Deref(view.Connected) {
 		facts.PullRequests = readSourcePullRequests(runCtx, workspace, sourceNow(ioctx))
 	}
@@ -88,8 +88,8 @@ func readSourceStatus(params map[string]any, workspaceRoot string, env map[strin
 
 // readSourcePullRequests counts the open pull requests, at most
 // sourcePullRequestPages pages. It answers nil when a page fails.
-func readSourcePullRequests(ctx context.Context, workspace *clicore.WorkspaceContext, now time.Time) *SourcePullRequestCounts {
-	counts := &SourcePullRequestCounts{}
+func readSourcePullRequests(ctx context.Context, workspace *clicore.WorkspaceContext, now time.Time) *sourcePullRequestCounts {
+	counts := &sourcePullRequestCounts{}
 	limit := int64(sourcePullRequestPage)
 	cursor := ""
 	for page := 0; page < sourcePullRequestPages; page++ {
@@ -126,12 +126,12 @@ func readSourcePullRequests(ctx context.Context, workspace *clicore.WorkspaceCon
 	return counts
 }
 
-// SourceStatusNodeFrom folds the source facts into the source node. A
+// sourceStatusNodeFrom folds the source facts into the source node. A
 // workspace with no repository connected is degraded: CI and continuous
 // delivery need one. A connected repository whose GitHub App installation
 // is suspended or gone is failing. A permission the App lacks is degraded.
 // The open pull requests are metrics; they never change the state.
-func SourceStatusNodeFrom(facts SourceStatusFacts) clicore.StatusNode {
+func sourceStatusNodeFrom(facts sourceStatusFacts) clicore.StatusNode {
 	view := sourceRepositoryFrom(facts.Repository)
 	node := clicore.StatusNode{ID: "source", Title: "source"}
 	if !view.Connected || view.Binding == nil {

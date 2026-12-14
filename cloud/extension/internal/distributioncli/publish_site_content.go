@@ -339,7 +339,7 @@ func assembleSiteContentBundle(files []siteContentFile, name, mount, repo, commi
 	manifestFiles := make([]sitecontent.File, 0, len(files))
 	payloadFiles := make(map[string][]byte, len(files))
 	for _, f := range files {
-		data, err := os.ReadFile(f.absPath) //nolint:gosec // G304: absPath was enumerated from the user-designated source tree
+		data, err := os.ReadFile(f.absPath)
 		if err != nil {
 			return nil, nil, nil, clicore.NewError("read "+f.absPath+": "+err.Error(), clicore.ExitAPI)
 		}

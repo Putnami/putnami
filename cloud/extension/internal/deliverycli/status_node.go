@@ -43,7 +43,7 @@ func ciStatusNode(ctx *clicore.WorkspaceContext, ioctx clicore.IO) (clicore.Stat
 		return clicore.UnknownStatus("ci", "ci", err, "putnami cloud ci status"), err
 	}
 	usage, usageErr := readCIUsage(reqCtx, ctx, ciUsageStatusWindow)
-	return CIStatusNodeFrom(*status, usage, usageErr), nil
+	return ciStatusNodeFrom(*status, usage, usageErr), nil
 }
 
 func readCIStatus(reqCtx context.Context, ctx *clicore.WorkspaceContext) (*CIStatusResponse, error) {
@@ -72,7 +72,7 @@ func readCIUsage(reqCtx context.Context, ctx *clicore.WorkspaceContext, window s
 		})
 }
 
-// CIStatusNodeFrom folds a CI status answer and its usage rollup into one
+// ciStatusNodeFrom folds a CI status answer and its usage rollup into one
 // node. Each readiness dimension is a check; what ran last, what runs now and
 // how it is dispatched are ok checks that state facts. usage is nil when it
 // could not be read; usageErr then says why, as an unknown check.
@@ -80,14 +80,14 @@ func readCIUsage(reqCtx context.Context, ctx *clicore.WorkspaceContext, window s
 // The node takes the worst check, with one stronger rule: a stuck run makes
 // it failing, because a run that holds a lease and never ends blocks the
 // queue whatever the dimensions say.
-func CIStatusNodeFrom(status CIStatusResponse, usage *CIUsageResponse, usageErr error) clicore.StatusNode {
+func ciStatusNodeFrom(status CIStatusResponse, usage *CIUsageResponse, usageErr error) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "ci", Title: "ci"}
 	node.Metrics = ciStatusMetrics(status, usage)
 
 	states := make([]clicore.StatusState, 0, len(status.Dimensions)+1)
 	var notes []string
 	for _, dimension := range status.Dimensions {
-		child := CIDimensionNode(dimension)
+		child := ciDimensionNode(dimension)
 		node.Children = append(node.Children, child)
 		states = append(states, child.State)
 		if child.State != clicore.StatusOK {
@@ -268,14 +268,14 @@ func ciWindowLabel(hours int) string {
 	}
 }
 
-// CIDimensionNode maps one CI readiness dimension onto the shared scale.
+// ciDimensionNode maps one CI readiness dimension onto the shared scale.
 //
 //	healthy                                              ok
 //	degraded, paused, draining, enforcement-disabled     degraded
 //	*-unavailable, provenance-unknown                    unknown
 //	stale-runner, check-backlog                          failing
 //	any other state                                      degraded
-func CIDimensionNode(dimension CIStatusDimension) clicore.StatusNode {
+func ciDimensionNode(dimension CIStatusDimension) clicore.StatusNode {
 	explanation := statusSentence(dimension.Explanation)
 	recovery := statusSentence(dimension.Recovery)
 	node := clicore.StatusNode{
@@ -362,7 +362,7 @@ func CacheStatusNode(params map[string]any, workspaceRoot string, env map[string
 	if cfgErr == nil && cfg != nil && cfg.Enabled && cfg.URL != "" && readsLastRun {
 		lastRun, lastRunErr = readLastRunCache(params, workspaceRoot, env, ioctx)
 	}
-	return CacheStatusNodeFrom(cfg, cfgErr, identity, lastRun, lastRunErr)
+	return cacheStatusNodeFrom(cfg, cfgErr, identity, lastRun, lastRunErr)
 }
 
 // cacheEnvError is a malformed PUTNAMI_CACHE_* override. It turns the remote
@@ -451,9 +451,9 @@ func readLastRunCache(params map[string]any, workspaceRoot string, env map[strin
 	return readCIStatus(reqCtx, ctx)
 }
 
-// CacheStatusNodeFrom folds the cache config, the signed-in identity and the
+// cacheStatusNodeFrom folds the cache config, the signed-in identity and the
 // ci status answer into the cache node. The node takes the worst check.
-func CacheStatusNodeFrom(cfg *CacheConfig, cfgErr error, identity map[string]any, lastRun *CIStatusResponse, lastRunErr error) clicore.StatusNode {
+func cacheStatusNodeFrom(cfg *CacheConfig, cfgErr error, identity map[string]any, lastRun *CIStatusResponse, lastRunErr error) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "cache", Title: "cache"}
 	config := clicore.StatusNode{ID: "cache.config", Title: "config"}
 	switch {

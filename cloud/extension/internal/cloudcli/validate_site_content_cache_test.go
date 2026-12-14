@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	"go.putnami.dev/sdk/extension/gitcandidate"
 	"go.putnami.dev/sdk/extension/gittest"
@@ -136,7 +138,7 @@ func siteContentOutcomeOf(t *testing.T, root, project string, params map[string]
 	t.Helper()
 	t.Chdir(project)
 	var stdout []string
-	err := distributioncli.ValidateSiteContentSources(params, nil, root, IO{Stdout: func(line string) { stdout = append(stdout, line) }})
+	err := distributioncli.ValidateSiteContentSources(params, nil, root, clicore.IO{Stdout: func(line string) { stdout = append(stdout, line) }})
 	return strings.ReplaceAll(fmt.Sprintf("error: %v\nstdout: %s", err, strings.Join(stdout, "\n")), root, "<root>")
 }
 
@@ -335,8 +337,8 @@ func TestSiteContentPackagingReadsTheTreeValidationChecks(t *testing.T) {
 			params := map[string]any{"app": "docs/example.test", "json": true}
 			var validated, packaged map[string]any
 			t.Chdir(project)
-			validateErr := distributioncli.ValidateSiteContentSources(params, nil, root, IO{JSON: func(data any) { validated = resultMap(t, data) }})
-			packageErr := distributioncli.PackageSiteContent(params, nil, root, IO{JSON: func(data any) { packaged = resultMap(t, data) }})
+			validateErr := distributioncli.ValidateSiteContentSources(params, nil, root, clicore.IO{JSON: func(data any) { validated = resultMap(t, data) }})
+			packageErr := distributioncli.PackageSiteContent(params, nil, root, clicore.IO{JSON: func(data any) { packaged = resultMap(t, data) }})
 			sections, probeErr := distributioncli.SiteContentSections(project)
 			if tc.refusal != "" {
 				for _, err := range []error{validateErr, packageErr} {

@@ -99,7 +99,7 @@ func siteContentProjectNamed(workspaceRoot, app string) (siteContentProject, boo
 
 func declaresSiteContent(projectDir string) (bool, error) {
 	file := filepath.Join(projectDir, "putnami.json")
-	data, err := os.ReadFile(file) //nolint:gosec // G304: the project's own putnami.json
+	data, err := os.ReadFile(file)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return false, nil

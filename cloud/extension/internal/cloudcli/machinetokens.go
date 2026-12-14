@@ -31,7 +31,7 @@ import (
 //
 // With --organization <id>, create, list and revoke manage that organization's
 // ingest tokens instead (orgtokens.go), with no workspace.
-func machineTokens(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func machineTokens(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	sub := clicore.FirstPositional(args)
 	if organizationID := organizationParam(params); organizationID != "" {
 		switch sub {
@@ -43,7 +43,7 @@ func machineTokens(params map[string]any, args []string, workspaceRoot string, e
 			return organizationTokensRevoke(params, args, organizationID, workspaceRoot, env, ioctx)
 		case "", "help":
 		default:
-			return newError("cloud token "+sub+" takes no --organization; it serves create, list and revoke", ExitUsage)
+			return clicore.NewError("cloud token "+sub+" takes no --organization; it serves create, list and revoke", clicore.ExitUsage)
 		}
 	}
 	switch sub {
@@ -58,11 +58,11 @@ func machineTokens(params map[string]any, args []string, workspaceRoot string, e
 	case "", "help":
 		return machineTokensHelp(params, ioctx)
 	default:
-		return newError("unknown tokens subcommand: "+sub+`; expected "status", "create", "list", or "revoke"`, ExitUsage)
+		return clicore.NewError("unknown tokens subcommand: "+sub+`; expected "status", "create", "list", or "revoke"`, clicore.ExitUsage)
 	}
 }
 
-func machineTokensHelp(params map[string]any, ioctx IO) error {
+func machineTokensHelp(params map[string]any, ioctx clicore.IO) error {
 	commands := []map[string]string{
 		{"command": "cloud token status", "description": "check the workspace's machine tokens: expired but not revoked, or expiring within 7 days"},
 		{"command": "cloud token create", "description": "create a workspace-owned machine token (pkt_*) with chosen scopes; the raw token is shown exactly once"},
@@ -70,7 +70,7 @@ func machineTokensHelp(params map[string]any, ioctx IO) error {
 		{"command": "cloud token revoke", "description": "revoke a workspace machine token by id or name"},
 	}
 	if clicore.StructuredOutput(params) {
-		writeResult(map[string]any{"commands": commands}, params, ioctx, "")
+		clicore.WriteResult(map[string]any{"commands": commands}, params, ioctx, "")
 		return nil
 	}
 	ioctx.Stdout("@putnami/cloud token commands:")
@@ -86,35 +86,35 @@ func machineTokensHelp(params map[string]any, ioctx IO) error {
 // performs the membership check with the user's ordinary session — so this uses
 // activeAuth, NOT the old workspace-scoped-token dance. A workspace-owned key
 // REQUIRES the workspace id, so an unlinked checkout is a usage error.
-func machineTokenContext(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) (workspaceID, accessToken, controlURL string, err error) {
-	link, err := readCloudLink(workspaceRoot)
+func machineTokenContext(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) (workspaceID, accessToken, controlURL string, err error) {
+	link, err := clicore.ReadCloudLink(workspaceRoot)
 	if err != nil {
 		return "", "", "", err
 	}
-	workspaceID = strings.TrimSpace(stringValue(link["workspace_id"]))
+	workspaceID = strings.TrimSpace(clicore.StringValue(link["workspace_id"]))
 	if workspaceID == "" {
-		return "", "", "", newError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", ExitUsage)
+		return "", "", "", clicore.NewError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", clicore.ExitUsage)
 	}
-	auth, err := activeAuth(params, env, ioctx)
+	auth, err := clicore.ActiveAuth(params, env, ioctx)
 	if err != nil {
 		return "", "", "", err
 	}
-	return workspaceID, auth.AccessToken, controlPlaneBaseURL(params, env, valueString(link, "control_plane_url")), nil
+	return workspaceID, auth.AccessToken, clicore.ControlPlaneBaseURL(params, env, clicore.ValueString(link, "control_plane_url")), nil
 }
 
 // workspaceTokensURL is the CPA route base for a workspace's machine tokens.
 func workspaceTokensURL(controlURL, workspaceID string) string {
-	return controlURL + "/v1/workspaces/" + urlPathEscape(workspaceID) + "/tokens"
+	return controlURL + "/v1/workspaces/" + clicore.URLPathEscape(workspaceID) + "/tokens"
 }
 
-func machineTokensCreate(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
-	name := strings.TrimSpace(stringParam(params, "name"))
+func machineTokensCreate(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
+	name := strings.TrimSpace(clicore.StringParam(params, "name"))
 	if name == "" {
-		return newError("cloud token create requires --name <name>", ExitUsage)
+		return clicore.NewError("cloud token create requires --name <name>", clicore.ExitUsage)
 	}
-	scopes := normalizeScopes(stringParam(params, "scopes"))
+	scopes := normalizeScopes(clicore.StringParam(params, "scopes"))
 	if scopes == "" {
-		return newError("cloud token create requires --scopes <scope,...>", ExitUsage)
+		return clicore.NewError("cloud token create requires --scopes <scope,...>", clicore.ExitUsage)
 	}
 	workspaceID, accessToken, controlURL, err := machineTokenContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
@@ -125,18 +125,18 @@ func machineTokensCreate(params map[string]any, workspaceRoot string, env map[st
 	// an owner selector would be ignored and could read as an attempt to mint for
 	// another workspace.
 	body := identityapi.CreateWorkspaceTokenRequest{Name: &name, AllowedScopes: &scopes}
-	if raw := strings.TrimSpace(stringParam(params, "allowed-client-ids")); raw != "" {
+	if raw := strings.TrimSpace(clicore.StringParam(params, "allowed-client-ids")); raw != "" {
 		ids := strings.Fields(strings.ReplaceAll(raw, ",", " "))
 		body.AllowedClientIds = &ids
 	}
 	// --allowed-clients names clients by their public client id (for example
 	// review-worker). The auth server resolves each name to its row and unions
 	// the result with --allowed-client-ids, so nobody has to look up a UUID.
-	if raw := strings.TrimSpace(stringParam(params, "allowed-clients")); raw != "" {
+	if raw := strings.TrimSpace(clicore.StringParam(params, "allowed-clients")); raw != "" {
 		clients := strings.Fields(strings.ReplaceAll(raw, ",", " "))
 		body.AllowedClients = &clients
 	}
-	if raw := strings.TrimSpace(stringParam(params, "expires")); raw != "" {
+	if raw := strings.TrimSpace(clicore.StringParam(params, "expires")); raw != "" {
 		expiresAt, err := machineTokenExpiresAt(raw, ioctx.Now())
 		if err != nil {
 			return err
@@ -158,22 +158,22 @@ func machineTokensCreate(params map[string]any, workspaceRoot string, env map[st
 	if err != nil {
 		return err
 	}
-	rawToken := valueString(resp, "raw_token")
+	rawToken := clicore.ValueString(resp, "raw_token")
 	if rawToken == "" {
-		return newError("control plane returned an empty machine token", ExitAPI)
+		return clicore.NewError("control plane returned an empty machine token", clicore.ExitAPI)
 	}
 	out := map[string]any{
-		"id":             valueString(resp, "id"),
-		"name":           firstString(valueString(resp, "name"), name),
-		"prefix":         valueString(resp, "prefix"),
+		"id":             clicore.ValueString(resp, "id"),
+		"name":           clicore.FirstString(clicore.ValueString(resp, "name"), name),
+		"prefix":         clicore.ValueString(resp, "prefix"),
 		"workspace_id":   workspaceID,
-		"allowed_scopes": firstString(valueString(resp, "allowed_scopes"), scopes),
-		"expires_at":     valueString(resp, "expires_at"),
-		"created_at":     valueString(resp, "created_at"),
+		"allowed_scopes": clicore.FirstString(clicore.ValueString(resp, "allowed_scopes"), scopes),
+		"expires_at":     clicore.ValueString(resp, "expires_at"),
+		"created_at":     clicore.ValueString(resp, "created_at"),
 		"raw_token":      rawToken,
 	}
 	if clicore.StructuredOutput(params) {
-		writeResult(out, params, ioctx, "")
+		clicore.WriteResult(out, params, ioctx, "")
 		return nil
 	}
 	for _, line := range machineTokenCreateLines(name, workspaceID, rawToken) {
@@ -205,7 +205,7 @@ func machineTokenCreateLines(name, workspaceID, rawToken string) []string {
 	}
 }
 
-func machineTokensList(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
+func machineTokensList(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	workspaceID, accessToken, controlURL, err := machineTokenContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
 		return err
@@ -216,7 +216,7 @@ func machineTokensList(params map[string]any, workspaceRoot string, env map[stri
 	}
 	rows = activeMachineTokens(rows)
 	if clicore.StructuredOutput(params) {
-		writeResult(map[string]any{"tokens": rows}, params, ioctx, "")
+		clicore.WriteResult(map[string]any{"tokens": rows}, params, ioctx, "")
 		return nil
 	}
 	if len(rows) == 0 {
@@ -226,21 +226,21 @@ func machineTokensList(params map[string]any, workspaceRoot string, env map[stri
 	ioctx.Stdout(fmt.Sprintf("%-24s %-28s %-12s %-12s %-12s %s", "NAME", "SCOPES", "CREATED", "EXPIRES", "LAST-USED", "ID"))
 	for _, row := range rows {
 		ioctx.Stdout(fmt.Sprintf("%-24s %-28s %-12s %-12s %-12s %s",
-			truncate(valueString(row, "name"), 24),
-			truncate(valueString(row, "allowed_scopes"), 28),
-			shortTime(valueString(row, "created_at")),
-			expiryLabel(valueString(row, "expires_at")),
-			usageLabel(valueString(row, "last_used_at")),
-			valueString(row, "id"),
+			truncate(clicore.ValueString(row, "name"), 24),
+			truncate(clicore.ValueString(row, "allowed_scopes"), 28),
+			shortTime(clicore.ValueString(row, "created_at")),
+			expiryLabel(clicore.ValueString(row, "expires_at")),
+			usageLabel(clicore.ValueString(row, "last_used_at")),
+			clicore.ValueString(row, "id"),
 		))
 	}
 	return nil
 }
 
-func machineTokensRevoke(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func machineTokensRevoke(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	target := machineTokenTarget(args)
 	if target == "" {
-		return newError("cloud token revoke requires an <id> or <name>", ExitUsage)
+		return clicore.NewError("cloud token revoke requires an <id> or <name>", clicore.ExitUsage)
 	}
 	workspaceID, accessToken, controlURL, err := machineTokenContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
@@ -262,9 +262,9 @@ func machineTokensRevoke(params map[string]any, args []string, workspaceRoot str
 	if _, err := identity.DeleteV1WorkspacesTokens(bearerContext(accessToken), identityapi.DeleteV1WorkspacesTokensInput{
 		Path: identityapi.DeleteV1WorkspacesTokensPath{Workspace: workspaceID, Id: id},
 	}); err != nil && clicore.ServiceStatus(err) != http.StatusNotFound {
-		return clicore.RequestError(workspaceTokensURL(controlURL, workspaceID)+"/"+urlPathEscape(id), err)
+		return clicore.RequestError(workspaceTokensURL(controlURL, workspaceID)+"/"+clicore.URLPathEscape(id), err)
 	}
-	writeResult(
+	clicore.WriteResult(
 		map[string]any{"revoked": true, "id": id, "workspace_id": workspaceID},
 		params,
 		ioctx,
@@ -315,7 +315,7 @@ func listMachineTokensIn(ctx stdcontext.Context, client *http.Client, controlURL
 func activeMachineTokens(rows []map[string]any) []map[string]any {
 	active := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		if strings.TrimSpace(valueString(row, "revoked_at")) == "" {
+		if strings.TrimSpace(clicore.ValueString(row, "revoked_at")) == "" {
 			active = append(active, row)
 		}
 	}
@@ -334,23 +334,23 @@ func resolveMachineTokenID(rows []map[string]any, target string) (string, error)
 // tokens in its refusals.
 func resolveTokenID(rows []map[string]any, target, kind string) (string, error) {
 	for _, row := range rows {
-		if valueString(row, "id") == target {
+		if clicore.ValueString(row, "id") == target {
 			return target, nil
 		}
 	}
 	matches := make([]string, 0, 1)
 	for _, row := range activeMachineTokens(rows) {
-		if valueString(row, "name") == target {
-			matches = append(matches, valueString(row, "id"))
+		if clicore.ValueString(row, "name") == target {
+			matches = append(matches, clicore.ValueString(row, "id"))
 		}
 	}
 	switch len(matches) {
 	case 1:
 		return matches[0], nil
 	case 0:
-		return "", newError(fmt.Sprintf("no %s matches %q", kind, target), ExitUsage)
+		return "", clicore.NewError(fmt.Sprintf("no %s matches %q", kind, target), clicore.ExitUsage)
 	default:
-		return "", newError(fmt.Sprintf("%q matches multiple %ss (%s); revoke by id", target, kind, strings.Join(matches, ", ")), ExitUsage)
+		return "", clicore.NewError(fmt.Sprintf("%q matches multiple %ss (%s); revoke by id", target, kind, strings.Join(matches, ", ")), clicore.ExitUsage)
 	}
 }
 
@@ -375,7 +375,7 @@ func normalizeScopes(raw string) string {
 func machineTokenExpiresAt(raw string, now time.Time) (string, error) {
 	if d, ok := parseMachineTokenDuration(raw); ok {
 		if d <= 0 {
-			return "", newError("cloud token create --expires must be a positive duration", ExitUsage)
+			return "", clicore.NewError("cloud token create --expires must be a positive duration", clicore.ExitUsage)
 		}
 		return now.Add(d).UTC().Format(time.RFC3339), nil
 	}

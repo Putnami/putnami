@@ -32,11 +32,11 @@ func Agency(params map[string]any, args []string, workspaceRoot string, env map[
 	case "trigger":
 		return Trigger(params, rest, workspaceRoot, env, ioctx, secretInput)
 	case "model-key":
-		return ModelKey(params, rest, workspaceRoot, env, ioctx, secretInput)
+		return modelKey(params, rest, workspaceRoot, env, ioctx, secretInput)
 	case "build":
 		return Build(params, workspaceRoot, env, ioctx)
 	case "audit-attest":
-		return AuditAttest(params, rest, workspaceRoot, env, ioctx, secretInput)
+		return auditAttest(params, rest, workspaceRoot, env, ioctx, secretInput)
 	case "", "help":
 		return help(params, ioctx)
 	default:

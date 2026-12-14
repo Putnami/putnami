@@ -16,7 +16,7 @@ import (
 	"go.putnami.dev/sdk/extension/releaseset"
 )
 
-func validateConfig(params map[string]any, args []string, workspaceRoot string, ioctx IO) error {
+func validateConfig(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) error {
 	// This is an explicit validation command, so an inherited packaging hint
 	// must never turn a missing schema or namespace into a successful skip.
 	delete(params, "if-present")
@@ -26,7 +26,7 @@ func validateConfig(params map[string]any, args []string, workspaceRoot string, 
 		return err
 	}
 	if len(prepared) == 0 {
-		return newError("native Config validation produced no authored member", ExitUsage)
+		return clicore.NewError("native Config validation produced no authored member", clicore.ExitUsage)
 	}
 	members := make([]map[string]any, 0, len(prepared))
 	described := make([]string, 0, len(prepared))
@@ -44,9 +44,9 @@ func validateConfig(params map[string]any, args []string, workspaceRoot string, 
 	return nil
 }
 
-func validateConfigProject(params map[string]any, args []string, workspaceRoot string, ioctx IO) error {
-	adoptPositionalApp(params, args)
-	project, err := resolveApp(params, workspaceRoot)
+func validateConfigProject(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) error {
+	clicore.AdoptPositionalApp(params, args)
+	project, err := clicore.ResolveApp(params, workspaceRoot)
 	if err != nil {
 		return err
 	}
@@ -81,8 +81,8 @@ func validateConfigProject(params map[string]any, args []string, workspaceRoot s
 // same-name copy elsewhere in the tree cannot change the result.
 // `putnami cloud config validate` is uncached and keeps both overrides.
 func refuseConfigCheckOverrides(params map[string]any, project string) error {
-	if schema := stringParam(params, "schema-from", "schemaFrom"); schema != "" {
-		return newError(fmt.Sprintf("validate~cloud-config-member does not accept --schema-from (%s); run `putnami cloud config validate --schema-from %s` instead", schema, schema), ExitUsage)
+	if schema := clicore.StringParam(params, "schema-from", "schemaFrom"); schema != "" {
+		return clicore.NewError(fmt.Sprintf("validate~cloud-config-member does not accept --schema-from (%s); run `putnami cloud config validate --schema-from %s` instead", schema, schema), clicore.ExitUsage)
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -90,12 +90,12 @@ func refuseConfigCheckOverrides(params map[string]any, project string) error {
 	}
 	own, _ := clicore.ProjectNameAt(cwd)
 	if own == "" || project != own {
-		return newError(fmt.Sprintf("validate~cloud-config-member checks only the project in its working directory %s, not %s; run `putnami cloud config validate %s` instead", cwd, project, project), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("validate~cloud-config-member checks only the project in its working directory %s, not %s; run `putnami cloud config validate %s` instead", cwd, project, project), clicore.ExitUsage)
 	}
 	return nil
 }
 
-func packageConfigMember(params map[string]any, args []string, workspaceRoot string, ioctx IO) error {
+func packageConfigMember(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) error {
 	// The step packages the member of each environment that selects the
 	// project; the command's --env, which defaults to prod, does not narrow it.
 	withoutEnvironment(params)
@@ -124,7 +124,7 @@ func packageConfigMember(params map[string]any, args []string, workspaceRoot str
 	return nil
 }
 
-func publishConfig(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func publishConfig(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	outbox := distributioncli.PublicationOutbox(env)
 	if _, managed := params[releaseset.ContextParamName]; !managed {
 		if outbox != "" {
@@ -148,14 +148,14 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 	// keeps unchanged or reuses is not published again.
 	plan, err := parseConfigMemberPlan(params)
 	if err != nil {
-		return newError(err.Error(), ExitUsage)
+		return clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
 	var members []*configcli.PreparedAuthoredConfig
 	var selections []releaseset.PlannedMember
 	for _, member := range prepared {
 		selected, publishes, err := selectedConfigMember(plan, member)
 		if err != nil {
-			return newError(err.Error(), ExitUsage)
+			return clicore.NewError(err.Error(), clicore.ExitUsage)
 		}
 		if !publishes {
 			continue
@@ -170,7 +170,7 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 		configcli.WritePublishResult(map[string]any{"status": "skipped", "reason": "the release-set plan selects no Config member"}, params, ioctx, "The release-set plan selects no Config member of this project — nothing to publish.", nil)
 		return nil
 	}
-	if truthy(param(params, "dry-run", "dryRun")) {
+	if clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {
 		report := make([]map[string]any, 0, len(members))
 		for index, member := range members {
 			report = append(report, map[string]any{
@@ -211,7 +211,7 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 		described := make([]string, 0, len(packed))
 		for index, result := range packed {
 			if !sameConfigMember(result, members[index]) {
-				return newError("Distribution packed a different Config member identity", ExitAPI)
+				return clicore.NewError("Distribution packed a different Config member identity", clicore.ExitAPI)
 			}
 			described = append(described, result.Coordinate+"@"+result.Version)
 		}
@@ -227,7 +227,7 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 			return err
 		}
 		if !sameConfigMember(published, members[index]) {
-			return newError("Distribution confirmed a different Config member identity", ExitAPI)
+			return clicore.NewError("Distribution confirmed a different Config member identity", clicore.ExitAPI)
 		}
 		if err := emitConfigPublishedMember(ioctx, published); err != nil {
 			return err
@@ -356,7 +356,7 @@ func selectedSourceMismatch(selected releaseset.PlannedMember, prepared *configc
 	)
 }
 
-func emitConfigPublishedMember(ioctx IO, published *distributioncli.ConfigMemberPublicationResult) error {
+func emitConfigPublishedMember(ioctx clicore.IO, published *distributioncli.ConfigMemberPublicationResult) error {
 	if published == nil || ioctx.Artifact == nil {
 		return nil
 	}

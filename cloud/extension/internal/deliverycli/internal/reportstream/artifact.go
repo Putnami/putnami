@@ -54,7 +54,7 @@ var sessionsDir = filepath.Join(".putnami", "sessions")
 // from.
 //
 // The artifact is streamed through the parser, so its size never reaches
-// memory, and MaxArtifactLineBytes caps each line.
+// memory, and maxArtifactLineBytes caps each line.
 func FoldRun(workspaceRoot string, live *Parser) (*Batch, string) {
 	stdout := live.Batch()
 	stdout.Stats.Source = SourceStdout
@@ -127,7 +127,7 @@ func validSessionID(id string) bool {
 }
 
 // foldSessionArtifact streams one session artifact through a fresh parser
-// capped at MaxArtifactLineBytes, and refuses it when it cannot be read whole
+// capped at maxArtifactLineBytes, and refuses it when it cannot be read whole
 // or does not end with the stdout's session:end as its only one.
 func foldSessionArtifact(path string, sessionEnd []byte) (*Batch, string) {
 	file, err := os.Open(path)
@@ -135,7 +135,7 @@ func foldSessionArtifact(path string, sessionEnd []byte) (*Batch, string) {
 		return nil, "the session record cannot be read: " + err.Error()
 	}
 	defer file.Close()
-	parser := newParser(MaxArtifactLineBytes)
+	parser := newParser(maxArtifactLineBytes)
 	if _, err := io.Copy(parser, file); err != nil {
 		return nil, "the session record cannot be read: " + err.Error()
 	}

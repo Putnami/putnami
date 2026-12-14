@@ -74,7 +74,7 @@ func transientFailure(err error) bool {
 // authRefused reports a 401 or 403: the server refused the credential, so
 // every entry of the window meets the same answer.
 func authRefused(err error) bool {
-	return IsStatus(err, http.StatusUnauthorized) || IsStatus(err, http.StatusForbidden)
+	return isStatus(err, http.StatusUnauthorized) || isStatus(err, http.StatusForbidden)
 }
 
 // retryWrite sends one control exchange of the batched write path, and sends

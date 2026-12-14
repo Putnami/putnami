@@ -18,7 +18,7 @@ func machineTokensEnv(t *testing.T) (map[string]string, *fakeTransport) {
 	workspaceRoot := t.TempDir()
 	writeLinkFile(t, workspaceRoot)
 	fake := newFakeTransport(t)
-	if err := RunCommand("login", IO{
+	if err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -36,7 +36,7 @@ func machineTokensEnv(t *testing.T) (map[string]string, *fakeTransport) {
 func runTokens(t *testing.T, env map[string]string, fake *fakeTransport, args ...string) []string {
 	t.Helper()
 	var out []string
-	if err := RunCommand("token", IO{
+	if err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(line string) { out = append(out, line) },
 		Stderr: func(string) {},
@@ -76,7 +76,7 @@ func TestMachineTokensCreateShapesWorkspaceOwnedRequest(t *testing.T) {
 	if req.Body["allowed_scopes"] != "deploy.read deploy.write delivery.ingest" {
 		t.Fatalf("allowed_scopes = %v, want normalized space-joined string", req.Body["allowed_scopes"])
 	}
-	if got := stringValue(req.Body["expires_at"]); !strings.HasPrefix(got, "2026-05-30T12:00:00") {
+	if got := clicore.StringValue(req.Body["expires_at"]); !strings.HasPrefix(got, "2026-05-30T12:00:00") {
 		t.Fatalf("expires_at = %q, want 30 days after fixedNow", got)
 	}
 
@@ -223,7 +223,7 @@ func TestMachineTokensRevokeIsIdempotent(t *testing.T) {
 		t.Fatalf("revokedIDs = %v, want the DELETE re-issued on the second revoke", fake.revokedIDs)
 	}
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -239,7 +239,7 @@ func TestMachineTokensRevokeIsIdempotent(t *testing.T) {
 func TestMachineTokensCreateRequiresNameAndScopes(t *testing.T) {
 	env, fake := machineTokensEnv(t)
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -251,7 +251,7 @@ func TestMachineTokensCreateRequiresNameAndScopes(t *testing.T) {
 	}
 	assertContains(t, err.Error(), "--name")
 
-	err = RunCommand("token", IO{
+	err = RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -266,7 +266,7 @@ func TestMachineTokensCreateRequiresNameAndScopes(t *testing.T) {
 
 func TestMachineTokensUnknownSubcommandErrors(t *testing.T) {
 	env, fake := machineTokensEnv(t)
-	err := machineTokens(map[string]any{}, []string{"rotate"}, t.TempDir(), env, IO{
+	err := machineTokens(map[string]any{}, []string{"rotate"}, t.TempDir(), env, clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -283,7 +283,7 @@ func TestMachineTokensRevokeUnknownTargetErrors(t *testing.T) {
 	env, fake := machineTokensEnv(t)
 	runTokens(t, env, fake, "create", "--name", "present", "--scopes", "cache.read")
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -324,7 +324,7 @@ func TestMachineTokensCreateSurfacesServerForbidden(t *testing.T) {
 		}
 	})}
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -364,7 +364,7 @@ func TestTokenStatusFlagsExpiringAndExpiredTokens(t *testing.T) {
 	}
 	assertNotContains(t, out, "gone")
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env: env, Stdout: func(string) {}, Stderr: func(string) {}, Client: fake.client(), Now: fixedNow,
 	}, []string{"status", "--strict"})
 	if clicore.ExitCode(err) != clicore.ExitFailure {
@@ -384,7 +384,7 @@ func TestTokenStatusFlagsExpiringAndExpiredTokens(t *testing.T) {
 func TestTokenStatusRoutesBeforeTheTarget(t *testing.T) {
 	env, fake := machineTokensEnv(t)
 	var out []string
-	if err := RunCommand("token", IO{
+	if err := RunCommand("token", clicore.IO{
 		Env: env, Stdout: func(line string) { out = append(out, line) }, Stderr: func(string) {}, Client: fake.client(), Now: fixedNow,
 	}, []string{"status"}); err != nil {
 		t.Fatalf("token status: %v", err)
@@ -399,7 +399,7 @@ func TestTokenStatusRoutesBeforeTheTarget(t *testing.T) {
 
 func TestTokenStatusNodeFrom(t *testing.T) {
 	now := fixedNow()
-	node := TokenStatusNodeFrom([]map[string]any{
+	node := tokenStatusNodeFrom([]map[string]any{
 		{"id": "k1", "name": "ci", "allowed_scopes": "deploy.read", "expires_at": "", "last_used_at": "2026-04-29T08:00:00Z"},
 		{"id": "k2", "name": "", "allowed_scopes": "cache.read", "expires_at": now.Add(6 * 24 * time.Hour).Format(time.RFC3339)},
 	}, now)

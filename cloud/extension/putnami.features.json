@@ -1712,7 +1712,7 @@
       "id": "cloud/deploy-rotate-database-password",
       "type": "feature",
       "name": "Workload database password rotation from a deploy",
-      "outcome": "putnami cloud deploy publish-v2 --rotate-database-password rotates the Postgres password of exactly the named workloads' logins in that deploy, and refuses a tagged run",
+      "outcome": "putnami cloud deploy publish --rotate-database-password rotates the Postgres password of exactly the named workloads' logins in that deploy, and refuses a tagged run",
       "owner": "cloud",
       "target": "coded",
       "requirements": [

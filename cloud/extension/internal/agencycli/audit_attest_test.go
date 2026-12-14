@@ -30,7 +30,7 @@ func TestAuditAttestReadsAndWrites(t *testing.T) {
 	s := newStandIn(t)
 	s.answer("POST /api/agency/audit/attestations/lookup", http.StatusOK, `{"results":[{"key":"k1","found":true,"record":`+record+`}]}`)
 	run := newRun(t, s)
-	if err := AuditAttest(keyFlags(), []string{"get"}, run.root, run.env, run.ioctx, nil); err != nil ||
+	if err := auditAttest(keyFlags(), []string{"get"}, run.root, run.env, run.ioctx, nil); err != nil ||
 		!strings.Contains(run.text(), "head 55e2a8e verified at 2026-11-19T09:00:00Z (audit 3)") {
 		t.Fatalf("get: %v, %q", err, run.text())
 	}
@@ -42,7 +42,7 @@ func TestAuditAttestReadsAndWrites(t *testing.T) {
 	s = newStandIn(t)
 	s.answer("PUT /api/agency/audit/attestations", http.StatusCreated, `{"recorded":true,"created":true,"key":"k1","record":`+record+`}`)
 	run = newRun(t, s)
-	if err := AuditAttest(keyFlags("head-sha", "55e2a8e", "audit-version", "3"), []string{"set"}, run.root, run.env, run.ioctx, nil); err != nil ||
+	if err := auditAttest(keyFlags("head-sha", "55e2a8e", "audit-version", "3"), []string{"set"}, run.root, run.env, run.ioctx, nil); err != nil ||
 		!strings.Contains(run.text(), "Recorded audit attestation") {
 		t.Fatalf("set: %v, %q", err, run.text())
 	}
@@ -60,7 +60,7 @@ func TestAuditAttestReadsAndWrites(t *testing.T) {
 	if err := os.WriteFile(file, []byte(lines), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := AuditAttest(params("file", file), []string{"prefetch"}, run.root, run.env, run.ioctx, noInput{t}); err != nil || len(*run.out) != 2 {
+	if err := auditAttest(params("file", file), []string{"prefetch"}, run.root, run.env, run.ioctx, noInput{t}); err != nil || len(*run.out) != 2 {
 		t.Fatalf("prefetch: %v, %v", err, *run.out)
 	}
 	var first, second auditPrefetchLine
@@ -74,17 +74,17 @@ func TestAuditAttestReadsAndWrites(t *testing.T) {
 	run = newRun(t, s)
 	refused := []func() error{
 		func() error {
-			return AuditAttest(params("repo", "acme/app"), []string{"get"}, run.root, run.env, run.ioctx, nil)
+			return auditAttest(params("repo", "acme/app"), []string{"get"}, run.root, run.env, run.ioctx, nil)
 		},
-		func() error { return AuditAttest(keyFlags(), []string{"set"}, run.root, run.env, run.ioctx, nil) },
+		func() error { return auditAttest(keyFlags(), []string{"set"}, run.root, run.env, run.ioctx, nil) },
 		func() error {
-			return AuditAttest(keyFlags("head-sha", "x", "audit-version", "3", "verified-at", "yesterday"), []string{"set"}, run.root, run.env, run.ioctx, nil)
-		},
-		func() error {
-			return AuditAttest(params(), []string{"prefetch"}, run.root, run.env, run.ioctx, strings.NewReader("not json\n"))
+			return auditAttest(keyFlags("head-sha", "x", "audit-version", "3", "verified-at", "yesterday"), []string{"set"}, run.root, run.env, run.ioctx, nil)
 		},
 		func() error {
-			return AuditAttest(params(), []string{"prefetch"}, run.root, run.env, run.ioctx, strings.NewReader(`{"repo":"acme/app"}`+"\n"))
+			return auditAttest(params(), []string{"prefetch"}, run.root, run.env, run.ioctx, strings.NewReader("not json\n"))
+		},
+		func() error {
+			return auditAttest(params(), []string{"prefetch"}, run.root, run.env, run.ioctx, strings.NewReader(`{"repo":"acme/app"}`+"\n"))
 		},
 	}
 	for i, command := range refused {
@@ -99,7 +99,7 @@ func TestAuditAttestReadsAndWrites(t *testing.T) {
 	s = newStandIn(t)
 	s.answer("POST /api/agency/audit/attestations/lookup", http.StatusForbidden, envelope(403))
 	run = newRun(t, s)
-	if err := AuditAttest(keyFlags(), []string{"get"}, run.root, run.env, run.ioctx, nil); clicore.ExitCode(err) != clicore.ExitAPI {
+	if err := auditAttest(keyFlags(), []string{"get"}, run.root, run.env, run.ioctx, nil); clicore.ExitCode(err) != clicore.ExitAPI {
 		t.Fatalf("a refused lookup: %v", err)
 	}
 }

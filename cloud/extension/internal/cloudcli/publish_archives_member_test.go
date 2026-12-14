@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	distributionproto "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -108,12 +110,12 @@ func TestPublishArchivesEmitsMemberOnlyAfterAcceptedPutResponse(t *testing.T) {
 	})
 
 	var output []string
-	exitCode := RunMain([]string{"packages", "publish", "--putnamiContext", contextFile}, IO{
+	exitCode := RunMain([]string{"packages", "publish", "--putnamiContext", contextFile}, clicore.IO{
 		Env: env, Client: server.Client(),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
 	})
-	if exitCode != ExitSuccess {
+	if exitCode != clicore.ExitSuccess {
 		t.Fatalf("RunMain exit = %d, output = %v", exitCode, output)
 	}
 	if got, want := strings.Join(calls, ","), "POST /put/putnami/cloud/blobs,POST /put/putnami/cloud/publish"; got != want {
@@ -133,11 +135,11 @@ func TestPublishArchivesEmitsMemberOnlyAfterAcceptedPutResponse(t *testing.T) {
 		t.Fatalf("published platforms = %#v", event["platforms"])
 	}
 	member := extensionproto.PublishedMember{
-		Ecosystem:      stringValue(event["ecosystem"]),
-		Coordinate:     stringValue(event["coordinate"]),
-		Version:        stringValue(event["version"]),
-		ArtifactDigest: stringValue(event["artifactDigest"]),
-		Platforms:      map[string]string{"linux/x64": stringValue(platforms["linux/x64"])},
+		Ecosystem:      clicore.StringValue(event["ecosystem"]),
+		Coordinate:     clicore.StringValue(event["coordinate"]),
+		Version:        clicore.StringValue(event["version"]),
+		ArtifactDigest: clicore.StringValue(event["artifactDigest"]),
+		Platforms:      map[string]string{"linux/x64": clicore.StringValue(platforms["linux/x64"])},
 	}
 	if diagnostics := extensionproto.ValidatePublishedMember(&member); len(diagnostics) != 0 {
 		t.Fatalf("published member = %+v diagnostics=%+v", member, diagnostics)

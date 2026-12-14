@@ -194,7 +194,7 @@ func (c *Client) DownloadInline(ctx context.Context, blobs []cache.BlobTransfer)
 	}
 	req := &cache.DownloadBatchRequest{ProtocolVersion: cache.ProtocolVersion, Digests: digests}
 	cache.NormalizeDownloadBatchRequest(req)
-	resp, err := c.DownloadBatch(ctx, req)
+	resp, err := c.downloadBatch(ctx, req)
 	if err != nil {
 		return nil, nil, err
 	}

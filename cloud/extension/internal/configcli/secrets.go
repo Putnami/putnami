@@ -16,8 +16,8 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
-// SecretsDefaultEnvironment is the env used when `--env` is unset.
-const SecretsDefaultEnvironment = "prod"
+// secretsDefaultEnvironment is the env used when `--env` is unset.
+const secretsDefaultEnvironment = "prod"
 
 // configWorkspaceHeader selects the workspace for a Google service-account
 // config resolve. Config Server still requires a live exact caller grant; this
@@ -495,7 +495,7 @@ func newSecretsCtx(params map[string]any, workspaceRoot string, env map[string]s
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), SecretsDefaultEnvironment)
+	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), secretsDefaultEnvironment)
 	workspaceID := clicore.StringValue(link["workspace_id"])
 	auth, err := clicore.WorkspaceAuth(params, env, ioctx, workspaceID)
 	if err != nil {
@@ -526,7 +526,7 @@ func newSecretsWorkspaceCtx(params map[string]any, workspaceRoot string, env map
 	return &secretsCtx{
 		workspaceID:  workspaceID,
 		controlPlane: clicore.StringValue(link["control_plane_url"]),
-		environment:  clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), SecretsDefaultEnvironment),
+		environment:  clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), secretsDefaultEnvironment),
 		authToken:    clicore.NewBearer(auth.AccessToken),
 		io:           ioctx,
 		params:       params,

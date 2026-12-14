@@ -86,7 +86,7 @@ func TestLoginPersistsStandardCredentialStore(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("login", IO{
+	err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, nil),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -97,8 +97,8 @@ func TestLoginPersistsStandardCredentialStore(t *testing.T) {
 		t.Fatalf("login: %v", err)
 	}
 
-	var auth storedToken
-	readJSONFile(t, filepath.Join(home, AuthFileRelative), &auth)
+	var auth clicore.StoredToken
+	readJSONFile(t, filepath.Join(home, clicore.AuthFileRelative), &auth)
 	if !regexp.MustCompile(`^[^.]+\.[^.]+\.sig$`).MatchString(auth.AccessToken) {
 		t.Fatalf("access token shape = %q", auth.AccessToken)
 	}
@@ -196,7 +196,7 @@ func TestLoginSuggestsSetupWhenWorkspaceRootIsUnlinked(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("login", IO{
+	err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_WORKSPACE_ROOT": workspaceRoot}),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -231,7 +231,7 @@ func TestLoginDoesNotSuggestSetupWhenWorkspaceRootIsLinked(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("login", IO{
+	err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_WORKSPACE_ROOT": workspaceRoot}),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -251,7 +251,7 @@ func TestLogoutRevokesRegistryKeysAndRemovesConfig(t *testing.T) {
 	home := t.TempDir()
 	fake := newFakeTransport(t)
 
-	if err := RunCommand("login", IO{
+	if err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -262,10 +262,10 @@ func TestLogoutRevokesRegistryKeysAndRemovesConfig(t *testing.T) {
 	}
 	mintedIDs := make([]string, 0, len(fake.mintedKeys))
 	for _, k := range fake.mintedKeys {
-		mintedIDs = append(mintedIDs, stringValue(k["id"]))
+		mintedIDs = append(mintedIDs, clicore.StringValue(k["id"]))
 	}
 
-	if err := RunCommand("logout", IO{
+	if err := RunCommand("logout", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL}),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -287,7 +287,7 @@ func TestLogoutRevokesRegistryKeysAndRemovesConfig(t *testing.T) {
 			t.Errorf("expected key %s to be revoked", id)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(home, AuthFileRelative)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, clicore.AuthFileRelative)); !os.IsNotExist(err) {
 		t.Fatalf("auth.json still present after logout: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(home, ".putnami/registries.json")); !os.IsNotExist(err) {
@@ -315,7 +315,7 @@ func TestLoginIsIdempotentAndPreservesOtherEntries(t *testing.T) {
 
 	fake := newFakeTransport(t)
 	for i := 0; i < 2; i++ {
-		if err := RunCommand("login", IO{
+		if err := RunCommand("login", clicore.IO{
 			Env:    hometest.Env(home, nil),
 			Stdout: func(string) {},
 			Stderr: func(string) {},
@@ -373,7 +373,7 @@ func TestLoginPreservesDockerConfigWithoutOciStaticAuth(t *testing.T) {
 	})
 
 	fake := newFakeTransport(t)
-	if err := RunCommand("login", IO{
+	if err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -416,7 +416,7 @@ func TestLoginPreservesDockerConfigWithoutOciStaticAuth(t *testing.T) {
 	}
 
 	// Logout still leaves unrelated Docker config alone.
-	if err := RunCommand("logout", IO{
+	if err := RunCommand("logout", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL}),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -463,7 +463,7 @@ func TestLoginPreservesUserConfiguredOciCredHelper(t *testing.T) {
 	})
 	fake := newFakeTransport(t)
 
-	if err := RunCommand("login", IO{
+	if err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -484,7 +484,7 @@ func TestLoginPreservesUserConfiguredOciCredHelper(t *testing.T) {
 		t.Fatalf("user-installed helper for oci.putnami.dev was clobbered on login: %v", helpers)
 	}
 
-	if err := RunCommand("logout", IO{
+	if err := RunCommand("logout", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL}),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -510,7 +510,7 @@ func TestWhoamiPrintsTheStatusNode(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("whoami", IO{
+	err := RunCommand("whoami", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL": testBaseURL, "PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
 		}),
@@ -546,7 +546,7 @@ func TestSetupPersistsResolvedWorkspaceConfig(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -561,7 +561,7 @@ func TestSetupPersistsResolvedWorkspaceConfig(t *testing.T) {
 	}
 
 	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, LinkFileRelative), &link)
+	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
 	if link["version"].(float64) != 1 {
 		t.Fatalf("version = %v", link["version"])
 	}
@@ -639,7 +639,7 @@ func TestSetupNeverScrubsNativeRegistryCredentials(t *testing.T) {
 	}
 
 	fake := newFakeTransport(t)
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -681,7 +681,7 @@ func TestSetupOmitsDefaultControlPlaneURLFromManifest(t *testing.T) {
 	writeJSONFile(t, filepath.Join(workspaceRoot, "putnami.workspace.json"), map[string]any{"name": "local"})
 	fake := newFakeTransport(t)
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -690,7 +690,7 @@ func TestSetupOmitsDefaultControlPlaneURLFromManifest(t *testing.T) {
 		Stderr: func(string) {},
 		Client: fake.client(),
 		Now:    func() time.Time { return time.Date(2026, 4, 30, 12, 10, 0, 0, time.UTC) },
-	}, []string{"--workspace", "ws-acme", "--control-plane-url", DefaultControlPlaneURL, "--no-cache", "--json"})
+	}, []string{"--workspace", "ws-acme", "--control-plane-url", clicore.DefaultControlPlaneURL, "--no-cache", "--json"})
 	if err != nil {
 		t.Fatalf("setup: %v", err)
 	}
@@ -713,9 +713,9 @@ func TestSetupOmitsDefaultControlPlaneURLFromManifest(t *testing.T) {
 	// The local cache still records the resolved URL so the legacy read path
 	// and workspace-root discovery keep working without a manifest re-resolve.
 	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, LinkFileRelative), &link)
-	if link["control_plane_url"] != DefaultControlPlaneURL {
-		t.Fatalf("cache control_plane_url = %v, want %q", link["control_plane_url"], DefaultControlPlaneURL)
+	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
+	if link["control_plane_url"] != clicore.DefaultControlPlaneURL {
+		t.Fatalf("cache control_plane_url = %v, want %q", link["control_plane_url"], clicore.DefaultControlPlaneURL)
 	}
 }
 
@@ -739,7 +739,7 @@ func TestInstallNeverWritesAgentWiring(t *testing.T) {
 		}
 	}
 	before := readFileString(t, filepath.Join(workspaceRoot, "putnami.workspace.json"))
-	err := RunCommand("install", IO{
+	err := RunCommand("install", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -769,7 +769,7 @@ func TestSetupManifestFailureLeavesTheRepositoryUnchanged(t *testing.T) {
 	}
 	t.Cleanup(func() { setupAtomicWrite = original })
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL, "PUTNAMI_WORKSPACE_ROOT": workspaceRoot}),
 		Stdout: func(string) {}, Stderr: func(string) {}, Client: newFakeTransport(t).client(), Now: fixedNow,
 	}, []string{"--workspace", "ws-acme", "--control-plane-url", testBaseURL, "--no-cache"})
@@ -809,7 +809,7 @@ func TestSetupUsesInjectedWorkspaceObject(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL": testBaseURL,
 		}),
@@ -863,7 +863,7 @@ func TestSetupPreservesManifestOrderAndFormatting(t *testing.T) {
 	}
 	fake := newFakeTransport(t)
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -907,7 +907,7 @@ func TestCloudTokenMintsScopedAccessFromManifestLink(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -926,12 +926,12 @@ func TestCloudTokenMintsScopedAccessFromManifestLink(t *testing.T) {
 	if got["workspace_id"] != "ws-acme" {
 		t.Fatalf("workspace_id = %v", got["workspace_id"])
 	}
-	claims := decodeJWT(stringValue(got["access_token"]))
-	if claimedWorkspaceID(claims) != "ws-acme" {
+	claims := clicore.DecodeJWT(clicore.StringValue(got["access_token"]))
+	if clicore.ClaimedWorkspaceID(claims) != "ws-acme" {
 		t.Fatalf("token workspace = %v", claims["scope_ref"])
 	}
 
-	if err := RunCommand("token", IO{
+	if err := RunCommand("token", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -963,15 +963,15 @@ func TestCloudTokenGlobalMovedToTheOperatorCLI(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL}),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
 		Client: fake.client(),
 		Now:    fixedNow,
 	}, []string{"--global", "--output=json"})
-	var exitErr *cliError
-	if !errors.As(err, &exitErr) || exitErr.Code != ExitUsage {
+	var exitErr *clicore.ExitError
+	if !errors.As(err, &exitErr) || exitErr.Code != clicore.ExitUsage {
 		t.Fatalf("error = %T %v, want a usage error", err, err)
 	}
 	assertContains(t, err.Error(), "putnami operator token --global")
@@ -990,7 +990,7 @@ func TestCloudTokenSkipsInjectedPutnamiContextFlag(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL}),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -1017,7 +1017,7 @@ func TestWorkspaceAuthPersistsRotatedRefreshWhenScopedTokenMissing(t *testing.T)
 	fake.omitWorkspaceScope = true
 	fake.refreshToken = "rotated-refresh-token"
 
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -1032,12 +1032,12 @@ func TestWorkspaceAuthPersistsRotatedRefreshWhenScopedTokenMissing(t *testing.T)
 	}
 	assertContains(t, err.Error(), "without scope_ref.workspace_id")
 
-	var auth storedToken
-	readJSONFile(t, filepath.Join(home, AuthFileRelative), &auth)
+	var auth clicore.StoredToken
+	readJSONFile(t, filepath.Join(home, clicore.AuthFileRelative), &auth)
 	if auth.RefreshToken != "rotated-refresh-token" {
 		t.Fatalf("refresh token = %q, want rotated-refresh-token", auth.RefreshToken)
 	}
-	if claimedWorkspaceID(decodeJWT(auth.AccessToken)) != "" {
+	if clicore.ClaimedWorkspaceID(clicore.DecodeJWT(auth.AccessToken)) != "" {
 		t.Fatalf("unscoped refresh response must not be cached as workspace access")
 	}
 	if _, ok := auth.WorkspaceAccess["ws-acme"]; ok {
@@ -1049,21 +1049,21 @@ func TestRefreshStoredAuthWithRetryWaitsForConcurrentWorkspaceRotation(t *testin
 	home := t.TempDir()
 	env := hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL})
 	writeTestAuth(t, home)
-	stale, err := readAuth(env, true)
+	stale, err := clicore.ReadAuth(env, true)
 	if err != nil {
 		t.Fatalf("read stale auth: %v", err)
 	}
-	scopedToken := stringValue(tokenResponse(map[string]any{
+	scopedToken := clicore.StringValue(tokenResponse(map[string]any{
 		"scope_ref": map[string]any{"workspace_id": "ws-acme"},
 	})["access_token"])
-	rotated := &storedToken{
-		AccessToken:  stringValue(tokenResponse(nil)["access_token"]),
+	rotated := &clicore.StoredToken{
+		AccessToken:  clicore.StringValue(tokenResponse(nil)["access_token"]),
 		RefreshToken: "rotated-refresh-token",
 		TokenType:    "Bearer",
 		ExpiresAt:    "2026-04-30T13:00:00.000Z",
 		Issuer:       testBaseURL,
 		ClientID:     "putnami-cli",
-		WorkspaceAccess: map[string]storedWorkspaceAccess{
+		WorkspaceAccess: map[string]clicore.StoredWorkspaceAccess{
 			"ws-acme": {
 				AccessToken: scopedToken,
 				TokenType:   "Bearer",
@@ -1073,7 +1073,7 @@ func TestRefreshStoredAuthWithRetryWaitsForConcurrentWorkspaceRotation(t *testin
 	}
 	writeErr := make(chan error, 1)
 	timer := time.AfterFunc(5*time.Millisecond, func() {
-		writeErr <- writeAuth(rotated, env)
+		writeErr <- clicore.WriteAuth(rotated, env)
 	})
 	defer timer.Stop()
 
@@ -1106,7 +1106,7 @@ func TestRefreshStoredAuthWithRetryWaitsForConcurrentWorkspaceRotation(t *testin
 		}
 	})}
 
-	next, base, err := refreshStoredAuthWithRetry(map[string]any{}, env, IO{Client: client, Now: fixedNow}, stale, "ws-acme")
+	next, base, err := clicore.RefreshStoredAuthWithRetry(map[string]any{}, env, clicore.IO{Client: client, Now: fixedNow}, stale, "ws-acme")
 	if writeErr := <-writeErr; writeErr != nil {
 		t.Fatalf("write rotated auth: %v", writeErr)
 	}
@@ -1128,18 +1128,18 @@ func TestRefreshStoredAuthFreshWithRetryNeverReturnsConcurrentCachedGlobalAccess
 	home := t.TempDir()
 	env := hometest.Env(home, map[string]string{"PUTNAMI_AUTH_URL": testBaseURL})
 	writeTestAuth(t, home)
-	stale, err := readAuth(env, true)
+	stale, err := clicore.ReadAuth(env, true)
 	if err != nil {
 		t.Fatalf("read stale auth: %v", err)
 	}
-	cachedAccess := stringValue(tokenResponse(map[string]any{"concurrent_cache": true})["access_token"])
+	cachedAccess := clicore.StringValue(tokenResponse(map[string]any{"concurrent_cache": true})["access_token"])
 	latest := *stale
 	latest.AccessToken = cachedAccess
 	latest.ExpiresAt = fixedNow().Add(time.Hour).Format(time.RFC3339Nano)
 
 	writeErr := make(chan error, 1)
 	timer := time.AfterFunc(5*time.Millisecond, func() {
-		writeErr <- writeAuth(&latest, env)
+		writeErr <- clicore.WriteAuth(&latest, env)
 	})
 	defer timer.Stop()
 
@@ -1161,7 +1161,7 @@ func TestRefreshStoredAuthFreshWithRetryNeverReturnsConcurrentCachedGlobalAccess
 		}
 	})}
 
-	next, _, err := refreshStoredAuthFreshWithRetry(map[string]any{}, env, IO{Client: client, Now: fixedNow}, stale, "")
+	next, _, err := clicore.RefreshStoredAuthFreshWithRetry(map[string]any{}, env, clicore.IO{Client: client, Now: fixedNow}, stale, "")
 	if writeErr := <-writeErr; writeErr != nil {
 		t.Fatalf("write concurrent auth: %v", writeErr)
 	}
@@ -1177,17 +1177,17 @@ func TestRefreshStoredAuthFreshWithRetryNeverReturnsConcurrentCachedGlobalAccess
 }
 
 func TestInvalidGrantErrorSuggestsCloudLogin(t *testing.T) {
-	err := newOAuthTokenError("invalid_grant", "Invalid or expired refresh token", ExitAuth)
+	err := clicore.NewOAuthTokenError("invalid_grant", "Invalid or expired refresh token", clicore.ExitAuth)
 
-	if !isOAuthTokenError(err, "invalid_grant") {
+	if !clicore.IsOAuthTokenError(err, "invalid_grant") {
 		t.Fatalf("expected invalid_grant oauth error, got %v", err)
 	}
-	var cliErr *cliError
+	var cliErr *clicore.ExitError
 	if !errors.As(err, &cliErr) {
 		t.Fatalf("expected cliError, got %T", err)
 	}
-	if cliErr.Code != ExitAuth {
-		t.Fatalf("exit code = %d, want %d", cliErr.Code, ExitAuth)
+	if cliErr.Code != clicore.ExitAuth {
+		t.Fatalf("exit code = %d, want %d", cliErr.Code, clicore.ExitAuth)
 	}
 	message := err.Error()
 	assertContains(t, message, "Invalid or expired refresh token")
@@ -1208,7 +1208,7 @@ func TestSetupAutoCreatesWorkspaceFromPutnamiJSON(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -1234,7 +1234,7 @@ func TestSetupAutoCreatesWorkspaceFromPutnamiJSON(t *testing.T) {
 	}
 
 	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, LinkFileRelative), &link)
+	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
 	if link["workspace_id"] != "ws-generated-1" {
 		t.Fatalf("workspace_id = %v, want ws-generated-1", link["workspace_id"])
 	}
@@ -1254,7 +1254,7 @@ func TestSetupFailsWithoutWorkspaceOrPutnamiJSON(t *testing.T) {
 	writeTestAuth(t, home)
 	fake := newFakeTransport(t)
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -1280,7 +1280,7 @@ func TestSetupAutoConfiguresLinkedWorkspace(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -1302,7 +1302,7 @@ func TestSetupAutoConfiguresLinkedWorkspace(t *testing.T) {
 	}
 
 	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, LinkFileRelative), &link)
+	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
 	if link["workspace_id"] != "ws-acme" {
 		t.Fatalf("link workspace_id = %v, want ws-acme", link["workspace_id"])
 	}
@@ -1331,7 +1331,7 @@ func TestSetupAutoSkipsWithoutLinkedWorkspace(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -1348,7 +1348,7 @@ func TestSetupAutoSkipsWithoutLinkedWorkspace(t *testing.T) {
 	if req := fake.find("/v1/workspaces"); req != nil {
 		t.Fatalf("setup --auto must not create a workspace, got %+v", req)
 	}
-	if _, statErr := os.Stat(filepath.Join(workspaceRoot, LinkFileRelative)); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(workspaceRoot, clicore.LinkFileRelative)); !os.IsNotExist(statErr) {
 		t.Fatalf("setup --auto must not write a link file when skipping (stat err = %v)", statErr)
 	}
 
@@ -1369,7 +1369,7 @@ func TestSetupAutoSkipsWhenUnauthenticated(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	err := RunCommand("setup", IO{
+	err := RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
@@ -1691,18 +1691,18 @@ func TestExtensionManifestDeclaresV3RuntimeAndTypedCloudContributions(t *testing
 		t.Fatal("cloud-deploy task is missing")
 	}
 	if _, ok := deploy["inputs"]; ok {
-		t.Fatal("cloud-deploy reads no project file: publish-v2 carries its request file")
+		t.Fatal("cloud-deploy reads no project file: deploy publish carries its request file")
 	}
 }
 
 func TestRuntimeInfoHandshake(t *testing.T) {
 	var output []string
-	code := RunMain([]string{"__putnami", "runtime-info"}, IO{
+	code := RunMain([]string{"__putnami", "runtime-info"}, clicore.IO{
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
 	})
-	if code != ExitSuccess {
-		t.Fatalf("runtime-info exit code = %d, want %d", code, ExitSuccess)
+	if code != clicore.ExitSuccess {
+		t.Fatalf("runtime-info exit code = %d, want %d", code, clicore.ExitSuccess)
 	}
 	if len(output) != 1 {
 		t.Fatalf("runtime-info emitted %d lines, want one: %v", len(output), output)
@@ -1737,7 +1737,7 @@ func TestRunMainEmitsPutnamiJSONLResultEvents(t *testing.T) {
 	writeJSONFile(t, contextFile, map[string]any{"workspaceRoot": workspaceRoot, "params": map[string]any{"json": true}})
 	var output []string
 
-	code := RunMain([]string{"help", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"help", "--putnamiContext", contextFile}, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -1767,7 +1767,7 @@ func TestRunMainEmitsPutnamiJSONLResultEvents(t *testing.T) {
 // so a structured auth failure must render through the default stdout sink
 // instead of dereferencing the caller's nil Stdout function.
 func TestRunMainStandaloneStructuredFailureUsesDefaultOutput(t *testing.T) {
-	code := RunMain([]string{"whoami", "--output=jsonl"}, IO{
+	code := RunMain([]string{"whoami", "--output=jsonl"}, clicore.IO{
 		Env: hometest.Env(t.TempDir(), map[string]string{"PUTNAMI_WORKSPACE_ROOT": t.TempDir()}),
 	})
 	if code != clicore.ExitFailure {
@@ -1792,7 +1792,7 @@ func TestRunMainStampsTheNegotiatedEventVersion(t *testing.T) {
 			env["PUTNAMI_RUNTIME_EVENTS"] = advertised
 		}
 		var output []string
-		code := RunMain([]string{"help", "--putnamiContext", contextFile}, IO{
+		code := RunMain([]string{"help", "--putnamiContext", contextFile}, clicore.IO{
 			Env:    env,
 			Stdout: func(line string) { output = append(output, line) },
 			Stderr: func(string) {},
@@ -1839,7 +1839,7 @@ func TestRunMainFailedResultEventCarriesTheCause(t *testing.T) {
 	writeJSONFile(t, contextFile, map[string]any{"workspaceRoot": workspaceRoot, "params": map[string]any{}})
 	var output []string
 
-	code := RunMain([]string{"whoami", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"whoami", "--putnamiContext", contextFile}, clicore.IO{
 		Env: hometest.Env(t.TempDir(), map[string]string{
 			"PUTNAMI_RUNTIME_EVENTS": "2",
 		}),
@@ -1875,7 +1875,7 @@ func TestRunMainFailedResultEventCarriesTheCause(t *testing.T) {
 func TestPutnamiEventIOKeepsStderrAsLogsUntilTerminalFailure(t *testing.T) {
 	state := &eventState{}
 	var output []string
-	runtimeIO := putnamiEventIO(IO{Stdout: func(line string) { output = append(output, line) }}, state, 2)
+	runtimeIO := putnamiEventIO(clicore.IO{Stdout: func(line string) { output = append(output, line) }}, state, 2)
 
 	runtimeIO.Stderr("go: downloading example.test/module v1.2.3")
 	runtimeIO.Stderr("not ok 4 - worktree guard reports the mutated file")
@@ -1904,7 +1904,7 @@ func TestPutnamiEventIOKeepsStderrAsLogsUntilTerminalFailure(t *testing.T) {
 func TestPutnamiEventIOBoundsTerminalFailureDiagnostic(t *testing.T) {
 	state := &eventState{}
 	var output []string
-	runtimeIO := putnamiEventIO(IO{Stdout: func(line string) { output = append(output, line) }}, state, 2)
+	runtimeIO := putnamiEventIO(clicore.IO{Stdout: func(line string) { output = append(output, line) }}, state, 2)
 	for i := 0; i < runtimeStderrTailLines+5; i++ {
 		runtimeIO.Stderr(fmt.Sprintf("stderr-%02d-%s", i, strings.Repeat("x", runtimeStderrTailLineRunes)))
 	}
@@ -2082,7 +2082,7 @@ func TestRunMainEmitsVisiblePutnamiPhaseAndTTYPrompt(t *testing.T) {
 	var output []string
 	var tty []string
 
-	code := RunMain([]string{"login", "--auth-url", testBaseURL, "--no-open", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"login", "--auth-url", testBaseURL, "--no-open", "--putnamiContext", contextFile}, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -2120,7 +2120,7 @@ func TestRunMainInteractiveContextWritesPlainOutput(t *testing.T) {
 	fake := newFakeTransport(t)
 	var output []string
 
-	code := RunMain([]string{"whoami", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"whoami", "--putnamiContext", contextFile}, clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":    testBaseURL,
 			"PUTNAMI_INTERACTIVE": "1",
@@ -2247,7 +2247,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	case req.Method == http.MethodPost && req.URL.Path == "/token":
 		if body["grant_type"] == "refresh_token" {
 			extra := map[string]any{"refreshed": true}
-			if workspaceID := stringValue(body["workspace_id"]); workspaceID != "" && !f.omitWorkspaceScope {
+			if workspaceID := clicore.StringValue(body["workspace_id"]); workspaceID != "" && !f.omitWorkspaceScope {
 				extra["scope_ref"] = map[string]any{"workspace_id": workspaceID}
 			}
 			response := tokenResponse(extra)
@@ -2260,11 +2260,11 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return jsonResponse(http.StatusOK, response), nil
 		}
 		if body["grant_type"] == apiKeyGrantType {
-			clientID := stringValue(body["client_id"])
+			clientID := clicore.StringValue(body["client_id"])
 			if clientID != distributioncli.DefaultRegistryTokenClientID && clientID != cacheOAuthClientID {
 				f.t.Fatalf("api-key token client_id = %v", body["client_id"])
 			}
-			apiKey := stringValue(body["api_key"])
+			apiKey := clicore.StringValue(body["api_key"])
 			if !strings.HasPrefix(apiKey, "pkt_") {
 				f.t.Fatalf("api_key = %q, want pkt_*", apiKey)
 			}
@@ -2282,7 +2282,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			if f.apiKeyGrantScope != "" {
 				claims["scope"] = f.apiKeyGrantScope
 			}
-			if workspaceID := stringValue(body["workspace_id"]); workspaceID != "" {
+			if workspaceID := clicore.StringValue(body["workspace_id"]); workspaceID != "" {
 				claims["scope_ref"] = map[string]any{"workspace_id": workspaceID}
 			}
 			return jsonResponse(http.StatusOK, map[string]any{
@@ -2339,8 +2339,8 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return jsonResponse(http.StatusCreated, map[string]any{
 			"id":              "ws-generated-1",
 			"organization_id": "org-personal",
-			"name":            stringValue(body["name"]),
-			"repository":      stringValue(body["repository"]),
+			"name":            clicore.StringValue(body["name"]),
+			"repository":      clicore.StringValue(body["repository"]),
 		}), nil
 	// Registry api-key minting (`cloud registry-token`) still drives the
 	// auth-server /apikeys surface directly — only workspace machine-token
@@ -2349,7 +2349,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if !strings.HasPrefix(req.Header.Get("Authorization"), "Bearer ") {
 			f.t.Fatalf("missing bearer header on /apikeys")
 		}
-		name := stringValue(body["name"])
+		name := clicore.StringValue(body["name"])
 		id := fmt.Sprintf("apikey-%d", len(f.mintedKeys)+1)
 		prefix := fmt.Sprintf("pkt_%02d", len(f.mintedKeys)+1)
 		minted := map[string]any{
@@ -2358,11 +2358,11 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			"prefix":             prefix,
 			"raw_token":          prefix + "_secret_" + strings.ReplaceAll(name, ":", "_"),
 			"created_at":         "2026-04-30T12:00:00.000Z",
-			"allowed_scopes":     stringValue(body["allowed_scopes"]),
-			"owner_kind":         stringValue(body["owner_kind"]),
-			"owner_principal_id": stringValue(body["owner_principal_id"]),
-			"workspace_id":       stringValue(body["workspace_id"]),
-			"expires_at":         stringValue(body["expires_at"]),
+			"allowed_scopes":     clicore.StringValue(body["allowed_scopes"]),
+			"owner_kind":         clicore.StringValue(body["owner_kind"]),
+			"owner_principal_id": clicore.StringValue(body["owner_principal_id"]),
+			"workspace_id":       clicore.StringValue(body["workspace_id"]),
+			"expires_at":         clicore.StringValue(body["expires_at"]),
 		}
 		if f.omitRawAPIKey {
 			// The contract requires raw_token, so an incomplete answer
@@ -2383,7 +2383,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		keys := make([]map[string]any, 0, len(f.mintedKeys))
 		for _, k := range f.mintedKeys {
-			id := stringValue(k["id"])
+			id := clicore.StringValue(k["id"])
 			revoked := ""
 			for _, r := range f.revokedIDs {
 				if r == id {
@@ -2417,7 +2417,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		id := strings.TrimPrefix(req.URL.Path, "/apikeys/")
 		for _, k := range f.mintedKeys {
-			if stringValue(k["id"]) != id {
+			if clicore.StringValue(k["id"]) != id {
 				continue
 			}
 			key := map[string]any{
@@ -2445,7 +2445,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if !strings.HasPrefix(req.Header.Get("Authorization"), "Bearer ") {
 			f.t.Fatalf("missing bearer header on POST tokens")
 		}
-		name := stringValue(body["name"])
+		name := clicore.StringValue(body["name"])
 		id := fmt.Sprintf("apikey-%d", len(f.mintedKeys)+1)
 		prefix := fmt.Sprintf("pkt_%02d", len(f.mintedKeys)+1)
 		minted := map[string]any{
@@ -2454,9 +2454,9 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			"prefix":         prefix,
 			"raw_token":      prefix + "_secret_" + strings.ReplaceAll(name, ":", "_"),
 			"created_at":     "2026-04-30T12:00:00.000Z",
-			"allowed_scopes": stringValue(body["allowed_scopes"]),
+			"allowed_scopes": clicore.StringValue(body["allowed_scopes"]),
 			"workspace_id":   "ws-acme",
-			"expires_at":     stringValue(body["expires_at"]),
+			"expires_at":     clicore.StringValue(body["expires_at"]),
 		}
 		f.mintedKeys = append(f.mintedKeys, minted)
 		return jsonResponse(http.StatusCreated, minted), nil
@@ -2466,7 +2466,7 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		tokens := make([]map[string]any, 0, len(f.mintedKeys))
 		for _, k := range f.mintedKeys {
-			id := stringValue(k["id"])
+			id := clicore.StringValue(k["id"])
 			revoked := ""
 			for _, r := range f.revokedIDs {
 				if r == id {
@@ -2516,7 +2516,7 @@ func fixedNow() time.Time {
 
 func writeTestAuth(t *testing.T, home string) {
 	t.Helper()
-	file := filepath.Join(home, AuthFileRelative)
+	file := filepath.Join(home, clicore.AuthFileRelative)
 	mustMkdir(t, filepath.Dir(file))
 	writeJSONFile(t, file, map[string]any{
 		"access_token":  tokenResponse(nil)["access_token"],
@@ -2792,7 +2792,7 @@ func TestAdoptContextProject(t *testing.T) {
 func TestAdoptPositionalApp(t *testing.T) {
 	t.Run("picks up positional app", func(t *testing.T) {
 		params := map[string]any{}
-		adoptPositionalApp(params, []string{"apps/auth-server"})
+		clicore.AdoptPositionalApp(params, []string{"apps/auth-server"})
 		if params["app"] != "apps/auth-server" {
 			t.Errorf("params[app] = %v, want apps/auth-server", params["app"])
 		}
@@ -2800,7 +2800,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 
 	t.Run("does not overwrite explicit --app", func(t *testing.T) {
 		params := map[string]any{"app": "explicit-name"}
-		adoptPositionalApp(params, []string{"positional-name"})
+		clicore.AdoptPositionalApp(params, []string{"positional-name"})
 		if params["app"] != "explicit-name" {
 			t.Errorf("params[app] = %v, want explicit-name (must not overwrite)", params["app"])
 		}
@@ -2808,7 +2808,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 
 	t.Run("does not overwrite explicit --appName", func(t *testing.T) {
 		params := map[string]any{"appName": "from-context"}
-		adoptPositionalApp(params, []string{"positional-name"})
+		clicore.AdoptPositionalApp(params, []string{"positional-name"})
 		if got, ok := params["app"]; ok {
 			t.Errorf("params[app] = %v, expected not set when appName is present", got)
 		}
@@ -2816,7 +2816,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 
 	t.Run("ignores flag tokens", func(t *testing.T) {
 		params := map[string]any{}
-		adoptPositionalApp(params, []string{"--wait", "--json"})
+		clicore.AdoptPositionalApp(params, []string{"--wait", "--json"})
 		if got, ok := params["app"]; ok {
 			t.Errorf("params[app] = %v, expected not set when args[0] is a flag", got)
 		}
@@ -2830,7 +2830,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 		// guard, and reports "could not determine app" even though the
 		// user wrote `putnami cloud config publish <app>`.
 		params := map[string]any{}
-		adoptPositionalApp(params, []string{"--putnamiContext", "/tmp/ctx.json", "apps/api"})
+		clicore.AdoptPositionalApp(params, []string{"--putnamiContext", "/tmp/ctx.json", "apps/api"})
 		if params["app"] != "apps/api" {
 			t.Errorf("params[app] = %v, want apps/api (must look past --putnamiContext)", params["app"])
 		}
@@ -2841,7 +2841,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 		// app comes after it. Ensure firstPositional's flag-pair skip
 		// logic flows through to adoptPositionalApp.
 		params := map[string]any{}
-		adoptPositionalApp(params, []string{"--env", "prod", "my-app"})
+		clicore.AdoptPositionalApp(params, []string{"--env", "prod", "my-app"})
 		if params["app"] != "my-app" {
 			t.Errorf("params[app] = %v, want my-app", params["app"])
 		}
@@ -2849,7 +2849,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 
 	t.Run("ignores empty args", func(t *testing.T) {
 		params := map[string]any{}
-		adoptPositionalApp(params, nil)
+		clicore.AdoptPositionalApp(params, nil)
 		if got, ok := params["app"]; ok {
 			t.Errorf("params[app] = %v, expected not set when args is empty", got)
 		}
@@ -2857,7 +2857,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 
 	t.Run("ignores empty positional", func(t *testing.T) {
 		params := map[string]any{}
-		adoptPositionalApp(params, []string{""})
+		clicore.AdoptPositionalApp(params, []string{""})
 		if got, ok := params["app"]; ok {
 			t.Errorf("params[app] = %v, expected not set when args[0] is empty", got)
 		}
@@ -2923,7 +2923,7 @@ func TestFindActiveProject(t *testing.T) {
 		workload := filepath.Join(root, "auth", "workloads", "server")
 		mustMkdir(t, workload)
 		writeJSONFile(t, filepath.Join(workload, "putnami.json"), map[string]any{"name": "apps/auth-server"})
-		got, ok := findActiveProject(workload, root)
+		got, ok := clicore.FindActiveProject(workload, root)
 		if !ok || got != "apps/auth-server" {
 			t.Errorf("findActiveProject = (%q, %v), want (\"apps/auth-server\", true)", got, ok)
 		}
@@ -2935,7 +2935,7 @@ func TestFindActiveProject(t *testing.T) {
 		workload := filepath.Join(root, "auth", "workloads", "server")
 		mustMkdir(t, filepath.Join(workload, "src", "api"))
 		writeJSONFile(t, filepath.Join(workload, "putnami.json"), map[string]any{"name": "apps/auth-server"})
-		got, ok := findActiveProject(filepath.Join(workload, "src", "api"), root)
+		got, ok := clicore.FindActiveProject(filepath.Join(workload, "src", "api"), root)
 		if !ok || got != "apps/auth-server" {
 			t.Errorf("findActiveProject = (%q, %v), want (\"apps/auth-server\", true)", got, ok)
 		}
@@ -2947,7 +2947,7 @@ func TestFindActiveProject(t *testing.T) {
 		// No workload anywhere in the tree.
 		nested := filepath.Join(root, "scripts")
 		mustMkdir(t, nested)
-		got, ok := findActiveProject(nested, root)
+		got, ok := clicore.FindActiveProject(nested, root)
 		if ok || got != "" {
 			t.Errorf("findActiveProject = (%q, %v), want (\"\", false)", got, ok)
 		}
@@ -2962,7 +2962,7 @@ func TestFindActiveProject(t *testing.T) {
 		root := t.TempDir()
 		writeJSONFile(t, filepath.Join(root, "putnami.workspace.json"), map[string]any{"name": "ws"})
 		writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{"name": "@putnami/cloud"})
-		got, ok := findActiveProject(root, root)
+		got, ok := clicore.FindActiveProject(root, root)
 		if ok || got != "" {
 			t.Errorf("findActiveProject at workspace root = (%q, %v), want (\"\", false)", got, ok)
 		}
@@ -2978,7 +2978,7 @@ func TestFindActiveProject(t *testing.T) {
 		writeJSONFile(t, filepath.Join(root, "ws", "putnami.workspace.json"), map[string]any{"name": "ws"})
 		// A putnami.json sits OUTSIDE the workspace root.
 		writeJSONFile(t, filepath.Join(root, "putnami.json"), map[string]any{"name": "outside-project"})
-		got, ok := findActiveProject(root, filepath.Join(root, "ws"))
+		got, ok := clicore.FindActiveProject(root, filepath.Join(root, "ws"))
 		if ok || got != "" {
 			t.Errorf("findActiveProject outside workspace = (%q, %v), want (\"\", false)", got, ok)
 		}
@@ -2987,7 +2987,7 @@ func TestFindActiveProject(t *testing.T) {
 	t.Run("returns false at filesystem root when nothing found", func(t *testing.T) {
 		// Sandbox with no putnami.* files; walk must terminate cleanly.
 		root := t.TempDir()
-		got, ok := findActiveProject(root, "")
+		got, ok := clicore.FindActiveProject(root, "")
 		if ok || got != "" {
 			t.Errorf("findActiveProject(%s) = (%q, %v), want (\"\", false)", root, got, ok)
 		}
@@ -3066,7 +3066,7 @@ func TestExtensionManifestShellTestVerbIsFileActivated(t *testing.T) {
 // TestExtensionManifestHasNoClassicDeploy pins that the classic deploy is gone:
 // no `putnami deploy` workspace verb, no `cloud sync`, no deploy-publish task,
 // and `cloud deploy` declares only the flags that `deploy status` and
-// `deploy publish-v2` read.
+// `deploy publish` read.
 func TestExtensionManifestHasNoClassicDeploy(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
 	if err != nil {

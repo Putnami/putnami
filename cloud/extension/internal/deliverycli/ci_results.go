@@ -24,21 +24,21 @@ const ciResultsOutputLines = 20
 type CIRunResultsResponse struct {
 	RunID                 string                `json:"runId"`
 	SessionID             string                `json:"sessionId,omitempty"`
-	Tests                 []CIRunTestTask       `json:"tests"`
+	Tests                 []ciRunTestTask       `json:"tests"`
 	ElidedTestTasks       int                   `json:"elidedTestTasks"`
 	OmittedCases          int                   `json:"omittedCases"`
-	Coverage              []CIRunCoverage       `json:"coverage"`
+	Coverage              []ciRunCoverage       `json:"coverage"`
 	ElidedCoverage        int                   `json:"elidedCoverage"`
-	Diagnostics           []CIRunDiagnosticTask `json:"diagnostics"`
+	Diagnostics           []ciRunDiagnosticTask `json:"diagnostics"`
 	ElidedDiagnosticTasks int                   `json:"elidedDiagnosticTasks"`
-	Publications          []CIRunPublication    `json:"publications"`
+	Publications          []ciRunPublication    `json:"publications"`
 	ElidedPublications    int                   `json:"elidedPublications"`
 	MalformedLines        int                   `json:"malformedLines"`
 	DerivedAt             time.Time             `json:"derivedAt"`
 }
 
-// CIRunTestTask is one test task and its cases, failed first.
-type CIRunTestTask struct {
+// ciRunTestTask is one test task and its cases, failed first.
+type ciRunTestTask struct {
 	Key       string          `json:"key"`
 	Project   string          `json:"project"`
 	ProjectID string          `json:"projectId,omitempty"`
@@ -49,11 +49,11 @@ type CIRunTestTask struct {
 	Skipped   int             `json:"skipped"`
 	Dropped   int             `json:"dropped,omitempty"`
 	Omitted   int             `json:"omitted,omitempty"`
-	Cases     []CIRunTestCase `json:"cases"`
+	Cases     []ciRunTestCase `json:"cases"`
 }
 
-// CIRunTestCase is one test case.
-type CIRunTestCase struct {
+// ciRunTestCase is one test case.
+type ciRunTestCase struct {
 	Name            string `json:"name"`
 	Suite           string `json:"suite"`
 	Status          string `json:"status"`
@@ -64,8 +64,8 @@ type CIRunTestCase struct {
 	Line            int64  `json:"line,omitempty"`
 }
 
-// CIRunCoverage is one task's coverage summary.
-type CIRunCoverage struct {
+// ciRunCoverage is one task's coverage summary.
+type ciRunCoverage struct {
 	Key            string   `json:"key"`
 	Project        string   `json:"project"`
 	ProjectID      string   `json:"projectId,omitempty"`
@@ -78,8 +78,8 @@ type CIRunCoverage struct {
 	BelowThreshold bool     `json:"belowThreshold,omitempty"`
 }
 
-// CIRunDiagnosticTask is one task's lint counts and diagnostics.
-type CIRunDiagnosticTask struct {
+// ciRunDiagnosticTask is one task's lint counts and diagnostics.
+type ciRunDiagnosticTask struct {
 	Key       string            `json:"key"`
 	Project   string            `json:"project"`
 	ProjectID string            `json:"projectId,omitempty"`
@@ -89,11 +89,11 @@ type CIRunDiagnosticTask struct {
 	Warnings  int               `json:"warnings"`
 	Infos     int               `json:"infos"`
 	Omitted   int               `json:"omitted,omitempty"`
-	Items     []CIRunDiagnostic `json:"items"`
+	Items     []ciRunDiagnostic `json:"items"`
 }
 
-// CIRunDiagnostic is one diagnostic.
-type CIRunDiagnostic struct {
+// ciRunDiagnostic is one diagnostic.
+type ciRunDiagnostic struct {
 	Severity string `json:"severity"`
 	Code     string `json:"code,omitempty"`
 	File     string `json:"file,omitempty"`
@@ -102,8 +102,8 @@ type CIRunDiagnostic struct {
 	Message  string `json:"message"`
 }
 
-// CIRunPublication is one published artifact or release member.
-type CIRunPublication struct {
+// ciRunPublication is one published artifact or release member.
+type ciRunPublication struct {
 	Key           string   `json:"key"`
 	Project       string   `json:"project"`
 	ProjectID     string   `json:"projectId,omitempty"`
@@ -220,7 +220,7 @@ func ciRenderResultTests(ioctx clicore.IO, r *CIRunResultsResponse) {
 	}
 }
 
-func ciRenderResultOutput(ioctx clicore.IO, c CIRunTestCase) {
+func ciRenderResultOutput(ioctx clicore.IO, c ciRunTestCase) {
 	output := strings.TrimRight(c.Output, "\n")
 	if output == "" {
 		return
@@ -323,7 +323,7 @@ func ciRenderResultPublications(ioctx clicore.IO, r *CIRunResultsResponse) {
 	}
 }
 
-func ciResultCaseName(c CIRunTestCase) string {
+func ciResultCaseName(c ciRunTestCase) string {
 	if c.Suite == "" {
 		return c.Name
 	}

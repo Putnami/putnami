@@ -32,9 +32,9 @@ const (
 	dbStatusCallBudget = 240
 )
 
-// DBDatabase is one database of the workspace inventory. GrantLevel is the
+// dbDatabase is one database of the workspace inventory. GrantLevel is the
 // level of the caller's active grant on it, empty without one.
-type DBDatabase struct {
+type dbDatabase struct {
 	Name       string
 	Engine     string
 	Schemas    []string
@@ -42,9 +42,9 @@ type DBDatabase struct {
 	GrantUntil *time.Time
 }
 
-// DBBinding is one datasource a workload declares in one environment, and the
+// dbBinding is one datasource a workload declares in one environment, and the
 // database the ledger resolved it to. Database is empty until it is ready.
-type DBBinding struct {
+type dbBinding struct {
 	Environment string
 	Workload    string
 	Logical     string
@@ -52,29 +52,29 @@ type DBBinding struct {
 	Ready       bool
 }
 
-// DBBindingRead is what the ledger answered for one workload in one
+// dbBindingRead is what the ledger answered for one workload in one
 // environment: its bindings, or why they could not be read.
-type DBBindingRead struct {
+type dbBindingRead struct {
 	Environment string
 	Workload    string
-	Bindings    []DBBinding
+	Bindings    []dbBinding
 	Err         error
 }
 
-// DBStatusInput is what a db status folds. Declared is false when
+// dbStatusInput is what a db status folds. Declared is false when
 // putnami.ci.json selects no workload, so no binding was read; DeclareErr is
 // why putnami.ci.json could not be read. Unread names the "<env> <workload>"
 // pairs left unread because the status reached its call budget.
-type DBStatusInput struct {
-	Databases  []DBDatabase
+type dbStatusInput struct {
+	Databases  []dbDatabase
 	Declared   bool
 	DeclareErr error
-	Reads      []DBBindingRead
+	Reads      []dbBindingRead
 	Unread     []string
 }
 
-// DBMetrics is what the read-only catalog query of a database answers.
-type DBMetrics struct {
+// dbMetrics is what the read-only catalog query of a database answers.
+type dbMetrics struct {
 	SizeBytes   int64
 	Tables      int
 	Connections int
@@ -91,7 +91,7 @@ func DBStatusNode(params map[string]any, workspaceRoot string, env map[string]st
 	if err != nil {
 		return clicore.UnknownStatus("db", "db", err, "")
 	}
-	return DBStatusFrom(input)
+	return dbStatusFrom(input)
 }
 
 // dbStatus serves `putnami cloud db status [<db>]`.
@@ -115,7 +115,7 @@ func dbStatus(params map[string]any, args []string, workspaceRoot string, env ma
 		if err != nil {
 			return clicore.WriteStatus(params, ioctx, clicore.UnknownStatus("db", "db", err, ""))
 		}
-		return clicore.WriteStatus(params, ioctx, DBStatusFrom(input))
+		return clicore.WriteStatus(params, ioctx, dbStatusFrom(input))
 	}
 	name := names[0]
 	if err != nil {
@@ -125,23 +125,23 @@ func dbStatus(params map[string]any, args []string, workspaceRoot string, env ma
 	if !found {
 		return clicore.NewError(fmt.Sprintf("database %q is not in this workspace's inventory; run 'putnami cloud db status' to see the databases", name), clicore.ExitUsage)
 	}
-	var metrics *DBMetrics
+	var metrics *dbMetrics
 	var metricsErr error
 	if database.GrantLevel != "" {
 		metrics, metricsErr = readDBMetrics(ctx, name)
 	}
-	return clicore.WriteStatus(params, ioctx, DBDatabaseStatusFrom(input, name, metrics, metricsErr))
+	return clicore.WriteStatus(params, ioctx, dbDatabaseStatusFrom(input, name, metrics, metricsErr))
 }
 
 // readDBStatus reads the inventory, then the bindings of every workload
 // putnami.ci.json selects. Only an inventory failure is an error; a binding
-// read that fails stays in its DBBindingRead.
-func readDBStatus(ctx *clicore.WorkspaceContext, workspaceRoot string) (DBStatusInput, error) {
+// read that fails stays in its dbBindingRead.
+func readDBStatus(ctx *clicore.WorkspaceContext, workspaceRoot string) (dbStatusInput, error) {
 	inventory, err := fetchInventory(ctx)
 	if err != nil {
-		return DBStatusInput{}, err
+		return dbStatusInput{}, err
 	}
-	input := DBStatusInput{Databases: dbDatabasesFrom(inventory.Databases)}
+	input := dbStatusInput{Databases: dbDatabasesFrom(inventory.Databases)}
 	workloads, err := declaredDBWorkloads(workspaceRoot)
 	if err != nil {
 		input.DeclareErr = err
@@ -227,7 +227,7 @@ func dbSelectors(raw json.RawMessage) []string {
 // reads run only while a database of the inventory is still unbound: a ledger
 // row keyed by name is an older, resolved one. It answers the reads in
 // workload order and the "<env> <path>" pairs left unread.
-func readDBBindings(ctx *clicore.WorkspaceContext, workloads []dbWorkload, databases []DBDatabase) ([]DBBindingRead, []string) {
+func readDBBindings(ctx *clicore.WorkspaceContext, workloads []dbWorkload, databases []dbDatabase) ([]dbBindingRead, []string) {
 	ctx = dbParallelContext(ctx)
 	read := workloads
 	var unread []string
@@ -237,7 +237,7 @@ func readDBBindings(ctx *clicore.WorkspaceContext, workloads []dbWorkload, datab
 			unread = append(unread, workload.Environment+" "+workload.Path)
 		}
 	}
-	reads := make([]DBBindingRead, len(read))
+	reads := make([]dbBindingRead, len(read))
 	runDBBounded(len(read), func(index int) {
 		reads[index] = readDBBinding(ctx, read[index].Environment, read[index].Path)
 	})
@@ -287,7 +287,7 @@ func dbParallelContext(ctx *clicore.WorkspaceContext) *clicore.WorkspaceContext 
 
 // everyDatabaseBound reports whether each database of the inventory has a
 // binding among reads.
-func everyDatabaseBound(databases []DBDatabase, reads []DBBindingRead) bool {
+func everyDatabaseBound(databases []dbDatabase, reads []dbBindingRead) bool {
 	bound := map[string]bool{}
 	for _, read := range reads {
 		for _, binding := range read.Bindings {
@@ -303,13 +303,13 @@ func everyDatabaseBound(databases []DBDatabase, reads []DBBindingRead) bool {
 }
 
 // errDBUnread marks a workload the call budget left unread; it is reported in
-// DBStatusInput.Unread, not as a failed read.
+// dbStatusInput.Unread, not as a failed read.
 var errDBUnread = errors.New("past the call budget")
 
 // readDBBinding asks the ledger which databases one project binds in one
 // environment.
-func readDBBinding(ctx *clicore.WorkspaceContext, environment, project string) DBBindingRead {
-	read := DBBindingRead{Environment: environment, Workload: project}
+func readDBBinding(ctx *clicore.WorkspaceContext, environment, project string) dbBindingRead {
+	read := dbBindingRead{Environment: environment, Workload: project}
 	api, err := dataClient(ctx)
 	if err != nil {
 		read.Err = err
@@ -327,7 +327,7 @@ func readDBBinding(ctx *clicore.WorkspaceContext, environment, project string) D
 		return read
 	}
 	for _, binding := range clicore.Deref(clicore.Deref(answer).Bindings) {
-		read.Bindings = append(read.Bindings, DBBinding{
+		read.Bindings = append(read.Bindings, dbBinding{
 			Environment: environment,
 			Workload:    project,
 			Logical:     clicore.Deref(binding.LogicalName),
@@ -340,7 +340,7 @@ func readDBBinding(ctx *clicore.WorkspaceContext, environment, project string) D
 
 // readDBMetrics runs the catalog query of `db info` as the caller's grant. A
 // grant the query route no longer honors answers no metrics and no error.
-func readDBMetrics(ctx *clicore.WorkspaceContext, database string) (*DBMetrics, error) {
+func readDBMetrics(ctx *clicore.WorkspaceContext, database string) (*dbMetrics, error) {
 	metrics, err := fetchDatabaseMetrics(ctx, database)
 	if errors.Is(err, errGrantNotInForce) {
 		return nil, nil
@@ -348,7 +348,7 @@ func readDBMetrics(ctx *clicore.WorkspaceContext, database string) (*DBMetrics, 
 	if err != nil {
 		return nil, err
 	}
-	return &DBMetrics{SizeBytes: metrics.SizeBytes, Tables: metrics.Tables, Connections: metrics.Connections}, nil
+	return &dbMetrics{SizeBytes: metrics.SizeBytes, Tables: metrics.Tables, Connections: metrics.Connections}, nil
 }
 
 // runDBBounded calls read once per index, with at most dbStatusParallelism
@@ -368,10 +368,10 @@ func runDBBounded(count int, read func(index int)) {
 	wg.Wait()
 }
 
-func dbDatabasesFrom(items []databaseInventoryItem) []DBDatabase {
-	out := make([]DBDatabase, 0, len(items))
+func dbDatabasesFrom(items []databaseInventoryItem) []dbDatabase {
+	out := make([]dbDatabase, 0, len(items))
 	for _, item := range items {
-		database := DBDatabase{Name: item.Database, Engine: item.Engine, Schemas: item.Schemas}
+		database := dbDatabase{Name: item.Database, Engine: item.Engine, Schemas: item.Schemas}
 		if grant := item.ActiveGrant; grant != nil {
 			database.GrantLevel, database.GrantUntil = grant.Level, grant.ExpiresAt
 		}
@@ -381,27 +381,27 @@ func dbDatabasesFrom(items []databaseInventoryItem) []DBDatabase {
 	return out
 }
 
-func findDBDatabase(databases []DBDatabase, name string) (DBDatabase, bool) {
+func findDBDatabase(databases []dbDatabase, name string) (dbDatabase, bool) {
 	for _, database := range databases {
 		if database.Name == name {
 			return database, true
 		}
 	}
-	return DBDatabase{}, false
+	return dbDatabase{}, false
 }
 
 // dbBindingTally groups the bindings the reads answered.
 type dbBindingTally struct {
 	ready, total int
 	// byDatabase lists the bindings resolved to each database.
-	byDatabase map[string][]DBBinding
+	byDatabase map[string][]dbBinding
 	// pending lists the bindings with no database yet.
-	pending []DBBinding
-	failed  []DBBindingRead
+	pending []dbBinding
+	failed  []dbBindingRead
 }
 
-func tallyDBBindings(reads []DBBindingRead) dbBindingTally {
-	tally := dbBindingTally{byDatabase: map[string][]DBBinding{}}
+func tallyDBBindings(reads []dbBindingRead) dbBindingTally {
+	tally := dbBindingTally{byDatabase: map[string][]dbBinding{}}
 	for _, read := range reads {
 		if read.Err != nil {
 			tally.failed = append(tally.failed, read)
@@ -424,17 +424,17 @@ func tallyDBBindings(reads []DBBindingRead) dbBindingTally {
 
 // complete reports whether every declared workload was read, so a database no
 // binding names is known to be bound by no declared workload.
-func (in DBStatusInput) complete(tally dbBindingTally) bool {
+func (in dbStatusInput) complete(tally dbBindingTally) bool {
 	return in.Declared && in.DeclareErr == nil && len(in.Unread) == 0 && len(tally.failed) == 0
 }
 
-// DBStatusFrom folds the inventory and the binding reads into the db status of
+// dbStatusFrom folds the inventory and the binding reads into the db status of
 // the whole workspace: one check per database, one per binding that has no
 // database yet, and one per read that failed. The state is the worst of the
 // checks. A binding that is not ready degrades the status rather than fail it:
 // the ledger says the database is not attached yet, not that the workload is
 // down.
-func DBStatusFrom(in DBStatusInput) clicore.StatusNode {
+func dbStatusFrom(in dbStatusInput) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "db", Title: "db"}
 	tally := tallyDBBindings(in.Reads)
 	schemas, unbound := 0, 0
@@ -474,11 +474,11 @@ func DBStatusFrom(in DBStatusInput) clicore.StatusNode {
 	return node
 }
 
-// DBDatabaseStatusFrom folds one database into the status
+// dbDatabaseStatusFrom folds one database into the status
 // `putnami cloud db status <db>` prints: its schemas, the workloads that bind
 // it, the caller's grant, and, with that grant, its size, tables and
 // connections. metricsErr is why the catalog query failed.
-func DBDatabaseStatusFrom(in DBStatusInput, name string, metrics *DBMetrics, metricsErr error) clicore.StatusNode {
+func dbDatabaseStatusFrom(in dbStatusInput, name string, metrics *dbMetrics, metricsErr error) clicore.StatusNode {
 	database, _ := findDBDatabase(in.Databases, name)
 	tally := tallyDBBindings(in.Reads)
 	id := "db." + name
@@ -542,7 +542,7 @@ func dbEnvFix(environment string) string {
 
 // dbDatabaseCheck is the check of one database: its engine and schemas, the
 // workloads that bind it, and the caller's grant.
-func dbDatabaseCheck(id, title string, database DBDatabase, in DBStatusInput, tally dbBindingTally) clicore.StatusNode {
+func dbDatabaseCheck(id, title string, database dbDatabase, in dbStatusInput, tally dbBindingTally) clicore.StatusNode {
 	check := clicore.StatusNode{ID: id, Title: title, State: clicore.StatusOK}
 	parts := []string{clicore.FirstString(database.Engine, "unknown engine"), countDB(len(database.Schemas), "schema", "schemas")}
 	bindings := tally.byDatabase[database.Name]
@@ -580,7 +580,7 @@ func dbDatabaseCheck(id, title string, database DBDatabase, in DBStatusInput, ta
 
 // dbPendingCheck is the check of a binding the ledger has not resolved to a
 // database yet.
-func dbPendingCheck(parentID string, binding DBBinding) clicore.StatusNode {
+func dbPendingCheck(parentID string, binding dbBinding) clicore.StatusNode {
 	return clicore.StatusNode{
 		ID:     parentID + "." + binding.Environment + "." + binding.Workload + "." + binding.Logical,
 		Title:  binding.Logical,
@@ -592,7 +592,7 @@ func dbPendingCheck(parentID string, binding DBBinding) clicore.StatusNode {
 
 // dbReadChecks are the unknown checks of what could not be read:
 // putnami.ci.json, a workload's bindings, the workloads past the budget.
-func dbReadChecks(parentID string, in DBStatusInput, tally dbBindingTally) []clicore.StatusNode {
+func dbReadChecks(parentID string, in dbStatusInput, tally dbBindingTally) []clicore.StatusNode {
 	var out []clicore.StatusNode
 	if in.DeclareErr != nil {
 		out = append(out, clicore.UnknownStatus(parentID+".bindings", "bindings", in.DeclareErr, ""))

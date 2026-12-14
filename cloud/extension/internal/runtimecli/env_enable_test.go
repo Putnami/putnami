@@ -266,17 +266,17 @@ func runEnvEnable(t *testing.T, root string, srv *httptest.Server, params map[st
 	return cap, err
 }
 
-func decodeEnableResult(t *testing.T, lines []string) EnvEnableResult {
+func decodeEnableResult(t *testing.T, lines []string) envEnableResult {
 	t.Helper()
-	var result EnvEnableResult
+	var result envEnableResult
 	if err := decodeResultData([]byte(strings.Join(lines, "\n")), &result); err != nil {
 		t.Fatalf("decode %q: %v", lines, err)
 	}
 	return result
 }
 
-func stepsByRow(result EnvEnableResult) map[string][]EnvEnableStep {
-	out := map[string][]EnvEnableStep{}
+func stepsByRow(result envEnableResult) map[string][]envEnableStep {
+	out := map[string][]envEnableStep{}
 	for _, step := range result.Steps {
 		out[step.Row] = append(out[step.Row], step)
 	}

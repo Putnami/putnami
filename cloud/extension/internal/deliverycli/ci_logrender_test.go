@@ -8,7 +8,7 @@ import (
 )
 
 // TestCILogEntryFromKeepsTheJSONLBytes pins the `ci logs --output=jsonl` bytes
-// of a live-tail entry: the generated entry converts into CILogEntry, which
+// of a live-tail entry: the generated entry converts into ciLogEntry, which
 // prints in the server's field order and always writes the timestamp.
 func TestCILogEntryFromKeepsTheJSONLBytes(t *testing.T) {
 	for _, tc := range []struct{ wire, want string }{
@@ -92,7 +92,7 @@ func TestCIEntrySeverityReadsATaskEvent(t *testing.T) {
 		{"an unknown word raises nothing", `{"type":"log","level":"loud","message":"?"}`, ciSeverityUnset},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			entry := CILogEntry{Body: `{"record":"task:event","event":` + tc.event + `}`}
+			entry := ciLogEntry{Body: `{"record":"task:event","event":` + tc.event + `}`}
 			if got := ciEntrySeverity(entry); got != tc.want {
 				t.Fatalf("severity = %v, want %v", got, tc.want)
 			}

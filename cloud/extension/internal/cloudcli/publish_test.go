@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 // The `config publish` command tests live with their source in
@@ -27,7 +29,7 @@ func TestFindAppDir_SkipsSessionWorktrees(t *testing.T) {
 	mustMkdir(t, worktreeApp)
 	writeJSONFile(t, filepath.Join(worktreeApp, "putnami.json"), map[string]any{"name": "apps/api"})
 
-	got, err := findAppDir(workspaceRoot, "api")
+	got, err := clicore.FindAppDir(workspaceRoot, "api")
 	if err != nil {
 		t.Fatalf("findAppDir: %v", err)
 	}
@@ -58,7 +60,7 @@ func TestFindAppDir_ResolvesSymlinkedRoot(t *testing.T) {
 		t.Fatalf("symlink: %v", err)
 	}
 
-	got, err := findAppDir(alias, "api")
+	got, err := clicore.FindAppDir(alias, "api")
 	if err != nil {
 		t.Fatalf("findAppDir(symlinked root): %v", err)
 	}

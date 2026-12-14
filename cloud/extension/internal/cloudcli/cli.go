@@ -103,7 +103,7 @@ type runtimeInfoResponse struct {
 
 var setupAtomicWrite = clicore.WriteFileAtomic
 
-func RunMain(argv []string, ioctx IO) int {
+func RunMain(argv []string, ioctx clicore.IO) int {
 	hasContext := hasArg(argv, "--putnamiContext")
 	env := envOrProcess(ioctx.Env)
 	// PUTNAMI_INTERACTIVE=1 means the parent CLI ran us as a structured command
@@ -146,7 +146,7 @@ func RunMain(argv []string, ioctx IO) int {
 		}
 	}
 
-	commandIO := IO{
+	commandIO := clicore.IO{
 		Env:         env,
 		Stdout:      firstNonNil(runtimeIO.Stdout, ioctx.Stdout, func(line string) { fmt.Println(line) }),
 		Stderr:      firstNonNil(runtimeIO.Stderr, ioctx.Stderr, func(line string) { fmt.Fprintln(os.Stderr, line) }),
@@ -168,7 +168,7 @@ func RunMain(argv []string, ioctx IO) int {
 		if putnamiMode && !state.resultEmitted {
 			runtimeIO.Result("OK", nil)
 		}
-		return ExitSuccess
+		return clicore.ExitSuccess
 	}
 
 	code := clicore.ExitCode(err)
@@ -248,7 +248,7 @@ func boundRunes(value string, limit int) string {
 	return string(runes[:limit-1]) + "…"
 }
 
-func RunCommand(command string, ioctx IO, args []string) (err error) {
+func RunCommand(command string, ioctx clicore.IO, args []string) (err error) {
 	if command == "__putnami" {
 		return runtimeInfo(args, ioctx)
 	}
@@ -263,7 +263,7 @@ func RunCommand(command string, ioctx IO, args []string) (err error) {
 	// Every project lookup reads the names the native CLI resolved.
 	useWorkspaceProjects(context)
 	defer clicore.UseWorkspaceProjects(nil)
-	params := mergeParams(context.Params, parseFlags(args))
+	params := clicore.MergeParams(context.Params, clicore.ParseFlags(args))
 	params["command"] = commandPath(command, args)
 	if err := clicore.ValidateOutputMode(params); err != nil {
 		return err
@@ -275,7 +275,7 @@ func RunCommand(command string, ioctx IO, args []string) (err error) {
 	adoptContextProject(params, context)
 	workspaceRoot := context.WorkspaceRoot
 	if workspaceRoot == "" {
-		workspaceRoot = envGet(env, "PUTNAMI_WORKSPACE_ROOT")
+		workspaceRoot = clicore.EnvGet(env, "PUTNAMI_WORKSPACE_ROOT")
 	}
 	if workspaceRoot == "" {
 		// Walk up from cwd looking for the workspace's cloud-link. This is
@@ -415,11 +415,11 @@ func RunCommand(command string, ioctx IO, args []string) (err error) {
 	case "publish-deployment":
 		return publishDeployment(params, args, workspaceRoot, env, ioctx)
 	default:
-		return newError("unknown @putnami/cloud command: "+command, ExitUsage)
+		return clicore.NewError("unknown @putnami/cloud command: "+command, clicore.ExitUsage)
 	}
 }
 
-func emitArchivePublishedMember(ioctx IO, published *distributioncli.ArchivePublishResult) error {
+func emitArchivePublishedMember(ioctx clicore.IO, published *distributioncli.ArchivePublishResult) error {
 	if published == nil || ioctx.Artifact == nil {
 		return nil
 	}
@@ -453,9 +453,9 @@ func emitArchivePublishedMember(ioctx IO, published *distributioncli.ArchivePubl
 // runtimeInfo implements the reserved runtime handshake. It deliberately
 // bypasses context loading and event emission because the core probes an
 // extension before it has selected a workspace, task, or event protocol.
-func runtimeInfo(args []string, ioctx IO) error {
+func runtimeInfo(args []string, ioctx clicore.IO) error {
 	if len(args) != 1 || args[0] != "runtime-info" {
-		return newError("unknown @putnami/cloud internal runtime command; expected \"runtime-info\"", ExitUsage)
+		return clicore.NewError("unknown @putnami/cloud internal runtime command; expected \"runtime-info\"", clicore.ExitUsage)
 	}
 
 	data, err := json.Marshal(runtimeInfoResponse{
@@ -475,7 +475,7 @@ func runtimeInfo(args []string, ioctx IO) error {
 
 // help lists the public root: exactly the entries of publicEntries. Hidden
 // aliases, machine commands and operator commands never appear.
-func help(params map[string]any, ioctx IO) {
+func help(params map[string]any, ioctx clicore.IO) {
 	commands := make([]map[string]string, 0, len(publicEntries))
 	for _, entry := range publicEntries {
 		commands = append(commands, map[string]string{
@@ -485,7 +485,7 @@ func help(params map[string]any, ioctx IO) {
 		})
 	}
 	if clicore.StructuredOutput(params) {
-		writeResult(map[string]any{"commands": commands}, params, ioctx, "")
+		clicore.WriteResult(map[string]any{"commands": commands}, params, ioctx, "")
 		return
 	}
 	width := 0
@@ -507,7 +507,7 @@ func resultParamsFor(command string, args []string, env map[string]string) map[s
 	if err != nil {
 		context = putnamiContext{Params: map[string]any{}}
 	}
-	params := mergeParams(context.Params, parseFlags(args))
+	params := clicore.MergeParams(context.Params, clicore.ParseFlags(args))
 	params["command"] = commandPath(command, args)
 	return params
 }
@@ -525,10 +525,10 @@ func shouldEmitStructuredFailure(params map[string]any) bool {
 		return mode.IsStructured()
 	}
 	raw := strings.TrimSpace(clicore.StringParam(params, "output"))
-	return truthy(param(params, "json")) || raw == string(protocolcli.OutputJSON) || raw == string(protocolcli.OutputJSONL)
+	return clicore.Truthy(clicore.Param(params, "json")) || raw == string(protocolcli.OutputJSON) || raw == string(protocolcli.OutputJSONL)
 }
 
-func login(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
+func login(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	res, err := identitycli.Login(params, env, ioctx)
 	if err != nil {
 		return err
@@ -561,20 +561,20 @@ func login(params map[string]any, workspaceRoot string, env map[string]string, i
 			ioctx.TTY("  " + followup + "\n")
 		}
 	}
-	writeResult(result, params, ioctx, res.Message)
+	clicore.WriteResult(result, params, ioctx, res.Message)
 	if followup != "" && !clicore.StructuredOutput(params) {
 		ioctx.Stdout(followup)
 	}
 	return nil
 }
 
-func logout(params map[string]any, env map[string]string, ioctx IO) error {
-	endpoints := authEndpoints(params, env, ioctx.Client, "")
-	clientID := stringParam(params, "client-id", "clientId")
+func logout(params map[string]any, env map[string]string, ioctx clicore.IO) error {
+	endpoints := clicore.AuthEndpoints(params, env, ioctx.Client, "")
+	clientID := clicore.StringParam(params, "client-id", "clientId")
 	if clientID == "" {
 		clientID = "putnami-cli"
 	}
-	auth, err := readAuth(env, false)
+	auth, err := clicore.ReadAuth(env, false)
 	if err != nil {
 		return err
 	}
@@ -601,26 +601,26 @@ func logout(params map[string]any, env map[string]string, ioctx IO) error {
 			ioctx.Stderr("warning: remote token revocation failed: " + err.Error())
 		}
 	}
-	if err := removeAuth(env); err != nil {
+	if err := clicore.RemoveAuth(env); err != nil {
 		return err
 	}
-	writeResult(map[string]any{"authenticated": false}, params, ioctx, identitycli.SignedOutMessage)
+	clicore.WriteResult(map[string]any{"authenticated": false}, params, ioctx, identitycli.SignedOutMessage)
 	return nil
 }
 
 // whoami is `putnami cloud whoami`: the session on this machine and the
 // workspace this repository is linked to, as one status.
-func whoami(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
+func whoami(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	return identitycli.WhoAmI(params, workspaceRoot, env, ioctx)
 }
 
-func setup(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
+func setup(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	// --auto is the idempotent "ensure" mode run during workspace install:
 	// it configures Cloud only when this repo
 	// already knows its workspace and the user is signed in, it never creates a
 	// workspace, and it never fails the surrounding install. Plain `cloud setup`
 	// keeps the interactive auto-create-and-link behavior and surfaces errors.
-	auto := boolParam(params, false, "auto")
+	auto := clicore.BoolParam(params, false, "auto")
 
 	linkedWorkspace, err := setupLinkedWorkspace(params, workspaceRoot)
 	if err != nil {
@@ -652,7 +652,7 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		}
 	}
 
-	cacheEnabled := boolParam(params, true, "cache")
+	cacheEnabled := clicore.BoolParam(params, true, "cache")
 	var cacheCfg *deliverycli.CacheConfig
 	if cacheEnabled {
 		cacheCfg, err = deliverycli.BuildCacheConfig(params, env)
@@ -661,11 +661,11 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		}
 	}
 
-	auth, err := activeAuth(params, env, ioctx)
+	auth, err := clicore.ActiveAuth(params, env, ioctx)
 	if err != nil {
 		return autoFail(auto, params, ioctx, err)
 	}
-	controlURL := controlPlaneBaseURL(params, env, valueString(linkedWorkspace, "control_plane_url"))
+	controlURL := clicore.ControlPlaneBaseURL(params, env, clicore.ValueString(linkedWorkspace, "control_plane_url"))
 	if workspaceID != "" && !clicore.IsWorkspaceID(workspaceID) {
 		// --workspace <slug|name>: resolve it once, here, so the link records
 		// the id every other command and scope_ref check keys on.
@@ -695,18 +695,18 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		// (see the self-bootstrap path in iam handlers). --organization
 		// overrides the default for users who want the workspace under a
 		// non-personal org.
-		name := stringParam(params, "workspace-name", "workspaceName")
+		name := clicore.StringParam(params, "workspace-name", "workspaceName")
 		if name == "" {
 			name = deriveWorkspaceName(workspaceRoot)
 		}
 		if name == "" {
-			return newError("cloud setup requires --workspace <id> or a workspace name (set putnami.json's \"name\" or pass --workspace-name)", ExitUsage)
+			return clicore.NewError("cloud setup requires --workspace <id> or a workspace name (set putnami.json's \"name\" or pass --workspace-name)", clicore.ExitUsage)
 		}
 		request := identityapi.CreateWorkspaceRequest{Name: &name}
-		if org := stringParam(params, "organization", "organizationId"); org != "" {
+		if org := clicore.StringParam(params, "organization", "organizationId"); org != "" {
 			request.OrganizationId = &org
 		}
-		if repo := stringParam(params, "repository"); repo != "" {
+		if repo := clicore.StringParam(params, "repository"); repo != "" {
 			request.Repository = &repo
 		}
 		// Without --slug the request carries no slug, and identity-api derives
@@ -720,7 +720,7 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		}
 		workspaceID = clicore.Deref(workspace.Id)
 		if workspaceID == "" {
-			return newError("workspace creation returned no id", ExitAPI)
+			return clicore.NewError("workspace creation returned no id", clicore.ExitAPI)
 		}
 	}
 
@@ -728,9 +728,9 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		"version":           1,
 		"control_plane_url": controlURL,
 		"workspace_id":      workspaceID,
-		"workspace_name":    firstString(stringParam(params, "workspace-name", "workspaceName"), clicore.Deref(workspace.Name)),
-		"environment":       firstString(stringParam(params, "environment"), "prod"),
-		"repository":        firstString(stringParam(params, "repository"), clicore.Deref(workspace.Repository)),
+		"workspace_name":    clicore.FirstString(clicore.StringParam(params, "workspace-name", "workspaceName"), clicore.Deref(workspace.Name)),
+		"environment":       clicore.FirstString(clicore.StringParam(params, "environment"), "prod"),
+		"repository":        clicore.FirstString(clicore.StringParam(params, "repository"), clicore.Deref(workspace.Repository)),
 		"linked_at":         ioctx.Now().UTC().Format(time.RFC3339Nano),
 	}
 	// Cloud setup links the workspace and nothing else: the memory and
@@ -744,7 +744,7 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 		return autoFail(auto, params, ioctx, err)
 	}
 
-	result := map[string]any{"configured": true, "workspace": linkData, "path": linkPath(workspaceRoot)}
+	result := map[string]any{"configured": true, "workspace": linkData, "path": clicore.LinkPath(workspaceRoot)}
 	message := fmt.Sprintf("Configured Putnami Cloud workspace %s (%s).", workspaceID, linkData["environment"])
 
 	// Setup is the one-stop "configure this repository for Cloud" entrypoint:
@@ -768,7 +768,7 @@ func setup(params map[string]any, workspaceRoot string, env map[string]string, i
 	}
 	result["registries"] = distributioncli.RegistriesSummary(state)
 
-	writeResult(result, params, ioctx, message)
+	clicore.WriteResult(result, params, ioctx, message)
 	return nil
 }
 
@@ -781,8 +781,8 @@ func setupCacheModeText(mode string) string {
 	return "mode " + mode
 }
 
-func install(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
-	link, ok, err := readManifestLink(workspaceRoot)
+func install(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
+	link, ok, err := clicore.ReadManifestLink(workspaceRoot)
 	if err != nil {
 		return err
 	}
@@ -797,12 +797,12 @@ func install(params map[string]any, workspaceRoot string, env map[string]string,
 		return err
 	}
 	cacheWritten := false
-	if boolParam(params, true, "cache") {
+	if clicore.BoolParam(params, true, "cache") {
 		cacheCfg, err := deliverycli.ReadCacheConfig(workspaceRoot)
 		if err != nil {
 			return err
 		}
-		if cacheCfg == nil || truthy(param(params, "force")) {
+		if cacheCfg == nil || clicore.Truthy(clicore.Param(params, "force")) {
 			cacheCfg, err = deliverycli.BuildCacheConfig(params, env)
 			if err != nil {
 				return err
@@ -821,23 +821,23 @@ func install(params map[string]any, workspaceRoot string, env map[string]string,
 	result := map[string]any{
 		"configured":       true,
 		"workspace":        linkData,
-		"path":             linkPath(workspaceRoot),
+		"path":             clicore.LinkPath(workspaceRoot),
 		"cache_configured": cacheWritten,
 		"registries":       distributioncli.RegistriesSummary(state),
 	}
-	writeResult(result, params, ioctx, "Putnami Cloud local setup is ready.")
+	clicore.WriteResult(result, params, ioctx, "Putnami Cloud local setup is ready.")
 	return nil
 }
 
 func normalizedManifestLink(link map[string]any) map[string]any {
 	return map[string]any{
 		"version":           1,
-		"control_plane_url": firstString(valueString(link, "control_plane_url"), DefaultControlPlaneURL),
-		"workspace_id":      valueString(link, "workspace_id"),
-		"workspace_name":    valueString(link, "workspace_name"),
-		"environment":       firstString(valueString(link, "environment"), "prod"),
-		"repository":        valueString(link, "repository"),
-		"linked_at":         valueString(link, "linked_at"),
+		"control_plane_url": clicore.FirstString(clicore.ValueString(link, "control_plane_url"), clicore.DefaultControlPlaneURL),
+		"workspace_id":      clicore.ValueString(link, "workspace_id"),
+		"workspace_name":    clicore.ValueString(link, "workspace_name"),
+		"environment":       clicore.FirstString(clicore.ValueString(link, "environment"), "prod"),
+		"repository":        clicore.ValueString(link, "repository"),
+		"linked_at":         clicore.ValueString(link, "linked_at"),
 	}
 }
 
@@ -845,7 +845,7 @@ func normalizedManifestLink(link map[string]any) map[string]any {
 // automation never breaks setup on a transient failure (offline, expired
 // session, control-plane hiccup). Without --auto the error is returned
 // unchanged.
-func autoFail(auto bool, params map[string]any, ioctx IO, err error) error {
+func autoFail(auto bool, params map[string]any, ioctx clicore.IO, err error) error {
 	if err == nil || !auto {
 		return err
 	}
@@ -855,8 +855,8 @@ func autoFail(auto bool, params map[string]any, ioctx IO, err error) error {
 // autoSetupSkip reports a no-op `cloud setup --auto` run and returns nil. The
 // reason is surfaced as the human message and the reason field of the JSON
 // envelope.
-func autoSetupSkip(params map[string]any, ioctx IO, reason string) error {
-	writeResult(map[string]any{
+func autoSetupSkip(params map[string]any, ioctx clicore.IO, reason string) error {
+	clicore.WriteResult(map[string]any{
 		"configured": false,
 		"skipped":    true,
 		"reason":     reason,
@@ -868,7 +868,7 @@ func autoSetupSkip(params map[string]any, ioctx IO, reason string) error {
 // network round-trip, so `cloud setup --auto` can skip cleanly on an
 // unauthenticated checkout instead of erroring.
 func hasStoredAuth(env map[string]string) bool {
-	auth, err := readAuth(env, false)
+	auth, err := clicore.ReadAuth(env, false)
 	return err == nil && auth != nil && auth.AccessToken != ""
 }
 
@@ -876,7 +876,7 @@ func setupLinkedWorkspace(params map[string]any, workspaceRoot string) (map[stri
 	if link, ok, err := workspaceLinkParam(params, "workspace", "workspaceId"); ok || err != nil {
 		return link, err
 	}
-	link, ok, err := readManifestLink(workspaceRoot)
+	link, ok, err := clicore.ReadManifestLink(workspaceRoot)
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -890,15 +890,15 @@ func setupWorkspaceID(params map[string]any, link map[string]any) (string, error
 	if link == nil {
 		return "", nil
 	}
-	id := strings.TrimSpace(valueString(link, "workspace_id"))
+	id := strings.TrimSpace(clicore.ValueString(link, "workspace_id"))
 	if id == "" {
-		return "", newError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", ExitUsage)
+		return "", clicore.NewError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", clicore.ExitUsage)
 	}
 	return id, nil
 }
 
 func workspaceLinkParam(params map[string]any, names ...string) (map[string]any, bool, error) {
-	value := param(params, names...)
+	value := clicore.Param(params, names...)
 	if value == nil {
 		return nil, false, nil
 	}
@@ -906,38 +906,38 @@ func workspaceLinkParam(params map[string]any, names ...string) (map[string]any,
 	if !ok {
 		return nil, true, nil
 	}
-	if strings.TrimSpace(valueString(link, "workspace_id")) == "" {
-		return nil, true, newError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", ExitUsage)
+	if strings.TrimSpace(clicore.ValueString(link, "workspace_id")) == "" {
+		return nil, true, clicore.NewError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", clicore.ExitUsage)
 	}
 	return link, true, nil
 }
 
 func workspaceIDParam(params map[string]any, names ...string) (string, bool, error) {
-	value := param(params, names...)
+	value := clicore.Param(params, names...)
 	if value == nil {
 		return "", false, nil
 	}
 	if link, ok := value.(map[string]any); ok {
-		id := strings.TrimSpace(valueString(link, "workspace_id"))
+		id := strings.TrimSpace(clicore.ValueString(link, "workspace_id"))
 		if id == "" {
-			return "", true, newError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", ExitUsage)
+			return "", true, clicore.NewError("Putnami Cloud workspace config missing workspace_id; run `putnami cloud setup --workspace <id>`", clicore.ExitUsage)
 		}
 		return id, true, nil
 	}
-	return strings.TrimSpace(stringValue(value)), true, nil
+	return strings.TrimSpace(clicore.StringValue(value)), true, nil
 }
 
-func workspaceToken(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
-	purpose := strings.ToLower(strings.TrimSpace(stringParam(params, "for")))
-	if purpose == "" && truthy(param(params, "for-registry", "forRegistry")) {
+func workspaceToken(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
+	purpose := strings.ToLower(strings.TrimSpace(clicore.StringParam(params, "for")))
+	if purpose == "" && clicore.Truthy(clicore.Param(params, "for-registry", "forRegistry")) {
 		purpose = "registry"
 	}
-	if param(params, "for-cache", "forCache") != nil {
-		return newError("unknown cloud token flag --for-cache; use `--for cache`", ExitUsage)
+	if clicore.Param(params, "for-cache", "forCache") != nil {
+		return clicore.NewError("unknown cloud token flag --for-cache; use `--for cache`", clicore.ExitUsage)
 	}
 	// The unscoped operator bearer (--global) left the public CLI for
 	// `putnami operator token --global`.
-	if truthy(param(params, "global")) {
+	if clicore.Truthy(clicore.Param(params, "global")) {
 		return movedToOperator("token --global", "putnami operator token --global")
 	}
 	// Registry token recipes use --for npm|go|oci|put ("registry" stays accepted
@@ -949,13 +949,13 @@ func workspaceToken(params map[string]any, workspaceRoot string, env map[string]
 		return distributioncli.RegistryToken(params, workspaceRoot, env, ioctx)
 	}
 	if purpose != "" && purpose != "cache" {
-		return newError(fmt.Sprintf("unknown cloud token purpose %q; expected cache, npm, go, oci, or put", purpose), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("unknown cloud token purpose %q; expected cache, npm, go, oci, or put", purpose), clicore.ExitUsage)
 	}
-	link, err := readCloudLink(workspaceRoot)
+	link, err := clicore.ReadCloudLink(workspaceRoot)
 	if err != nil {
 		return err
 	}
-	workspaceID := stringValue(link["workspace_id"])
+	workspaceID := clicore.StringValue(link["workspace_id"])
 	if purpose == "cache" {
 		token, err := cacheToken(params, env, ioctx, workspaceID)
 		if err != nil {
@@ -968,18 +968,18 @@ func workspaceToken(params map[string]any, workspaceRoot string, env map[string]
 		ioctx.Stdout(token)
 		return nil
 	}
-	auth, err := workspaceAuth(params, env, ioctx, workspaceID)
+	auth, err := clicore.WorkspaceAuth(params, env, ioctx, workspaceID)
 	if err != nil {
 		return err
 	}
 	out := map[string]any{
 		"workspace_id":      workspaceID,
-		"control_plane_url": stringValue(link["control_plane_url"]),
+		"control_plane_url": clicore.StringValue(link["control_plane_url"]),
 		"access_token":      auth.AccessToken,
 		"token_type":        auth.TokenType,
 		"expires_at":        auth.ExpiresAt,
 	}
-	writeResult(out, params, ioctx, "Minted cloud token for workspace "+workspaceID+".")
+	clicore.WriteResult(out, params, ioctx, "Minted cloud token for workspace "+workspaceID+".")
 	return nil
 }
 
@@ -988,14 +988,14 @@ func workspaceToken(params map[string]any, workspaceRoot string, env map[string]
 // creates no API key: its own access token, refreshed when it expired, is the
 // cache bearer, and it must be bound to workspaceID. Every other session mints
 // a cache.read bearer through a short-lived API key.
-func cacheToken(params map[string]any, env map[string]string, ioctx IO, workspaceID string) (string, error) {
+func cacheToken(params map[string]any, env map[string]string, ioctx clicore.IO, workspaceID string) (string, error) {
 	session, err := clicore.ActiveAuth(params, env, ioctx)
 	if err != nil {
 		return "", err
 	}
 	if delegation, ok := clicore.DelegationOf(session); ok {
 		if delegation.WorkspaceID != workspaceID {
-			return "", newError(fmt.Sprintf("this session is delegated for workspace %s, and the workspace link names %s; sign in again through the MCP connection of workspace %s", delegation.WorkspaceID, workspaceID, workspaceID), ExitAuth)
+			return "", clicore.NewError(fmt.Sprintf("this session is delegated for workspace %s, and the workspace link names %s; sign in again through the MCP connection of workspace %s", delegation.WorkspaceID, workspaceID, workspaceID), clicore.ExitAuth)
 		}
 		return session.AccessToken, nil
 	}
@@ -1040,10 +1040,10 @@ func workspaceSetupFollowup(workspaceRoot string) string {
 }
 
 func hasWorkspaceLink(workspaceRoot string) bool {
-	if link, ok, err := readManifestLink(workspaceRoot); err == nil && ok {
-		return stringValue(link["workspace_id"]) != ""
+	if link, ok, err := clicore.ReadManifestLink(workspaceRoot); err == nil && ok {
+		return clicore.StringValue(link["workspace_id"]) != ""
 	}
-	data, err := os.ReadFile(linkPath(workspaceRoot))
+	data, err := os.ReadFile(clicore.LinkPath(workspaceRoot))
 	if err != nil {
 		return false
 	}
@@ -1051,7 +1051,7 @@ func hasWorkspaceLink(workspaceRoot string) bool {
 	if err := json.Unmarshal(data, &link); err != nil {
 		return false
 	}
-	return stringValue(link["workspace_id"]) != "" && stringValue(link["control_plane_url"]) != ""
+	return clicore.StringValue(link["workspace_id"]) != "" && clicore.StringValue(link["control_plane_url"]) != ""
 }
 
 type stagedSetupFile struct {
@@ -1085,7 +1085,7 @@ func prepareSetupLink(workspaceRoot string, linkData map[string]any) (func() err
 	}
 	files := []stagedSetupFile{
 		{path: manifest, data: manifestOut, mode: 0o644},
-		{path: linkPath(workspaceRoot), data: append(linkDataJSON, '\n'), mode: 0o644},
+		{path: clicore.LinkPath(workspaceRoot), data: append(linkDataJSON, '\n'), mode: 0o644},
 	}
 	for index := range files {
 		current, readErr := os.ReadFile(files[index].path)
@@ -1130,7 +1130,7 @@ func prepareSetupLink(workspaceRoot string, linkData map[string]any) (func() err
 }
 
 func writeLinkCache(workspaceRoot string, linkData map[string]any) error {
-	file := linkPath(workspaceRoot)
+	file := clicore.LinkPath(workspaceRoot)
 	data, err := json.MarshalIndent(linkData, "", "  ")
 	if err != nil {
 		return err
@@ -1168,12 +1168,12 @@ func marshalManifestWorkspaceLink(linkData map[string]any) ([]byte, error) {
 		WorkspaceID     string `json:"workspace_id"`
 		ControlPlaneURL string `json:"control_plane_url,omitempty"`
 	}
-	controlPlaneURL := stringValue(linkData["control_plane_url"])
-	if controlPlaneURL == DefaultControlPlaneURL {
+	controlPlaneURL := clicore.StringValue(linkData["control_plane_url"])
+	if controlPlaneURL == clicore.DefaultControlPlaneURL {
 		controlPlaneURL = ""
 	}
 	return json.MarshalIndent(manifestWorkspaceLink{
-		WorkspaceID:     stringValue(linkData["workspace_id"]),
+		WorkspaceID:     clicore.StringValue(linkData["workspace_id"]),
 		ControlPlaneURL: controlPlaneURL,
 	}, "", "  ")
 }
@@ -1190,10 +1190,10 @@ func findCloudLinkRoot(start string) (string, bool) {
 	}
 	dir := start
 	for {
-		if _, err := os.Stat(filepath.Join(dir, LinkFileRelative)); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, clicore.LinkFileRelative)); err == nil {
 			return dir, true
 		}
-		if _, ok, err := readManifestLink(dir); err == nil && ok {
+		if _, ok, err := clicore.ReadManifestLink(dir); err == nil && ok {
 			return dir, true
 		}
 		parent := filepath.Dir(dir)
@@ -1279,7 +1279,7 @@ func workspaceName(workspaceRoot string) string {
 	if err := json.Unmarshal(data, &ws); err != nil {
 		return ""
 	}
-	return stringValue(ws["name"])
+	return clicore.StringValue(ws["name"])
 }
 
 type putnamiContext struct {
@@ -1319,7 +1319,7 @@ func loadContext(argv []string, env map[string]string) (putnamiContext, error) {
 			return ctx, nil
 		}
 	}
-	return putnamiContext{WorkspaceRoot: envGet(env, "PUTNAMI_WORKSPACE_ROOT"), Params: map[string]any{}}, nil
+	return putnamiContext{WorkspaceRoot: clicore.EnvGet(env, "PUTNAMI_WORKSPACE_ROOT"), Params: map[string]any{}}, nil
 }
 
 // negotiatedEventVersion resolves the runtime event protocol version every line
@@ -1355,7 +1355,7 @@ func resultEventError(resultErr *protocolcli.ResultError, failure error) map[str
 	return nil
 }
 
-func putnamiEventIO(base IO, state *eventState, eventVersion int) IO {
+func putnamiEventIO(base clicore.IO, state *eventState, eventVersion int) clicore.IO {
 	stdout := firstNonNil(base.Stdout, func(line string) { fmt.Println(line) })
 	emitter := runtimeproto.NewEmitterForVersion(eventLineWriter{stdout: stdout}, eventVersion)
 	tty := base.TTY
@@ -1371,7 +1371,7 @@ func putnamiEventIO(base IO, state *eventState, eventVersion int) IO {
 			"message":  state.failureDiagnostic(err),
 		})
 	}
-	return IO{
+	return clicore.IO{
 		Env:         base.Env,
 		Client:      base.Client,
 		Now:         base.Now,
@@ -1632,7 +1632,7 @@ func clientOrDefault(client *http.Client) *http.Client {
 	// withUserAgent also resolves a nil client to http.DefaultClient, and
 	// hardens the shared client so every request through it carries the unified
 	// CLI User-Agent even if a future request builder forgets setUserAgent.
-	return withUserAgent(client)
+	return clicore.WithUserAgent(client)
 }
 
 func nowOrDefault(now func() time.Time) func() time.Time {

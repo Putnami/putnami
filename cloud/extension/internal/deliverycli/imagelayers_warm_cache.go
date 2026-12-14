@@ -59,7 +59,7 @@ func imageLayersSeedWarmStore(workspaceRoot, workspaceDir, destination string, a
 		}
 		relative := filepath.Join(imageLayersWarmStoreDir, artifact.sha256[:imageLayersWarmShardLen], artifact.sha256)
 		source := filepath.Join(root, relative)
-		manifest, err := os.ReadFile(filepath.Join(source, "putnami.extension.json")) //nolint:gosec // G304: exact validated lock digest beneath the configured artifact store
+		manifest, err := os.ReadFile(filepath.Join(source, "putnami.extension.json"))
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -81,7 +81,7 @@ func imageLayersSeedWarmStore(workspaceRoot, workspaceDir, destination string, a
 				err = os.MkdirAll(target, 0o755)
 			case tar.TypeReg:
 				var input *os.File
-				input, err = os.Open(item.blob) //nolint:gosec // G304: bounded validated store walk
+				input, err = os.Open(item.blob)
 				if err == nil {
 					err = imageLayersCopyEntry(input, target, item.size)
 					_ = input.Close()

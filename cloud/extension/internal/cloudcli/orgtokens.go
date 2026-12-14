@@ -39,28 +39,28 @@ const organizationIngestScope = "delivery.ingest"
 // organizationParam is the --organization flag, "" when the command targets
 // the linked workspace.
 func organizationParam(params map[string]any) string {
-	return strings.TrimSpace(stringParam(params, "organization"))
+	return strings.TrimSpace(clicore.StringParam(params, "organization"))
 }
 
 // organizationTokenContext resolves the caller's session and the control-plane
 // base URL. It reads the workspace link only for its control-plane URL, when
 // there is one: an organization token needs no workspace.
-func organizationTokenContext(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) (accessToken, controlURL string, err error) {
-	auth, err := activeAuth(params, env, ioctx)
+func organizationTokenContext(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) (accessToken, controlURL string, err error) {
+	auth, err := clicore.ActiveAuth(params, env, ioctx)
 	if err != nil {
 		return "", "", err
 	}
 	linked := ""
 	if workspaceRoot != "" {
-		if link, err := readCloudLink(workspaceRoot); err == nil {
-			linked = valueString(link, "control_plane_url")
+		if link, err := clicore.ReadCloudLink(workspaceRoot); err == nil {
+			linked = clicore.ValueString(link, "control_plane_url")
 		}
 	}
-	return auth.AccessToken, controlPlaneBaseURL(params, env, linked), nil
+	return auth.AccessToken, clicore.ControlPlaneBaseURL(params, env, linked), nil
 }
 
 func organizationTokensURL(controlURL, organizationID string) string {
-	return controlURL + "/v1/organizations/" + urlPathEscape(organizationID) + "/tokens"
+	return controlURL + "/v1/organizations/" + clicore.URLPathEscape(organizationID) + "/tokens"
 }
 
 // organizationTokenCall sends one call to the organization token routes and
@@ -72,7 +72,7 @@ func organizationTokenCall(client *http.Client, method, target, accessToken stri
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return nil, newError("marshal request body: "+err.Error(), ExitAPI)
+			return nil, clicore.NewError("marshal request body: "+err.Error(), clicore.ExitAPI)
 		}
 		reader = bytes.NewReader(data)
 	}
@@ -91,12 +91,12 @@ func organizationTokenCall(client *http.Client, method, target, accessToken stri
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, newError(fmt.Sprintf("request failed for %s: %s", target, err.Error()), ExitAPI)
+		return nil, clicore.NewError(fmt.Sprintf("request failed for %s: %s", target, err.Error()), clicore.ExitAPI)
 	}
 	defer response.Body.Close()
 	text, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
-		return nil, newError(fmt.Sprintf("request failed for %s: %s", target, err.Error()), ExitAPI)
+		return nil, clicore.NewError(fmt.Sprintf("request failed for %s: %s", target, err.Error()), clicore.ExitAPI)
 	}
 	if response.StatusCode != success && !(success == http.StatusCreated && response.StatusCode == http.StatusOK) {
 		return nil, organizationTokenRefusal(target, response.StatusCode, response.Status, text)
@@ -104,7 +104,7 @@ func organizationTokenCall(client *http.Client, method, target, accessToken stri
 	answer := map[string]any{}
 	if len(bytes.TrimSpace(text)) > 0 {
 		if err := json.Unmarshal(text, &answer); err != nil {
-			return nil, newError(fmt.Sprintf("invalid JSON response from %s (status %d)", target, response.StatusCode), ExitAPI)
+			return nil, clicore.NewError(fmt.Sprintf("invalid JSON response from %s (status %d)", target, response.StatusCode), clicore.ExitAPI)
 		}
 	}
 	return answer, nil
@@ -114,27 +114,27 @@ func organizationTokenCall(client *http.Client, method, target, accessToken stri
 // organization token cannot take: another scope than delivery.ingest and the
 // client bindings of a workspace token.
 func refuseWorkspaceOnlyFlags(params map[string]any) error {
-	if scopes := normalizeScopes(stringParam(params, "scopes")); scopes != "" && scopes != organizationIngestScope {
-		return newError(fmt.Sprintf("cloud token create --organization: an organization token carries the %s scope only, not %q; drop --scopes", organizationIngestScope, scopes), ExitUsage)
+	if scopes := normalizeScopes(clicore.StringParam(params, "scopes")); scopes != "" && scopes != organizationIngestScope {
+		return clicore.NewError(fmt.Sprintf("cloud token create --organization: an organization token carries the %s scope only, not %q; drop --scopes", organizationIngestScope, scopes), clicore.ExitUsage)
 	}
 	for _, flag := range []string{"allowed-clients", "allowed-client-ids"} {
-		if strings.TrimSpace(stringParam(params, flag)) != "" {
-			return newError("cloud token create --organization: an organization token takes no --"+flag, ExitUsage)
+		if strings.TrimSpace(clicore.StringParam(params, flag)) != "" {
+			return clicore.NewError("cloud token create --organization: an organization token takes no --"+flag, clicore.ExitUsage)
 		}
 	}
 	return nil
 }
 
-func organizationTokensCreate(params map[string]any, organizationID, workspaceRoot string, env map[string]string, ioctx IO) error {
-	name := strings.TrimSpace(stringParam(params, "name"))
+func organizationTokensCreate(params map[string]any, organizationID, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
+	name := strings.TrimSpace(clicore.StringParam(params, "name"))
 	if name == "" {
-		return newError("cloud token create requires --name <name>", ExitUsage)
+		return clicore.NewError("cloud token create requires --name <name>", clicore.ExitUsage)
 	}
 	if err := refuseWorkspaceOnlyFlags(params); err != nil {
 		return err
 	}
 	body := map[string]any{"name": name}
-	if raw := strings.TrimSpace(stringParam(params, "expires")); raw != "" {
+	if raw := strings.TrimSpace(clicore.StringParam(params, "expires")); raw != "" {
 		expiresAt, err := machineTokenExpiresAt(raw, ioctx.Now())
 		if err != nil {
 			return err
@@ -149,24 +149,24 @@ func organizationTokensCreate(params map[string]any, organizationID, workspaceRo
 	if err != nil {
 		return err
 	}
-	rawToken := valueString(resp, "raw_token")
+	rawToken := clicore.ValueString(resp, "raw_token")
 	if rawToken == "" {
-		return newError("control plane returned an empty organization token", ExitAPI)
+		return clicore.NewError("control plane returned an empty organization token", clicore.ExitAPI)
 	}
-	organizationID = firstString(valueString(resp, "organization_id"), organizationID)
+	organizationID = clicore.FirstString(clicore.ValueString(resp, "organization_id"), organizationID)
 	out := map[string]any{
-		"id":              valueString(resp, "id"),
-		"name":            firstString(valueString(resp, "name"), name),
-		"prefix":          valueString(resp, "prefix"),
+		"id":              clicore.ValueString(resp, "id"),
+		"name":            clicore.FirstString(clicore.ValueString(resp, "name"), name),
+		"prefix":          clicore.ValueString(resp, "prefix"),
 		"organization_id": organizationID,
-		"tenant_id":       valueString(resp, "tenant_id"),
-		"allowed_scopes":  firstString(valueString(resp, "allowed_scopes"), organizationIngestScope),
-		"expires_at":      valueString(resp, "expires_at"),
-		"created_at":      valueString(resp, "created_at"),
+		"tenant_id":       clicore.ValueString(resp, "tenant_id"),
+		"allowed_scopes":  clicore.FirstString(clicore.ValueString(resp, "allowed_scopes"), organizationIngestScope),
+		"expires_at":      clicore.ValueString(resp, "expires_at"),
+		"created_at":      clicore.ValueString(resp, "created_at"),
 		"raw_token":       rawToken,
 	}
 	if clicore.StructuredOutput(params) {
-		writeResult(out, params, ioctx, "")
+		clicore.WriteResult(out, params, ioctx, "")
 		return nil
 	}
 	for _, line := range organizationTokenCreateLines(name, organizationID, rawToken) {
@@ -213,7 +213,7 @@ func listOrganizationTokens(client *http.Client, controlURL, accessToken, organi
 	return rows, nil
 }
 
-func organizationTokensList(params map[string]any, organizationID, workspaceRoot string, env map[string]string, ioctx IO) error {
+func organizationTokensList(params map[string]any, organizationID, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	accessToken, controlURL, err := organizationTokenContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
 		return err
@@ -224,7 +224,7 @@ func organizationTokensList(params map[string]any, organizationID, workspaceRoot
 	}
 	rows = activeMachineTokens(rows)
 	if clicore.StructuredOutput(params) {
-		writeResult(map[string]any{"organization_id": organizationID, "tokens": rows}, params, ioctx, "")
+		clicore.WriteResult(map[string]any{"organization_id": organizationID, "tokens": rows}, params, ioctx, "")
 		return nil
 	}
 	if len(rows) == 0 {
@@ -234,21 +234,21 @@ func organizationTokensList(params map[string]any, organizationID, workspaceRoot
 	ioctx.Stdout(fmt.Sprintf("%-24s %-28s %-12s %-12s %-12s %s", "NAME", "SCOPES", "CREATED", "EXPIRES", "LAST-USED", "ID"))
 	for _, row := range rows {
 		ioctx.Stdout(fmt.Sprintf("%-24s %-28s %-12s %-12s %-12s %s",
-			truncate(valueString(row, "name"), 24),
-			truncate(valueString(row, "allowed_scopes"), 28),
-			shortTime(valueString(row, "created_at")),
-			expiryLabel(valueString(row, "expires_at")),
-			usageLabel(valueString(row, "last_used_at")),
-			valueString(row, "id"),
+			truncate(clicore.ValueString(row, "name"), 24),
+			truncate(clicore.ValueString(row, "allowed_scopes"), 28),
+			shortTime(clicore.ValueString(row, "created_at")),
+			expiryLabel(clicore.ValueString(row, "expires_at")),
+			usageLabel(clicore.ValueString(row, "last_used_at")),
+			clicore.ValueString(row, "id"),
 		))
 	}
 	return nil
 }
 
-func organizationTokensRevoke(params map[string]any, args []string, organizationID, workspaceRoot string, env map[string]string, ioctx IO) error {
+func organizationTokensRevoke(params map[string]any, args []string, organizationID, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	target := machineTokenTarget(args)
 	if target == "" {
-		return newError("cloud token revoke requires an <id> or <name>", ExitUsage)
+		return clicore.NewError("cloud token revoke requires an <id> or <name>", clicore.ExitUsage)
 	}
 	accessToken, controlURL, err := organizationTokenContext(params, workspaceRoot, env, ioctx)
 	if err != nil {
@@ -262,12 +262,12 @@ func organizationTokensRevoke(params map[string]any, args []string, organization
 	if err != nil {
 		return err
 	}
-	route := organizationTokensURL(controlURL, organizationID) + "/" + urlPathEscape(id)
+	route := organizationTokensURL(controlURL, organizationID) + "/" + clicore.URLPathEscape(id)
 	// An already-revoked token (404) converges: the person's intent holds.
 	if _, err := organizationTokenCall(ioctx.Client, http.MethodDelete, route, accessToken, nil, http.StatusOK); err != nil && !refusedWith(err, http.StatusNotFound) {
 		return err
 	}
-	writeResult(
+	clicore.WriteResult(
 		map[string]any{"revoked": true, "id": id, "organization_id": organizationID},
 		params,
 		ioctx,
@@ -292,14 +292,14 @@ func (r *orgTokenRefusal) Unwrap() error { return r.err }
 func organizationTokenRefusal(target string, statusCode int, status string, body []byte) error {
 	reason := clicore.ServerErrorMessageFromBody(body, status, "message", "error_description", "error")
 	message := fmt.Sprintf("request failed for %s: %s (%s)", target, reason, status)
-	code := ExitAPI
+	code := clicore.ExitAPI
 	switch statusCode {
 	case http.StatusUnauthorized:
-		code = ExitAuth
+		code = clicore.ExitAuth
 	case http.StatusForbidden:
 		message += "; an organization token needs platform.organization.manage on that organization"
 	}
-	return &orgTokenRefusal{status: statusCode, err: newError(message, code)}
+	return &orgTokenRefusal{status: statusCode, err: clicore.NewError(message, code)}
 }
 
 // refusedWith reports whether err is a refusal the server answered with status.

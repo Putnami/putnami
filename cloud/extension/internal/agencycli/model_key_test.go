@@ -25,7 +25,7 @@ func TestModelKeySetReadsTheKeyFromStandardInput(t *testing.T) {
 	s := newStandIn(t)
 	s.answer("PUT "+modelKeyRoute(""), http.StatusOK, keyStatus)
 	run := newRun(t, s)
-	if err := ModelKey(params("stdin", true, "max-tokens", "500000", "max-model-minutes", "10"), []string{"set"}, run.root, run.env, run.ioctx, stdin(modelKeySeed+"\r\n")); err != nil {
+	if err := modelKey(params("stdin", true, "max-tokens", "500000", "max-model-minutes", "10"), []string{"set"}, run.root, run.env, run.ioctx, stdin(modelKeySeed+"\r\n")); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 	requests := s.got()
@@ -42,13 +42,13 @@ func TestModelKeySetReadsTheKeyFromStandardInput(t *testing.T) {
 	}
 
 	for _, flag := range []string{"key", "api-key", "value", "token", "from-file"} {
-		err := ModelKey(params("stdin", true, flag, modelKeySeed), []string{"set"}, run.root, run.env, run.ioctx, noInput{t})
+		err := modelKey(params("stdin", true, flag, modelKeySeed), []string{"set"}, run.root, run.env, run.ioctx, noInput{t})
 		if clicore.ExitCode(err) != clicore.ExitUsage {
 			t.Fatalf("--%s: err = %v", flag, err)
 		}
 	}
 	for _, key := range []string{"", "short", "has a space in the model key value"} {
-		if err := ModelKey(params("stdin", true), []string{"set"}, run.root, run.env, run.ioctx, stdin(key)); clicore.ExitCode(err) != clicore.ExitUsage {
+		if err := modelKey(params("stdin", true), []string{"set"}, run.root, run.env, run.ioctx, stdin(key)); clicore.ExitCode(err) != clicore.ExitUsage {
 			t.Fatalf("key %q: err = %v", key, err)
 		}
 	}
@@ -64,7 +64,7 @@ func TestModelKeyStatusAndRevoke(t *testing.T) {
 	s := newStandIn(t)
 	s.answer("GET "+modelKeyRoute(""), http.StatusOK, keyStatus)
 	run := newRun(t, s)
-	if err := ModelKey(params(), []string{"status"}, run.root, run.env, run.ioctx, nil); err != nil ||
+	if err := modelKey(params(), []string{"status"}, run.root, run.env, run.ioctx, nil); err != nil ||
 		!strings.Contains(run.text(), "Budget per run: 500000 tokens and 10 minutes") {
 		t.Fatalf("status: %v, %q", err, run.text())
 	}
@@ -72,27 +72,27 @@ func TestModelKeyStatusAndRevoke(t *testing.T) {
 	s = newStandIn(t)
 	s.answer("GET "+modelKeyRoute(""), http.StatusNotFound, envelope(404))
 	run = newRun(t, s)
-	if err := ModelKey(params(), []string{"status"}, run.root, run.env, run.ioctx, nil); err != nil || !strings.Contains(run.text(), "no Anthropic API key") {
+	if err := modelKey(params(), []string{"status"}, run.root, run.env, run.ioctx, nil); err != nil || !strings.Contains(run.text(), "no Anthropic API key") {
 		t.Fatalf("status without a key: %v, %q", err, run.text())
 	}
 
 	s = newStandIn(t)
 	s.answer("POST "+modelKeyRoute("/revoke"), http.StatusOK, strings.Replace(keyStatus, `"active"`, `"revoked"`, 1))
 	run = newRun(t, s)
-	if err := ModelKey(params("expected-generation", "3", "confirm", true), []string{"revoke"}, run.root, run.env, run.ioctx, nil); err != nil {
+	if err := modelKey(params("expected-generation", "3", "confirm", true), []string{"revoke"}, run.root, run.env, run.ioctx, nil); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
 	if body := s.got()[0].body; body["expectedGeneration"] != float64(3) || body["provider"] != "anthropic" {
 		t.Fatalf("revoke sent %v", body)
 	}
-	if err := ModelKey(params("expected-generation", "3"), []string{"revoke"}, run.root, run.env, run.ioctx, nil); clicore.ExitCode(err) != clicore.ExitUsage {
+	if err := modelKey(params("expected-generation", "3"), []string{"revoke"}, run.root, run.env, run.ioctx, nil); clicore.ExitCode(err) != clicore.ExitUsage {
 		t.Fatalf("revoke without --confirm: %v", err)
 	}
 
 	s = newStandIn(t)
 	s.answer("GET "+modelKeyRoute(""), http.StatusForbidden, envelope(403))
 	run = newRun(t, s)
-	err := ModelKey(params(), []string{"status"}, run.root, run.env, run.ioctx, nil)
+	err := modelKey(params(), []string{"status"}, run.root, run.env, run.ioctx, nil)
 	if clicore.ExitCode(err) != clicore.ExitAuth || !strings.Contains(err.Error(), "platform.organization.manage") {
 		t.Fatalf("a refused status: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestModelKeyIsSentOnce(t *testing.T) {
 		s := newStandIn(t)
 		s.answer("PUT "+modelKeyRoute(""), status, envelope(status))
 		run := newRun(t, s)
-		err := ModelKey(params("stdin", true), []string{"set"}, run.root, run.env, run.ioctx, stdin(modelKeySeed))
+		err := modelKey(params("stdin", true), []string{"set"}, run.root, run.env, run.ioctx, stdin(modelKeySeed))
 		if err == nil || strings.Contains(err.Error(), modelKeySeed) {
 			t.Fatalf("HTTP %d: err = %v", status, err)
 		}
@@ -130,7 +130,7 @@ func TestModelKeyBudgetBounds(t *testing.T) {
 		if budget[1] != "" {
 			flags["max-model-minutes"] = budget[1]
 		}
-		if err := ModelKey(flags, []string{"set"}, run.root, run.env, run.ioctx, noInput{t}); clicore.ExitCode(err) != clicore.ExitUsage {
+		if err := modelKey(flags, []string{"set"}, run.root, run.env, run.ioctx, noInput{t}); clicore.ExitCode(err) != clicore.ExitUsage {
 			t.Fatalf("budget %v: err = %v", budget, err)
 		}
 	}

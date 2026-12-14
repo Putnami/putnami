@@ -230,7 +230,7 @@ func (s *PreparedBootSource) fetchOnce(ctx context.Context, ask bool, timeout ti
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	resp, err := s.client.Do(req) //nolint:gosec // URL is reduced to the operator-configured fixed Config origin.
+	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, retryableRemoteFailure("prepared configuration boot endpoint unreachable", nil)
 	}

@@ -10,7 +10,7 @@ import (
 // deployStatusUsage is the usage error of `putnami cloud deploy status`
 // without a release id: it names where the ids are printed.
 const deployStatusUsage = "usage: putnami cloud deploy status <release-id>; `putnami cloud env status` prints the release " +
-	"each channel move opened (cm_…), and `putnami cloud deploy publish-v2` prints the release it submits (rel_…)"
+	"each channel move opened (cm_…), and `putnami cloud deploy publish` prints the release it submits (rel_…)"
 
 // deployStatusReleaseID reads the one release id `deploy status` takes. A
 // release set id (rs_…) is refused: it names the artifacts a channel move
@@ -27,16 +27,16 @@ func deployStatusReleaseID(args []string) (string, error) {
 	if strings.HasPrefix(id, "rs_") {
 		return "", clicore.NewError(id+" is a release set: the artifacts a channel move promotes, not a release. "+
 			"Pass the release the move opened (cm_…), which `putnami cloud env status` prints, "+
-			"or the release `putnami cloud deploy publish-v2` printed (rel_…)", clicore.ExitUsage)
+			"or the release `putnami cloud deploy publish` printed (rel_…)", clicore.ExitUsage)
 	}
 	return id, nil
 }
 
-// DeployStatusNodeFrom folds one release into its status node: the
+// deployStatusNodeFrom folds one release into its status node: the
 // release is the node, each workload a child. A Ready release is ok; one
 // still converging is degraded; one that failed or ended Partial is failing.
 // A held workload makes a Ready release degraded.
-func DeployStatusNodeFrom(releaseID string, resp *deployStatusResponse) clicore.StatusNode {
+func deployStatusNodeFrom(releaseID string, resp *deployStatusResponse) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "deploy", Title: "release " + releaseID}
 	if resp == nil {
 		node.State = clicore.StatusUnknown

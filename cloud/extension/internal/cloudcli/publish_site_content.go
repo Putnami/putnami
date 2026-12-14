@@ -5,13 +5,15 @@ import (
 	"fmt"
 	"strings"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
 // publishSiteContent publishes the planned site-content members of one docs
 // project and reports each one to the release-set coordinator.
-func publishSiteContent(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func publishSiteContent(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	published, err := distributioncli.PublishSiteContentMembers(params, args, workspaceRoot, env, ioctx)
 	if err != nil {
 		return err
@@ -24,7 +26,7 @@ func publishSiteContent(params map[string]any, args []string, workspaceRoot stri
 	return nil
 }
 
-func emitSiteContentPublishedMember(ioctx IO, published distributioncli.SiteContentMemberResult) error {
+func emitSiteContentPublishedMember(ioctx clicore.IO, published distributioncli.SiteContentMemberResult) error {
 	if ioctx.Artifact == nil {
 		return nil
 	}

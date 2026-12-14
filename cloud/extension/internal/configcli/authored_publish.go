@@ -25,7 +25,7 @@ const (
 	// AuthoredConfigEnvironment is the environment every project with a Config
 	// namespace publishes a native Config member for. Each other environment
 	// of putnami.ci.json that selects the project publishes its own
-	// (ConfigEnvironments).
+	// (configEnvironments).
 	AuthoredConfigEnvironment = protocfg.ProdEnvironment
 	configMemberDirectory     = "config-member"
 	configMemberFilename      = "member.json"
@@ -41,20 +41,20 @@ var (
 	}
 )
 
-// ConfigNamespaceOptionLayers lists the project manifest option layers, in
+// configNamespaceOptionLayers lists the project manifest option layers, in
 // ascending precedence, that may declare the native Put namespace of the
 // project's authored Config member. The workspace probe (which announces the
 // member) and the package/publish steps (which build it) must agree on them:
 // a project that declares no namespace has no Config member, so those steps
 // skip instead of failing the workspace gate.
-var ConfigNamespaceOptionLayers = []string{"publish", "@putnami/cloud", "@putnami/cloud:publish", "@putnami/cloud:publish-config"}
+var configNamespaceOptionLayers = []string{"publish", "@putnami/cloud", "@putnami/cloud:publish", "@putnami/cloud:publish-config"}
 
 // ConfigNamespaceFromOptions resolves the declared Config namespace from parsed
 // manifest options. It reports declared=false when no layer names one and
 // fails closed on a value that is not one canonical native path segment.
 func ConfigNamespaceFromOptions(options map[string]map[string]any) (string, bool, error) {
 	namespace, declared := "", false
-	for _, layer := range ConfigNamespaceOptionLayers {
+	for _, layer := range configNamespaceOptionLayers {
 		values, found := options[layer]
 		if !found {
 			continue
@@ -157,17 +157,17 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 	environment := configEnvironment(clicore.FirstString(
 		clicore.StringParam(params, "env", "environment"),
 		clicore.StringValue(link["environment"]),
-		PublishDefaultEnvironment,
+		publishDefaultEnvironment,
 	))
 	// The prod member never reads putnami.ci.json: every project with a
 	// Config namespace has one. Another environment's member exists only when
-	// that environment selects the project (ConfigEnvironments).
+	// that environment selects the project (configEnvironments).
 	if environment != AuthoredConfigEnvironment {
 		configProject, err := configProjectAt(workspaceRoot, project)
 		if err != nil {
 			return nil, err
 		}
-		environments, _ := ConfigEnvironments(workspaceRoot, configProject)
+		environments, _ := configEnvironments(workspaceRoot, configProject)
 		if !slices.Contains(environments, environment) {
 			return nil, clicore.NewError(fmt.Sprintf("native Config member publication supports the environments that select %s: %s, not %s", project, strings.Join(environments, ", "), environment), clicore.ExitUsage)
 		}
@@ -275,13 +275,13 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 		ProjectPath: projectPath, ProjectID: projectPath,
 		Namespace: namespace, Package: packageName, Coordinate: coordinate,
 		Version: version, SchemaPath: schemaPath, ValuesPaths: append([]string(nil), valuesPaths...),
-		Member: member, PackagedMemberPath: AuthoredConfigEnvironmentMemberPath(workspaceRoot, project, environment),
+		Member: member, PackagedMemberPath: authoredConfigEnvironmentMemberPath(workspaceRoot, project, environment),
 		Environment: environment,
 	}, nil
 }
 
 // PrepareAuthoredConfigs prepares the member of each environment the project
-// publishes one for (ConfigEnvironments), prod first. An explicit --env
+// publishes one for (configEnvironments), prod first. An explicit --env
 // prepares that environment's member alone. It returns nil only when the
 // project has no member and --if-present is set.
 func PrepareAuthoredConfigs(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) ([]*PreparedAuthoredConfig, error) {
@@ -309,7 +309,7 @@ func PrepareAuthoredConfigs(params map[string]any, args []string, workspaceRoot 
 		return []*PreparedAuthoredConfig{prod}, nil
 	}
 	// The same set the workspace probe declares, with the same leniency.
-	environments, _ := ConfigEnvironments(workspaceRoot, configProject)
+	environments, _ := configEnvironments(workspaceRoot, configProject)
 	prepared := []*PreparedAuthoredConfig{prod}
 	for _, environment := range environments[1:] {
 		each := clonedParams(params)
@@ -380,10 +380,10 @@ func AuthoredConfigMemberPath(workspaceRoot, project string) string {
 	return filepath.Join(workspaceRoot, ".putnami", "out", filepath.FromSlash(strings.TrimPrefix(project, "/")), configMemberDirectory, configMemberFilename)
 }
 
-// AuthoredConfigEnvironmentMemberPath is the package artifact location of one
+// authoredConfigEnvironmentMemberPath is the package artifact location of one
 // environment's member: the prod member keeps AuthoredConfigMemberPath, and
 // another environment's lives under config-member/<env>/.
-func AuthoredConfigEnvironmentMemberPath(workspaceRoot, project, environment string) string {
+func authoredConfigEnvironmentMemberPath(workspaceRoot, project, environment string) string {
 	environment = configEnvironment(environment)
 	if environment == AuthoredConfigEnvironment {
 		return AuthoredConfigMemberPath(workspaceRoot, project)

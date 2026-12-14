@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 )
@@ -71,7 +73,7 @@ func userTokenClient(t *testing.T, capture *userTokenCapture, marker string) *ht
 			capture.allowedScopes, _ = body["allowed_scopes"].(string)
 			capture.workspaceID, _ = body["workspace_id"].(string)
 			return jsonResponse(http.StatusCreated, map[string]any{
-				"id": "key-1", "name": stringValue(body["name"]), "prefix": "pkt_ephe",
+				"id": "key-1", "name": clicore.StringValue(body["name"]), "prefix": "pkt_ephe",
 				"owner_principal_kind": "user", "owner_principal_id": "user-1",
 				"allowed_scopes": capture.allowedScopes, "allowed_client_ids": []string{},
 				"created_at": "2026-04-30T12:00:00.000Z", "raw_token": "pkt_ephemeral",
@@ -119,7 +121,7 @@ func registryTokenFixture(t *testing.T) (string, map[string]string) {
 		"workspace_id":      "ws-consumer",
 		"control_plane_url": testBaseURL,
 	})
-	if err := os.WriteFile(filepath.Join(root, LinkFileRelative), link, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, clicore.LinkFileRelative), link, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	access := jwt(map[string]any{
@@ -134,7 +136,7 @@ func registryTokenFixture(t *testing.T) (string, map[string]string) {
 	// off and fail TestRegistryTokenMaterializesNativeCredentials below — the
 	// exact 2026-09-03 regression this fixture now pins against.
 	env := hometest.Env(home, map[string]string{"PUTNAMI_HOME": filepath.Join(home, ".putnami"), "PUTNAMI_WORKSPACE_ROOT": root})
-	if err := writeAuth(&storedToken{
+	if err := clicore.WriteAuth(&clicore.StoredToken{
 		AccessToken: access, TokenType: "Bearer",
 		ExpiresAt: fixedNow().Add(time.Hour).UTC().Format(time.RFC3339Nano),
 	}, env); err != nil {
@@ -158,7 +160,7 @@ func TestRegistryTokenMintsMarkerScopeForEachKind(t *testing.T) {
 			_, env := registryTokenFixture(t)
 			capture := &userTokenCapture{}
 			var stdout []string
-			err := RunCommand("token", IO{
+			err := RunCommand("token", clicore.IO{
 				Env: env, Client: userTokenClient(t, capture, test.marker), Now: fixedNow,
 				Stdout: func(line string) { stdout = append(stdout, line) }, Stderr: func(string) {},
 			}, []string{"--for", test.kind})
@@ -190,7 +192,7 @@ func TestRegistryTokenMintsMarkerScopeForEachKind(t *testing.T) {
 func TestRegistryTokenNeverRequestsAGlobalRegistryScope(t *testing.T) {
 	_, env := registryTokenFixture(t)
 	capture := &userTokenCapture{}
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env: env, Client: userTokenClient(t, capture, "npm"), Now: fixedNow,
 		Stdout: func(string) {}, Stderr: func(string) {},
 	}, []string{"--for", "npm"})
@@ -221,7 +223,7 @@ func TestRegistryTokenRejectsRetiredTargetFlags(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			_, env := registryTokenFixture(t)
 			capture := &userTokenCapture{}
-			err := RunCommand("token", IO{
+			err := RunCommand("token", clicore.IO{
 				Env: env, Client: userTokenClient(t, capture, "npm"), Now: fixedNow,
 				Stdout: func(string) {}, Stderr: func(string) {},
 			}, []string{"--for", "npm", test.flag, test.value})
@@ -246,7 +248,7 @@ func TestRegistryTokenRejectsOpaqueAndUnknownKind(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			_, env := registryTokenFixture(t)
 			capture := &userTokenCapture{}
-			err := RunCommand("token", IO{
+			err := RunCommand("token", clicore.IO{
 				Env: env, Client: userTokenClient(t, capture, "npm"), Now: fixedNow,
 				Stdout: func(string) {}, Stderr: func(string) {},
 			}, test.args)
@@ -265,7 +267,7 @@ func TestRegistryTokenRejectsOpaqueAndUnknownKind(t *testing.T) {
 func TestRegistryTokenRejectsAnUnknownHost(t *testing.T) {
 	_, env := registryTokenFixture(t)
 	capture := &userTokenCapture{}
-	err := RunCommand("registry-token", IO{
+	err := RunCommand("registry-token", clicore.IO{
 		Env: env, Client: userTokenClient(t, capture, "npm"), Now: fixedNow,
 		Stdout: func(string) {}, Stderr: func(string) {},
 	}, []string{"--host", "npm.example.test"})
@@ -286,7 +288,7 @@ func TestRegistryTokenHostFormMatchesKindForm(t *testing.T) {
 			_, env := registryTokenFixture(t)
 			capture := &userTokenCapture{}
 			var stdout []string
-			err := RunCommand("registry-token", IO{
+			err := RunCommand("registry-token", clicore.IO{
 				Env: env, Client: userTokenClient(t, capture, marker), Now: fixedNow,
 				Stdout: func(line string) { stdout = append(stdout, line) }, Stderr: func(string) {},
 			}, []string{"--host", host})
@@ -354,7 +356,7 @@ func TestRegistryTokenMaterializesNativeCredentials(t *testing.T) {
 			home, env := registryTokenFixture(t)
 			capture := &userTokenCapture{}
 			var stdout []string
-			err := RunCommand("token", IO{
+			err := RunCommand("token", clicore.IO{
 				Env: env, Client: userTokenClient(t, capture, test.kind), Now: fixedNow,
 				Stdout: func(line string) { stdout = append(stdout, line) }, Stderr: func(string) {},
 			}, []string{"--for", test.kind, "--materialize"})
@@ -376,7 +378,7 @@ func TestRegistryTokenReusesTheCachedBearer(t *testing.T) {
 	_, env := registryTokenFixture(t)
 	capture := &userTokenCapture{}
 	for i := range 3 {
-		err := RunCommand("token", IO{
+		err := RunCommand("token", clicore.IO{
 			Env: env, Client: userTokenClient(t, capture, "npm"), Now: fixedNow,
 			Stdout: func(string) {}, Stderr: func(string) {},
 		}, []string{"--for", "npm"})

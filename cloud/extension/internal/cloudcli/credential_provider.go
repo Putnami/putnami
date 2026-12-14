@@ -4,6 +4,8 @@ import (
 	stdcontext "context"
 	"time"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	deliverycli "go.putnami.dev/cloud/extension/internal/deliverycli"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	registry "go.putnami.dev/protocol/registry"
@@ -23,17 +25,17 @@ const credentialProviderRequestTimeout = 10 * time.Second
 // redacted, and the server reports the source's error on stderr in a bounded,
 // redacted line. The server's ctx reaches the source, so a read the server
 // stopped waiting for stops too, and stores nothing.
-func credentialProvider(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
+func credentialProvider(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	return deliverycli.CredentialProvider(env, providerReadSource(params, workspaceRoot, env, ioctx))
 }
 
 // providerReadSource is the developer machine's read credential: the source
 // the credential provider answers the read purpose from, and the one this
 // extension's own commands download private artifacts with.
-func providerReadSource(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) deliverycli.ReadCredentialSource {
+func providerReadSource(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) deliverycli.ReadCredentialSource {
 	client := *clientOrDefault(ioctx.Client)
 	client.Timeout = credentialProviderRequestTimeout
-	quiet := IO{
+	quiet := clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},

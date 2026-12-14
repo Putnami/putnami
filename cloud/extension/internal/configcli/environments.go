@@ -27,7 +27,7 @@ type ConfigProject struct {
 	Tags []string
 }
 
-// ConfigEnvironments returns the environments a project publishes a native
+// configEnvironments returns the environments a project publishes a native
 // Config member for, and a note for each choice it could not make exactly.
 // prod is always first and never depends on putnami.ci.json. Each other
 // environment of putnami.ci.json follows, in name order, when it selects the
@@ -52,11 +52,11 @@ type ConfigProject struct {
 // or with a config segment, and a name that is not one canonical path segment
 // leave that environment out with a note. The workspace probe and the package
 // step both call it, so they always agree on the members.
-func ConfigEnvironments(workspaceRoot string, project ConfigProject) ([]string, []string) {
+func configEnvironments(workspaceRoot string, project ConfigProject) ([]string, []string) {
 	return ConfigEnvironmentsWith(workspaceRoot, project, NewWorkspaceTargets(workspaceRoot))
 }
 
-// ConfigEnvironmentsWith is ConfigEnvironments with the workspace's targets
+// ConfigEnvironmentsWith is configEnvironments with the workspace's targets
 // shared between calls, so a probe over many projects reads them once.
 func ConfigEnvironmentsWith(workspaceRoot string, project ConfigProject, workspace *WorkspaceTargets) ([]string, []string) {
 	notes := aliasValuesFileNotes(filepath.Join(workspaceRoot, filepath.FromSlash(project.Path)), project.Path)

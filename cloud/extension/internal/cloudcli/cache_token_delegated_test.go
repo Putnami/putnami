@@ -35,7 +35,7 @@ func delegatedCacheWorkspace(t *testing.T, sessionWorkspace string, expires time
 	workspaceRoot := t.TempDir()
 	writeLinkFile(t, workspaceRoot)
 	access := jwt(delegatedCacheClaims(sessionWorkspace, expires, "stored"))
-	file := filepath.Join(home, AuthFileRelative)
+	file := filepath.Join(home, clicore.AuthFileRelative)
 	mustMkdir(t, filepath.Dir(file))
 	writeJSONFile(t, file, map[string]any{
 		"access_token":  access,
@@ -56,7 +56,7 @@ func runCacheToken(t *testing.T, env map[string]string, fake *fakeTransport) ([]
 	t.Helper()
 	t.Cleanup(clicore.ForgetSentDelegation)
 	var output []string
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -125,7 +125,7 @@ func TestCloudTokenForCacheRefreshesAnExpiredDelegatedSession(t *testing.T) {
 		t.Fatalf("refresh requests = %d, want 1", refreshes)
 	}
 	assertNoAPIKey(t, fake)
-	stored, err := readAuth(env, true)
+	stored, err := clicore.ReadAuth(env, true)
 	if err != nil {
 		t.Fatalf("read auth: %v", err)
 	}
@@ -147,8 +147,8 @@ func TestCloudTokenForCacheRefusesADelegatedSessionOfAnotherWorkspace(t *testing
 	for _, want := range []string{"session is delegated for workspace ws-other", "ws-acme"} {
 		assertContains(t, err.Error(), want)
 	}
-	if clicore.ExitCode(err) != ExitAuth {
-		t.Fatalf("exit code = %d, want %d", clicore.ExitCode(err), ExitAuth)
+	if clicore.ExitCode(err) != clicore.ExitAuth {
+		t.Fatalf("exit code = %d, want %d", clicore.ExitCode(err), clicore.ExitAuth)
 	}
 	if len(output) != 0 {
 		t.Fatalf("refused recipe printed %v, want no bearer", output)

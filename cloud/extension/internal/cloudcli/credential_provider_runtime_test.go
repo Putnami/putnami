@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	registry "go.putnami.dev/protocol/registry"
 )
@@ -57,7 +59,7 @@ func TestCredentialProviderTaskStartsTheNativeRuntime(t *testing.T) {
 
 	// The exact args reach the provider and it answers the RPC without a run
 	// credential: initialize, publish absence, shutdown.
-	stdout := serveRuntimeOnce(t, task.Args, IO{Env: map[string]string{"PUTNAMI_WORKSPACE_ROOT": t.TempDir()}}, strings.Join([]string{
+	stdout := serveRuntimeOnce(t, task.Args, clicore.IO{Env: map[string]string{"PUTNAMI_WORKSPACE_ROOT": t.TempDir()}}, strings.Join([]string{
 		`{"protocolVersion":1,"id":1,"op":"initialize","payload":{"protocolVersion":1,"capabilities":["credential-v1"]}}`,
 		`{"protocolVersion":1,"id":2,"op":"credential","payload":{"purpose":"publish"}}`,
 		`{"protocolVersion":1,"id":3,"op":"shutdown"}`,
@@ -87,7 +89,7 @@ func TestCredentialProviderReadsTheSignedInUsersRegistryBearer(t *testing.T) {
 	capture := &userTokenCapture{}
 	client := userTokenClient(t, capture, "go npm oci put")
 	var stderr strings.Builder
-	session := startRuntime(t, []string{"credential-provider"}, IO{
+	session := startRuntime(t, []string{"credential-provider"}, clicore.IO{
 		Env: env, Client: client, Now: fixedNow,
 		Stdout: func(line string) { t.Errorf("the provider wrote %q through IO.Stdout", line) },
 		Stderr: func(line string) { stderr.WriteString(line) },
@@ -115,7 +117,7 @@ func TestCredentialProviderReadsTheSignedInUsersRegistryBearer(t *testing.T) {
 	}
 	session.send(`{"protocolVersion":1,"id":3,"op":"shutdown"}`)
 	session.next(registry.CredentialOpShutdown)
-	if code := session.wait(); code != ExitSuccess {
+	if code := session.wait(); code != clicore.ExitSuccess {
 		t.Fatalf("exit = %d", code)
 	}
 	if strings.Contains(stderr.String(), capture.bearer) {
@@ -132,7 +134,7 @@ type runtimeSession struct {
 	code  chan int
 }
 
-func startRuntime(t *testing.T, argv []string, ioctx IO) *runtimeSession {
+func startRuntime(t *testing.T, argv []string, ioctx clicore.IO) *runtimeSession {
 	t.Helper()
 	inR, inW, err := os.Pipe()
 	if err != nil {

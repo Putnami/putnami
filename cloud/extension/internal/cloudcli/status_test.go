@@ -42,7 +42,7 @@ type statusOutput struct {
 func runCloudStatus(t *testing.T, env map[string]string, args ...string) ([]string, error) {
 	t.Helper()
 	var output []string
-	ioctx := IO{
+	ioctx := clicore.IO{
 		Env:    env,
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -174,7 +174,7 @@ func TestCloudStatusProbesTheLinkedWorkspace(t *testing.T) {
 func TestCloudStatusRefusesArgumentsAndTheDeploymentTable(t *testing.T) {
 	env := hometest.Env(t.TempDir(), map[string]string{"PUTNAMI_WORKSPACE_ROOT": t.TempDir()})
 	for _, args := range [][]string{{"prod"}, {"--provenance"}, {"--health"}} {
-		if _, err := runCloudStatus(t, env, args...); clicore.ExitCode(err) != ExitUsage {
+		if _, err := runCloudStatus(t, env, args...); clicore.ExitCode(err) != clicore.ExitUsage {
 			t.Fatalf("cloud status %v error = %v, want a usage error", args, err)
 		}
 	}
@@ -197,21 +197,21 @@ func TestRunStatusProbesBoundsEachProbe(t *testing.T) {
 	t.Cleanup(func() { close(release) })
 
 	var stdout, stderr []string
-	ioctx := IO{
+	ioctx := clicore.IO{
 		Stdout: func(line string) { stdout = append(stdout, line) },
 		Stderr: func(line string) { stderr = append(stderr, line) },
 	}
 	nodes := runStatusProbes([]remoteStatusProbe{
-		{"ci", func(probeIO IO) clicore.StatusNode {
+		{"ci", func(probeIO clicore.IO) clicore.StatusNode {
 			probeIO.Stdout("probe output")
 			probeIO.Stderr("probe warning")
 			return clicore.StatusNode{ID: "ci", Title: "ci", State: clicore.StatusOK, Detail: "healthy"}
 		}},
-		{"db", func(IO) clicore.StatusNode {
+		{"db", func(clicore.IO) clicore.StatusNode {
 			<-release
 			return clicore.StatusNode{ID: "db", State: clicore.StatusOK}
 		}},
-		{"env", func(IO) clicore.StatusNode { panic("boom") }},
+		{"env", func(clicore.IO) clicore.StatusNode { panic("boom") }},
 	}, ioctx)
 
 	if nodes[0].State != clicore.StatusOK || nodes[0].Detail != "healthy" {

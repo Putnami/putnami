@@ -20,11 +20,11 @@ import { syncFetch } from './sync-fetch';
  */
 
 /** GCS JSON API base for object media downloads. Overridable for tests. */
-export const GCS_DOWNLOAD_BASE = 'https://storage.googleapis.com/storage/v1/b';
+const GCS_DOWNLOAD_BASE = 'https://storage.googleapis.com/storage/v1/b';
 /** Cloud KMS v1 API base. Overridable for tests. */
-export const KMS_API_BASE = 'https://cloudkms.googleapis.com/v1';
+const KMS_API_BASE = 'https://cloudkms.googleapis.com/v1';
 /** GCP metadata server access-token endpoint (cloud-platform scoped default SA). */
-export const METADATA_ACCESS_TOKEN_URL =
+const METADATA_ACCESS_TOKEN_URL =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
 
 /**
@@ -41,7 +41,7 @@ const ACCESS_TOKEN_SKEW_SEC = 300;
 /** Fallback lifetime when the metadata response omits a usable expires_in. */
 const ACCESS_TOKEN_FALLBACK_TTL_SEC = 3600;
 
-export interface GsUri {
+interface GsUri {
   bucket: string;
   object: string;
 }

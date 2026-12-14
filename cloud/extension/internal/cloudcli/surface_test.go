@@ -23,7 +23,7 @@ var wantPublicRoot = []string{
 func runSurface(t *testing.T, command string, args ...string) ([]string, error) {
 	t.Helper()
 	var output []string
-	err := RunCommand(command, IO{
+	err := RunCommand(command, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), map[string]string{"PUTNAMI_AUTH_URL": testBaseURL, "PUTNAMI_WORKSPACE_ROOT": t.TempDir()}),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
@@ -123,7 +123,7 @@ func TestHelpNeverActs(t *testing.T) {
 	run := func(command string, args ...string) string {
 		t.Helper()
 		var output []string
-		err := RunCommand(command, IO{
+		err := RunCommand(command, clicore.IO{
 			Env: env, Stdout: func(line string) { output = append(output, line) }, Stderr: func(string) {},
 			Client: transport.client(), Now: fixedNow,
 		}, args)
@@ -176,7 +176,7 @@ func TestOperatorCommandsNameTheirNewHome(t *testing.T) {
 		{"token", []string{"--global"}, "putnami operator token --global"},
 	} {
 		_, err := runSurface(t, tc.command, tc.args...)
-		if clicore.ExitCode(err) != ExitUsage || !strings.Contains(err.Error(), tc.want) {
+		if clicore.ExitCode(err) != clicore.ExitUsage || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("cloud %s %v error = %v, want a usage error naming %q", tc.command, tc.args, err, tc.want)
 		}
 	}
@@ -190,7 +190,7 @@ func TestDeletedAliasesAreUnknownCommands(t *testing.T) {
 		"report", "validate-config", "publish-config", "publish-migration",
 	} {
 		_, err := runSurface(t, name)
-		if clicore.ExitCode(err) != ExitUsage || !strings.Contains(err.Error(), "unknown @putnami/cloud command: "+name) {
+		if clicore.ExitCode(err) != clicore.ExitUsage || !strings.Contains(err.Error(), "unknown @putnami/cloud command: "+name) {
 			t.Fatalf("cloud %s error = %v, want an unknown command usage error", name, err)
 		}
 	}
@@ -213,7 +213,7 @@ func TestEntriesRefuseUnknownVerbs(t *testing.T) {
 		{"bogus", nil, "unknown @putnami/cloud command"},
 	} {
 		_, err := runSurface(t, tc.command, tc.args...)
-		if clicore.ExitCode(err) != ExitUsage || !strings.Contains(err.Error(), tc.want) {
+		if clicore.ExitCode(err) != clicore.ExitUsage || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("cloud %s %v error = %v, want a usage error containing %q", tc.command, tc.args, err, tc.want)
 		}
 	}
@@ -264,12 +264,12 @@ func TestConfigShowArgsSelectsTheView(t *testing.T) {
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("args = %v, want %v", got, tc.want)
 			}
-			if app := stringParam(tc.params, "app"); app != tc.wantApp {
+			if app := clicore.StringParam(tc.params, "app"); app != tc.wantApp {
 				t.Fatalf("app = %q, want %q", app, tc.wantApp)
 			}
 		})
 	}
-	if _, err := configShowArgs(map[string]any{"key": "DATABASE_URL"}, []string{"show"}); clicore.ExitCode(err) != ExitUsage {
+	if _, err := configShowArgs(map[string]any{"key": "DATABASE_URL"}, []string{"show"}); clicore.ExitCode(err) != clicore.ExitUsage {
 		t.Fatalf("config show --key without a project error = %v, want a usage error", err)
 	}
 }
@@ -381,7 +381,7 @@ func TestInfraPlanReadsTheWorkspaceFromTheJobContext(t *testing.T) {
 	}
 
 	_, err := runInfra(t, projects, "plan", "example/core")
-	if clicore.ExitCode(err) != ExitUsage || !strings.Contains(err.Error(), `project "example/core" is not an application workload (type="library")`) {
+	if clicore.ExitCode(err) != clicore.ExitUsage || !strings.Contains(err.Error(), `project "example/core" is not an application workload (type="library")`) {
 		t.Fatalf("cloud infra plan example/core error = %v, want a usage error naming the library", err)
 	}
 }

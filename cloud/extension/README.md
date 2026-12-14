@@ -1287,8 +1287,8 @@ putnami cloud env status [<env>] --health|--provenance  # the deployment table: 
 putnami cloud env doctor [<env>] [--strict]       # CD prerequisites as a status node; exits 1 when one is missing
 putnami cloud env enable [<env>]
 putnami cloud infra plan [<project>] [--output=json]  # the deployment plan of each workspace workload, from its aggregated infra manifest
-putnami cloud deploy publish-v2 --request-file ./publish-v2-deploy.json [--env prod] [--wait] [--timeout <dur>]  # operator: submit an exact release set
-putnami cloud deploy publish-v2 --request-file ./publish-v2-deploy.json --rotate-database-password <project>[,<project>] --wait  # operator: rotate those workloads' database passwords; restarts them
+putnami cloud deploy publish --request-file ./deploy-request.json [--env prod] [--wait] [--timeout <dur>]  # operator: submit an exact release set
+putnami cloud deploy publish --request-file ./deploy-request.json --rotate-database-password <project>[,<project>] --wait  # operator: rotate those workloads' database passwords; restarts them
 putnami cloud deploy status <release-id>           # one release as a status node; exits 1 when it failed, or ended partial or skipped
 putnami cloud logs [<app>] [--env <env>] [--since <t>] [--level <sev>] [--follow] [--output=jsonl]
 putnami cloud logs [<app>] --cursor <c> | --all     # cursor pagination / follow all pages
@@ -1700,7 +1700,7 @@ flow through the same registry token seam as `cloud token --for oci`, never
 provider credentials.
 
 `putnami cloud deploy` has two subcommands. `deploy status <release-id>`
-reads one release. `deploy publish-v2 --request-file <path>` is the operator
+reads one release. `deploy publish --request-file <path>` is the operator
 continuous-deploy request: it reads a closed, bounded document containing one
 immutable Source revision, the current accepted-definition revision for
 Control's compare-and-swap, one immutable release-set id and digest pair, and
@@ -1764,7 +1764,7 @@ the new generation as its step 4 says, and restart the instances its Restart
 section lists:
 
 ```bash
-putnami cloud deploy publish-v2 --env prod --request-file serving.json \
+putnami cloud deploy publish --env prod --request-file serving.json \
   --rotate-database-password apps/service --wait
 ```
 

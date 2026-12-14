@@ -276,7 +276,7 @@ func TestConfig_ExplicitSourcesKeepPrecedenceOverAMachineToken(t *testing.T) {
 // config must not yield, and the machine token must not be the bearer.
 func TestConfig_URLSourceKeepsPrecedenceOverAMachineToken(t *testing.T) {
 	t.Setenv(TokenEnv, "")
-	t.Setenv(AllowInsecureCacheEnv, "")
+	t.Setenv(allowInsecureCacheEnv, "")
 	c := &Config{URL: "https://cache.putnami.cloud", Token: TokenSource{URL: "http://tokens.invalid/cache"}}
 	c.UseMachineToken("pkt_workspace_read")
 	if c.TakesMachineToken() || c.SendsMachineToken() {

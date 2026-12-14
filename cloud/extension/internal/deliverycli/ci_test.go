@@ -220,7 +220,7 @@ func TestCIResponseWireKeys(t *testing.T) {
 			Phase: "test", Status: "completed", Conclusion: "success", Reason: "ok",
 			Required: true, Attempt: 1, CreatedAt: started, StartedAt: &started, FinishedAt: &finished,
 		}},
-		Heartbeat: &CIRunHeartbeat{
+		Heartbeat: &ciRunHeartbeat{
 			Version: 1, Sequence: 12, Attempt: 1, Session: "gs-1", Phase: "gate",
 			ElapsedSeconds: 240, AgeSeconds: 8, ObservedAt: started,
 			CPUSeconds: &heartbeatCPU, CPUDeltaSeconds: &heartbeatCPUDelta,
@@ -294,7 +294,7 @@ func TestCIResponseWireKeys(t *testing.T) {
 	assertExactKeys(t, "status dimension", dims[0], []string{"name", "scope", "state", "explanation", "recovery"})
 
 	logsDoc := marshalToDoc(t, CIRunLogsResponse{
-		Entries:     []CILogEntry{{Body: "boom"}},
+		Entries:     []ciLogEntry{{Body: "boom"}},
 		NextCursor:  "cur",
 		Diagnostics: &CIRunLogDiagnostics{FirstErrors: []string{"boom"}, Reproduce: "putnami …"},
 	})
@@ -1117,7 +1117,7 @@ func TestCITimingsAgainstNamesWhyEachTaskExecuted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("timings --against: %v", err)
 	}
-	var causes CIRunTimingCauses
+	var causes ciRunTimingCauses
 	if err := json.Unmarshal([]byte(strings.Join(lines, "")), &causes); err != nil {
 		t.Fatalf("decode json: %v", err)
 	}
@@ -1152,7 +1152,7 @@ func TestCITimingsAgainstNamesWhyEachTaskExecuted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("timings --against --limit 2: %v", err)
 	}
-	var bounded CIRunTimingCauses
+	var bounded ciRunTimingCauses
 	if err := json.Unmarshal([]byte(strings.Join(lines, "")), &bounded); err != nil {
 		t.Fatalf("decode json: %v", err)
 	}
@@ -1336,7 +1336,7 @@ func TestCIListJSONLOneObjectPerLine(t *testing.T) {
 func TestCILogsJSONLOneEntryPerLine(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{{Body: "line one"}, {Body: "line two", Severity: ciSeverityError}},
+			Entries: []ciLogEntry{{Body: "line one"}, {Body: "line two", Severity: ciSeverityError}},
 		}},
 	}}
 	lines, err := captureCI(t, fake, []string{"logs", "run-1", "--output=jsonl"})
@@ -1347,7 +1347,7 @@ func TestCILogsJSONLOneEntryPerLine(t *testing.T) {
 		t.Fatalf("jsonl lines = %d, want one object per entry (2)", len(lines))
 	}
 	for i, line := range lines {
-		var entry CILogEntry
+		var entry ciLogEntry
 		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			t.Fatalf("line %d not a stable log entry: %v (%q)", i, err, line)
 		}
@@ -1571,7 +1571,7 @@ func TestCIHeartbeatLine(t *testing.T) {
 	cpuDelta := 1.5
 	rss := int64(2048)
 	procs := 6
-	full := ciHeartbeatLine(&CIRunHeartbeat{
+	full := ciHeartbeatLine(&ciRunHeartbeat{
 		Version: 1, Sequence: 9, Attempt: 2, Phase: "gate", ElapsedSeconds: 195,
 		AgeSeconds: 75, CPUDeltaSeconds: &cpuDelta, RSSKB: &rss, Processes: &procs,
 	})
@@ -1581,7 +1581,7 @@ func TestCIHeartbeatLine(t *testing.T) {
 		}
 	}
 
-	bare := ciHeartbeatLine(&CIRunHeartbeat{Version: 1, Sequence: 1, Attempt: 1, Phase: "gate", AgeSeconds: 5})
+	bare := ciHeartbeatLine(&ciRunHeartbeat{Version: 1, Sequence: 1, Attempt: 1, Phase: "gate", AgeSeconds: 5})
 	if strings.Contains(bare, "cpu") || strings.Contains(bare, "rss") || strings.Contains(bare, "procs") {
 		t.Fatalf("an unmeasured beat rendered readings: %q", bare)
 	}
@@ -1607,7 +1607,7 @@ func TestCITimingLine(t *testing.T) {
 		t.Fatalf("nil timing rendered %q", got)
 	}
 	i64 := func(v int64) *int64 { return &v }
-	full := ciTimingLine(&CIRunTiming{
+	full := ciTimingLine(&ciRunTiming{
 		QueueUsec: i64(2_000_000), ColdStartUsec: i64(3_700_000),
 		FetchUsec: i64(5_000_000), InstallUsec: i64(39_000_000),
 		GateUsec: i64(83_000_000), TailUsec: i64(13_000_000),
@@ -1618,7 +1618,7 @@ func TestCITimingLine(t *testing.T) {
 	if full != want {
 		t.Fatalf("timing line = %q\nwant          %q", full, want)
 	}
-	if bare := ciTimingLine(&CIRunTiming{GateUsec: i64(61_000_000)}); bare != "gate 1m01s" {
+	if bare := ciTimingLine(&ciRunTiming{GateUsec: i64(61_000_000)}); bare != "gate 1m01s" {
 		t.Fatalf("bare timing line = %q, want just the gate", bare)
 	}
 }
@@ -1629,7 +1629,7 @@ func TestCIRenderRunDetail_ShowsTiming(t *testing.T) {
 	gate := int64(83_000_000)
 	ciRenderRunDetail(io, &CIRunResponse{
 		ID: "run-1", Status: "completed",
-		Timing: &CIRunTiming{GateUsec: &gate, CheckoutMode: "full"},
+		Timing: &ciRunTiming{GateUsec: &gate, CheckoutMode: "full"},
 	})
 	if !strings.Contains(out.String(), "Timing:     gate 1m23s (checkout full)") {
 		t.Fatalf("run detail omits the timing line:\n%s", out)
@@ -1649,11 +1649,11 @@ func TestCIDiskLine(t *testing.T) {
 	if got := ciDiskLine(nil); got != "" {
 		t.Fatalf("nil disk rendered %q", got)
 	}
-	if got := ciDiskLine(&CIRunDisk{}); got != "" {
+	if got := ciDiskLine(&ciRunDisk{}); got != "" {
 		t.Fatalf("an empty disk block rendered %q", got)
 	}
 	f := func(v float64) *float64 { return &v }
-	full := ciDiskLine(&CIRunDisk{
+	full := ciDiskLine(&ciRunDisk{
 		PeakGiB: f(41.5), PeakAt: "2026-09-18T10:03:12Z", PeakPhase: "gate",
 		TotalGiB: f(60), EndGiB: f(30), GoCacheGiB: f(9.8), GoModcacheGiB: f(0),
 	})
@@ -1661,10 +1661,10 @@ func TestCIDiskLine(t *testing.T) {
 	if full != want {
 		t.Fatalf("disk line = %q\nwant        %q", full, want)
 	}
-	if bare := ciDiskLine(&CIRunDisk{PeakGiB: f(12.26)}); bare != "peak 12.3 GiB" {
+	if bare := ciDiskLine(&ciRunDisk{PeakGiB: f(12.26)}); bare != "peak 12.3 GiB" {
 		t.Fatalf("bare peak = %q", bare)
 	}
-	if noPeak := ciDiskLine(&CIRunDisk{TotalGiB: f(100), EndGiB: f(17.04)}); noPeak != "size 100.0 GiB · end 17.0 GiB" {
+	if noPeak := ciDiskLine(&ciRunDisk{TotalGiB: f(100), EndGiB: f(17.04)}); noPeak != "size 100.0 GiB · end 17.0 GiB" {
 		t.Fatalf("no-peak line = %q", noPeak)
 	}
 }
@@ -1676,7 +1676,7 @@ func TestCIRenderRunDetail_ShowsDisk(t *testing.T) {
 	peak, total := 41.5, 60.0
 	ciRenderRunDetail(io, &CIRunResponse{
 		ID: "run-1", Status: "completed",
-		Disk: &CIRunDisk{PeakGiB: &peak, TotalGiB: &total, PeakPhase: "gate"},
+		Disk: &ciRunDisk{PeakGiB: &peak, TotalGiB: &total, PeakPhase: "gate"},
 	})
 	if !strings.Contains(out.String(), "Disk:       peak 41.5 GiB of 60.0 GiB (69%, phase gate)") {
 		t.Fatalf("run detail omits the disk line:\n%s", out)
@@ -1803,7 +1803,7 @@ func TestCIRenderRunDetail_ShowsHeartbeat(t *testing.T) {
 	io, out := renderIO()
 	ciRenderRunDetail(io, &CIRunResponse{
 		ID: "run-1", Status: "in_progress", Repo: "acme/app",
-		Heartbeat: &CIRunHeartbeat{Version: 1, Sequence: 4, Attempt: 1, Phase: "gate", AgeSeconds: 12},
+		Heartbeat: &ciRunHeartbeat{Version: 1, Sequence: 4, Attempt: 1, Phase: "gate", AgeSeconds: 12},
 	})
 	if !strings.Contains(out.String(), "Heartbeat:  gate #4, 12s ago") {
 		t.Fatalf("run detail omits the heartbeat:\n%s", out)
@@ -2060,10 +2060,10 @@ func TestCICacheLine(t *testing.T) {
 	if got := ciCacheLine(nil); got != "" {
 		t.Fatalf("an unmeasured run rendered %q, want no line", got)
 	}
-	if got := ciCacheLine(&CIRunCache{}); got != "" {
+	if got := ciCacheLine(&ciRunCache{}); got != "" {
 		t.Fatalf("a zero-task report rendered %q, want no line", got)
 	}
-	line := ciCacheLine(&CIRunCache{Tasks: 4, Hits: 3, Misses: 1, HitPercent: 75, ServedMS: 21, ExecutedMS: 41000})
+	line := ciCacheLine(&ciRunCache{Tasks: 4, Hits: 3, Misses: 1, HitPercent: 75, ServedMS: 21, ExecutedMS: 41000})
 	for _, want := range []string{"3/4 tasks reused (75%)", "1 executed", "21ms served from cache", "41s executed"} {
 		if !strings.Contains(line, want) {
 			t.Fatalf("cache line %q omits %q", line, want)
@@ -2075,7 +2075,7 @@ func TestCIRenderRunDetail_ShowsCacheEconomics(t *testing.T) {
 	io, out := renderIO()
 	ciRenderRunDetail(io, &CIRunResponse{
 		ID: "run-1", Status: "completed", Conclusion: "success",
-		Cache: &CIRunCache{Tasks: 2, Hits: 2, HitPercent: 100, ServedMS: 12},
+		Cache: &ciRunCache{Tasks: 2, Hits: 2, HitPercent: 100, ServedMS: 12},
 	})
 	if !strings.Contains(out.String(), "Cache:      2/2 tasks reused (100%)") {
 		t.Fatalf("run detail omits the cache economics:\n%s", out)

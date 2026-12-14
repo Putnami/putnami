@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 	deliverycli "go.putnami.dev/cloud/extension/internal/deliverycli"
 	cache "go.putnami.dev/protocol/cache"
@@ -54,7 +56,7 @@ func TestInstallLeavesTheSessionModeToTheRun(t *testing.T) {
 				})
 			}
 			env := hometest.Env(home, map[string]string{"PUTNAMI_WORKSPACE_ROOT": workspaceRoot})
-			if err := RunCommand("install", IO{
+			if err := RunCommand("install", clicore.IO{
 				Env:    env,
 				Stdout: func(string) {},
 				Stderr: func(string) {},
@@ -117,7 +119,7 @@ func providerSessionMode(t *testing.T, env map[string]string) cache.Mode {
 		t.Fatal(err)
 	}
 	requests := string(initialize) + "\n" + `{"protocolVersion":2,"id":2,"op":"shutdown"}` + "\n"
-	stdout := serveRuntimeOnce(t, []string{"cache-provider"}, IO{Env: env}, requests)
+	stdout := serveRuntimeOnce(t, []string{"cache-provider"}, clicore.IO{Env: env}, requests)
 
 	scanner := bufio.NewScanner(bytes.NewReader(stdout))
 	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)

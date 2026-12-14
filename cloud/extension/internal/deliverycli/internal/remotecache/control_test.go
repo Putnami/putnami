@@ -242,12 +242,12 @@ func TestControlCalls_OpenTheBreakerAfterConsecutiveServerFailures(t *testing.T)
 	req := c.BuildRequest(sampleInputs())
 
 	for i := range 5 {
-		if _, err := c.Negotiate(context.Background(), req); !IsStatus(err, http.StatusServiceUnavailable) {
+		if _, err := c.Negotiate(context.Background(), req); !isStatus(err, http.StatusServiceUnavailable) {
 			t.Fatalf("call %d: err = %v, want HTTP 503", i+1, err)
 		}
 	}
 	_, err := c.Negotiate(context.Background(), req)
-	if err == nil || IsStatus(err, http.StatusServiceUnavailable) {
+	if err == nil || isStatus(err, http.StatusServiceUnavailable) {
 		t.Fatalf("sixth call: err = %v, want the open-breaker error", err)
 	}
 	if got := len(rec.requests()); got != 5 {
@@ -485,9 +485,9 @@ func TestUploadBatch_GoesThroughTheGeneratedClient(t *testing.T) {
 		cache.ProtocolVersion, cache.DigestOf(text), cache.DigestOf(binary))))
 	c := NewClient(srv.URL, "secret-token", WithHTTPClient(srv.Client()))
 
-	resp, err := c.UploadBatch(context.Background(), req)
+	resp, err := c.uploadBatch(context.Background(), req)
 	if err != nil {
-		t.Fatalf("UploadBatch: %v", err)
+		t.Fatalf("uploadBatch: %v", err)
 	}
 	if len(resp.Stored) != 2 {
 		t.Errorf("stored = %v, want both digests", resp.Stored)
@@ -530,13 +530,13 @@ func TestUploadBatch_KeepsTheRefusal(t *testing.T) {
 	c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 
 	content := []byte("small blob")
-	_, err := c.UploadBatch(context.Background(), &cache.UploadBatchRequest{
+	_, err := c.uploadBatch(context.Background(), &cache.UploadBatchRequest{
 		ProtocolVersion: cache.ProtocolVersion,
 		Blobs:           []cache.InlineBlob{{Digest: cache.DigestOf(content), Data: content}},
 	})
 	var se *StatusError
 	if !errors.As(err, &se) || se.Status != http.StatusServiceUnavailable || se.Code != "unavailable" {
-		t.Errorf("UploadBatch err = %v, want HTTP 503 unavailable", err)
+		t.Errorf("uploadBatch err = %v, want HTTP 503 unavailable", err)
 	}
 }
 
@@ -547,7 +547,7 @@ func TestUploadBatch_RefusesAnInvalidRequestOrAnswer(t *testing.T) {
 	c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 
 	content := []byte("small blob")
-	if _, err := c.UploadBatch(context.Background(), &cache.UploadBatchRequest{
+	if _, err := c.uploadBatch(context.Background(), &cache.UploadBatchRequest{
 		Blobs: []cache.InlineBlob{{Digest: cache.DigestOf(content), Data: content}},
 	}); err == nil || !strings.Contains(err.Error(), "invalid upload-batch request") {
 		t.Errorf("err = %v, want the request refused before it is sent", err)
@@ -556,7 +556,7 @@ func TestUploadBatch_RefusesAnInvalidRequestOrAnswer(t *testing.T) {
 		t.Fatalf("requests = %+v, want none for an invalid request", seen)
 	}
 
-	if _, err := c.UploadBatch(context.Background(), &cache.UploadBatchRequest{
+	if _, err := c.uploadBatch(context.Background(), &cache.UploadBatchRequest{
 		ProtocolVersion: cache.ProtocolVersion,
 		Blobs:           []cache.InlineBlob{{Digest: cache.DigestOf(content), Data: content}},
 	}); err == nil || !strings.Contains(err.Error(), "invalid upload-batch response") {
@@ -570,11 +570,11 @@ func TestUploadBatch_SendsNoBearerWhenNoneIsSet(t *testing.T) {
 	c := NewClient(srv.URL, "", WithHTTPClient(srv.Client()))
 
 	content := []byte("small blob")
-	if _, err := c.UploadBatch(context.Background(), &cache.UploadBatchRequest{
+	if _, err := c.uploadBatch(context.Background(), &cache.UploadBatchRequest{
 		ProtocolVersion: cache.ProtocolVersion,
 		Blobs:           []cache.InlineBlob{{Digest: cache.DigestOf(content), Data: content}},
 	}); err != nil {
-		t.Fatalf("UploadBatch: %v", err)
+		t.Fatalf("uploadBatch: %v", err)
 	}
 	seen := rec.requests()
 	if len(seen) != 1 || seen[0].method != http.MethodPost || seen[0].path != cache.UploadBatchPath {

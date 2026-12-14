@@ -300,7 +300,7 @@ func TestDoAuthed_EchoedBearerNeverReachesTheReturnedError(t *testing.T) {
 			if err.Error() != test.want {
 				t.Fatalf("error = %q, want %q", err.Error(), test.want)
 			}
-			if !IsStatus(err, test.status) {
+			if !isStatus(err, test.status) {
 				t.Fatalf("error = %v, want a surfaced HTTP %d", err, test.status)
 			}
 		})
@@ -357,7 +357,7 @@ func TestDoAuthed_Persistent401StopsAfterOneRetry(t *testing.T) {
 	if err == nil {
 		t.Fatal("negotiate succeeded against a server that refuses every bearer")
 	}
-	if !IsStatus(err, http.StatusUnauthorized) {
+	if !isStatus(err, http.StatusUnauthorized) {
 		t.Fatalf("error = %v, want a surfaced 401", err)
 	}
 	if got := server.seen(); len(got) != 2 {
@@ -526,35 +526,6 @@ func TestAuthFailure_BoundsTheServerReason(t *testing.T) {
 	got := rec.all()[0].Message
 	if len([]rune(got)) > maxReasonBytes+1 {
 		t.Fatalf("reason is %d runes, want it bounded at %d (+ ellipsis)", len([]rune(got)), maxReasonBytes)
-	}
-}
-
-// WithTokenFunc cannot report a class, so its credential is treated as static:
-// a source that is not PROVEN renewable is never re-minted.
-func TestWithTokenFunc_IsTreatedAsStaticAndNeverRefreshed(t *testing.T) {
-	t.Setenv(TokenEnv, "")
-	var calls int
-	server := &cacheServer{accept: func(string) bool { return false }}
-	srv := server.start(t)
-
-	rec := &authRecorder{}
-	c := NewClient(srv.URL, "", WithAuthObserver(rec.observe),
-		WithTokenFunc(func(context.Context) (string, error) {
-			calls++
-			return fmt.Sprintf("legacy-%d", calls), nil
-		}))
-
-	if err := negotiateOnce(c); err == nil {
-		t.Fatal("negotiate succeeded against a server that refuses every bearer")
-	}
-	if calls != 1 {
-		t.Fatalf("resolver ran %d times, want 1; an opaque resolver must not be re-run", calls)
-	}
-	if got := server.seen(); len(got) != 1 {
-		t.Fatalf("sent %d request(s) %v, want 1", len(got), got)
-	}
-	if rec.all()[0].Source != TokenClassStatic {
-		t.Fatalf("Source = %q, want %q", rec.all()[0].Source, TokenClassStatic)
 	}
 }
 

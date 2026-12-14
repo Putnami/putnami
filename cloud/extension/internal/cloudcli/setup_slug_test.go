@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 )
 
@@ -36,7 +38,7 @@ func (r *setupSlugRun) setup(t *testing.T, args ...string) error {
 	t.Helper()
 	home := t.TempDir()
 	writeTestAuth(t, home)
-	return RunCommand("setup", IO{
+	return RunCommand("setup", clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":       testBaseURL,
 			"PUTNAMI_WORKSPACE_ROOT": r.workspaceRoot,
@@ -61,7 +63,7 @@ func (r *setupSlugRun) created() map[string]any {
 
 // linked reports whether setup wrote the link of the repository.
 func (r *setupSlugRun) linked() bool {
-	_, err := os.Stat(filepath.Join(r.workspaceRoot, LinkFileRelative))
+	_, err := os.Stat(filepath.Join(r.workspaceRoot, clicore.LinkFileRelative))
 	return err == nil
 }
 
@@ -72,12 +74,12 @@ func requireUsageRefusal(t *testing.T, err error) string {
 	if err == nil {
 		t.Fatal("setup succeeded, want a usage error")
 	}
-	var refused *cliError
+	var refused *clicore.ExitError
 	if !errors.As(err, &refused) {
 		t.Fatalf("error = %T %v, want a CLI error", err, err)
 	}
-	if refused.Code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (usage): %v", refused.Code, ExitUsage, err)
+	if refused.Code != clicore.ExitUsage {
+		t.Fatalf("exit code = %d, want %d (usage): %v", refused.Code, clicore.ExitUsage, err)
 	}
 	return err.Error()
 }
@@ -291,7 +293,7 @@ func TestSetupLinksAnExistingWorkspaceThatHasTheSlug(t *testing.T) {
 				t.Fatalf("setup created a workspace: %v", body)
 			}
 			var link map[string]any
-			readJSONFile(t, filepath.Join(run.workspaceRoot, LinkFileRelative), &link)
+			readJSONFile(t, filepath.Join(run.workspaceRoot, clicore.LinkFileRelative), &link)
 			if link["workspace_id"] != "ws-acme" {
 				t.Fatalf("linked workspace = %v, want ws-acme", link["workspace_id"])
 			}

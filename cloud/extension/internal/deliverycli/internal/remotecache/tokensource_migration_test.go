@@ -122,9 +122,9 @@ func TestClient_BearerLazyAndMemoized(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := NewClient(srv.URL, "", WithHTTPClient(srv.Client()), WithTokenFunc(func(context.Context) (string, error) {
+	c := NewClient(srv.URL, "", WithHTTPClient(srv.Client()), WithBearerFunc(func(context.Context) (Bearer, error) {
 		atomic.AddInt32(&calls, 1)
-		return "lazy-bearer", nil
+		return Bearer{Token: "lazy-bearer", Class: TokenClassStatic}, nil
 	}))
 
 	if n := atomic.LoadInt32(&calls); n != 0 {

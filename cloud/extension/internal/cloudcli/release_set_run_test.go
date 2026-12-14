@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	protocol "go.putnami.dev/protocol/distribution"
 )
@@ -95,7 +97,7 @@ func TestReleaseSetOnACIRunEmitsOneLineAndNoPublishHandoff(t *testing.T) {
 	})}
 
 	var stdout []string
-	err = RunCommand("release-set", IO{
+	err = RunCommand("release-set", clicore.IO{
 		Env:    env,
 		Client: client,
 		Stdout: func(line string) { stdout = append(stdout, line) },

@@ -126,7 +126,7 @@ func TestCIValidateResolvesJobsAndProviderSections(t *testing.T) {
 		"distribution": map[string]any{"namespace": "acme", "channels": map[string]any{"stable": map[string]any{}}},
 	})
 	var envelope struct {
-		Data CIContractReport `json:"data"`
+		Data ciContractReport `json:"data"`
 	}
 	stdout, err = runCIContract(t, root, map[string]any{"output": "json"}, "validate")
 	if clicore.ExitCode(err) != clicore.ExitUsage {
@@ -156,7 +156,7 @@ func TestCIValidateResolvesJobsAndProviderSections(t *testing.T) {
 			"staging": map[string]any{"channel": "canary", "workloads": []any{map[string]any{"select": "sites/web"}}},
 		},
 	})
-	envelope.Data = CIContractReport{}
+	envelope.Data = ciContractReport{}
 	stdout, err = runCIContract(t, root, map[string]any{"output": "json"}, "validate")
 	if err != nil {
 		t.Fatalf("shared inherited domains: %v, stdout = %q", err, stdout)

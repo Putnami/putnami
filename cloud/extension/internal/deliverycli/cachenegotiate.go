@@ -10,13 +10,11 @@ import (
 
 // Late negotiates. The prefetch negotiates the keys core knows when the run
 // starts. Core computes the key of a task only once the tasks it depends on
-// have finished, so it also restores keys the prefetch did not cover. Each of
-// those restores used to send a negotiate of its own key, then a
-// download-batch for the small files of its own entry: two requests per key.
+// have finished, so it also restores keys the prefetch did not cover.
 //
 // A finished task releases the tasks that depend on it together, so their
 // restores reach the provider within a few milliseconds of each other. A
-// restore that needs a negotiate now joins the open group of its mode. The
+// restore that needs a negotiate joins the open group of its mode. The
 // group goes out as one negotiate once no key has joined it for
 // lateNegotiateQuiet, at the latest lateNegotiateMax after its first key, and
 // at once when it holds lateNegotiateKeys keys. Before the group answers its

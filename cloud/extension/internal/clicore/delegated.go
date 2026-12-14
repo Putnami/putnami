@@ -25,10 +25,10 @@ type Delegation struct {
 	Scopes []string
 }
 
-// DelegationFromClaims reads a delegated session from access token claims.
+// delegationFromClaims reads a delegated session from access token claims.
 // It reports false for a person's own session: a token without an actor or
 // without a workspace scope is not delegated.
-func DelegationFromClaims(claims map[string]any) (Delegation, bool) {
+func delegationFromClaims(claims map[string]any) (Delegation, bool) {
 	act, _ := claims["act"].(map[string]any)
 	actor := strings.TrimSpace(StringValue(act["sub"]))
 	workspaceID := strings.TrimSpace(ClaimedWorkspaceID(claims))
@@ -48,7 +48,7 @@ func DelegationOf(auth *StoredToken) (Delegation, bool) {
 	if auth == nil {
 		return Delegation{}, false
 	}
-	return DelegationFromClaims(DecodeJWT(auth.AccessToken))
+	return delegationFromClaims(DecodeJWT(auth.AccessToken))
 }
 
 // sentDelegation is the delegated session ActiveAuth or WorkspaceAuth last
@@ -101,10 +101,10 @@ func DelegatedReadTool(name string) string {
 	return delegatedReadTools[root]
 }
 
-// DelegatedRouteError is a refusal a delegated session got from a route its
+// delegatedRouteError is a refusal a delegated session got from a route its
 // token does not admit. The session itself works: signing in again changes
 // nothing, and the MCP connection reads what it admits.
-type DelegatedRouteError struct {
+type delegatedRouteError struct {
 	Delegation Delegation
 	// Status is the refusal's HTTP status, 401 or 403.
 	Status int
@@ -114,10 +114,10 @@ type DelegatedRouteError struct {
 	exit  *ExitError
 }
 
-func (e *DelegatedRouteError) Error() string { return e.exit.Error() }
+func (e *delegatedRouteError) Error() string { return e.exit.Error() }
 
 // Unwrap keeps the exit class of the refusal and the refusal itself.
-func (e *DelegatedRouteError) Unwrap() []error { return []error{e.exit, e.cause} }
+func (e *delegatedRouteError) Unwrap() []error { return []error{e.exit, e.cause} }
 
 // DelegatedRefusal names a 401 or 403 that a delegated session got from a
 // route it does not admit: the reason, and the MCP read tool for name's data
@@ -127,7 +127,7 @@ func DelegatedRefusal(err error, name string) error {
 	if err == nil {
 		return nil
 	}
-	var already *DelegatedRouteError
+	var already *delegatedRouteError
 	if errors.As(err, &already) {
 		return err
 	}
@@ -135,7 +135,7 @@ func DelegatedRefusal(err error, name string) error {
 	if !ok {
 		return err
 	}
-	status := RefusalStatus(err)
+	status := refusalStatus(err)
 	if status == 0 {
 		return err
 	}
@@ -150,7 +150,7 @@ func DelegatedRefusal(err error, name string) error {
 	} else {
 		message += "; a person's own `putnami cloud login` session reaches it"
 	}
-	return &DelegatedRouteError{
+	return &delegatedRouteError{
 		Delegation: delegation,
 		Status:     status,
 		Tool:       tool,
@@ -159,16 +159,16 @@ func DelegatedRefusal(err error, name string) error {
 	}
 }
 
-// IsDelegatedRefusal reports whether err is a delegated-route refusal.
-func IsDelegatedRefusal(err error) bool {
-	var refusal *DelegatedRouteError
+// isDelegatedRefusal reports whether err is a delegated-route refusal.
+func isDelegatedRefusal(err error) bool {
+	var refusal *delegatedRouteError
 	return errors.As(err, &refusal)
 }
 
-// RefusalStatus is the 401 or 403 a request was refused with, 0 when err is
+// refusalStatus is the 401 or 403 a request was refused with, 0 when err is
 // no such refusal. A failed sign-in refresh is not a route refusal: it ends
 // the session.
-func RefusalStatus(err error) int {
+func refusalStatus(err error) int {
 	if err == nil {
 		return 0
 	}

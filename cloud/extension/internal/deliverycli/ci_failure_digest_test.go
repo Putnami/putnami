@@ -18,7 +18,7 @@ func TestCIViewRendersTheFailureDigestWithoutALogRead(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "failure",
-			FailedTasks: []CIRunFailedTask{
+			FailedTasks: []ciRunFailedTask{
 				{
 					Project: "libs/records", Task: "test~test", Error: "exit status 1",
 					Diagnostics: []CIRunFailedTaskDiagnostic{{File: "a.go", Line: 3, Message: "boom"}},
@@ -27,10 +27,10 @@ func TestCIViewRendersTheFailureDigestWithoutALogRead(t *testing.T) {
 				{Project: "libs/cli", Task: "lint~lint", DetailOmitted: true},
 			},
 			FailedTasksOmitted: 4,
-			Session: &CIRunSession{
+			Session: &ciRunSession{
 				Complete: true,
-				Session:  CIRunSessionPart{Shipped: true, Chunks: 1, Bytes: 2048, Final: true},
-				Events:   CIRunSessionPart{Shipped: true, Chunks: 3, Bytes: 3 << 20, Final: true},
+				Session:  ciRunSessionPart{Shipped: true, Chunks: 1, Bytes: 2048, Final: true},
+				Events:   ciRunSessionPart{Shipped: true, Chunks: 3, Bytes: 3 << 20, Final: true},
 			},
 		}},
 	}}
@@ -97,22 +97,22 @@ func TestCIRunReadsOtherThanViewDoNotAskForDetail(t *testing.T) {
 func TestCISessionLineSaysWhatArrived(t *testing.T) {
 	cases := []struct {
 		name    string
-		session *CIRunSession
+		session *ciRunSession
 		want    string
 	}{
 		{"no account", nil, ""},
-		{"nothing arrived", &CIRunSession{}, "not received"},
+		{"nothing arrived", &ciRunSession{}, "not received"},
 		{
 			"events never closed",
-			&CIRunSession{
-				Session: CIRunSessionPart{Shipped: true, Chunks: 1, Bytes: 10, Final: true},
-				Events:  CIRunSessionPart{Shipped: true, Chunks: 4, Bytes: 4096},
+			&ciRunSession{
+				Session: ciRunSessionPart{Shipped: true, Chunks: 1, Bytes: 10, Final: true},
+				Events:  ciRunSessionPart{Shipped: true, Chunks: 4, Bytes: 4096},
 			},
 			"incomplete (session 1 chunk(s) 10B, events 4 chunk(s) 4.0KiB not closed)",
 		},
 		{
 			"session never arrived",
-			&CIRunSession{Events: CIRunSessionPart{Shipped: true, Chunks: 1, Bytes: 10, Final: true}},
+			&ciRunSession{Events: ciRunSessionPart{Shipped: true, Chunks: 1, Bytes: 10, Final: true}},
 			"incomplete (session not received, events 1 chunk(s) 10B)",
 		},
 	}
@@ -128,13 +128,13 @@ func TestCISessionLineSaysWhatArrived(t *testing.T) {
 // The wire twins keep the server's member names (apis.CIRunFailedTaskResponse,
 // apis.CIRunSessionResponse).
 func TestCIRunFailureDigestWireNames(t *testing.T) {
-	assertExactKeys(t, "failedTask", marshalToDoc(t, CIRunFailedTask{
+	assertExactKeys(t, "failedTask", marshalToDoc(t, ciRunFailedTask{
 		Project: "p", Task: "t", Error: "e",
 		Diagnostics:   []CIRunFailedTaskDiagnostic{{File: "a.go", Line: 1, Message: "m"}},
 		Output:        []string{"o"},
-		SharedOutput:  &CIRunFailedTaskShared{Source: "s", Lines: []string{"l"}},
+		SharedOutput:  &ciRunFailedTaskShared{Source: "s", Lines: []string{"l"}},
 		DetailOmitted: true,
 	}), []string{"project", "task", "error", "diagnostics", "output", "sharedOutput", "detailOmitted"})
-	assertExactKeys(t, "session", marshalToDoc(t, CIRunSession{Complete: true}), []string{"complete", "session", "events"})
-	assertExactKeys(t, "sessionPart", marshalToDoc(t, CIRunSessionPart{Shipped: true}), []string{"shipped", "chunks", "bytes", "final"})
+	assertExactKeys(t, "session", marshalToDoc(t, ciRunSession{Complete: true}), []string{"complete", "session", "events"})
+	assertExactKeys(t, "sessionPart", marshalToDoc(t, ciRunSessionPart{Shipped: true}), []string{"shipped", "chunks", "bytes", "final"})
 }

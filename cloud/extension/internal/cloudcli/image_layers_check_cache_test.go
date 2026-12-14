@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 )
 
@@ -138,7 +140,7 @@ func TestRunImageLayersCheckKeepsToItsOwnProject(t *testing.T) {
 		contextFile := filepath.Join(t.TempDir(), "context.json")
 		writeJSONFile(t, contextFile, map[string]any{"workspaceRoot": root, "params": params})
 		var output []string
-		code := RunMain(append(args, "--putnamiContext", contextFile), IO{
+		code := RunMain(append(args, "--putnamiContext", contextFile), clicore.IO{
 			Env:    hometest.Env(t.TempDir(), nil),
 			Stdout: func(line string) { output = append(output, line) },
 			Stderr: func(line string) { output = append(output, line) },

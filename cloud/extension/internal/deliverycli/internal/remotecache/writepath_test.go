@@ -133,7 +133,7 @@ func TestStoreBatch_GivesUpAfterItsAttempts(t *testing.T) {
 			in, src, _ := batchFixture()
 			c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 			out, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{CoalesceSmall: true, Retry: fastRetry})
-			if !IsStatus(err, http.StatusServiceUnavailable) {
+			if !isStatus(err, http.StatusServiceUnavailable) {
 				t.Fatalf("err = %v, want HTTP 503", err)
 			}
 			if out != nil {
@@ -165,7 +165,7 @@ func TestStoreBatch_NeverRetriesAVerdict(t *testing.T) {
 			in, src, _ := batchFixture()
 			c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 			_, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{Retry: fastRetry})
-			if !IsStatus(err, status) {
+			if !isStatus(err, status) {
 				t.Fatalf("err = %v, want HTTP %d", err, status)
 			}
 			if got := f.count(cache.FindMissingPath); got != 1 {
@@ -192,7 +192,7 @@ func TestStoreBatch_ARefusedWriteIsNeitherRetriedNorSplit(t *testing.T) {
 				in, src, _ := batchFixture()
 				c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 				out, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{CoalesceSmall: true, Retry: policy})
-				if !IsStatus(err, status) {
+				if !isStatus(err, status) {
 					t.Fatalf("err = %v, want HTTP %d", err, status)
 				}
 				if out != nil {
@@ -458,7 +458,7 @@ func TestStoreBatch_SplitIsolatesTheEntryTheServerCannotTake(t *testing.T) {
 			if !out.Committed[in[0].Key] || !out.Committed[in[2].Key] {
 				t.Errorf("Committed = %v, want the two entries the server takes", out.Committed)
 			}
-			if out.Committed[in[1].Key] || !IsStatus(out.Failed[in[1].Key], tt.status) {
+			if out.Committed[in[1].Key] || !isStatus(out.Failed[in[1].Key], tt.status) {
 				t.Errorf("the refused entry: committed=%v failed=%v, want HTTP %d", out.Committed[in[1].Key], out.Failed[in[1].Key], tt.status)
 			}
 			if len(out.Failed) != 1 {
@@ -495,7 +495,7 @@ func TestStoreBatch_SplitStopsWhenTheServerKeepsFailing(t *testing.T) {
 	policy := WriteRetry{Attempts: 2, Backoff: time.Millisecond, SplitWindow: true}
 	c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 	out, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{Retry: policy})
-	if !IsStatus(err, http.StatusServiceUnavailable) || out != nil {
+	if !isStatus(err, http.StatusServiceUnavailable) || out != nil {
 		t.Fatalf("out = %+v, err = %v, want no outcome and HTTP 503", out, err)
 	}
 	// Two attempts for the window, then splitStopAfter entries sent once each.
@@ -527,7 +527,7 @@ func TestStoreBatch_SplitNeedsItsPolicyAndTwoEntries(t *testing.T) {
 
 			c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 			_, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{Retry: tt.policy})
-			if !IsStatus(err, http.StatusInternalServerError) {
+			if !isStatus(err, http.StatusInternalServerError) {
 				t.Fatalf("err = %v, want HTTP 500", err)
 			}
 			if got := f.count(cache.CommitBatchPath); got != 1 {
@@ -783,7 +783,7 @@ func TestStoreBatch_TheFirstWriteCarriesNoBlobBytes(t *testing.T) {
 	c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 	for window := 1; window <= 2; window++ {
 		_, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{CoalesceSmall: true, Retry: fastRetry})
-		if !IsStatus(err, http.StatusForbidden) {
+		if !isStatus(err, http.StatusForbidden) {
 			t.Fatalf("window %d: err = %v, want HTTP 403", window, err)
 		}
 	}
@@ -986,7 +986,7 @@ func TestStoreObjects_TheFirstWriteCarriesNoBlobBytes(t *testing.T) {
 	_, err := c.StoreObjects(context.Background(), "go-build", []ObjectOffer{
 		{ID: strings.Repeat("1", 64), Digest: digest, SizeBytes: int64(len(content))},
 	}, src, WritePath{CoalesceSmall: true})
-	if !IsStatus(err, http.StatusForbidden) {
+	if !isStatus(err, http.StatusForbidden) {
 		t.Fatalf("err = %v, want HTTP 403", err)
 	}
 	if got := f.count(cache.UploadBatchPath) + f.count("/up/"); got != 0 {

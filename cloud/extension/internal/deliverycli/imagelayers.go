@@ -373,9 +373,8 @@ func ImageLayers(params map[string]any, _ []string, workspaceRoot string, _ map[
 }
 
 // imageLayersOutputDir is where produced layers land: inside the project, never
-// beside it. This repository has a cross-worktree `.gen` poisoning history, so
-// the producer writing anywhere else — and the task being cacheable — are both
-// ways to serve one worktree's bytes to another.
+// beside it. Writing anywhere else, or caching the task, would serve one
+// worktree's layers to another.
 func imageLayersOutputDir(projectDir string) string {
 	return filepath.Join(projectDir, ".gen", "layers")
 }
@@ -385,7 +384,7 @@ func imageLayersOutputDir(projectDir string) string {
 // exactly as written must not produce a partial set of layers.
 func imageLayersReadManifest(dir string) (imageLayersManifest, error) {
 	manifestPath := filepath.Join(dir, imageLayersManifestName)
-	data, err := os.ReadFile(manifestPath) //nolint:gosec // G304: a resolved project-root manifest path, not user input
+	data, err := os.ReadFile(manifestPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return imageLayersManifest{}, clicore.NewError(
 			"cloud image-layers: no "+imageLayersManifestName+" at "+manifestPath+
@@ -709,7 +708,7 @@ func imageLayersProduceGoToolchain(ctx context.Context, spec imageLayerSpec, wor
 func imageLayersDownload(body io.ReadCloser, dest, filename string) (string, error) {
 	defer func() { _ = body.Close() }()
 
-	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: a path this function just created under its own scratch dir
+	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return "", fmt.Errorf("create %s: %w", dest, err)
 	}
@@ -747,7 +746,7 @@ type imageLayerEntry struct {
 // rewrites each surviving entry under prefix, drops the pruned trees, and
 // spills regular file contents into spillDir under sequential names.
 func imageLayersReadGoArchive(archive, prefix, spillDir string) ([]imageLayerEntry, error) {
-	file, err := os.Open(archive) //nolint:gosec // G304: the scratch path this producer just downloaded to
+	file, err := os.Open(archive)
 	if err != nil {
 		return nil, fmt.Errorf("open the downloaded toolchain: %w", err)
 	}
@@ -878,7 +877,7 @@ func imageLayersSpill(reader io.Reader, dest string, size int64, budget *int64) 
 	if size > *budget {
 		return fmt.Errorf("the Go tarball expands past the %d-byte unpack budget", imageLayersMaxUnpackedBytes)
 	}
-	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: a sequentially named path under this producer's own scratch dir
+	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dest, err)
 	}
@@ -898,7 +897,7 @@ func imageLayersSpill(reader io.Reader, dest string, size int64, budget *int64) 
 // later `putnami package` to hash) and returns its sha256 and size.
 func imageLayersWriteTarFile(target string, entries []imageLayerEntry) (string, int64, error) {
 	temp := target + ".tmp"
-	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644) //nolint:gosec // G302,G304: a world-readable build output beside its declared target
+	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return "", 0, fmt.Errorf("create %s: %w", temp, err)
 	}
@@ -978,7 +977,7 @@ func imageLayersWriteTar(w io.Writer, entries []imageLayerEntry) error {
 
 // imageLayersCopyBlob streams one spilled file into the tar.
 func imageLayersCopyBlob(writer io.Writer, entry imageLayerEntry) error {
-	blob, err := os.Open(entry.blob) //nolint:gosec // G304: a sequentially named path this producer wrote under its own scratch dir
+	blob, err := os.Open(entry.blob)
 	if err != nil {
 		return fmt.Errorf("open the spilled content of %s: %w", entry.name, err)
 	}
@@ -1119,7 +1118,7 @@ var imageLayersGoRun = func(ctx context.Context, dir string, env, args []string,
 		return fmt.Errorf(
 			"the go command is not on PATH — the tool layers are CROSS-COMPILED host-side with the pinned toolchain, so a Go install is required even on a machine with no docker: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, tool, args...) //nolint:gosec // G204: argv is built by imageLayersGoBuildArgs from manifest fields this file validated; compiling the pinned tool is the feature
+	cmd := exec.CommandContext(ctx, tool, args...)
 	cmd.Dir = dir
 	cmd.Env = env
 	stdout := &imageBuildLineWriter{emit: ioctx.Stdout}
@@ -1326,7 +1325,7 @@ func imageLayersRestoreGoTool(ctx context.Context, spec imageLayerSpec, workspac
 // exclusively, so a stale scratch entry is an error rather than a silent
 // overwrite of whatever a previous run left behind.
 func imageLayersCopyFile(source, dest string) error {
-	input, err := os.Open(source) //nolint:gosec // G304: a path built from this run's own scratch store and a lock-recorded digest
+	input, err := os.Open(source)
 	if err != nil {
 		return err
 	}
@@ -1615,7 +1614,7 @@ func imageLayersInstallFile(source, outDir, name string) (string, int64, error) 
 
 // imageLayersHashFile hashes a produced file and reports its size.
 func imageLayersHashFile(path string) (string, int64, error) {
-	file, err := os.Open(path) //nolint:gosec // G304: a path this producer just wrote under its own scratch dir
+	file, err := os.Open(path)
 	if err != nil {
 		return "", 0, fmt.Errorf("open %s: %w", path, err)
 	}
@@ -1835,7 +1834,7 @@ func imageLayersCachedCLI(integrity string) (io.ReadCloser, error) {
 		}
 		root = filepath.Join(home, ".putnami", "artifacts")
 	}
-	file, err := os.Open(filepath.Join(root, "cli", integrity, "putnami")) //nolint:gosec // G304: exact lock-derived digest in the configured launcher store; bytes are verified before installation
+	file, err := os.Open(filepath.Join(root, "cli", integrity, "putnami"))
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -2360,7 +2359,7 @@ func imageLayersOpaqueCovers(name, entry string) bool {
 // into dest. The archive path never reaches the host filesystem: dest is the
 // layer's own name under this producer's scratch directory.
 func imageLayersCopyEntry(reader io.Reader, dest string, size int64) error {
-	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: the layer name under this producer's own scratch dir
+	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dest, err)
 	}
@@ -2468,7 +2467,7 @@ var imageLayersWarmRun = func(ctx context.Context, workspaceDir, storeDir string
 			"the putnami CLI is not on PATH — the warm store is materialized by `putnami extensions install --platform %s`, which is the only thing that knows how to fetch and unpack an extension artifact: %w",
 			imageLayersWarmPlatform, err)
 	}
-	cmd := exec.CommandContext(ctx, tool, imageLayersWarmInstallArgs(storeDir)...) //nolint:gosec // G204: argv is imageLayersWarmInstallArgs over a scratch path this producer just created; materializing the pinned extensions is the feature
+	cmd := exec.CommandContext(ctx, tool, imageLayersWarmInstallArgs(storeDir)...)
 	cmd.Dir = workspaceDir
 	// This invocation is already the explicit install. A credential child must
 	// not auto-install the same scratch workspace and contaminate its bare-token
@@ -2986,7 +2985,7 @@ func imageLayersWarmVerifyTools(store string, artifacts []imageLayersWarmArtifac
 		return nil, err
 	}
 	path := filepath.Join(imageLayersWarmArtifactDir(store, source), filepath.FromSlash(imageLayersWarmToolManifest))
-	data, err := os.ReadFile(path) //nolint:gosec // G304: a path built from this producer's own scratch dir and a lock-recorded digest
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf(
 			"the materialized %s %s carries no %s — the lint-tool pins the image bakes cannot be verified against the extension that drives them",

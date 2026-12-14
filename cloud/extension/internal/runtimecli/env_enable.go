@@ -74,8 +74,8 @@ const (
 	EnvEnableReported = "reported"
 )
 
-// EnvEnableManagePermission is the permission every write needs.
-const EnvEnableManagePermission = "platform.workspace.manage"
+// envEnableManagePermission is the permission every write needs.
+const envEnableManagePermission = "platform.workspace.manage"
 
 // envEnableWriteTimeout bounds each write.
 const envEnableWriteTimeout = 60 * time.Second
@@ -84,9 +84,9 @@ const envEnableWriteTimeout = 60 * time.Second
 // route accepts: a full git or sha256 object id.
 var envEnableSourceRevisionPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
-// EnvEnableStep is one converged prerequisite. Row is the doctor row it
+// envEnableStep is one converged prerequisite. Row is the doctor row it
 // converges; Action names the write in the provider's terms.
-type EnvEnableStep struct {
+type envEnableStep struct {
 	Row    string `json:"row"`
 	Action string `json:"action"`
 	Status string `json:"status"`
@@ -94,17 +94,17 @@ type EnvEnableStep struct {
 	Fix    string `json:"fix,omitempty"`
 }
 
-// EnvEnableResult is the --output data. Ready is the readiness verdict after
+// envEnableResult is the --output data. Ready is the readiness verdict after
 // the writes with no failed step; Readiness is the same table `env doctor`
 // prints, read after the writes.
-type EnvEnableResult struct {
+type envEnableResult struct {
 	Workspace   string          `json:"workspace"`
 	Environment string          `json:"environment"`
 	Ready       bool            `json:"ready"`
 	Applied     int             `json:"applied"`
 	Failed      int             `json:"failed"`
-	Steps       []EnvEnableStep `json:"steps"`
-	Readiness   EnvDoctorResult `json:"readiness"`
+	Steps       []envEnableStep `json:"steps"`
+	Readiness   envDoctorResult `json:"readiness"`
 }
 
 // envEnableClients are the generated clients the writes go through, bound to
@@ -134,13 +134,13 @@ func newEnvEnableClients(ctx *clicore.WorkspaceContext) (envEnableClients, error
 // envEnable is the command. It resolves the environment the way doctor does,
 // refuses a malformed --source-revision before any call, and needs a
 // resolved session: without one there is nothing to converge.
-func envEnable(params map[string]any, positional, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish EnvDoctorPublish) error {
+func envEnable(params map[string]any, positional, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish envDoctorPublish) error {
 	link, err := clicore.ReadCloudLink(workspaceRoot)
 	if err != nil {
 		return err
 	}
 	environment := clicore.FirstString(positional, clicore.StringParam(params, "env", "environment"),
-		clicore.StringValue(link["environment"]), EnvDoctorDefaultEnvironment)
+		clicore.StringValue(link["environment"]), envDoctorDefaultEnvironment)
 	if !envDoctorEnvironmentPattern.MatchString(environment) {
 		return clicore.NewError(fmt.Sprintf("environment %q must be 1-64 letters, digits, '.', '_' or '-'", environment), clicore.ExitUsage)
 	}
@@ -171,7 +171,7 @@ func envEnable(params map[string]any, positional, workspaceRoot string, env map[
 		namespace: namespace, sourceRevision: sourceRevision, acceptedRevision: before.acceptedRevision,
 		callers: before.requiredCallers,
 	}
-	result := EnvEnableResult{Workspace: wctx.WorkspaceID, Environment: environment}
+	result := envEnableResult{Workspace: wctx.WorkspaceID, Environment: environment}
 	rows := envDoctorMerge(wctx.WorkspaceID, environment, local, before.rows).Rows
 	for _, row := range rows {
 		steps, refused := run.converge(row)
@@ -190,7 +190,7 @@ func envEnable(params map[string]any, positional, workspaceRoot string, env map[
 // failStillDegraded fails the definition step when the row still reads
 // degraded after it: the accepted commit does not match the default-branch
 // head, so running the same command again changes nothing.
-func (r envEnableRun) failStillDegraded(steps []EnvEnableStep, after []EnvDoctorRow) []EnvEnableStep {
+func (r envEnableRun) failStillDegraded(steps []envEnableStep, after []EnvDoctorRow) []envEnableStep {
 	degraded := false
 	for _, row := range after {
 		if row.ID == "environment-definition" {
@@ -235,12 +235,12 @@ func envEnableReadFailure(rows []EnvDoctorRow) string {
 // permission. Nothing was written after it.
 func envEnableRefusal(workspaceID string) error {
 	return clicore.NewError(fmt.Sprintf("the session does not hold %s in workspace %s; ask a workspace owner to run `putnami cloud env enable` (no further write was made)",
-		EnvEnableManagePermission, workspaceID), clicore.ExitAuth)
+		envEnableManagePermission, workspaceID), clicore.ExitAuth)
 }
 
 // envEnableCount fills the counts and the verdict from the steps and the
 // readiness table.
-func envEnableCount(result EnvEnableResult) EnvEnableResult {
+func envEnableCount(result envEnableResult) envEnableResult {
 	result.Applied, result.Failed = 0, 0
 	for _, step := range result.Steps {
 		switch step.Status {
@@ -268,28 +268,28 @@ type envEnableRun struct {
 
 // converge turns one doctor row into its steps. refused reports a 403 on a
 // write: the caller stops the run.
-func (r envEnableRun) converge(row EnvDoctorRow) (steps []EnvEnableStep, refused bool) {
+func (r envEnableRun) converge(row EnvDoctorRow) (steps []envEnableStep, refused bool) {
 	switch row.ID {
 	case "put-binding", "oci-binding":
 		protocol := strings.TrimSuffix(row.ID, "-binding")
 		step, refused := r.activateBinding(row, protocol)
-		return []EnvEnableStep{step}, refused
+		return []envEnableStep{step}, refused
 	case "environment-definition":
 		step, refused := r.acceptDefinition(row)
-		return []EnvEnableStep{step}, refused
+		return []envEnableStep{step}, refused
 	case "runtime-operation-grants":
 		return r.grants(row, "operation")
 	case "runtime-binding-grant-config":
 		return r.grants(row, "binding")
 	default:
-		return []EnvEnableStep{r.report(row, "not written by this command")}, false
+		return []envEnableStep{r.report(row, "not written by this command")}, false
 	}
 }
 
 // report is a step this command never executes: ok rows say so; the others
 // carry the row's own fix.
-func (r envEnableRun) report(row EnvDoctorRow, action string) EnvEnableStep {
-	step := EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableReported, Detail: row.Detail, Fix: row.Fix}
+func (r envEnableRun) report(row EnvDoctorRow, action string) envEnableStep {
+	step := envEnableStep{Row: row.ID, Action: action, Status: EnvEnableReported, Detail: row.Detail, Fix: row.Fix}
 	if row.Status == EnvDoctorOK {
 		step.Status, step.Fix = EnvEnableSkipped, ""
 	}
@@ -298,26 +298,26 @@ func (r envEnableRun) report(row EnvDoctorRow, action string) EnvEnableStep {
 
 // unchecked is a row the server could not judge, or one in a state this
 // step does not write for: this command does not write on a guess.
-func (r envEnableRun) unchecked(row EnvDoctorRow, action string) EnvEnableStep {
+func (r envEnableRun) unchecked(row EnvDoctorRow, action string) envEnableStep {
 	reason := "the row could not be checked"
 	if row.Status == EnvDoctorDegraded {
 		reason = "this step writes only a missing row"
 	}
-	return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableReported,
+	return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableReported,
 		Detail: "not written: " + reason + " (" + row.Detail + ")", Fix: row.Fix}
 }
 
-func (r envEnableRun) activateBinding(row EnvDoctorRow, protocol string) (EnvEnableStep, bool) {
+func (r envEnableRun) activateBinding(row EnvDoctorRow, protocol string) (envEnableStep, bool) {
 	action := "activate the " + protocol + " namespace binding"
 	switch row.Status {
 	case EnvDoctorOK:
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableSkipped, Detail: row.Detail}, false
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableSkipped, Detail: row.Detail}, false
 	case EnvDoctorMissing:
 	default:
 		return r.unchecked(row, action), false
 	}
 	if r.namespace == "" {
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed,
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed,
 			Detail: "putnami.ci.json names no distribution.namespace to bind", Fix: row.Fix}, false
 	}
 	key := r.namespace + "-" + protocol
@@ -338,10 +338,10 @@ func (r envEnableRun) activateBinding(row EnvDoctorRow, protocol string) (EnvEna
 		if result != nil {
 			status = result.Status
 		}
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed,
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed,
 			Detail: fmt.Sprintf("distribution-api answered status %d, want 201", status), Fix: row.Fix}, false
 	}
-	return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableApplied,
+	return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableApplied,
 		Detail: fmt.Sprintf("activated %s namespace %s (idempotency key %s)", protocol, namespace, key)}, false
 }
 
@@ -357,7 +357,7 @@ func (r envEnableRun) activateBinding(row EnvDoctorRow, protocol string) (EnvEna
 // skipped on a replay and applied on an append. A replay of an older commit
 // names the latest revision, which stays the one that applies; for a
 // degraded row that replay fails the step, because the row cannot converge.
-func (r envEnableRun) acceptDefinition(row EnvDoctorRow) (EnvEnableStep, bool) {
+func (r envEnableRun) acceptDefinition(row EnvDoctorRow) (envEnableStep, bool) {
 	action := "accept the environment definition"
 	switch row.Status {
 	case EnvDoctorOK, EnvDoctorMissing, EnvDoctorDegraded:
@@ -384,14 +384,14 @@ func (r envEnableRun) acceptDefinition(row EnvDoctorRow) (EnvEnableStep, bool) {
 		return r.failed(row, action, "control-api", err)
 	}
 	if receipt == nil {
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed, Detail: "control-api answered no acceptance receipt", Fix: row.Fix}, false
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed, Detail: "control-api answered no acceptance receipt", Fix: row.Fix}, false
 	}
 	revision, accepted := clicore.Deref(receipt.Revision), envDoctorPrintable(clicore.Deref(receipt.SourceRevision))
 	if revision < expected && row.Status == EnvDoctorDegraded {
 		// Control keeps one revision per commit: a commit a later revision
 		// replaced replays its old revision and never becomes the latest
 		// again, so the degraded row cannot converge from this commit.
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed,
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed,
 			Detail: fmt.Sprintf("source revision %s (%s) was accepted as revision %d, and Control keeps revision %d: it does not accept a commit a later revision replaced",
 				accepted, source, revision, expected),
 			Fix: r.degradedFix()}, false
@@ -401,9 +401,9 @@ func (r envEnableRun) acceptDefinition(row EnvDoctorRow) (EnvEnableStep, bool) {
 		if revision < expected {
 			detail += fmt.Sprintf("; the latest accepted revision stays %d", expected)
 		}
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableSkipped, Detail: detail}, false
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableSkipped, Detail: detail}, false
 	}
-	return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableApplied,
+	return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableApplied,
 		Detail: fmt.Sprintf("accepted revision %d at source revision %s (%s; expected revision %d)", revision, accepted, source, expected)}, false
 }
 
@@ -411,10 +411,10 @@ func (r envEnableRun) acceptDefinition(row EnvDoctorRow) (EnvEnableStep, bool) {
 // without a read. A missing or unknown row reads each grant here, with the
 // session's own bearer, because control-api may not hold a forwarded
 // credential to read Runtime while this session does.
-func (r envEnableRun) grants(row EnvDoctorRow, kind string) ([]EnvEnableStep, bool) {
+func (r envEnableRun) grants(row EnvDoctorRow, kind string) ([]envEnableStep, bool) {
 	action := "enable the Runtime " + kind + " grant"
 	if row.Status == EnvDoctorOK {
-		return []EnvEnableStep{{Row: row.ID, Action: action, Status: EnvEnableSkipped, Detail: row.Detail}}, false
+		return []envEnableStep{{Row: row.ID, Action: action, Status: EnvEnableSkipped, Detail: row.Detail}}, false
 	}
 	var callers []string
 	for _, caller := range r.callers {
@@ -423,10 +423,10 @@ func (r envEnableRun) grants(row EnvDoctorRow, kind string) ([]EnvEnableStep, bo
 		}
 	}
 	if len(callers) == 0 {
-		return []EnvEnableStep{{Row: row.ID, Action: action, Status: EnvEnableFailed,
+		return []envEnableStep{{Row: row.ID, Action: action, Status: EnvEnableFailed,
 			Detail: "the control plane names no required " + kind + " caller; upgrade control-api, or apply the fix by hand", Fix: row.Fix}}, false
 	}
-	steps := make([]EnvEnableStep, 0, len(callers))
+	steps := make([]envEnableStep, 0, len(callers))
 	for _, caller := range callers {
 		step, refused := r.grant(row, kind, caller)
 		steps = append(steps, step)
@@ -439,7 +439,7 @@ func (r envEnableRun) grants(row EnvDoctorRow, kind string) ([]EnvEnableStep, bo
 
 // grant reads one caller's grant, then enables it at the revision it read.
 // Runtime answers 404 for a caller that has no row; that is revision 0.
-func (r envEnableRun) grant(row EnvDoctorRow, kind, caller string) (EnvEnableStep, bool) {
+func (r envEnableRun) grant(row EnvDoctorRow, kind, caller string) (envEnableStep, bool) {
 	action := "enable the Runtime " + kind + " grant for " + caller
 	readCtx, cancel := context.WithTimeout(r.reqCtx, envEnableWriteTimeout)
 	defer cancel()
@@ -449,14 +449,14 @@ func (r envEnableRun) grant(row EnvDoctorRow, kind, caller string) (EnvEnableSte
 		return step, false
 	}
 	if enabled {
-		return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableSkipped,
+		return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableSkipped,
 			Detail: fmt.Sprintf("already enabled (revision %d)", revision)}, false
 	}
 	written, err := r.writeGrant(readCtx, kind, caller, revision)
 	if err != nil {
 		return r.failed(row, action, "runtime-api", err)
 	}
-	return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableApplied,
+	return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableApplied,
 		Detail: fmt.Sprintf("enabled at revision %d (expected revision %d)", written, revision)}, false
 }
 
@@ -533,7 +533,7 @@ func (r envEnableRun) writeGrant(ctx context.Context, kind, caller string, expec
 
 // failed is a step whose write the provider refused or did not answer. A 403
 // is the manage permission missing: the run stops there.
-func (r envEnableRun) failed(row EnvDoctorRow, action, provider string, err error) (EnvEnableStep, bool) {
+func (r envEnableRun) failed(row EnvDoctorRow, action, provider string, err error) (envEnableStep, bool) {
 	status := clicore.ServiceStatus(err)
 	detail := provider + " refused: " + clicore.ServiceFailureReason(err)
 	if message := clicore.ServiceMessage(err); message != "" {
@@ -541,17 +541,17 @@ func (r envEnableRun) failed(row EnvDoctorRow, action, provider string, err erro
 	}
 	switch status {
 	case http.StatusForbidden:
-		detail = provider + " refused the write (403): the session lacks " + EnvEnableManagePermission
+		detail = provider + " refused the write (403): the session lacks " + envEnableManagePermission
 	case http.StatusConflict:
 		detail += " (the revision moved; run `putnami cloud env enable` again)"
 	}
-	return EnvEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed, Detail: detail, Fix: row.Fix}, status == http.StatusForbidden
+	return envEnableStep{Row: row.ID, Action: action, Status: EnvEnableFailed, Detail: detail, Fix: row.Fix}, status == http.StatusForbidden
 }
 
 // writeEnvEnable prints the steps and the readiness table, and returns the
 // exit decision: exit 1 when a step failed or a row is still missing, with
 // the result on the failure envelope.
-func writeEnvEnable(params map[string]any, ioctx clicore.IO, result EnvEnableResult) error {
+func writeEnvEnable(params map[string]any, ioctx clicore.IO, result envEnableResult) error {
 	if result.Ready {
 		clicore.WriteResult(result, params, ioctx, renderEnvEnable(result))
 		return nil
@@ -577,7 +577,7 @@ func writeEnvEnable(params map[string]any, ioctx clicore.IO, result EnvEnableRes
 //
 //	Environment prod of workspace ws-acme
 //	…
-func renderEnvEnable(result EnvEnableResult) string {
+func renderEnvEnable(result envEnableResult) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Enable %s of workspace %s\n\n", result.Environment, result.Workspace)
 	rowWidth := 0

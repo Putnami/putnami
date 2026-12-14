@@ -14,6 +14,15 @@ import (
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 )
 
+// prepareMigration resolves the migration target and prepares its bundle.
+func prepareMigration(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) (*PreparedMigration, error) {
+	target, err := ResolveMigrationTarget(params, args, workspaceRoot)
+	if err != nil {
+		return nil, err
+	}
+	return target.Prepare(params, ioctx)
+}
+
 func TestPrepareMigrationRequiresExplicitNamespaceForExistingBundle(t *testing.T) {
 	root := t.TempDir()
 	app := "apps/example-api"
@@ -31,10 +40,10 @@ func TestPrepareMigrationRequiresExplicitNamespaceForExistingBundle(t *testing.T
 		t.Fatal(err)
 	}
 
-	if _, err := PrepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{}); err == nil || !strings.Contains(err.Error(), "explicit canonical --namespace") {
+	if _, err := prepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{}); err == nil || !strings.Contains(err.Error(), "explicit canonical --namespace") {
 		t.Fatalf("missing namespace err=%v", err)
 	}
-	prepared, err := PrepareMigration(map[string]any{"app": app, "namespace": "workspace-native"}, nil, root, clicore.IO{})
+	prepared, err := prepareMigration(map[string]any{"app": app, "namespace": "workspace-native"}, nil, root, clicore.IO{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +53,7 @@ func TestPrepareMigrationRequiresExplicitNamespaceForExistingBundle(t *testing.T
 	writeJSONFile(t, filepath.Join(appDir, "putnami.json"), map[string]any{
 		"name": app, "options": map[string]any{"@putnami/cloud:publish-migration": map[string]any{"namespace": "authored-native"}},
 	})
-	prepared, err = PrepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
+	prepared, err = prepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
 	if err != nil || prepared.ExpectedCoordinate != "authored-native/apps-example-api" {
 		t.Fatalf("authored project namespace: prepared=%+v err=%v", prepared, err)
 	}
@@ -81,7 +90,7 @@ func TestPrepareMigrationTakesTheProjectVersionWhenTheStagedManifestHasNone(t *t
 		t.Fatal(err)
 	}
 
-	prepared, err := PrepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
+	prepared, err := prepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +429,7 @@ func TestMigrationApplicationFallsBackToTheNameWhenThePathNamesNoPackage(t *test
 func TestPrepareMigrationChecksANestedBundleAgainstTheManifestName(t *testing.T) {
 	root := resolvedTempDir(t)
 	writeMigrationProject(t, filepath.Join(root, "sites", "putnami.dev"), "putnami.dev", "sites/putnami.dev")
-	_, err := PrepareMigration(map[string]any{"app": "putnami.dev"}, nil, root, clicore.IO{})
+	_, err := prepareMigration(map[string]any{"app": "putnami.dev"}, nil, root, clicore.IO{})
 	if err == nil || !strings.Contains(err.Error(), `appName "sites/putnami.dev", want "putnami.dev"`) {
 		t.Fatalf("err=%v, want the bundle appName checked against the manifest name", err)
 	}
@@ -457,7 +466,7 @@ func TestPublishNestedMigrationSendsThePathAndKeepsThePathMember(t *testing.T) {
 			root := resolvedTempDir(t)
 			writeLinkFile(t, root)
 			writeMigrationProject(t, filepath.Join(root, "sites", "putnami.dev"), "putnami.dev", "putnami.dev")
-			prepared, err := PrepareMigration(map[string]any{"app": "putnami.dev"}, nil, root, clicore.IO{})
+			prepared, err := prepareMigration(map[string]any{"app": "putnami.dev"}, nil, root, clicore.IO{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -497,14 +506,14 @@ func TestPrepareMigrationNamesTheManifestFieldThatDisagrees(t *testing.T) {
 	writeJSONFile(t, filepath.Join(bundle, "bundle.json"), map[string]any{
 		"protocol": "migration-bundle.v1", "appName": "auth.putnami.cloud", "version": "1.0.0", "digest": strings.Repeat("a", 64),
 	})
-	_, err := PrepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
+	_, err := prepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
 	if err == nil || !strings.Contains(err.Error(), `appName "auth.putnami.cloud", want "apps/auth-server"`) {
 		t.Fatalf("appName mismatch error = %v, want the observed and expected names", err)
 	}
 	writeJSONFile(t, filepath.Join(bundle, "bundle.json"), map[string]any{
 		"protocol": "migration-bundle.v1", "appName": app, "version": "1.0.0", "digest": "sha256:" + strings.Repeat("a", 64),
 	})
-	_, err = PrepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
+	_, err = prepareMigration(map[string]any{"app": app}, nil, root, clicore.IO{})
 	if err == nil || !strings.Contains(err.Error(), `digest "sha256:`) {
 		t.Fatalf("digest mismatch error = %v, want the observed digest", err)
 	}

@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 // tempWorkspace returns a temp dir with symlinks resolved, matching what
@@ -35,7 +37,7 @@ func TestProjectNameTail(t *testing.T) {
 		"a/b/c":           "c",
 	}
 	for in, want := range cases {
-		if got := projectNameTail(in); got != want {
+		if got := clicore.ProjectNameTail(in); got != want {
 			t.Errorf("projectNameTail(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -46,7 +48,7 @@ func TestFindAppDir_ExactNameWins(t *testing.T) {
 	writeNamedProject(t, root, "apps/api", "apps/api")
 	writeNamedProject(t, root, "apps/put-server", "apps/put-server")
 
-	dir, err := findAppDir(root, "apps/api")
+	dir, err := clicore.FindAppDir(root, "apps/api")
 	if err != nil {
 		t.Fatalf("findAppDir exact: %v", err)
 	}
@@ -61,7 +63,7 @@ func TestFindAppDir_UnqualifiedTailResolves(t *testing.T) {
 	writeNamedProject(t, root, "apps/put-server", "apps/put-server")
 
 	// A bare tail such as `api` resolves the namespaced project.
-	dir, err := findAppDir(root, "api")
+	dir, err := clicore.FindAppDir(root, "api")
 	if err != nil {
 		t.Fatalf("findAppDir tail: %v", err)
 	}
@@ -70,7 +72,7 @@ func TestFindAppDir_UnqualifiedTailResolves(t *testing.T) {
 	}
 
 	// And `put-server` resolves `apps/put-server`, confirming the fallback is general.
-	dir, err = findAppDir(root, "put-server")
+	dir, err = clicore.FindAppDir(root, "put-server")
 	if err != nil {
 		t.Fatalf("findAppDir tail put: %v", err)
 	}
@@ -84,7 +86,7 @@ func TestFindAppDir_AmbiguousTailErrors(t *testing.T) {
 	writeNamedProject(t, root, "apps/auth-server", "apps/auth-server")
 	writeNamedProject(t, root, "events/auth-server", "events/auth-server")
 
-	_, err := findAppDir(root, "auth-server")
+	_, err := clicore.FindAppDir(root, "auth-server")
 	if err == nil {
 		t.Fatal("findAppDir ambiguous tail: expected error, got nil")
 	}
@@ -101,7 +103,7 @@ func TestFindAppDir_ExactWinsOverTail(t *testing.T) {
 	writeNamedProject(t, root, "server", "server")
 	writeNamedProject(t, root, "other/server", "other/server")
 
-	dir, err := findAppDir(root, "server")
+	dir, err := clicore.FindAppDir(root, "server")
 	if err != nil {
 		t.Fatalf("findAppDir exact-over-tail: %v", err)
 	}
@@ -114,7 +116,7 @@ func TestFindAppDir_NotFound(t *testing.T) {
 	root := tempWorkspace(t)
 	writeNamedProject(t, root, "apps/api", "apps/api")
 
-	_, err := findAppDir(root, "nope")
+	_, err := clicore.FindAppDir(root, "nope")
 	if err == nil {
 		t.Fatal("findAppDir not-found: expected error, got nil")
 	}
@@ -127,7 +129,7 @@ func TestCanonicalProjectName_TailReturnsFullName(t *testing.T) {
 	root := tempWorkspace(t)
 	writeNamedProject(t, root, "apps/api", "apps/api")
 
-	name, err := canonicalProjectName(root, "api")
+	name, err := clicore.CanonicalProjectName(root, "api")
 	if err != nil {
 		t.Fatalf("canonicalProjectName: %v", err)
 	}
@@ -140,7 +142,7 @@ func TestResolveApp_CanonicalizesTailParam(t *testing.T) {
 	root := tempWorkspace(t)
 	writeNamedProject(t, root, "apps/api", "apps/api")
 
-	got, err := resolveApp(map[string]any{"app": "api"}, root)
+	got, err := clicore.ResolveApp(map[string]any{"app": "api"}, root)
 	if err != nil {
 		t.Fatalf("resolveApp: %v", err)
 	}
@@ -155,7 +157,7 @@ func TestResolveApp_UnknownParamReturnedVerbatim(t *testing.T) {
 
 	// A token that matches no local project is returned as-is so the precise
 	// not-found error surfaces at the point of use, not here.
-	got, err := resolveApp(map[string]any{"app": "remote-only-app"}, root)
+	got, err := clicore.ResolveApp(map[string]any{"app": "remote-only-app"}, root)
 	if err != nil {
 		t.Fatalf("resolveApp verbatim: %v", err)
 	}

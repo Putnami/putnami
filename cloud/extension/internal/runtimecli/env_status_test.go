@@ -18,9 +18,9 @@ import (
 // envStatusFacts is a prod environment that declares three workloads and
 // follows canary: one ready, one failed, one not deployed, and one more
 // deployed that putnami.ci.json does not select.
-func envStatusFacts() EnvStatusFacts {
-	return EnvStatusFacts{
-		Declared: []EnvDeclaration{{Name: "prod", Channel: "canary", Workloads: []EnvDoctorWorkload{
+func envStatusFacts() envStatusRead {
+	return envStatusRead{
+		Declared: []envDeclaration{{Name: "prod", Channel: "canary", Workloads: []EnvDoctorWorkload{
 			{Path: "shop/workloads/api", Name: "shop/workloads/api"},
 			{Path: "shop/workloads/web", Name: "shop-web"},
 			{Path: "shop/workloads/jobs", Name: "shop/workloads/jobs"},
@@ -40,7 +40,7 @@ func envStatusFacts() EnvStatusFacts {
 func TestEnvStatusNodeFromNamedEnvironment(t *testing.T) {
 	facts := envStatusFacts()
 	facts.Named = "prod"
-	node := EnvStatusNodeFrom(facts)
+	node := envStatusNodeFrom(facts)
 	if node.ID != "env" || node.Title != "env prod" || node.State != clicore.StatusFailing {
 		t.Fatalf("node = %+v", node)
 	}
@@ -81,10 +81,10 @@ func TestEnvStatusNodeFromNamedEnvironment(t *testing.T) {
 
 func TestEnvStatusNodeFromEveryEnvironment(t *testing.T) {
 	facts := envStatusFacts()
-	facts.Declared = append(facts.Declared, EnvDeclaration{Name: "staging", Channel: "canary"})
+	facts.Declared = append(facts.Declared, envDeclaration{Name: "staging", Channel: "canary"})
 	facts.Deployments = append(facts.Deployments, deploymentSummaryEntry{Project: "shop/workloads/api", Environment: "preview", State: "Ready"})
 	facts.Follow["staging"] = statusChannelFollow{Environment: "staging", Unavailable: "503 Service Unavailable"}
-	node := EnvStatusNodeFrom(facts)
+	node := envStatusNodeFrom(facts)
 	if node.ID != "env" || node.Title != "env" || node.State != clicore.StatusFailing {
 		t.Fatalf("node = %+v", node)
 	}
@@ -121,7 +121,7 @@ func TestEnvStatusNodeFromKeepsTheNodeWhenTheSummaryFails(t *testing.T) {
 	facts.Named = "prod"
 	facts.Deployments = nil
 	facts.DeploymentsErr = errors.New("status: 503 Service Unavailable")
-	node := EnvStatusNodeFrom(facts)
+	node := envStatusNodeFrom(facts)
 	if node.State != clicore.StatusUnknown || node.Detail != "3 workloads declared, deployments not read, canary gen 310" {
 		t.Fatalf("node = %+v", node)
 	}
@@ -151,7 +151,7 @@ func TestEnvStatusNodeFromReadsEachWorkloadState(t *testing.T) {
 }
 
 func TestEnvChannelNodeJudgesTheMove(t *testing.T) {
-	declaration := EnvDeclaration{Name: "prod", Channel: "canary"}
+	declaration := envDeclaration{Name: "prod", Channel: "canary"}
 	cases := []struct {
 		name   string
 		follow statusChannelFollow
@@ -175,7 +175,7 @@ func TestEnvChannelNodeJudgesTheMove(t *testing.T) {
 	}
 	// An environment declared without a channel follows none, as env doctor
 	// reports: ok, with nothing to fix.
-	node, _, _ := envChannelNode("dev", EnvDeclaration{Name: "dev"}, statusChannelFollow{Environment: "dev"})
+	node, _, _ := envChannelNode("dev", envDeclaration{Name: "dev"}, statusChannelFollow{Environment: "dev"})
 	if node.State != clicore.StatusOK || node.Fix != "" || node.Detail != "follows no channel" {
 		t.Fatalf("no channel declared: node = %+v, want ok", node)
 	}
@@ -196,15 +196,15 @@ func TestEnvStatusFixIsTheWorstChecks(t *testing.T) {
 }
 
 func TestEnvStatusWithNothingDeclaredOrDeployed(t *testing.T) {
-	node := EnvStatusNodeFrom(EnvStatusFacts{})
+	node := envStatusNodeFrom(envStatusRead{})
 	if node.State != clicore.StatusDegraded || node.Fix != "putnami cloud env doctor" {
 		t.Fatalf("node = %+v", node)
 	}
-	unread := EnvStatusNodeFrom(EnvStatusFacts{DeploymentsErr: errors.New("status: 503 Service Unavailable")})
+	unread := envStatusNodeFrom(envStatusRead{DeploymentsErr: errors.New("status: 503 Service Unavailable")})
 	if unread.State != clicore.StatusUnknown || unread.Detail != "status: 503 Service Unavailable" {
 		t.Fatalf("nothing declared, deployments unread: node = %+v, want unknown", unread)
 	}
-	named := EnvStatusNodeFrom(EnvStatusFacts{Named: "qa"})
+	named := envStatusNodeFrom(envStatusRead{Named: "qa"})
 	if named.State != clicore.StatusFailing || named.Fix != "putnami cloud env doctor qa" {
 		t.Fatalf("named = %+v", named)
 	}
@@ -374,7 +374,7 @@ func TestEnvStatusNamesEnableForAWorkloadTheDefinitionOmits(t *testing.T) {
 	follow.DefinitionRevision = 1
 	follow.Workloads = []string{"shop/workloads/web"}
 	facts.Follow["prod"] = follow
-	node := EnvStatusNodeFrom(facts)
+	node := envStatusNodeFrom(facts)
 	children := map[string]clicore.StatusNode{}
 	for _, child := range node.Children {
 		children[child.ID] = child
@@ -407,7 +407,7 @@ func TestEnvStatusNamesEnableForAWorkloadTheDefinitionOmits(t *testing.T) {
 	}
 
 	facts.Deployments, facts.DeploymentsErr = nil, errors.New("503 Service Unavailable")
-	node = EnvStatusNodeFrom(facts)
+	node = envStatusNodeFrom(facts)
 	if fix := firstFixIn(node.Children, clicore.StatusDegraded); fix != "putnami cloud env enable prod" {
 		t.Fatalf("children = %+v, want the omitted workloads named without the summary", node.Children)
 	}
@@ -415,13 +415,13 @@ func TestEnvStatusNamesEnableForAWorkloadTheDefinitionOmits(t *testing.T) {
 	follow.Workloads = []string{}
 	facts.Follow["prod"] = follow
 	facts.Deployments, facts.DeploymentsErr = envStatusFacts().Deployments, nil
-	if detail := EnvStatusNodeFrom(facts).Detail; !strings.Contains(detail, ", 3 not in the accepted definition") {
+	if detail := envStatusNodeFrom(facts).Detail; !strings.Contains(detail, ", 3 not in the accepted definition") {
 		t.Fatalf("detail = %q, want every declared workload outside a definition that selects none", detail)
 	}
 
 	follow.Workloads = nil
 	facts.Follow["prod"] = follow
-	for _, child := range EnvStatusNodeFrom(facts).Children {
+	for _, child := range envStatusNodeFrom(facts).Children {
 		if strings.Contains(child.Detail, "accepted environment definition") {
 			t.Fatalf("child %+v judged against a definition the control plane did not report", child)
 		}
@@ -455,7 +455,7 @@ func TestEnvStatusReadsTheDefinitionWorkloadsFromChannelFollow(t *testing.T) {
 // envStatusHostsFacts is envStatusFacts whose ready api has a platform host
 // and two subdomains, one Control answers a CNAME target for and one it does
 // not, and whose undeclared workload has a platform host too.
-func envStatusHostsFacts() EnvStatusFacts {
+func envStatusHostsFacts() envStatusRead {
 	facts := envStatusFacts()
 	facts.Named = "prod"
 	facts.Deployments[0].PlatformHost = "api--prod.acme.putnami.io"
@@ -480,7 +480,7 @@ func envStatusChild(t *testing.T, node clicore.StatusNode, id string) clicore.St
 // state in the detail and is a fact of its node, declared or not.
 func TestEnvStatusPrintsThePlatformHost(t *testing.T) {
 	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-platform-host", "env-status-platform-host")
-	node := EnvStatusNodeFrom(envStatusHostsFacts())
+	node := envStatusNodeFrom(envStatusHostsFacts())
 	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
 	if api.State != clicore.StatusOK || api.Detail != "ready, revision api-00042, host api--prod.acme.putnami.io" {
 		t.Fatalf("api = %+v", api)
@@ -500,7 +500,7 @@ func TestEnvStatusPrintsThePlatformHost(t *testing.T) {
 // since the CLI does not resolve it, and leaves the workload ok.
 func TestEnvStatusPrintsTheCNAMEOfASubdomain(t *testing.T) {
 	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-custom-domain-records", "env-status-subdomain-cname")
-	node := EnvStatusNodeFrom(envStatusHostsFacts())
+	node := envStatusNodeFrom(envStatusHostsFacts())
 	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
 	if len(api.Children) != 2 {
 		t.Fatalf("api children = %+v", api.Children)
@@ -529,7 +529,7 @@ func TestEnvStatusPrintsTheRecordsOfAnApex(t *testing.T) {
 	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-custom-domain-records", "env-status-apex-records")
 	facts := envStatusHostsFacts()
 	facts.Deployments[0].CustomDomains = []customDomainTarget{{Domain: "acme.com", Apex: true}}
-	api := envStatusChild(t, EnvStatusNodeFrom(facts), "env.prod.shop/workloads/api")
+	api := envStatusChild(t, envStatusNodeFrom(facts), "env.prod.shop/workloads/api")
 	if len(api.Children) != 1 {
 		t.Fatalf("api children = %+v", api.Children)
 	}
@@ -556,12 +556,12 @@ func TestEnvStatusWithoutAPlatformHost(t *testing.T) {
 	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-platform-host", "env-status-no-platform-host")
 	spectest.Proves(t, "cloud/env-status-hosts", "status-prints-the-custom-domain-records", "env-status-domain-without-target")
 	facts := envStatusOKFacts()
-	baseline := EnvStatusNodeFrom(facts)
+	baseline := envStatusNodeFrom(facts)
 	if baseline.State != clicore.StatusOK {
 		t.Fatalf("baseline = %+v, want an ok environment", baseline)
 	}
 	facts.Deployments[0].CustomDomains = []customDomainTarget{{Domain: "api.acme.com"}}
-	node := EnvStatusNodeFrom(facts)
+	node := envStatusNodeFrom(facts)
 	api := envStatusChild(t, node, "env.prod.shop/workloads/api")
 	if api.State != clicore.StatusOK || api.Detail != "ready, revision api-00042" || api.Facts != nil {
 		t.Fatalf("api = %+v, want ok with no host", api)
@@ -577,7 +577,7 @@ func TestEnvStatusWithoutAPlatformHost(t *testing.T) {
 
 // envStatusOKFacts is a prod environment whose one declared workload is
 // ready: the environment is ok.
-func envStatusOKFacts() EnvStatusFacts {
+func envStatusOKFacts() envStatusRead {
 	facts := envStatusFacts()
 	facts.Named = "prod"
 	facts.Declared[0].Workloads = facts.Declared[0].Workloads[:1]
@@ -594,7 +594,7 @@ func TestEnvStatusPrintsTheHostAfterTheUnacceptedDefinition(t *testing.T) {
 	follow.DefinitionRevision = 1
 	follow.Workloads = []string{"shop/workloads/web"}
 	facts.Follow["prod"] = follow
-	api := envStatusChild(t, EnvStatusNodeFrom(facts), "env.prod.shop/workloads/api")
+	api := envStatusChild(t, envStatusNodeFrom(facts), "env.prod.shop/workloads/api")
 	if want := "ready, revision api-00042, not in accepted environment definition revision 1, host api--prod.acme.putnami.io"; api.Detail != want {
 		t.Fatalf("detail = %q, want %q", api.Detail, want)
 	}

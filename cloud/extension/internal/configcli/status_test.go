@@ -356,7 +356,7 @@ func TestWithinBudgetLeavesTheRestUnread(t *testing.T) {
 	if len(read) != 80 || len(unread) != 40 || unread[0] != "p80" {
 		t.Fatalf("read %d, unread %d (%v)", len(read), len(unread), unread[:1])
 	}
-	node := ConfigStatusFrom(nil, unread)
+	node := configStatusFrom(nil, unread)
 	if node.State != clicore.StatusUnknown || node.Children[0].Fix != "putnami cloud config status p80" ||
 		node.Children[0].Detail != "40 projects past the 240-call budget of a status: p80, p81, p82 and 37 more" {
 		t.Fatalf("node = %+v", node)
@@ -367,8 +367,8 @@ func TestWithinBudgetLeavesTheRestUnread(t *testing.T) {
 }
 
 func TestSecretsStatusFromFoldsEachState(t *testing.T) {
-	node := SecretsStatusFrom([]SecretsEnvironment{
-		{Project: "a", Environment: "prod", Keys: []SecretKeyState{{Key: "k", Required: true, Set: true}}},
+	node := secretsStatusFrom([]secretsEnvironment{
+		{Project: "a", Environment: "prod", Keys: []secretKeyState{{Key: "k", Required: true, Set: true}}},
 		{Project: "b", Environment: "prod", Err: errors.New("config-api timed out")},
 	}, nil)
 	if node.State != clicore.StatusUnknown || node.Detail != "2 projects, 1 check not read" {
@@ -377,35 +377,35 @@ func TestSecretsStatusFromFoldsEachState(t *testing.T) {
 	if got := node.Children[1].Children[0]; got.ID != "secrets.b.prod" || got.Detail != "config-api timed out" {
 		t.Fatalf("unread environment = %+v", got)
 	}
-	clean := SecretsStatusFrom([]SecretsEnvironment{{Project: "a", Environment: "prod", Keys: []SecretKeyState{{Key: "k", Required: true, Set: true}}}}, nil)
+	clean := secretsStatusFrom([]secretsEnvironment{{Project: "a", Environment: "prod", Keys: []secretKeyState{{Key: "k", Required: true, Set: true}}}}, nil)
 	if clean.State != clicore.StatusOK || clean.Detail != "1 project, every required secret set" {
 		t.Fatalf("clean = %+v", clean)
 	}
-	if empty := SecretsStatusFrom(nil, nil); empty.State != clicore.StatusOK || empty.Detail != "no project has config or secrets" {
+	if empty := secretsStatusFrom(nil, nil); empty.State != clicore.StatusOK || empty.Detail != "no project has config or secrets" {
 		t.Fatalf("empty = %+v", empty)
 	}
-	if none := SecretsProjectStatusFrom("a", []SecretsEnvironment{{Project: "a", Environment: "prod"}}); none.Detail != "no secret declared" || none.Children[0].Detail != "no secret declared" {
+	if none := secretsProjectStatusFrom("a", []secretsEnvironment{{Project: "a", Environment: "prod"}}); none.Detail != "no secret declared" || none.Children[0].Detail != "no secret declared" {
 		t.Fatalf("no secret = %+v", none)
 	}
 }
 
 func TestConfigStatusFromFoldsEachState(t *testing.T) {
-	node := ConfigStatusFrom([]ConfigEnvironment{
-		{Project: "a", Environment: "prod", Keys: []ConfigKeyState{{Key: "k", Required: true, Status: "default"}}},
-		{Project: "a", Environment: "staging", Keys: []ConfigKeyState{{Key: "k", Required: true, Status: "set"}}},
+	node := configStatusFrom([]configEnvironmentAnswer{
+		{Project: "a", Environment: "prod", Keys: []configKeyState{{Key: "k", Required: true, Status: "default"}}},
+		{Project: "a", Environment: "staging", Keys: []configKeyState{{Key: "k", Required: true, Status: "set"}}},
 	}, nil)
 	if node.State != clicore.StatusOK || node.Detail != "1 project, every required key set" || node.Children[0].Detail != "2 of 2 keys set in 2 environments" {
 		t.Fatalf("node = %+v", node)
 	}
-	optional := ConfigStatusFrom([]ConfigEnvironment{{Project: "a", Environment: "prod", Keys: []ConfigKeyState{{Key: "k", Status: "missing"}}}}, nil)
+	optional := configStatusFrom([]configEnvironmentAnswer{{Project: "a", Environment: "prod", Keys: []configKeyState{{Key: "k", Status: "missing"}}}}, nil)
 	if optional.State != clicore.StatusOK || optional.Detail != "1 project, every required key set, 1 optional missing" {
 		t.Fatalf("optional = %+v", optional)
 	}
-	unread := ConfigProjectStatusFrom("a", []ConfigEnvironment{{Project: "a", Environment: "prod", Err: errors.New("boom")}})
+	unread := configProjectStatusFrom("a", []configEnvironmentAnswer{{Project: "a", Environment: "prod", Err: errors.New("boom")}})
 	if unread.State != clicore.StatusUnknown || unread.Detail != "1 of 1 environments not read" {
 		t.Fatalf("unread = %+v", unread)
 	}
-	empty := ConfigProjectStatusFrom("a", []ConfigEnvironment{{Project: "a", Environment: "prod"}})
+	empty := configProjectStatusFrom("a", []configEnvironmentAnswer{{Project: "a", Environment: "prod"}})
 	if empty.State != clicore.StatusOK || empty.Detail != "no config key declared" {
 		t.Fatalf("empty = %+v", empty)
 	}
@@ -454,8 +454,8 @@ func TestLeftoverAppsAreNamedNotRead(t *testing.T) {
 	if all, none, _ := splitLeftoverApps(projects, nil, nil); len(all) != 3 || none != nil {
 		t.Fatalf("without a checkout every app is kept: %v, %v", all, none)
 	}
-	node := withLeftoverApps(SecretsStatusFrom([]SecretsEnvironment{
-		{Project: "apps/auth-server", Environment: "prod", Keys: []SecretKeyState{{Key: "k", Required: true, Set: true}}},
+	node := withLeftoverApps(secretsStatusFrom([]secretsEnvironment{
+		{Project: "apps/auth-server", Environment: "prod", Keys: []secretKeyState{{Key: "k", Required: true, Set: true}}},
 	}, nil), "secrets", leftover, nil, nil)
 	check, _ := node.Child("secrets.leftover")
 	if node.State != clicore.StatusDegraded || node.Detail != "1 project, every required secret set, 2 config apps with no project" ||
@@ -475,8 +475,8 @@ func TestSharedAppsAreNotLeftovers(t *testing.T) {
 	if len(kept) != 1 || strings.Join(leftover, ",") != "auth/server" || strings.Join(shared, ",") != "source/github-app" {
 		t.Fatalf("kept = %v, leftover = %v, shared = %v", kept, leftover, shared)
 	}
-	base := SecretsStatusFrom([]SecretsEnvironment{
-		{Project: "apps/source-api", Environment: "prod", Keys: []SecretKeyState{{Key: "k", Required: true, Set: true}}},
+	base := secretsStatusFrom([]secretsEnvironment{
+		{Project: "apps/source-api", Environment: "prod", Keys: []secretKeyState{{Key: "k", Required: true, Set: true}}},
 	}, nil)
 	node := withLeftoverApps(base, "secrets", nil, shared, nil)
 	if node.State != clicore.StatusOK || node.Facts["shared_apps"] != "source/github-app" {

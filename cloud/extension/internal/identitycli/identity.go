@@ -48,9 +48,9 @@ func fetchUserInfo(client *http.Client, endpoints clicore.AuthEndpointSet, acces
 }
 
 // loginSuccessMessage is the sentence `putnami cloud login` ends with, in the
-// wording of SignedInAs: "Signed in as dev@example.com."
+// wording of signedInAs: "Signed in as dev@example.com."
 func loginSuccessMessage(u User) string {
-	sentence := SignedInAs(clicore.FirstString(u.Email, u.Name, u.ID))
+	sentence := signedInAs(clicore.FirstString(u.Email, u.Name, u.ID))
 	return strings.ToUpper(sentence[:1]) + sentence[1:] + "."
 }
 

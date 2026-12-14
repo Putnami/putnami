@@ -63,7 +63,7 @@ func delegatedLogsWorkspace(t *testing.T, delegated bool) (map[string]string, st
 func runLogs(t *testing.T, env map[string]string) (int, string) {
 	t.Helper()
 	var stderr []string
-	code := RunMain([]string{"logs", "--app", "api"}, IO{
+	code := RunMain([]string{"logs", "--app", "api"}, clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(line string) { stderr = append(stderr, line) },
@@ -102,7 +102,7 @@ func TestStatusEntriesOnARefusedRouteAreUnknownForADelegatedSession(t *testing.T
 	t.Cleanup(clicore.ForgetSentDelegation)
 
 	env, root := delegatedLogsWorkspace(t, true)
-	nodes := collectStatus(map[string]any{}, root, env, IO{Env: env, Client: http.DefaultClient, Now: time.Now})
+	nodes := collectStatus(map[string]any{}, root, env, clicore.IO{Env: env, Client: http.DefaultClient, Now: time.Now})
 	byID := map[string]clicore.StatusNode{}
 	for _, node := range nodes {
 		byID[node.ID] = node

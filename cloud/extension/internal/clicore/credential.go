@@ -39,9 +39,9 @@ func (c Credential) String() string {
 	}
 }
 
-// SessionUsable reports whether auth is a session a command can authenticate
+// sessionUsable reports whether auth is a session a command can authenticate
 // with: a fresh access token, or a refresh token that renews it.
-func SessionUsable(auth *StoredToken, now time.Time) bool {
+func sessionUsable(auth *StoredToken, now time.Time) bool {
 	if auth == nil || auth.AccessToken == "" {
 		return false
 	}
@@ -59,7 +59,7 @@ func ResolveCredential(env map[string]string, now time.Time) Credential {
 		auth = nil
 	}
 	return Credential{
-		Machine:  tokenSet && !SessionUsable(auth, now),
+		Machine:  tokenSet && !sessionUsable(auth, now),
 		TokenSet: tokenSet,
 		Stored:   auth != nil && auth.AccessToken != "",
 	}
@@ -104,7 +104,7 @@ func announceCredential(params map[string]any, ioctx IO, cred Credential) {
 // which already names the session, are returned as is.
 func NameCredential(err error) error {
 	cred := usedCredential.Load()
-	if err == nil || cred == nil || !cred.TokenSet || !cred.Stored || !refusal(err) || IsDelegatedRefusal(err) {
+	if err == nil || cred == nil || !cred.TokenSet || !cred.Stored || !refusal(err) || isDelegatedRefusal(err) {
 		return err
 	}
 	return &credentialError{err: err, note: fmt.Sprintf("%s (credential: %s; run putnami cloud login to renew the session)", err.Error(), *cred)}

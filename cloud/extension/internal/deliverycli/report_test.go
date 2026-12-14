@@ -541,8 +541,8 @@ func TestReportWrappedJSONLSubmitsReportBatch(t *testing.T) {
 }
 
 // testReportJSONLV2 is the same miniature stream written in putnami's v2
-// session-record contract (protocols/cli SessionStreamRecord), the default
-// since putnami 0.1.0-405dcd542. Lines mirror the real v2 capture in
+// session-record contract (protocols/cli SessionStreamRecord), the CLI default.
+// Lines mirror the real v2 capture in
 // internal/reportstream/testdata/v2-lint-test-build.jsonl.
 const testReportJSONLV2 = `{"protocolVersion":2,"record":"task:start","time":"2026-07-28T18:05:32.973653+02:00","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}}}
 {"protocolVersion":2,"record":"task:event","time":"2026-07-28T18:05:33.569Z","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"event":{"name":"tests-total","time":"2026-07-28T18:05:33.569Z","type":"metric","unit":"count","value":5}}

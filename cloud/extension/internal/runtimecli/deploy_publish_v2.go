@@ -139,16 +139,16 @@ func refusePublishV2TaggedRotation(releaseID string, targets map[string]bool) er
 	return nil
 }
 
-// DeployPublishV2 accepts the immutable environment definition at Source and
+// deployPublishV2Command accepts the immutable environment definition at Source and
 // submits the exact accepted release-set selection through Control's ordinary
 // Publish v2 path. It never resolves a channel head or reads legacy manifests.
-func DeployPublishV2(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
+func deployPublishV2Command(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	if clicore.FirstPositional(args) != "" {
-		return clicore.NewError("usage: putnami cloud deploy publish-v2 --request-file <path>", clicore.ExitUsage)
+		return clicore.NewError("usage: putnami cloud deploy publish --request-file <path>", clicore.ExitUsage)
 	}
 	path := clicore.StringParam(params, "request-file", "requestFile")
 	if path == "" {
-		return clicore.NewError("usage: putnami cloud deploy publish-v2 --request-file <path>", clicore.ExitUsage)
+		return clicore.NewError("usage: putnami cloud deploy publish --request-file <path>", clicore.ExitUsage)
 	}
 	input, err := readPublishV2DeployInput(path)
 	if err != nil {
@@ -163,30 +163,30 @@ func DeployPublishV2(params map[string]any, args []string, workspaceRoot string,
 
 func readPublishV2DeployInput(path string) (publishV2DeployInput, error) {
 	var input publishV2DeployInput
-	file, err := os.Open(path) //nolint:gosec // The operator explicitly selects this non-secret request document.
+	file, err := os.Open(path)
 	if err != nil {
-		return input, clicore.NewError("read publish-v2 request file: "+err.Error(), clicore.ExitUsage)
+		return input, clicore.NewError("read deploy request file: "+err.Error(), clicore.ExitUsage)
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return input, clicore.NewError("publish-v2 request file must be a regular file", clicore.ExitUsage)
+		return input, clicore.NewError("deploy request file must be a regular file", clicore.ExitUsage)
 	}
 	if info.Size() <= 0 || info.Size() > publishV2MaxBytes {
-		return input, clicore.NewError("publish-v2 request file is empty or exceeds its size limit", clicore.ExitUsage)
+		return input, clicore.NewError("deploy request file is empty or exceeds its size limit", clicore.ExitUsage)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, publishV2MaxBytes+1))
 	if err != nil || len(data) > publishV2MaxBytes {
-		return input, clicore.NewError("read publish-v2 request file", clicore.ExitUsage)
+		return input, clicore.NewError("read deploy request file", clicore.ExitUsage)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&input); err != nil {
-		return input, clicore.NewError("publish-v2 request file is invalid", clicore.ExitUsage)
+		return input, clicore.NewError("deploy request file is invalid", clicore.ExitUsage)
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return input, clicore.NewError("publish-v2 request file contains trailing data", clicore.ExitUsage)
+		return input, clicore.NewError("deploy request file contains trailing data", clicore.ExitUsage)
 	}
 	if err := validatePublishV2DeployInput(input); err != nil {
 		return input, err
@@ -200,23 +200,23 @@ func validatePublishV2DeployInput(input publishV2DeployInput) error {
 		!publishV2ReleaseSetID.MatchString(input.ReleaseSetRef.ID) ||
 		input.ReleaseSetRef.Digest != "sha256:"+strings.TrimPrefix(input.ReleaseSetRef.ID, "rs_") ||
 		len(input.Projects) == 0 || len(input.Projects) > publishV2MaxProjects {
-		return clicore.NewError("publish-v2 request requires a supported protocol, immutable source revision, release set, and projects", clicore.ExitUsage)
+		return clicore.NewError("deploy request requires a supported protocol, immutable source revision, release set, and projects", clicore.ExitUsage)
 	}
 	seen := make(map[string]struct{}, len(input.Projects))
 	for _, project := range input.Projects {
 		if !publishV2Project.MatchString(project.Name) || !validPublishV2Member(project.Image, "oci") || !validPublishV2Member(project.Config, "put") {
-			return clicore.NewError("publish-v2 projects require exact OCI image and Put config selectors", clicore.ExitUsage)
+			return clicore.NewError("deploy request projects require exact OCI image and Put config selectors", clicore.ExitUsage)
 		}
 		if len(project.Migrations) > publishV2MaxMigrations {
-			return clicore.NewError("publish-v2 projects carry at most 64 ordered migration selectors", clicore.ExitUsage)
+			return clicore.NewError("deploy request projects carry at most 64 ordered migration selectors", clicore.ExitUsage)
 		}
 		for _, migration := range project.Migrations {
 			if !validPublishV2Member(migration, "put") {
-				return clicore.NewError("publish-v2 migration selectors must be exact Put members", clicore.ExitUsage)
+				return clicore.NewError("deploy request migration selectors must be exact Put members", clicore.ExitUsage)
 			}
 		}
 		if _, duplicate := seen[project.Name]; duplicate {
-			return clicore.NewError("publish-v2 project names must be unique", clicore.ExitUsage)
+			return clicore.NewError("deploy request project names must be unique", clicore.ExitUsage)
 		}
 		seen[project.Name] = struct{}{}
 	}
@@ -270,9 +270,8 @@ func deployPublishV2(params map[string]any, ctx *deployCtx, input publishV2Deplo
 	}
 	ctx.localTaskGraphProjectCount = len(targets)
 	ctx.releaseWallStarted = ioctx.Now()
-	deadline := ioctx.Now().Add(parseDeployTimeout(params))
 	submitStarted := ioctx.Now()
-	response, status, err := submitRelease(reqCtx, ctx, body, deadline, ioctx)
+	response, status, err := deployRequest(reqCtx, ctx, body)
 	if err != nil {
 		return err
 	}
@@ -283,10 +282,10 @@ func deployPublishV2(params map[string]any, ctx *deployCtx, input publishV2Deplo
 	ctx.releaseSubmitMS = &submitMS
 
 	if status == http.StatusAccepted && clicore.Truthy(clicore.Param(params, "wait")) {
-		deadline = ioctx.Now().Add(parseDeployTimeout(params))
+		deadline := ioctx.Now().Add(parseDeployTimeout(params))
 		progress := emitDeployProgress(params, ioctx, deployProgress{}, response)
 		for response.State == "Provisioning" && ioctx.Now().Before(deadline) {
-			if err := sleepCtx(reqCtx, DeployPollInterval); err != nil {
+			if err := sleepCtx(reqCtx, deployPollInterval); err != nil {
 				return clicore.NewError("deploy wait canceled by user", clicore.ExitUsage)
 			}
 			var next *deployResponse

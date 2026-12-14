@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 // TestCacheProviderTaskStartsTheNativeRuntime pins how the CLI starts the
@@ -96,11 +98,11 @@ func TestCacheProviderTaskStartsTheNativeRuntime(t *testing.T) {
 // provider wrote and fails the test unless RunMain exits with ExitSuccess.
 func serveCacheProviderOnce(t *testing.T, argv []string, requests string) []byte {
 	t.Helper()
-	return serveRuntimeOnce(t, argv, IO{Env: map[string]string{"PUTNAMI_WORKSPACE_ROOT": t.TempDir()}}, requests)
+	return serveRuntimeOnce(t, argv, clicore.IO{Env: map[string]string{"PUTNAMI_WORKSPACE_ROOT": t.TempDir()}}, requests)
 }
 
 // serveRuntimeOnce is serveCacheProviderOnce with the IO RunMain receives.
-func serveRuntimeOnce(t *testing.T, argv []string, ioctx IO, requests string) []byte {
+func serveRuntimeOnce(t *testing.T, argv []string, ioctx clicore.IO, requests string) []byte {
 	t.Helper()
 	inR, inW, err := os.Pipe()
 	if err != nil {
@@ -136,8 +138,8 @@ func serveRuntimeOnce(t *testing.T, argv []string, ioctx IO, requests string) []
 		t.Fatalf("close provider stdout: %v", err)
 	}
 	stdout := <-read
-	if code != ExitSuccess {
-		t.Fatalf("RunMain(%q) exit = %d, want %d; stdout %s", argv, code, ExitSuccess, stdout)
+	if code != clicore.ExitSuccess {
+		t.Fatalf("RunMain(%q) exit = %d, want %d; stdout %s", argv, code, clicore.ExitSuccess, stdout)
 	}
 	return stdout
 }

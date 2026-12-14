@@ -17,10 +17,10 @@ import (
 // The batched write path (protocol/cache v1.x). store/commit finalize one key
 // per round trip, so a window of M built misses costs ~2M control round trips.
 // These collapse that: FindMissing dedups a whole window's blobs in one request
-// and CommitBatch finalizes the window's entries in one request. Capabilities
+// and commitBatch finalizes the window's entries in one request. Capabilities
 // lets the client discover whether the server implements the batched path and
 // fall back to store/commit otherwise. Bytes still stream per blob, except the
-// small ones: UploadBatch carries those inline, a few requests per window, on
+// small ones: uploadBatch carries those inline, a few requests per window, on
 // a server that advertises it.
 
 // Capabilities probes the server for the optional capabilities it supports
@@ -95,9 +95,9 @@ func (c *Client) FindMissing(ctx context.Context, req *cache.FindMissingRequest)
 	return out, nil
 }
 
-// CommitBatch finalizes several Action Cache entries in one request (the batched
+// commitBatch finalizes several Action Cache entries in one request (the batched
 // analog of Commit). Each entry is self-contained and idempotent.
-func (c *Client) CommitBatch(ctx context.Context, req *cache.CommitBatchRequest) (*cache.CommitBatchResponse, error) {
+func (c *Client) commitBatch(ctx context.Context, req *cache.CommitBatchRequest) (*cache.CommitBatchResponse, error) {
 	if diags := cache.ValidateCommitBatchRequest(req); diag.HasErrors(diags) {
 		return nil, fmt.Errorf("invalid commit-batch request: %s", firstError(diags))
 	}
@@ -134,12 +134,12 @@ func (c *Client) CommitBatch(ctx context.Context, req *cache.CommitBatchRequest)
 	return out, nil
 }
 
-// UploadBatch stores several small blobs inline in one request (the analog of
+// uploadBatch stores several small blobs inline in one request (the analog of
 // Bazel's BatchUpdateBlobs). Used only when the server advertises
 // CapabilityUploadBatch. cache-server serves the route and stores the blobs of
 // one request as one pack object, so the call goes through its generated
 // client like the other control operations.
-func (c *Client) UploadBatch(ctx context.Context, req *cache.UploadBatchRequest) (*cache.UploadBatchResponse, error) {
+func (c *Client) uploadBatch(ctx context.Context, req *cache.UploadBatchRequest) (*cache.UploadBatchResponse, error) {
 	if diags := cache.ValidateUploadBatchRequest(req); diag.HasErrors(diags) {
 		return nil, fmt.Errorf("invalid upload-batch request: %s", firstError(diags))
 	}
@@ -157,10 +157,10 @@ func (c *Client) UploadBatch(ctx context.Context, req *cache.UploadBatchRequest)
 	return out, nil
 }
 
-// DownloadBatch fetches several small blobs inline in one request (the read
-// path analog of UploadBatch). Used only when the server advertises
+// downloadBatch fetches several small blobs inline in one request (the read
+// path analog of uploadBatch). Used only when the server advertises
 // CapabilityDownloadBatch.
-func (c *Client) DownloadBatch(ctx context.Context, req *cache.DownloadBatchRequest) (*cache.DownloadBatchResponse, error) {
+func (c *Client) downloadBatch(ctx context.Context, req *cache.DownloadBatchRequest) (*cache.DownloadBatchResponse, error) {
 	if diags := cache.ValidateDownloadBatchRequest(req); diag.HasErrors(diags) {
 		return nil, fmt.Errorf("invalid download-batch request: %s", firstError(diags))
 	}
@@ -191,11 +191,11 @@ func (c *Client) DownloadBatch(ctx context.Context, req *cache.DownloadBatchRequ
 	return out, nil
 }
 
-// PresenceCache reports whether a CAS blob is already known to be present
+// presenceCache reports whether a CAS blob is already known to be present
 // remotely. StoreBatch consults it to skip find-missing and upload for blobs a
 // prior run already confirmed, trimming round trips and bytes on a warm cache. A
-// nil PresenceCache treats every blob as unknown (the safe default).
-type PresenceCache interface {
+// nil presenceCache treats every blob as unknown (the safe default).
+type presenceCache interface {
 	Present(digest string) bool
 }
 
@@ -203,8 +203,8 @@ type PresenceCache interface {
 // The byte counts split the window's distinct blobs into uploaded versus what
 // the server already had in CAS (dedup). Confirmed lists the digests this flush
 // verified present in CAS (uploaded or server-deduped), so the caller can add
-// them to its PresenceCache; it deliberately excludes digests that were skipped
-// because the PresenceCache already had them.
+// them to its presenceCache; it deliberately excludes digests that were skipped
+// because the presenceCache already had them.
 //
 // Failed holds, by key, why an entry was not stored: a blob of its manifest
 // could not be uploaded, or its own store failed after the window was split.
@@ -390,7 +390,7 @@ func (st *blobState) firstFailure() error {
 // uncommitted entries with the presence filter disabled. The optimistic skip
 // never risks a bad commit — commit-batch verifies blob presence server-side —
 // only an extra round for the rare eviction.
-func (c *Client) StoreBatch(ctx context.Context, in []StoreInput, src BlobSource, known PresenceCache, wp WritePath) (*BatchOutcome, error) {
+func (c *Client) StoreBatch(ctx context.Context, in []StoreInput, src BlobSource, known presenceCache, wp WritePath) (*BatchOutcome, error) {
 	out := &BatchOutcome{Committed: make(map[string]bool, len(in)), Failed: make(map[string]error)}
 	if len(in) == 0 {
 		return out, nil
@@ -431,7 +431,7 @@ func (c *Client) StoreBatch(ctx context.Context, in []StoreInput, src BlobSource
 // the window's failure. It returns an error when the split stored nothing: the
 // server refused the credential, or no entry got through, and the window's
 // failure is then the one to report.
-func (c *Client) storeSplit(ctx context.Context, in []StoreInput, src BlobSource, known PresenceCache, wp WritePath, st *blobState, cause error) error {
+func (c *Client) storeSplit(ctx context.Context, in []StoreInput, src BlobSource, known presenceCache, wp WritePath, st *blobState, cause error) error {
 	out := st.out
 	single := wp
 	single.Retry = WriteRetry{} // each entry is sent once: the window already had its retries
@@ -485,7 +485,7 @@ func (c *Client) storeSplit(ctx context.Context, in []StoreInput, src BlobSource
 //
 // The error it returns is a failure of the pass as a whole: a control exchange
 // failed, and nothing says which entry is the cause.
-func (c *Client) flushBatch(ctx context.Context, entries []StoreInput, src BlobSource, known PresenceCache, wp WritePath, st *blobState) error {
+func (c *Client) flushBatch(ctx context.Context, entries []StoreInput, src BlobSource, known presenceCache, wp WritePath, st *blobState) error {
 	out := st.out
 	sizeByDigest := make(map[string]int64)
 	for _, e := range entries {
@@ -534,7 +534,7 @@ func (c *Client) flushBatch(ctx context.Context, entries []StoreInput, src BlobS
 		commitReq := &cache.CommitBatchRequest{ProtocolVersion: cache.ProtocolVersion, Entries: chunk}
 		cache.NormalizeCommitBatchRequest(commitReq)
 		commitResp, err := retryWrite(ctx, wp.Retry, func() (*cache.CommitBatchResponse, error) {
-			return c.CommitBatch(ctx, commitReq)
+			return c.commitBatch(ctx, commitReq)
 		})
 		if err != nil {
 			return err
@@ -739,7 +739,7 @@ func (c *Client) uploadInlineBatches(ctx context.Context, blobs []cache.BlobRef,
 		}
 		req := &cache.UploadBatchRequest{ProtocolVersion: cache.ProtocolVersion, Blobs: chunk}
 		resp, err := retryWrite(ctx, retry, func() (*cache.UploadBatchResponse, error) {
-			return c.UploadBatch(ctx, req)
+			return c.uploadBatch(ctx, req)
 		})
 		switch {
 		case uploadBatchUnserved(err):
@@ -816,9 +816,9 @@ func readInlineBlob(src BlobSource, b cache.BlobRef) ([]byte, error) {
 // probe answer is still in use. The blobs then take the per-blob path, which
 // every server with the batched write path serves.
 func uploadBatchUnserved(err error) bool {
-	return IsStatus(err, http.StatusNotFound) ||
-		IsStatus(err, http.StatusMethodNotAllowed) ||
-		IsStatus(err, http.StatusNotImplemented)
+	return isStatus(err, http.StatusNotFound) ||
+		isStatus(err, http.StatusMethodNotAllowed) ||
+		isStatus(err, http.StatusNotImplemented)
 }
 
 // directUploadBlobs conditionally PUTs each blob straight to CAS, concurrently

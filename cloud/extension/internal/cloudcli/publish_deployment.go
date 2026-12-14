@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	distributionproto "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -207,20 +209,20 @@ func (t deploymentTarget) workload() string {
 // set) it packs the same bytes into the outbox instead, like the Config step:
 // it uploads nothing, emits no published member, and refuses an outbox
 // without a plan.
-func publishDeployment(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func publishDeployment(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	outbox := distributioncli.PublicationOutbox(env)
 	value, managed := params[releaseset.ContextParamName]
 	if !managed {
 		if outbox != "" {
 			return distributioncli.OutboxWithoutPlanError("Deployment member publication")
 		}
-		writeResult(map[string]any{"status": "skipped", "reason": "no release-set plan"}, params, ioctx,
+		clicore.WriteResult(map[string]any{"status": "skipped", "reason": "no release-set plan"}, params, ioctx,
 			"Deployment members publish only through a release-set plan — skipping the deployment publish.")
 		return nil
 	}
 	plan, err := managedReleasePlan(value)
 	if err != nil {
-		return newError(err.Error(), ExitUsage)
+		return clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
 	target, err := resolveDeploymentTarget(params, args, workspaceRoot)
 	if err != nil {
@@ -228,10 +230,10 @@ func publishDeployment(params map[string]any, args []string, workspaceRoot strin
 	}
 	selected, found, err := selectedDeploymentMember(params, plan, target)
 	if err != nil {
-		return newError(err.Error(), ExitUsage)
+		return clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
 	if !found {
-		writeResult(map[string]any{"status": "skipped", "reason": "no selected deployment member"}, params, ioctx,
+		clicore.WriteResult(map[string]any{"status": "skipped", "reason": "no selected deployment member"}, params, ioctx,
 			"The release-set plan selects no deployment member of "+target.ProjectID+" — skipping the deployment publish.")
 		return nil
 	}
@@ -240,8 +242,8 @@ func publishDeployment(params map[string]any, args []string, workspaceRoot strin
 		return err
 	}
 	digest := put.Digest(payload)
-	if truthy(param(params, "dry-run", "dryRun")) {
-		writeResult(map[string]any{
+	if clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {
+		clicore.WriteResult(map[string]any{
 			"status": "dry-run", "coordinate": target.Coordinate, "version": selected.Version, "artifact_digest": digest,
 			"source_revision": selected.SourceRevision, "selection_fingerprint": selected.SelectionFingerprint,
 		}, params, ioctx, fmt.Sprintf("Dry run: deployment member %s@%s is ready for publication.", target.Coordinate, selected.Version))
@@ -258,9 +260,9 @@ func publishDeployment(params map[string]any, args []string, workspaceRoot strin
 			return err
 		}
 		if !sameDeploymentMember(packed, target, selected, digest) {
-			return newError("Distribution packed a different deployment member identity", ExitAPI)
+			return clicore.NewError("Distribution packed a different deployment member identity", clicore.ExitAPI)
 		}
-		writeResult(map[string]any{
+		clicore.WriteResult(map[string]any{
 			"status": "packed", "coordinate": packed.Coordinate, "version": packed.Version, "artifact_digest": packed.ArtifactDigest,
 		}, params, ioctx, fmt.Sprintf("Packed deployment member %s@%s into the publication outbox.", packed.Coordinate, packed.Version))
 		return nil
@@ -270,9 +272,9 @@ func publishDeployment(params map[string]any, args []string, workspaceRoot strin
 		return err
 	}
 	if !sameDeploymentMember(published, target, selected, digest) {
-		return newError("Distribution confirmed a different deployment member identity", ExitAPI)
+		return clicore.NewError("Distribution confirmed a different deployment member identity", clicore.ExitAPI)
 	}
-	writeResult(map[string]any{
+	clicore.WriteResult(map[string]any{
 		"status": "published", "coordinate": published.Coordinate, "version": published.Version, "artifact_digest": published.ArtifactDigest,
 	}, params, ioctx, fmt.Sprintf("Published deployment member %s@%s.", published.Coordinate, published.Version))
 	return emitDeploymentPublishedMember(ioctx, published)
@@ -288,19 +290,19 @@ func sameDeploymentMember(result *distributioncli.DeploymentMemberPublicationRes
 // resolveDeploymentTarget reads the project the step runs for and derives its
 // plan ProjectID the way the Config producer does.
 func resolveDeploymentTarget(params map[string]any, args []string, workspaceRoot string) (deploymentTarget, error) {
-	adoptPositionalApp(params, args)
-	app, err := resolveApp(params, workspaceRoot)
+	clicore.AdoptPositionalApp(params, args)
+	app, err := clicore.ResolveApp(params, workspaceRoot)
 	if err != nil {
 		return deploymentTarget{}, err
 	}
-	dir, err := findAppDir(workspaceRoot, app)
+	dir, err := clicore.FindAppDir(workspaceRoot, app)
 	if err != nil {
 		return deploymentTarget{}, err
 	}
 	manifest := filepath.Join(dir, cloudProjectMarker)
 	project, found, err := readCloudProject(manifest)
 	if err != nil || !found {
-		return deploymentTarget{}, newError(fmt.Sprintf("read %s: the project manifest is missing or invalid", manifest), ExitUsage)
+		return deploymentTarget{}, clicore.NewError(fmt.Sprintf("read %s: the project manifest is missing or invalid", manifest), clicore.ExitUsage)
 	}
 	root := workspaceRoot
 	if resolved, err := filepath.EvalSymlinks(workspaceRoot); err == nil {
@@ -308,7 +310,7 @@ func resolveDeploymentTarget(params map[string]any, args []string, workspaceRoot
 	}
 	rel, err := filepath.Rel(root, dir)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return deploymentTarget{}, newError("deployment project "+project.Name+" is outside the workspace", ExitUsage)
+		return deploymentTarget{}, clicore.NewError("deployment project "+project.Name+" is outside the workspace", clicore.ExitUsage)
 	}
 	target := deploymentTarget{
 		ProjectID: wsproto.ProjectIDFromPath(filepath.ToSlash(rel)), Name: project.Name,
@@ -316,7 +318,7 @@ func resolveDeploymentTarget(params map[string]any, args []string, workspaceRoot
 	}
 	namespace, declared, err := project.configNamespace()
 	if err != nil {
-		return deploymentTarget{}, newError(err.Error(), ExitUsage)
+		return deploymentTarget{}, clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
 	if !declared {
 		return target, nil
@@ -392,19 +394,19 @@ func readDeploymentDeclaration(target deploymentTarget) ([]byte, error) {
 	file, err := os.Open(target.Declaration)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, newError(fmt.Sprintf(
+			return nil, clicore.NewError(fmt.Sprintf(
 				"release-set plan selects deployment member %s but %s does not exist; the language package step %q wrote no declaration — read its warnings",
-				target.Coordinate, target.Declaration, cloudDeploymentPackageStep), ExitUsage)
+				target.Coordinate, target.Declaration, cloudDeploymentPackageStep), clicore.ExitUsage)
 		}
-		return nil, newError(fmt.Sprintf("read deployment declaration %s: %v", target.Declaration, err), ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("read deployment declaration %s: %v", target.Declaration, err), clicore.ExitUsage)
 	}
 	defer file.Close()
 	payload, err := io.ReadAll(io.LimitReader(file, put.MaxManifestBytes+1))
 	if err != nil {
-		return nil, newError(fmt.Sprintf("read deployment declaration %s: %v", target.Declaration, err), ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("read deployment declaration %s: %v", target.Declaration, err), clicore.ExitUsage)
 	}
 	if len(payload) > put.MaxManifestBytes {
-		return nil, newError(fmt.Sprintf("deployment declaration %s exceeds %d bytes", target.Declaration, put.MaxManifestBytes), ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("deployment declaration %s exceeds %d bytes", target.Declaration, put.MaxManifestBytes), clicore.ExitUsage)
 	}
 	manifest, diagnostics := infra.ParseDeployment(payload)
 	if manifest == nil {
@@ -412,18 +414,18 @@ func readDeploymentDeclaration(target deploymentTarget) ([]byte, error) {
 		for _, diagnostic := range diagnostics {
 			messages = append(messages, diagnostic.String())
 		}
-		return nil, newError(fmt.Sprintf("deployment declaration %s is invalid: %s", target.Declaration, strings.Join(messages, "; ")), ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("deployment declaration %s is invalid: %s", target.Declaration, strings.Join(messages, "; ")), clicore.ExitUsage)
 	}
 	if diagnostics := put.ValidatePayload(payload); len(diagnostics) != 0 {
-		return nil, newError(fmt.Sprintf("deployment declaration %s is not a valid Put payload: %s", target.Declaration, diagnostics[0].String()), ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("deployment declaration %s is not a valid Put payload: %s", target.Declaration, diagnostics[0].String()), clicore.ExitUsage)
 	}
 	if workload := target.workload(); manifest.Workload != workload {
-		return nil, newError(fmt.Sprintf("deployment declaration %s declares workload %q, not %q", target.Declaration, manifest.Workload, workload), ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("deployment declaration %s declares workload %q, not %q", target.Declaration, manifest.Workload, workload), clicore.ExitUsage)
 	}
 	return payload, nil
 }
 
-func emitDeploymentPublishedMember(ioctx IO, published *distributioncli.DeploymentMemberPublicationResult) error {
+func emitDeploymentPublishedMember(ioctx clicore.IO, published *distributioncli.DeploymentMemberPublicationResult) error {
 	if published == nil || ioctx.Artifact == nil {
 		return nil
 	}

@@ -20,7 +20,7 @@ func TestConfigEnvironmentsSelectTheProject(t *testing.T) {
 	spectest.Proves(t, "cloud/config-member-per-environment", "each-selecting-environment-has-a-member", "the-probe-declares-a-member-per-selecting-environment")
 	root := t.TempDir()
 	project := ConfigProject{Path: "sites/(web)/storefront", Name: "storefront", Tags: []string{"web"}}
-	if got, notes := ConfigEnvironments(root, project); !slices.Equal(got, []string{"prod"}) || len(notes) != 0 {
+	if got, notes := configEnvironments(root, project); !slices.Equal(got, []string{"prod"}) || len(notes) != 0 {
 		t.Fatalf("without putnami.ci.json: %v, %v; want prod alone", got, notes)
 	}
 	writeJSONFile(t, filepath.Join(root, "putnami.workspace.json"), map[string]any{
@@ -48,7 +48,7 @@ func TestConfigEnvironmentsSelectTheProject(t *testing.T) {
 			"by-alias":     rule("shop"),
 		},
 	})
-	got, notes := ConfigEnvironments(root, project)
+	got, notes := configEnvironments(root, project)
 	want := []string{"prod", "all", "by-alias", "by-group", "by-id", "by-name", "by-prefix", "by-scope", "by-tag"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("environments = %v; want %v (notes %q)", got, want, notes)
@@ -68,24 +68,24 @@ func TestConfigEnvironmentsSelectTheProject(t *testing.T) {
 
 	// A bare word also matches the project's physical path and its basename,
 	// never the logical id without its slash.
-	if got, _ := ConfigEnvironments(root, ConfigProject{Path: "apps/storefront", Name: "shop-front"}); !slices.Contains(got, "by-name") {
+	if got, _ := configEnvironments(root, ConfigProject{Path: "apps/storefront", Name: "shop-front"}); !slices.Contains(got, "by-name") {
 		t.Fatalf("a basename must select the project: %v", got)
 	}
 
 	// putnami.json declares the project's tags, so the CLI uses them exactly:
 	// another tag does not select it, even with an empty list. Without the
 	// key, the CLI reads provider and scope tags, so the member is declared.
-	if got, _ := ConfigEnvironments(root, ConfigProject{Path: "sites/(web)/storefront", Name: "storefront", Tags: []string{}}); slices.Contains(got, "other-tag") {
+	if got, _ := configEnvironments(root, ConfigProject{Path: "sites/(web)/storefront", Name: "storefront", Tags: []string{}}); slices.Contains(got, "other-tag") {
 		t.Fatalf("declared empty tags must not select tag:api: %v", got)
 	}
-	if got, _ := ConfigEnvironments(root, ConfigProject{Path: "sites/(web)/storefront", Name: "storefront"}); !slices.Contains(got, "other-tag") {
+	if got, _ := configEnvironments(root, ConfigProject{Path: "sites/(web)/storefront", Name: "storefront"}); !slices.Contains(got, "other-tag") {
 		t.Fatalf("an undeclared tags key must declare tag:api: %v", got)
 	}
 
 	// Without a putnami.json name, a name is the CLI's provider name, which
 	// the extension does not read.
 	unnamed := ConfigProject{Path: "sites/(web)/storefront"}
-	if got, _ := ConfigEnvironments(root, unnamed); !slices.Contains(got, "other-name") {
+	if got, _ := configEnvironments(root, unnamed); !slices.Contains(got, "other-name") {
 		t.Fatalf("an unnamed project must not exclude a name selector: %v", got)
 	}
 
@@ -93,7 +93,7 @@ func TestConfigEnvironmentsSelectTheProject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "putnami.ci.json"), []byte(`{"version": 3`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got, notes := ConfigEnvironments(root, project); !slices.Equal(got, []string{"prod"}) || len(notes) != 1 || !strings.Contains(notes[0], "does not parse") {
+	if got, notes := configEnvironments(root, project); !slices.Equal(got, []string{"prod"}) || len(notes) != 1 || !strings.Contains(notes[0], "does not parse") {
 		t.Fatalf("an invalid putnami.ci.json: %v, %q; want prod alone and a note", got, notes)
 	}
 }
@@ -110,7 +110,7 @@ func TestConfigEnvironmentsReserveNames(t *testing.T) {
 			"local": map[string]any{}, "b-config": map[string]any{}, "config-x": map[string]any{}, "Staging": map[string]any{}, "staging": map[string]any{},
 		},
 	})
-	got, notes := ConfigEnvironments(root, ConfigProject{Path: "a", Name: "a"})
+	got, notes := configEnvironments(root, ConfigProject{Path: "a", Name: "a"})
 	if !slices.Equal(got, []string{"prod", "staging"}) || len(notes) != 4 {
 		t.Fatalf("environments = %v, notes = %q; want prod and staging, and a note for each refused name", got, notes)
 	}
@@ -244,7 +244,7 @@ func TestConfigEnvironmentsSeeScopeAliasesAndGroups(t *testing.T) {
 			"qa":      map[string]any{"workloads": []any{map[string]any{"select": "checkout"}}},
 		},
 	})
-	got, notes := ConfigEnvironments(root, ConfigProject{Path: "apps/edge-api", Name: "edge-api"})
+	got, notes := configEnvironments(root, ConfigProject{Path: "apps/edge-api", Name: "edge-api"})
 	if !slices.Equal(got, []string{"prod", "dev", "staging"}) || len(notes) != 2 {
 		t.Fatalf("environments = %v, notes = %q; want dev and staging declared with a note each, and qa left out", got, notes)
 	}

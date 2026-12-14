@@ -128,7 +128,7 @@ func (p *okPublish) publish(_ string, namespace string, workloads []EnvDoctorWor
 	return EnvDoctorRow{ID: EnvDoctorRowPublishNamespaces, Title: EnvDoctorPublishNamespacesTitle, Status: EnvDoctorOK, Detail: "2 checked"}, out
 }
 
-func runEnvDoctor(t *testing.T, root string, srv *httptest.Server, params map[string]any, env map[string]string, publish EnvDoctorPublish, args ...string) (*captureIO, error) {
+func runEnvDoctor(t *testing.T, root string, srv *httptest.Server, params map[string]any, env map[string]string, publish envDoctorPublish, args ...string) (*captureIO, error) {
 	t.Helper()
 	cap := &captureIO{}
 	if env == nil {
@@ -586,7 +586,7 @@ func TestEnvDoctorReadyHumanViewIsOneBlock(t *testing.T) {
 }
 
 func TestRenderEnvDoctorIndentsMultiLineFixes(t *testing.T) {
-	text := renderEnvDoctor(EnvDoctorResult{Environment: "prod", Missing: 1, Rows: []EnvDoctorRow{
+	text := renderEnvDoctor(envDoctorResult{Environment: "prod", Missing: 1, Rows: []EnvDoctorRow{
 		{ID: "ci-envs", Status: EnvDoctorMissing, Detail: "line one\nline two", Fix: "first\nsecond\n"},
 	}})
 	want := "Environment prod of workspace (unresolved)\n\n" +
@@ -603,7 +603,7 @@ func TestRenderEnvDoctorIndentsMultiLineFixes(t *testing.T) {
 // degraded row keeps its id and fix in the same columns as the others, and
 // the counts name the degraded row.
 func TestRenderEnvDoctorAlignsADegradedRow(t *testing.T) {
-	text := renderEnvDoctor(EnvDoctorResult{Environment: "prod", Ready: true, Degraded: 1, Rows: []EnvDoctorRow{
+	text := renderEnvDoctor(envDoctorResult{Environment: "prod", Ready: true, Degraded: 1, Rows: []EnvDoctorRow{
 		{ID: "put-binding", Status: EnvDoctorOK, Detail: "active put namespace acme"},
 		{ID: "environment-definition", Status: EnvDoctorDegraded, Detail: "stale", Fix: "putnami cloud env enable prod"},
 	}})

@@ -88,7 +88,7 @@ var reportGitRun = func(dir string, args ...string) (string, error) {
 // terminal still sees everything. A package var so unit tests derive
 // conclusions without spawning processes.
 var reportRunWrapped = func(argv []string, dir string, tee io.Writer) (int, error) {
-	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // G204: running the user's own wrapped command is the feature
+	cmd := exec.Command(argv[0], argv[1:]...)
 	if dir != "" {
 		cmd.Dir = dir
 	}

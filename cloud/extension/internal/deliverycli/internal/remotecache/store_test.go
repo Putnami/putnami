@@ -713,7 +713,7 @@ func TestStore_RejectsMismatchedResponseKey(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
-	_, err := c.Store(context.Background(), c.BuildStoreRequest(in))
+	_, err := c.Store(context.Background(), c.buildStoreRequest(in))
 	if err == nil {
 		t.Fatal("expected an error for a mismatched store response key")
 	}
@@ -764,7 +764,7 @@ func TestBuildStoreRequest_Normalizes(t *testing.T) {
 	c := NewClient("https://cache.example", "tok")
 	dX := cache.DigestAlgorithm + ":" + strings.Repeat("d", cache.KeyLength)
 	dY := cache.DigestAlgorithm + ":" + strings.Repeat("e", cache.KeyLength)
-	req := c.BuildStoreRequest(StoreInput{
+	req := c.buildStoreRequest(StoreInput{
 		Key: strings.Repeat("a", cache.KeyLength),
 		Manifest: &cache.Manifest{Files: []cache.FileEntry{
 			{Path: "z.js", Digest: dY}, {Path: "a.js", Digest: dX},

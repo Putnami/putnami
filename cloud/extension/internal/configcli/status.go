@@ -141,21 +141,21 @@ func statusPositional(args []string, entry string) (string, error) {
 
 // ---- secrets ---------------------------------------------------------------
 
-// SecretKeyState is one secret key a project's published schema declares, and
+// secretKeyState is one secret key a project's published schema declares, and
 // whether one environment sets it. It never carries a value.
-type SecretKeyState struct {
+type secretKeyState struct {
 	Key      string
 	Required bool
 	Set      bool
 }
 
-// SecretsEnvironment is what one project environment answered to a secrets
+// secretsEnvironment is what one project environment answered to a secrets
 // status: its declared secret keys, or that the project has no published
 // schema, or why it could not be read.
-type SecretsEnvironment struct {
+type secretsEnvironment struct {
 	Project     string
 	Environment string
-	Keys        []SecretKeyState
+	Keys        []secretKeyState
 	NoSchema    bool
 	Err         error
 }
@@ -187,7 +187,7 @@ func secretsRunStatus(params map[string]any, args []string, workspaceRoot string
 	if err != nil {
 		return clicore.WriteStatus(params, ioctx, clicore.UnknownStatus("secrets."+name, "secrets "+name, err, ""))
 	}
-	return clicore.WriteStatus(params, ioctx, SecretsProjectStatusFrom(name, readSecretsEnvironments(base, []statusProject{project})))
+	return clicore.WriteStatus(params, ioctx, secretsProjectStatusFrom(name, readSecretsEnvironments(base, []statusProject{project})))
 }
 
 func secretsWorkspaceStatus(base *secretsCtx, workspaceRoot string) clicore.StatusNode {
@@ -197,16 +197,16 @@ func secretsWorkspaceStatus(base *secretsCtx, workspaceRoot string) clicore.Stat
 	}
 	projects, leftover, sharedNames, sharedErr := splitWorkspaceApps(base, projects, clicore.WorkspaceProjectKeys(workspaceRoot))
 	read, unread := withinBudget(projects, func(project statusProject) int { return len(project.Environments) })
-	node := SecretsStatusFrom(readSecretsEnvironments(base, read), unread)
+	node := secretsStatusFrom(readSecretsEnvironments(base, read), unread)
 	return withLeftoverApps(node, "secrets", leftover, sharedNames, sharedErr)
 }
 
 // readSecretsEnvironments reads every environment of projects, in order.
-func readSecretsEnvironments(base *secretsCtx, projects []statusProject) []SecretsEnvironment {
-	var out []SecretsEnvironment
+func readSecretsEnvironments(base *secretsCtx, projects []statusProject) []secretsEnvironment {
+	var out []secretsEnvironment
 	for _, project := range projects {
 		for _, environment := range project.Environments {
-			out = append(out, SecretsEnvironment{Project: project.Name, Environment: environment})
+			out = append(out, secretsEnvironment{Project: project.Name, Environment: environment})
 		}
 	}
 	runBounded(len(out), func(index int) {
@@ -219,8 +219,8 @@ func readSecretsEnvironments(base *secretsCtx, projects []statusProject) []Secre
 // project environment sets: GET /api/secrets/status, one call. config-api
 // answers 404 when the project has no published schema, so a 404 is
 // NoSchema.
-func readSecretsEnvironment(ctx *secretsCtx) SecretsEnvironment {
-	report := SecretsEnvironment{Project: ctx.app, Environment: ctx.environment}
+func readSecretsEnvironment(ctx *secretsCtx) secretsEnvironment {
+	report := secretsEnvironment{Project: ctx.app, Environment: ctx.environment}
 	answer, err := ctx.configAPI().secretStatus(ctx.app, ctx.environment)
 	switch {
 	case configStatus(err) == http.StatusNotFound:
@@ -231,7 +231,7 @@ func readSecretsEnvironment(ctx *secretsCtx) SecretsEnvironment {
 		return report
 	}
 	for _, row := range secretStatusRows(answer, ctx) {
-		report.Keys = append(report.Keys, SecretKeyState{Key: row.Key, Required: row.Required, Set: row.Status == "set"})
+		report.Keys = append(report.Keys, secretKeyState{Key: row.Key, Required: row.Required, Set: row.Status == "set"})
 	}
 	return report
 }
@@ -242,7 +242,7 @@ type secretTally struct {
 	unread                                          int
 }
 
-func (t *secretTally) add(environment SecretsEnvironment) {
+func (t *secretTally) add(environment secretsEnvironment) {
 	if environment.Err != nil {
 		t.unread++
 		return
@@ -268,15 +268,15 @@ func (t secretTally) metrics() []clicore.StatusMetric {
 	}
 }
 
-// SecretsStatusFrom folds what each project environment answered into the
+// secretsStatusFrom folds what each project environment answered into the
 // secrets status of the whole workspace: one check per project, and under it
 // one per environment. unread names the projects left unread because the
 // status reached its call budget. The state is the worst of the checks.
-func SecretsStatusFrom(environments []SecretsEnvironment, unread []string) clicore.StatusNode {
+func secretsStatusFrom(environments []secretsEnvironment, unread []string) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "secrets", Title: "secrets"}
 	var total secretTally
 	projectsMissing := 0
-	for _, group := range groupByProject(environments, func(environment SecretsEnvironment) string { return environment.Project }) {
+	for _, group := range groupByProject(environments, func(environment secretsEnvironment) string { return environment.Project }) {
 		var tally secretTally
 		for _, environment := range group {
 			tally.add(environment)
@@ -318,10 +318,10 @@ func SecretsStatusFrom(environments []SecretsEnvironment, unread []string) clico
 	return node
 }
 
-// SecretsProjectStatusFrom folds one project's environments into the status
+// secretsProjectStatusFrom folds one project's environments into the status
 // `putnami cloud secrets status <project>` prints: one check per environment
 // and, under it, one per secret key that is not set.
-func SecretsProjectStatusFrom(project string, environments []SecretsEnvironment) clicore.StatusNode {
+func secretsProjectStatusFrom(project string, environments []secretsEnvironment) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "secrets." + project, Title: "secrets " + project}
 	var tally secretTally
 	for _, environment := range environments {
@@ -337,7 +337,7 @@ func SecretsProjectStatusFrom(project string, environments []SecretsEnvironment)
 // secretsEnvironmentNode is the check of one project environment. With keys,
 // each secret that is not set is a check of its own and carries its fix;
 // without, the environment names the fix of its first missing required key.
-func secretsEnvironmentNode(parentID string, environment SecretsEnvironment, keys bool) clicore.StatusNode {
+func secretsEnvironmentNode(parentID string, environment secretsEnvironment, keys bool) clicore.StatusNode {
 	node := clicore.StatusNode{ID: parentID + "." + environment.Environment, Title: environment.Environment}
 	if environment.Err != nil {
 		return clicore.UnknownStatus(node.ID, node.Title, environment.Err, "")
@@ -389,7 +389,7 @@ func secretsEnvironmentNode(parentID string, environment SecretsEnvironment, key
 
 // secretsSummary is the detail of a project: what is missing first, then
 // what could not be read, then how many secrets are set.
-func secretsSummary(tally secretTally, environments []SecretsEnvironment) string {
+func secretsSummary(tally secretTally, environments []secretsEnvironment) string {
 	var missingIn []string
 	noSchema := 0
 	for _, environment := range environments {
@@ -437,22 +437,22 @@ func configPublishFix(project, environment string) string {
 
 // ---- config ----------------------------------------------------------------
 
-// ConfigKeyState is one non-secret key a project's published schema declares,
+// configKeyState is one non-secret key a project's published schema declares,
 // and how one environment resolves it: set, default (no value, the schema's
 // default applies) or missing (no value and no default).
-type ConfigKeyState struct {
+type configKeyState struct {
 	Key      string
 	Required bool
 	Status   string
 }
 
-// ConfigEnvironment is what one project environment answered to a config
+// configEnvironmentAnswer is what one project environment answered to a config
 // status: its declared keys, or that the project has no published schema, or
 // why it could not be read.
-type ConfigEnvironment struct {
+type configEnvironmentAnswer struct {
 	Project     string
 	Environment string
-	Keys        []ConfigKeyState
+	Keys        []configKeyState
 	NoSchema    bool
 	Err         error
 }
@@ -484,7 +484,7 @@ func configRunStatus(params map[string]any, args []string, workspaceRoot string,
 	if err != nil {
 		return clicore.WriteStatus(params, ioctx, clicore.UnknownStatus("config."+name, "config "+name, err, ""))
 	}
-	return clicore.WriteStatus(params, ioctx, ConfigProjectStatusFrom(name, readConfigEnvironments(base, []statusProject{project})))
+	return clicore.WriteStatus(params, ioctx, configProjectStatusFrom(name, readConfigEnvironments(base, []statusProject{project})))
 }
 
 func configWorkspaceStatus(base *secretsCtx, workspaceRoot string) clicore.StatusNode {
@@ -494,14 +494,14 @@ func configWorkspaceStatus(base *secretsCtx, workspaceRoot string) clicore.Statu
 	}
 	projects, leftover, sharedNames, sharedErr := splitWorkspaceApps(base, projects, clicore.WorkspaceProjectKeys(workspaceRoot))
 	read, unread := withinBudget(projects, func(project statusProject) int { return 1 + len(project.Environments) })
-	node := ConfigStatusFrom(readConfigEnvironments(base, read), unread)
+	node := configStatusFrom(readConfigEnvironments(base, read), unread)
 	return withLeftoverApps(node, "config", leftover, sharedNames, sharedErr)
 }
 
 // readConfigEnvironments reads each project's schema once, then resolves each
 // of its environments, with every call bounded by statusParallelism. The
 // resolve sends no secret mode, so config-api answers no secret value.
-func readConfigEnvironments(base *secretsCtx, projects []statusProject) []ConfigEnvironment {
+func readConfigEnvironments(base *secretsCtx, projects []statusProject) []configEnvironmentAnswer {
 	type schemaAnswer struct {
 		specs    []schemaKeySpec
 		noSchema bool
@@ -519,12 +519,12 @@ func readConfigEnvironments(base *secretsCtx, projects []statusProject) []Config
 			schemas[index].specs = schemaKeySpecs(schema)
 		}
 	})
-	var out []ConfigEnvironment
+	var out []configEnvironmentAnswer
 	var specs [][]schemaKeySpec
 	var pending []int
 	for index, project := range projects {
 		for _, environment := range project.Environments {
-			report := ConfigEnvironment{Project: project.Name, Environment: environment, NoSchema: schemas[index].noSchema, Err: schemas[index].err}
+			report := configEnvironmentAnswer{Project: project.Name, Environment: environment, NoSchema: schemas[index].noSchema, Err: schemas[index].err}
 			if !report.NoSchema && report.Err == nil {
 				pending = append(pending, len(out))
 			}
@@ -545,7 +545,7 @@ func readConfigEnvironments(base *secretsCtx, projects []statusProject) []Config
 				continue
 			}
 			status := configStatusForSpec(spec, resolved.Config)
-			out[at].Keys = append(out[at].Keys, ConfigKeyState{Key: spec.Key, Required: spec.Required, Status: status.Status})
+			out[at].Keys = append(out[at].Keys, configKeyState{Key: spec.Key, Required: spec.Required, Status: status.Status})
 		}
 	})
 	return out
@@ -558,7 +558,7 @@ type configTally struct {
 	unread, noSchema                                int
 }
 
-func (t *configTally) add(environment ConfigEnvironment) {
+func (t *configTally) add(environment configEnvironmentAnswer) {
 	switch {
 	case environment.Err != nil:
 		t.unread++
@@ -580,15 +580,15 @@ func (t *configTally) add(environment ConfigEnvironment) {
 	}
 }
 
-// ConfigStatusFrom folds what each project environment answered into the
+// configStatusFrom folds what each project environment answered into the
 // config status of the whole workspace: one check per project, and under it
 // one per environment. unread names the projects left unread because the
 // status reached its call budget. The state is the worst of the checks.
-func ConfigStatusFrom(environments []ConfigEnvironment, unread []string) clicore.StatusNode {
+func configStatusFrom(environments []configEnvironmentAnswer, unread []string) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "config", Title: "config"}
 	var total configTally
 	projectsMissing := 0
-	for _, group := range groupByProject(environments, func(environment ConfigEnvironment) string { return environment.Project }) {
+	for _, group := range groupByProject(environments, func(environment configEnvironmentAnswer) string { return environment.Project }) {
 		var tally configTally
 		for _, environment := range group {
 			tally.add(environment)
@@ -634,10 +634,10 @@ func ConfigStatusFrom(environments []ConfigEnvironment, unread []string) clicore
 	return node
 }
 
-// ConfigProjectStatusFrom folds one project's environments into the status
+// configProjectStatusFrom folds one project's environments into the status
 // `putnami cloud config status <project>` prints: one check per environment
 // and, under it, one per key with no value and no default.
-func ConfigProjectStatusFrom(project string, environments []ConfigEnvironment) clicore.StatusNode {
+func configProjectStatusFrom(project string, environments []configEnvironmentAnswer) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "config." + project, Title: "config " + project}
 	var tally configTally
 	for _, environment := range environments {
@@ -662,7 +662,7 @@ func ConfigProjectStatusFrom(project string, environments []ConfigEnvironment) c
 // committed conf/env*.yaml files hold, which `config drift` and every later
 // release compare against, while put writes a value the repository does not
 // hold. With keys, each key without a value is a check of its own.
-func configEnvironmentNode(parentID string, environment ConfigEnvironment, keys bool) clicore.StatusNode {
+func configEnvironmentNode(parentID string, environment configEnvironmentAnswer, keys bool) clicore.StatusNode {
 	node := clicore.StatusNode{ID: parentID + "." + environment.Environment, Title: environment.Environment}
 	if environment.Err != nil {
 		return clicore.UnknownStatus(node.ID, node.Title, environment.Err, "")
@@ -715,7 +715,7 @@ func configEnvironmentNode(parentID string, environment ConfigEnvironment, keys 
 
 // configSummary is the detail of a project: what is missing first, then what
 // could not be read, then how many keys are set.
-func configSummary(tally configTally, environments []ConfigEnvironment) string {
+func configSummary(tally configTally, environments []configEnvironmentAnswer) string {
 	switch {
 	case tally.requiredMissing > 0:
 		return countOf(tally.requiredMissing, "required key", "required keys") + " missing"

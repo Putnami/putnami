@@ -23,7 +23,7 @@ func TestConfigEnvironmentsReadProductionAsProd(t *testing.T) {
 			"production": map[string]any{}, "Production": map[string]any{}, "PROD": map[string]any{}, "staging": map[string]any{},
 		},
 	})
-	got, notes := ConfigEnvironments(root, ConfigProject{Path: "a", Name: "a"})
+	got, notes := configEnvironments(root, ConfigProject{Path: "a", Name: "a"})
 	if !slices.Equal(got, []string{"prod", "staging"}) || len(notes) != 0 {
 		t.Fatalf("environments = %v, notes = %q; want prod and staging, with no note", got, notes)
 	}
@@ -32,7 +32,7 @@ func TestConfigEnvironmentsReadProductionAsProd(t *testing.T) {
 		if err != nil || coordinate != "acme/sites-web-config" {
 			t.Fatalf("%q coordinate = %q, %v; want the prod member", name, coordinate, err)
 		}
-		if path := AuthoredConfigEnvironmentMemberPath(root, "sites/web", name); path != AuthoredConfigMemberPath(root, "sites/web") {
+		if path := authoredConfigEnvironmentMemberPath(root, "sites/web", name); path != AuthoredConfigMemberPath(root, "sites/web") {
 			t.Fatalf("%q member path = %q; want prod's", name, path)
 		}
 	}
@@ -78,7 +78,7 @@ func TestProductionValuesFilesGiveAWarning(t *testing.T) {
 	root := t.TempDir()
 	writeProjectFile(t, root, "my-app")
 	mustMkdir(t, filepath.Join(root, "conf"))
-	if _, notes := ConfigEnvironments(root, ConfigProject{Name: "my-app"}); len(notes) != 0 {
+	if _, notes := configEnvironments(root, ConfigProject{Name: "my-app"}); len(notes) != 0 {
 		t.Fatalf("notes without production files = %q", notes)
 	}
 	for _, name := range []string{"env.production.yaml", ".env.production.yaml"} {
@@ -91,7 +91,7 @@ func TestProductionValuesFilesGiveAWarning(t *testing.T) {
 		"conf/.env.production.yaml is not published in a Config member: Putnami Cloud reads the production environment as prod, whose member reads conf/.env.prod.yaml; write there the values the deploy reads from Config",
 	}
 	// The note does not depend on putnami.ci.json.
-	if _, notes := ConfigEnvironments(root, ConfigProject{Name: "my-app"}); !slices.Equal(notes, want) {
+	if _, notes := configEnvironments(root, ConfigProject{Name: "my-app"}); !slices.Equal(notes, want) {
 		t.Fatalf("notes = %q; want %q", notes, want)
 	}
 	if notes := aliasValuesFileNotes(root, "apps/my-app"); !strings.HasPrefix(notes[0], "apps/my-app/conf/env.production.yaml is not published") {

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 )
@@ -85,7 +87,7 @@ func TestRunValidateSiteContentRejectsThenAcceptsCorrectedSources(t *testing.T) 
 	contextFile := filepath.Join(t.TempDir(), "context.json")
 	writeJSONFile(t, contextFile, map[string]any{"workspaceRoot": root, "params": map[string]any{"app": "docs/example.test", "json": true}})
 	var output []string
-	ioctx := IO{
+	ioctx := clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(line string) { output = append(output, line) },
@@ -216,13 +218,13 @@ func TestRunPublishDocNamesTheOperatorCommand(t *testing.T) {
 	})
 
 	var output []string
-	code := RunMain([]string{"publish-doc", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"publish-doc", "--putnamiContext", contextFile}, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
 	})
-	if code != ExitUsage {
-		t.Fatalf("code = %d, want %d; output = %v", code, ExitUsage, output)
+	if code != clicore.ExitUsage {
+		t.Fatalf("code = %d, want %d; output = %v", code, clicore.ExitUsage, output)
 	}
 	assertContains(t, strings.Join(output, "\n"), "putnami operator publish-doc")
 }

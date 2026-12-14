@@ -2,7 +2,7 @@ package runtimecli
 
 // env_doctor_checkout.go answers the rows of `putnami cloud env doctor` only
 // the checkout can: the workspace's OCI registry, the CI environment, and,
-// through the EnvDoctorPublish the CLI workload supplies, the publish
+// through the envDoctorPublish the CLI workload supplies, the publish
 // namespaces. It also names the workloads the server rows check. Every read
 // is a file read.
 
@@ -19,7 +19,7 @@ import (
 )
 
 // envDoctorWorkloadPattern is the exact workload selector ordinary
-// publish-v2 accepts, the same rule the readiness route enforces.
+// `deploy publish` accepts, the same rule the readiness route enforces.
 var envDoctorWorkloadPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,199}$`)
 
 // envDoctorCIDocument is the part of putnami.ci.json the checks read.
@@ -39,7 +39,7 @@ type envDoctorCIDocument struct {
 // envDoctorCheckout computes the checkout rows and the selected workloads,
 // and returns the distribution namespace putnami.ci.json names ("" when it
 // names none), which `env enable` activates the bindings under.
-func envDoctorCheckout(workspaceRoot, environment string, publish EnvDoctorPublish) ([]EnvDoctorRow, []EnvDoctorWorkload, string) {
+func envDoctorCheckout(workspaceRoot, environment string, publish envDoctorPublish) ([]EnvDoctorRow, []EnvDoctorWorkload, string) {
 	ciRow, namespace, workloads := envDoctorCIEnvs(workspaceRoot, environment)
 	rows := []EnvDoctorRow{envDoctorOCIRegistry(workspaceRoot, namespace), ciRow}
 	switch {
@@ -128,7 +128,7 @@ func envDoctorCIEnvs(workspaceRoot, environment string) (EnvDoctorRow, string, [
 		for _, selector := range selectors {
 			switch {
 			case !envDoctorWorkloadPattern.MatchString(selector):
-				problems = append(problems, fmt.Sprintf("%q is not an exact workload path (ordinary publish-v2 accepts only exact paths)", selector))
+				problems = append(problems, fmt.Sprintf("%q is not an exact workload path (`deploy publish` accepts only exact paths)", selector))
 			case seen[selector]:
 			default:
 				seen[selector] = true

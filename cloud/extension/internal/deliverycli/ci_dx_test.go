@@ -27,11 +27,11 @@ func TestCIViewRendersTheFailingStepTasksAndDiagnostics(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "failure",
-			Failure:     &CIRunFailure{Step: "gate", Detail: "lint"},
-			FailedTasks: []CIRunFailedTask{{Project: "apps/admin", Task: "lint~check-only"}},
+			Failure:     &ciRunFailure{Step: "gate", Detail: "lint"},
+			FailedTasks: []ciRunFailedTask{{Project: "apps/admin", Task: "lint~check-only"}},
 		}},
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{},
+			Entries: []ciLogEntry{},
 			Diagnostics: &CIRunLogDiagnostics{Failures: []CIRunLogFailure{{
 				Project: "apps/admin", Task: "lint~check-only",
 				Diagnostics: []CIRunLogDiagnostic{{
@@ -84,7 +84,7 @@ func TestCIViewSurvivesAnUnreadableLogSurface(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "failure",
-			Failure: &CIRunFailure{Step: "gate", Detail: "lint"},
+			Failure: &ciRunFailure{Step: "gate", Detail: "lint"},
 		}},
 		// /logs is deliberately unstubbed, so it 404s.
 	}}
@@ -103,11 +103,11 @@ func TestCIViewRendersTheMembersARunReused(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "success",
-			Reuse: &CIRunReuse{
+			Reuse: &ciRunReuse{
 				Channel:        "pr-4361",
 				SourceRevision: "0123456789abcdef0123456789abcdef01234567",
 				Head:           "rs_9a0364b9e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
-				Members: []CIRunReusedMember{
+				Members: []ciRunReusedMember{
 					{Ecosystem: "archive", Coordinate: "acme/app", Version: "1.2.3-pr.4361"},
 					{Ecosystem: "put", Coordinate: "acme/doc-contents-app", Version: "0.0.0-20261019-abc"},
 				},
@@ -166,7 +166,7 @@ func TestCIViewPrintsNoReusedSectionForARunThatReusedNothing(t *testing.T) {
 	fake = &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "success",
-			Reuse: &CIRunReuse{Channel: "pr-7", Members: []CIRunReusedMember{{Ecosystem: "put", Coordinate: "a/b", Version: "1"}}},
+			Reuse: &ciRunReuse{Channel: "pr-7", Members: []ciRunReusedMember{{Ecosystem: "put", Coordinate: "a/b", Version: "1"}}},
 		}},
 	}}
 	lines, err = captureCI(t, fake, []string{"view", "run-1"})
@@ -183,9 +183,9 @@ func TestCIViewJSONCarriesTheReuse(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "success",
-			Reuse: &CIRunReuse{
+			Reuse: &ciRunReuse{
 				Channel: "pr-4361", SourceRevision: "0123456789abcdef", Head: "rs_9a0364b9e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
-				Members:        []CIRunReusedMember{{Ecosystem: "archive", Coordinate: "acme/app", Version: "1.2.3"}},
+				Members:        []ciRunReusedMember{{Ecosystem: "archive", Coordinate: "acme/app", Version: "1.2.3"}},
 				MembersOmitted: 2,
 			},
 		}},
@@ -211,7 +211,7 @@ func TestCIViewRendersTheRunVerdict(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1": {status: 200, body: CIRunResponse{
 			ID: "run-1", Status: "completed", Conclusion: "success",
-			Verdict: &CIRunVerdict{Answer: "passed", Mark: "verified", Gaps: 0, Revision: 2, ComputedAt: computed},
+			Verdict: &ciRunVerdict{Answer: "passed", Mark: "verified", Gaps: 0, Revision: 2, ComputedAt: computed},
 		}},
 	}}
 	lines, err := captureCI(t, fake, []string{"view", "run-1"})
@@ -277,11 +277,11 @@ func TestCIViewSaysWhenARunHasNoVerdict(t *testing.T) {
 		}
 	}
 
-	failed := &CIRunResponse{Conclusion: "failure", Verdict: &CIRunVerdict{Answer: "failed", Gaps: 1, Revision: 1}}
+	failed := &CIRunResponse{Conclusion: "failure", Verdict: &ciRunVerdict{Answer: "failed", Gaps: 1, Revision: 1}}
 	if got := ciVerdictLine(failed); got != "failed, 1 gap, verdict revision 1" {
 		t.Fatalf("failed verdict line = %q", got)
 	}
-	if got := ciVerdictLine(&CIRunResponse{Verdict: &CIRunVerdict{}}); got != "not computed yet" {
+	if got := ciVerdictLine(&CIRunResponse{Verdict: &ciRunVerdict{}}); got != "not computed yet" {
 		t.Fatalf("empty verdict line = %q", got)
 	}
 }
@@ -331,7 +331,7 @@ func TestCIViewReadsTheRunAgainWhenItsVerdictCannotBeRead(t *testing.T) {
 func TestCILogsRendersProtocolRecordsForHumans(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{
+			Entries: []ciLogEntry{
 				{Body: ciSessionEndBody},
 				{Body: `{"protocolVersion":2,"record":"task:end","runId":"run-1",` +
 					`"identity":{"project":{"name":"libs/ci"},"task":{"name":"lint~staticcheck"}},` +
@@ -365,7 +365,7 @@ func TestCILogsRendersProtocolRecordsForHumans(t *testing.T) {
 func TestCILogsRawKeepsTheProtocolRecords(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{{Body: ciSessionEndBody}},
+			Entries: []ciLogEntry{{Body: ciSessionEndBody}},
 		}},
 	}}
 	lines, err := captureCI(t, fake, []string{"logs", "run-1", "--raw"})
@@ -383,7 +383,7 @@ func TestCILogsRawKeepsTheProtocolRecords(t *testing.T) {
 func TestCILogsLevelMatchesTheFindingNotTheTransport(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{
+			Entries: []ciLogEntry{
 				{Body: ciSessionEndBody},
 				{Body: `{"protocolVersion":2,"record":"task:end","runId":"run-1",` +
 					`"identity":{"project":{"name":"libs/ci"},"task":{"name":"build"}},` +
@@ -418,7 +418,7 @@ func TestCILogsLevelMatchesTheFindingNotTheTransport(t *testing.T) {
 func TestCILogsDistinguishesFilteredEmptyFromNoLogs(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{{Body: `{"protocolVersion":2,"record":"task:end","runId":"run-1",` +
+			Entries: []ciLogEntry{{Body: `{"protocolVersion":2,"record":"task:end","runId":"run-1",` +
 				`"identity":{"project":{"name":"p"},"task":{"name":"t"}},` +
 				`"task":{"durationMs":1,"status":"success"}}`}},
 		}},
@@ -438,7 +438,7 @@ func TestCILogsDistinguishesFilteredEmptyFromNoLogs(t *testing.T) {
 func TestCILogsRefusesAnUnknownLevel(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{{Body: "hello"}},
+			Entries: []ciLogEntry{{Body: "hello"}},
 		}},
 	}}
 	_, err := captureCI(t, fake, []string{"logs", "run-1", "--level", "erro"})
@@ -452,13 +452,13 @@ func TestCILogsRefusesAnUnknownLevel(t *testing.T) {
 
 func TestCIEntrySeverityReadsTheDiagnosticNotTheEntry(t *testing.T) {
 	// Severity LOG on the wire, an `error` diagnostic inside.
-	entry := CILogEntry{Body: ciSessionEndBody}
+	entry := ciLogEntry{Body: ciSessionEndBody}
 	if got := ciEntrySeverity(entry); got < ciSeverityError {
 		t.Fatalf("effective severity = %v, want at least error", got)
 	}
 	// A canceled task is not a failure: a fail-fast gate cancels most of its work,
 	// and rendering those as errors would bury the few that really broke.
-	canceled := CILogEntry{Body: `{"protocolVersion":2,"record":"task:end",` +
+	canceled := ciLogEntry{Body: `{"protocolVersion":2,"record":"task:end",` +
 		`"identity":{"project":{"name":"p"},"task":{"name":"t"}},` +
 		`"task":{"status":"canceled"}}`}
 	if got := ciEntrySeverity(canceled); got >= ciSeverityError {
@@ -650,10 +650,10 @@ func TestCIListJSONLIsStillOnePerLine(t *testing.T) {
 // --- Wire twins for the new fields ---
 
 func TestCIFailureAndDiagnosticsWireKeys(t *testing.T) {
-	assertExactKeys(t, "failure", marshalToDoc(t, CIRunFailure{Step: "gate", Detail: "lint"}),
+	assertExactKeys(t, "failure", marshalToDoc(t, ciRunFailure{Step: "gate", Detail: "lint"}),
 		[]string{"step", "detail"})
 
-	assertExactKeys(t, "failedTask", marshalToDoc(t, CIRunFailedTask{Project: "p", Task: "t"}),
+	assertExactKeys(t, "failedTask", marshalToDoc(t, ciRunFailedTask{Project: "p", Task: "t"}),
 		[]string{"project", "task"})
 
 	assertExactKeys(t, "logDiagnostic", marshalToDoc(t, CIRunLogDiagnostic{
@@ -674,8 +674,8 @@ func TestCIRunResponseCarriesTheFailureFields(t *testing.T) {
 	doc := marshalToDoc(t, CIRunResponse{
 		ID: "run-1", Status: "completed", Conclusion: "failure",
 		CreatedAt: time.Now(), UpdatedAt: time.Now(),
-		Failure:     &CIRunFailure{Step: "gate"},
-		FailedTasks: []CIRunFailedTask{{Project: "p", Task: "t"}},
+		Failure:     &ciRunFailure{Step: "gate"},
+		FailedTasks: []ciRunFailedTask{{Project: "p", Task: "t"}},
 	})
 	for _, key := range []string{"failure", "failedTasks"} {
 		if _, ok := doc[key]; !ok {
@@ -772,7 +772,7 @@ func TestCIFollowRendersForHumansAndHonorsRaw(t *testing.T) {
 func TestCILogsJSONLHonorsLevel(t *testing.T) {
 	fake := &ciFakeServer{responses: map[string]ciStubResponse{
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{
+			Entries: []ciLogEntry{
 				{Body: ciSessionEndBody},
 				{Body: `{"protocolVersion":2,"record":"task:end",` +
 					`"identity":{"project":{"name":"p"},"task":{"name":"build"}},` +
@@ -858,7 +858,7 @@ func TestCIViewReportsFailingTasksItDidNotShow(t *testing.T) {
 			ID: "run-1", Status: "completed", Conclusion: "failure",
 		}},
 		"GET /v1/workspaces/ws-acme/runs/run-1/logs": {status: 200, body: CIRunLogsResponse{
-			Entries: []CILogEntry{},
+			Entries: []ciLogEntry{},
 			Diagnostics: &CIRunLogDiagnostics{
 				Failures:          []CIRunLogFailure{{Project: "p", Task: "lint"}},
 				TruncatedFailures: 20,

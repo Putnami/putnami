@@ -24,18 +24,18 @@ import (
 // queuePauseReasonMax mirrors delivery-api's limit on a pause reason.
 const queuePauseReasonMax = 500
 
-// CIQueueEntries is the CLI's twin of delivery-api's QueueEntries.
-type CIQueueEntries struct {
+// ciQueueEntries is the CLI's twin of delivery-api's QueueEntries.
+type ciQueueEntries struct {
 	Repository string              `json:"repository"`
 	Branch     string              `json:"branch"`
-	Open       []CIQueueEntry      `json:"open"`
-	Recent     []CIQueueEndedEntry `json:"recent"`
-	RebaseOn   CIQueueRebaseOn     `json:"rebaseOn"`
+	Open       []ciQueueEntry      `json:"open"`
+	Recent     []ciQueueEndedEntry `json:"recent"`
+	RebaseOn   ciQueueRebaseOn     `json:"rebaseOn"`
 }
 
-// CIQueueEntry is one open entry: in the line when Position is set, otherwise
+// ciQueueEntry is one open entry: in the line when Position is set, otherwise
 // a request that waits for WaitingFor.
-type CIQueueEntry struct {
+type ciQueueEntry struct {
 	Position      int              `json:"position,omitempty"`
 	PullRequest   int              `json:"pullRequest"`
 	Title         string           `json:"title"`
@@ -43,7 +43,7 @@ type CIQueueEntry struct {
 	State         string           `json:"state"`
 	WaitingFor    string           `json:"waitingFor,omitempty"`
 	WaitingDetail string           `json:"waitingDetail,omitempty"`
-	Conflict      *CIQueueConflict `json:"conflict,omitempty"`
+	Conflict      *ciQueueConflict `json:"conflict,omitempty"`
 	HeadSHA       string           `json:"headSha"`
 	BuiltOn       string           `json:"builtOn,omitempty"`
 	QueueCommit   string           `json:"queueCommit,omitempty"`
@@ -55,8 +55,8 @@ type CIQueueEntry struct {
 	UpdatedAt     *time.Time       `json:"updatedAt,omitempty"`
 }
 
-// CIQueueConflict says what a waiting request conflicts with.
-type CIQueueConflict struct {
+// ciQueueConflict says what a waiting request conflicts with.
+type ciQueueConflict struct {
 	With  int        `json:"with,omitempty"`
 	On    string     `json:"on"`
 	Files []string   `json:"files"`
@@ -64,8 +64,8 @@ type CIQueueConflict struct {
 	At    *time.Time `json:"at,omitempty"`
 }
 
-// CIQueueEndedEntry is an entry that landed or dropped.
-type CIQueueEndedEntry struct {
+// ciQueueEndedEntry is an entry that landed or dropped.
+type ciQueueEndedEntry struct {
 	PullRequest int        `json:"pullRequest"`
 	Title       string     `json:"title"`
 	Author      string     `json:"author"`
@@ -82,21 +82,21 @@ type CIQueueEndedEntry struct {
 	EndedAt     *time.Time `json:"endedAt,omitempty"`
 }
 
-// CIQueueRebaseOn is the commit a pull request of the branch rebases on.
-type CIQueueRebaseOn struct {
+// ciQueueRebaseOn is the commit a pull request of the branch rebases on.
+type ciQueueRebaseOn struct {
 	Ref string `json:"ref"`
 	SHA string `json:"sha"`
 }
 
-// CIQueueLine is the structured output of `queue list`.
-type CIQueueLine struct {
-	Setting CIQueueSetting `json:"setting"`
-	Entries CIQueueEntries `json:"entries"`
+// ciQueueLine is the structured output of `queue list`.
+type ciQueueLine struct {
+	Setting ciQueueSetting `json:"setting"`
+	Entries ciQueueEntries `json:"entries"`
 }
 
-func readQueueEntries(reqCtx context.Context, ctx *clicore.WorkspaceContext, branch string) (*CIQueueEntries, error) {
+func readQueueEntries(reqCtx context.Context, ctx *clicore.WorkspaceContext, branch string) (*ciQueueEntries, error) {
 	target := ctx.WorkspaceURL("/ci/queue/entries") + "?branch=" + url.QueryEscape(branch)
-	return queueCall[deliveryapiclient.QueueEntries, CIQueueEntries](reqCtx, ctx, "list", target,
+	return queueCall[deliveryapiclient.QueueEntries, ciQueueEntries](reqCtx, ctx, "list", target,
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.QueueEntries, error) {
 			return api.GetV1WorkspacesCiQueueEntries(callCtx, deliveryapiclient.GetV1WorkspacesCiQueueEntriesInput{
 				Path:  deliveryapiclient.GetV1WorkspacesCiQueueEntriesPath{Workspace: ctx.WorkspaceID},
@@ -122,7 +122,7 @@ func ciQueueList(params map[string]any, workspaceRoot string, env map[string]str
 		return err
 	}
 	if clicore.StructuredOutput(params) {
-		clicore.WriteResult(CIQueueLine{Setting: *setting, Entries: *entries}, params, ioctx, "")
+		clicore.WriteResult(ciQueueLine{Setting: *setting, Entries: *entries}, params, ioctx, "")
 		return nil
 	}
 	for _, line := range queueLineLines(setting, entries, branch) {
@@ -131,9 +131,9 @@ func ciQueueList(params map[string]any, workspaceRoot string, env map[string]str
 	return nil
 }
 
-func queueLineLines(setting *CIQueueSetting, entries *CIQueueEntries, branch string) []string {
+func queueLineLines(setting *ciQueueSetting, entries *ciQueueEntries, branch string) []string {
 	lines := []string{queueSettingLine(setting, branch)}
-	var inLine, waiting []CIQueueEntry
+	var inLine, waiting []ciQueueEntry
 	for _, entry := range entries.Open {
 		if entry.Position > 0 {
 			inLine = append(inLine, entry)
@@ -169,7 +169,7 @@ func queueLineLines(setting *CIQueueSetting, entries *CIQueueEntries, branch str
 	return lines
 }
 
-func queueEntryLine(entry CIQueueEntry) string {
+func queueEntryLine(entry ciQueueEntry) string {
 	line := fmt.Sprintf("  %d. #%d %s %s", entry.Position, entry.PullRequest, entry.State, queueTitle(entry.Title, entry.Author))
 	var facts []string
 	if entry.BuiltOn != "" {
@@ -193,7 +193,7 @@ func queueEntryLine(entry CIQueueEntry) string {
 	return line
 }
 
-func queueWaitingLine(entry CIQueueEntry) string {
+func queueWaitingLine(entry ciQueueEntry) string {
 	line := fmt.Sprintf("  #%d %s", entry.PullRequest, queueTitle(entry.Title, entry.Author))
 	if entry.WaitingFor == "" {
 		return line + ": enters at the next pass"
@@ -205,7 +205,7 @@ func queueWaitingLine(entry CIQueueEntry) string {
 	return line
 }
 
-func queueEndedLine(entry CIQueueEndedEntry) string {
+func queueEndedLine(entry ciQueueEndedEntry) string {
 	line := fmt.Sprintf("  #%d %s %s", entry.PullRequest, entry.State, queueTitle(entry.Title, entry.Author))
 	switch {
 	case entry.LandedSHA != "":
@@ -233,7 +233,7 @@ func queueTitle(title, author string) string {
 	return out
 }
 
-func queuePausedBy(setting *CIQueueSetting) string {
+func queuePausedBy(setting *ciQueueSetting) string {
 	pause := setting.Pause
 	if pause == nil {
 		return ""
@@ -271,7 +271,7 @@ func ciQueuePause(params map[string]any, workspaceRoot string, env map[string]st
 		return clicore.NewError("cloud ci queue pause: "+queueSettingLine(setting, branch)+" Only a queue that is on pauses.", clicore.ExitFailure)
 	}
 	if setting.Paused {
-		clicore.WriteResult(CIQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
+		clicore.WriteResult(ciQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
 		return nil
 	}
 	if err := ciConfirm(params, ioctx, fmt.Sprintf("Pause the merge queue of %s of %s? Nothing is built and nothing lands "+
@@ -283,7 +283,7 @@ func ciQueuePause(params map[string]any, workspaceRoot string, env map[string]st
 		return err
 	}
 	if clicore.StructuredOutput(params) {
-		clicore.WriteResult(CIQueueResult{Setting: *updated}, params, ioctx, "")
+		clicore.WriteResult(ciQueueResult{Setting: *updated}, params, ioctx, "")
 		return nil
 	}
 	ioctx.Stdout(queueSettingLine(updated, branch))
@@ -304,14 +304,14 @@ func ciQueueResume(params map[string]any, workspaceRoot string, env map[string]s
 		return err
 	}
 	if !setting.Paused {
-		clicore.WriteResult(CIQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
+		clicore.WriteResult(ciQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
 		return nil
 	}
 	updated, err := putQueueSetting(reqCtx, ctx, "resume", branch, deliveryapiclient.QueueSettingRequest{Paused: client.Some(false)})
 	if err != nil {
 		return err
 	}
-	clicore.WriteResult(CIQueueResult{Setting: *updated}, params, ioctx,
+	clicore.WriteResult(ciQueueResult{Setting: *updated}, params, ioctx,
 		queueSettingLine(updated, branch)+" The queue moves again from its first entry.")
 	return nil
 }

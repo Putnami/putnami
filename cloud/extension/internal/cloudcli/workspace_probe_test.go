@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	distributionproto "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -792,7 +794,7 @@ func TestCloudWorkspaceProbeDoesNotDeclareSiteContentWithoutThePublishEntry(t *t
 
 func TestPublishedSiteContentMemberUsesTheNativeRuntimeArtifactEnvelope(t *testing.T) {
 	var output []string
-	runtimeIO := putnamiEventIO(IO{Stdout: func(line string) { output = append(output, line) }}, &eventState{}, runtimeproto.MaxKnownProtocolVersion)
+	runtimeIO := putnamiEventIO(clicore.IO{Stdout: func(line string) { output = append(output, line) }}, &eventState{}, runtimeproto.MaxKnownProtocolVersion)
 	err := emitSiteContentPublishedMember(runtimeIO, distributioncli.SiteContentMemberResult{
 		Coordinate: "cloud/doc-contents-platform", Version: "0.0.0-20260911000000-0123456",
 		ArtifactDigest: "sha256:" + strings.Repeat("c", 64),
@@ -876,7 +878,7 @@ func TestPublishedArchiveUsesTheNativeRuntimeArtifactEnvelope(t *testing.T) {
 	digest := "sha256:" + strings.Repeat("a", 64)
 	platformDigest := "sha256:" + strings.Repeat("b", 64)
 	var output []string
-	runtimeIO := putnamiEventIO(IO{Stdout: func(line string) { output = append(output, line) }}, &eventState{}, runtimeproto.MaxKnownProtocolVersion)
+	runtimeIO := putnamiEventIO(clicore.IO{Stdout: func(line string) { output = append(output, line) }}, &eventState{}, runtimeproto.MaxKnownProtocolVersion)
 	err := emitArchivePublishedMember(runtimeIO, &distributioncli.ArchivePublishResult{
 		Package: "putnami/cloud", Version: "1.2.3", ArtifactDigest: digest,
 		Platforms: map[string]string{"linux/amd64": platformDigest},
@@ -913,11 +915,11 @@ func TestPublishedArchiveSkipsWithoutRuntimeAndPropagatesEmitterFailure(t *testi
 		Package: "putnami/cloud", Version: "1.2.3",
 		ArtifactDigest: "sha256:" + strings.Repeat("a", 64),
 	}
-	if err := emitArchivePublishedMember(IO{}, published); err != nil {
+	if err := emitArchivePublishedMember(clicore.IO{}, published); err != nil {
 		t.Fatal(err)
 	}
 	want := "artifact sink failed"
-	err := emitArchivePublishedMember(IO{Artifact: func(string, string, string, string, map[string]any) error {
+	err := emitArchivePublishedMember(clicore.IO{Artifact: func(string, string, string, string, map[string]any) error {
 		return errors.New(want)
 	}}, published)
 	if err == nil || err.Error() != want {
@@ -925,7 +927,7 @@ func TestPublishedArchiveSkipsWithoutRuntimeAndPropagatesEmitterFailure(t *testi
 	}
 
 	called := false
-	err = emitArchivePublishedMember(IO{Artifact: func(string, string, string, string, map[string]any) error {
+	err = emitArchivePublishedMember(clicore.IO{Artifact: func(string, string, string, string, map[string]any) error {
 		called = true
 		return nil
 	}}, &distributioncli.ArchivePublishResult{Package: "putnami/cloud", Version: "1.2.3"})

@@ -19,7 +19,7 @@ package runtimecli
 // registry, the CI environment, the publish namespaces) come from the checkout
 // (env_doctor_checkout.go). The publish-namespaces row reads Config's and
 // Data's manifest conventions, which this lib does not import, so the CLI
-// workload supplies it as an EnvDoctorPublish.
+// workload supplies it as an envDoctorPublish.
 //
 // WHY THIS LIB. runtimecli already calls control-api through its generated
 // client (status, deploy), so the new call adds no dependency edge.
@@ -40,9 +40,9 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
-// EnvDoctorDefaultEnvironment is the environment checked when neither the
+// envDoctorDefaultEnvironment is the environment checked when neither the
 // command nor the workspace link names one.
-const EnvDoctorDefaultEnvironment = "prod"
+const envDoctorDefaultEnvironment = "prod"
 
 // Row statuses, the same words the server answers.
 const (
@@ -60,7 +60,7 @@ const (
 )
 
 // EnvDoctorPublishNamespacesTitle is the title of the publish-namespaces row,
-// shared with the EnvDoctorPublish that answers it.
+// shared with the envDoctorPublish that answers it.
 const EnvDoctorPublishNamespacesTitle = "Config and migration publish namespaces"
 
 // envDoctorTimeout bounds the one readiness read.
@@ -115,18 +115,18 @@ type EnvDoctorWorkload struct {
 	Migrated bool
 }
 
-// EnvDoctorPublish answers the publish-namespaces row for the selected
+// envDoctorPublish answers the publish-namespaces row for the selected
 // workloads and returns them with Migrated set. The CLI workload supplies it:
 // the namespace options and the migration bundle location are Config's and
 // Data's conventions. namespace is the workspace's distribution namespace
 // when putnami.ci.json names one, for the fix text.
-type EnvDoctorPublish func(workspaceRoot, namespace string, workloads []EnvDoctorWorkload) (EnvDoctorRow, []EnvDoctorWorkload)
+type envDoctorPublish func(workspaceRoot, namespace string, workloads []EnvDoctorWorkload) (EnvDoctorRow, []EnvDoctorWorkload)
 
-// EnvDoctorResult is the --output data: stable keys, rows in envDoctorOrder.
+// envDoctorResult is the --output data: stable keys, rows in envDoctorOrder.
 // Ready means no row is missing and control-api answered. Missing counts the
 // missing rows, Degraded the degraded ones; Unchecked counts the rows that
 // could not be checked (every other status but ok).
-type EnvDoctorResult struct {
+type envDoctorResult struct {
 	Workspace   string         `json:"workspace"`
 	Environment string         `json:"environment"`
 	Ready       bool           `json:"ready"`
@@ -137,7 +137,7 @@ type EnvDoctorResult struct {
 }
 
 // Env dispatches `putnami cloud env <subcommand>`.
-func Env(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish EnvDoctorPublish) error {
+func Env(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish envDoctorPublish) error {
 	pos := envPositionals(args)
 	if len(pos) == 0 || pos[0] == "help" {
 		return envHelp(params, ioctx)
@@ -185,7 +185,7 @@ func envHelp(params map[string]any, ioctx clicore.IO) error {
 	return nil
 }
 
-func envDoctor(params map[string]any, positional, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish EnvDoctorPublish) error {
+func envDoctor(params map[string]any, positional, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish envDoctorPublish) error {
 	result, err := collectEnvDoctor(params, positional, workspaceRoot, env, ioctx, publish)
 	if err != nil {
 		return err
@@ -195,15 +195,15 @@ func envDoctor(params map[string]any, positional, workspaceRoot string, env map[
 
 // collectEnvDoctor checks every prerequisite of one environment and returns the
 // table without printing it.
-func collectEnvDoctor(params map[string]any, positional, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish EnvDoctorPublish) (EnvDoctorResult, error) {
+func collectEnvDoctor(params map[string]any, positional, workspaceRoot string, env map[string]string, ioctx clicore.IO, publish envDoctorPublish) (envDoctorResult, error) {
 	link, err := clicore.ReadCloudLink(workspaceRoot)
 	if err != nil {
-		return EnvDoctorResult{}, err
+		return envDoctorResult{}, err
 	}
 	environment := clicore.FirstString(positional, clicore.StringParam(params, "env", "environment"),
-		clicore.StringValue(link["environment"]), EnvDoctorDefaultEnvironment)
+		clicore.StringValue(link["environment"]), envDoctorDefaultEnvironment)
 	if !envDoctorEnvironmentPattern.MatchString(environment) {
-		return EnvDoctorResult{}, clicore.NewError(fmt.Sprintf("environment %q must be 1-64 letters, digits, '.', '_' or '-'", environment), clicore.ExitUsage)
+		return envDoctorResult{}, clicore.NewError(fmt.Sprintf("environment %q must be 1-64 letters, digits, '.', '_' or '-'", environment), clicore.ExitUsage)
 	}
 	local, workloads, _ := envDoctorCheckout(workspaceRoot, environment, publish)
 	reqCtx, stop := runtimeCommandContext(ioctx)
@@ -373,7 +373,7 @@ func envDoctorServerUnavailable(reason string) []EnvDoctorRow {
 // envDoctorMerge orders the checkout and server rows. A known row neither
 // side answered is unknown; a row this CLI does not know yet (a newer
 // server) keeps its place after the known ones.
-func envDoctorMerge(workspaceID, environment string, local, server []EnvDoctorRow) EnvDoctorResult {
+func envDoctorMerge(workspaceID, environment string, local, server []EnvDoctorRow) envDoctorResult {
 	byID := map[string]EnvDoctorRow{}
 	var extra []EnvDoctorRow
 	for _, row := range append(append([]EnvDoctorRow(nil), local...), server...) {
@@ -385,7 +385,7 @@ func envDoctorMerge(workspaceID, environment string, local, server []EnvDoctorRo
 			extra = append(extra, row)
 		}
 	}
-	result := EnvDoctorResult{Workspace: workspaceID, Environment: environment}
+	result := envDoctorResult{Workspace: workspaceID, Environment: environment}
 	for _, id := range envDoctorOrder {
 		row, answered := byID[id]
 		if !answered {
@@ -427,13 +427,13 @@ func envDoctorKnown(id string) bool {
 // decision every status command shares: a missing row fails the
 // command with exit 1; a row that could not be checked fails it only under
 // --strict. Structured output holds the node, on success and failure alike.
-func writeEnvDoctor(params map[string]any, ioctx clicore.IO, result EnvDoctorResult) error {
-	return clicore.WriteStatus(params, ioctx, EnvDoctorStatusNodeFrom(result))
+func writeEnvDoctor(params map[string]any, ioctx clicore.IO, result envDoctorResult) error {
+	return clicore.WriteStatus(params, ioctx, envDoctorStatusNodeFrom(result))
 }
 
 // envDoctorCounts is the summary both the verdict line and the error use.
 // A degraded count is named only when a row is degraded.
-func envDoctorCounts(result EnvDoctorResult) string {
+func envDoctorCounts(result envDoctorResult) string {
 	if result.Degraded > 0 {
 		return fmt.Sprintf("%d missing, %d degraded, %d could not be checked", result.Missing, result.Degraded, result.Unchecked)
 	}
@@ -450,7 +450,7 @@ func envDoctorCounts(result EnvDoctorResult) string {
 //	          fix: set "registries": {"oci": {"publish": "oci.putnami.dev/<ns>"}} in putnami.workspace.json
 //
 //	not ready: 1 missing, 2 could not be checked
-func renderEnvDoctor(result EnvDoctorResult) string {
+func renderEnvDoctor(result envDoctorResult) string {
 	var b strings.Builder
 	workspace := result.Workspace
 	if workspace == "" {

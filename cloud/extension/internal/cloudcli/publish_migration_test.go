@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	datacli "go.putnami.dev/cloud/extension/internal/datacli"
 	distributionproto "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -55,7 +57,7 @@ func TestPublishMigrationDryRunBindsTheSelectedMemberFromACachedBundle(t *testin
 		},
 	}
 	var lines []string
-	if err := publishMigration(params, nil, root, nil, IO{Stdout: func(line string) { lines = append(lines, line) }}); err != nil {
+	if err := publishMigration(params, nil, root, nil, clicore.IO{Stdout: func(line string) { lines = append(lines, line) }}); err != nil {
 		t.Fatal(err)
 	}
 	if len(lines) != 1 || !strings.Contains(lines[0], "workspace-native/apps-example-api@1.2.3") {
@@ -69,7 +71,7 @@ func TestPublishMigrationDryRunBindsTheSelectedMemberFromACachedBundle(t *testin
 	}
 	for _, alias := range []string{"bundle-version", "bundleVersion", "version"} {
 		params[alias] = "0.9.0"
-		if err := publishMigration(params, nil, root, nil, IO{}); err == nil || !strings.Contains(err.Error(), "does not match selected member") {
+		if err := publishMigration(params, nil, root, nil, clicore.IO{}); err == nil || !strings.Contains(err.Error(), "does not match selected member") {
 			t.Fatalf("explicit %s contradicted the plan: err=%v", alias, err)
 		}
 		delete(params, alias)
@@ -122,9 +124,9 @@ func TestPublishMigrationFailsWhenThePlanSelectsAMissingBundle(t *testing.T) {
 		releaseset.ContextParamName: stablePlan(selectedPutMember("cloud/apps-api", "c")),
 	}
 	var lines []string
-	err := publishMigration(params, nil, root, nil, IO{Stdout: func(line string) { lines = append(lines, line) }})
-	var cliErr *cliError
-	if !errors.As(err, &cliErr) || cliErr.Code != ExitUsage {
+	err := publishMigration(params, nil, root, nil, clicore.IO{Stdout: func(line string) { lines = append(lines, line) }})
+	var cliErr *clicore.ExitError
+	if !errors.As(err, &cliErr) || cliErr.Code != clicore.ExitUsage {
 		t.Fatalf("err=%v, want a usage error", err)
 	}
 	resolvedRoot, evalErr := filepath.EvalSymlinks(root)
@@ -161,7 +163,7 @@ func TestPublishMigrationSkipsAMissingBundleNoPlanSelects(t *testing.T) {
 				params[releaseset.ContextParamName] = tc.plan
 			}
 			var lines []string
-			if err := publishMigration(params, nil, root, nil, IO{Stdout: func(line string) { lines = append(lines, line) }}); err != nil {
+			if err := publishMigration(params, nil, root, nil, clicore.IO{Stdout: func(line string) { lines = append(lines, line) }}); err != nil {
 				t.Fatal(err)
 			}
 			if len(lines) != 1 || !strings.Contains(lines[0], "skipping migration publication") {
@@ -229,7 +231,7 @@ func TestEmitMigrationPublishedMemberUsesNativeArtifactEnvelope(t *testing.T) {
 	digest := "sha256:" + strings.Repeat("a", 64)
 	accepted := &datacli.PublishedMigration{Member: datacli.MigrationMember{Ecosystem: "put", Coordinate: "owner/app", Version: "1", ArtifactDigest: digest}}
 	var event map[string]any
-	err := emitMigrationPublishedMember(IO{Artifact: func(id, name, kind, _ string, data map[string]any) error {
+	err := emitMigrationPublishedMember(clicore.IO{Artifact: func(id, name, kind, _ string, data map[string]any) error {
 		if id != "migration-owner-app" || name != "owner/app" || kind != extensionproto.PublishedMemberEventKind {
 			t.Fatalf("envelope=%s/%s/%s", id, name, kind)
 		}
@@ -239,12 +241,12 @@ func TestEmitMigrationPublishedMemberUsesNativeArtifactEnvelope(t *testing.T) {
 	if err != nil || event["artifactDigest"] != digest {
 		t.Fatalf("event=%+v err=%v", event, err)
 	}
-	requireDeclaredMemberProfile(t, stringValue(event["ecosystem"]), stringValue(event["coordinate"]), stringValue(event["version"]))
+	requireDeclaredMemberProfile(t, clicore.StringValue(event["ecosystem"]), clicore.StringValue(event["coordinate"]), clicore.StringValue(event["version"]))
 	accepted.Member.ArtifactDigest = "bad"
-	if err := emitMigrationPublishedMember(IO{Artifact: func(string, string, string, string, map[string]any) error { return errors.New("must not run") }}, accepted); err == nil {
+	if err := emitMigrationPublishedMember(clicore.IO{Artifact: func(string, string, string, string, map[string]any) error { return errors.New("must not run") }}, accepted); err == nil {
 		t.Fatal("invalid member emitted")
 	}
-	if err := emitMigrationPublishedMember(IO{}, nil); err != nil {
+	if err := emitMigrationPublishedMember(clicore.IO{}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

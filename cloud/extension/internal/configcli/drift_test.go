@@ -492,7 +492,7 @@ func TestDriftCleanLine_ReportsSuppressedCount(t *testing.T) {
 func TestDriftReportLines_AppendsSuppressedAudit(t *testing.T) {
 	ctx := &secretsCtx{app: "apps/api", environment: "prod"}
 	lines := driftReportLines(ctx,
-		[]DriftEntry{{Block: "session", Key: "session.ttl", Kind: driftValueMismatch, Committed: "24h", Published: "1h"}},
+		[]driftEntry{{Block: "session", Key: "session.ttl", Kind: driftValueMismatch, Committed: "24h", Published: "1h"}},
 		[]suppressedEntry{{
 			Block: "events", Key: "events.push.audience", Kind: driftPublishedNotCommitted,
 			Layer: "managed/events", Reason: driftReasonUnset,

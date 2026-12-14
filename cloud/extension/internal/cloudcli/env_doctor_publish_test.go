@@ -154,7 +154,7 @@ func TestRunMainDispatchesEnvDoctor(t *testing.T) {
 	for _, tc := range []struct {
 		status string
 		code   int
-	}{{runtimecli.EnvDoctorOK, ExitSuccess}, {runtimecli.EnvDoctorMissing, 1}} {
+	}{{runtimecli.EnvDoctorOK, clicore.ExitSuccess}, {runtimecli.EnvDoctorMissing, 1}} {
 		t.Run(tc.status, func(t *testing.T) {
 			root := t.TempDir()
 			writeJSONFile(t, filepath.Join(root, "putnami.workspace.json"), map[string]any{
@@ -175,7 +175,7 @@ func TestRunMainDispatchesEnvDoctor(t *testing.T) {
 			defer srv.Close()
 
 			var stdout []string
-			code := RunMain([]string{"env", "doctor", "--output=json"}, IO{
+			code := RunMain([]string{"env", "doctor", "--output=json"}, clicore.IO{
 				Env: map[string]string{
 					"HOME": t.TempDir(), "PUTNAMI_WORKSPACE_ROOT": root,
 					"PUTNAMI_CLOUD_TOKEN": "user-token", "PUTNAMI_CONTROL_PLANE_URL": srv.URL,
@@ -190,7 +190,7 @@ func TestRunMainDispatchesEnvDoctor(t *testing.T) {
 			if !decodeResultData(t, []byte(strings.Join(stdout, "\n")), &node) {
 				t.Fatalf("stdout is not one result envelope: %q", stdout)
 			}
-			if node.ID != "env.doctor" || len(node.Children) != 10 || (node.State == clicore.StatusOK) != (tc.code == ExitSuccess) {
+			if node.ID != "env.doctor" || len(node.Children) != 10 || (node.State == clicore.StatusOK) != (tc.code == clicore.ExitSuccess) {
 				t.Fatalf("node = %+v", node)
 			}
 			if len(control.calls) != 1 || !strings.HasPrefix(control.calls[0], "GET /v1/workspaces/0b8f3c9e-6a1d-4f2e-9c7b-3d5e8a1f2b4c/environments/prod/readiness?") ||
@@ -205,10 +205,10 @@ func TestRunMainDispatchesEnvDoctor(t *testing.T) {
 // --strict boolean, so `env doctor --strict staging` checks staging rather
 // than reading "staging" as the flag's value.
 func TestEnvDoctorStrictIsABooleanFlag(t *testing.T) {
-	if !isBooleanFlag("strict") {
+	if !clicore.IsBooleanFlag("strict") {
 		t.Fatal("strict is not a registered boolean flag")
 	}
-	params := parseFlags([]string{"doctor", "--strict", "staging"})
+	params := clicore.ParseFlags([]string{"doctor", "--strict", "staging"})
 	if params["strict"] != true {
 		t.Fatalf("strict = %#v, want true", params["strict"])
 	}

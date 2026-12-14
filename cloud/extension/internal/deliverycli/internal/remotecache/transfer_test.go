@@ -283,7 +283,7 @@ func TestDownloadRefused(t *testing.T) {
 			_, err := c.DownloadBlob(context.Background(), cache.BlobTransfer{
 				Digest: digest, URL: srv.URL + "/blob", Method: cache.TransferGet, SizeBytes: int64(len(content)),
 			}, io.Discard)
-			if !IsStatus(err, status) {
+			if !isStatus(err, status) {
 				t.Fatalf("err = %v, want HTTP %d", err, status)
 			}
 			if got := DownloadRefused(err); got != want {

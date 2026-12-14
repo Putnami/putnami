@@ -273,11 +273,11 @@ func TestDBStatusLeavesWorkloadsPastTheBudgetUnread(t *testing.T) {
 }
 
 func TestDBStatusFromFoldsEachState(t *testing.T) {
-	databases := []DBDatabase{{Name: "a", Engine: "postgres"}, {Name: "b", Engine: "postgres", Schemas: []string{"public"}}}
-	node := DBStatusFrom(DBStatusInput{Databases: databases, Declared: true, Reads: []DBBindingRead{
-		{Environment: "prod", Workload: "x", Bindings: []DBBinding{{Environment: "prod", Workload: "x", Logical: "main", Database: "a", Ready: true}}},
-		{Environment: "prod", Workload: "y", Bindings: []DBBinding{{Environment: "prod", Workload: "y", Logical: "main", Database: "a", Ready: false}}},
-		{Environment: "prod", Workload: "z", Bindings: []DBBinding{{Environment: "prod", Workload: "z", Logical: "main", Database: "b", Ready: true}}},
+	databases := []dbDatabase{{Name: "a", Engine: "postgres"}, {Name: "b", Engine: "postgres", Schemas: []string{"public"}}}
+	node := dbStatusFrom(dbStatusInput{Databases: databases, Declared: true, Reads: []dbBindingRead{
+		{Environment: "prod", Workload: "x", Bindings: []dbBinding{{Environment: "prod", Workload: "x", Logical: "main", Database: "a", Ready: true}}},
+		{Environment: "prod", Workload: "y", Bindings: []dbBinding{{Environment: "prod", Workload: "y", Logical: "main", Database: "a", Ready: false}}},
+		{Environment: "prod", Workload: "z", Bindings: []dbBinding{{Environment: "prod", Workload: "z", Logical: "main", Database: "b", Ready: true}}},
 	}})
 	if node.State != clicore.StatusDegraded || node.Detail != "2 databases, 2 of 3 bindings ready" {
 		t.Fatalf("node = %+v", node)
@@ -285,11 +285,11 @@ func TestDBStatusFromFoldsEachState(t *testing.T) {
 	if a := node.Children[0]; a.Detail != "postgres, 0 schemas, bound by 2 workloads, 1 of 2 bindings not ready" || a.Fix != "putnami cloud env doctor prod" {
 		t.Fatalf("a = %+v", a)
 	}
-	unread := DBStatusFrom(DBStatusInput{Declared: true, Unread: []string{"prod svc/x"}})
+	unread := dbStatusFrom(dbStatusInput{Declared: true, Unread: []string{"prod svc/x"}})
 	if unread.State != clicore.StatusUnknown || unread.Children[0].ID != "db.unread" {
 		t.Fatalf("unread = %+v", unread)
 	}
-	failed := DBDatabaseStatusFrom(DBStatusInput{Databases: databases}, "a", nil, errors.New("catalog query timed out"))
+	failed := dbDatabaseStatusFrom(dbStatusInput{Databases: databases}, "a", nil, errors.New("catalog query timed out"))
 	if failed.State != clicore.StatusUnknown || failed.Children[len(failed.Children)-1].Detail != "catalog query timed out" {
 		t.Fatalf("failed = %+v", failed)
 	}

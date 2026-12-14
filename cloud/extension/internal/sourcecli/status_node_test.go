@@ -165,7 +165,7 @@ func TestSourceStatusNodeFrom(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			node := SourceStatusNodeFrom(SourceStatusFacts{Repository: tc.view})
+			node := sourceStatusNodeFrom(sourceStatusFacts{Repository: tc.view})
 			if node.ID != "source" || node.State != tc.state || node.Detail != tc.detail || node.Fix != tc.fix {
 				t.Fatalf("node = %+v, want state %s, detail %q, fix %q", node, tc.state, tc.detail, tc.fix)
 			}
@@ -179,7 +179,7 @@ func TestSourceStatusNodeFrom(t *testing.T) {
 			}
 		})
 	}
-	gaps := SourceStatusNodeFrom(SourceStatusFacts{Repository: repository("permission_update_required", false, 1)})
+	gaps := sourceStatusNodeFrom(sourceStatusFacts{Repository: repository("permission_update_required", false, 1)})
 	if detail := gaps.Children[2].Detail; detail != "1 permission update(s) required: grant checks: write to the GitHub App" {
 		t.Fatalf("permissions detail = %q", detail)
 	}
@@ -190,14 +190,14 @@ func TestSourceStatusNodeFrom(t *testing.T) {
 func TestSourceStatusExitsByTheSharedRule(t *testing.T) {
 	ioctx := clicore.IO{Stdout: func(string) {}, Stderr: func(string) {}}
 	connected, owner, repo, code, healthy := true, "acme", "app", "installation_suspended", false
-	failing := SourceStatusNodeFrom(SourceStatusFacts{Repository: sourceapiclient.SourceGitHubRepository{
+	failing := sourceStatusNodeFrom(sourceStatusFacts{Repository: sourceapiclient.SourceGitHubRepository{
 		Connected: &connected, Binding: client.Some(sourceapiclient.Binding{Owner: &owner, Repo: &repo}),
 		Health: &sourceapiclient.SourceGitHubHealth{Code: &code, Healthy: &healthy},
 	}})
 	if err := clicore.WriteStatus(map[string]any{}, ioctx, failing); clicore.ExitCode(err) != clicore.ExitFailure {
 		t.Fatalf("failing exit = %v", err)
 	}
-	degraded := SourceStatusNodeFrom(SourceStatusFacts{})
+	degraded := sourceStatusNodeFrom(sourceStatusFacts{})
 	if err := clicore.WriteStatus(map[string]any{}, ioctx, degraded); err != nil {
 		t.Fatalf("degraded exit = %v", err)
 	}

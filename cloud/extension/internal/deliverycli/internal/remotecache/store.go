@@ -44,10 +44,10 @@ type BlobSource interface {
 	OpenBlob(digest string) (io.ReadCloser, error)
 }
 
-// BuildStoreRequest assembles the step-1 store request from a freshly built
+// buildStoreRequest assembles the step-1 store request from a freshly built
 // manifest. Remote eligibility (side-effecting or not) is already decided
 // at negotiate time, so this only constructs and normalizes the wire request.
-func (c *Client) BuildStoreRequest(in StoreInput) *cache.StoreRequest {
+func (c *Client) buildStoreRequest(in StoreInput) *cache.StoreRequest {
 	req := &cache.StoreRequest{
 		ProtocolVersion: cache.ProtocolVersion,
 		Key:             in.Key,
@@ -235,7 +235,7 @@ type StoreOutcome struct {
 // nothing missing (full dedup) skips straight to commit. The outcome reports
 // the commit response plus the uploaded-versus-deduped byte split.
 func (c *Client) StoreResult(ctx context.Context, in StoreInput, src BlobSource) (*StoreOutcome, error) {
-	storeResp, err := c.Store(ctx, c.BuildStoreRequest(in))
+	storeResp, err := c.Store(ctx, c.buildStoreRequest(in))
 	if err != nil {
 		return nil, err
 	}

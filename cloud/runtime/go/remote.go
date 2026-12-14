@@ -320,7 +320,7 @@ func (s *RemoteConfigSource) fetchOnce(ctx context.Context, body []byte, timeout
 			if err := resp.Body.Close(); err != nil {
 				runtimeLog().Warn("failed to close config-server response before audience fallback")
 			}
-			resp, err = client.Do(fallback) //nolint:gosec // fallback origin is operator-configured CONFIG_SERVER_AUDIENCE
+			resp, err = client.Do(fallback)
 			if err != nil {
 				return nil, retryableRemoteFailure("config-server unreachable", err)
 			}

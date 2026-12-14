@@ -399,7 +399,7 @@ var statusCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{4,64}$`)
 // clone never reaches the network. A package var so tests can count the
 // processes.
 var statusGitRun = func(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // G204: fixed argv; the only variable argument is a hex-checked commit id
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.Output()

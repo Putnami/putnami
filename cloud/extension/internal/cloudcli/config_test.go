@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 )
 
@@ -51,7 +53,7 @@ func (s *configFakeServer) RoundTrip(req *http.Request) (*http.Response, error) 
 		var body map[string]any
 		_ = json.Unmarshal(bodyBytes, &body)
 		extra := map[string]any{}
-		if workspaceID := stringValue(body["workspace_id"]); workspaceID != "" {
+		if workspaceID := clicore.StringValue(body["workspace_id"]); workspaceID != "" {
 			extra["scope_ref"] = map[string]any{"workspace_id": workspaceID}
 		}
 		return jsonResponse(http.StatusOK, tokenResponse(extra)), nil
@@ -176,7 +178,7 @@ func TestRunMainConfigInspectRevealSecretsUsesConfirmIO(t *testing.T) {
 	var stderr []string
 	confirmCalled := false
 
-	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":    testBaseURL,
 			"PUTNAMI_INTERACTIVE": "1",
@@ -274,7 +276,7 @@ func TestRunMainConfigInspectRevealSecretsPromptsWhenParentDispatched(t *testing
 	var stdout []string
 	var stderr []string
 
-	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":    testBaseURL,
 			"PUTNAMI_INTERACTIVE": "1",
@@ -310,7 +312,7 @@ func TestRunMainConfigInspectRevealSecretsPromptDeclineCancels(t *testing.T) {
 	stubConfirmStdin(t, "n\n")
 	var stderr []string
 
-	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL":    testBaseURL,
 			"PUTNAMI_INTERACTIVE": "1",
@@ -320,7 +322,7 @@ func TestRunMainConfigInspectRevealSecretsPromptDeclineCancels(t *testing.T) {
 		Client: &http.Client{Transport: fake},
 		Now:    func() time.Time { return time.Date(2026, 5, 19, 9, 0, 0, 0, time.UTC) },
 	})
-	if code != ExitUsage {
+	if code != clicore.ExitUsage {
 		t.Fatalf("code = %d, stderr = %q; want usage", code, strings.Join(stderr, "\n"))
 	}
 	if len(fake.requests) != 0 {
@@ -345,7 +347,7 @@ func TestRunMainConfigInspectRevealSecretsRequiresYesWhenNonInteractive(t *testi
 	stubConfirmStdin(t, "")
 	var stdout []string
 
-	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, IO{
+	code := RunMain([]string{"config", "apps/auth-server", "--reveal-secrets", "--putnamiContext", contextFile}, clicore.IO{
 		Env: hometest.Env(home, map[string]string{
 			"PUTNAMI_AUTH_URL": testBaseURL,
 		}),
@@ -354,7 +356,7 @@ func TestRunMainConfigInspectRevealSecretsRequiresYesWhenNonInteractive(t *testi
 		Client: &http.Client{Transport: fake},
 		Now:    func() time.Time { return time.Date(2026, 5, 19, 9, 0, 0, 0, time.UTC) },
 	})
-	if code != ExitUsage {
+	if code != clicore.ExitUsage {
 		t.Fatalf("code = %d, stdout = %q; want usage", code, strings.Join(stdout, "\n"))
 	}
 	if len(fake.requests) != 0 {

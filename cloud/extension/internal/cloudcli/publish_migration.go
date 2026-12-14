@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	datacli "go.putnami.dev/cloud/extension/internal/datacli"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	distributionproto "go.putnami.dev/protocol/distribution"
@@ -15,7 +17,7 @@ import (
 	"go.putnami.dev/sdk/extension/releaseset"
 )
 
-func publishMigration(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func publishMigration(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	outbox := distributioncli.PublicationOutbox(env)
 	if _, managed := params[releaseset.ContextParamName]; outbox != "" && !managed {
 		return distributioncli.OutboxWithoutPlanError("Data migration publication")
@@ -29,7 +31,7 @@ func publishMigration(params map[string]any, args []string, workspaceRoot string
 	}
 	prepareParams, err := migrationPreparationParams(params, target)
 	if err != nil {
-		return newError(err.Error(), ExitUsage)
+		return clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
 	prepared, err := target.Prepare(prepareParams, ioctx)
 	if err != nil || prepared == nil {
@@ -37,9 +39,9 @@ func publishMigration(params map[string]any, args []string, workspaceRoot string
 	}
 	selection, err := migrationSelection(params, prepared)
 	if err != nil {
-		return newError(err.Error(), ExitUsage)
+		return clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
-	if truthy(param(params, "dry-run", "dryRun")) {
+	if clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {
 		datacli.ReportMigrationDryRun(params, ioctx, prepared, selection)
 		return nil
 	}
@@ -87,7 +89,7 @@ func migrationPreparationParams(params map[string]any, target *datacli.Migration
 	if err != nil {
 		return nil, err
 	}
-	if explicit := stringParam(params, "bundle-version", "bundleVersion", "version"); explicit != "" && explicit != selected.Version {
+	if explicit := clicore.StringParam(params, "bundle-version", "bundleVersion", "version"); explicit != "" && explicit != selected.Version {
 		return nil, fmt.Errorf("migration version %s does not match selected member %s@%s", explicit, coordinate, selected.Version)
 	}
 	bound := maps.Clone(params)
@@ -98,8 +100,8 @@ func migrationPreparationParams(params map[string]any, target *datacli.Migration
 func migrationSelection(params map[string]any, prepared *datacli.PreparedMigration) (datacli.MigrationSelection, error) {
 	value, managed := params[releaseset.ContextParamName]
 	if !managed {
-		sourceRevision := firstString(stringParam(params, "source-revision", "sourceRevision"))
-		fingerprint := firstString(stringParam(params, "selection-fingerprint", "selectionFingerprint"))
+		sourceRevision := clicore.FirstString(clicore.StringParam(params, "source-revision", "sourceRevision"))
+		fingerprint := clicore.FirstString(clicore.StringParam(params, "selection-fingerprint", "selectionFingerprint"))
 		if sourceRevision == "" || fingerprint == "" {
 			return datacli.MigrationSelection{}, fmt.Errorf("migration publication requires a selected release-set member or explicit source provenance")
 		}
@@ -173,7 +175,7 @@ func requirePlannedMigrationBundle(params map[string]any, target *datacli.Migrat
 	}
 	plan, err := managedReleasePlan(value)
 	if err != nil {
-		return newError(err.Error(), ExitUsage)
+		return clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
 	coordinate, err := target.Coordinate(params)
 	if err != nil || coordinate == "" {
@@ -181,9 +183,9 @@ func requirePlannedMigrationBundle(params map[string]any, target *datacli.Migrat
 	}
 	for _, member := range plan.SelectedMembers() {
 		if member.Ecosystem == distributionproto.Ecosystem("put") && member.Coordinate == coordinate {
-			return newError(fmt.Sprintf(
+			return clicore.NewError(fmt.Sprintf(
 				"release-set plan selects migration member %s but %s does not exist; the build produced no migration bundle for %s",
-				coordinate, target.BundleManifestPath(), target.Application), ExitUsage)
+				coordinate, target.BundleManifestPath(), target.Application), clicore.ExitUsage)
 		}
 	}
 	return nil
@@ -199,7 +201,7 @@ func managedReleasePlan(value any) (*releaseset.Plan, error) {
 	return releaseset.ParseParams(jobproto.Params{releaseset.ContextParamName: raw})
 }
 
-func emitMigrationPublishedMember(ioctx IO, accepted *datacli.PublishedMigration) error {
+func emitMigrationPublishedMember(ioctx clicore.IO, accepted *datacli.PublishedMigration) error {
 	if accepted == nil || ioctx.Artifact == nil {
 		return nil
 	}

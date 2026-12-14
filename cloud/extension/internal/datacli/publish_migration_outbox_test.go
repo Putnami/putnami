@@ -76,7 +76,7 @@ func outboxTestFiles(operations ...string) map[string][]byte {
 
 func prepareOutboxTestMigration(t *testing.T) *PreparedMigration {
 	t.Helper()
-	prepared, err := PrepareMigration(map[string]any{"app": outboxTestApp, "namespace": "workspace-native"}, nil, writeOutboxTestBundle(t), clicore.IO{})
+	prepared, err := prepareMigration(map[string]any{"app": outboxTestApp, "namespace": "workspace-native"}, nil, writeOutboxTestBundle(t), clicore.IO{})
 	if err != nil {
 		t.Fatalf("prepare: %v", err)
 	}

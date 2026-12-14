@@ -9,9 +9,8 @@
 //     version. Fixture: testdata/lint-test-build.jsonl.
 //   - v2 — protocols/cli's SessionStreamRecord: a "record" member of
 //     task:start / task:event / task:end / session:end plus
-//     "protocolVersion": 2, with a TYPED identity per task record. It became the
-//     CLI default in putnami 0.1.0-405dcd542, which is what made this parser fold
-//     an empty batch and sink the aggregate CI check. Fixture:
+//     "protocolVersion": 2, with a TYPED identity per task record. It is the CLI
+//     default. Fixture:
 //     testdata/v2-lint-test-build.jsonl, with the same run captured under
 //     PUTNAMI_MACHINE_OUTPUT=v1 in testdata/v1-twin-lint-test-build.jsonl so the
 //     two mappings are pinned against each other.
@@ -52,23 +51,23 @@ import (
 // and v2 stream mappings; the server treats it as an opaque string.
 const ContractVersion = "3"
 
-// PutnamiProtocolVersionV2 is the protocolVersion stamp this parser maps onto
+// putnamiProtocolVersionV2 is the protocolVersion stamp this parser maps onto
 // the v1 fold. A line carrying a "record" member with any other stamp is a
 // versioned session record from a contract revision we do not speak: it is
 // counted as an unknown event and skipped, never guessed at.
-const PutnamiProtocolVersionV2 = 2
+const putnamiProtocolVersionV2 = 2
 
 // MaxLineBytes caps a single JSONL line of the wrapped command's stdout. Longer
 // lines are discarded whole and counted as oversized — a runaway line must
 // never balloon the parser.
 const MaxLineBytes = 1 << 20
 
-// MaxArtifactLineBytes caps a single line of a session artifact. It is the
+// maxArtifactLineBytes caps a single line of a session artifact. It is the
 // bound the putnami CLI puts on one task event line it accepts from a
 // subprocess (cli-model jobs, maxJobEventBytes), so a result the CLI kept in
 // the complete record is not discarded here. The bounded stdout keeps
 // MaxLineBytes.
-const MaxArtifactLineBytes = 16 << 20
+const maxArtifactLineBytes = 16 << 20
 
 // Stats is the parse provenance for one stream.
 type Stats struct {
@@ -79,10 +78,10 @@ type Stats struct {
 	// UnknownEvents counts recognized-shaped lines this contract version does
 	// not know: an unknown v1 event or job:event type, an unknown v2 record, or
 	// a versioned record stamped with a protocolVersion other than
-	// PutnamiProtocolVersionV2. They are skipped, never fatal.
+	// putnamiProtocolVersionV2. They are skipped, never fatal.
 	UnknownEvents int
 	// OversizedLines counts lines discarded for exceeding the parser's line
-	// cap: MaxLineBytes, or MaxArtifactLineBytes for a session artifact.
+	// cap: MaxLineBytes, or maxArtifactLineBytes for a session artifact.
 	OversizedLines int
 	// ElidedLines counts the records the producer left out of the folded
 	// stream, as its bounded session:end reports them. FoldRun sets it; it is
@@ -182,7 +181,7 @@ type Parser struct {
 	buf       bytes.Buffer
 	oversized bool
 	flushed   bool
-	// maxLine is the line cap: MaxLineBytes for stdout, MaxArtifactLineBytes
+	// maxLine is the line cap: MaxLineBytes for stdout, maxArtifactLineBytes
 	// for a session artifact.
 	maxLine int
 
@@ -358,7 +357,7 @@ type versionProbe struct {
 func (p *Parser) parseLine(raw []byte) {
 	var probe versionProbe
 	if json.Unmarshal(raw, &probe) == nil && probe.Record != "" {
-		if probe.ProtocolVersion == PutnamiProtocolVersionV2 {
+		if probe.ProtocolVersion == putnamiProtocolVersionV2 {
 			p.parseV2Record(raw)
 		} else {
 			p.stats.UnknownEvents++

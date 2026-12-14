@@ -375,7 +375,7 @@ func TestQueueStatus(t *testing.T) {
 		t.Fatalf("json status: %v, %d lines", run.err, len(run.lines))
 	}
 	var envelope struct {
-		Data CIQueueResult `json:"data"`
+		Data ciQueueResult `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(run.lines[0]), &envelope); err != nil || envelope.Data.Rules == nil || envelope.Data.Rules.Create == nil ||
 		envelope.Data.Setting.Repository != "acme/app" {

@@ -459,7 +459,7 @@ func uploadArchiveBlobFile(ctx context.Context, publisher *putPublisher, ns, pkg
 	for attempt := 1; ; attempt++ {
 		// A streamed body is sent once, so every attempt streams from a fresh
 		// handle.
-		f, err := os.Open(filePath) //nolint:gosec // G304: filePath is a build-output archive selected by the publisher
+		f, err := os.Open(filePath)
 		if err != nil {
 			return "", 0, clicore.NewError("open "+filePath+": "+err.Error(), clicore.ExitAPI)
 		}
@@ -625,7 +625,7 @@ func listArchiveFiles(dir string) []string {
 // archive to a new temp file, returning its path. The caller removes the temp
 // file. A leading "./" on the tar entry name is ignored when matching.
 func extractFileFromTarGz(archivePath, targetPath string) (string, error) {
-	f, err := os.Open(archivePath) //nolint:gosec // G304: archivePath is a build-output archive selected by the publisher
+	f, err := os.Open(archivePath)
 	if err != nil {
 		return "", fmt.Errorf("open archive: %w", err)
 	}
@@ -660,7 +660,7 @@ func extractFileFromTarGz(archivePath, targetPath string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("create temp file: %w", err)
 		}
-		n, err := io.Copy(out, io.LimitReader(tr, maxBinarySize+1)) //nolint:gosec // G110: bounded by LimitReader + post-check
+		n, err := io.Copy(out, io.LimitReader(tr, maxBinarySize+1))
 		_ = out.Close()
 		if err != nil {
 			_ = os.Remove(out.Name())
@@ -682,7 +682,7 @@ func validateCLIBinaryVersion(binaryPath, expectedVersion string) error {
 	if expectedVersion == "" {
 		return fmt.Errorf("published CLI version is empty")
 	}
-	data, err := os.ReadFile(binaryPath) //nolint:gosec // G304: binaryPath is a temp file extracted from the selected build archive
+	data, err := os.ReadFile(binaryPath)
 	if err != nil {
 		return fmt.Errorf("read extracted binary: %w", err)
 	}

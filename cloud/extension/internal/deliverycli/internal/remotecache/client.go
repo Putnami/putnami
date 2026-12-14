@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -83,11 +82,6 @@ func newTransport() *http.Transport {
 	return t
 }
 
-// TokenFromEnv returns the per-user bearer token from the environment.
-func TokenFromEnv() string {
-	return os.Getenv(TokenEnv)
-}
-
 // Client negotiates the remote cache for a build.
 type Client struct {
 	baseURL string
@@ -147,19 +141,6 @@ func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.httpCli
 
 // WithMode sets the materialization mode advertised to the server.
 func WithMode(m cache.Mode) Option { return func(c *Client) { c.mode = m } }
-
-// WithTokenFunc sets a lazy per-session bearer resolver used in place of a
-// static token. The resolver's renewability is unknown, so its credential is
-// classed static and is never re-minted after a refusal; use WithBearerFunc to
-// wire a source whose class the client can act on.
-func WithTokenFunc(fn func(context.Context) (string, error)) Option {
-	return func(c *Client) {
-		c.bearerFn = func(ctx context.Context) (Bearer, error) {
-			token, err := fn(ctx)
-			return Bearer{Token: token, Class: TokenClassStatic}, err
-		}
-	}
-}
 
 // WithBearerFunc sets a lazy per-session resolver that also reports the class of
 // the source it used. It runs at most once per token generation — on the first
@@ -264,9 +245,9 @@ func (c *Client) refreshBearer(ctx context.Context, stale *resolvedBearer) (*res
 	return c.bearer(ctx)
 }
 
-// KeyInput is the per-job data the request builder needs: the precomputed cache
+// keyInput is the per-job data the request builder needs: the precomputed cache
 // key plus the metadata the eligibility policy and server-side reporting use.
-type KeyInput struct {
+type keyInput struct {
 	Key        string
 	Extension  string
 	Task       string
@@ -278,7 +259,7 @@ type KeyInput struct {
 // BuildRequest constructs a negotiate request from inputs, keeping only keys
 // eligible for remote caching (every key whose task is not side-effecting)
 // and applying canonical ordering.
-func (c *Client) BuildRequest(inputs []KeyInput) *cache.NegotiateRequest {
+func (c *Client) BuildRequest(inputs []keyInput) *cache.NegotiateRequest {
 	req := &cache.NegotiateRequest{
 		ProtocolVersion: cache.ProtocolVersion,
 		Mode:            c.mode,
@@ -508,7 +489,7 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("%s failed: HTTP %d", e.Op, e.Status)
 }
 
-func IsStatus(err error, status int) bool {
+func isStatus(err error, status int) bool {
 	var se *StatusError
 	return errors.As(err, &se) && se.Status == status
 }

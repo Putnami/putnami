@@ -563,7 +563,7 @@
           ]
         },
         "deploy": {
-          "description": "Show one release (`deploy status <release-id>`), or submit a release set as an operator continuous-delivery request (`deploy publish-v2 --request-file <path>`).",
+          "description": "Show one release (`deploy status <release-id>`), or submit a release set as an operator continuous-delivery request (`deploy publish --request-file <path>`).",
           "command": "cloud-deploy",
           "interactive": true,
           "examples": [
@@ -572,7 +572,7 @@
               "description": "One release and the state of each workload; exits 1 when it failed"
             },
             {
-              "command": "putnami cloud deploy publish-v2 --request-file request.json --wait",
+              "command": "putnami cloud deploy publish --request-file request.json --wait",
               "description": "Submit a release set for one environment and wait until each workload settles"
             }
           ]
@@ -1909,7 +1909,7 @@
       "activationFiles": [
         "putnami.extension.json"
       ],
-      "description": "`deploy status <release-id>` shows one release and the state of each workload; it exits 1 when the release failed or ended partial. `deploy publish-v2 --request-file <path>` submits a release set to one environment as an operator continuous-delivery request; a rollback names an older release set.",
+      "description": "`deploy status <release-id>` shows one release and the state of each workload; it exits 1 when the release failed or ended partial. `deploy publish --request-file <path>` submits a release set to one environment as an operator continuous-delivery request; a rollback names an older release set.",
       "flags": {
         "strict": {
           "type": "boolean",
@@ -1936,11 +1936,11 @@
         },
         "request-file": {
           "type": "string",
-          "description": "Closed Publish v2 deployment document used by `deploy publish-v2`; carries an immutable source revision, release-set reference, and exact image/config member selectors plus each workload's ordered migration members."
+          "description": "Closed Publish v2 deployment document used by `deploy publish`; carries an immutable source revision, release-set reference, and exact image/config member selectors plus each workload's ordered migration members."
         },
         "rotate-database-password": {
           "type": "string",
-          "description": "For `deploy publish-v2`: rotate the Postgres password of the database login of each named project (comma-separated, each one the request file deploys) in this deploy. The rotation rolls a new revision, so it restarts the service on the new password. A tagged run cannot rotate. Runbook: database-login-password-leak in Putnami/cloud."
+          "description": "For `deploy publish`: rotate the Postgres password of the database login of each named project (comma-separated, each one the request file deploys) in this deploy. The rotation rolls a new revision, so it restarts the service on the new password. A tagged run cannot rotate. Runbook: database-login-password-leak in Putnami/cloud."
         },
         "timeout": {
           "type": "string",
@@ -3322,7 +3322,7 @@
           "network"
         ]
       },
-      "description": "Show one release, or submit a release set with `deploy publish-v2`. The budget covers a whole release set, optionally awaited with --wait --timeout, not a single project.",
+      "description": "Show one release, or submit a release set with `deploy publish`. The budget covers a whole release set, optionally awaited with --wait --timeout, not a single project.",
       "timeoutMs": 1800000
     },
     "cloud-status": {

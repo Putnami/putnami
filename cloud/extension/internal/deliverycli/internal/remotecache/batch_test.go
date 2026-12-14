@@ -445,7 +445,7 @@ func TestStoreBatch_AFailedUploadBatchFailsTheWindow(t *testing.T) {
 			in, src, _ := batchFixture()
 			c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 			_, err := c.StoreBatch(context.Background(), in, src, nil, WritePath{CoalesceSmall: true})
-			if !IsStatus(err, status) {
+			if !isStatus(err, status) {
 				t.Fatalf("err = %v, want HTTP %d", err, status)
 			}
 
@@ -662,7 +662,7 @@ func TestCommitBatch_RejectsUnexpectedOrMissingResults(t *testing.T) {
 			defer srv.Close()
 
 			c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
-			_, err := c.CommitBatch(context.Background(), &cache.CommitBatchRequest{
+			_, err := c.commitBatch(context.Background(), &cache.CommitBatchRequest{
 				ProtocolVersion: cache.ProtocolVersion,
 				Entries: []cache.CommitEntry{{
 					Key:      requestedKey,
@@ -680,7 +680,7 @@ func TestCommitBatch_RejectsUnexpectedOrMissingResults(t *testing.T) {
 	}
 }
 
-// fakePresence is a set-backed PresenceCache for tests.
+// fakePresence is a set-backed presenceCache for tests.
 type fakePresence map[string]bool
 
 func (p fakePresence) Present(digest string) bool { return p[digest] }

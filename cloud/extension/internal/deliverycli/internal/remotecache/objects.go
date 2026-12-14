@@ -113,7 +113,7 @@ func (c *Client) LookupObjects(ctx context.Context, namespace string, ids []stri
 	}
 	req := &ObjectLookupRequest{ProtocolVersion: cache.ProtocolVersion, Namespace: namespace, IDs: ids}
 	data, err := postControl(ctx, c, "objects lookup", req, (*cacheserverclient.CacheClient).CreateV1CacheObjectsLookup)
-	if IsStatus(err, http.StatusNotFound) {
+	if isStatus(err, http.StatusNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -198,7 +198,7 @@ func (c *Client) StoreObjects(ctx context.Context, namespace string, objects []O
 
 	req := &ObjectStoreRequest{ProtocolVersion: cache.ProtocolVersion, Namespace: namespace, Objects: objects}
 	data, err := postControl(ctx, c, "objects store", req, (*cacheserverclient.CacheClient).CreateV1CacheObjectsStore)
-	if IsStatus(err, http.StatusNotFound) {
+	if isStatus(err, http.StatusNotFound) {
 		return nil, nil
 	}
 	if err != nil {

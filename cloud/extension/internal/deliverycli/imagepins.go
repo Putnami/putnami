@@ -124,7 +124,7 @@ func imageBuildLockExtensionVersion(name string) func(string) (string, error) {
 // bake a toolchain the workspace already declared insufficient.
 func imageBuildGoWorkVersion(workspaceRoot string) (string, error) {
 	path := filepath.Join(workspaceRoot, "go.work")
-	data, err := os.ReadFile(path) //nolint:gosec // G304: a workspace-root manifest path, not user input
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
@@ -241,7 +241,7 @@ func imageBuildEnginesNodeVersion(workspaceRoot string) (string, error) {
 // imageBuildReadJSON decodes a workspace manifest. An absent file is absence,
 // not failure (see the file note); an unreadable or malformed one is an error.
 func imageBuildReadJSON(path string, into any) error {
-	data, err := os.ReadFile(path) //nolint:gosec // G304: a workspace-root manifest path, not user input
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

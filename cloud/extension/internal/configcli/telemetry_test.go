@@ -198,7 +198,7 @@ func TestTelemetryShow_JSONPrintsTheView(t *testing.T) {
 	if err := runTelemetry(ioctx, "show", "--output=json"); err != nil {
 		t.Fatalf("show: %v", err)
 	}
-	var view TelemetryView
+	var view telemetryView
 	decodeJSON(t, strings.Join(*stdout, "\n"), &view)
 	if view.WorkspaceID != "ws-acme" || view.Workspace.TraceFloorPerMinute == nil || *view.Workspace.TraceFloorPerMinute != 5 ||
 		view.Workspace.TraceRatio != nil || len(view.Services) != 0 {

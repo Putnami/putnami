@@ -51,10 +51,9 @@ const (
 	// control plane's injected workspace machine token. The runner holds bytes it
 	// cannot re-derive, so this class is NOT renewable.
 	TokenClassEnv TokenClass = "env"
-	// TokenClassStatic is a literal bearer handed to NewClient, or an opaque
-	// caller-supplied resolver (WithTokenFunc). Renewability is unknown, so it is
-	// treated as static: a source that cannot be PROVEN renewable is never
-	// re-minted.
+	// TokenClassStatic is a literal bearer handed to NewClient. Renewability
+	// is unknown, so it is treated as static: a source that cannot be PROVEN
+	// renewable is never re-minted.
 	TokenClassStatic TokenClass = "static"
 	// TokenClassCommand runs the configured recipe — canonically
 	// `putnami cloud token --for cache`. Renewable: each invocation mints a fresh

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 	"go.putnami.dev/cloud/extension/internal/cloudcli"
 	"go.putnami.dev/cloud/extension/internal/collabcli"
 	deliverycli "go.putnami.dev/cloud/extension/internal/deliverycli"
@@ -23,5 +24,5 @@ func main() {
 		}
 		return
 	}
-	os.Exit(cloudcli.RunMain(os.Args[1:], cloudcli.IO{}))
+	os.Exit(cloudcli.RunMain(os.Args[1:], clicore.IO{}))
 }

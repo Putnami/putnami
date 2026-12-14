@@ -1,6 +1,6 @@
 package runtimecli
 
-// The release render: how a publish-v2 release and its --wait poll print, and
+// The release render: how a `deploy publish` release and its --wait poll print, and
 // the exit code a settled release earns.
 
 import (

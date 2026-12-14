@@ -606,7 +606,7 @@ func TestCIPipelineViewJSONCarriesTheFailures(t *testing.T) {
 	}}
 	run := runPipelineCI(t, fake, "view", "--pipeline", gitlabFixture.ref, "--output=json")
 	run.wants(t)
-	var answer CIPipelineFailures
+	var answer ciPipelineFailures
 	if err := json.Unmarshal([]byte(run.out()), &answer); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, run.out())
 	}
@@ -620,7 +620,7 @@ func TestCIPipelineViewJSONCarriesTheFailures(t *testing.T) {
 
 	run = runPipelineCI(t, fake, "view", "--pipeline", gitlabFixture.ref, "--job", "501", "--output=json")
 	run.wants(t)
-	var one CIPipelineJobDetail
+	var one ciPipelineJobDetail
 	if err := json.Unmarshal([]byte(run.out()), &one); err != nil || one.Job.JobID != "501" || one.Excerpt == nil {
 		t.Errorf("--job answer = %+v (%v), want job 501 with its excerpt", one, err)
 	}

@@ -30,19 +30,19 @@ func delegatedTestClaims() map[string]any {
 }
 
 func TestDelegationFromClaims(t *testing.T) {
-	delegation, ok := DelegationFromClaims(delegatedTestClaims())
+	delegation, ok := delegationFromClaims(delegatedTestClaims())
 	if !ok || delegation.Actor != "agent-cli" || delegation.WorkspaceID != "ws-acme" || delegation.Subject != "person-1" ||
 		strings.Join(delegation.Scopes, " ") != "mcp.read mcp.act" {
 		t.Fatalf("delegation = %+v, %v", delegation, ok)
 	}
 	own := delegatedTestClaims()
 	delete(own, "act")
-	if _, ok := DelegationFromClaims(own); ok {
+	if _, ok := delegationFromClaims(own); ok {
 		t.Fatal("a workspace token without an actor is a person's own session")
 	}
 	unscoped := delegatedTestClaims()
 	delete(unscoped, "scope_ref")
-	if _, ok := DelegationFromClaims(unscoped); ok {
+	if _, ok := delegationFromClaims(unscoped); ok {
 		t.Fatal("an actor without a workspace scope is not a delegated session")
 	}
 	if _, ok := DelegationOf(nil); ok {
@@ -61,7 +61,7 @@ func TestDelegatedRefusalNamesTheReasonAndTheReadTool(t *testing.T) {
 
 	recordDelegation(&StoredToken{AccessToken: delegatedTestToken(t, delegatedTestClaims())})
 	got := DelegatedRefusal(refused, "logs")
-	if !IsDelegatedRefusal(got) || ExitCode(got) != ExitAuth {
+	if !isDelegatedRefusal(got) || ExitCode(got) != ExitAuth {
 		t.Fatalf("refusal = %v (exit %d)", got, ExitCode(got))
 	}
 	for _, want := range []string{"refused (401 Unauthorized)", "delegated through an MCP connection (agent-cli) for workspace ws-acme", "MCP tool query_logs, or list_errors for the errors"} {
@@ -161,7 +161,7 @@ func TestAFailedRefreshOfADelegatedSessionIsNoRouteRefusal(t *testing.T) {
 		t.Fatal("a refused refresh recorded the session as sent")
 	}
 	_, err = ActiveAuth(nil, env, ioctx)
-	if err == nil || IsDelegatedRefusal(DelegatedRefusal(err, "logs")) {
+	if err == nil || isDelegatedRefusal(DelegatedRefusal(err, "logs")) {
 		t.Fatalf("ActiveAuth refresh failure = %v", err)
 	}
 }

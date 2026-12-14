@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	configcli "go.putnami.dev/cloud/extension/internal/configcli"
 	distributionproto "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -61,7 +63,7 @@ func TestManagedConfigPublishPacksIntoThePublicationOutbox(t *testing.T) {
 	outbox := filepath.Join(t.TempDir(), "outbox")
 	params := configMemberPlan(prepared, "sha256:"+strings.Repeat("f", 64))
 	var stdout []string
-	err := publishConfig(params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, IO{
+	err := publishConfig(params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, clicore.IO{
 		Client: refusingOutboxClient(t), Artifact: refusingArtifact(t),
 		Stdout: func(line string) { stdout = append(stdout, line) },
 	})
@@ -111,10 +113,10 @@ func TestManagedConfigPublishPacksTheMemberOfEachEnvironment(t *testing.T) {
 	}
 	// The package and publish commands default --env to prod; the Config steps
 	// still cover every environment.
-	if err := packageConfigMember(map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod"}, nil, root, IO{Stdout: func(string) {}}); err != nil {
+	if err := packageConfigMember(map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod"}, nil, root, clicore.IO{Stdout: func(string) {}}); err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := configcli.PrepareAuthoredConfigs(map[string]any{"app": "my-app", "namespace": "workspace-native"}, nil, root, IO{})
+	prepared, err := configcli.PrepareAuthoredConfigs(map[string]any{"app": "my-app", "namespace": "workspace-native"}, nil, root, clicore.IO{})
 	if err != nil || len(prepared) != 2 {
 		t.Fatalf("prepared %d members, %v; want prod and staging", len(prepared), err)
 	}
@@ -145,7 +147,7 @@ func TestManagedConfigPublishPacksTheMemberOfEachEnvironment(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outbox := filepath.Join(t.TempDir(), "outbox")
 			params := map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod", releaseset.ContextParamName: tc.plan}
-			err := publishConfig(params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, IO{
+			err := publishConfig(params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, clicore.IO{
 				Client: refusingOutboxClient(t), Artifact: refusingArtifact(t), Stdout: func(string) {},
 			})
 			if err != nil {
@@ -199,7 +201,7 @@ func TestUnmanagedConfigPublishRefusesThePublicationOutbox(t *testing.T) {
 	outbox := filepath.Join(t.TempDir(), "outbox")
 	err := publishConfig(map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod"}, nil, root,
 		map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox},
-		IO{Client: refusingOutboxClient(t), Artifact: refusingArtifact(t)})
+		clicore.IO{Client: refusingOutboxClient(t), Artifact: refusingArtifact(t)})
 	if err == nil || !strings.Contains(err.Error(), "the job carries no plan") {
 		t.Fatalf("publishConfig error = %v, want a refusal without a plan", err)
 	}
@@ -233,13 +235,13 @@ func TestPublishArchivesUnderThePublicationOutboxEmitsNoMember(t *testing.T) {
 		},
 	})
 	var output []string
-	exitCode := RunMain([]string{"packages", "publish", "--putnamiContext", contextFile}, IO{
+	exitCode := RunMain([]string{"packages", "publish", "--putnamiContext", contextFile}, clicore.IO{
 		Env:    map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox},
 		Client: refusingOutboxClient(t),
 		Stdout: func(line string) { output = append(output, line) },
 		Stderr: func(string) {},
 	})
-	if exitCode != ExitSuccess {
+	if exitCode != clicore.ExitSuccess {
 		t.Fatalf("RunMain exit = %d, output = %v", exitCode, output)
 	}
 	if artifacts := eventsOfType(decodeEvents(t, output), "artifact"); len(artifacts) != 0 {

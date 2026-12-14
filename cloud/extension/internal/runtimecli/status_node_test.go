@@ -9,19 +9,19 @@ import (
 func TestEnvDoctorStatusNodeFromFoldsTheDoctorTable(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		result EnvDoctorResult
+		result envDoctorResult
 		state  clicore.StatusState
 		detail string
 	}{
 		{
 			name:   "ready",
-			result: EnvDoctorResult{Environment: "prod", Ready: true, Rows: []EnvDoctorRow{{ID: "put-binding", Status: "ok"}}},
+			result: envDoctorResult{Environment: "prod", Ready: true, Rows: []EnvDoctorRow{{ID: "put-binding", Status: "ok"}}},
 			state:  clicore.StatusOK,
 			detail: "1 of 1 prerequisites ok",
 		},
 		{
 			name: "an unchecked row",
-			result: EnvDoctorResult{Environment: "prod", Ready: true, Unchecked: 1, Rows: []EnvDoctorRow{
+			result: envDoctorResult{Environment: "prod", Ready: true, Unchecked: 1, Rows: []EnvDoctorRow{
 				{ID: "put-binding", Status: "ok"}, {ID: "oci-registry", Status: "unchecked"},
 			}},
 			state:  clicore.StatusUnknown,
@@ -29,7 +29,7 @@ func TestEnvDoctorStatusNodeFromFoldsTheDoctorTable(t *testing.T) {
 		},
 		{
 			name: "a degraded row",
-			result: EnvDoctorResult{Environment: "prod", Ready: true, Degraded: 1, Rows: []EnvDoctorRow{
+			result: envDoctorResult{Environment: "prod", Ready: true, Degraded: 1, Rows: []EnvDoctorRow{
 				{ID: "put-binding", Status: "ok"}, {ID: "environment-definition", Status: "degraded", Fix: "putnami cloud env enable prod"},
 			}},
 			state:  clicore.StatusDegraded,
@@ -37,7 +37,7 @@ func TestEnvDoctorStatusNodeFromFoldsTheDoctorTable(t *testing.T) {
 		},
 		{
 			name: "missing prerequisite",
-			result: EnvDoctorResult{Environment: "dev", Missing: 1, Rows: []EnvDoctorRow{
+			result: envDoctorResult{Environment: "dev", Missing: 1, Rows: []EnvDoctorRow{
 				{ID: "put-binding", Status: "ok"}, {ID: "oci-registry", Status: "missing", Fix: "set registries.oci.publish"},
 			}},
 			state:  clicore.StatusFailing,
@@ -45,7 +45,7 @@ func TestEnvDoctorStatusNodeFromFoldsTheDoctorTable(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			node := EnvDoctorStatusNodeFrom(tc.result)
+			node := envDoctorStatusNodeFrom(tc.result)
 			if node.ID != "env.doctor" || node.Title != "env doctor "+tc.result.Environment ||
 				node.State != tc.state || node.Detail != tc.detail || node.Fix != "putnami cloud env doctor "+tc.result.Environment {
 				t.Fatalf("node = %+v, want %s %q", node, tc.state, tc.detail)
@@ -62,7 +62,7 @@ func TestEnvDoctorStatusNodeFromFoldsTheDoctorTable(t *testing.T) {
 }
 
 func TestEnvDoctorRowNodeKeepsTheFixOnOneLine(t *testing.T) {
-	node := EnvDoctorRowNode(EnvDoctorRow{ID: "oci-registry", Title: "oci registry", Status: "missing", Detail: "no publish target", Fix: "set it\nthen activate it"})
+	node := envDoctorRowNode(EnvDoctorRow{ID: "oci-registry", Title: "oci registry", Status: "missing", Detail: "no publish target", Fix: "set it\nthen activate it"})
 	if node.ID != "env.doctor.oci-registry" || node.State != clicore.StatusFailing || node.Fix != "set it then activate it" || node.Title != "oci-registry" {
 		t.Fatalf("node = %+v", node)
 	}

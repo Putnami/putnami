@@ -51,10 +51,10 @@ var statusMore = map[string]string{
 // remoteStatusProbe is one entry that calls a Putnami service.
 type remoteStatusProbe struct {
 	id  string
-	run func(ioctx IO) clicore.StatusNode
+	run func(ioctx clicore.IO) clicore.StatusNode
 }
 
-func cloudStatus(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func cloudStatus(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch sub := clicore.FirstPositional(args); sub {
 	case "":
 	case "help":
@@ -65,10 +65,10 @@ func cloudStatus(params map[string]any, args []string, workspaceRoot string, env
 			{"command": "cloud <entry> status", "description": "one entry in full: its metrics and its checks"},
 		})
 	default:
-		return newError("cloud status takes no argument; got "+sub, ExitUsage)
+		return clicore.NewError("cloud status takes no argument; got "+sub, clicore.ExitUsage)
 	}
-	if truthy(param(params, "provenance")) || truthy(param(params, "health")) {
-		return newError("`putnami cloud status` is the one-line summary; run `putnami cloud env status --provenance` or `--health` for the deployment table", ExitUsage)
+	if clicore.Truthy(clicore.Param(params, "provenance")) || clicore.Truthy(clicore.Param(params, "health")) {
+		return clicore.NewError("`putnami cloud status` is the one-line summary; run `putnami cloud env status --provenance` or `--health` for the deployment table", clicore.ExitUsage)
 	}
 	nodes := collectStatus(params, workspaceRoot, env, ioctx)
 	return clicore.WriteStatusSynthesis(params, ioctx, nodes, func(node clicore.StatusNode) string { return statusMore[node.ID] })
@@ -80,9 +80,9 @@ func cloudStatus(params map[string]any, args []string, workspaceRoot string, env
 // parallel, each bounded by statusProbeTimeout. The registries line is set up
 // per machine and runs without a linked workspace; the workspace lines are
 // unknown, with the reason, until the machine is signed in and linked.
-func collectStatus(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) []clicore.StatusNode {
+func collectStatus(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) []clicore.StatusNode {
 	params = workspaceStatusParams(params)
-	whoami := runStatusProbes([]remoteStatusProbe{{"whoami", func(probeIO IO) clicore.StatusNode {
+	whoami := runStatusProbes([]remoteStatusProbe{{"whoami", func(probeIO clicore.IO) clicore.StatusNode {
 		return identitycli.WhoamiStatusNode(params, workspaceRoot, env, probeIO)
 	}}}, ioctx)[0]
 
@@ -100,8 +100,8 @@ func collectStatus(params map[string]any, workspaceRoot string, env map[string]s
 		}
 	}
 
-	builders := map[string]func(map[string]any, string, map[string]string, IO) clicore.StatusNode{
-		"token":      TokenStatusNode,
+	builders := map[string]func(map[string]any, string, map[string]string, clicore.IO) clicore.StatusNode{
+		"token":      tokenStatusNode,
 		"packages":   distributioncli.PackagesStatusNode,
 		"channels":   distributioncli.ChannelsStatusNode,
 		"ci":         deliverycli.CIStatusNode,
@@ -123,7 +123,7 @@ func collectStatus(params map[string]any, workspaceRoot string, env map[string]s
 			nodes[index+1] = clicore.UnknownStatus(id, id, blocked, statusMore[id])
 			continue
 		}
-		probes = append(probes, remoteStatusProbe{id, func(probeIO IO) clicore.StatusNode {
+		probes = append(probes, remoteStatusProbe{id, func(probeIO clicore.IO) clicore.StatusNode {
 			return build(params, workspaceRoot, env, probeIO)
 		}})
 		indexes = append(indexes, index+1)
@@ -149,7 +149,7 @@ func workspaceStatusParams(params map[string]any) map[string]any {
 // runStatusProbes runs the probes in parallel. A probe that panics or does
 // not answer within statusProbeTimeout is unknown; its result is dropped.
 // Probes write nothing to stdout, and their stderr lines are serialized.
-func runStatusProbes(probes []remoteStatusProbe, ioctx IO) []clicore.StatusNode {
+func runStatusProbes(probes []remoteStatusProbe, ioctx clicore.IO) []clicore.StatusNode {
 	var stderr sync.Mutex
 	probeIO := ioctx
 	probeIO.Stdout = func(string) {}

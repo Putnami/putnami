@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 // TestManifestFlagTypesMatchParser guards the hand-maintained
 // putnami.extension.json against the clicore boolean-flag registration in
-// clicore_alias.go's init(): for every flag the manifest declares, the CLI's
+// boolean_flags.go's init(): for every flag the manifest declares, the CLI's
 // own flag parser must agree on whether it is a standalone boolean. This catches
 // the drift where a flag is added or retyped in the manifest but the
 // RegisterBooleanFlags call isn't updated (or vice versa) — which would make the
@@ -43,8 +45,8 @@ func TestManifestFlagTypesMatchParser(t *testing.T) {
 				continue
 			}
 			wantBoolean := fs.Type == "boolean"
-			if got := isBooleanFlag(flag); got != wantBoolean {
-				t.Errorf("flag --%s (manifest command %q) has type %q (boolean=%v) but the CLI parser registers boolean=%v; update RegisterBooleanFlags in clicore_alias.go init() or fix the manifest flag type",
+			if got := clicore.IsBooleanFlag(flag); got != wantBoolean {
+				t.Errorf("flag --%s (manifest command %q) has type %q (boolean=%v) but the CLI parser registers boolean=%v; update RegisterBooleanFlags in boolean_flags.go init() or fix the manifest flag type",
 					flag, cmd, fs.Type, wantBoolean, got)
 			}
 			checked++

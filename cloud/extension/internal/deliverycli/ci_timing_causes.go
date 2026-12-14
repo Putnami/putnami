@@ -42,10 +42,10 @@ var ciCauseMeaning = map[string]string{
 	ciCauseOtherFailed:   "the other run held the same key and did not succeed: it stored nothing",
 }
 
-// CIRunTimingCauses is what `timings <run> --against <other-run>` emits: why
+// ciRunTimingCauses is what `timings <run> --against <other-run>` emits: why
 // each task of the run executed, read against a run that could have filled the
 // cache for it.
-type CIRunTimingCauses struct {
+type ciRunTimingCauses struct {
 	RunID        string `json:"runId"`
 	AgainstRunID string `json:"againstRunId"`
 	// Tasks is how many task terminals the run's table holds; Served is how many
@@ -53,23 +53,23 @@ type CIRunTimingCauses struct {
 	Tasks  int `json:"tasks"`
 	Served int `json:"served"`
 	// Classes weighs each cause, heaviest wall first.
-	Classes []CIRunTimingCauseClass `json:"classes"`
+	Classes []ciRunTimingCauseClass `json:"classes"`
 	// Executed lists every task that executed, longest wall first.
-	Executed []CIRunTimingCause `json:"executed"`
+	Executed []ciRunTimingCause `json:"executed"`
 	// ElidedExecuted is how many executed rows a client-side bound left out.
 	ElidedExecuted int `json:"elidedExecuted"`
 }
 
-// CIRunTimingCauseClass is one cause's weight in the run.
-type CIRunTimingCauseClass struct {
+// ciRunTimingCauseClass is one cause's weight in the run.
+type ciRunTimingCauseClass struct {
 	Cause      string `json:"cause"`
 	Tasks      int    `json:"tasks"`
 	DurationMs int64  `json:"durationMs"`
 }
 
-// CIRunTimingCause is one executed task and the reason the cache did not serve
+// ciRunTimingCause is one executed task and the reason the cache did not serve
 // it.
-type CIRunTimingCause struct {
+type ciRunTimingCause struct {
 	Key                string `json:"key"`
 	Project            string `json:"project"`
 	Task               string `json:"task"`
@@ -88,22 +88,22 @@ type CIRunTimingCause struct {
 // task `no-key`: such a table was derived before the control plane recorded the
 // key, and reading it as "nothing here is cacheable" would be a wrong answer
 // that looks like a finding.
-func ciCompareTimings(run, baseline *CIRunTimingsResponse) (*CIRunTimingCauses, error) {
+func ciCompareTimings(run, baseline *CIRunTimingsResponse) (*ciRunTimingCauses, error) {
 	for _, table := range []*CIRunTimingsResponse{run, baseline} {
 		if len(table.Tasks) > 0 && !ciTimingsCarryKeys(table) {
 			return nil, clicore.NewError("run "+ciShortRunID(table.RunID)+" has a timing table without cache keys: the control plane "+
 				"derived it before it recorded them, so its tasks cannot be compared", clicore.ExitAPI)
 		}
 	}
-	others := make(map[string]CIRunTimingTask, len(baseline.Tasks))
+	others := make(map[string]ciRunTimingTask, len(baseline.Tasks))
 	for _, row := range baseline.Tasks {
 		others[row.Key] = row
 	}
-	out := &CIRunTimingCauses{
+	out := &ciRunTimingCauses{
 		RunID: run.RunID, AgainstRunID: baseline.RunID,
-		Tasks: len(run.Tasks), Executed: []CIRunTimingCause{},
+		Tasks: len(run.Tasks), Executed: []ciRunTimingCause{},
 	}
-	weights := map[string]*CIRunTimingCauseClass{}
+	weights := map[string]*ciRunTimingCauseClass{}
 	for _, row := range run.Tasks {
 		if !ciTaskExecuted(row) {
 			if ciTaskServed(row) {
@@ -113,7 +113,7 @@ func ciCompareTimings(run, baseline *CIRunTimingsResponse) (*CIRunTimingCauses, 
 		}
 		other, known := others[row.Key]
 		cause := ciTimingCause(row, other, known)
-		entry := CIRunTimingCause{
+		entry := ciRunTimingCause{
 			Key: row.Key, Project: row.Project, Task: row.Task, Status: row.Status,
 			DurationMs: row.DurationMs, Cause: cause, InputDigest: row.InputDigest,
 		}
@@ -123,7 +123,7 @@ func ciCompareTimings(run, baseline *CIRunTimingsResponse) (*CIRunTimingCauses, 
 		out.Executed = append(out.Executed, entry)
 		weight := weights[cause]
 		if weight == nil {
-			weight = &CIRunTimingCauseClass{Cause: cause}
+			weight = &ciRunTimingCauseClass{Cause: cause}
 			weights[cause] = weight
 		}
 		weight.Tasks++
@@ -135,7 +135,7 @@ func ciCompareTimings(run, baseline *CIRunTimingsResponse) (*CIRunTimingCauses, 
 		}
 		return out.Executed[i].Key < out.Executed[j].Key
 	})
-	out.Classes = []CIRunTimingCauseClass{}
+	out.Classes = []ciRunTimingCauseClass{}
 	for _, cause := range ciCauseOrder {
 		if weight := weights[cause]; weight != nil {
 			out.Classes = append(out.Classes, *weight)
@@ -146,7 +146,7 @@ func ciCompareTimings(run, baseline *CIRunTimingsResponse) (*CIRunTimingCauses, 
 }
 
 // ciTimingCause names why one executed task was not served.
-func ciTimingCause(row, other CIRunTimingTask, known bool) string {
+func ciTimingCause(row, other ciRunTimingTask, known bool) string {
 	switch {
 	case row.InputDigest == "":
 		return ciCauseNoKey
@@ -163,11 +163,11 @@ func ciTimingCause(row, other CIRunTimingTask, known bool) string {
 
 // ciTaskExecuted reports whether the task ran in this run. A skipped task did
 // no work, and a reused one did none here.
-func ciTaskExecuted(row CIRunTimingTask) bool {
+func ciTaskExecuted(row ciRunTimingTask) bool {
 	return (row.Reuse == "" || row.Reuse == "none") && row.Status != "skipped"
 }
 
-func ciTaskServed(row CIRunTimingTask) bool {
+func ciTaskServed(row ciRunTimingTask) bool {
 	return row.Reuse != "" && row.Reuse != "none"
 }
 
@@ -182,7 +182,7 @@ func ciTimingsCarryKeys(t *CIRunTimingsResponse) bool {
 
 // ciTruncateTimingCauses applies a client-side row bound and accounts for what
 // it dropped. The class weights are untouched: they describe the whole run.
-func ciTruncateTimingCauses(c *CIRunTimingCauses, limit int) {
+func ciTruncateTimingCauses(c *ciRunTimingCauses, limit int) {
 	if limit <= 0 || limit >= len(c.Executed) {
 		return
 	}
@@ -192,7 +192,7 @@ func ciTruncateTimingCauses(c *CIRunTimingCauses, limit int) {
 
 // ciRenderTimingCauses prints the class weights first, because they answer the
 // question — where the uncached time went — and then the tasks behind them.
-func ciRenderTimingCauses(ioctx clicore.IO, c *CIRunTimingCauses, limit int) {
+func ciRenderTimingCauses(ioctx clicore.IO, c *ciRunTimingCauses, limit int) {
 	ioctx.Stdout(fmt.Sprintf("Cache causes — run %s against %s", ciShortRunID(c.RunID), ciShortRunID(c.AgainstRunID)))
 	ioctx.Stdout(fmt.Sprintf("  tasks     %d recorded, %d served by the cache, %d executed", c.Tasks, c.Served, len(c.Executed)))
 	if len(c.Executed) == 0 {

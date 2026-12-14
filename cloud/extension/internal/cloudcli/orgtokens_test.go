@@ -57,7 +57,7 @@ func (o *organizationRoutes) RoundTrip(req *http.Request) (*http.Response, error
 	}
 	switch {
 	case req.Method == http.MethodPost && req.URL.Path == base:
-		name := stringValue(body["name"])
+		name := clicore.StringValue(body["name"])
 		token := map[string]any{
 			"id":              "key-" + name,
 			"name":            name,
@@ -65,7 +65,7 @@ func (o *organizationRoutes) RoundTrip(req *http.Request) (*http.Response, error
 			"organization_id": "org-acme",
 			"tenant_id":       "tenant-acme",
 			"allowed_scopes":  "delivery.ingest",
-			"expires_at":      stringValue(body["expires_at"]),
+			"expires_at":      clicore.StringValue(body["expires_at"]),
 			"created_at":      "2026-05-01T12:00:00Z",
 		}
 		o.created = append(o.created, token)
@@ -118,7 +118,7 @@ func organizationTokensEnv(t *testing.T) (map[string]string, *organizationRoutes
 	t.Helper()
 	home := t.TempDir()
 	fake := newFakeTransport(t)
-	if err := RunCommand("login", IO{
+	if err := RunCommand("login", clicore.IO{
 		Env:    hometest.Env(home, nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -136,7 +136,7 @@ func organizationTokensEnv(t *testing.T) (map[string]string, *organizationRoutes
 
 func runOrganizationTokens(env map[string]string, routes *organizationRoutes, args ...string) ([]string, []string, error) {
 	var out, errs []string
-	err := RunCommand("token", IO{
+	err := RunCommand("token", clicore.IO{
 		Env:    env,
 		Stdout: func(line string) { out = append(out, line) },
 		Stderr: func(line string) { errs = append(errs, line) },
@@ -156,7 +156,7 @@ func TestOrganizationCreatePostsTheNameAndExpiry(t *testing.T) {
 	if req == nil {
 		t.Fatalf("no POST /v1/organizations/org-acme/tokens: %+v", routes.calls)
 	}
-	if len(req.Body) != 2 || req.Body["name"] != "ci" || !strings.HasPrefix(stringValue(req.Body["expires_at"]), "2026-05-30T12:00:00") {
+	if len(req.Body) != 2 || req.Body["name"] != "ci" || !strings.HasPrefix(clicore.StringValue(req.Body["expires_at"]), "2026-05-30T12:00:00") {
 		t.Fatalf("body = %v, want name and expires_at only", req.Body)
 	}
 	if req.Header.Get("Content-Type") != "application/json" {
@@ -242,7 +242,7 @@ func TestOrganizationCreateRefusesAnotherScope(t *testing.T) {
 	} {
 		args := append([]string{"create", "--organization", "org-acme", "--name", "ci"}, extra...)
 		_, _, err := runOrganizationTokens(env, routes, args...)
-		if err == nil || clicore.ExitCode(err) != ExitUsage {
+		if err == nil || clicore.ExitCode(err) != clicore.ExitUsage {
 			t.Fatalf("%v: err = %v, want a usage error", extra, err)
 		}
 		if extra[0] == "--scopes" {
@@ -308,7 +308,7 @@ func TestOrganizationRevokeResolvesANameAndDeletes(t *testing.T) {
 		t.Fatalf("second revoke: %v", err)
 	}
 	_, _, err = runOrganizationTokens(env, routes, "revoke", "missing", "--organization", "org-acme")
-	if err == nil || clicore.ExitCode(err) != ExitUsage {
+	if err == nil || clicore.ExitCode(err) != clicore.ExitUsage {
 		t.Fatalf("unknown name: err = %v", err)
 	}
 	assertContains(t, err.Error(), `no organization ingest token matches "missing"`)
@@ -363,7 +363,7 @@ func TestOrganizationFlagRefusesOtherSubcommands(t *testing.T) {
 		{"cache", "--organization", "org-acme"},
 	} {
 		_, _, err := runOrganizationTokens(env, routes, args...)
-		if err == nil || clicore.ExitCode(err) != ExitUsage {
+		if err == nil || clicore.ExitCode(err) != clicore.ExitUsage {
 			t.Fatalf("%v: err = %v, want a usage error", args, err)
 		}
 	}

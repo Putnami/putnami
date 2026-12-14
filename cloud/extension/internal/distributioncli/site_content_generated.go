@@ -65,7 +65,7 @@ type siteContentGeneratorDeclaration struct {
 // passes {output} to the command at least once.
 func readSiteContentGenerators(projectDir string) ([]siteContentGenerator, error) {
 	file := filepath.Join(projectDir, SiteContentDeclarationFile)
-	data, err := os.ReadFile(file) //nolint:gosec // G304: the project's own declaration file
+	data, err := os.ReadFile(file)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
@@ -186,7 +186,7 @@ func runSiteContentGenerator(ctx context.Context, projectDir string, generator s
 	for i, arg := range generator.command {
 		argv[i] = strings.ReplaceAll(arg, siteContentOutputPlaceholder, output)
 	}
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the project declares this command; running it is the feature
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = projectDir
 	lines := &siteContentGeneratorOutput{}
 	stdout := &siteContentGeneratorStream{output: lines, emit: ioctx.Stdout}

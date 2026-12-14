@@ -63,28 +63,28 @@ var reservedWorkspaceSlugs = map[string]bool{
 // boolean true, which would name the workspace "true" for good: setup refuses
 // it.
 func setupSlugParam(params map[string]any) (string, error) {
-	if _, bare := param(params, "slug").(bool); bare {
-		return "", newError("--slug needs a value: putnami cloud setup --slug <slug>", ExitUsage)
+	if _, bare := clicore.Param(params, "slug").(bool); bare {
+		return "", clicore.NewError("--slug needs a value: putnami cloud setup --slug <slug>", clicore.ExitUsage)
 	}
-	return stringParam(params, "slug"), nil
+	return clicore.StringParam(params, "slug"), nil
 }
 
 // validateNewWorkspaceSlug checks the slug of a workspace that setup creates.
 func validateNewWorkspaceSlug(slug string) error {
 	if len(slug) > maxWorkspaceSlugLen {
-		return newError(fmt.Sprintf("--slug %q is longer than %d characters", slug, maxWorkspaceSlugLen), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("--slug %q is longer than %d characters", slug, maxWorkspaceSlugLen), clicore.ExitUsage)
 	}
 	if !workspaceSlugPattern.MatchString(slug) {
-		return newError(fmt.Sprintf("--slug %q must be lowercase letters, digits and single dashes, starting with a letter (for example \"acme-prod\")", slug), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("--slug %q must be lowercase letters, digits and single dashes, starting with a letter (for example \"acme-prod\")", slug), clicore.ExitUsage)
 	}
 	if reservedWorkspaceSlugs[slug] {
-		return newError(fmt.Sprintf("--slug %q is a platform name: a workspace with this slug holds no event topic name under it; choose another slug", slug), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("--slug %q is a platform name: a workspace with this slug holds no event topic name under it; choose another slug", slug), clicore.ExitUsage)
 	}
 	// The subscription ID of a push receive of "my-data.orders" reads
 	// "data.orders" after a dash, a platform name, so Runtime refuses every
 	// push receive of a topic named under such a slug.
 	if last := slug[strings.LastIndexByte(slug, '-')+1:]; last != slug && reservedWorkspaceSlugs[last] {
-		return newError(fmt.Sprintf("--slug %q ends with \"-%s\", a platform name: Runtime refuses every push receive of a topic named under this slug; choose another slug", slug, last), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("--slug %q ends with \"-%s\", a platform name: Runtime refuses every push receive of a topic named under this slug; choose another slug", slug, last), clicore.ExitUsage)
 	}
 	return nil
 }
@@ -104,7 +104,7 @@ func checkLinkedWorkspaceSlug(slug, workspaceID string, workspace *identityapi.W
 		return nil
 	}
 	if current == "" {
-		return newError(fmt.Sprintf("--slug %q cannot be checked: workspace %s answered no slug. A workspace keeps the slug it was created with, so run setup without --slug", slug, workspaceID), ExitUsage)
+		return clicore.NewError(fmt.Sprintf("--slug %q cannot be checked: workspace %s answered no slug. A workspace keeps the slug it was created with, so run setup without --slug", slug, workspaceID), clicore.ExitUsage)
 	}
-	return newError(fmt.Sprintf("--slug %q does not apply: workspace %s already exists with the slug %q, and a workspace keeps the slug it was created with. Run setup without --slug", slug, workspaceID, current), ExitUsage)
+	return clicore.NewError(fmt.Sprintf("--slug %q does not apply: workspace %s already exists with the slug %q, and a workspace keeps the slug it was created with. Run setup without --slug", slug, workspaceID, current), clicore.ExitUsage)
 }

@@ -234,18 +234,9 @@ func (t *MigrationTarget) packageName() string {
 	return migrationPackageName(t.Application)
 }
 
-// PrepareMigration discovers and bounds one generated migration bundle. An
-// absent bundle returns nil only for the generic publish task's --if-present
-// mode; an existing bundle always requires an explicit authored namespace.
-func PrepareMigration(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) (*PreparedMigration, error) {
-	target, err := ResolveMigrationTarget(params, args, workspaceRoot)
-	if err != nil {
-		return nil, err
-	}
-	return target.Prepare(params, ioctx)
-}
-
-// Prepare reads and bounds the target's generated bundle. See PrepareMigration.
+// Prepare reads and bounds the target's generated bundle. An absent bundle
+// returns nil only for the generic publish task's --if-present mode; an
+// existing bundle always requires an explicit authored namespace.
 func (t *MigrationTarget) Prepare(params map[string]any, ioctx clicore.IO) (*PreparedMigration, error) {
 	appName, bundleDir := t.Name, t.BundleDir
 	if _, err := os.Stat(t.BundleManifestPath()); err != nil {

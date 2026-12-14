@@ -31,7 +31,7 @@ func (c *Client) LookupRunMarker(ctx context.Context, req *cache.RunMarkerReques
 	}
 
 	data, err := postControl(ctx, c, "run-marker lookup", req, (*cacheserverclient.CacheClient).CreateV1CacheRunMarkerLookup)
-	if IsStatus(err, http.StatusNotFound) {
+	if isStatus(err, http.StatusNotFound) {
 		return &cache.RunMarkerResponse{ProtocolVersion: cache.ProtocolVersion}, nil
 	}
 	if err != nil {
@@ -69,7 +69,7 @@ func (c *Client) PublishRunMarker(ctx context.Context, req *cache.PublishRunMark
 	}
 
 	data, err := postControl(ctx, c, "run-marker publish", req, (*cacheserverclient.CacheClient).CreateV1CacheRunMarkerPublish)
-	if IsStatus(err, http.StatusNotFound) {
+	if isStatus(err, http.StatusNotFound) {
 		return &cache.PublishRunMarkerResponse{ProtocolVersion: cache.ProtocolVersion}, nil
 	}
 	if err != nil {

@@ -14,36 +14,37 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
-// DeployDefaultEnvironment matches the secrets and config publish commands.
-const DeployDefaultEnvironment = "prod"
+// deployDefaultEnvironment matches the secrets and config publish commands.
+const deployDefaultEnvironment = "prod"
 
 // deployPollTimeout caps the total time the CLI keeps polling
 // /v1/workspaces/{workspace}/deploy on a 202 (server-side provisioning).
 // Matches the server's 90s poll deadline plus headroom for retries.
 const deployPollTimeout = 5 * time.Minute
 
-// DeployPollInterval is the gap between deploy POST retries — both the
-// readiness re-poll after a 202 (state=Provisioning) and the compatibility
-// back-off for older control planes that returned 409 deploy_in_progress. A var
-// so tests can shrink it; production keeps the 10s cadence.
-var DeployPollInterval = 10 * time.Second
+// deployPollInterval is the gap between readiness re-polls after a 202
+// (state=Provisioning). A var so tests can shrink it; production keeps the 10s
+// cadence.
+var deployPollInterval = 10 * time.Second
 
 // Deploy backs `putnami cloud deploy`. It has two subcommands: `status
-// <release-id>` re-reads a past release, and `publish-v2 --request-file <path>`
+// <release-id>` re-reads a past release, and `publish --request-file <path>`
 // submits an accepted release-set selection through the continuous deploy. A
-// rollback is a publish-v2 request that names an older release set.
+// rollback is a `deploy publish` request that names an older release set.
 func Deploy(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch clicore.FirstPositional(args) {
 	case "status":
 		return DeployStatus(params, clicore.DropFirstPositional(args), workspaceRoot, env, ioctx)
-	case "publish-v2":
-		return DeployPublishV2(params, clicore.DropFirstPositional(args), workspaceRoot, env, ioctx)
+	// publish-v2 is the name 0.6 shipped; it stays a hidden alias through 0.7
+	// because Putnami/cloud's runbooks and Control's 410 refusal still name it.
+	case "publish", "publish-v2":
+		return deployPublishV2Command(params, clicore.DropFirstPositional(args), workspaceRoot, env, ioctx)
 	}
 	return clicore.NewError(deployUsage, clicore.ExitUsage)
 }
 
 // deployUsage names the two deploy subcommands that remain.
-const deployUsage = "usage: putnami cloud deploy status <release-id> | putnami cloud deploy publish-v2 --request-file <path>"
+const deployUsage = "usage: putnami cloud deploy status <release-id> | putnami cloud deploy publish --request-file <path>"
 
 // DeployStatus backs `putnami cloud deploy status <release-id>`: it re-fetches a
 // past release's per-project detail from the control plane and prints it as a
@@ -78,7 +79,7 @@ func DeployStatus(params map[string]any, args []string, workspaceRoot string, en
 		}
 		return err
 	}
-	return clicore.WriteStatus(params, ioctx, DeployStatusNodeFrom(releaseID, resp))
+	return clicore.WriteStatus(params, ioctx, deployStatusNodeFrom(releaseID, resp))
 }
 
 // deployCtx is the resolved per-invocation context for the deploy commands. It
@@ -103,7 +104,7 @@ func newDeployCtx(params map[string]any, workspaceRoot string, env map[string]st
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), DeployDefaultEnvironment)
+	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), deployDefaultEnvironment)
 	wctx, err := clicore.ResolveWorkspaceContextFromLink(params, link, env, ioctx)
 	if err != nil {
 		return nil, err
@@ -153,9 +154,7 @@ func deployRequest(reqCtx context.Context, ctx *deployCtx, body map[string]any) 
 }
 
 // deployRefusal renders the control plane's refusal of a deploy submit as
-// "deploy: <message>": ExitAuth on 401, ExitAPI otherwise, and a
-// conflictError the submit loop retries when the 409 says the same request may
-// be sent again.
+// "deploy: <message>": ExitAuth on 401, ExitAPI otherwise.
 func deployRefusal(err error, status int) error {
 	var gcpBody string
 	var cloudFailure *controlapiclient.CreateV1WorkspacesDeployControlCloudFailureError
@@ -173,12 +172,7 @@ func deployRefusal(err error, status int) error {
 	if status == http.StatusUnauthorized {
 		code = clicore.ExitAuth
 	}
-	deployErr := clicore.NewError("deploy: "+message, code)
-	var conflict *controlapiclient.CreateV1WorkspacesDeployControlDeployReleaseConflictError
-	if status == http.StatusConflict && errors.As(err, &conflict) && conflict.Payload != nil && clicore.Deref(conflict.Payload.Retryable) {
-		return conflictError{err: deployErr}
-	}
-	return deployErr
+	return clicore.NewError("deploy: "+message, code)
 }
 
 // deployRejectionSummary renders a control plane's aggregated deploy-preflight
@@ -345,45 +339,6 @@ func isTransientDeployError(err error) bool {
 		return ne.Timeout()
 	}
 	return false
-}
-
-// conflictError wraps a retryable "deploy in progress" rejection from older
-// control planes (HTTP 409 deploy_in_progress). It is not a deploy failure —
-// the submit loop backs off and re-POSTs until the in-flight release settles or
-// the deploy timeout fires.
-type conflictError struct{ err error }
-
-func (e conflictError) Error() string { return e.err.Error() }
-func (e conflictError) Unwrap() error { return e.err }
-
-// isRetryableConflict reports whether err is an in-progress deploy conflict the
-// submit loop should retry rather than surface as a failure.
-func isRetryableConflict(err error) bool {
-	var ce conflictError
-	return errors.As(err, &ce)
-}
-
-// submitRelease POSTs the release and keeps compatibility with older control
-// planes that answered 409 deploy_in_progress by backing off and re-POSTing.
-// Current control planes accept concurrent submissions and queue server-side.
-// Transport blips and other server errors keep their existing semantics (the
-// former retried by the wait loop, the latter fatal).
-func submitRelease(reqCtx context.Context, ctx *deployCtx, body map[string]any, deadline time.Time, ioctx clicore.IO) (*deployResponse, int, error) {
-	for {
-		resp, status, err := deployRequest(reqCtx, ctx, body)
-		if err == nil {
-			return resp, status, nil
-		}
-		if !isRetryableConflict(err) || !ioctx.Now().Before(deadline) {
-			return nil, status, err
-		}
-		if ioctx.Stderr != nil {
-			ioctx.Stderr("another deploy is in progress for this workspace; retrying soon")
-		}
-		if sErr := sleepCtx(reqCtx, DeployPollInterval); sErr != nil {
-			return nil, 0, clicore.NewError("deploy wait canceled by user", clicore.ExitUsage)
-		}
-	}
 }
 
 // sleepCtx blocks for d or until ctx is canceled, whichever comes

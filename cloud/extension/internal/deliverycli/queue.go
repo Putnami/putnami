@@ -30,8 +30,8 @@ import (
 
 const queueMaxDepth = 16
 
-// CIQueueSetting is the CLI's twin of delivery-api's QueueSetting.
-type CIQueueSetting struct {
+// ciQueueSetting is the CLI's twin of delivery-api's QueueSetting.
+type ciQueueSetting struct {
 	Repository string     `json:"repository"`
 	Branch     string     `json:"branch"`
 	Configured bool       `json:"configured"`
@@ -41,20 +41,20 @@ type CIQueueSetting struct {
 	UpdatedBy  string     `json:"updatedBy,omitempty"`
 	// Paused: the queue is on, builds nothing and lands nothing, and every
 	// entry keeps its place. Pause says who paused it, when and why.
-	Paused bool          `json:"paused,omitempty"`
-	Pause  *CIQueuePause `json:"pause,omitempty"`
+	Paused bool               `json:"paused,omitempty"`
+	Pause  *ciQueuePauseState `json:"pause,omitempty"`
 }
 
-// CIQueuePause is the CLI's twin of delivery-api's QueuePause.
-type CIQueuePause struct {
+// ciQueuePauseState is the CLI's twin of delivery-api's QueuePause.
+type ciQueuePauseState struct {
 	At      *time.Time `json:"at,omitempty"`
 	By      string     `json:"by,omitempty"`
 	ByLogin string     `json:"byLogin,omitempty"`
 	Reason  string     `json:"reason,omitempty"`
 }
 
-// CIQueueRules is what the command found in the branch's rulesets.
-type CIQueueRules struct {
+// ciQueueRules is what the command found in the branch's rulesets.
+type ciQueueRules struct {
 	// Read is false when the rulesets could not be read; Problem says why.
 	Read bool `json:"read"`
 	// Ready: the rules already let the queue land.
@@ -64,20 +64,20 @@ type CIQueueRules struct {
 	Problem string `json:"problem,omitempty"`
 	// Create and Update are the ruleset writes enable would make.
 	Create *githubRulesetWrite   `json:"create,omitempty"`
-	Update *CIQueueRulesetUpdate `json:"update,omitempty"`
+	Update *ciQueueRulesetUpdate `json:"update,omitempty"`
 }
 
-// CIQueueRulesetUpdate is the write enable would make to an existing ruleset.
-type CIQueueRulesetUpdate struct {
+// ciQueueRulesetUpdate is the write enable would make to an existing ruleset.
+type ciQueueRulesetUpdate struct {
 	ID         int64               `json:"id"`
 	AppRemoved bool                `json:"appRemoved"`
 	Ruleset    *githubRulesetWrite `json:"ruleset"`
 }
 
-// CIQueueResult is the structured output of every queue verb.
-type CIQueueResult struct {
-	Setting CIQueueSetting `json:"setting"`
-	Rules   *CIQueueRules  `json:"rules,omitempty"`
+// ciQueueResult is the structured output of every queue verb.
+type ciQueueResult struct {
+	Setting ciQueueSetting `json:"setting"`
+	Rules   *ciQueueRules  `json:"rules,omitempty"`
 	// Applied lists the ruleset writes enable made, and Backup the file that
 	// holds the ruleset as it was before them.
 	Applied []string `json:"applied,omitempty"`
@@ -189,8 +189,8 @@ func queueURL(ctx *clicore.WorkspaceContext, branch string) string {
 	return ctx.WorkspaceURL("/ci/queue") + "?branch=" + url.QueryEscape(branch)
 }
 
-func readQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, branch string) (*CIQueueSetting, error) {
-	return queueCall[deliveryapiclient.QueueSetting, CIQueueSetting](reqCtx, ctx, verb, queueURL(ctx, branch),
+func readQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, branch string) (*ciQueueSetting, error) {
+	return queueCall[deliveryapiclient.QueueSetting, ciQueueSetting](reqCtx, ctx, verb, queueURL(ctx, branch),
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.QueueSetting, error) {
 			return api.GetV1WorkspacesCiQueue(callCtx, deliveryapiclient.GetV1WorkspacesCiQueueInput{
 				Path:  deliveryapiclient.GetV1WorkspacesCiQueuePath{Workspace: ctx.WorkspaceID},
@@ -199,7 +199,7 @@ func readQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, ver
 		})
 }
 
-func writeQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, branch string, enabled bool, depth int) (*CIQueueSetting, error) {
+func writeQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, branch string, enabled bool, depth int) (*ciQueueSetting, error) {
 	request := deliveryapiclient.QueueSettingRequest{Enabled: client.Some(enabled)}
 	if depth > 0 {
 		value := int64(depth)
@@ -208,8 +208,8 @@ func writeQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, ve
 	return putQueueSetting(reqCtx, ctx, verb, branch, request)
 }
 
-func putQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, branch string, request deliveryapiclient.QueueSettingRequest) (*CIQueueSetting, error) {
-	return queueCall[deliveryapiclient.QueueSetting, CIQueueSetting](reqCtx, ctx, verb, queueURL(ctx, branch),
+func putQueueSetting(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, branch string, request deliveryapiclient.QueueSettingRequest) (*ciQueueSetting, error) {
+	return queueCall[deliveryapiclient.QueueSetting, ciQueueSetting](reqCtx, ctx, verb, queueURL(ctx, branch),
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.QueueSetting, error) {
 			return api.UpdateV1WorkspacesCiQueue(callCtx, deliveryapiclient.UpdateV1WorkspacesCiQueueInput{
 				Path:  deliveryapiclient.UpdateV1WorkspacesCiQueuePath{Workspace: ctx.WorkspaceID},
@@ -235,7 +235,7 @@ func ciQueueStatus(params map[string]any, workspaceRoot string, env map[string]s
 	if err != nil {
 		return err
 	}
-	result := CIQueueResult{Setting: *setting}
+	result := ciQueueResult{Setting: *setting}
 	if setting.Repository != "" {
 		result.Rules = inspectQueueRules(reqCtx, env, ioctx, setting.Repository, branch, appID)
 	}
@@ -257,26 +257,26 @@ func ciQueueStatus(params map[string]any, workspaceRoot string, env map[string]s
 
 // inspectQueueRules reads the branch's rulesets for status. A status never
 // fails on GitHub: it says what it could not read.
-func inspectQueueRules(reqCtx context.Context, env map[string]string, ioctx clicore.IO, repo, branch string, appID int64) *CIQueueRules {
+func inspectQueueRules(reqCtx context.Context, env map[string]string, ioctx clicore.IO, repo, branch string, appID int64) *ciQueueRules {
 	gh, err := newGitHubRules(reqCtx, env, ioctx.Client)
 	if err != nil {
-		return &CIQueueRules{Problem: "not read: no GitHub credentials (run `gh auth login`, or set GH_TOKEN)"}
+		return &ciQueueRules{Problem: "not read: no GitHub credentials (run `gh auth login`, or set GH_TOKEN)"}
 	}
 	rules, rulesets, names, err := gh.readQueueRules(reqCtx, repo, branch)
 	if err != nil {
-		return &CIQueueRules{Problem: "not read: " + err.Error()}
+		return &ciQueueRules{Problem: "not read: " + err.Error()}
 	}
 	plan, err := planQueueRules(branch, rules, rulesets, names, appID)
 	if err != nil {
-		return &CIQueueRules{Read: true, Problem: err.Error()}
+		return &ciQueueRules{Read: true, Problem: err.Error()}
 	}
 	return queueRulesOf(plan)
 }
 
-func queueRulesOf(plan *queueRulesPlan) *CIQueueRules {
-	out := &CIQueueRules{Read: true, Ready: plan.Ready(), Create: plan.Create}
+func queueRulesOf(plan *queueRulesPlan) *ciQueueRules {
+	out := &ciQueueRules{Read: true, Ready: plan.Ready(), Create: plan.Create}
 	if plan.Update != nil {
-		out.Update = &CIQueueRulesetUpdate{ID: plan.Source.ID, AppRemoved: plan.AppRemoved, Ruleset: plan.Update}
+		out.Update = &ciQueueRulesetUpdate{ID: plan.Source.ID, AppRemoved: plan.AppRemoved, Ruleset: plan.Update}
 	}
 	return out
 }
@@ -288,7 +288,7 @@ func queueBranchFlag(branch string) string {
 	return " --branch " + branch
 }
 
-func queueSettingLine(setting *CIQueueSetting, branch string) string {
+func queueSettingLine(setting *ciQueueSetting, branch string) string {
 	subject := fmt.Sprintf("Merge queue of %s, branch %s", clicore.FirstString(setting.Repository, "the workspace's repository"), clicore.FirstString(setting.Branch, branch))
 	switch {
 	case !setting.Configured:
@@ -302,14 +302,14 @@ func queueSettingLine(setting *CIQueueSetting, branch string) string {
 	}
 }
 
-func queueChangedBy(setting *CIQueueSetting) string {
+func queueChangedBy(setting *ciQueueSetting) string {
 	if setting.UpdatedAt == nil {
 		return ""
 	}
 	return fmt.Sprintf(", changed by %s on %s", clicore.FirstString(setting.UpdatedBy, "someone"), setting.UpdatedAt.UTC().Format("2006-01-02 15:04 UTC"))
 }
 
-func queueRulesLines(rules *CIQueueRules, branch string, appID int64) []string {
+func queueRulesLines(rules *ciQueueRules, branch string, appID int64) []string {
 	switch {
 	case !rules.Read:
 		return []string{"Rules of " + branch + ": " + rules.Problem + "."}
@@ -322,7 +322,7 @@ func queueRulesLines(rules *CIQueueRules, branch string, appID int64) []string {
 	return append(lines, queuePlanLines(rules, appID)...)
 }
 
-func queuePlanLines(rules *CIQueueRules, appID int64) []string {
+func queuePlanLines(rules *ciQueueRules, appID int64) []string {
 	var lines []string
 	step := 1
 	if rules.Create != nil {
@@ -378,7 +378,7 @@ func ciQueueEnable(params map[string]any, workspaceRoot string, env map[string]s
 		return err
 	}
 	if setting.Enabled && (depth == 0 || depth == setting.Depth) {
-		clicore.WriteResult(CIQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
+		clicore.WriteResult(ciQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
 		return nil
 	}
 	repo := strings.TrimSpace(setting.Repository)
@@ -406,7 +406,7 @@ func ciQueueEnable(params map[string]any, workspaceRoot string, env map[string]s
 		return clicore.NewError("cloud ci queue enable: "+err.Error(), clicore.ExitFailure)
 	}
 	rules := queueRulesOf(plan)
-	result := CIQueueResult{Setting: *setting, Rules: rules, DryRun: dryRun}
+	result := ciQueueResult{Setting: *setting, Rules: rules, DryRun: dryRun}
 
 	say(queueSettingLine(setting, branch))
 	if plan.Ready() {
@@ -472,7 +472,7 @@ func queueDepthNote(depth int) string {
 // never runs without a pull_request rule, then removes that rule from the
 // first ruleset, then checks the branch enforces the same rules.
 func applyQueueRules(reqCtx context.Context, gh *githubRules, repo, branch string, plan *queueRulesPlan, before []githubBranchRule,
-	result *CIQueueResult, say func(string),
+	result *ciQueueResult, say func(string),
 ) error {
 	var created *githubRuleset
 	if plan.Create != nil {
@@ -540,7 +540,7 @@ func ciQueueDisable(params map[string]any, workspaceRoot string, env map[string]
 		return err
 	}
 	if !setting.Enabled {
-		clicore.WriteResult(CIQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
+		clicore.WriteResult(ciQueueResult{Setting: *setting}, params, ioctx, queueSettingLine(setting, branch))
 		return nil
 	}
 	if err := ciConfirm(params, ioctx, fmt.Sprintf("Turn the merge queue off for %s of %s? Its open entries drop, "+
@@ -552,7 +552,7 @@ func ciQueueDisable(params map[string]any, workspaceRoot string, env map[string]
 		return err
 	}
 	if clicore.StructuredOutput(params) {
-		clicore.WriteResult(CIQueueResult{Setting: *updated}, params, ioctx, "")
+		clicore.WriteResult(ciQueueResult{Setting: *updated}, params, ioctx, "")
 		return nil
 	}
 	ioctx.Stdout(queueSettingLine(updated, branch))

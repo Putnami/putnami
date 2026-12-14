@@ -17,10 +17,10 @@ func WhoAmI(params map[string]any, workspaceRoot string, env map[string]string, 
 	return clicore.WriteStatus(params, ioctx, WhoamiStatusNode(params, workspaceRoot, env, ioctx))
 }
 
-// WhoamiSession is what the whoami status knows about the session on this
+// whoamiSession is what the whoami status knows about the session on this
 // machine. Err is the error reading the session answered; it is nil when a
 // session or PUTNAMI_CLOUD_TOKEN answered.
-type WhoamiSession struct {
+type whoamiSession struct {
 	// User is the signed-in user, from the userinfo endpoint, then the token
 	// claims.
 	User User
@@ -39,9 +39,9 @@ type WhoamiSession struct {
 	Err        error
 }
 
-// WhoamiLink is the workspace link of the repository: the id and name
+// whoamiLink is the workspace link of the repository: the id and name
 // .putnami/cloud-link.json records. Err is the error reading it.
-type WhoamiLink struct {
+type whoamiLink struct {
 	WorkspaceID   string
 	WorkspaceName string
 	Err           error
@@ -53,12 +53,12 @@ type WhoamiLink struct {
 // who the session belongs to, and reads the link file. Every request ends
 // when ioctx.Context ends.
 func WhoamiStatusNode(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) clicore.StatusNode {
-	return WhoamiStatusNodeFrom(readWhoamiSession(params, env, ioctx), readWhoamiLink(workspaceRoot), now(ioctx))
+	return whoamiStatusNodeFrom(readWhoamiSession(params, env, ioctx), readWhoamiLink(workspaceRoot), now(ioctx))
 }
 
-// WhoamiStatusNodeFrom folds the session and the link into the whoami node.
+// whoamiStatusNodeFrom folds the session and the link into the whoami node.
 // The root state is the worst of the two checks.
-func WhoamiStatusNodeFrom(session WhoamiSession, link WhoamiLink, at time.Time) clicore.StatusNode {
+func whoamiStatusNodeFrom(session whoamiSession, link whoamiLink, at time.Time) clicore.StatusNode {
 	sessionNode := whoamiSessionNode(session)
 	linkNode := whoamiLinkNode(link)
 	node := clicore.StatusNode{
@@ -103,7 +103,7 @@ func WhoamiStatusNodeFrom(session WhoamiSession, link WhoamiLink, at time.Time) 
 // whoamiSessionNode is the session check. A refused or missing session
 // fails; a session that could not be read for another reason (the sign-in
 // service did not answer a refresh) is unknown.
-func whoamiSessionNode(session WhoamiSession) clicore.StatusNode {
+func whoamiSessionNode(session whoamiSession) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "whoami.session", Title: "session"}
 	switch {
 	case session.Err == nil && session.CIToken:
@@ -111,14 +111,14 @@ func whoamiSessionNode(session WhoamiSession) clicore.StatusNode {
 		node.Detail = "workspace commands use " + session.Credential.String()
 	case session.Err == nil && session.Delegated:
 		node.State = clicore.StatusOK
-		node.Detail = SignedInAs(delegatedLabel(session)) +
+		node.Detail = signedInAs(delegatedLabel(session)) +
 			", workspace " + session.Delegation.WorkspaceID + ", delegated routes only"
 		if len(session.Delegation.Scopes) > 0 {
 			node.Detail += " (scopes " + strings.Join(session.Delegation.Scopes, " ") + ")"
 		}
 	case session.Err == nil:
 		node.State = clicore.StatusOK
-		node.Detail = SignedInAs(userLabel(session.User))
+		node.Detail = signedInAs(userLabel(session.User))
 		if session.Credential.TokenSet {
 			node.Detail += "; workspace commands use " + session.Credential.String()
 		}
@@ -133,7 +133,7 @@ func whoamiSessionNode(session WhoamiSession) clicore.StatusNode {
 }
 
 // whoamiLinkNode is the workspace link check.
-func whoamiLinkNode(link WhoamiLink) clicore.StatusNode {
+func whoamiLinkNode(link whoamiLink) clicore.StatusNode {
 	node := clicore.StatusNode{ID: "whoami.workspace", Title: "workspace"}
 	if link.Err != nil || link.WorkspaceID == "" {
 		node.State = clicore.StatusFailing
@@ -151,13 +151,13 @@ func whoamiLinkNode(link WhoamiLink) clicore.StatusNode {
 
 // delegatedLabel names a delegated session's person and the connection it
 // acts through: "dev@example.com through an MCP connection (agent-cli)".
-func delegatedLabel(session WhoamiSession) string {
+func delegatedLabel(session whoamiSession) string {
 	return userLabel(session.User) + " through an MCP connection (" + session.Delegation.Actor + ")"
 }
 
-// SignedInAs is the one wording every surface uses for a working session:
+// signedInAs is the one wording every surface uses for a working session:
 // `login`, `whoami` and the `putnami cloud status` synthesis.
-func SignedInAs(identity string) string {
+func signedInAs(identity string) string {
 	if strings.TrimSpace(identity) == "" {
 		return "signed in"
 	}
@@ -175,17 +175,17 @@ const SignedOutMessage = "Signed out of Putnami Cloud."
 // session still works. A delegated session (clicore.DelegationOf) is read
 // from its token claims alone: userinfo does not admit its token, and a
 // refresh that fails still ends it.
-func readWhoamiSession(params map[string]any, env map[string]string, ioctx clicore.IO) WhoamiSession {
+func readWhoamiSession(params map[string]any, env map[string]string, ioctx clicore.IO) whoamiSession {
 	cred := clicore.ResolveCredential(env, now(ioctx))
 	if cred.Machine {
-		return WhoamiSession{CIToken: true, Credential: cred}
+		return whoamiSession{CIToken: true, Credential: cred}
 	}
 	auth, err := clicore.ActiveAuth(params, env, ioctx)
 	if err != nil {
-		return WhoamiSession{Err: err, Credential: cred}
+		return whoamiSession{Err: err, Credential: cred}
 	}
 	claims := clicore.DecodeJWT(auth.AccessToken)
-	session := WhoamiSession{User: userIdentity(nil, claims), ExpiresAt: sessionExpiry(auth), Credential: cred}
+	session := whoamiSession{User: userIdentity(nil, claims), ExpiresAt: sessionExpiry(auth), Credential: cred}
 	if delegation, ok := clicore.DelegationOf(auth); ok {
 		session.Delegated = true
 		session.Delegation = delegation
@@ -198,7 +198,7 @@ func readWhoamiSession(params map[string]any, env map[string]string, ioctx clico
 	case err == nil:
 		session.User = userIdentity(userinfo, claims)
 	case clicore.ExitCode(err) == clicore.ExitAuth:
-		return WhoamiSession{Err: err, Credential: cred}
+		return whoamiSession{Err: err, Credential: cred}
 	}
 	return session
 }
@@ -223,12 +223,12 @@ func claimTime(value any) time.Time {
 	return time.Time{}
 }
 
-func readWhoamiLink(workspaceRoot string) WhoamiLink {
+func readWhoamiLink(workspaceRoot string) whoamiLink {
 	link, err := clicore.ReadCloudLink(workspaceRoot)
 	if err != nil {
-		return WhoamiLink{Err: err}
+		return whoamiLink{Err: err}
 	}
-	return WhoamiLink{
+	return whoamiLink{
 		WorkspaceID:   strings.TrimSpace(clicore.StringValue(link["workspace_id"])),
 		WorkspaceName: strings.TrimSpace(clicore.StringValue(link["workspace_name"])),
 	}
@@ -241,7 +241,7 @@ func userLabel(user User) string {
 
 // shortWorkspace is the workspace name, or the first eight characters of its
 // id, the way a short commit sha is read.
-func shortWorkspace(link WhoamiLink) string {
+func shortWorkspace(link whoamiLink) string {
 	if link.WorkspaceName != "" {
 		return link.WorkspaceName
 	}

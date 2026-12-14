@@ -49,11 +49,11 @@ type CIPipeline struct {
 	JobsCounted        int64           `json:"jobsCounted,omitempty"`
 	JobsKept           int64           `json:"jobsKept,omitempty"`
 	IndexedAt          *time.Time      `json:"indexedAt,omitempty"`
-	Jobs               []CIPipelineJob `json:"jobs,omitempty"`
+	Jobs               []ciPipelineJob `json:"jobs,omitempty"`
 }
 
-// CIPipelineJob is one job of a pipeline.
-type CIPipelineJob struct {
+// ciPipelineJob is one job of a pipeline.
+type ciPipelineJob struct {
 	Ref                string     `json:"ref"`
 	JobID              string     `json:"jobId,omitempty"`
 	Attempt            int64      `json:"attempt,omitempty"`
@@ -77,30 +77,30 @@ type CIPipelineJob struct {
 
 // failed reports that the job ended in failure, whatever the pipeline made of
 // it.
-func (j CIPipelineJob) failed() bool {
+func (j ciPipelineJob) failed() bool {
 	return j.Conclusion == "failure" || j.Conclusion == "timed_out"
 }
 
 // failsThePipeline reports that the job is a reason its pipeline failed: it
 // failed, the pipeline does not allow it to, and no later attempt replaced it.
-func (j CIPipelineJob) failsThePipeline() bool {
+func (j ciPipelineJob) failsThePipeline() bool {
 	return j.failed() && !j.AllowedFailure && !j.Retried
 }
 
-// CIPipelineList is the answer of the pipelines route.
-type CIPipelineList struct {
+// ciPipelineListResult is the answer of the pipelines route.
+type ciPipelineListResult struct {
 	Pipelines []CIPipeline `json:"pipelines"`
 	Truncated bool         `json:"truncated"`
 }
 
-// CIPipelineDetail is one pipeline with its kept jobs, and what its CI offers.
-type CIPipelineDetail struct {
+// ciPipelineDetail is one pipeline with its kept jobs, and what its CI offers.
+type ciPipelineDetail struct {
 	Pipeline     CIPipeline `json:"pipeline"`
 	Capabilities []string   `json:"capabilities,omitempty"`
 }
 
-// CIPipelineStep is one step of a job.
-type CIPipelineStep struct {
+// ciPipelineStep is one step of a job.
+type ciPipelineStep struct {
 	Number      int64      `json:"number"`
 	Name        string     `json:"name,omitempty"`
 	Status      string     `json:"status,omitempty"`
@@ -109,8 +109,8 @@ type CIPipelineStep struct {
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 }
 
-// CIPipelineExcerpt is the part of a failed job's log that Delivery keeps.
-type CIPipelineExcerpt struct {
+// ciPipelineExcerpt is the part of a failed job's log that Delivery keeps.
+type ciPipelineExcerpt struct {
 	Text     string     `json:"text"`
 	Bytes    int64      `json:"bytes,omitempty"`
 	Lines    int64      `json:"lines,omitempty"`
@@ -119,26 +119,26 @@ type CIPipelineExcerpt struct {
 	ReadAt   *time.Time `json:"readAt,omitempty"`
 }
 
-// CIPipelineJobDetail is one job with its steps and log excerpt.
-type CIPipelineJobDetail struct {
+// ciPipelineJobDetail is one job with its steps and log excerpt.
+type ciPipelineJobDetail struct {
 	Pipeline *CIPipeline        `json:"pipeline,omitempty"`
-	Job      CIPipelineJob      `json:"job"`
-	Steps    []CIPipelineStep   `json:"steps,omitempty"`
-	Excerpt  *CIPipelineExcerpt `json:"excerpt,omitempty"`
+	Job      ciPipelineJob      `json:"job"`
+	Steps    []ciPipelineStep   `json:"steps,omitempty"`
+	Excerpt  *ciPipelineExcerpt `json:"excerpt,omitempty"`
 }
 
-// CIPipelineFailures is the structured answer of `view --pipeline`: the
+// ciPipelineFailures is the structured answer of `view --pipeline`: the
 // pipeline, and why it failed.
-type CIPipelineFailures struct {
+type ciPipelineFailures struct {
 	Pipeline     CIPipeline            `json:"pipeline"`
 	Capabilities []string              `json:"capabilities"`
-	Failures     []CIPipelineJobDetail `json:"failures"`
+	Failures     []ciPipelineJobDetail `json:"failures"`
 	// OmittedFailures counts the failed jobs past ciPipelineFailureLimit.
 	OmittedFailures int `json:"omittedFailures"`
 }
 
-// CIProvider is one CI and whether Cloud reads it for the workspace.
-type CIProvider struct {
+// ciProvider is one CI and whether Cloud reads it for the workspace.
+type ciProvider struct {
 	Provider     string     `json:"provider"`
 	State        string     `json:"state"`
 	Reason       string     `json:"reason,omitempty"`
@@ -146,9 +146,9 @@ type CIProvider struct {
 	Capabilities []string   `json:"capabilities,omitempty"`
 }
 
-// CIProviderList is the answer of the providers route.
-type CIProviderList struct {
-	Providers []CIProvider `json:"providers"`
+// ciProviderList is the answer of the providers route.
+type ciProviderList struct {
+	Providers []ciProvider `json:"providers"`
 }
 
 // ciPipelineLogLine is one line of `logs --pipeline` in structured output.
@@ -334,8 +334,8 @@ func ciPipelineCallError(reqCtx context.Context, verb, target string, err error)
 	return ciStatusError{status: status, err: clicore.NewError("cloud ci "+verb+": "+message+meaning, clicore.ExitAPI)}
 }
 
-func ciGetPipelines(reqCtx context.Context, ctx *clicore.WorkspaceContext, query deliveryapiclient.GetV1WorkspacesCiPipelinesQuery) (*CIPipelineList, error) {
-	return ciPipelineCall[CIPipelineList](reqCtx, ctx, "list", ctx.WorkspaceURL("/ci/pipelines"),
+func ciGetPipelines(reqCtx context.Context, ctx *clicore.WorkspaceContext, query deliveryapiclient.GetV1WorkspacesCiPipelinesQuery) (*ciPipelineListResult, error) {
+	return ciPipelineCall[ciPipelineListResult](reqCtx, ctx, "list", ctx.WorkspaceURL("/ci/pipelines"),
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.PipelinesResponse, error) {
 			return api.GetV1WorkspacesCiPipelines(callCtx, deliveryapiclient.GetV1WorkspacesCiPipelinesInput{
 				Path:  deliveryapiclient.GetV1WorkspacesCiPipelinesPath{Workspace: ctx.WorkspaceID},
@@ -344,8 +344,8 @@ func ciGetPipelines(reqCtx context.Context, ctx *clicore.WorkspaceContext, query
 		})
 }
 
-func ciGetProviders(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb string) (*CIProviderList, error) {
-	return ciPipelineCall[CIProviderList](reqCtx, ctx, verb, ctx.WorkspaceURL("/ci/providers"),
+func ciGetProviders(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb string) (*ciProviderList, error) {
+	return ciPipelineCall[ciProviderList](reqCtx, ctx, verb, ctx.WorkspaceURL("/ci/providers"),
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.ProvidersResponse, error) {
 			return api.GetV1WorkspacesCiProviders(callCtx, deliveryapiclient.GetV1WorkspacesCiProvidersInput{
 				Path: deliveryapiclient.GetV1WorkspacesCiProvidersPath{Workspace: ctx.WorkspaceID},
@@ -353,8 +353,8 @@ func ciGetProviders(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb 
 		})
 }
 
-func ciGetPipeline(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, ref string) (*CIPipelineDetail, error) {
-	return ciPipelineCall[CIPipelineDetail](reqCtx, ctx, verb, ctx.WorkspaceURL("/ci/pipelines/"+url.PathEscape(ref)),
+func ciGetPipeline(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, ref string) (*ciPipelineDetail, error) {
+	return ciPipelineCall[ciPipelineDetail](reqCtx, ctx, verb, ctx.WorkspaceURL("/ci/pipelines/"+url.PathEscape(ref)),
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.PipelineResponse, error) {
 			return api.GetV1WorkspacesWorkspaceCiPipelinesPipeline(callCtx, deliveryapiclient.GetV1WorkspacesWorkspaceCiPipelinesPipelineInput{
 				Path: deliveryapiclient.GetV1WorkspacesWorkspaceCiPipelinesPipelinePath{Workspace: ctx.WorkspaceID, Pipeline: ref},
@@ -362,8 +362,8 @@ func ciGetPipeline(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, 
 		})
 }
 
-func ciGetPipelineJob(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, ref, job string) (*CIPipelineJobDetail, error) {
-	return ciPipelineCall[CIPipelineJobDetail](reqCtx, ctx, verb, ciPipelineJobURL(ctx, ref, job),
+func ciGetPipelineJob(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, ref, job string) (*ciPipelineJobDetail, error) {
+	return ciPipelineCall[ciPipelineJobDetail](reqCtx, ctx, verb, ciPipelineJobURL(ctx, ref, job),
 		func(callCtx context.Context, api *deliveryapiclient.DeliveryClient) (*deliveryapiclient.JobResponse, error) {
 			return api.GetV1WorkspacesCiPipelinesJobs(callCtx, deliveryapiclient.GetV1WorkspacesCiPipelinesJobsInput{
 				Path: deliveryapiclient.GetV1WorkspacesCiPipelinesJobsPath{Workspace: ctx.WorkspaceID, Pipeline: ref, Job: job},
@@ -622,7 +622,7 @@ func ciPipelineView(params map[string]any, args []string, workspaceRoot string, 
 		return nil
 	}
 
-	answer := CIPipelineFailures{Pipeline: detail.Pipeline, Capabilities: detail.Capabilities, Failures: []CIPipelineJobDetail{}}
+	answer := ciPipelineFailures{Pipeline: detail.Pipeline, Capabilities: detail.Capabilities, Failures: []ciPipelineJobDetail{}}
 	if answer.Capabilities == nil {
 		answer.Capabilities = []string{}
 	}
@@ -642,7 +642,7 @@ func ciPipelineView(params map[string]any, args []string, workspaceRoot string, 
 			}
 			// The job is still named: one unread job never hides the others.
 			ciStderr(ioctx)("note: job " + ciPlain(job.Name) + " was not read whole: " + err.Error())
-			failure = &CIPipelineJobDetail{Job: *job}
+			failure = &ciPipelineJobDetail{Job: *job}
 		}
 		failure.Pipeline = nil
 		answer.Failures = append(answer.Failures, *failure)
@@ -657,8 +657,8 @@ func ciPipelineView(params map[string]any, args []string, workspaceRoot string, 
 
 // ciSelectJob finds the job a selector names: a reference, the provider's id,
 // or a name one job alone carries.
-func ciSelectJob(jobs []CIPipelineJob, selector string) (*CIPipelineJob, error) {
-	var named []*CIPipelineJob
+func ciSelectJob(jobs []ciPipelineJob, selector string) (*ciPipelineJob, error) {
+	var named []*ciPipelineJob
 	for i := range jobs {
 		if jobs[i].Ref == selector || jobs[i].JobID == selector {
 			return &jobs[i], nil
@@ -673,7 +673,7 @@ func ciSelectJob(jobs []CIPipelineJob, selector string) (*CIPipelineJob, error) 
 	case 1:
 		return named[0], nil
 	}
-	shared := make([]CIPipelineJob, 0, len(named))
+	shared := make([]ciPipelineJob, 0, len(named))
 	for _, job := range named {
 		shared = append(shared, *job)
 	}
@@ -681,7 +681,7 @@ func ciSelectJob(jobs []CIPipelineJob, selector string) (*CIPipelineJob, error) 
 }
 
 // ciJobChoiceError refuses to guess a job, and lists the ones to pick from.
-func ciJobChoiceError(reason string, jobs []CIPipelineJob) error {
+func ciJobChoiceError(reason string, jobs []ciPipelineJob) error {
 	if len(jobs) == 0 {
 		return clicore.NewError("cloud ci: "+reason+"; the pipeline has no job yet", clicore.ExitUsage)
 	}
@@ -695,12 +695,12 @@ func ciJobChoiceError(reason string, jobs []CIPipelineJob) error {
 
 // ciFailedFirst orders the jobs for a reader: those that fail the pipeline,
 // then the other failed ones, then the rest, each in the pipeline's order.
-func ciFailedFirst(jobs []CIPipelineJob) []CIPipelineJob {
-	ordered := make([]CIPipelineJob, 0, len(jobs))
-	for _, rank := range []func(CIPipelineJob) bool{
-		CIPipelineJob.failsThePipeline,
-		func(j CIPipelineJob) bool { return j.failed() && !j.failsThePipeline() },
-		func(j CIPipelineJob) bool { return !j.failed() },
+func ciFailedFirst(jobs []ciPipelineJob) []ciPipelineJob {
+	ordered := make([]ciPipelineJob, 0, len(jobs))
+	for _, rank := range []func(ciPipelineJob) bool{
+		ciPipelineJob.failsThePipeline,
+		func(j ciPipelineJob) bool { return j.failed() && !j.failsThePipeline() },
+		func(j ciPipelineJob) bool { return !j.failed() },
 	} {
 		for _, job := range jobs {
 			if rank(job) {
@@ -711,7 +711,7 @@ func ciFailedFirst(jobs []CIPipelineJob) []CIPipelineJob {
 	return ordered
 }
 
-func ciRenderPipeline(ioctx clicore.IO, answer *CIPipelineFailures) {
+func ciRenderPipeline(ioctx clicore.IO, answer *ciPipelineFailures) {
 	p := &answer.Pipeline
 	field := func(label, value string) {
 		if value != "" {
@@ -770,7 +770,7 @@ func ciRenderPipeline(ioctx clicore.IO, answer *CIPipelineFailures) {
 	}
 }
 
-func ciRenderPipelineJob(ioctx clicore.IO, ref string, answer *CIPipelineJobDetail, capabilities []string) {
+func ciRenderPipelineJob(ioctx clicore.IO, ref string, answer *ciPipelineJobDetail, capabilities []string) {
 	job := &answer.Job
 	ioctx.Stdout("Job " + ciPlain(job.Name) + ": " + ciJobState(*job))
 	if len(answer.Steps) == 0 && job.FailedStep != "" {
@@ -860,11 +860,11 @@ func ciPipelineLogs(params map[string]any, args []string, workspaceRoot string, 
 
 // ciLogJob is the job whose log `logs` reads: the selected one, else the only
 // one that fails the pipeline, else the only one.
-func ciLogJob(jobs []CIPipelineJob, selector string) (*CIPipelineJob, error) {
+func ciLogJob(jobs []ciPipelineJob, selector string) (*ciPipelineJob, error) {
 	if selector != "" {
 		return ciSelectJob(jobs, selector)
 	}
-	var failed []*CIPipelineJob
+	var failed []*ciPipelineJob
 	for i := range jobs {
 		if jobs[i].failsThePipeline() {
 			failed = append(failed, &jobs[i])
@@ -942,7 +942,7 @@ func ciStateLine(status, conclusion, providerConclusion string) string {
 	return state
 }
 
-func ciJobState(job CIPipelineJob) string {
+func ciJobState(job ciPipelineJob) string {
 	state := dash(ciStateLine(job.Status, job.Conclusion, job.ProviderConclusion))
 	switch {
 	case job.Retried:

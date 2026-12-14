@@ -47,7 +47,7 @@ func runDeployStatus(t *testing.T, srv *httptest.Server, cap *captureIO, params 
 		}
 		return err
 	}
-	return clicore.WriteStatus(params, ctx.IO, DeployStatusNodeFrom("rel_x", resp))
+	return clicore.WriteStatus(params, ctx.IO, deployStatusNodeFrom("rel_x", resp))
 }
 
 // TestDeployStatus_RendersTableAndExitsNonZeroOnFailure: the human default renders
@@ -228,7 +228,7 @@ func TestDeployStatus_RefusesAReleaseSet(t *testing.T) {
 func TestDeployStatusNodeFrom(t *testing.T) {
 	traffic := 100
 	wall := int64(95500)
-	node := DeployStatusNodeFrom("cm_1", &deployStatusResponse{releaseResponse: releaseResponse{
+	node := deployStatusNodeFrom("cm_1", &deployStatusResponse{releaseResponse: releaseResponse{
 		ReleaseID: "cm_1", State: "Ready", Environment: "prod",
 		Projects: []releaseProject{
 			{Name: "api", Status: "Ready", Action: "roll", CandidateRevision: "api-2", ServingRevision: "api-2", TrafficPercent: &traffic},

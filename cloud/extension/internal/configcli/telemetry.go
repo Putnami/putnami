@@ -45,11 +45,11 @@ var telemetryParents = []string{"follow", "decide"}
 // telemetryNow is the clock `set --for` counts from.
 var telemetryNow = time.Now
 
-// TelemetrySettings is one row's fields, or the settings a service ends with.
+// telemetrySettings is one row's fields, or the settings a service ends with.
 // A nil field is unset: the directive leaves it out, and the service keeps its
 // own setting. ExpiresAt is not a setting: it is when the row stops holding,
 // and nil holds until the row is written again.
-type TelemetrySettings struct {
+type telemetrySettings struct {
 	TraceBudget         *int64     `json:"traceBudget,omitempty"`
 	TraceRatio          *float64   `json:"traceRatio,omitempty"`
 	TraceFloorPerMinute *int64     `json:"traceFloorPerMinute,omitempty"`
@@ -59,27 +59,27 @@ type TelemetrySettings struct {
 }
 
 // empty reports whether every setting is unset, whatever the expiry.
-func (s TelemetrySettings) empty() bool {
+func (s telemetrySettings) empty() bool {
 	return s.TraceBudget == nil && s.TraceRatio == nil && s.TraceFloorPerMinute == nil &&
 		s.TraceParent == nil && s.LogLevel == nil
 }
 
-// TelemetryService is one service's row and the settings it ends with, field
+// telemetryServiceRow is one service's row and the settings it ends with, field
 // by field over the workspace row.
-type TelemetryService struct {
+type telemetryServiceRow struct {
 	Service   string            `json:"service"`
-	Override  TelemetrySettings `json:"override"`
-	Effective TelemetrySettings `json:"effective"`
+	Override  telemetrySettings `json:"override"`
+	Effective telemetrySettings `json:"effective"`
 	UpdatedAt *time.Time        `json:"updatedAt,omitempty"`
 }
 
-// TelemetryView is a workspace's telemetry settings, as config-api answers
+// telemetryView is a workspace's telemetry settings, as config-api answers
 // them; with --app, Services holds that service's row only.
-type TelemetryView struct {
-	WorkspaceID        string             `json:"workspaceId"`
-	Workspace          TelemetrySettings  `json:"workspace"`
-	WorkspaceUpdatedAt *time.Time         `json:"workspaceUpdatedAt,omitempty"`
-	Services           []TelemetryService `json:"services"`
+type telemetryView struct {
+	WorkspaceID        string                `json:"workspaceId"`
+	Workspace          telemetrySettings     `json:"workspace"`
+	WorkspaceUpdatedAt *time.Time            `json:"workspaceUpdatedAt,omitempty"`
+	Services           []telemetryServiceRow `json:"services"`
 }
 
 // Telemetry serves `putnami cloud telemetry`.
@@ -100,7 +100,7 @@ func Telemetry(params map[string]any, args []string, workspaceRoot string, env m
 	if len(positionals) > 1 {
 		return clicore.NewError("cloud telemetry "+verb+" takes no positional argument; name a service with --app", clicore.ExitUsage)
 	}
-	var update TelemetrySettings
+	var update telemetrySettings
 	var lasting time.Duration
 	if verb == "set" {
 		// The flags are read before anything else, so a value out of range
@@ -154,7 +154,7 @@ func Telemetry(params map[string]any, args []string, workspaceRoot string, env m
 		printTelemetry(params, ioctx, view, service)
 		return nil
 	default:
-		view, err := writeTelemetry(reqCtx, ctx, verb, service, TelemetrySettings{})
+		view, err := writeTelemetry(reqCtx, ctx, verb, service, telemetrySettings{})
 		if err != nil {
 			return err
 		}
@@ -192,8 +192,8 @@ func telemetryService(params map[string]any, workspaceRoot string) (string, erro
 
 // telemetryFlags reads the fields `set` writes and how long the row lasts,
 // and refuses a value out of the range config-api stores before any call.
-func telemetryFlags(params map[string]any) (TelemetrySettings, time.Duration, error) {
-	var settings TelemetrySettings
+func telemetryFlags(params map[string]any) (telemetrySettings, time.Duration, error) {
+	var settings telemetrySettings
 	var err error
 	if settings.TraceBudget, err = telemetryWhole(params, "budget"); err != nil {
 		return settings, 0, err
@@ -289,7 +289,7 @@ func telemetryWhole(params map[string]any, name string) (*int64, error) {
 }
 
 // rowOf returns the stored row of service, or of the workspace for "".
-func rowOf(view *TelemetryView, service string) TelemetrySettings {
+func rowOf(view *telemetryView, service string) telemetrySettings {
 	if service == "" {
 		return view.Workspace
 	}
@@ -298,11 +298,11 @@ func rowOf(view *TelemetryView, service string) TelemetrySettings {
 			return row.Override
 		}
 	}
-	return TelemetrySettings{}
+	return telemetrySettings{}
 }
 
 // mergeTelemetry returns row with each field update sets in its place.
-func mergeTelemetry(row, update TelemetrySettings) TelemetrySettings {
+func mergeTelemetry(row, update telemetrySettings) telemetrySettings {
 	if update.TraceBudget != nil {
 		row.TraceBudget = update.TraceBudget
 	}
@@ -321,7 +321,7 @@ func mergeTelemetry(row, update TelemetrySettings) TelemetrySettings {
 	return row
 }
 
-func readTelemetry(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb string) (*TelemetryView, error) {
+func readTelemetry(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb string) (*telemetryView, error) {
 	return telemetryCall(reqCtx, ctx, verb, func(callCtx context.Context, api *configapiclient.ConfigClient) (*configapiclient.TelemetrySettingsView, error) {
 		return api.GetV1WorkspacesConfigTelemetry(callCtx, configapiclient.GetV1WorkspacesConfigTelemetryInput{
 			Path: configapiclient.GetV1WorkspacesConfigTelemetryPath{Workspace: ctx.WorkspaceID},
@@ -331,7 +331,7 @@ func readTelemetry(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb s
 
 // writeTelemetry replaces the row of service, or of the workspace for "",
 // with row and its expiry; a row with every setting unset removes it.
-func writeTelemetry(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, service string, row TelemetrySettings) (*TelemetryView, error) {
+func writeTelemetry(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb, service string, row telemetrySettings) (*telemetryView, error) {
 	body := configapiclient.TelemetrySettingsWriteRequest{
 		TraceBudget:         optional(row.TraceBudget),
 		TraceRatio:          optional(row.TraceRatio),
@@ -358,7 +358,7 @@ func writeTelemetry(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb,
 // that reason to the message.
 func telemetryCall(reqCtx context.Context, ctx *clicore.WorkspaceContext, verb string,
 	call func(context.Context, *configapiclient.ConfigClient) (*configapiclient.TelemetrySettingsView, error),
-) (*TelemetryView, error) {
+) (*telemetryView, error) {
 	binding := clicore.ServiceBindingFor(ctx.ControlPlane, withLegacyConfigErrors(ctx.IO.Client))
 	api, err := clicore.NewServiceClient[configapiclient.ConfigClient](configapiclient.RegisterConfigClient, binding)
 	if err != nil {
@@ -399,8 +399,8 @@ func telemetryRefusal(verb string, ctx *clicore.WorkspaceContext, err error) err
 	}
 }
 
-func telemetryViewOf(answer *configapiclient.TelemetrySettingsView) *TelemetryView {
-	view := &TelemetryView{Services: []TelemetryService{}}
+func telemetryViewOf(answer *configapiclient.TelemetrySettingsView) *telemetryView {
+	view := &telemetryView{Services: []telemetryServiceRow{}}
 	if answer == nil {
 		return view
 	}
@@ -416,7 +416,7 @@ func telemetryViewOf(answer *configapiclient.TelemetrySettingsView) *TelemetryVi
 			if row.Service == nil {
 				continue
 			}
-			view.Services = append(view.Services, TelemetryService{
+			view.Services = append(view.Services, telemetryServiceRow{
 				Service: *row.Service, Override: settingsOf(row.Override),
 				Effective: settingsOf(row.Effective), UpdatedAt: row.UpdatedAt,
 			})
@@ -425,11 +425,11 @@ func telemetryViewOf(answer *configapiclient.TelemetrySettingsView) *TelemetryVi
 	return view
 }
 
-func settingsOf(values *configapiclient.TelemetrySettingValues) TelemetrySettings {
+func settingsOf(values *configapiclient.TelemetrySettingValues) telemetrySettings {
 	if values == nil {
-		return TelemetrySettings{}
+		return telemetrySettings{}
 	}
-	return TelemetrySettings{
+	return telemetrySettings{
 		TraceBudget:         present(values.TraceBudget),
 		TraceRatio:          present(values.TraceRatio),
 		TraceFloorPerMinute: present(values.TraceFloorPerMinute),
@@ -455,9 +455,9 @@ func optional[T any](value *T) client.Optional[T] {
 
 // printTelemetry prints the view, or with service only the workspace row and
 // that service's row.
-func printTelemetry(params map[string]any, ioctx clicore.IO, view *TelemetryView, service string) {
+func printTelemetry(params map[string]any, ioctx clicore.IO, view *telemetryView, service string) {
 	if service != "" {
-		rows := []TelemetryService{}
+		rows := []telemetryServiceRow{}
 		for _, row := range view.Services {
 			if row.Service == service {
 				rows = append(rows, row)
@@ -483,7 +483,7 @@ func printTelemetry(params map[string]any, ioctx clicore.IO, view *TelemetryView
 }
 
 // describeTelemetry renders the fields a row sets, in the order of the flags.
-func describeTelemetry(s TelemetrySettings) string {
+func describeTelemetry(s telemetrySettings) string {
 	var fields []string
 	if s.TraceBudget != nil {
 		fields = append(fields, "budget "+strconv.FormatInt(*s.TraceBudget, 10))

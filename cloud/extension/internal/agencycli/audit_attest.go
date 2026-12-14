@@ -46,10 +46,10 @@ type auditPrefetchLine struct {
 	Record map[string]any `json:"record,omitempty"`
 }
 
-// AuditAttest runs `putnami agency audit-attest get|set|prefetch`: the shared
+// auditAttest runs `putnami agency audit-attest get|set|prefetch`: the shared
 // audit attestations of the linked workspace in Putnami Agency, which the
 // audit skill reads and writes.
-func AuditAttest(params map[string]any, args []string, root string, env map[string]string, ioctx clicore.IO, input io.Reader) error {
+func auditAttest(params map[string]any, args []string, root string, env map[string]string, ioctx clicore.IO, input io.Reader) error {
 	switch sub := clicore.FirstPositional(args); sub {
 	case "get":
 		return auditAttestGet(params, root, env, ioctx)

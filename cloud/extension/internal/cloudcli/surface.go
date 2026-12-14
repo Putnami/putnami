@@ -47,7 +47,7 @@ var publicEntries = []publicEntry{
 	{"db", "db status | list | info | connect | grant | migrations", "databases: access grants, a local bridge, migrations"},
 	{"env", "env status | doctor | enable", "environments: what runs where, and their prerequisites"},
 	{"infra", "infra plan [<project>]", "the deployment plan of each workspace workload, from its aggregated infra manifest"},
-	{"deploy", "deploy status <release> | publish-v2 --request-file <path>", "show one release, or submit a release set"},
+	{"deploy", "deploy status <release> | publish --request-file <path>", "show one release, or submit a release set"},
 	{"logs", "logs", "query a project's logs"},
 	{"traces", "traces", "query a project's traces"},
 	{"metrics", "metrics", "query a project's metrics"},
@@ -91,7 +91,7 @@ var selfHelpEntries = map[string]bool{
 // without verbs prints its usage line. An entry with verbs gets `help` as its first positional, so
 // --help and a later `help` reach its own help too. answered reports that the
 // help is already printed.
-func rootHelpArgs(params map[string]any, ioctx IO, command string, args []string) ([]string, bool, error) {
+func rootHelpArgs(params map[string]any, ioctx clicore.IO, command string, args []string) ([]string, bool, error) {
 	if !slices.Contains(clicore.Positionals(args), "help") && !clicore.BoolParam(params, false, "help") {
 		return args, false, nil
 	}
@@ -114,19 +114,19 @@ func rootHelpArgs(params map[string]any, ioctx IO, command string, args []string
 // movedToOperator is the answer of the public CLI to a command that moved to
 // the operator CLI.
 func movedToOperator(command, operator string) error {
-	return newError(fmt.Sprintf("`putnami cloud %s` is a platform operator command; run `%s` from the @putnami/operator extension", command, operator), ExitUsage)
+	return clicore.NewError(fmt.Sprintf("`putnami cloud %s` is a platform operator command; run `%s` from the @putnami/operator extension", command, operator), clicore.ExitUsage)
 }
 
 // routeToken serves `cloud token`: `token [<target>]` mints a bearer and
 // `token create|list|revoke` manages workspace machine tokens, or with
 // --organization an organization's ingest tokens.
-func routeToken(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routeToken(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	sub := clicore.FirstPositional(args)
 	if organizationParam(params) != "" {
 		switch sub {
 		case "create", "list", "revoke", "help":
 		default:
-			return newError("cloud token takes --organization with create, list or revoke only", ExitUsage)
+			return clicore.NewError("cloud token takes --organization with create, list or revoke only", clicore.ExitUsage)
 		}
 	}
 	switch sub {
@@ -147,8 +147,8 @@ func routeToken(params map[string]any, args []string, workspaceRoot string, env 
 	case "":
 		return workspaceToken(params, workspaceRoot, env, ioctx)
 	default:
-		if existing := strings.TrimSpace(stringParam(params, "for")); existing != "" && existing != sub {
-			return newError(fmt.Sprintf("cloud token takes one target; got %q and --for %q", sub, existing), ExitUsage)
+		if existing := strings.TrimSpace(clicore.StringParam(params, "for")); existing != "" && existing != sub {
+			return clicore.NewError(fmt.Sprintf("cloud token takes one target; got %q and --for %q", sub, existing), clicore.ExitUsage)
 		}
 		params["for"] = sub
 		return workspaceToken(params, workspaceRoot, env, ioctx)
@@ -158,7 +158,7 @@ func routeToken(params map[string]any, args []string, workspaceRoot string, env 
 // routePackages serves `cloud packages`: the status of the namespace
 // bindings, Distribution's namespaces, grants and mirrors, the OCI registry's
 // image moves, and archive publication.
-func routePackages(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routePackages(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch sub := clicore.FirstPositional(args); sub {
 	case "", "help":
 		return entryHelp(params, ioctx, "packages", []map[string]string{
@@ -182,13 +182,13 @@ func routePackages(params map[string]any, args []string, workspaceRoot string, e
 	case "publish":
 		return publishArchives(params, clicore.DropFirstPositional(args), workspaceRoot, env, ioctx)
 	default:
-		return newError("unknown cloud packages command: "+sub+"; expected namespaces, grants, mirrors, copy, retag, revert, publish or status", ExitUsage)
+		return clicore.NewError("unknown cloud packages command: "+sub+"; expected namespaces, grants, mirrors, copy, retag, revert, publish or status", clicore.ExitUsage)
 	}
 }
 
 // publishArchives publishes a project's archives and emits the native
 // release-set member the engine reads.
-func publishArchives(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func publishArchives(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	published, err := distributioncli.PublishArchivesWithResult(params, args, workspaceRoot, env, ioctx)
 	if err != nil || published == nil {
 		return err
@@ -198,7 +198,7 @@ func publishArchives(params map[string]any, args []string, workspaceRoot string,
 
 // routeChannels serves `cloud channels`: set and status talk to the
 // release-set provider, follow changes what the workspace's CI tracks.
-func routeChannels(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routeChannels(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch sub := clicore.FirstPositional(args); sub {
 	case "", "help":
 		return entryHelp(params, ioctx, "channels", []map[string]string{
@@ -216,7 +216,7 @@ func routeChannels(params map[string]any, args []string, workspaceRoot string, e
 		}
 		return deliverycli.Track(params, nil, workspaceRoot, env, ioctx)
 	default:
-		return newError("unknown cloud channels command: "+sub+"; expected set, status or follow", ExitUsage)
+		return clicore.NewError("unknown cloud channels command: "+sub+"; expected set, status or follow", clicore.ExitUsage)
 	}
 }
 
@@ -224,12 +224,12 @@ func routeChannels(params map[string]any, args []string, workspaceRoot string, e
 // onto the --namespace, --channel and --release-set flags the channel follow reads.
 func adoptFollowPositionals(params map[string]any, positionals []string) error {
 	if len(positionals) > 2 {
-		return newError("cloud channels follow takes <namespace> and one <channel|rs_id>", ExitUsage)
+		return clicore.NewError("cloud channels follow takes <namespace> and one <channel|rs_id>", clicore.ExitUsage)
 	}
-	if len(positionals) > 0 && stringParam(params, "namespace") == "" {
+	if len(positionals) > 0 && clicore.StringParam(params, "namespace") == "" {
 		params["namespace"] = positionals[0]
 	}
-	if len(positionals) == 2 && stringParam(params, "channel") == "" && stringParam(params, "release-set") == "" {
+	if len(positionals) == 2 && clicore.StringParam(params, "channel") == "" && clicore.StringParam(params, "release-set") == "" {
 		if strings.HasPrefix(positionals[1], "rs_") {
 			params["release-set"] = positionals[1]
 		} else {
@@ -241,7 +241,7 @@ func adoptFollowPositionals(params map[string]any, positionals []string) error {
 
 // routeSource serves `cloud source`. The break-glass binding by numeric
 // GitHub ids moved to the operator CLI.
-func routeSource(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routeSource(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch sub := clicore.FirstPositional(args); sub {
 	case "bind", "unbind":
 		return movedToOperator("source "+sub, "putnami operator source "+sub)
@@ -252,7 +252,7 @@ func routeSource(params map[string]any, args []string, workspaceRoot string, env
 
 // routeConfig serves `cloud config`. `show` absorbs the retired
 // `config <project>`, `config list` and `config resolve` through options.
-func routeConfig(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routeConfig(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch clicore.FirstPositional(args) {
 	case "validate":
 		return validateConfig(params, clicore.DropFirstPositional(args), workspaceRoot, ioctx)
@@ -278,9 +278,9 @@ func routeConfig(params map[string]any, args []string, workspaceRoot string, env
 //	--metadata                                       the merge metadata (`config resolve`)
 //	no option                                        the resolved values
 func configShowArgs(params map[string]any, args []string) ([]string, error) {
-	inspect := truthy(param(params, "schema")) || truthy(param(params, "secret-keys", "secretKeys")) ||
-		truthy(param(params, "reveal-secrets", "revealSecrets")) || stringParam(params, "key") != "" ||
-		truthy(param(params, "declared"))
+	inspect := clicore.Truthy(clicore.Param(params, "schema")) || clicore.Truthy(clicore.Param(params, "secret-keys", "secretKeys")) ||
+		clicore.Truthy(clicore.Param(params, "reveal-secrets", "revealSecrets")) || clicore.StringParam(params, "key") != "" ||
+		clicore.Truthy(clicore.Param(params, "declared"))
 	switch {
 	case inspect:
 		// `config <project>` takes the project as its first positional, or the
@@ -290,13 +290,13 @@ func configShowArgs(params map[string]any, args []string) ([]string, error) {
 			params["app"] = project
 			return clicore.DropFirstPositional(rest), nil
 		}
-		if stringParam(params, "app", "appName") == "" {
-			return nil, newError("cloud config show needs a project: run `putnami cloud config show <project>` or run it from the project directory", ExitUsage)
+		if clicore.StringParam(params, "app", "appName") == "" {
+			return nil, clicore.NewError("cloud config show needs a project: run `putnami cloud config show <project>` or run it from the project directory", clicore.ExitUsage)
 		}
 		return rest, nil
-	case truthy(param(params, "keys")):
+	case clicore.Truthy(clicore.Param(params, "keys")):
 		return clicore.ReplaceFirstPositional(args, "list"), nil
-	case truthy(param(params, "metadata")):
+	case clicore.Truthy(clicore.Param(params, "metadata")):
 		return clicore.ReplaceFirstPositional(args, "resolve"), nil
 	default:
 		return args, nil
@@ -304,7 +304,7 @@ func configShowArgs(params map[string]any, args []string) ([]string, error) {
 }
 
 // routeDB serves `cloud db`.
-func routeDB(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routeDB(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	if clicore.FirstPositional(args) != "migrations" {
 		return datacli.DB(params, args, workspaceRoot, env, ioctx)
 	}
@@ -317,13 +317,13 @@ func routeDB(params map[string]any, args []string, workspaceRoot string, env map
 			{"command": "cloud db migrations publish [<project>]", "description": "publish a project's migration bundle through the Data owner API"},
 		})
 	default:
-		return newError("unknown cloud db migrations command: "+verb+"; expected publish", ExitUsage)
+		return clicore.NewError("unknown cloud db migrations command: "+verb+"; expected publish", clicore.ExitUsage)
 	}
 }
 
 // routeEnv serves `cloud env`: status is the retired root `cloud status`;
 // doctor and enable are unchanged.
-func routeEnv(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx IO) error {
+func routeEnv(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	switch clicore.FirstPositional(args) {
 	case "status":
 		return runtimecli.EnvStatus(params, clicore.DropFirstPositional(args), workspaceRoot, env, ioctx)
@@ -334,19 +334,19 @@ func routeEnv(params map[string]any, args []string, workspaceRoot string, env ma
 
 // routeInfra serves `cloud infra`. The workspace projects come from the job
 // context: the command does not load the workspace.
-func routeInfra(params map[string]any, args []string, projects []job.ProjectRef, ioctx IO) error {
+func routeInfra(params map[string]any, args []string, projects []job.ProjectRef, ioctx clicore.IO) error {
 	switch sub := clicore.FirstPositional(args); sub {
 	case "", "plan":
 		return infracli.Plan(params, clicore.DropFirstPositional(args), projects, ioctx)
 	default:
-		return newError("unknown cloud infra command: "+sub+"; expected plan", ExitUsage)
+		return clicore.NewError("unknown cloud infra command: "+sub+"; expected plan", clicore.ExitUsage)
 	}
 }
 
 // entryHelp prints the verbs of one root entry.
-func entryHelp(params map[string]any, ioctx IO, entry string, commands []map[string]string) error {
+func entryHelp(params map[string]any, ioctx clicore.IO, entry string, commands []map[string]string) error {
 	if clicore.StructuredOutput(params) {
-		writeResult(map[string]any{"commands": commands}, params, ioctx, "")
+		clicore.WriteResult(map[string]any{"commands": commands}, params, ioctx, "")
 		return nil
 	}
 	width := 0

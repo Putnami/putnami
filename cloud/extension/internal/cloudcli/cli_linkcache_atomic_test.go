@@ -6,6 +6,8 @@ import (
 	"os"
 	"sync"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 // errPartialLink marks a read that returned a cloud-link.json with no
@@ -60,7 +62,7 @@ func TestWriteLinkCacheConcurrentReadNeverTruncated(t *testing.T) {
 					return
 				default:
 				}
-				data, err := os.ReadFile(linkPath(root))
+				data, err := os.ReadFile(clicore.LinkPath(root))
 				if err != nil {
 					errs <- err
 					return
@@ -70,7 +72,7 @@ func TestWriteLinkCacheConcurrentReadNeverTruncated(t *testing.T) {
 					errs <- err
 					return
 				}
-				if stringValue(got["workspace_id"]) == "" {
+				if clicore.StringValue(got["workspace_id"]) == "" {
 					errs <- errPartialLink
 					return
 				}

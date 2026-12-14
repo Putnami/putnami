@@ -29,9 +29,9 @@ import (
 // same file.
 var seededCICommands = []string{"lint", "test", "build", "validate"}
 
-// CIContractReport is the result of one contract command. Document and
+// ciContractReport is the result of one contract command. Document and
 // Explanation never hold a resolved secret.
-type CIContractReport struct {
+type ciContractReport struct {
 	Path        string               `json:"path"`
 	Action      string               `json:"action"`
 	Valid       bool                 `json:"valid"`
@@ -103,7 +103,7 @@ func ciInit(params map[string]any, workspaceRoot string, ioctx clicore.IO) error
 	}
 	document, _ = ciproto.Parse(data)
 	digest, _ := ciproto.Digest(document)
-	return emitCIContractReport(params, ioctx, CIContractReport{
+	return emitCIContractReport(params, ioctx, ciContractReport{
 		Path: path, Action: "init", Valid: true, Changed: true, Applied: true,
 		Version: ciproto.Version, Digest: digest, Diagnostics: []diag.Diagnostic{}, Document: &document,
 	})
@@ -215,9 +215,9 @@ func parseCIExplainInput(params map[string]any) (ciproto.ExplainInput, error) {
 	return input, nil
 }
 
-func loadAndValidateCIContract(workspaceRoot, action string) ([]byte, CIContractReport, error) {
+func loadAndValidateCIContract(workspaceRoot, action string) ([]byte, ciContractReport, error) {
 	path := filepath.Join(workspaceRoot, ciproto.Filename)
-	report := CIContractReport{Path: path, Action: action, Diagnostics: []diag.Diagnostic{}}
+	report := ciContractReport{Path: path, Action: action, Diagnostics: []diag.Diagnostic{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, report, clicore.NewError(ciproto.Filename+" not found; run `putnami cloud ci init`", clicore.ExitUsage)
@@ -474,7 +474,7 @@ func projectExtensionManifests(workspaceRoot string) ([]*extproto.Manifest, erro
 	return manifests, nil
 }
 
-func emitCIContractReport(params map[string]any, ioctx clicore.IO, report CIContractReport) error {
+func emitCIContractReport(params map[string]any, ioctx clicore.IO, report ciContractReport) error {
 	if clicore.StructuredOutput(params) {
 		clicore.WriteResult(report, params, ioctx, "")
 		return nil

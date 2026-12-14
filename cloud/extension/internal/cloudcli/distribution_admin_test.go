@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
 type distributionAdminCall struct {
@@ -67,7 +69,7 @@ func TestDistributionAdminDerivesOwnerAndPinsExactRequests(t *testing.T) {
 	client := distributionAdminClient(t, &calls, &tokenCapture)
 	run := func(args ...string) {
 		t.Helper()
-		if err := RunCommand("packages", IO{Env: env, Client: client, Now: fixedNow, Stdout: func(string) {}, Stderr: func(string) {}}, args); err != nil {
+		if err := RunCommand("packages", clicore.IO{Env: env, Client: client, Now: fixedNow, Stdout: func(string) {}, Stderr: func(string) {}}, args); err != nil {
 			t.Fatalf("packages %v: %v", args, err)
 		}
 	}
@@ -125,7 +127,7 @@ func TestDistributionAdminRejectsOwnerOverrideBeforeRequest(t *testing.T) {
 	_, env := distributionLeaseFixture(t)
 	var calls []distributionAdminCall
 	var tokenCapture userTokenCapture
-	err := RunCommand("packages", IO{
+	err := RunCommand("packages", clicore.IO{
 		Env: env, Client: distributionAdminClient(t, &calls, &tokenCapture), Now: fixedNow,
 		Stdout: func(string) {}, Stderr: func(string) {},
 	}, []string{"grants", "create", "--grantee-workspace-id", "ws-reader", "--idempotency-key", "key", "--workspace", "ws-attacker"})

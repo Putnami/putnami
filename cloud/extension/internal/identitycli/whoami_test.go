@@ -180,11 +180,11 @@ func TestWhoAmIUserinfoOutageFallsBackToTheClaims(t *testing.T) {
 
 func TestWhoamiStatusNodeFrom(t *testing.T) {
 	at := fixedNow()
-	linked := WhoamiLink{WorkspaceID: "11111111-aaaa-bbbb-cccc-000000000000"}
+	linked := whoamiLink{WorkspaceID: "11111111-aaaa-bbbb-cccc-000000000000"}
 	cases := []struct {
 		name       string
-		session    WhoamiSession
-		link       WhoamiLink
+		session    whoamiSession
+		link       whoamiLink
 		state      clicore.StatusState
 		detail     string
 		fix        string
@@ -192,34 +192,34 @@ func TestWhoamiStatusNodeFrom(t *testing.T) {
 	}{
 		{
 			name:    "signed in and linked",
-			session: WhoamiSession{User: User{Email: "dev@example.com"}, ExpiresAt: at.Add(90 * time.Minute)},
+			session: whoamiSession{User: User{Email: "dev@example.com"}, ExpiresAt: at.Add(90 * time.Minute)},
 			link:    linked, state: clicore.StatusOK, detail: "dev@example.com, workspace 11111111", metricSecs: 5400,
 		},
 		{
 			name:    "CI token",
-			session: WhoamiSession{CIToken: true},
+			session: whoamiSession{CIToken: true},
 			link:    linked, state: clicore.StatusOK, detail: "PUTNAMI_CLOUD_TOKEN, workspace 11111111",
 		},
 		{
 			name:    "not signed in",
-			session: WhoamiSession{Err: clicore.NewError("not authenticated", clicore.ExitAuth)},
+			session: whoamiSession{Err: clicore.NewError("not authenticated", clicore.ExitAuth)},
 			link:    linked, state: clicore.StatusFailing, detail: "not signed in, workspace 11111111", fix: "putnami cloud login",
 		},
 		{
 			name:    "sign-in service down",
-			session: WhoamiSession{Err: errors.New("refresh failed: connection refused")},
+			session: whoamiSession{Err: errors.New("refresh failed: connection refused")},
 			link:    linked, state: clicore.StatusUnknown, detail: "refresh failed: connection refused, workspace 11111111", fix: "putnami cloud login",
 		},
 		{
 			name:    "not linked",
-			session: WhoamiSession{User: User{Name: "Dev"}},
-			link:    WhoamiLink{Err: errors.New("workspace not configured")},
+			session: whoamiSession{User: User{Name: "Dev"}},
+			link:    whoamiLink{Err: errors.New("workspace not configured")},
 			state:   clicore.StatusFailing, detail: "Dev, this repository is not linked to a workspace", fix: "putnami cloud setup",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			node := WhoamiStatusNodeFrom(tc.session, tc.link, at)
+			node := whoamiStatusNodeFrom(tc.session, tc.link, at)
 			if node.ID != "whoami" || node.State != tc.state || node.Detail != tc.detail || node.Fix != tc.fix {
 				t.Fatalf("node = %+v", node)
 			}

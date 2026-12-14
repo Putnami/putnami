@@ -112,7 +112,7 @@ func Generate(moduleDir, output string) error {
 			continue
 		}
 		contractPath := filepath.Join(dir, "schema", "openapi.json")
-		contract, err := os.ReadFile(contractPath) //nolint:gosec // G304: the module's committed contract
+		contract, err := os.ReadFile(contractPath)
 		if err != nil {
 			return fmt.Errorf("%s declares a Go client in clientgen.json but its contract does not read: %w", dir, err)
 		}
@@ -144,7 +144,7 @@ func Generate(moduleDir, output string) error {
 // modules.
 func readClientConfig(dir string) (clientConfig, bool, error) {
 	path := filepath.Join(dir, "clientgen.json")
-	data, err := os.ReadFile(path) //nolint:gosec // G304: a replaced module's committed file
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return clientConfig{}, false, nil
 	}
@@ -170,7 +170,7 @@ func readClientConfig(dir string) (clientConfig, bool, error) {
 // the go.mod at path, in file order. A local directory starts with ./, ../ or
 // /, as the go command requires.
 func localReplacements(path string) ([]string, error) {
-	file, err := os.Open(path) //nolint:gosec // G304: the module's own go.mod
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}

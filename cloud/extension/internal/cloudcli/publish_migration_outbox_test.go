@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	distributionproto "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	bundlepkg "go.putnami.dev/protocol/migration/bundle"
@@ -83,7 +85,7 @@ func TestManagedMigrationPublishPacksIntoThePublicationOutbox(t *testing.T) {
 	outbox := filepath.Join(t.TempDir(), "outbox")
 	params := map[string]any{"app": outboxMigrationApp, "namespace": "workspace-native", releaseset.ContextParamName: migrationOutboxPlan()}
 	var stdout []string
-	err := publishMigration(params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, IO{
+	err := publishMigration(params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, clicore.IO{
 		Client: refusingOutboxClient(t), Artifact: refusingArtifact(t),
 		Stdout: func(line string) { stdout = append(stdout, line) },
 	})
@@ -143,7 +145,7 @@ func TestMigrationPublishUnderThePublicationOutboxLeavesItUntouched(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			outbox := filepath.Join(t.TempDir(), "outbox")
 			var stdout []string
-			err := publishMigration(tc.params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, IO{
+			err := publishMigration(tc.params, nil, root, map[string]string{"PUTNAMI_HOME": t.TempDir(), extensionproto.PublicationOutboxEnv: outbox}, clicore.IO{
 				Client: refusingOutboxClient(t), Artifact: refusingArtifact(t),
 				Stdout: func(line string) { stdout = append(stdout, line) },
 			})
@@ -152,8 +154,8 @@ func TestMigrationPublishUnderThePublicationOutboxLeavesItUntouched(t *testing.T
 					t.Fatalf("dry run = %q, %v", stdout, err)
 				}
 			} else {
-				var cliErr *cliError
-				if !errors.As(err, &cliErr) || cliErr.Code != ExitUsage || !strings.Contains(err.Error(), tc.message) {
+				var cliErr *clicore.ExitError
+				if !errors.As(err, &cliErr) || cliErr.Code != clicore.ExitUsage || !strings.Contains(err.Error(), tc.message) {
 					t.Fatalf("publishMigration error = %v, want a usage refusal %q", err, tc.message)
 				}
 			}

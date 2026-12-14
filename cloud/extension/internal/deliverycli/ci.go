@@ -97,52 +97,52 @@ type CIRunResponse struct {
 	Phases      []CIRunPhaseResponse `json:"phases,omitempty"`
 	// Heartbeat is the run's latest liveness sample, enriched by the
 	// server on the single-run get only. Absent on a run that never beat.
-	Heartbeat *CIRunHeartbeat `json:"heartbeat,omitempty"`
+	Heartbeat *ciRunHeartbeat `json:"heartbeat,omitempty"`
 	// Cache is the run's cache economics, enriched by the server on the
 	// single-run get from the run's stored builds report. Absent — never zeroed —
 	// for a run with no builds report, because "nobody knows what this run reused"
 	// is not "this run reused nothing".
-	Cache *CIRunCache `json:"cache,omitempty"`
+	Cache *ciRunCache `json:"cache,omitempty"`
 	// Timing is the run's wall-clock decomposition, enriched by the
 	// server on the single-run get. Absent for a run with no timing fact.
-	Timing *CIRunTiming `json:"timing,omitempty"`
+	Timing *ciRunTiming `json:"timing,omitempty"`
 	// Disk is how full the runner's disk got, enriched by the server on
 	// the single-run get from the run's own annotations. Absent for a run whose
 	// runner did not measure, because an unmeasured disk is not an empty one.
-	Disk *CIRunDisk `json:"disk,omitempty"`
+	Disk *ciRunDisk `json:"disk,omitempty"`
 	// Failure is the runner's attribution of WHICH step failed, enriched by the
 	// server on the single-run get from the run's own annotations. Absent when the
 	// runner attributed nothing — which the view states rather than papers over.
-	Failure *CIRunFailure `json:"failure,omitempty"`
+	Failure *ciRunFailure `json:"failure,omitempty"`
 	// FailedTasks are the tasks the gate reported failed: from the run's
 	// derived failure digest when there is one, with each task's error,
 	// diagnostics and last output lines, otherwise from the stored builds
 	// report, names only. Absent on a run with neither.
-	FailedTasks []CIRunFailedTask `json:"failedTasks,omitempty"`
+	FailedTasks []ciRunFailedTask `json:"failedTasks,omitempty"`
 	// FailedTasksOmitted counts the failed tasks past the listed ones.
 	FailedTasksOmitted int `json:"failedTasksOmitted,omitempty"`
 	// Session is the delivery account of the run's session record,
 	// served for a terminal run only.
-	Session *CIRunSession `json:"session,omitempty"`
+	Session *ciRunSession `json:"session,omitempty"`
 	// Reuse is the release-set members the run reused from its reuse channel
 	// instead of rebuilding them, enriched by the server on the single-run get
 	// only when the request asks for it with `reuse=true`. Absent on a run that
 	// reused nothing, and on a host that predates the query.
-	Reuse *CIRunReuse `json:"reuse,omitempty"`
+	Reuse *ciRunReuse `json:"reuse,omitempty"`
 	// Verdict is the run's stored verdict in brief, enriched by the server on
 	// the single-run get only when the request asks for it with
 	// `verdict=true`. Absent on a run with no verdict yet, and on a host that
 	// predates the query.
-	Verdict *CIRunVerdict `json:"verdict,omitempty"`
+	Verdict *ciRunVerdict `json:"verdict,omitempty"`
 	// verdictUnread is set by `view` when the server could not read the
 	// verdict and the run was read again without it. It is not on the wire.
 	verdictUnread bool
 }
 
-// CIRunVerdict mirrors apis.CIRunVerdictResponse: the answer of the run's
+// ciRunVerdict mirrors apis.CIRunVerdictResponse: the answer of the run's
 // verdict, the mark of one that passed (verified or checked), how many gaps
 // it found, and the revision and time it was computed at.
-type CIRunVerdict struct {
+type ciRunVerdict struct {
 	Answer     string    `json:"answer"`
 	Mark       string    `json:"mark,omitempty"`
 	Gaps       int       `json:"gaps"`
@@ -150,46 +150,46 @@ type CIRunVerdict struct {
 	ComputedAt time.Time `json:"computedAt"`
 }
 
-// CIRunReuse mirrors apis.CIRunReuseResponse: where a run's reused members came
+// ciRunReuse mirrors apis.CIRunReuseResponse: where a run's reused members came
 // from. Channel is the channel that held them (for example `pr-<n>`),
 // SourceRevision the revision they were released from, and Head the id of the
 // release-set head the publication resolved for that channel (`rs_` and 64
 // hex), which the view prints whole so it can be passed to `channels set`.
-type CIRunReuse struct {
+type ciRunReuse struct {
 	Channel        string              `json:"channel,omitempty"`
 	Head           string              `json:"head,omitempty"`
 	SourceRevision string              `json:"sourceRevision,omitempty"`
-	Members        []CIRunReusedMember `json:"members,omitempty"`
+	Members        []ciRunReusedMember `json:"members,omitempty"`
 	// MembersOmitted counts the reused members past the listed ones.
 	MembersOmitted int `json:"membersOmitted,omitempty"`
 }
 
-// CIRunReusedMember mirrors apis.CIRunReusedMemberResponse: one reused
+// ciRunReusedMember mirrors apis.CIRunReusedMemberResponse: one reused
 // release-set member, by ecosystem, coordinate and version.
-type CIRunReusedMember struct {
+type ciRunReusedMember struct {
 	Ecosystem  string `json:"ecosystem,omitempty"`
 	Coordinate string `json:"coordinate,omitempty"`
 	Version    string `json:"version,omitempty"`
 }
 
-// CIRunFailure mirrors apis.CIRunFailureResponse: the failing step and its
+// ciRunFailure mirrors apis.CIRunFailureResponse: the failing step and its
 // qualifier, in the runner's own vocabulary. It carries no infrastructure-vs-code
 // verdict on purpose — that word has one owner, and the aggregate check renders
 // it (see the server twin's comment).
-type CIRunFailure struct {
+type ciRunFailure struct {
 	Step   string `json:"step"`
 	Detail string `json:"detail,omitempty"`
 }
 
-// CIRunFailedTask mirrors apis.CIRunFailedTaskResponse: one failing task's
+// ciRunFailedTask mirrors apis.CIRunFailedTaskResponse: one failing task's
 // project and task name, and, from the failure digest, why it failed.
-type CIRunFailedTask struct {
+type ciRunFailedTask struct {
 	Project       string                      `json:"project"`
 	Task          string                      `json:"task"`
 	Error         string                      `json:"error,omitempty"`
 	Diagnostics   []CIRunFailedTaskDiagnostic `json:"diagnostics,omitempty"`
 	Output        []string                    `json:"output,omitempty"`
-	SharedOutput  *CIRunFailedTaskShared      `json:"sharedOutput,omitempty"`
+	SharedOutput  *ciRunFailedTaskShared      `json:"sharedOutput,omitempty"`
 	DetailOmitted bool                        `json:"detailOmitted,omitempty"`
 }
 
@@ -200,32 +200,32 @@ type CIRunFailedTaskDiagnostic struct {
 	Message string `json:"message,omitempty"`
 }
 
-// CIRunFailedTaskShared mirrors apis.CIRunFailedTaskSharedOutput: output a
+// ciRunFailedTaskShared mirrors apis.CIRunFailedTaskSharedOutput: output a
 // batched invocation printed without naming a member project.
-type CIRunFailedTaskShared struct {
+type ciRunFailedTaskShared struct {
 	Source string   `json:"source"`
 	Lines  []string `json:"lines"`
 }
 
-// CIRunSession mirrors apis.CIRunSessionResponse: how much of the run's
+// ciRunSession mirrors apis.CIRunSessionResponse: how much of the run's
 // session record reached the control plane, per part.
-type CIRunSession struct {
+type ciRunSession struct {
 	Complete bool             `json:"complete"`
-	Session  CIRunSessionPart `json:"session"`
-	Events   CIRunSessionPart `json:"events"`
+	Session  ciRunSessionPart `json:"session"`
+	Events   ciRunSessionPart `json:"events"`
 }
 
-// CIRunSessionPart mirrors apis.CIRunSessionPartResponse.
-type CIRunSessionPart struct {
+// ciRunSessionPart mirrors apis.CIRunSessionPartResponse.
+type ciRunSessionPart struct {
 	Shipped bool  `json:"shipped"`
 	Chunks  int   `json:"chunks"`
 	Bytes   int64 `json:"bytes"`
 	Final   bool  `json:"final"`
 }
 
-// CIRunTiming mirrors apis.CIRunTimingResponse: where one run's wall time went,
+// ciRunTiming mirrors apis.CIRunTimingResponse: where one run's wall time went,
 // stage by stage. Readings are microseconds and each is absent when unmeasured.
-type CIRunTiming struct {
+type ciRunTiming struct {
 	QueueUsec       *int64 `json:"queueUsec,omitempty"`
 	ColdStartUsec   *int64 `json:"coldStartUsec,omitempty"`
 	FetchUsec       *int64 `json:"fetchUsec,omitempty"`
@@ -237,10 +237,10 @@ type CIRunTiming struct {
 	CLIVersion      string `json:"cliVersion,omitempty"`
 }
 
-// CIRunDisk mirrors apis.CIRunDiskResponse: the runner's disk occupancy
+// ciRunDisk mirrors apis.CIRunDiskResponse: the runner's disk occupancy
 // in GiB. Each reading is absent when the runner did not measure it;
 // PeakAt and PeakPhase only ever accompany a PeakGiB.
-type CIRunDisk struct {
+type ciRunDisk struct {
 	PeakGiB       *float64 `json:"peakGiB,omitempty"`
 	PeakAt        string   `json:"peakAt,omitempty"`
 	PeakPhase     string   `json:"peakPhase,omitempty"`
@@ -250,14 +250,14 @@ type CIRunDisk struct {
 	GoModcacheGiB *float64 `json:"goModcacheGiB,omitempty"`
 }
 
-// CIRunCache mirrors reports.CacheEconomics: one run's cache reuse, derived by
+// ciRunCache mirrors reports.CacheEconomics: one run's cache reuse, derived by
 // the control plane from the stored per-task builds record.
 //
 // The two durations are deliberately NOT a "time saved". A task served from
 // cache reports the milliseconds its replay cost, not the minutes the execution
 // it replaced would have taken, so served and executed time are reported as the
 // two measurements they are.
-type CIRunCache struct {
+type ciRunCache struct {
 	Tasks      int   `json:"tasks"`
 	Hits       int   `json:"hits"`
 	Misses     int   `json:"misses"`
@@ -266,7 +266,7 @@ type CIRunCache struct {
 	ExecutedMS int64 `json:"executedMs"`
 }
 
-// CIRunHeartbeat mirrors heartbeats.CIRunHeartbeatResponse: the run's latest
+// ciRunHeartbeat mirrors heartbeats.CIRunHeartbeatResponse: the run's latest
 // liveness sample. AgeSeconds is served by the control plane against its OWN
 // clock, so the CLI renders staleness without comparing a local clock to a
 // remote timestamp. The readings are pointers because an omitted one is "not
@@ -274,7 +274,7 @@ type CIRunCache struct {
 // different fact from a measured zero. Cumulative vs delta is stated by the
 // field name: CPUSeconds/RSSKB are totals, every `*Delta*` field is the change
 // since the producer's previous beat.
-type CIRunHeartbeat struct {
+type ciRunHeartbeat struct {
 	Version         int       `json:"version"`
 	Sequence        int64     `json:"sequence"`
 	Attempt         int       `json:"attempt"`
@@ -419,7 +419,7 @@ type CIStatusResponse struct {
 	// Cache economics of the most recent run: which run they were read
 	// from, and what it reused. Absent when that run stored no builds report.
 	LastRun      string      `json:"lastRun,omitempty"`
-	LastRunCache *CIRunCache `json:"lastRunCache,omitempty"`
+	LastRunCache *ciRunCache `json:"lastRunCache,omitempty"`
 }
 
 // CIStatusDimension mirrors ci_status.CIStatusDimension.
@@ -435,18 +435,18 @@ type CIStatusDimension struct {
 // cilogs.CIRunLogsResponse. NextCursor is an opaque token the CLI passes back
 // verbatim.
 type CIRunLogsResponse struct {
-	Entries     []CILogEntry         `json:"entries"`
+	Entries     []ciLogEntry         `json:"entries"`
 	NextCursor  string               `json:"nextCursor,omitempty"`
 	Diagnostics *CIRunLogDiagnostics `json:"diagnostics,omitempty"`
 }
 
-// CILogEntry mirrors the run log entry the server writes, in the field order
+// ciLogEntry mirrors the run log entry the server writes, in the field order
 // and with the always-written timestamp that `ci logs --output=jsonl` has
 // always printed. delivery-api's generated LogEntry carries the same members,
 // but it marshals its keys alphabetically and drops an absent timestamp, so
 // the CLI keeps this twin and converts each generated entry into it once
 // (ciLogEntryFrom).
-type CILogEntry struct {
+type ciLogEntry struct {
 	Timestamp    time.Time         `json:"timestamp"`
 	Severity     ciSeverity        `json:"severity,omitempty"`
 	SeverityText string            `json:"severityText,omitempty"`
@@ -490,7 +490,7 @@ type CIRunLogDiagnostic struct {
 // AFTER it. Both payloads are optional, so a frame that carries neither still
 // advances the cursor and is otherwise ignored.
 type CIRunLogFrame struct {
-	Entry  *CILogEntry       `json:"entry,omitempty"`
+	Entry  *ciLogEntry       `json:"entry,omitempty"`
 	Run    *CIRunLogRunEvent `json:"run,omitempty"`
 	Cursor string            `json:"cursor"`
 }
@@ -1472,12 +1472,11 @@ func ciLogs(params map[string]any, args []string, workspaceRoot string, env map[
 // threshold and the choice of renderer — resolved once from the flags and then
 // used identically by the history page and the live tail.
 //
-// It exists because the two modes drifted: the tail built its own query and its
-// own emit, so it kept forwarding `--level` to a server that filters on the
-// severity of the TRANSPORT (every protocol line is LOG), and it kept printing
-// raw protocol JSON after the history surface had learned to render it. A single
-// resolved value is what makes "the same flags mean the same thing live and after
-// the fact" a property of the code rather than of two lists staying in step.
+// A single resolved value is what makes "the same flags mean the same thing
+// live and after the fact" a property of the code rather than of two lists
+// staying in step: `--level` is never forwarded to a server that filters on the
+// severity of the TRANSPORT (every protocol line is LOG), and protocol JSON is
+// always rendered.
 type ciLogsView struct {
 	// level is the requested word, kept for the message that explains an empty page.
 	level string
@@ -1491,9 +1490,9 @@ type ciLogsView struct {
 // ciLogView resolves the view from the flags, refusing an unusable level.
 //
 // An unrecognized level is a usage error rather than a silently-ignored filter.
-// The server used to 400 on one; now that the filter is applied client-side,
-// refusing it here is what keeps `--level erro` from quietly printing everything
-// and reading as "nothing was filtered out".
+// The filter is applied client-side, so refusing it here is what keeps
+// `--level erro` from quietly printing everything and reading as "nothing was
+// filtered out".
 func ciLogView(params map[string]any) (ciLogsView, error) {
 	view := ciLogsView{raw: clicore.Truthy(clicore.Param(params, "raw"))}
 	word := strings.TrimSpace(clicore.StringParam(params, "level"))
@@ -1513,16 +1512,16 @@ func ciLogView(params map[string]any) (ciLogsView, error) {
 
 // keep reports whether one entry passes the `--level` threshold, measured on its
 // EFFECTIVE severity (ciEntrySeverity) rather than the severity it arrived with.
-func (v ciLogsView) keep(entry CILogEntry) bool {
+func (v ciLogsView) keep(entry ciLogEntry) bool {
 	return !v.hasLevel || ciEntrySeverity(entry) >= v.threshold
 }
 
 // filter returns the surviving entries and how many the threshold removed.
-func (v ciLogsView) filter(entries []CILogEntry) ([]CILogEntry, int) {
+func (v ciLogsView) filter(entries []ciLogEntry) ([]ciLogEntry, int) {
 	if !v.hasLevel {
 		return entries, 0
 	}
-	kept := make([]CILogEntry, 0, len(entries))
+	kept := make([]ciLogEntry, 0, len(entries))
 	for i := range entries {
 		if v.keep(entries[i]) {
 			kept = append(kept, entries[i])
@@ -1533,7 +1532,7 @@ func (v ciLogsView) filter(entries []CILogEntry) ([]CILogEntry, int) {
 
 // render formats one entry for the human surface: the decoded protocol line, or
 // the verbatim body under --raw.
-func (v ciLogsView) render(entry CILogEntry) string {
+func (v ciLogsView) render(entry ciLogEntry) string {
 	if v.raw {
 		return ciFormatLogLine(entry)
 	}
@@ -1579,7 +1578,7 @@ func ciLogsQuery(params map[string]any) url.Values {
 // terminal.
 func ciFollowLogs(reqCtx context.Context, ctx *clicore.WorkspaceContext, run string, params map[string]any, view ciLogsView, ioctx clicore.IO) error {
 	structured := clicore.StructuredOutput(params)
-	emit := func(entry CILogEntry) {
+	emit := func(entry ciLogEntry) {
 		// The SAME threshold and renderer the history page uses. A tail that filtered
 		// or formatted differently would answer the identical command differently
 		// depending on whether the run had finished.
@@ -1650,7 +1649,7 @@ func ciFollowLogs(reqCtx context.Context, ctx *clicore.WorkspaceContext, run str
 // a clean end, a ciDropError for a transport drop or an idle stream
 // (re-openable), or a surfaced clicore error for a provider refusal (terminal).
 func ciFollowOnce(reqCtx context.Context, ctx *clicore.WorkspaceContext, api *deliveryapiclient.DeliveryClient, run string,
-	query deliveryapiclient.GetV1WorkspacesRunsLogsTailQuery, cursor string, emit func(CILogEntry)) (bool, string, bool, error) {
+	query deliveryapiclient.GetV1WorkspacesRunsLogsTailQuery, cursor string, emit func(ciLogEntry)) (bool, string, bool, error) {
 	if cursor != "" {
 		query.Cursor = &cursor
 	}
@@ -1693,11 +1692,11 @@ func ciFollowOnce(reqCtx context.Context, ctx *clicore.WorkspaceContext, api *de
 	return streamed, lastCursor, done, nil
 }
 
-// ciLogEntryFrom converts a generated log entry into the CILogEntry the history
+// ciLogEntryFrom converts a generated log entry into the ciLogEntry the history
 // page renders, so both surfaces keep one renderer and one level filter. An
 // absent member reads as its zero value.
-func ciLogEntryFrom(entry deliveryapiclient.LogEntry) CILogEntry {
-	return CILogEntry{
+func ciLogEntryFrom(entry deliveryapiclient.LogEntry) ciLogEntry {
+	return ciLogEntry{
 		Timestamp:    deref(entry.Timestamp),
 		Severity:     ciSeverity(deref(entry.Severity)),
 		SeverityText: deref(entry.SeverityText),
@@ -2253,18 +2252,18 @@ const ciTimingsDefaultLimit = 40
 type CIRunTimingsResponse struct {
 	RunID          string            `json:"runId"`
 	SessionID      string            `json:"sessionId,omitempty"`
-	Tasks          []CIRunTimingTask `json:"tasks"`
+	Tasks          []ciRunTimingTask `json:"tasks"`
 	ElidedTasks    int               `json:"elidedTasks"`
 	MaxTasks       int               `json:"maxTasks"`
 	MalformedLines int               `json:"malformedLines"`
 }
 
-// CIRunTimingTask is one row of the timing table.
+// ciRunTimingTask is one row of the timing table.
 //
 // InputDigest is the cache key the scheduler computed for the task. It is absent
 // for a task the scheduler does not cache, and on a table the control plane
 // derived before it recorded the key.
-type CIRunTimingTask struct {
+type ciRunTimingTask struct {
 	Key         string `json:"key"`
 	Project     string `json:"project"`
 	Task        string `json:"task"`
@@ -2282,12 +2281,9 @@ type CIRunTimingTask struct {
 // ciTimings prints ONE run's per-task timeline.
 //
 // It answers the question `insights` cannot: not "what did this run cost" but
-// "WHEN did each task run". The 2026-09-11 analysis that found the critical path
-// — one `go test` process for 21 to 37 libraries, 222 to 338 seconds inside the
-// graph against 26 alone, starting late because a cold run gives the scheduler no
-// duration history — had to replay the task graph locally, because the run log
-// keeps a bounded sample of the task records and the session record died with the
-// Spot VM. This verb is what makes that a read instead of a replay.
+// "WHEN did each task run": the run log keeps a bounded sample of the task
+// records, so the critical path of a run is read from this verb instead of
+// replayed from the task graph locally.
 //
 // With `--against <other-run>` it answers a third question instead: WHY each
 // task of this run executed rather than being served by the cache (see
@@ -3252,7 +3248,7 @@ func ciRenderRunDetail(ioctx clicore.IO, run *CIRunResponse) {
 // ciRenderReuse prints the members a run reused from its reuse channel: where
 // they came from, then each one as `coordinate version (ecosystem)`. A run that
 // reused nothing carries no reuse, and prints nothing.
-func ciRenderReuse(ioctx clicore.IO, reuse *CIRunReuse) {
+func ciRenderReuse(ioctx clicore.IO, reuse *ciRunReuse) {
 	if reuse == nil {
 		return
 	}
@@ -3327,7 +3323,7 @@ func ciTestedLine(run *CIRunResponse) string {
 // ciFailureLine renders the runner's failure attribution as `step (detail)`, or
 // "" when the runner attributed nothing — the caller then prints no line, because
 // an absent attribution is stated by its absence and never by a guessed cause.
-func ciFailureLine(f *CIRunFailure) string {
+func ciFailureLine(f *ciRunFailure) string {
 	if f == nil || strings.TrimSpace(f.Step) == "" {
 		return ""
 	}
@@ -3347,9 +3343,8 @@ func ciFailureLine(f *CIRunFailure) string {
 // gate failed nothing.
 //
 // A list read from the failure digest also says why: an ERROR column,
-// then each task's diagnostics and last output lines. That is the digest the
-// runner used to print into its log, now served by the control plane.
-func ciRenderFailedTasks(ioctx clicore.IO, tasks []CIRunFailedTask, omitted int) {
+// then each task's diagnostics and last output lines.
+func ciRenderFailedTasks(ioctx clicore.IO, tasks []ciRunFailedTask, omitted int) {
 	if len(tasks) == 0 {
 		return
 	}
@@ -3386,7 +3381,7 @@ const ciFailedTaskOutputLines = 10
 
 // ciRenderFailedTaskDetail prints one failed task's diagnostics and last output
 // lines, or nothing for a task that carries neither.
-func ciRenderFailedTaskDetail(ioctx clicore.IO, task *CIRunFailedTask) {
+func ciRenderFailedTaskDetail(ioctx clicore.IO, task *ciRunFailedTask) {
 	if len(task.Diagnostics) == 0 && len(task.Output) == 0 && task.SharedOutput == nil && !task.DetailOmitted {
 		return
 	}
@@ -3435,7 +3430,7 @@ func ciRenderOutputTail(ioctx clicore.IO, label string, lines []string) {
 
 // ciFailedTasksCarryDetail reports whether the run view already names why its
 // tasks failed, which makes the log-derived diagnostics request redundant.
-func ciFailedTasksCarryDetail(tasks []CIRunFailedTask) bool {
+func ciFailedTasksCarryDetail(tasks []ciRunFailedTask) bool {
 	for i := range tasks {
 		if len(tasks[i].Diagnostics) > 0 || len(tasks[i].Output) > 0 || tasks[i].SharedOutput != nil {
 			return true
@@ -3447,7 +3442,7 @@ func ciFailedTasksCarryDetail(tasks []CIRunFailedTask) bool {
 // ciSessionLine renders the session record's delivery account: whether both
 // parts reached the control plane and closed, which is what every derived
 // projection of the run (gate report, timings, failure digest) needs.
-func ciSessionLine(s *CIRunSession) string {
+func ciSessionLine(s *ciRunSession) string {
 	if s == nil {
 		return ""
 	}
@@ -3501,7 +3496,7 @@ func ciVerdictLine(run *CIRunResponse) string {
 	return line
 }
 
-func ciSessionPartText(p CIRunSessionPart) string {
+func ciSessionPartText(p ciRunSessionPart) string {
 	if !p.Shipped {
 		return "not received"
 	}
@@ -3628,7 +3623,7 @@ func ciJoinColumns(cols []string, widths []int) string {
 
 // ciFormatLogLine renders one log entry as `<timestamp>  LEVEL  <body>` for the
 // human surface (no color: the CI log surface stays plain).
-func ciFormatLogLine(entry CILogEntry) string {
+func ciFormatLogLine(entry ciLogEntry) string {
 	ts := ""
 	if !entry.Timestamp.IsZero() {
 		ts = entry.Timestamp.Format(time.RFC3339Nano)
@@ -3667,7 +3662,7 @@ func ciSeverityLabel(sev ciSeverity) string {
 // The sequence and the age are what carry the meaning: an advancing sequence
 // with a small age is a run doing work, a frozen one is a run to look at. The
 // resource readings ride along only when the substrate measured them.
-func ciHeartbeatLine(hb *CIRunHeartbeat) string {
+func ciHeartbeatLine(hb *ciRunHeartbeat) string {
 	if hb == nil {
 		return ""
 	}
@@ -3693,7 +3688,7 @@ func ciHeartbeatLine(hb *CIRunHeartbeat) string {
 // ciTimingLine renders the run's wall-clock decomposition as one line —
 // where the time went, stage by stage — so a slow run names its thief without a
 // log dive. Only measured stages render: an absent reading stays absent.
-func ciTimingLine(t *CIRunTiming) string {
+func ciTimingLine(t *ciRunTiming) string {
 	if t == nil {
 		return ""
 	}
@@ -3735,7 +3730,7 @@ func ciTimingLine(t *CIRunTiming) string {
 // peak against the disk it was measured on, with the phase and clock it fell
 // in, then what stayed resident and the Go caches the gate left behind. Only
 // measured readings render; a run whose runner measured nothing gets no line.
-func ciDiskLine(d *CIRunDisk) string {
+func ciDiskLine(d *ciRunDisk) string {
 	if d == nil {
 		return ""
 	}
@@ -3801,7 +3796,7 @@ func ciFormatUsec(usec int64) string {
 // executed times stay separate because they are two measurements: a cache-served
 // task reports its replay cost, not the execution it replaced, so summing them
 // into a "saved" number would invent a figure the record does not contain.
-func ciCacheLine(cache *CIRunCache) string {
+func ciCacheLine(cache *ciRunCache) string {
 	if cache == nil || cache.Tasks <= 0 {
 		return ""
 	}

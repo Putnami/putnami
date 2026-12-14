@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	regproto "go.putnami.dev/protocol/registry"
@@ -59,7 +61,7 @@ func TestConformance_SeamInvocationTokens(t *testing.T) {
 	// The subcommand must dispatch to the registry-token resolver. Invoked with no
 	// host data it fails with a usage error (see the required-host test) rather
 	// than the "unknown command" default — that proves the wiring.
-	err := RunCommand(regproto.SeamSubcommand, IO{
+	err := RunCommand(regproto.SeamSubcommand, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -80,7 +82,7 @@ func TestConformance_SeamInvocationTokens(t *testing.T) {
 // flag at all — the registry derives it from the caller's identity — so the
 // only thing that can be missing here is the kind.
 func TestConformance_SeamRequiresHostData(t *testing.T) {
-	err := RunCommand(regproto.SeamSubcommand, IO{
+	err := RunCommand(regproto.SeamSubcommand, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -98,7 +100,7 @@ func TestConformance_SeamRequiresHostData(t *testing.T) {
 // narrowed when it was not.
 func TestConformance_SeamRejectsTargetFlags(t *testing.T) {
 	for _, flag := range []string{"--owner-workspace", "--package", "--action", "--channel"} {
-		err := RunCommand(regproto.SeamSubcommand, IO{
+		err := RunCommand(regproto.SeamSubcommand, clicore.IO{
 			Env:    hometest.Env(t.TempDir(), nil),
 			Stdout: func(string) {},
 			Stderr: func(string) {},
@@ -118,7 +120,7 @@ func TestConformance_SeamStdoutPurity(t *testing.T) {
 	home := t.TempDir()
 	fake := newFakeTransport(t)
 	env := hometest.Env(home, nil)
-	if err := RunCommand("login", IO{
+	if err := RunCommand("login", clicore.IO{
 		Env:    env,
 		Stdout: func(string) {},
 		Stderr: func(string) {},
@@ -129,7 +131,7 @@ func TestConformance_SeamStdoutPurity(t *testing.T) {
 	}
 
 	var out []string
-	if err := RunCommand(regproto.SeamSubcommand, IO{
+	if err := RunCommand(regproto.SeamSubcommand, clicore.IO{
 		Env:    env,
 		Stdout: func(line string) { out = append(out, line) },
 		Stderr: func(string) {},
@@ -167,7 +169,7 @@ func TestConformance_SeamRejectsMalformedBearer(t *testing.T) {
 	}
 
 	var out []string
-	err := RunCommand(regproto.SeamSubcommand, IO{
+	err := RunCommand(regproto.SeamSubcommand, clicore.IO{
 		Env:    env,
 		Stdout: func(line string) { out = append(out, line) },
 		Stderr: func(string) {},
@@ -185,7 +187,7 @@ func TestConformance_SeamRejectsMalformedBearer(t *testing.T) {
 // publish-provider name from coming back as a command: a direct invocation is
 // an unknown command.
 func TestConformance_PublishProviderCommandIsGone(t *testing.T) {
-	err := RunCommand(regproto.PublishProviderCommandName, IO{
+	err := RunCommand(regproto.PublishProviderCommandName, clicore.IO{
 		Env:    hometest.Env(t.TempDir(), nil),
 		Stdout: func(line string) { t.Errorf("%s printed %q", regproto.PublishProviderCommandName, line) },
 		Stderr: func(string) {},

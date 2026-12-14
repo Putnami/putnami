@@ -123,7 +123,7 @@ func readReleaseSetRequestFile(path string) (data []byte, returnedErr error) {
 		return nil, releaseSetRequestSizeError()
 	}
 
-	file, err := os.Open(path) //nolint:gosec // G304: absolute path is explicitly supplied by the provider caller and verified before/after open.
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, clicore.NewError("open release-set request file: "+err.Error(), clicore.ExitUsage)
 	}

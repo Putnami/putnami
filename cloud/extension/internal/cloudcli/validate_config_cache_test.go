@@ -300,9 +300,9 @@ func validateConfigOutcomeOf(t *testing.T, root string) string {
 	var stdout []string
 	// The task runs from {projectRoot}.
 	t.Chdir(filepath.Join(root, "apps", "my-app"))
-	err := validateConfigProject(map[string]any{"app": "my-app"}, nil, root, IO{Stdout: func(line string) { stdout = append(stdout, line) }})
+	err := validateConfigProject(map[string]any{"app": "my-app"}, nil, root, clicore.IO{Stdout: func(line string) { stdout = append(stdout, line) }})
 	fmt.Fprintf(&outcome, "validate error: %v\nvalidate stdout: %s\n", err, strings.Join(stdout, "\n"))
-	prepared, err := configcli.PrepareAuthoredConfig(map[string]any{"app": "my-app", "env": "prod"}, nil, root, IO{})
+	prepared, err := configcli.PrepareAuthoredConfig(map[string]any{"app": "my-app", "env": "prod"}, nil, root, clicore.IO{})
 	fmt.Fprintf(&outcome, "prepare error: %v\n", err)
 	if prepared != nil {
 		fmt.Fprintf(&outcome, "schema: %s\nvalues: %s\nmember: %s\n", prepared.SchemaPath, strings.Join(prepared.ValuesPaths, ", "), prepared.Member.Bytes)
@@ -478,7 +478,7 @@ func TestValidateConfigProjectRefusesInputsOutsideItsKey(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(projectDir)
 			var stdout []string
-			err := validateConfigProject(tc.params, nil, root, IO{Stdout: func(line string) { stdout = append(stdout, line) }})
+			err := validateConfigProject(tc.params, nil, root, clicore.IO{Stdout: func(line string) { stdout = append(stdout, line) }})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
@@ -507,7 +507,7 @@ func TestValidateConfigProjectAcceptsAnAliasedWorkingDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(filepath.Join(alias, "apps", "my-app"))
-	if err := validateConfigProject(map[string]any{"app": "my-app"}, nil, alias, IO{Stdout: func(string) {}}); err != nil {
+	if err := validateConfigProject(map[string]any{"app": "my-app"}, nil, alias, clicore.IO{Stdout: func(string) {}}); err != nil {
 		t.Fatalf("aliased working directory refused: %v", err)
 	}
 }
@@ -560,7 +560,7 @@ func TestValidateConfigProjectAcceptsAProviderNamedProject(t *testing.T) {
 		contextFile := filepath.Join(t.TempDir(), "context.json")
 		writeFixtureJSON(t, contextFile, context)
 		t.Chdir(projectDir)
-		return RunCommand("validate-config-project", IO{
+		return RunCommand("validate-config-project", clicore.IO{
 			Env:    map[string]string{"PUTNAMI_WORKSPACE_ROOT": root},
 			Stdout: func(string) {}, Stderr: func(string) {},
 		}, []string{"--putnamiContext", contextFile})

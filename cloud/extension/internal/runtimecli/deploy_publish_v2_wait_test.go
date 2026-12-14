@@ -33,7 +33,7 @@ func (c *fakeClock) Now() time.Time {
 }
 
 // newWaitCtx builds a deployCtx wired to srv with a fake clock so the
-// publish-v2 --wait loop can be driven without real workspace/auth resolution.
+// deploy publish --wait loop can be driven without real workspace/auth resolution.
 func newWaitCtx(srv *httptest.Server, cap *captureIO, clock *fakeClock) *deployCtx {
 	io := cap.io(srv.Client())
 	io.Now = clock.Now
@@ -49,7 +49,7 @@ func newWaitCtx(srv *httptest.Server, cap *captureIO, clock *fakeClock) *deployC
 	}
 }
 
-// waitServer answers the publish-v2 acceptance, then hands every deploy POST
+// waitServer answers the deploy publish acceptance, then hands every deploy POST
 // to deploy with its 1-based call number.
 func waitServer(t *testing.T, deploy func(w http.ResponseWriter, call int)) (*httptest.Server, func() int) {
 	t.Helper()
@@ -92,9 +92,9 @@ func provisioningThenReady(w http.ResponseWriter, call int) {
 // phase transitions to stderr: a Provisioning line up front, then a Ready
 // line once the poll converges.
 func TestDeployPublishV2_WaitEmitsProgress(t *testing.T) {
-	old := DeployPollInterval
-	DeployPollInterval = time.Millisecond
-	defer func() { DeployPollInterval = old }()
+	old := deployPollInterval
+	deployPollInterval = time.Millisecond
+	defer func() { deployPollInterval = old }()
 
 	srv, _ := waitServer(t, provisioningThenReady)
 	defer srv.Close()
@@ -102,7 +102,7 @@ func TestDeployPublishV2_WaitEmitsProgress(t *testing.T) {
 	cap := &captureIO{}
 	ctx := newWaitCtx(srv, cap, newFakeClock(time.Second))
 	if err := deployPublishV2(map[string]any{"wait": true}, ctx, publishV2Fixture(), ctx.IO); err != nil {
-		t.Fatalf("publish-v2 --wait: %v", err)
+		t.Fatalf("deploy publish --wait: %v", err)
 	}
 	stderr := strings.ToLower(strings.Join(cap.stderr, "\n"))
 	if !strings.Contains(stderr, "provisioning") || !strings.Contains(stderr, "ready") {
@@ -113,9 +113,9 @@ func TestDeployPublishV2_WaitEmitsProgress(t *testing.T) {
 // TestDeployPublishV2_WaitProgressSilentUnderStructured pins that progress
 // stays out of --output=jsonl: stdout is the single terminal object.
 func TestDeployPublishV2_WaitProgressSilentUnderStructured(t *testing.T) {
-	old := DeployPollInterval
-	DeployPollInterval = time.Millisecond
-	defer func() { DeployPollInterval = old }()
+	old := deployPollInterval
+	deployPollInterval = time.Millisecond
+	defer func() { deployPollInterval = old }()
 
 	srv, _ := waitServer(t, func(w http.ResponseWriter, _ int) { provisioningThenReady(w, 2) })
 	defer srv.Close()
@@ -123,7 +123,7 @@ func TestDeployPublishV2_WaitProgressSilentUnderStructured(t *testing.T) {
 	cap := &captureIO{}
 	ctx := newWaitCtx(srv, cap, newFakeClock(time.Second))
 	if err := deployPublishV2(map[string]any{"wait": true, "output": "jsonl"}, ctx, publishV2Fixture(), ctx.IO); err != nil {
-		t.Fatalf("publish-v2 --wait --output=jsonl: %v", err)
+		t.Fatalf("deploy publish --wait --output=jsonl: %v", err)
 	}
 	if len(cap.stderr) != 0 {
 		t.Fatalf("structured mode must not emit progress; stderr=%v", cap.stderr)
@@ -138,9 +138,9 @@ func TestDeployPublishV2_WaitProgressSilentUnderStructured(t *testing.T) {
 // rendering the current state, and does not advise a re-run with --wait: a
 // fresh invocation mints a new release id and starts a second rollout.
 func TestDeployPublishV2_WaitTimeoutStillProvisioningExitsNonZero(t *testing.T) {
-	old := DeployPollInterval
-	DeployPollInterval = time.Millisecond
-	defer func() { DeployPollInterval = old }()
+	old := deployPollInterval
+	deployPollInterval = time.Millisecond
+	defer func() { deployPollInterval = old }()
 
 	srv, _ := waitServer(t, func(w http.ResponseWriter, _ int) { provisioningThenReady(w, 1) })
 	defer srv.Close()
@@ -167,9 +167,9 @@ func TestDeployPublishV2_WaitTimeoutStillProvisioningExitsNonZero(t *testing.T) 
 // poll gets a full --timeout after the submit returns, so a slow submit does
 // not turn --wait into a no-wait.
 func TestDeployPublishV2_WaitPollBudgetResetAfterSubmit(t *testing.T) {
-	old := DeployPollInterval
-	DeployPollInterval = time.Millisecond
-	defer func() { DeployPollInterval = old }()
+	old := deployPollInterval
+	deployPollInterval = time.Millisecond
+	defer func() { deployPollInterval = old }()
 
 	srv, calls := waitServer(t, provisioningThenReady)
 	defer srv.Close()
@@ -179,7 +179,7 @@ func TestDeployPublishV2_WaitPollBudgetResetAfterSubmit(t *testing.T) {
 	// before the first poll; the reset gives the poll a fresh 2m.
 	ctx := newWaitCtx(srv, cap, newFakeClock(90*time.Second))
 	if err := deployPublishV2(map[string]any{"wait": true, "timeout": "2m"}, ctx, publishV2Fixture(), ctx.IO); err != nil {
-		t.Fatalf("publish-v2 --wait after submit budget reset: %v", err)
+		t.Fatalf("deploy publish --wait after submit budget reset: %v", err)
 	}
 	if got := calls(); got < 2 {
 		t.Fatalf("poll never ran (calls=%d): the readiness budget was not reset after submit", got)

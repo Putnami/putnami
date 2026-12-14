@@ -37,9 +37,9 @@ const (
 	driftValueMismatch         = "value-mismatch"
 )
 
-// DriftEntry is one leaf-level divergence for structured output. Committed and
+// driftEntry is one leaf-level divergence for structured output. Committed and
 // Published hold schema-projected non-secret values, never secret plaintext.
-type DriftEntry struct {
+type driftEntry struct {
 	Block     string `json:"block"`
 	Key       string `json:"key"`
 	Kind      string `json:"kind"`
@@ -47,13 +47,13 @@ type DriftEntry struct {
 	Published any    `json:"published,omitempty"`
 }
 
-// DriftEvidence is the credential-free comparison of the committed config with
+// driftEvidence is the credential-free comparison of the committed config with
 // the published config plane that `cloud config drift` reports.
-type DriftEvidence struct {
+type driftEvidence struct {
 	CommittedFingerprint string       `json:"committed_fingerprint,omitempty"`
 	PublishedFingerprint string       `json:"published_fingerprint,omitempty"`
 	Drift                bool         `json:"drift,omitempty"`
-	Entries              []DriftEntry `json:"entries,omitempty"`
+	Entries              []driftEntry `json:"entries,omitempty"`
 }
 
 // suppressedEntry is one divergence a managed layer legitimately owns, so it is
@@ -155,9 +155,9 @@ type configDriftInspection struct {
 	blocks       []schemaBlock
 	schemaSource string
 	valuesPaths  []string
-	entries      []DriftEntry
+	entries      []driftEntry
 	suppressed   []suppressedEntry
-	evidence     DriftEvidence
+	evidence     driftEvidence
 }
 
 func inspectConfigDrift(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) (*configDriftInspection, error) {
@@ -193,11 +193,11 @@ func inspectConfigDrift(params map[string]any, workspaceRoot string, env map[str
 	if err != nil {
 		return nil, fmt.Errorf("fingerprint config drift inputs: %w", err)
 	}
-	evidence := DriftEvidence{
+	evidence := driftEvidence{
 		CommittedFingerprint: fingerprints.Committed,
 		PublishedFingerprint: fingerprints.Published,
 		Drift:                len(entries) > 0,
-		Entries:              append(make([]DriftEntry, 0, len(entries)), entries...),
+		Entries:              append(make([]driftEntry, 0, len(entries)), entries...),
 	}
 	return &configDriftInspection{
 		ctx:          ctx,
@@ -316,7 +316,7 @@ func driftCtxWithBearer(params map[string]any, workspaceRoot string, env map[str
 	if err != nil {
 		return nil, err
 	}
-	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), SecretsDefaultEnvironment))
+	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), secretsDefaultEnvironment))
 	return &secretsCtx{
 		workspaceID:  clicore.StringValue(link["workspace_id"]),
 		controlPlane: clicore.ControlPlaneBaseURL(params, env, clicore.StringValue(link["control_plane_url"])),
@@ -362,8 +362,8 @@ func driftSchemaBlocks(params map[string]any, ctx *secretsCtx, workspaceRoot str
 // It returns the reportable drift entries AND the divergences an active managed
 // layer legitimately owns, so the caller can print the suppressed set instead of
 // dropping it silently.
-func computeConfigDrift(blocks []schemaBlock, committed, published map[string]any, managedPaths map[string]managedOwnership) ([]DriftEntry, []suppressedEntry) {
-	var entries []DriftEntry
+func computeConfigDrift(blocks []schemaBlock, committed, published map[string]any, managedPaths map[string]managedOwnership) ([]driftEntry, []suppressedEntry) {
+	var entries []driftEntry
 	var suppressed []suppressedEntry
 	for _, block := range blocks {
 		committedLeaves := map[string]any{}
@@ -388,11 +388,11 @@ func computeConfigDrift(blocks []schemaBlock, committed, published map[string]an
 			}
 			switch kind {
 			case driftCommittedNotPublished:
-				entries = append(entries, DriftEntry{Block: block.Path, Key: key, Kind: kind, Committed: cVal})
+				entries = append(entries, driftEntry{Block: block.Path, Key: key, Kind: kind, Committed: cVal})
 			case driftPublishedNotCommitted:
-				entries = append(entries, DriftEntry{Block: block.Path, Key: key, Kind: kind, Published: pVal})
+				entries = append(entries, driftEntry{Block: block.Path, Key: key, Kind: kind, Published: pVal})
 			case driftValueMismatch:
-				entries = append(entries, DriftEntry{Block: block.Path, Key: key, Kind: kind, Committed: cVal, Published: pVal})
+				entries = append(entries, driftEntry{Block: block.Path, Key: key, Kind: kind, Committed: cVal, Published: pVal})
 			}
 		}
 	}
@@ -661,9 +661,9 @@ func driftValuesEqual(a, b any) bool {
 
 // driftReportLines renders the human, per-block/per-direction drift report,
 // followed by the plane-owned keys the check suppressed.
-func driftReportLines(ctx *secretsCtx, entries []DriftEntry, suppressed []suppressedEntry) []string {
+func driftReportLines(ctx *secretsCtx, entries []driftEntry, suppressed []suppressedEntry) []string {
 	lines := []string{fmt.Sprintf("Config drift for %s/%s (%d difference(s)):", ctx.app, ctx.environment, len(entries))}
-	order, byBlock := groupByBlock(entries, func(e DriftEntry) string { return e.Block })
+	order, byBlock := groupByBlock(entries, func(e driftEntry) string { return e.Block })
 	for _, block := range order {
 		lines = append(lines, "  block "+block+":")
 		for _, e := range byBlock[block] {
@@ -744,7 +744,7 @@ func driftScalar(value any) string {
 // driftError is the non-zero exit when drift exists. It mirrors
 // requireCompleteError's ExitAPI so the CI gate treats an actionable drift the
 // same as a never-published block.
-func driftError(ctx *secretsCtx, entries []DriftEntry) error {
+func driftError(ctx *secretsCtx, entries []driftEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}

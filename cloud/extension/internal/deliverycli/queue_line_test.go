@@ -91,7 +91,7 @@ func TestQueueList(t *testing.T) {
 		t.Fatalf("json list: %v, %d lines", run.err, len(run.lines))
 	}
 	var envelope struct {
-		Data CIQueueLine `json:"data"`
+		Data ciQueueLine `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(run.lines[0]), &envelope); err != nil {
 		t.Fatalf("json = %s: %v", run.lines[0], err)

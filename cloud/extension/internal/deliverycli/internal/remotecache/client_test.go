@@ -18,8 +18,8 @@ var (
 	keyPublish = strings.Repeat("c", cache.KeyLength)
 )
 
-func sampleInputs() []KeyInput {
-	return []KeyInput{
+func sampleInputs() []keyInput {
+	return []keyInput{
 		{Key: keyBuild, Extension: "@putnami/typescript", Task: "build~transpile", Project: "web", DurationMs: 60_000, SizeBytes: 5_000_000},
 		{Key: keyCheap, Task: "build~transpile", Project: "web", DurationMs: 50, SizeBytes: 1000},        // cheap: shared all the same
 		{Key: keyPublish, Task: "publish~npm", Project: "web", DurationMs: 60_000, SizeBytes: 5_000_000}, // side-effecting
@@ -165,7 +165,7 @@ func TestNegotiate_EmptyKeysShortCircuits(t *testing.T) {
 
 	c := NewClient(srv.URL, "tok", WithHTTPClient(srv.Client()))
 	// Only ineligible inputs → empty request.
-	req := c.BuildRequest([]KeyInput{{Key: keyPublish, Task: "publish~npm", DurationMs: 9999}})
+	req := c.BuildRequest([]keyInput{{Key: keyPublish, Task: "publish~npm", DurationMs: 9999}})
 	resp, err := c.Negotiate(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Negotiate: %v", err)

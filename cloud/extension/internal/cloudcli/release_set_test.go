@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
@@ -48,7 +50,7 @@ func TestReleaseSetProviderManifestAndDispatch(t *testing.T) {
 		t.Fatalf("cloud-release-set task args = %#v", args)
 	}
 
-	err = RunCommand("release-set", IO{
+	err = RunCommand("release-set", clicore.IO{
 		Env: map[string]string{}, Stdout: func(string) {}, Stderr: func(string) {},
 	}, []string{"invalid"})
 	if err == nil || !strings.Contains(err.Error(), "cloud release-set requires exactly") || strings.Contains(err.Error(), "unknown @putnami/cloud command") {

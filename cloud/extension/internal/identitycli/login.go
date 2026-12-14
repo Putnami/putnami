@@ -161,16 +161,16 @@ func Login(params map[string]any, env map[string]string, ioctx clicore.IO) (Logi
 	}
 }
 
-// DeviceRecordType names the record putnami cloud login writes under
+// deviceRecordType names the record putnami cloud login writes under
 // --output=jsonl before it waits.
-const DeviceRecordType = "device_authorization"
+const deviceRecordType = "device_authorization"
 
 // writeDeviceRecord writes the one record a host reads to hand the code to an
 // approver: the user code, where to enter it, and how long it lasts. It never
 // carries the device code, which only this process may exchange.
 func writeDeviceRecord(ioctx clicore.IO, device map[string]any) {
 	record := map[string]any{
-		"type":                      DeviceRecordType,
+		"type":                      deviceRecordType,
 		"user_code":                 clicore.ValueString(device, "user_code"),
 		"verification_uri":          clicore.ValueString(device, "verification_uri"),
 		"verification_uri_complete": clicore.ValueString(device, "verification_uri_complete"),

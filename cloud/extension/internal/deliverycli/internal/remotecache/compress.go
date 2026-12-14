@@ -307,7 +307,7 @@ func decompressBlobReader(r io.Reader) (io.Reader, error) {
 	if err != nil {
 		// Fewer than two bytes available (tiny or empty blob): it cannot be gzip,
 		// which needs a multi-byte header. Pass the bytes through unchanged.
-		return br, nil //nolint:nilerr // a short blob is valid, not an error
+		return br, nil
 	}
 	if magic[0] == gzipMagic[0] && magic[1] == gzipMagic[1] {
 		return gzip.NewReader(br)

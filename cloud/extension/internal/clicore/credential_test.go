@@ -193,8 +193,8 @@ func TestSessionUsable(t *testing.T) {
 		{"expired, renewable", &StoredToken{AccessToken: "a", RefreshToken: "r", ExpiresAt: now.Add(-time.Hour).Format(time.RFC3339Nano)}, true},
 		{"expired", &StoredToken{AccessToken: "a", ExpiresAt: now.Add(-time.Hour).Format(time.RFC3339Nano)}, false},
 	} {
-		if got := SessionUsable(tc.auth, now); got != tc.want {
-			t.Errorf("%s: SessionUsable = %v, want %v", tc.name, got, tc.want)
+		if got := sessionUsable(tc.auth, now); got != tc.want {
+			t.Errorf("%s: sessionUsable = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

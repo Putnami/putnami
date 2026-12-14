@@ -17,9 +17,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// PublishDefaultEnvironment is the env used when `--env` is unset, matching
+// publishDefaultEnvironment is the env used when `--env` is unset, matching
 // the secrets command.
-const PublishDefaultEnvironment = "prod"
+const publishDefaultEnvironment = "prod"
 
 const publishConfigPlaceholder = "__PUTNAMI_CONFIG_REQUIRED__"
 
@@ -140,11 +140,9 @@ type schemaField struct {
 	MapValues []schemaField
 }
 
-// PublishConfig backs `putnami cloud config publish`. It fills the three
-// schema-gated PUT/POST endpoints — schemas first, then per-block configs —
-// from artifacts the upstream `putnami publish` (which freezes at v0.1.0-
-// fb17ed0b and has no extension hook) would otherwise leave unpushed.
-// Secrets stay user-managed via `cloud secrets set`; see plan Phase D.
+// PublishConfig backs `putnami cloud config publish` outside a managed release
+// set: it registers the schemas, then puts the values of each block. Secrets
+// stay user-managed via `cloud secrets set`.
 func PublishConfig(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	return publishConfig(params, args, workspaceRoot, env, ioctx)
 }
@@ -360,7 +358,7 @@ func newPublishCtxForApp(params map[string]any, workspaceRoot string, env map[st
 	if err != nil {
 		return nil, err
 	}
-	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), PublishDefaultEnvironment))
+	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), publishDefaultEnvironment))
 	workspaceID := clicore.StringValue(link["workspace_id"])
 	authToken := clicore.NewBearer("")
 	if !clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {

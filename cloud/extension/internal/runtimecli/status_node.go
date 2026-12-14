@@ -6,11 +6,11 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
-// EnvDoctorStatusNodeFrom folds an env doctor table into the node
+// envDoctorStatusNodeFrom folds an env doctor table into the node
 // `putnami cloud env doctor` prints: one child per prerequisite. A
 // missing prerequisite fails the environment; a row that could not be
 // checked leaves it unknown, which fails the command only under --strict.
-func EnvDoctorStatusNodeFrom(result EnvDoctorResult) clicore.StatusNode {
+func envDoctorStatusNodeFrom(result envDoctorResult) clicore.StatusNode {
 	node := clicore.StatusNode{
 		ID:    "env.doctor",
 		Title: "env doctor " + result.Environment,
@@ -18,7 +18,7 @@ func EnvDoctorStatusNodeFrom(result EnvDoctorResult) clicore.StatusNode {
 	}
 	ok := 0
 	for _, row := range result.Rows {
-		child := EnvDoctorRowNode(row)
+		child := envDoctorRowNode(row)
 		node.Children = append(node.Children, child)
 		if child.State == clicore.StatusOK {
 			ok++
@@ -44,12 +44,12 @@ func EnvDoctorStatusNodeFrom(result EnvDoctorResult) clicore.StatusNode {
 	return node
 }
 
-// EnvDoctorRowNode maps one prerequisite onto the shared scale: ok is ok,
+// envDoctorRowNode maps one prerequisite onto the shared scale: ok is ok,
 // missing is failing, degraded is degraded, anything else could not be
 // checked and is unknown.
 // The title is the row id, the name the fixes refer to ("see oci-binding");
 // a multi-line fix reads as one line.
-func EnvDoctorRowNode(row EnvDoctorRow) clicore.StatusNode {
+func envDoctorRowNode(row EnvDoctorRow) clicore.StatusNode {
 	node := clicore.StatusNode{
 		ID: "env.doctor." + row.ID, Title: row.ID,
 		Detail: statusOneLine(row.Detail), Fix: statusOneLine(row.Fix),

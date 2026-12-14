@@ -362,9 +362,9 @@ func TestFoldRunKeepsAnArtifactWithLinesItCannotDecode(t *testing.T) {
 	assertSameRows(t, batch, complete)
 }
 
-// The artifact keeps the CLI's own line bound, MaxArtifactLineBytes, not the
+// The artifact keeps the CLI's own line bound, maxArtifactLineBytes, not the
 // stdout cap: a result line over MaxLineBytes folds, and a line over
-// MaxArtifactLineBytes is counted and skipped while the rest still folds.
+// maxArtifactLineBytes is counted and skipped while the rest still folds.
 func TestFoldRunKeepsTheLineCapOnTheArtifact(t *testing.T) {
 	session := readVerboseSession(t)
 	const identity = `"identity":{"key":"/libs/big:test~test","scope":"project","project":{"id":"/libs/big","name":"libs/big"},` +
@@ -372,7 +372,7 @@ func TestFoldRunKeepsTheLineCapOnTheArtifact(t *testing.T) {
 	large := []byte(`{"protocolVersion":2,"record":"task:event","time":"2026-10-27T22:18:16Z",` + identity +
 		`,"event":{"type":"result","message":"` + strings.Repeat("x", 2*MaxLineBytes) +
 		`","data":{"testSummary":{"passed":3,"failed":0,"skipped":0,"total":3}}}}`)
-	oversized := []byte(`{"protocolVersion":2,"record":"task:event","pad":"` + strings.Repeat("x", MaxArtifactLineBytes) + `"}`)
+	oversized := []byte(`{"protocolVersion":2,"record":"task:event","pad":"` + strings.Repeat("x", maxArtifactLineBytes) + `"}`)
 	artifact := beforeFinalLine(session, large, oversized)
 
 	batch, note := FoldRun(sessionWorkspace(t, verboseSessionID, artifact), liveStream(session))

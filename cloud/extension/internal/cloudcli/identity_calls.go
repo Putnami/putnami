@@ -26,7 +26,7 @@ func bearerContext(token string) stdcontext.Context {
 // for the link.
 func asWorkspace(answered *identityapi.Workspace2, target string) (*identityapi.Workspace2, error) {
 	if answered == nil {
-		return nil, newError("invalid JSON response from "+target, ExitAPI)
+		return nil, clicore.NewError("invalid JSON response from "+target, clicore.ExitAPI)
 	}
 	return answered, nil
 }
@@ -34,7 +34,7 @@ func asWorkspace(answered *identityapi.Workspace2, target string) (*identityapi.
 // readWorkspace reads one workspace the caller may link (GET
 // /v1/workspaces/{workspace}).
 func readWorkspace(httpClient *http.Client, controlURL, accessToken, workspaceID string) (*identityapi.Workspace2, error) {
-	target := controlURL + "/v1/workspaces/" + urlPathEscape(workspaceID)
+	target := controlURL + "/v1/workspaces/" + clicore.URLPathEscape(workspaceID)
 	identity, err := identityClient(httpClient, controlURL)
 	if err != nil {
 		return nil, err

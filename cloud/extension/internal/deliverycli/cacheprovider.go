@@ -1099,7 +1099,7 @@ func (s *providerSession) restore(req *cache.ProviderRequest, p *cache.RestorePa
 		Result:   cacheResult.result.Result,
 		Manifest: cacheResult.result.Manifest,
 	}
-	if cache.ProviderProtocolHasProvenance(req.ProtocolVersion) && s.provenanceEnabled() {
+	if cache.ProviderProtocolHasProvenance(req.ProtocolVersion) {
 		result.Producer = cacheResult.provenance.Producer
 		result.ProducerIdentity = cacheResult.provenance.ProducerIdentity
 		result.Channel = cacheResult.provenance.Channel
@@ -1298,37 +1298,20 @@ func (s *providerSession) negotiateKeys(mode cache.Mode, keys []string) (map[str
 	return s.negotiate(nreq)
 }
 
-// negotiate preserves the shared HTTP cache response for v1 sessions and asks
-// for Cloud provenance only after the provider-RPC v2 handshake selected it.
+// negotiate asks Cloud for provenance with every cache entry it returns.
 // Each outcome carries the time the request was sent.
 func (s *providerSession) negotiate(req *cache.NegotiateRequest) (map[string]providerCacheResult, error) {
 	at := s.now()
-	if s.provenanceEnabled() {
-		response, err := s.client.NegotiateWithProvenance(s.ctx, req)
-		if err != nil {
-			return nil, err
-		}
-		indexed := remotecache.Index(response.Response)
-		out := make(map[string]providerCacheResult, len(indexed))
-		for key, result := range indexed {
-			out[key] = providerCacheResult{result: result, provenance: response.Provenance[key], mode: req.Mode, at: at}
-		}
-		return out, nil
-	}
-	response, err := s.client.Negotiate(s.ctx, req)
+	response, err := s.client.NegotiateWithProvenance(s.ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	indexed := remotecache.Index(response)
+	indexed := remotecache.Index(response.Response)
 	out := make(map[string]providerCacheResult, len(indexed))
 	for key, result := range indexed {
-		out[key] = providerCacheResult{result: result, mode: req.Mode, at: at}
+		out[key] = providerCacheResult{result: result, provenance: response.Provenance[key], mode: req.Mode, at: at}
 	}
 	return out, nil
-}
-
-func (s *providerSession) provenanceEnabled() bool {
-	return cache.ProviderProtocolHasProvenance(s.providerProtocolVersion)
 }
 
 // upload queues a freshly built entry for the uploader (see cacheupload.go):
