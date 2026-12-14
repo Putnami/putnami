@@ -224,7 +224,7 @@ With no target, a feature branch targets the projects impacted against the trunk
 
 `--debug` implies `--verbose`. `putnami --version` (`-V`) prints the CLI version.
 
-A core command that does not declare a flag refuses it: `putnami projects list --dry-run` fails. `--profile` resolves from the flag, then `PUTNAMI_PROFILE`, then the workspace `profile`, then `dev`.
+A core command that does not declare a flag refuses it: `putnami projects list --dry-run` fails. The project selection flags (`--all`, `--impacted`, `--projects`, `--tag`, `--exclude-tag`, `--baseline`) and `--no-cache` follow the same rule: `putnami telemetry on --impacted` fails, and `putnami help <command>` lists the ones a command takes. `--profile` resolves from the flag, then `PUTNAMI_PROFILE`, then the workspace `profile`, then `dev`.
 
 A flag goes after the full command: `putnami <command> [subcommand] [options]`. Before the command word (`putnami -v projects list`) or between a command and its subcommand, it is a usage error.
 

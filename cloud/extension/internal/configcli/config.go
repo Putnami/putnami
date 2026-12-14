@@ -484,7 +484,6 @@ type configResolveResult struct {
 	Workspace   string `json:"workspace"`
 	App         string `json:"app"`
 	Environment string `json:"environment"`
-	Version     string `json:"version,omitempty"`
 	// MissingBlocks lists the non-secret config keys declared in the published
 	// schema that resolved to "missing" — declared but never published.
 	// Additive: emitted in structured output alongside the resolved config so a
@@ -509,9 +508,6 @@ func configResolveWithCtx(ctx *secretsCtx, params map[string]any, ioctx clicore.
 		"appName":     ctx.app,
 		"environment": ctx.environment,
 	}
-	if version := clicore.StringParam(params, "version"); version != "" {
-		body["version"] = version
-	}
 	if clicore.Truthy(clicore.Param(params, "reveal-secrets", "revealSecrets")) {
 		if err := requireRevealApproval(params, ioctx, ctx.app+"/"+ctx.environment+" config"); err != nil {
 			return nil, err
@@ -532,7 +528,6 @@ func configResolveWithCtx(ctx *secretsCtx, params map[string]any, ioctx clicore.
 		Workspace:      ctx.workspaceID,
 		App:            ctx.app,
 		Environment:    ctx.environment,
-		Version:        clicore.StringParam(params, "version"),
 	}, nil
 }
 

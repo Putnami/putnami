@@ -347,7 +347,23 @@ _putnami_completions() {
     if [[ ${value_slot} -eq 1 ]]; then
         _putnami_reply ${structured_values[@]+"${structured_values[@]}"}
     elif [[ "${prev}" == "--projects" ]]; then
-        _putnami_reply ${project_targets[@]+"${project_targets[@]}"}
+        # A core command takes --projects only as one of its own flags.
+        local takes_targets=1
+        if [[ ${on_core_root} -eq 1 ]]; then
+            takes_targets=0
+            _putnami_flags_for "${path}"
+            local own_flag
+            for own_flag in ${_putnami_words[@]+"${_putnami_words[@]}"}; do
+                if [[ "${own_flag}" == "--projects" ]]; then
+                    takes_targets=1
+                fi
+            done
+        fi
+        if [[ ${takes_targets} -eq 1 ]]; then
+            _putnami_reply ${project_targets[@]+"${project_targets[@]}"}
+        else
+            COMPREPLY=()
+        fi
 `)
 	if ctx.offersGlobalFlag("--exclude") {
 		iox.Fprintf(w, `    elif [[ "${prev}" == "--exclude" ]]; then
@@ -377,7 +393,7 @@ complete -F _putnami_completions putnami
 
 func writeBashGlobalFlagValueCases(w io.Writer, ctx completionContext) {
 	for _, flag := range ctx.valueGlobalFlags() {
-		if flag.JobOnly {
+		if flag.RequiresDeclaration() {
 			iox.Fprintf(w, "        %s) _putnami_words=(%s); if [[ \"$2\" == 1 ]]; then _putnami_words=(); fi; return 0 ;;\n", bashQuote(flag.Long), bashWords(flag.Values))
 			continue
 		}

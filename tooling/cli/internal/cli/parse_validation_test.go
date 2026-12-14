@@ -983,6 +983,78 @@ func TestStructuredCommandRefusesAJobFlagItDoesNotRead(t *testing.T) {
 	}
 }
 
+// TestStructuredCommandRefusesASelectionFlagItDoesNotRead covers the
+// core-declared half of the strictness policy: a core command with a cataloged
+// path refuses a project selection flag or --no-cache that its own entry does
+// not declare, and keeps accepting the ones it declares and the flags every
+// command takes.
+func TestStructuredCommandRefusesASelectionFlagItDoesNotRead(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-core-command-refuses-a-selection-flag-it-does-not-read")
+
+	refused := []struct {
+		args []string
+		flag string
+	}{
+		{[]string{"telemetry", "on", "--impacted"}, "--impacted"},
+		{[]string{"projects", "list", "--all"}, "--all"},
+		{[]string{"projects", "list", "--projects", "api"}, "--projects"},
+		{[]string{"projects", "list", "--baseline", "main"}, "--baseline"},
+		{[]string{"sessions", "list", "--tag", "go"}, "--tag"},
+		{[]string{"tree", "fingerprint", "--exclude-tag", "go"}, "--exclude-tag"},
+		{[]string{"extensions", "install", "--no-cache"}, "--no-cache"},
+		{[]string{"impact-plan", "lint", "--base", "main", "--impacted"}, "--impacted"},
+		{[]string{"impact-plan", "lint", "--base", "main", "--baseline", "main"}, "--baseline"},
+		{[]string{"impact-plan", "lint", "--base", "main", "--projects", "/apps/api"}, "--projects"},
+		{[]string{"impact-plan", "lint", "--base", "main", "--all"}, "--all"},
+		{[]string{"cache", "verify", "--no-cache"}, "--no-cache"},
+		{[]string{"doctor", "--all"}, "--all"},
+		{[]string{"deps", "add", "zod", "--impacted"}, "--impacted"},
+		{[]string{"context", "pack", "--projects", "api"}, "--projects"},
+	}
+	for _, tc := range refused {
+		parsed := ParseArgs(tc.args, nil, nil)
+		if !errors.Is(parsed.Err, cmderr.ErrUsage) {
+			t.Errorf("ParseArgs(%v) error = %v, want a usage error", tc.args, parsed.Err)
+			continue
+		}
+		for _, want := range []string{tc.flag, "does not take", "putnami help "} {
+			if !strings.Contains(parsed.Err.Error(), want) {
+				t.Errorf("ParseArgs(%v) error = %q, want it to contain %q", tc.args, parsed.Err, want)
+			}
+		}
+	}
+
+	accepted := [][]string{
+		{"impact-plan", "lint", "--base", "main", "--no-cache"},
+		{"install", "--no-cache"},
+		{"init", "--no-cache"},
+		{"deps", "--tag", "go"},
+		{"deps", "install", "--tag", "go", "--exclude-tag", "web", "--no-cache"},
+		{"deps", "add", "zod", "--projects", "api", "--no-cache"},
+		{"deps", "rm", "zod", "--projects", "api"},
+		{"deps", "prune", "--projects", "api"},
+		{"cache", "clean", "--all"},
+		{"cache", "verify", "--impacted", "--baseline", "main", "--tag", "go", "--exclude-tag", "web"},
+		{"context", "map", "--projects", "api", "--impacted", "--baseline", "main"},
+		{"context", "pack", "--impacted"},
+		{"doctor", "--projects", "api"},
+		{"help", "--all"},
+		// A bare root with no default subcommand answers a selection flag
+		// with its subcommands; TestCacheDryRunIsRefusedAtParse keeps a
+		// job-only flag refused there.
+		{"cache", "--all"},
+		{"tree", "--impacted"},
+		{"projects", "list", "--output", "json", "--verbose", "--no-color"},
+		{"projects", "list", "--providers", "install"},
+	}
+	for _, args := range accepted {
+		if parsed := ParseArgs(args, nil, nil); parsed.Err != nil {
+			t.Errorf("ParseArgs(%v) error = %v, want none", args, parsed.Err)
+		}
+	}
+}
+
 // TestParseArgs_ExtensionsInstallAcceptsChannel checks that `extensions
 // install` accepts --channel, as init does.
 func TestParseArgs_ExtensionsInstallAcceptsChannel(t *testing.T) {

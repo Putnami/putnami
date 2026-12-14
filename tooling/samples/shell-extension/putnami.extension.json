@@ -13,7 +13,7 @@
       "LIBRARY_PATH": { "class": "machine" },
       "PKG_CONFIG_PATH": { "class": "machine" }
     },
-    "pathTools": ["make", "cc"]
+    "pathTools": ["make", "cc", "jq"]
   },
   "commands": {
     "build": {

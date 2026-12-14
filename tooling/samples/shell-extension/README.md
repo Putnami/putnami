@@ -20,10 +20,13 @@ shell-extension/
 
 1. **Manifest** (`putnami.extension.json`) declares jobs with embedded `flags` — the SDK generates CLI commands from these definitions instead of requiring TypeScript modules.
 
-2. **Executables** (`bin/build`, `bin/test`) receive:
-   - `--putnamiContext <file>` — JSON file with workspace, project, and parameter context
-   - `--output jsonl` — output mode flag
-   - Job-specific flags (e.g., `--target release`, `--verbose`)
+2. **Executables** (`bin/build`, `bin/test`) receive one argument,
+   `--putnamiContext <file>`: a JSON file with the workspace, project and job
+   parameters. A flag the manifest declares, such as `--target` or
+   `--test-verbose`, never reaches the command line: its value, else the
+   project's option, else the manifest default, is the job parameter of the
+   same name. `context_param` reads one with `jq`, which the manifest lists in
+   `pathTools`; without `jq`, the job fails.
 
 3. **JSONL events** are emitted on stdout following the protocol specification. The `putnami-jsonl.sh` helper library provides emit functions for all event types.
 

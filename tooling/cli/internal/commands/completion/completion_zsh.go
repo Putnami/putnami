@@ -119,14 +119,14 @@ _putnami() {
 
 	iox.Fprintf(w, "    )\n\n    global_flags=(\n")
 	for _, flag := range ctx.globalFlags {
-		if !flag.JobOnly {
+		if !flag.RequiresDeclaration() {
 			iox.Fprintf(w, "        %s\n", bashQuote(zshFlagSpec(
 				flag.Long, flag.Description, flag.ValueName, zshGlobalSpecValues(ctx, flag))))
 		}
 	}
 	iox.Fprintf(w, "    )\n\n    job_global_flags=(\n")
 	for _, flag := range ctx.globalFlags {
-		if flag.JobOnly {
+		if flag.RequiresDeclaration() {
 			iox.Fprintf(w, "        %s\n", bashQuote(zshFlagSpec(
 				flag.Long, flag.Description, flag.ValueName, zshGlobalSpecValues(ctx, flag))))
 		}
@@ -243,6 +243,20 @@ _putnami() {
                         _describe -t values 'value' cmd_values
                     fi
                 elif [[ "${prev}" == "--projects" ]]; then
+                    # A core command takes --projects only as one of its own
+                    # flags.
+                    local takes_targets=1
+                    if (( on_core_root )); then
+                        takes_targets=0
+                        _putnami_flags_for "${path}"
+                        local own_flag
+                        for own_flag in "${reply[@]}"; do
+                            if [[ "${own_flag}" == '--projects['* ]]; then
+                                takes_targets=1
+                            fi
+                        done
+                    fi
+                    if (( takes_targets )); then
                         _describe -t project-ids 'project ID' project_ids
                         _describe -t project-names 'project name' projects
                         _describe -t project-names 'project name' project_basenames
@@ -250,6 +264,7 @@ _putnami() {
 	if len(ctx.aliases) > 0 {
 		iox.Fprintf(w, "                        _describe -t aliases 'project alias' project_aliases\n")
 	}
+	iox.Fprintf(w, "                    fi\n")
 	if ctx.offersGlobalFlag("--exclude") {
 		iox.Fprintf(w, `                    elif [[ "${prev}" == "--exclude" ]]; then
                         # --exclude matches project names, and a core command
@@ -431,7 +446,7 @@ func zshFlagSpec(long, description, valueName string, values []string) string {
 
 func writeZshGlobalFlagValueCases(w io.Writer, ctx completionContext) {
 	for _, flag := range ctx.valueGlobalFlags() {
-		if flag.JobOnly {
+		if flag.RequiresDeclaration() {
 			iox.Fprintf(w, "        %s) reply=(%s); if [[ \"$2\" == 1 ]]; then reply=(); fi; return 0 ;;\n", bashQuote(flag.Long), bashWords(flag.Values))
 			continue
 		}

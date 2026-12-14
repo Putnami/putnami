@@ -1506,9 +1506,8 @@ record once the code is approved. The record never carries the device code.
 generation first. After authorization, the
 command prints the active identity when `/userinfo` or token claims provide one
 and suggests `putnami cloud setup` when the current repository is not configured
-yet. `--workspace` on login is ignored; use
-`putnami cloud setup --workspace <id>` to select the repository's cloud
-workspace.
+yet. Login selects no workspace: `putnami cloud setup --workspace <id>` selects
+the repository's cloud workspace.
 
 `putnami cloud setup` verifies the workspace already recorded in the root
 manifest when present. `putnami cloud setup --workspace <id>` selects or joins

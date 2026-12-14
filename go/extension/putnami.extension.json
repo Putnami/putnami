@@ -594,10 +594,6 @@
         { "command": "build", "if": "params.image" }
       ],
       "flags": {
-        "docker-registry": {
-          "type": "string",
-          "description": "Publish target compatibility flag; local packaging ignores it"
-        },
         "docker-tag": {
           "type": "string",
           "description": "Extra local alias next to the content-addressed tag: a bare tag tags the project's image, a reference holding ':' or '/' is used as given"
@@ -636,10 +632,6 @@
         "go": { "type": "boolean", "default": false, "description": "Prepare Go module for publishing" },
         "docker": { "type": "boolean", "default": false, "description": "Build Docker image" },
         "deployment": { "type": "boolean", "default": false, "description": "Write the workload's deployment declaration to <project>/.gen/deployment.json, the payload of a release-set member of kind deployment" },
-        "binary-name": {
-          "type": "string",
-          "description": "Binary name for the 'binary' channel"
-        },
         "describe-entrypoint": {
           "type": "string",
           "description": "Package path to run for build-time describe/OpenAPI generation"

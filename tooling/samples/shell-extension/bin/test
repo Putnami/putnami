@@ -2,7 +2,10 @@
 # Sample extension: test job.
 #
 # Invoked by Putnami as:
-#   bin/test --putnamiContext <file> --output jsonl [--verbose] [--filter <name>]
+#   bin/test --putnamiContext <file>
+#
+# Its flags, --test-verbose (-l) and --filter, arrive as job parameters in the
+# context file, which context_param reads.
 
 set -euo pipefail
 
@@ -12,19 +15,12 @@ source "$SCRIPT_DIR/putnami-jsonl.sh"
 
 # --- Parse arguments ---
 CONTEXT_FILE=""
-OUTPUT_MODE="jsonl"
-VERBOSE="false"
-FILTER=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --putnamiContext) CONTEXT_FILE="$2"; shift 2 ;;
-    --output)        OUTPUT_MODE="$2"; shift 2 ;;
-    --verbose|-v)    VERBOSE="true"; shift ;;
-    --no-verbose)    VERBOSE="false"; shift ;;
-    --filter)        FILTER="$2"; shift 2 ;;
     --help|-h)
-      echo "Usage: test --putnamiContext <file> [--verbose] [--filter <name>]" >&2
+      echo "Usage: test --putnamiContext <file>" >&2
       exit 0
       ;;
     *)               shift ;;
@@ -38,6 +34,8 @@ fi
 
 # --- Read context ---
 parse_context "$CONTEXT_FILE"
+context_param VERBOSE test-verbose false
+context_param FILTER filter ""
 
 if [ -z "$PUTNAMI_CTX_PROJECT_NAME" ]; then
   emit_log "warn" "Test requires a project context"

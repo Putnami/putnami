@@ -289,14 +289,14 @@ func (s *helpScope) flagCategories() []flagCategory {
 
 // flagCategoriesFor is flagCategories for the help of the core command at path:
 // it also drops each global flag that command refuses
-// (commandmeta.RefusesGlobalFlag), and each job-only one it declares, which its
-// Command Flags list.
+// (commandmeta.RefusesGlobalFlag), and each one it takes only by declaring it,
+// which its Command Flags list.
 func (s *helpScope) flagCategoriesFor(path string) []flagCategory {
 	categories := s.flagCategories()
 	out := make([]flagCategory, 0, len(categories))
 	for _, category := range categories {
 		flags := slices.DeleteFunc(slices.Clone(category.Flags), func(flag flagInfo) bool {
-			return commandmeta.RefusesGlobalFlag(path, flag.Long) || (flag.JobOnly && declaresFlag(path, flag.Long))
+			return commandmeta.RefusesGlobalFlag(path, flag.Long) || (flag.RequiresDeclaration && declaresFlag(path, flag.Long))
 		})
 		if len(flags) > 0 {
 			out = append(out, flagCategory{Name: category.Name, Flags: flags})

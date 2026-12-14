@@ -6,7 +6,10 @@
 # library for JSONL event emission.
 #
 # Invoked by Putnami as:
-#   bin/build --putnamiContext <file> --output jsonl [--target release] [--clean]
+#   bin/build --putnamiContext <file>
+#
+# Its flags, --target and --clean, arrive as job parameters in the context
+# file, which context_param reads.
 
 set -euo pipefail
 
@@ -16,19 +19,12 @@ source "$SCRIPT_DIR/putnami-jsonl.sh"
 
 # --- Parse arguments ---
 CONTEXT_FILE=""
-OUTPUT_MODE="jsonl"
-TARGET="release"
-CLEAN="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --putnamiContext) CONTEXT_FILE="$2"; shift 2 ;;
-    --output)        OUTPUT_MODE="$2"; shift 2 ;;
-    --target)        TARGET="$2"; shift 2 ;;
-    --clean)         CLEAN="true"; shift ;;
-    --no-clean)      CLEAN="false"; shift ;;
     --help|-h)
-      echo "Usage: build --putnamiContext <file> [--target debug|release] [--clean]" >&2
+      echo "Usage: build --putnamiContext <file>" >&2
       exit 0
       ;;
     *)               shift ;;
@@ -42,6 +38,8 @@ fi
 
 # --- Read context ---
 parse_context "$CONTEXT_FILE"
+context_param TARGET target release
+context_param CLEAN clean false
 
 if [ -z "$PUTNAMI_CTX_PROJECT_NAME" ]; then
   emit_log "warn" "Build requires a project context"

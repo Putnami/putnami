@@ -34,6 +34,7 @@ var catalog = []Command{
 		Flags: []Flag{
 			{Long: "--base", Type: FlagValue, ValueName: "<commit>", Description: "Required base commit or ref; emitted as its full immutable commit SHA"},
 			{Long: "--head", Type: FlagValue, ValueName: "<commit>", Description: "Optional head commit or ref; it must resolve to the checked-out HEAD"},
+			{Long: "--no-cache", Description: "Plan every task as a cache miss"},
 		},
 		Examples: []string{
 			"putnami impact-plan test,build --base origin/main --output=json",
@@ -73,12 +74,13 @@ var catalog = []Command{
 		Category:    "Projects",
 		Summary:     "Create a project from template",
 		Description: "Create a project from template",
-		Usage:       "putnami projects create <name> --template <template> [--path <path>] [--channel <channel>] [--force]",
+		Usage:       "putnami projects create <name> --template <template> [--path <path>] [--channel <channel>] [--force] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--template", Type: FlagValue, ValueName: "<template>", Description: "Template to scaffold from"},
 			{Long: "--path", Type: FlagValue, ValueName: "<path>", Description: "Workspace-relative project path"},
 			{Long: "--channel", Type: FlagValue, ValueName: "<channel>", Description: "Resolve the template, the project setup and the dependency install on one release channel (default: PUTNAMI_CHANNEL, then the channel the CLI was installed from, then latest)"},
 			{Long: "--force", Description: "Overwrite an existing project directory"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Positionals: []Positional{{Name: "name", Required: true}},
 		Examples: []string{
@@ -167,11 +169,12 @@ var catalog = []Command{
 		Category:    "Projects",
 		Summary:     "Sync projects from disk",
 		Description: "Sync project references from disk into workspace configuration",
-		Usage:       "putnami projects sync [--prune] [--skip-install] [--dry-run]",
+		Usage:       "putnami projects sync [--prune] [--skip-install] [--dry-run] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--prune", Description: "Drop config entries whose project directory no longer exists"},
 			{Long: "--skip-install", Description: "Do not run dependency installation after syncing"},
 			{Long: "--dry-run", Description: "Show the changes without applying them"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Examples: []string{
 			"putnami projects sync",
@@ -245,9 +248,10 @@ var catalog = []Command{
 		Category:    "Workspace",
 		Summary:     "Install extensions and dependencies",
 		Description: "Run workspace-level installation: extensions, templates (if configured), and dependencies",
-		Usage:       "putnami install [--latest]",
+		Usage:       "putnami install [--latest] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--latest", Description: "Ignore the lock file and resolve the latest extension and template versions"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Examples: []string{
 			"putnami install",
@@ -262,7 +266,7 @@ var catalog = []Command{
 		Category:    "Workspace",
 		Summary:     "Upgrade CLI, extensions, and dependencies",
 		Description: "Upgrade the CLI, extensions, templates, and framework dependencies in one command; a channel resolves on each ecosystem's own registry",
-		Usage:       "putnami upgrade [--global] [--cli] [--extensions] [--deps] [--channel <stable|canary>] [--release <rs_id> --namespace <namespace>] [--version <version>] [--from-source] [--dry-run] [--continue-on-error]",
+		Usage:       "putnami upgrade [--global] [--cli] [--extensions] [--deps] [--channel <stable|canary>] [--release <rs_id> --namespace <namespace>] [--version <version>] [--from-source] [--dry-run] [--continue-on-error] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--global", Short: "-g", Description: "Upgrade the global CLI in ~/.putnami/bin instead of the workspace pin; inside a workspace the other phases still run, outside one only the CLI is upgraded (alias: -g)"},
 			{Long: "--cli", Description: "Only upgrade the CLI binary"},
@@ -275,6 +279,7 @@ var catalog = []Command{
 			{Long: "--from-source", Description: "Build the CLI from this workspace's source and install it as the active binary, bypassing the download channel (self-host escape hatch; combine with --global to replace the global CLI)"},
 			{Long: "--dry-run", Description: "Resolve and print the upgrade plan without modifying files"},
 			{Long: "--continue-on-error", Description: "Run the remaining upgrade phases after one fails"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Examples: []string{
 			"putnami upgrade",
@@ -322,7 +327,7 @@ var catalog = []Command{
 		Path:        "workspace init",
 		Kind:        KindStructured,
 		Description: "Initialize a new workspace, or adopt the repository it runs in: declare and install the language extensions, then synchronize the projects their markers mark. Without --extension, --from or --project, init proposes the languages whose markers it finds (asked in a terminal, all preselected; without one it declares nothing and names the command), points a monorepo tool's repository at --from, and declares typescript in a directory with no marker",
-		Usage:       "putnami init [<project>] [--workspace <name>] [--extension <language>[,<language>...] | --from <bazel|moon|nx|pants|rush|turbo> [--mode <import|delegate>] [--import <path>,<path>] [--apply]] [--project <name>] [--template <template>] [--project-path <path>] [--channel <channel>] [--force]",
+		Usage:       "putnami init [<project>] [--workspace <name>] [--extension <language>[,<language>...] | --from <bazel|moon|nx|pants|rush|turbo> [--mode <import|delegate>] [--import <path>,<path>] [--apply]] [--project <name>] [--template <template>] [--project-path <path>] [--channel <channel>] [--force] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--workspace", Type: FlagValue, ValueName: "<name>", Description: "Workspace name override"},
 			{Long: "--extension", Type: FlagValue, ValueName: "<languages>", Description: "Languages to declare, such as rust or rust,java (ts and py name typescript and python): each one's extension is installed, and its projects synchronized when the repository holds its markers"},
@@ -335,6 +340,7 @@ var catalog = []Command{
 			{Long: "--project-path", Type: FlagValue, ValueName: "<path>", Description: "Workspace-relative path for the initial project"},
 			{Long: "--channel", Type: FlagValue, ValueName: "<channel>", Description: "Resolve the extensions, the template and the starter dependencies on one release channel (default: PUTNAMI_CHANNEL, then the channel the CLI was installed from, then latest)"},
 			{Long: "--force", Description: "Reinitialize an existing workspace"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Positionals: []Positional{{Name: "project"}},
 		Examples: []string{
@@ -708,7 +714,12 @@ var catalog = []Command{
 		Category:    "Dependencies",
 		Summary:     "Install project dependencies",
 		Description: "Install project dependencies by delegating to extension-provided installers",
-		Usage:       "putnami deps install [--tag <tags>] [--exclude-tag <tags>]",
+		Usage:       "putnami deps install [--tag <tags>] [--exclude-tag <tags>] [--no-cache]",
+		Flags: []Flag{
+			{Long: "--tag", Type: FlagValue, ValueName: "<tags>", Description: "Install the dependencies of the projects that carry these tags"},
+			{Long: "--exclude-tag", Type: FlagValue, ValueName: "<tags>", Description: "Leave out the projects that carry these tags"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
+		},
 		Examples: []string{
 			"putnami deps install",
 			"putnami deps install --tag go",
@@ -721,9 +732,11 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Summary:     "Add a dependency to a project",
 		Description: "Add a dependency to one project's language manifest through the deps-edit job of the project's extension",
-		Usage:       "putnami deps add <module>[@version] [--projects <name>] [--dry-run]",
+		Usage:       "putnami deps add <module>[@version] [--projects <name>] [--dry-run] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--dry-run", Description: "Print the planned edit and change nothing"},
+			{Long: "--projects", Type: FlagValue, ValueName: "<name>", Description: "The project to edit, by name or ID; default is the sole project whose extension edits dependencies"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Examples: []string{
 			"putnami deps add golang.org/x/text@latest",
@@ -738,9 +751,11 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Summary:     "Remove a dependency from a project",
 		Description: "Remove a dependency from one project's language manifest through the deps-edit job of the project's extension",
-		Usage:       "putnami deps remove <module> [--projects <name>] [--dry-run]",
+		Usage:       "putnami deps remove <module> [--projects <name>] [--dry-run] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--dry-run", Description: "Print the planned edit and change nothing"},
+			{Long: "--projects", Type: FlagValue, ValueName: "<name>", Description: "The project to edit, by name or ID; default is the sole project whose extension edits dependencies"},
+			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
 		Examples: []string{
 			"putnami deps remove golang.org/x/text",
@@ -755,9 +770,11 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Summary:     "Remove declared dependency edges no import backs",
 		Description: "Remove the dependency edges a project declares and none of its imports uses, from the provider view the last install or build recorded",
-		Usage:       "putnami deps prune [--projects <name>] [--dry-run]",
+		Usage:       "putnami deps prune [--projects <name>] [--dry-run] [--no-cache]",
 		Flags: []Flag{
 			{Long: "--dry-run", Description: "List the edges to remove and change nothing"},
+			{Long: "--projects", Type: FlagValue, ValueName: "<name>", Description: "Prune only the edges of this project, by name or ID; default is every project"},
+			{Long: "--no-cache", Description: "Run the install jobs a manifest edit triggers without the task cache"},
 		},
 		Examples: []string{
 			"putnami deps prune",
@@ -788,6 +805,9 @@ var catalog = []Command{
 		Summary:     "Clear this repo's shared build cache",
 		Description: "Delete cached build artifacts from this repo's shared store (affects all worktrees of the repo); --all clears every repo's store",
 		Usage:       "putnami cache clean [--all]",
+		Flags: []Flag{
+			{Long: "--all", Description: "Clear every repository's store, not only this one's"},
+		},
 		Examples: []string{
 			"putnami cache clean",
 			"putnami cache clean --all",
@@ -818,8 +838,14 @@ var catalog = []Command{
 		Category:    "Dependencies",
 		Summary:     "Verify cache determinism and restore equivalence",
 		Description: "Run the workspace gate tasks (the blocking commands of putnami.ci.json; lint, test and build without one) twice in isolated worktrees, compare cache keys and captured artifacts, restore the first run into a pristine tree, and fail on undeclared writes or live-versus-hit differences; declared ambient key inputs are reported without failing",
-		Usage:       "putnami cache verify [--projects <selector> | --impacted | --all] [--exclude <names>] [--impacted-strict] [--profile <profile>] [--retry <n>] [--cpu-policy <policy>] [--trace-profile <path>] [--continue-on-error] [--output <format>]",
+		Usage:       "putnami cache verify [--projects <selector> | --impacted | --all] [--tag <tags>] [--exclude-tag <tags>] [--baseline <branch>] [--exclude <names>] [--impacted-strict] [--profile <profile>] [--retry <n>] [--cpu-policy <policy>] [--trace-profile <path>] [--continue-on-error] [--output <format>]",
 		Flags: []Flag{
+			{Long: "--projects", Type: FlagValue, ValueName: "<selector>", Description: "Verify these projects"},
+			{Long: "--impacted", Description: "Verify the projects affected by git changes"},
+			{Long: "--all", Description: "Verify every project (the default)"},
+			{Long: "--tag", Type: FlagValue, ValueName: "<tags>", Description: "Verify only the projects that carry these tags"},
+			{Long: "--exclude-tag", Type: FlagValue, ValueName: "<tags>", Description: "Leave out the projects that carry these tags"},
+			{Long: "--baseline", Type: FlagValue, ValueName: "<branch>", Description: "Git baseline for --impacted"},
 			{Long: "--exclude", Type: FlagValue, ValueName: "<names>", Description: "Leave these projects out of the verified runs"},
 			{Long: "--impacted-strict", Description: "Fail when the --impacted baseline can't be resolved"},
 			{Long: "--profile", Type: FlagValue, ValueName: "<profile>", Description: "Deployment profile the verified runs use: dev | test | production", Values: []string{"dev", "test", "production"}},
@@ -907,7 +933,12 @@ var catalog = []Command{
 		Category:    "Configuration",
 		Summary:     "Print the workspace orientation map",
 		Description: "Print the workspace orientation map, built in memory from committed artifacts (project manifests, schema/openapi.json, schema/config.jsonschema.json, READMEs, and the workspace docs tree): Markdown by default, and with --output=json the map document as data. --projects and --impacted narrow the printed projects. Byte-deterministic on an unchanged tree. It writes no file, and a build writes no map",
-		Usage:       "putnami context map [--projects <list>] [--impacted] [--output <format>]",
+		Usage:       "putnami context map [--projects <list>] [--impacted [--baseline <branch>]] [--output <format>]",
+		Flags: []Flag{
+			{Long: "--projects", Type: FlagValue, ValueName: "<list>", Description: "Print only these projects"},
+			{Long: "--impacted", Description: "Print only the projects affected by git changes"},
+			{Long: "--baseline", Type: FlagValue, ValueName: "<branch>", Description: "Git baseline for --impacted"},
+		},
 		Examples: []string{
 			"putnami context map",
 			"putnami context map --output=json",
@@ -924,11 +955,13 @@ var catalog = []Command{
 		Category:    "Configuration",
 		Summary:     "Print each project's agent-context document, or a task's page",
 		Description: "Print one deterministic agent-context document per project: its identity and graph, composition roots, commands, config and contracts. --output=json returns the documents as data, and --project narrows them to one project. With --task <name>, print instead, in one output under 15 KB, the page doc/build-a-<name>.md of a @putnami package the project depends on, then the AI.md and guides of its @putnami packages and the installed skills; a page over the bound prints whole, without them, with a warning; --output=json returns the task, the project, the sources and the content. A task no package ships lists the tasks they ship, or names the install or the installed versions. With --files <paths>, or --impacted for the files the change carries, print instead only the checks that apply to those files: the decisions whose checks read them, the requirements and budgets their tests prove, and the architecture domains whose dependencies they declare, each section bounded and naming its command. It writes no file",
-		Usage:       "putnami context pack [--project <selector>] [--task <name>] [--files <paths>] [--impacted] [--output <format>]",
+		Usage:       "putnami context pack [--project <selector>] [--task <name>] [--files <paths>] [--impacted [--baseline <branch>]] [--output <format>]",
 		Flags: []Flag{
 			{Long: "--project", Type: FlagValue, ValueName: "<selector>", Description: "Project ID, path, or name; default is every workspace project, or with --task the one project whose packages ship the task"},
 			{Long: "--task", Type: FlagValue, ValueName: "<name>", Description: "Print the page doc/build-a-<name>.md of a @putnami package the project depends on, such as web-app or postgres-api, and its references"},
 			{Long: "--files", Type: FlagValue, ValueName: "<paths>", Description: "Comma-separated workspace-relative files: print only the checks that apply to them"},
+			{Long: "--impacted", Description: "Pack only the projects affected by git changes"},
+			{Long: "--baseline", Type: FlagValue, ValueName: "<branch>", Description: "Git baseline for --impacted"},
 		},
 		Examples: []string{
 			"putnami context pack",
@@ -954,6 +987,7 @@ var catalog = []Command{
 		Flags: []Flag{
 			{Long: "--profile", Type: FlagValue, ValueName: "<profile>", Description: "Deployment profile to evaluate under (dev|test|production); production is strictest"},
 			{Long: "--project", Type: FlagValue, ValueName: "<selector>", Description: "Project ID, path, or name (comma-separated); default is every workspace project"},
+			{Long: "--projects", Type: FlagValue, ValueName: "<selector>", Description: "Same as --project, which wins when both are given"},
 			{Long: "--machine", Type: FlagBool, Description: "Report the one-minute load per logical CPU, or unknown, instead of the readiness preflight; takes neither --profile nor --project"},
 			{Long: "--environment", Type: FlagBool, Description: "Report, for the selected projects, the inherited variables their extensions' environment catalogs class with the line to write for a contradicting setting, the machine files that exist and each unlocked source, instead of the readiness preflight; read-only, takes no --profile"},
 		},
@@ -1299,8 +1333,9 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Summary:     "Show help for a command",
 		Description: "Show help for putnami, for one command, or for the whole CLI in man or Markdown format",
-		Usage:       "putnami help [<command>] [<subcommand>] [--man] [--markdown]",
+		Usage:       "putnami help [<command>] [<subcommand>] [--all] [--man] [--markdown]",
 		Flags: []Flag{
+			{Long: "--all", Description: "Outside a workspace, print every command and flag instead of the short start"},
 			{Long: "--man", Description: "Render the full reference as a man page"},
 			{Long: "--markdown", Description: "Render the full reference as Markdown"},
 		},
@@ -1373,6 +1408,16 @@ func HelpRenderFlags() []GlobalFlag {
 //     that declares the flag does not make it shared. A flag is not JobOnly
 //     when most core commands read it, directly or through the lifecycle jobs
 //     they run.
+//   - CoreDeclared marks a flag the job commands read and only some core
+//     commands do: the project selection (--all, --impacted, --projects,
+//     --tag, --exclude-tag, --baseline) and --no-cache. A core command with a
+//     known catalog path refuses it unless its own entry declares it, as it
+//     refuses a JobOnly flag, so `putnami telemetry on --impacted` is a usage
+//     error. Help and completion still list it, since the core commands that
+//     declare it read it. A flag with neither mark is accepted by every
+//     command: output, color, verbosity, help and version, --credential-fd,
+//     and --providers, which the bootstrap reads before any command runs to
+//     relaunch the pinned CLI and to fetch lock-pinned extensions.
 //   - Values enumerate what completion offers for a FlagValue flag. Leave it nil
 //     when the value is unbounded (a path, a project selector, a count): an
 //     incomplete candidate list reads as "these are the only values".
@@ -1393,18 +1438,18 @@ var globalFlags = []GlobalFlag{
 	{Long: "--plan", Description: "Show execution plan without running", Category: "Common", JobOnly: true},
 	{Long: "--help", Short: "-h", Description: "Show help", Category: "Common"},
 
-	{Long: "--all", Description: "All projects", Category: "Project Selection", Delivery: DeliveredToInteractive},
-	{Long: "--impacted", Description: "Projects affected by git changes", Category: "Project Selection"},
-	{Long: "--projects", Type: FlagValue, ValueName: "<list>", Description: "Comma-separated project names", Category: "Project Selection", Delivery: DeliveredToInteractive},
-	{Long: "--tag", Type: FlagValue, ValueName: "<tags>", Description: "Filter by tags", Category: "Project Selection"},
-	{Long: "--exclude-tag", Type: FlagValue, ValueName: "<tags>", Description: "Exclude by tags", Category: "Project Selection"},
+	{Long: "--all", Description: "All projects", Category: "Project Selection", Delivery: DeliveredToInteractive, CoreDeclared: true},
+	{Long: "--impacted", Description: "Projects affected by git changes", Category: "Project Selection", CoreDeclared: true},
+	{Long: "--projects", Type: FlagValue, ValueName: "<list>", Description: "Comma-separated project names", Category: "Project Selection", Delivery: DeliveredToInteractive, CoreDeclared: true},
+	{Long: "--tag", Type: FlagValue, ValueName: "<tags>", Description: "Filter by tags", Category: "Project Selection", CoreDeclared: true},
+	{Long: "--exclude-tag", Type: FlagValue, ValueName: "<tags>", Description: "Exclude by tags", Category: "Project Selection", CoreDeclared: true},
 	{Long: "--exclude", Type: FlagValue, ValueName: "<names>", Description: "Exclude by name", Category: "Project Selection", JobOnly: true},
-	{Long: "--baseline", Type: FlagValue, ValueName: "<branch>", Description: "Custom git baseline for --impacted; a job command with no target or --all implies --impacted", Category: "Project Selection", Delivery: DeliveredToInteractive},
+	{Long: "--baseline", Type: FlagValue, ValueName: "<branch>", Description: "Custom git baseline for --impacted; a job command with no target or --all implies --impacted", Category: "Project Selection", Delivery: DeliveredToInteractive, CoreDeclared: true},
 	{Long: "--impacted-strict", Description: "Fail when baseline can't be resolved", Category: "Project Selection", JobOnly: true},
 
 	{Long: "--providers", Type: FlagValue, ValueName: "<list>", Description: "Credentials to ask the credential provider for: install, publish (comma list)", Category: "Execution", Values: []string{"install", "publish"}, Providers: []string{registry.CredentialProviderCommand}},
 	{Long: runcredential.Flag, Type: FlagValue, ValueName: "<n>", Description: runcredential.FlagDescription, Category: "Execution"},
-	{Long: "--no-cache", Description: "Force re-execution (skip cache)", Category: "Execution", Delivery: DeliveredToEvery},
+	{Long: "--no-cache", Description: "Force re-execution (skip cache)", Category: "Execution", Delivery: DeliveredToEvery, CoreDeclared: true},
 	{Long: "--no-cache-projects", Type: FlagValue, ValueName: "<list>", Description: "Force re-execution of these projects only", Category: "Execution", JobOnly: true},
 	{Long: "--cache-trust", Type: FlagValue, ValueName: "<policy>", Description: "Remote cache trust: ci | any | none", Category: "Execution", Values: []string{"ci", "any", "none"}, Providers: []string{cache.ProviderCommandName}, JobOnly: true},
 	{Long: "--continue-on-error", Description: "Don't abort on first failure", Category: "Execution", JobOnly: true},

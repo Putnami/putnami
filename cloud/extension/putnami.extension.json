@@ -815,10 +815,6 @@
           "type": "string",
           "default": "openid profile email apikeys:write agency.read agency.audit",
           "description": "OAuth scopes to request. apikeys:write enables registry token minting; agency.read enables the hosted Agency reads; agency.audit enables the shared audit attestations."
-        },
-        "workspace": {
-          "type": "string",
-          "description": "Deprecated and ignored. Use `putnami cloud setup --workspace <id>`."
         }
       },
       "run": [
@@ -2451,10 +2447,6 @@
           "type": "boolean",
           "default": false,
           "description": "Merge plaintext secrets into the resolved config after confirmation or --yes."
-        },
-        "app-version": {
-          "type": "string",
-          "description": "Optional app version dimension."
         },
         "with-secrets": {
           "type": "boolean",

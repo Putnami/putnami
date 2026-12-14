@@ -101,7 +101,9 @@ func TestCatalog_DetailFromResolvesWithoutChains(t *testing.T) {
 
 // usageOmittedFlags records flags a command accepts but deliberately leaves out
 // of its usage line, so the flag↔usage check below cannot rot into a lie.
-var usageOmittedFlags = map[string]string{}
+var usageOmittedFlags = map[string]string{
+	"doctor --projects": "the global selection doctor also reads; its usage spells --project",
+}
 
 func TestCatalog_FlagsAgreeWithUsage(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "the-catalog-is-unique-rooted-and-well-formed")

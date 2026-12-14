@@ -1171,10 +1171,6 @@
           "type": "string",
           "description": "Custom npm registry URL"
         },
-        "docker-registry": {
-          "type": "string",
-          "description": "Publish target compatibility flag; local packaging ignores it"
-        },
         "docker-tag": {
           "type": "string",
           "description": "Extra local tag of the image: a bare tag (v1.0.0) tags the project's image, a reference holding : or / (tasks-api:local) is used as given"

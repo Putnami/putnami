@@ -27,8 +27,7 @@
       "standalone": true
     },
     "package": {
-      "archives": true,
-      "binary-name": "putnami-cloud"
+      "archives": true
     },
     "publish": {
       "archives": true,

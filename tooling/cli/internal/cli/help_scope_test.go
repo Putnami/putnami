@@ -428,15 +428,18 @@ func TestHelpListsTheJobFlagsOnlyWithAJobCommand(t *testing.T) {
 			return names
 		}
 		list := listed("projects list")
-		for _, flag := range []string{"--dry-run", "--continue-on-error", "--serve-env", "--max-parallel", "--watch"} {
+		for _, flag := range []string{"--dry-run", "--continue-on-error", "--serve-env", "--max-parallel", "--watch", "--no-cache", "--projects", "--impacted", "--all"} {
 			if slices.Contains(list, flag) {
 				t.Errorf("help projects list lists %s, which the command refuses", flag)
 			}
 		}
-		for _, flag := range []string{"--no-cache", "--projects", "--output"} {
+		for _, flag := range []string{"--output", "--json", "--verbose"} {
 			if !slices.Contains(list, flag) {
 				t.Errorf("help projects list omits %s, which the command accepts", flag)
 			}
+		}
+		if add := listed("deps add"); slices.Contains(add, "--projects") {
+			t.Errorf("help deps add lists --projects among the global options; its own Command Flags declare it")
 		}
 		if sync := listed("projects sync"); slices.Contains(sync, "--dry-run") {
 			t.Errorf("help projects sync lists --dry-run among the global options; its own Command Flags declare it")

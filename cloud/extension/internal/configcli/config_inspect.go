@@ -297,9 +297,6 @@ func configRunDeclared(ctx *secretsCtx, params map[string]any, ioctx clicore.IO)
 		return err
 	}
 	body := map[string]any{"appName": ctx.app, "environment": ctx.environment}
-	if version := clicore.StringParam(params, "version"); version != "" {
-		body["version"] = version
-	}
 	resolved, err := ctx.configAPI().resolveConfigs(body, ctx.workspaceID)
 	if err != nil {
 		return mapConfigError(err, ctx, "resolve")

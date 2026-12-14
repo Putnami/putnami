@@ -41,9 +41,6 @@ func Login(params map[string]any, env map[string]string, ioctx clicore.IO) (Logi
 		scope = "openid profile email apikeys:write agency.read agency.audit"
 	}
 	body := map[string]any{"client_id": clientID, "scope": scope}
-	if workspaceID := clicore.ScalarStringParam(params, "workspace", "workspaceId"); workspaceID != "" {
-		ioctx.Stderr("warning: --workspace on `putnami cloud login` is deprecated and ignored; run `putnami cloud setup --workspace <id>` instead")
-	}
 
 	device, err := requestDeviceAuthorization(ioctx.Client, endpoints.DeviceAuthorizationURL, body)
 	if err != nil {

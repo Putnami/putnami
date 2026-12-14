@@ -106,11 +106,6 @@ function __putnami_job_target
     not __putnami_is_help; and __putnami_seen_from $argv
 end
 
-# --projects takes a project target on every command but help.
-function __putnami_target_flag
-    not __putnami_leading_flag; and not __putnami_is_help
-end
-
 # Job commands
 `, strings.Join(fishQuoteAll(ctx.coreRoots()), " "), strings.Join(fishQuoteAll(ctx.helpNames()), " "))
 
@@ -160,6 +155,7 @@ end
 	writeFishGlobalFlags(w, ctx)
 
 	iox.Fprintf(w, "\n# Structured command flags\n")
+	projectTargets := fishProjectTargets(ctx)
 	keys := make([]string, 0, len(ctx.structuredFlags))
 	for key := range ctx.structuredFlags {
 		keys = append(keys, key)
@@ -192,6 +188,11 @@ end
 					option += " -s " + short
 				}
 			}
+			if flag.Long == "--projects" && len(projectTargets) > 0 {
+				// A core command that declares --projects takes the
+				// targets a job command does.
+				option += " -a " + fishArguments(projectTargets...)
+			}
 			iox.Fprintln(w, option)
 		}
 	}
@@ -219,6 +220,16 @@ end
 	}
 }
 
+// fishProjectTargets is every target form ResolveTarget understands: IDs,
+// names, basenames, and aliases.
+func fishProjectTargets(ctx completionContext) []string {
+	targets := make([]string, 0, len(ctx.projectIDs)+len(ctx.projects)+len(ctx.projectBasenames)+len(ctx.aliases))
+	targets = append(targets, ctx.projectIDs...)
+	targets = append(targets, ctx.projects...)
+	targets = append(targets, ctx.projectBasenames...)
+	return append(targets, aliasNames(ctx.aliases)...)
+}
+
 // writeFishGlobalFlags declares the global flags.
 func writeFishGlobalFlags(w io.Writer, ctx completionContext) {
 	// A flag that takes a value is declared required (-r) and, unless its value
@@ -227,14 +238,10 @@ func writeFishGlobalFlags(w io.Writer, ctx completionContext) {
 	// project targets for --projects, the project names for --exclude, and none
 	// for a flag whose value is free. Several entries for one flag merge their
 	// arguments where their conditions hold.
-	projectTargets := make([]string, 0, len(ctx.projectIDs)+len(ctx.projects)+len(ctx.projectBasenames)+len(ctx.aliases))
-	projectTargets = append(projectTargets, ctx.projectIDs...)
-	projectTargets = append(projectTargets, ctx.projects...)
-	projectTargets = append(projectTargets, ctx.projectBasenames...)
-	projectTargets = append(projectTargets, aliasNames(ctx.aliases)...)
+	projectTargets := fishProjectTargets(ctx)
 	for _, flag := range ctx.globalFlags {
 		condition := fishCondition("__putnami_no_leading_flag")
-		if flag.JobOnly {
+		if flag.RequiresDeclaration() {
 			condition = fishCondition("__putnami_job_flag")
 		}
 		name := fishQuote(strings.TrimPrefix(flag.Long, "--"))
@@ -253,9 +260,10 @@ func writeFishGlobalFlags(w io.Writer, ctx completionContext) {
 		iox.Fprintln(w, option)
 		if flag.Long == "--projects" && len(projectTargets) > 0 {
 			// --projects accepts any target form ResolveTarget understands:
-			// IDs, names, basenames, and aliases. Help takes no project target.
+			// IDs, names, basenames, and aliases. A core command, help
+			// included, takes it only as one of its own flags.
 			iox.Fprintf(w, "complete -c putnami -n %s -l %s -d %s -x -a %s\n",
-				fishCondition("__putnami_target_flag"), name, fishQuote(flag.Description), fishArguments(projectTargets...))
+				condition, name, fishQuote(flag.Description), fishArguments(projectTargets...))
 		}
 	}
 }

@@ -84,9 +84,6 @@ func cmdImpactPlan(env *commandEnv) error {
 	if env.Sub != "" || len(parsed.positionals) != 1 {
 		return usageErrorf("impact-plan takes exactly one command list: run `putnami impact-plan <commands> --base <commit>`")
 	}
-	if env.Global.Baseline != "" || env.Global.Impacted || env.Global.Projects != "" || env.Global.All {
-		return usageErrorf("impact-plan owns impact selection; use --base instead of --baseline, --impacted, --projects, or --all")
-	}
 	// The aliases of the loaded vocabulary resolve here as they do for
 	// `putnami <command>`.
 	scope, _ := discoverHelpScope(env.WsRoot, env.Cfg)
@@ -553,9 +550,6 @@ func cmdCache(env *commandEnv) error {
 		}
 		if len(env.Args) != 0 {
 			return usageErrorf("cache verify takes no positional arguments")
-		}
-		if env.Global.NoCache {
-			return usageErrorf("cache verify cannot run with --no-cache")
 		}
 		commands := cacheVerifyCommands(env.WsRoot)
 		warnings := env.WorkspaceWarnings()

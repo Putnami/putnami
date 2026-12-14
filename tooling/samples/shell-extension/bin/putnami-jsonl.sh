@@ -109,6 +109,7 @@ emit_result() {
 # reads standard fields from orchestrator-projected PUTNAMI_* env vars rather
 # than parsing that JSON, then exports PUTNAMI_CTX_*.
 parse_context() {
+  export PUTNAMI_CTX_FILE="${1:-}"
   export PUTNAMI_CTX_WORKSPACE_ROOT="${PUTNAMI_WORKSPACE_ROOT:-}"
   export PUTNAMI_CTX_WORKSPACE_NAME="${PUTNAMI_WORKSPACE_NAME:-}"
   export PUTNAMI_CTX_PROJECT_NAME="${PUTNAMI_PROJECT_NAME:-}"
@@ -117,4 +118,23 @@ parse_context() {
   export PUTNAMI_CTX_JOB_NAME="${PUTNAMI_JOB_NAME:-}"
   export PUTNAMI_CTX_OUTPUT_PATH="${PUTNAMI_OUTPUT_PATH:-}"
   export PUTNAMI_CTX_CACHE_ROOT="${PUTNAMI_CACHE_ROOT:-}"
+}
+
+# context_param <variable> <name> <default>
+# Sets <variable> to the job parameter <name>: the value given to its declared
+# flag, else its project option, else its manifest default. Putnami passes job
+# parameters in the context file's params member only, never as command-line
+# arguments. Call parse_context first. Reading the file needs jq: without it,
+# the job fails rather than run with a parameter its cache key does not match.
+context_param() {
+  local variable="$1" name="$2" default="$3" value
+  if ! command -v jq >/dev/null 2>&1; then
+    emit_diagnostic "error" "jq is not on PATH: cannot read job parameter $name"
+    emit_result "FAILED" "{\"error\":\"jq is not on PATH\"}"
+    exit 1
+  fi
+  value="$(jq -r --arg name "$name" --arg default "$default" \
+    'if .params[$name] == null then $default else .params[$name] | tostring end' \
+    "$PUTNAMI_CTX_FILE")"
+  printf -v "$variable" '%s' "$value"
 }

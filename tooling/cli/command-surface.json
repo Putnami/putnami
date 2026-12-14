@@ -155,7 +155,12 @@
     },
     {
       "path": "cache clean",
-      "flags": [],
+      "flags": [
+        {
+          "long": "--all",
+          "type": "bool"
+        }
+      ],
       "positionals": []
     },
     {
@@ -166,6 +171,14 @@
     {
       "path": "cache verify",
       "flags": [
+        {
+          "long": "--all",
+          "type": "bool"
+        },
+        {
+          "long": "--baseline",
+          "type": "value"
+        },
         {
           "long": "--continue-on-error",
           "type": "bool"
@@ -183,6 +196,14 @@
           "type": "value"
         },
         {
+          "long": "--exclude-tag",
+          "type": "value"
+        },
+        {
+          "long": "--impacted",
+          "type": "bool"
+        },
+        {
           "long": "--impacted-strict",
           "type": "bool"
         },
@@ -196,7 +217,15 @@
           ]
         },
         {
+          "long": "--projects",
+          "type": "value"
+        },
+        {
           "long": "--retry",
+          "type": "value"
+        },
+        {
+          "long": "--tag",
           "type": "value"
         },
         {
@@ -309,15 +338,36 @@
     },
     {
       "path": "context map",
-      "flags": [],
+      "flags": [
+        {
+          "long": "--baseline",
+          "type": "value"
+        },
+        {
+          "long": "--impacted",
+          "type": "bool"
+        },
+        {
+          "long": "--projects",
+          "type": "value"
+        }
+      ],
       "positionals": []
     },
     {
       "path": "context pack",
       "flags": [
         {
+          "long": "--baseline",
+          "type": "value"
+        },
+        {
           "long": "--files",
           "type": "value"
+        },
+        {
+          "long": "--impacted",
+          "type": "bool"
         },
         {
           "long": "--project",
@@ -341,13 +391,34 @@
         {
           "long": "--dry-run",
           "type": "bool"
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
+          "long": "--projects",
+          "type": "value"
         }
       ],
       "positionals": []
     },
     {
       "path": "deps install",
-      "flags": [],
+      "flags": [
+        {
+          "long": "--exclude-tag",
+          "type": "value"
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
+          "long": "--tag",
+          "type": "value"
+        }
+      ],
       "positionals": []
     },
     {
@@ -356,6 +427,14 @@
         {
           "long": "--dry-run",
           "type": "bool"
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
+          "long": "--projects",
+          "type": "value"
         }
       ],
       "positionals": []
@@ -366,6 +445,14 @@
         {
           "long": "--dry-run",
           "type": "bool"
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
+          "long": "--projects",
+          "type": "value"
         }
       ],
       "positionals": []
@@ -376,6 +463,14 @@
         {
           "long": "--dry-run",
           "type": "bool"
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
+          "long": "--projects",
+          "type": "value"
         }
       ],
       "positionals": []
@@ -397,6 +492,10 @@
         },
         {
           "long": "--project",
+          "type": "value"
+        },
+        {
+          "long": "--projects",
           "type": "value"
         }
       ],
@@ -482,6 +581,10 @@
       "path": "help",
       "flags": [
         {
+          "long": "--all",
+          "type": "bool"
+        },
+        {
           "long": "--man",
           "type": "bool"
         },
@@ -511,6 +614,10 @@
         {
           "long": "--head",
           "type": "value"
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
         }
       ],
       "positionals": [
@@ -564,6 +671,10 @@
           ]
         },
         {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
           "long": "--project",
           "type": "value"
         },
@@ -592,6 +703,10 @@
       "flags": [
         {
           "long": "--latest",
+          "type": "bool"
+        },
+        {
+          "long": "--no-cache",
           "type": "bool"
         }
       ],
@@ -673,6 +788,10 @@
           "type": "bool"
         },
         {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
           "long": "--path",
           "type": "value"
         },
@@ -737,6 +856,10 @@
       "flags": [
         {
           "long": "--dry-run",
+          "type": "bool"
+        },
+        {
+          "long": "--no-cache",
           "type": "bool"
         },
         {
@@ -1042,6 +1165,10 @@
           "type": "value"
         },
         {
+          "long": "--no-cache",
+          "type": "bool"
+        },
+        {
           "long": "--release",
           "type": "value"
         },
@@ -1104,6 +1231,10 @@
             "delegate",
             "import"
           ]
+        },
+        {
+          "long": "--no-cache",
+          "type": "bool"
         },
         {
           "long": "--project",

@@ -511,7 +511,6 @@ The image name is derived from the project name:
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `--docker` | `boolean` | `false` | Assemble Docker image |
-| `--docker-registry` | `string` | — | **Override** for one push. The declared target is `registries.oci.publish` in `putnami.workspace.json`; this flag ranks above it, and neither affects local package candidate bytes |
 | `--docker-tag` | `string` | — | Extra alias next to the content-addressed tag: a bare tag tags the project's image, a reference holding `:` or `/` is used as given |
 | `--docker-base-image` | `string` | pinned distroless | Override the digest-pinned base image (must include `@sha256:...`) |
 | `--docker-base-project` | `string` | — | Use a first-class image dependency's typed local OCI candidate as the base |

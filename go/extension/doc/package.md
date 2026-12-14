@@ -659,7 +659,6 @@ ENTRYPOINT ["/app"]
 | `--go` | `false` | Activate the go channel (Go module source) |
 | `--deployment` | `false` | Activate the deployment channel (`<project>/.gen/deployment.json`) |
 | `--dry-run` | `false` | Show what would be created without producing any artifacts |
-| `--docker-registry <url>` | — | **Override** of the publish target; the declared one is `registries.oci.publish`. Ignored by local packaging either way |
 | `--docker-tag <tag>` | — | Extra alias next to the content-addressed tag: a bare tag tags the project's image, a reference holding `:` or `/` is used as given |
 | `--docker-base-image <ref>` | pinned distroless | Override the digest-pinned base image (must include `@sha256:...`) |
 | `--docker-base-project <id>` | — | Use a first-class image dependency's typed local OCI candidate as the base |

@@ -570,26 +570,27 @@ func (c completionContext) globalFlagNames() []string {
 }
 
 // sharedGlobalFlagNames returns the "--long" spellings of the global flags every
-// command takes: those no command reads only as a job command.
+// command takes: those a core command takes without declaring them.
 func (c completionContext) sharedGlobalFlagNames() []string {
 	var names []string
 	for _, flag := range c.globalFlags {
-		if !flag.JobOnly {
+		if !flag.RequiresDeclaration() {
 			names = append(names, flag.Long)
 		}
 	}
 	return names
 }
 
-// jobGlobalFlagNames returns the "--long" spellings of the job-only global
-// flags the scope offers. A core command refuses them unless its own entry
-// declares them (commandmeta.RefusesGlobalFlag), and a declared one is already
-// offered with the command's own flags, so the scripts offer this list on a
-// job command and a command group only.
+// jobGlobalFlagNames returns the "--long" spellings of the global flags the
+// scope offers that a core command takes only by declaring them: the job-only
+// ones and the core-declared ones. A core command refuses them unless its own
+// entry declares them (commandmeta.RefusesGlobalFlag), and a declared one is
+// already offered with the command's own flags, so the scripts offer this list
+// on a job command and a command group only.
 func (c completionContext) jobGlobalFlagNames() []string {
 	var names []string
 	for _, flag := range c.globalFlags {
-		if flag.JobOnly {
+		if flag.RequiresDeclaration() {
 			names = append(names, flag.Long)
 		}
 	}
@@ -631,7 +632,10 @@ type valueSlot struct {
 
 // commandValueSlots returns the value slots of the flags of a command, sorted
 // by key. The values of a flag are in structuredFlagValues under its long
-// spelling, which its short spelling shares.
+// spelling, which its short spelling shares. A global flag that a core command
+// declares, such as --projects on `deps add`, gets no slot of its own unless
+// the command lists values for it: the global branch completes it, with the
+// project targets for --projects.
 func (c completionContext) commandValueSlots() []valueSlot {
 	slots := map[string][]completionValue{}
 	for path, flags := range c.structuredFlags {
@@ -640,6 +644,9 @@ func (c completionContext) commandValueSlots() []valueSlot {
 				continue
 			}
 			values := c.structuredFlagValues[path+" "+flag.Long]
+			if len(values) == 0 && c.offersGlobalFlag(flag.Long) {
+				continue
+			}
 			slots[path+" "+flag.Long] = values
 			if flag.Short != "" {
 				slots[path+" "+flag.Short] = values

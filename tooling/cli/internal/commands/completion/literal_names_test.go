@@ -167,7 +167,7 @@ func TestBashCompletionReadsEveryNameAsOneLiteralWord(t *testing.T) {
 		{[]string{"putnami", "lint-docs", "--projects", ""}, ws.targets},
 		{[]string{"putnami", "lint-docs", "--"}, ws.flags},
 		{[]string{"putnami", ws.commands[0], "--"}, []string{"--projects"}},
-		{[]string{"putnami", ws.commands[1], "--"}, []string{"--projects"}},
+		{[]string{"putnami", ws.commands[1], "--"}, []string{"--output"}},
 		// The current word as the command line holds it: quoted, escaped.
 		{[]string{"putnami", `jp\ \$`}, []string{"jp $l"}},
 		{[]string{"putnami", "'jp"}, []string{"jp $l"}},
@@ -323,7 +323,7 @@ func TestZshCompletionReadsEveryNameAsOneLiteralWord(t *testing.T) {
 		{"args", []string{"lint-docs", "--projects", ""}, ws.targets},
 		{"args", []string{"lint-docs", "--"}, ws.flags},
 		{"args", []string{ws.commands[0], "--"}, []string{"--projects"}},
-		{"args", []string{ws.commands[1], "--"}, []string{"--projects"}},
+		{"args", []string{ws.commands[1], "--"}, []string{"--output"}},
 	} {
 		dir := t.TempDir()
 		offered := zshCompletionOffers(t, dir, script.String(), c.state, c.words)
@@ -434,10 +434,10 @@ func TestCompletionReadsAQuotedCommandAliasAsItsName(t *testing.T) {
 					dir := t.TempDir()
 					offered := shell.offers(t, dir, []string{typed, "--"})
 					assertNoCodeRan(t, shell.name, dir)
-					assertOffersEach(t, shell.name, typed+" --", offered, []string{"--projects"})
-					for _, flag := range jobOnly {
+					assertOffersEach(t, shell.name, typed+" --", offered, []string{"--output"})
+					for _, flag := range append([]string{"--projects", "--impacted"}, jobOnly...) {
 						if slices.Contains(offered, flag) {
-							t.Errorf("%s offers the job-only flag %s after the core alias %s", shell.name, flag, typed)
+							t.Errorf("%s offers %s, which projects list refuses, after the core alias %s", shell.name, flag, typed)
 						}
 					}
 				}
@@ -498,8 +498,8 @@ func TestBashCompletionKeepsAColonInsideItsWord(t *testing.T) {
 	}{
 		{"build:prod", append([]string{"--projects"}, ws.flags...), true},
 		{"jy:z\\w", append([]string{"--projects"}, ws.flags...), true},
-		{"core:list", []string{"--projects"}, false},
-		{"ky:z\\w", []string{"--projects"}, false},
+		{"core:list", []string{"--output"}, false},
+		{"ky:z\\w", []string{"--output"}, false},
 	} {
 		for _, typed := range append(typedForms(c.alias), bashPrintfQ(t, c.alias)) {
 			dir := t.TempDir()
@@ -838,7 +838,7 @@ func TestFishCompletionReadsEveryNameAsOneLiteralWord(t *testing.T) {
 		{"putnami lint-docs --projects ", ws.targets},
 		{"putnami lint-docs --", ws.flags},
 		{"putnami " + fishQuote(ws.commands[0]) + " --", []string{"--projects"}},
-		{"putnami " + fishQuote(ws.commands[1]) + " --", []string{"--projects"}},
+		{"putnami " + fishQuote(ws.commands[1]) + " --", []string{"--output"}},
 		{"putnami " + fishQuote("j"+hostileNames[4]) + " --", ws.flags},
 	} {
 		dir := t.TempDir()

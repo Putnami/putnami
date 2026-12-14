@@ -128,6 +128,13 @@ type GlobalFlag struct {
 	// extensions accept it. The full Markdown reference lists it always.
 	// False means a core command reads the flag, or help must always list it.
 	JobOnly bool
+	// CoreDeclared marks a flag the job commands read and only some core
+	// commands do, such as a project selection: a core command with a known
+	// catalog path refuses it as a usage error unless its own entry declares
+	// the flag in Flags, as it refuses a JobOnly flag. Unlike a JobOnly flag,
+	// help and shell completion list it outside job commands too, because the
+	// core commands that declare it read it.
+	CoreDeclared bool
 	// Delivery states which extension commands that declare a flag of the same
 	// name receive the global flag from the core. The zero value, Undelivered,
 	// means the parser takes the flag and no extension command receives it,
@@ -642,9 +649,23 @@ func ResolveFlags(path string) ([]Flag, bool) {
 	return source.Flags, true
 }
 
+// RequiresDeclaration reports whether a core command with a known catalog path
+// takes the flag only when its own entry declares it: a JobOnly or a
+// CoreDeclared flag.
+func (f GlobalFlag) RequiresDeclaration() bool {
+	return f.JobOnly || f.CoreDeclared
+}
+
+// IsJobOnlyFlag reports whether the global flag long is job-only
+// (GlobalFlag.JobOnly).
+func IsJobOnlyFlag(long string) bool {
+	return slices.ContainsFunc(globalFlags, func(flag GlobalFlag) bool { return flag.Long == long && flag.JobOnly })
+}
+
 // RefusesGlobalFlag reports whether the core command at path refuses the global
-// flag long: path is cataloged, the flag is JobOnly, and the command's own entry
-// does not declare it. An uncataloged path refuses nothing.
+// flag long: path is cataloged, the flag requires a declaration
+// (GlobalFlag.RequiresDeclaration), and the command's own entry does not
+// declare it. An uncataloged path refuses nothing.
 func RefusesGlobalFlag(path, long string) bool {
 	declared, known := ResolveFlags(path)
 	if !known {
@@ -657,7 +678,7 @@ func RefusesGlobalFlag(path, long string) bool {
 			break
 		}
 	}
-	if !spec.JobOnly {
+	if !spec.RequiresDeclaration() {
 		return false
 	}
 	return !slices.ContainsFunc(declared, func(flag Flag) bool { return flag.Long == long })

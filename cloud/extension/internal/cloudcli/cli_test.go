@@ -1528,17 +1528,22 @@ func TestExtensionManifestDeclaresV3RuntimeAndTypedCloudContributions(t *testing
 	if err != nil {
 		t.Fatalf("read project manifest: %v", err)
 	}
+	// The Go packager names the archived binary after the last element of the
+	// entrypoint (platform.DeriveBinaryName in the Go extension).
 	var project struct {
 		Options struct {
-			Package struct {
-				BinaryName string `json:"binary-name"`
-			} `json:"package"`
+			Go struct {
+				Entrypoint string `json:"entrypoint"`
+			} `json:"@putnami/go"`
 		} `json:"options"`
 	}
 	if err := json.Unmarshal(projectData, &project); err != nil {
 		t.Fatalf("decode project manifest: %v", err)
 	}
-	if got, want := runtime["executable"], "compiled/"+project.Options.Package.BinaryName; got != want {
+	if project.Options.Go.Entrypoint == "" {
+		t.Fatal("the project manifest declares no options[\"@putnami/go\"].entrypoint")
+	}
+	if got, want := runtime["executable"], "compiled/"+filepath.Base(project.Options.Go.Entrypoint); got != want {
 		t.Fatalf("runtime.executable = %v, want %s, the binary the archive packager writes", got, want)
 	}
 	prepare, ok := runtime["prepare"].(map[string]any)

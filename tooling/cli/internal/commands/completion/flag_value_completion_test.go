@@ -124,6 +124,11 @@ func TestCompletionOffersOnlyTheValuesOfTheFlagBeforeTheCursor(t *testing.T) {
 		{words: []string{"upgrade", "--channel", ""}, want: []string{"stable", "canary"}, exact: true},
 		{words: []string{"up", "--channel", ""}, want: []string{"stable", "canary"}, exact: true},
 		{words: []string{"cache", "verify", "--exclude", ""}, want: nothing, exact: true},
+		// A core command that declares --projects completes the project
+		// targets after it, as a job command does.
+		{words: []string{"deps", "add", "zod", "--projects", ""}, want: []string{"/flow", "@acme/flow", "flow"}, exact: true},
+		{words: []string{"context", "map", "--projects", ""}, want: []string{"/flow", "@acme/flow", "flow"}, exact: true},
+		{words: []string{"telemetry", "on", "--projects", ""}, want: nothing, exact: true},
 		{words: []string{"cache", "verify", "--profile", ""}, want: []string{"dev", "test", "production"}, exact: true},
 		{words: []string{"cache", "verify", "--output", ""}, want: formats, exact: true},
 		// bash splits a word at "=": the value follows the words --flag and "=".

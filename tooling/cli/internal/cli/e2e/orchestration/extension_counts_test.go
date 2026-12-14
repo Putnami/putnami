@@ -354,7 +354,7 @@ var extensionCases = []extensionCase{
 		name:       "shell",
 		extensions: []string{"sample/shell-extension"},
 		links:      map[string]string{".ext/shell": "tooling/samples/shell-extension"},
-		tools:      []string{"bash", "make"},
+		tools:      []string{"bash", "make", "jq"},
 		files:      shellFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"test", "--all", "--max-parallel", "1"},

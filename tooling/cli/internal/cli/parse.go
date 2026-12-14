@@ -255,9 +255,9 @@ func firstPositionalArg(args []string) string {
 
 // validateStructuredFlags is the hard-rejection half of the strictness policy:
 // a built-in structured command whose exact catalog path is known accepts only
-// its declared flags plus the CLI-wide globals, and refuses a job-only global
-// (commandmeta.GlobalFlag.JobOnly) that its own entry does not declare: no core
-// command reads it, so accepting it would do nothing. supplied holds the long
+// its declared flags plus the CLI-wide globals, and refuses a global that
+// requires a declaration (commandmeta.GlobalFlag.RequiresDeclaration) when its
+// own entry does not declare it: accepting it would do nothing. supplied holds the long
 // spelling of each global flag the global pass bound, which rawArgs no longer
 // carries. An unknown path stays lenient — see commandmeta.ResolveFlags for
 // why. Any built-in path, known or not, rejects a bare "--": a payload it does
@@ -292,8 +292,16 @@ func validateStructuredFlags(root, sub string, rawArgs, supplied []string) error
 			spelling, path, acceptedFlagHint(declared), path)
 	}
 
+	// A bare root with no default subcommand runs nothing: its handler fails
+	// with the subcommand list, which answers `putnami cache --all` better than
+	// refusing a selection flag one of those subcommands takes. A job-only
+	// flag, which no core command reads, is refused there too.
+	bareRoot := sub == "" && path == root && len(commandmeta.Subcommands(root)) > 0
 	for _, long := range supplied {
 		if !commandmeta.RefusesGlobalFlag(path, long) {
+			continue
+		}
+		if bareRoot && !commandmeta.IsJobOnlyFlag(long) {
 			continue
 		}
 		return usageErrorf("`putnami %s` does not take %s: job commands, and the core commands whose help lists it, read it%s\n  Run `putnami help %s` for the accepted flags.",

@@ -34,6 +34,10 @@ type flagInfo struct {
 	// JobOnly marks a flag that only extension commands read
 	// (commandmeta.GlobalFlag.JobOnly); helpScope.listsFlag reads it.
 	JobOnly bool
+	// RequiresDeclaration marks a flag a core command takes only when its own
+	// entry declares it (commandmeta.GlobalFlag.RequiresDeclaration);
+	// helpScope.flagCategoriesFor reads it.
+	RequiresDeclaration bool
 }
 
 // flagCategoriesFromCatalog returns the categorized global-flag listing the
@@ -48,12 +52,13 @@ func flagCategoriesFromCatalog() []flagCategory {
 		infos := make([]flagInfo, 0, len(category.Flags))
 		for _, flag := range category.Flags {
 			infos = append(infos, flagInfo{
-				Long:        flag.Long,
-				Short:       flag.Short,
-				Description: flag.Description,
-				ValueName:   flag.ValueName,
-				Providers:   flag.Providers,
-				JobOnly:     flag.JobOnly,
+				Long:                flag.Long,
+				Short:               flag.Short,
+				Description:         flag.Description,
+				ValueName:           flag.ValueName,
+				Providers:           flag.Providers,
+				JobOnly:             flag.JobOnly,
+				RequiresDeclaration: flag.RequiresDeclaration(),
 			})
 		}
 		out = append(out, flagCategory{Name: category.Name, Flags: infos})
