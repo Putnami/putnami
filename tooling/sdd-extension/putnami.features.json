@@ -7,7 +7,7 @@
       "id": "tooling/specification-driven-development",
       "type": "feature",
       "name": "Specification-driven development",
-      "outcome": "A workspace that opts in can author features, specs and architecture contracts, have them checked as ordinary DAG jobs in the same gate as build and test, and read them from a terminal or an agent through one shared engine \u2014 while a workspace that does not opt in carries none of it",
+      "outcome": "A workspace that opts in can author features, specs and architecture contracts, have them checked as ordinary DAG jobs in the same gate as build and test, and read them from a terminal or an agent through one shared engine — while a workspace that does not opt in carries none of it",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -633,6 +633,30 @@
           "validate-workspace"
         ]
       }
+    },
+    {
+      "id": "tooling/sdd-task-environment",
+      "type": "feature",
+      "name": "Closed environment of the SDD validators",
+      "outcome": "The validators of @putnami/sdd produce what their keys read: the manifest classes every environment name they read, and git configuration enters their keys without its credentials",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "the-manifest-classes-what-its-cached-tasks-read",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-validates-at-contract-40",
+              "git-configuration-is-a-machine-file-without-credentials"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

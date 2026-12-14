@@ -43,6 +43,10 @@ const releaseSetFixtureHeadEnv = "PUTNAMI_ENGINE_RELEASE_SET_FIXTURE_HEAD"
 // release it answered in.
 const releaseSetFixtureReleasesEnv = "PUTNAMI_ENGINE_RELEASE_SET_FIXTURE_RELEASES"
 
+// releaseSetFixtureFailEnv holds the message the fixture provider writes on
+// stderr before it exits 3 on every call, as a provider that cannot serve.
+const releaseSetFixtureFailEnv = "PUTNAMI_ENGINE_RELEASE_SET_FIXTURE_FAIL"
+
 // releaseSetFixtureCallsEnv names the file the fixture provider appends one
 // line to for every call it receives, before it answers.
 const releaseSetFixtureCallsEnv = "PUTNAMI_ENGINE_RELEASE_SET_FIXTURE_CALLS"
@@ -57,6 +61,10 @@ func serveReleaseSetFixtureProvider(args []string) int {
 	if err := recordReleaseSetFixtureCall(args); err != nil {
 		fmt.Fprintln(os.Stderr, "release-set fixture calls:", err)
 		return 2
+	}
+	if message := os.Getenv(releaseSetFixtureFailEnv); message != "" {
+		fmt.Fprintln(os.Stderr, message)
+		return 3
 	}
 	requestPath := ""
 	for index, arg := range args {

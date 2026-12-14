@@ -501,6 +501,14 @@ logs a warning for each one it is given:
 | `scanFolder`, `autoScan` | The pages folder is `scanPath` or `scanRoots` under `putnami.react:` in a configuration file. Remove the option, from `react()` or from a configuration file. |
 | `vendorChunk` | The client build reads it from `options["@putnami/web:generate"].react` in `putnami.json`, or under `putnami.react:` in a configuration file: see [`vendorChunk`](#vendorchunk). |
 
+The client build runs in a Bun process of its own, started from the Bun that
+runs the build: `BUN_PATH` is not read, so the build cannot run a Bun other
+than the one its task keys.
+
+The translation catalog sync runs under `NODE_ENV=development`, whatever your
+shell sets, and its key reads the project's `bunfig.toml` and the `.env`,
+`.env.local` and `.env.development` files Bun loads.
+
 ## Advanced Configuration
 
 ### Custom Route Generation

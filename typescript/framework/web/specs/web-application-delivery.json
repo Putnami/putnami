@@ -184,6 +184,10 @@
     {
       "id": "stylesheets-compile-at-build-time",
       "text": "Imported stylesheets compile at build time."
+    },
+    {
+      "id": "the-client-build-runs-the-current-bun",
+      "text": "The client build runs the Bun that runs the build; BUN_PATH is not read."
     }
   ],
   "decisions": ["typescript/framework/web/doc/adr/data-and-request-security-remain-server-authoritative.md"]

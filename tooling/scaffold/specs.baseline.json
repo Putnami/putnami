@@ -20,6 +20,7 @@
     "tooling/project-scaffolding#shared-metadata-index",
     "tooling/project-scaffolding#source-selects-the-content-form",
     "tooling/project-scaffolding#stamped-manifest",
-    "tooling/project-scaffolding#templates-ship-a-readme"
+    "tooling/project-scaffolding#templates-ship-a-readme",
+    "tooling/project-scaffolding#the-packager-runs-the-prepared-runtime"
   ]
 }

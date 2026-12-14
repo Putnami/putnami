@@ -40,7 +40,8 @@ export const buildTrackerBundle = async (
   rmSync(outdir, { recursive: true, force: true });
   mkdirSync(outdir, { recursive: true });
 
-  const bunPath = process.env['BUN_PATH'] || 'bun';
+  // The Bun that runs this build bundles the tracker.
+  const bunPath = process.execPath;
   const namePattern = `${TARGET_FILE.slice(0, -3)}.[hash].js`;
 
   const args = [

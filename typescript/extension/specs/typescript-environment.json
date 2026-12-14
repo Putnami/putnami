@@ -1,0 +1,38 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/typescript-environment",
+  "outcomes": [
+    "A TypeScript task's output depends only on what its key reads: the settings the workspace configures, the machine values and files the catalog names, and the project's own files."
+  ],
+  "nonGoals": [
+    "The closed environment itself, which the CLI's task environment owns."
+  ],
+  "requirements": [
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes every environment variable, machine file and PATH program the extension's tools read."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "ESLINT_USE_FLAT_CONFIG keys the ESLint tasks and BABEL_ENV test-run, and no other task."
+    },
+    {
+      "id": "per-machine-options-key-every-task",
+      "text": "NODE_OPTIONS and BUN_OPTIONS are machine values: an inherited value reaches every cached task of the extension, moves its key and never stops the plan; the project's bunfig.toml keys every task that starts Bun or Node."
+    },
+    {
+      "id": "hooks-run-in-a-fixed-environment",
+      "text": "Generate and config-extract hooks run under NODE_ENV=development, without the inherited APP_ENV, ENV, K_SERVICE, CONFIG_DATA, platform identity or job variables."
+    },
+    {
+      "id": "dotenv-files-key-the-bun-tasks",
+      "text": "The .env files Bun loads from a project, ignored ones included, key every task that starts Bun or Node."
+    },
+    {
+      "id": "test-database-mode-is-a-parameter",
+      "text": "The test database mode is the infra parameter, auto by default and require on CI, which test-env-up and test-run key on."
+    }
+  ],
+  "decisions": []
+}

@@ -44,6 +44,7 @@
     "typescript/web-application-delivery#static-loader-status",
     "typescript/web-application-delivery#static-route-middleware",
     "typescript/web-application-delivery#stylesheets-compile-at-build-time",
+    "typescript/web-application-delivery#the-client-build-runs-the-current-bun",
     "typescript/web-application-delivery#typed-action-failure",
     "typescript/web-localization#agent-translation",
     "typescript/web-localization#alternate-links",

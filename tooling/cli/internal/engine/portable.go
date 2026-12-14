@@ -596,7 +596,7 @@ func selectFrozenProjects(req *Request, ws *workspace.Workspace) ([]*workspace.P
 		resolved = append(resolved, project.ID)
 	}
 	if strings.Join(runner.SortStrings(resolved), ",") != strings.Join(frozen.Projects, ",") {
-		iox.Fprintf(os.Stderr, "putnami: portable execution refused: the snapshot resolves projects %v, the frozen selection names %v\n", resolved, frozen.Projects)
+		iox.Fprintf(req.stageOut, "putnami: portable execution refused: the snapshot resolves projects %v, the frozen selection names %v\n", resolved, frozen.Projects)
 		return nil, ExitError
 	}
 	req.Global.Projects = strings.Join(frozen.Projects, ",")

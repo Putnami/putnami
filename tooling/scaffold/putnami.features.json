@@ -276,6 +276,20 @@
               "every-template-renders-a-readme-whose-links-resolve"
             ]
           }
+        },
+        {
+          "id": "the-packager-runs-the-prepared-runtime",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "package-content-runs-the-extension-runtime",
+              "the-catalog-validates-at-contract-40"
+            ]
+          }
         }
       ]
     }

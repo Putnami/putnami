@@ -996,10 +996,16 @@ extension's `build` command.
   name files outside it. A change to a file the list leaves out does not run
   the step again, and the published section keeps its old content.
 - The command is project code: it runs at the trust level of the project's
-  own tests, with the job's environment. Its program must be on the job's
-  `PATH`, as `go` is on a runner whose `PATH` holds the workspace's locked Go
-  toolchain. The extension sends no network request itself; a generator that
-  reads the network is no longer deterministic.
+  own tests. Its program must be on the job's `PATH`, as `go` is on a runner
+  whose `PATH` holds the workspace's locked Go toolchain. The extension sends
+  no network request itself; a generator that reads the network is no longer
+  deterministic.
+- The command receives the machine base of a cached task (the user, `HOME`,
+  `TMPDIR`, `PATH`, the proxies and trust stores, the `PUTNAMI_*` variables),
+  `TZ=UTC`, `LANG=C.UTF-8`, and the variables the project lists in
+  `options["@putnami/cloud:build"].envInputs`, keyed by value, or
+  `capabilities`, keyed by presence. Any other variable of the caller does not
+  reach it: list each one the generator reads.
 - `validate` and `package` plan `build` first for a site project, so the
   section exists when they read it. The workspace probe lists a generated
   section from `site-content.json` alone, before any build, and lists it

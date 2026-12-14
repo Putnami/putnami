@@ -1,0 +1,21 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cloud/task-environment",
+  "outcomes": [
+    "A cached task of @putnami/cloud produces what its key reads: the manifest classes every environment name its tools read, and a site-content generator receives the machine base and the names its project declares, not the caller's whole environment"
+  ],
+  "nonGoals": [
+    "Uncached tasks and hooks, such as deploy, publish or login: they keep the inherited environment"
+  ],
+  "requirements": [
+    {
+      "id": "the-manifest-classes-what-its-cached-tasks-read",
+      "text": "The manifest declares an environment catalog at contract 40: every environment name its cached tasks read is in the machine base, an env port or the catalog."
+    },
+    {
+      "id": "a-generator-receives-the-names-its-project-declares",
+      "text": "cloud-site-content-generate runs a declared generator with the machine base, TZ=UTC, LANG=C.UTF-8 and the names the project lists in envInputs or capabilities; an undeclared inherited name does not reach it."
+    }
+  ]
+}

@@ -77,6 +77,19 @@
             "the-runtime-build-reads-no-go-setting"
           ]
         }
+      },
+      {
+        "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unchanged-typescript-run-with-a-setting-executes-no-task"
+          ]
+        }
       }
     ]
   }

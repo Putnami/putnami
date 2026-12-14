@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"go.putnami.dev/sdk/extension/exec"
+	"go.putnami.dev/sdk/extension/hostenv"
 	"go.putnami.dev/typescript/extension/internal/project"
 )
 
@@ -672,10 +673,12 @@ func invokeHook(workspaceRoot, projectPath, projectName, mode, bunBin string, h 
 	// Run subprocess
 	result, err := execRunFunc(command, args,
 		exec.Dir(projectPath),
+		hookUnsetEnv(),
 		exec.Env(map[string]string{
 			"PUTNAMI_PROJECT_ROOT":     projectPath,
 			"PUTNAMI_WORKSPACE_ROOT":   workspaceRoot,
 			"PUTNAMI_PREBUILD_CONTEXT": "true",
+			"NODE_ENV":                 hookNodeEnv,
 		}),
 		exec.Timeout(timeout),
 	)
@@ -864,4 +867,21 @@ func expandTemplates(s, workspaceRoot, projectRoot, extensionRoot string) string
 	s = strings.ReplaceAll(s, "{projectRoot}", projectRoot)
 	s = strings.ReplaceAll(s, "{workspaceRoot}", workspaceRoot)
 	return s
+}
+
+// hookNodeEnv is the NODE_ENV every hook process runs under: a hook reads the
+// local configuration environment whatever the caller's shell sets.
+const hookNodeEnv = "development"
+
+// hookSelectedEnv are the inherited variables that select a configuration
+// environment or a deployment; no hook process sees them.
+var hookSelectedEnv = []string{"NODE_ENV", "APP_ENV", "ENV", "K_SERVICE", "CONFIG_DATA"}
+
+// hookUnsetEnv drops from a hook's inherited environment the variables that
+// select a configuration environment, the host platform identity and the job
+// variables, so a hook's output depends on its inputs alone.
+func hookUnsetEnv() exec.Option {
+	names := append([]string(nil), hookSelectedEnv...)
+	names = append(names, hostenv.PlatformIdentityVars()...)
+	return exec.UnsetEnv(append(names, hostenv.JobVars()...)...)
 }

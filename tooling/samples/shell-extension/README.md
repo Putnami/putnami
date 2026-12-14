@@ -27,6 +27,34 @@ shell-extension/
 
 3. **JSONL events** are emitted on stdout following the protocol specification. The `putnami-jsonl.sh` helper library provides emit functions for all event types.
 
+## Environment
+
+The manifest's `environment` catalog classes every variable `make` and the C
+compiler read. Its cached tasks receive only those names, beside the machine
+base the CLI gives every cached task (`PATH`, `HOME`, `TMPDIR`, the proxies,
+`PUTNAMI_*`):
+
+- `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` and `MAKEFLAGS` are settings: they
+  change what the build produces and have one value per workspace. Configure
+  them in `putnami.workspace.json` or a project's `putnami.json`, under
+  `options["sample/shell-extension"].environment`; `build-exec` and
+  `test-exec` read each one through a `from: "setting"` input port, so its
+  value is in their keys. A run whose environment sets one to another value
+  than the configured one is refused before any task runs.
+- `CPATH`, `LIBRARY_PATH` and `PKG_CONFIG_PATH` are machine values: they reach
+  the tasks as the machine sets them, and their keys fold them.
+- `make` and `cc` are found on `PATH`; their resolved paths are in the keys.
+
+```json
+{
+  "options": {
+    "sample/shell-extension": {
+      "environment": { "CC": "clang", "CFLAGS": "-O2" }
+    }
+  }
+}
+```
+
 ## Registration
 
 Add this extension to your workspace's `.putnamirc.json`:

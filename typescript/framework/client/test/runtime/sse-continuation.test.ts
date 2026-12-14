@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { type AddressInfo, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import type { ClientContractOperation, ClientSchema, ClientSseContinuation } from '@putnami/application';
@@ -958,6 +959,70 @@ describe('a declared SSE continuation over real provider instances', () => {
       expect(failure).toBeInstanceOf(ClientDeadlineError);
       expect(received).toEqual([{ cursor: 'c1', line: 'one' }]);
       expect(connections).toBe(2);
+      client.dispose();
+    },
+  );
+  specTest(
+    'dials a reopening on its own connection, so the provider reads one request per attempt',
+    {
+      feature: FEATURE,
+      requirement: REQUIREMENT,
+      check: 'a-reopening-dials-its-own-connection-so-the-provider-reads-one-request-per-attempt',
+    },
+    async () => {
+      // A raw provider: it answers the first request with one event and keeps the connection alive, and a
+      // request read on a connection that already answered one finds it dead, as a pooled socket after a
+      // break is. A client that dials the reopening on the pooled socket and replays it would make the
+      // provider read a third request.
+      const requests: number[] = [];
+      const sockets = new Set<Socket>();
+      const server = createServer((socket) => {
+        sockets.add(socket);
+        let answered = 0;
+        let buffered = '';
+        socket.on('error', () => {});
+        socket.on('data', (chunk) => {
+          buffered += chunk.toString();
+          for (let end = buffered.indexOf('\r\n\r\n'); end >= 0; end = buffered.indexOf('\r\n\r\n')) {
+            buffered = buffered.slice(end + 4);
+            // Each request read records how many answers its connection had given before it.
+            requests.push(answered);
+            if (answered > 0) {
+              socket.destroy();
+              continue;
+            }
+            // A reopening on a connection of its own is never answered.
+            if (requests.length > 1) continue;
+            answered += 1;
+            const body = 'data: {"cursor":"c1","line":"one"}\n\n';
+            socket.write(
+              'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n' +
+                `${SSE_WIRE_HEADER}: ${SSE_WIRE_V1}\r\nContent-Length: ${body.length}\r\nConnection: keep-alive\r\n\r\n${body}`,
+            );
+          }
+        });
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      servers.push(() => {
+        for (const socket of sockets) socket.destroy();
+        server.close();
+      });
+      const base = logOperation(CURSOR, 4096, true);
+      const operation: ClientContractOperation = { ...base, resilience: { ...base.resilience, attemptTimeoutMs: 200 } };
+      const client = logsClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, operation);
+      const stream = client.tail({});
+      const received: unknown[] = [];
+      const failure = await new Promise<Error | undefined>((resolve) => {
+        stream.onMessage((entry) => received.push(entry));
+        stream.onError(resolve);
+        stream.onComplete(() => resolve(undefined));
+      });
+      // The reopening reached the provider once, on a connection of its own, and its unanswered handshake
+      // ended the session.
+      expect(failure).toBeInstanceOf(ClientDeadlineError);
+      expect(received).toEqual([{ cursor: 'c1', line: 'one' }]);
+      expect(requests).toEqual([0, 0]);
+      expect(sockets.size).toBe(2);
       client.dispose();
     },
   );

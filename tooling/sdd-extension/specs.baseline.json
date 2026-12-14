@@ -2,6 +2,7 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "tooling/sdd-task-environment#the-manifest-classes-what-its-cached-tasks-read",
     "tooling/specification-driven-development#a-spec-format-needs-an-opt-in",
     "tooling/specification-driven-development#a-stale-specs-baseline-fails",
     "tooling/specification-driven-development#architecture-adoption-policy",

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 // writeGeneratedSiteProject writes a site project with siteContent as its
@@ -300,5 +301,27 @@ func TestDeriveSiteContentSectionsReadsADeclaredGeneratedSection(t *testing.T) {
 	}
 	if err := emptySectionError(api); !strings.Contains(err.Error(), "check its generator command") {
 		t.Fatalf("empty generated section error = %v", err)
+	}
+}
+
+// The generator inherits the step's environment unchanged: what reaches it
+// is what the CLI hands the cached step, the machine base and the variables
+// the project lists in envInputs or capabilities.
+func TestGenerateSiteContentRunsWithTheTaskEnvironment(t *testing.T) {
+	spectest.Proves(t, "cloud/task-environment", "a-generator-receives-the-names-its-project-declares", "the-generator-receives-the-task-environment-unchanged")
+
+	project := writeGeneratedSiteProject(t, generatedSections(map[string][]string{
+		"api": {"sh", "-c", `printf '%s|%s' "${SITE_DECLARED-unset}" "${SITE_UNDECLARED-unset}" > "$1/index.md"`, "sh", "{output}"},
+	}))
+	t.Setenv("SITE_DECLARED", "declared value")
+	if err := os.Unsetenv("SITE_UNDECLARED"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := generateIn(t, project); err != nil {
+		t.Fatalf("generate-site-content: %v", err)
+	}
+	if got := readGeneratedTree(t, project)["api/index.md"]; got != "declared value|unset" {
+		t.Fatalf("the generator saw %q, want the step's environment unchanged: declared value|unset", got)
 	}
 }

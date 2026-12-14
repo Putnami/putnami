@@ -50,6 +50,9 @@ func synchronizeWorkspaceProbe(
 	ws *workspace.Workspace,
 	discovered *extension.DiscoveryResult,
 ) int {
+	if req.stageOut == nil {
+		req.stageOut = os.Stderr
+	}
 	bindings := WorkspaceProviderBindings(ctx, ws, ws.Root, discovered, req.preparation)
 	if len(bindings) == 0 {
 		req.probeSnapshot = &workspace.Snapshot{}
@@ -60,7 +63,7 @@ func synchronizeWorkspaceProbe(
 		Context: ctx,
 		OnLockWait: func(message string) {
 			if !req.Global.Quiet {
-				iox.Fprintf(os.Stderr, "putnami: %s\n", message)
+				iox.Fprintf(req.stageOut, "putnami: %s\n", message)
 			}
 		},
 		Workspace: ws,
@@ -215,12 +218,12 @@ func reportProbeFailure(req *Request, err error) int {
 	failure := &wsproto.ProbeFailure{}
 	ok := errors.As(err, &failure)
 	if !ok {
-		iox.Fprintf(os.Stderr, "putnami: workspace probe: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: workspace probe: %v\n", err)
 		return ExitError
 	}
 	if req.WorkspaceLifecycle || runIsRecoveryCommand(req) {
 		if !req.Global.Quiet {
-			iox.Fprintf(os.Stderr, "putnami: warning: workspace probe failed (%s); continuing so the workspace stays repairable: %s\n",
+			iox.Fprintf(req.stageOut, "putnami: warning: workspace probe failed (%s); continuing so the workspace stays repairable: %s\n",
 				failure.Kind, failure.Message)
 		}
 		return ExitSuccess
@@ -229,14 +232,14 @@ func reportProbeFailure(req *Request, err error) int {
 		return ExitSuccess
 	}
 
-	iox.Fprintf(os.Stderr, "putnami: workspace probe failed: %v\n", failure)
+	iox.Fprintf(req.stageOut, "putnami: workspace probe failed: %v\n", failure)
 	for _, d := range failure.Diagnostics {
-		iox.Fprintf(os.Stderr, "putnami:   %s\n", d.String())
+		iox.Fprintf(req.stageOut, "putnami:   %s\n", d.String())
 	}
 	if !workspace.RefusesAUsableGraph(failure) {
 		// A refused graph states its own repair in the message above; the
 		// recovery commands re-probe, they do not edit an import.
-		iox.Fprintf(os.Stderr, "putnami: run `putnami projects sync` or `putnami install` to repair the workspace.\n")
+		iox.Fprintf(req.stageOut, "putnami: run `putnami projects sync` or `putnami install` to repair the workspace.\n")
 	}
 	return ExitError
 }
@@ -270,7 +273,7 @@ func reportProbeDiagnostics(req *Request, ws *workspace.Workspace, outcome *work
 	}
 	// A worker that holds the run prints them again when it answers a later
 	// identical run without probing (Request.hold).
-	out := req.hold.notices(os.Stderr, true)
+	out := req.hold.notices(req.stageOut, true)
 	for _, d := range outcome.Diagnostics {
 		if d.Severity == diag.Error {
 			continue // errors are only produced with a failure, handled above
@@ -281,7 +284,7 @@ func reportProbeDiagnostics(req *Request, ws *workspace.Workspace, outcome *work
 		iox.Fprintf(out, "putnami: warning: %s\n", warning)
 	}
 	if req.Global.Debug {
-		iox.Fprintf(os.Stderr, "[debug] workspace probe: fresh=%v probed=%v reason=%q changed=%d\n",
+		iox.Fprintf(req.stageOut, "[debug] workspace probe: fresh=%v probed=%v reason=%q changed=%d\n",
 			outcome.Fresh, outcome.Probed, outcome.Reason, len(outcome.Changed))
 	}
 }
