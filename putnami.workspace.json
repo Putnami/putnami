@@ -146,7 +146,8 @@
       "verification": {
         "language": "en",
         "documentation": [
-          "sites/putnami.dev/doc/"
+          "sites/putnami.dev/doc/",
+          "tooling/doc/"
         ],
         "ciGate": {
           "checks": [

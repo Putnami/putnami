@@ -8,8 +8,8 @@ argument-hint: [<project-path-or-name> | --all] [--skip-docs]
 # Change Qualification
 
 Run the full pre-commit validation suite, qualify applicable runtime behavior
-from the current worktree, and audit documentation coverage for impacted
-changes. Read the repository's conventions from
+from the current worktree, and check that each user fact the change
+alters is updated at its one home. Read the repository's conventions from
 [its policy](../../../.agents/skills/build/references/policy.md).
 This remains directly callable. [Build](../build/SKILL.md) automatically
 performs the applicable checks within its single evidence cycle, reusing
@@ -157,23 +157,25 @@ cannot contribute a ready verdict.
 
 ### 4. Audit documentation gaps (unless `--skip-docs` is passed)
 
-Check that impacted packages have appropriate documentation:
+Each user fact has one home: the published page under a root the policy lists in
+`verification.documentation`, a reference generated from its source such as the
+command catalog, or the spec and its tests. Read the change's diff against its base:
 
-1. Get the list of changed files from git, against the change's base:
-   ```
-   git diff --name-only origin/<base>...HEAD
-   ```
+```
+git diff origin/<base>...HEAD
+```
 
-2. For each changed package, check:
-   - **Package `doc/` folder exists** — every package should have a `doc/` directory
-   - **New exports have docs** — if new public APIs were added (new exports in `package.json` or new exported functions/types), check that corresponding documentation exists in the package's `doc/` folder
-   - **Changed behavior is documented** — if function signatures, config options, CLI flags, or default values changed, verify the docs reflect the change
-   - **Published docs updated** — for user-facing changes, check that each documentation root the policy lists under `verification.documentation` has a corresponding update
+Report a gap for each of these:
+- **Stale home** — the change alters a user-visible fact (a command, a flag, an
+  option, a default, an output, an exit code, a migration) and does not update
+  that fact at its home in the same change.
+- **Second copy** — the change writes a fact that already has a home anywhere
+  else: a README, a package `doc/` page, a skill.
+- **Unpublished user fact** — the change writes a user fact into a doc tree no
+  listed root publishes. Contributor notes and ADRs are not user facts.
 
-3. Report findings:
-   - List packages with missing or outdated documentation
-   - For each gap, specify what documentation is missing and where it should go
-   - Distinguish between **required** updates (new APIs, changed behavior) and **recommended** updates (improved examples, cross-references)
+A package needs no `doc/` folder and an export needs no page of its own. Name
+each gap with the fact, its home, and the file that should change.
 
 ### 5. Language rule
 
@@ -236,10 +238,8 @@ Present a final summary:
 - disclosed external doubles: <summary or none>
 
 ### Documentation Audit
-- N packages checked
-- N documentation gaps found
-  - N required updates
-  - N recommended updates
+- N changed files checked
+- N documentation gaps found (stale home, second copy, unpublished user fact)
 
 ### Language Rule
 - commits, changed files: PASS/FAIL/NOT CONFIGURED (N offenders)

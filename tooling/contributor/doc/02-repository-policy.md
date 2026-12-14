@@ -66,7 +66,7 @@ binding names another provider, and `taskReference` uses `{url}`.
       },
       "verification": {
         "language": "en",
-        "documentation": ["sites/putnami.dev/doc/"],
+        "documentation": ["sites/putnami.dev/doc/", "tooling/doc/"],
         "ciGate": { "checks": ["Putnami CI"], "load": 0.7 }
       },
       "publication": { "draft": false, "taskReference": "Closes {url}", "bodyMaxBytes": 1500, "autoMerge": "squash" },

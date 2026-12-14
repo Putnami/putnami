@@ -24,7 +24,7 @@ jq '.options["@putnami/contributor"] // {}' putnami.workspace.json
 | `states.delivered` | `in_progress` | change finalize | Semantic state a task moves to once its complete-outcome proposal is published. |
 | `profiles` | `{"default": {"review": {"runs": "agent", "agent": "reviewer"}}}` | build | Workflow profiles, by name; see below. |
 | `verification.language` | none | check, change finalize | `en` runs the English-only detector on everything a change publishes; absent, no language rule is enforced. |
-| `verification.documentation` | `[]` | check | Documentation roots a user-facing change must update, besides each project's `doc/`. |
+| `verification.documentation` | `[]` | check | Published documentation roots: the home of each user fact the check skill audits. |
 | `verification.ciGate.checks` | `[]` | build, change finalize | Names of the hosted checks that stand for the gate. Empty, build runs the gate locally before finalization. |
 | `verification.ciGate.load` | `0.7` | build | Load ratio (one-minute load average divided by CPUs) above which build selects the hosted gate. |
 | `verification.ciGate.timeoutMinutes` | `60` | change finalize | How long the command waits for the hosted checks before it stops; invoking it again keeps waiting. |
