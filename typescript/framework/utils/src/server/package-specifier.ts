@@ -133,14 +133,15 @@ function resolvesTo(dir: string, pkg: PackageManifest): boolean {
 }
 
 /**
- * The condition sets a loader is resolved under: the type-check, Bun, a browser
- * bundle and Node, each for an import. A subpath counts only when every one of
+ * The condition sets a loader is resolved under: the type-check, the Bun
+ * runtime, a browser bundle (with `module`, as the client build resolves) and
+ * Node, each for an import. A subpath counts only when every one of
  * them resolves it to the file.
  */
 const CONDITION_SETS: readonly (readonly string[])[] = [
   ['types', 'import', 'default'],
-  ['bun', 'import', 'default'],
-  ['browser', 'import', 'default'],
+  ['bun', 'node-addons', 'import', 'default'],
+  ['browser', 'module', 'import', 'default'],
   ['node', 'import', 'default'],
 ];
 
@@ -207,7 +208,11 @@ function candidateSubpaths(map: Record<string, unknown>, file: string): string[]
  * package exports resolution does: an exact key first, else the matching
  * pattern with the longest prefix; `null` when the map excludes it.
  */
-function resolveExport(map: Record<string, unknown>, subpath: string, conditions: readonly string[]): string | null {
+function resolveExport(
+  map: Record<string, unknown>,
+  subpath: string,
+  conditions: readonly string[],
+): string | null | undefined {
   if (Object.hasOwn(map, subpath) && !subpath.includes('*')) return resolveTarget(map[subpath], conditions, undefined);
   let best: { key: string; star: string } | undefined;
   for (const key of Object.keys(map)) {
@@ -231,22 +236,34 @@ function patternKeyCompare(a: string, b: string): number {
   return b.length - a.length;
 }
 
-/** The string a target value resolves to under `conditions`, `*` replaced; `null` when none. */
-function resolveTarget(value: unknown, conditions: readonly string[], star: string | undefined): string | null {
+/**
+ * The string a target value resolves to under `conditions`, `*` replaced:
+ * `null` when the value excludes the path, `undefined` when no condition
+ * matches. A matched condition decides, `null` included; an array takes its
+ * first entry that resolves to a string.
+ */
+function resolveTarget(
+  value: unknown,
+  conditions: readonly string[],
+  star: string | undefined,
+): string | null | undefined {
   if (typeof value === 'string') return star === undefined ? value : value.replaceAll('*', star);
+  if (value === null) return null;
   if (Array.isArray(value)) {
+    let excluded = false;
     for (const item of value) {
       const resolved = resolveTarget(item, conditions, star);
-      if (resolved !== null) return resolved;
+      if (typeof resolved === 'string') return resolved;
+      if (resolved === null) excluded = true;
     }
-    return null;
+    return excluded ? null : undefined;
   }
-  if (value && typeof value === 'object') {
+  if (typeof value === 'object') {
     for (const [condition, nested] of Object.entries(value)) {
       if (!conditions.includes(condition)) continue;
       const resolved = resolveTarget(nested, conditions, star);
-      if (resolved !== null) return resolved;
+      if (resolved !== undefined) return resolved;
     }
   }
-  return null;
+  return undefined;
 }

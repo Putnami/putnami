@@ -88,6 +88,13 @@ describe('packageImportSpecifier', () => {
     expect(get({ './*': { types: './src/*.ts', default: './dist/*.js' } })).toBeUndefined();
     // A more specific pattern that names the same file wins and is kept.
     expect(get({ './*': './lib/*.js', './api/*': './src/api/*.ts' })).toBe('@acme/shared/api/items/get');
+    // A matched condition that excludes the path excludes it.
+    expect(get({ './*': { node: null, default: './src/*.ts' } })).toBeUndefined();
+    // The browser build resolves module before default.
+    expect(get({ './*': { module: './dist/*.mjs', default: './src/*.ts' } })).toBeUndefined();
+    // An array skips an entry that excludes, and one whose conditions do not match.
+    expect(get({ './api/*': [null, { worker: './w/*.js' }, './src/api/*.ts'] })).toBe('@acme/shared/api/items/get');
+    expect(get({ './api/*': [null] })).toBeUndefined();
     // An array target resolves to its first entry.
     expect(get({ './api/*': ['./src/api/*.ts', './dist/api/*.js'] })).toBe('@acme/shared/api/items/get');
   });
