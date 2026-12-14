@@ -106,7 +106,7 @@ func newQueryCtx(params map[string]any, workspaceRoot string, env map[string]str
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), logsDefaultEnvironment)
+	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), logsDefaultEnvironment)
 	wctx, err := clicore.ResolveWorkspaceContextFromLink(params, link, env, ioctx)
 	if err != nil {
 		return nil, err

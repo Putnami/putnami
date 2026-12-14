@@ -37,17 +37,25 @@ func storeFreshAuth(t *testing.T, home, issuer string) {
 }
 
 // linkWorkspace commits the workspace link `putnami cloud setup` leaves in the
-// manifest of a repository linked to workspace ws-acme, and returns the
-// repository root.
-func linkWorkspace(t *testing.T, name string) string {
+// manifest of a repository linked to workspace ws-acme — the workspace id and
+// a non-default control-plane URL, nothing else — and returns the repository
+// root.
+func linkWorkspace(t *testing.T) string {
+	return linkWorkspaceWith(t, map[string]any{})
+}
+
+// linkWorkspaceWith is linkWorkspace with extra members written into the
+// manifest link by hand.
+func linkWorkspaceWith(t *testing.T, extra map[string]any) string {
 	t.Helper()
 	root := t.TempDir()
+	link := map[string]any{"workspace_id": "ws-acme", "control_plane_url": "https://api.example.test"}
+	for key, value := range extra {
+		link[key] = value
+	}
 	data, err := json.Marshal(map[string]any{
-		"name": "test-workspace",
-		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
-			"workspace_id": "ws-acme", "workspace_name": name,
-			"control_plane_url": "https://api.example.test", "environment": "prod", "version": 1,
-		}}},
+		"name":    "test-workspace",
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": link}},
 	})
 	if err != nil {
 		t.Fatalf("marshal manifest: %v", err)
@@ -76,16 +84,16 @@ func TestWhoAmITextOutput(t *testing.T) {
 	home := t.TempDir()
 	ioctx, env, stdout, _ := captureIO(t, srv.srv, home)
 	storeFreshAuth(t, home, srv.srv.URL)
-	root := linkWorkspace(t, "acme")
+	root := linkWorkspace(t)
 
 	if err := WhoAmI(map[string]any{}, root, env, ioctx); err != nil {
 		t.Fatalf("WhoAmI: %v", err)
 	}
 	joined := strings.Join(*stdout, "\n")
 	for _, want := range []string{
-		"whoami  ok  info@example.com, workspace acme",
+		"whoami  ok  info@example.com, workspace ws-acme",
 		"signed in as info@example.com",
-		"linked to workspace acme (ws-acme)",
+		"linked to workspace ws-acme",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("stdout missing %q:\n%s", want, joined)
@@ -103,7 +111,7 @@ func TestWhoAmIJSONOutputIsTheNode(t *testing.T) {
 	home := t.TempDir()
 	ioctx, env, stdout, _ := captureIO(t, srv.srv, home)
 	storeFreshAuth(t, home, srv.srv.URL)
-	root := linkWorkspace(t, "")
+	root := linkWorkspace(t)
 
 	if err := WhoAmI(map[string]any{"output": "json"}, root, env, ioctx); err != nil {
 		t.Fatalf("WhoAmI: %v", err)
@@ -129,7 +137,7 @@ func TestWhoAmINotSignedInFailsWithTheLoginFix(t *testing.T) {
 
 	home := t.TempDir() // no auth.json written
 	ioctx, env, stdout, _ := captureIO(t, srv.srv, home)
-	root := linkWorkspace(t, "")
+	root := linkWorkspace(t)
 
 	err := WhoAmI(map[string]any{}, root, env, ioctx)
 	if clicore.ExitCode(err) != clicore.ExitFailure {
@@ -153,7 +161,7 @@ func TestWhoAmIUserinfoRefusalEndsTheSession(t *testing.T) {
 	home := t.TempDir()
 	ioctx, env, _, _ := captureIO(t, srv.srv, home)
 	storeFreshAuth(t, home, srv.srv.URL)
-	root := linkWorkspace(t, "")
+	root := linkWorkspace(t)
 
 	node := WhoamiStatusNode(map[string]any{}, root, env, ioctx)
 	if node.State != clicore.StatusFailing || node.Children[0].Detail != "not signed in" {
@@ -170,7 +178,7 @@ func TestWhoAmIUserinfoOutageFallsBackToTheClaims(t *testing.T) {
 	home := t.TempDir()
 	ioctx, env, _, _ := captureIO(t, srv.srv, home)
 	storeFreshAuth(t, home, srv.srv.URL)
-	root := linkWorkspace(t, "")
+	root := linkWorkspace(t)
 
 	node := WhoamiStatusNode(map[string]any{}, root, env, ioctx)
 	if node.State != clicore.StatusOK || node.Children[0].Detail != "signed in as claims@example.com" {
@@ -261,7 +269,7 @@ func TestSignedInWording(t *testing.T) {
 func TestWhoAmINamesTheCredentialAndWhy(t *testing.T) {
 	spectest.Proves(t, "cloud/agent-session", "the-command-names-its-credential", "whoami-names-the-credential-and-why")
 	srv := newAuthServer(t)
-	root := linkWorkspace(t, "")
+	root := linkWorkspace(t)
 
 	// A signed-in session and PUTNAMI_CLOUD_TOKEN: the session wins, and
 	// whoami says so.
@@ -326,14 +334,14 @@ func TestWhoAmIRecognisesADelegatedSession(t *testing.T) {
 	home := t.TempDir()
 	ioctx, env, stdout, _ := captureIO(t, srv.srv, home)
 	storeDelegatedAuth(t, home, srv.srv.URL, freshExpiry())
-	root := linkWorkspace(t, "acme")
+	root := linkWorkspace(t)
 
 	if err := WhoAmI(map[string]any{}, root, env, ioctx); err != nil {
 		t.Fatalf("WhoAmI: %v", err)
 	}
 	joined := strings.Join(*stdout, "\n")
 	for _, want := range []string{
-		"person@example.com through an MCP connection (agent-cli), workspace acme",
+		"person@example.com through an MCP connection (agent-cli), workspace ws-acme",
 		"signed in as person@example.com through an MCP connection (agent-cli), workspace ws-acme, delegated routes only (scopes mcp.read mcp.act)",
 	} {
 		if !strings.Contains(joined, want) {
@@ -358,10 +366,35 @@ func TestWhoAmIDelegatedSessionWhoseRefreshFailsIsSignedOut(t *testing.T) {
 	home := t.TempDir()
 	ioctx, env, _, _ := captureIO(t, srv.srv, home)
 	storeDelegatedAuth(t, home, srv.srv.URL, fixedNow().Add(-time.Hour).UTC().Format(time.RFC3339Nano))
-	root := linkWorkspace(t, "")
+	root := linkWorkspace(t)
 
 	node := WhoamiStatusNode(map[string]any{}, root, env, ioctx)
 	if node.State != clicore.StatusFailing || node.Children[0].Detail != "not signed in" {
 		t.Fatalf("node = %+v", node)
+	}
+}
+
+// TestWhoAmINamesTheWorkspaceByTheIDSetupCommits: `putnami cloud setup`
+// commits only the workspace id (and a non-default control-plane URL) to the
+// manifest link, so whoami names the workspace by that id; a display name
+// written into the link by hand is no source it reads.
+func TestWhoAmINamesTheWorkspaceByTheIDSetupCommits(t *testing.T) {
+	srv := newAuthServer(t)
+	srv.whoamiUserinfoOK()
+
+	home := t.TempDir()
+	ioctx, env, stdout, _ := captureIO(t, srv.srv, home)
+	storeFreshAuth(t, home, srv.srv.URL)
+	root := linkWorkspaceWith(t, map[string]any{"workspace_name": "hand-written"})
+
+	if err := WhoAmI(map[string]any{}, root, env, ioctx); err != nil {
+		t.Fatalf("WhoAmI: %v", err)
+	}
+	joined := strings.Join(*stdout, "\n")
+	if strings.Contains(joined, "hand-written") {
+		t.Fatalf("whoami read a workspace name setup never commits:\n%s", joined)
+	}
+	if !strings.Contains(joined, "linked to workspace ws-acme") {
+		t.Fatalf("stdout missing the workspace id:\n%s", joined)
 	}
 }

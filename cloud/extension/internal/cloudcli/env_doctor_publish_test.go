@@ -83,23 +83,26 @@ func TestEnvDoctorPublishNamesEachUndeclaredNamespace(t *testing.T) {
 	root := t.TempDir()
 	writeDoctorProject(t, root, "shop/workloads/api", map[string]any{"name": "shop/workloads/api"},
 		"shop/workloads/api/.gen/config-schema.json", "shop/workloads/api/.gen/migration-bundle/bundle.json")
-	writeDoctorProject(t, root, "shop/workloads/staged", map[string]any{"name": "shop/workloads/staged"},
-		".putnami/out/shop/workloads/staged/~build/migration-bundle/bundle.json")
+	// A bundle outside <project>/.gen is not the build's: nothing stages one there.
+	writeDoctorProject(t, root, "shop/workloads/stray", map[string]any{"name": "shop/workloads/stray"},
+		".putnami/out/shop/workloads/stray/~build/migration-bundle/bundle.json")
 	writeDoctorProject(t, root, "shop/workloads/bad", map[string]any{
 		"name": "shop/workloads/bad", "options": map[string]any{"@putnami/cloud:publish-migration": map[string]any{"namespace": "a/b"}},
 	})
 	workloads := []runtimecli.EnvDoctorWorkload{
-		{Path: "shop/workloads/api"}, {Path: "shop/workloads/staged"}, {Path: "shop/workloads/bad"}, {Path: "shop/workloads/gone"},
+		{Path: "shop/workloads/api"}, {Path: "shop/workloads/stray"}, {Path: "shop/workloads/bad"}, {Path: "shop/workloads/gone"},
 	}
 
 	row, out := envDoctorPublish(root, "", workloads)
 	if row.Status != runtimecli.EnvDoctorMissing {
 		t.Fatalf("row = %+v", row)
 	}
+	if strings.Contains(row.Detail, "shop/workloads/stray") {
+		t.Errorf("detail names a workload whose only bundle is outside .gen:\n%s", row.Detail)
+	}
 	for _, want := range []string{
 		"shop/workloads/api has a Config schema but declares no publish-config namespace",
 		"shop/workloads/api builds a migration bundle but declares no publish-migration namespace",
-		"shop/workloads/staged builds a migration bundle",
 		"shop/workloads/bad: options.@putnami/cloud:publish-migration.namespace must be one canonical native path segment",
 		"shop/workloads/gone/putnami.json could not be read",
 	} {
@@ -109,7 +112,6 @@ func TestEnvDoctorPublishNamesEachUndeclaredNamespace(t *testing.T) {
 	}
 	for _, want := range []string{
 		`in shop/workloads/api/putnami.json set "options": {"@putnami/cloud:publish-config": {"namespace": "<ns>"}, "@putnami/cloud:publish-migration": {"namespace": "<ns>"}}`,
-		`in shop/workloads/staged/putnami.json set "options": {"@putnami/cloud:publish-migration": {"namespace": "<ns>"}}`,
 		`in shop/workloads/bad/putnami.json set "options": {"@putnami/cloud:publish-migration": {"namespace": "<ns>"}}`,
 		"restore shop/workloads/gone/putnami.json",
 	} {
@@ -117,7 +119,7 @@ func TestEnvDoctorPublishNamesEachUndeclaredNamespace(t *testing.T) {
 			t.Errorf("fix lacks %q:\n%s", want, row.Fix)
 		}
 	}
-	if len(out) != 4 || !out[0].Migrated || !out[1].Migrated || out[2].Migrated || out[3].Migrated {
+	if len(out) != 4 || !out[0].Migrated || out[1].Migrated || out[2].Migrated || out[3].Migrated {
 		t.Fatalf("workloads = %+v", out)
 	}
 }

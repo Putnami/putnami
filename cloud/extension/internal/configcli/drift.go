@@ -316,7 +316,7 @@ func driftCtxWithBearer(params map[string]any, workspaceRoot string, env map[str
 	if err != nil {
 		return nil, err
 	}
-	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), secretsDefaultEnvironment))
+	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), secretsDefaultEnvironment))
 	return &secretsCtx{
 		workspaceID:  clicore.StringValue(link["workspace_id"]),
 		controlPlane: clicore.ControlPlaneBaseURL(params, env, clicore.StringValue(link["control_plane_url"])),

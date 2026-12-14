@@ -139,8 +139,7 @@ func envEnable(params map[string]any, positional, workspaceRoot string, env map[
 	if err != nil {
 		return err
 	}
-	environment := clicore.FirstString(positional, clicore.StringParam(params, "env", "environment"),
-		clicore.StringValue(link["environment"]), envDoctorDefaultEnvironment)
+	environment := clicore.FirstString(positional, clicore.StringParam(params, "env", "environment"), envDoctorDefaultEnvironment)
 	if !envDoctorEnvironmentPattern.MatchString(environment) {
 		return clicore.NewError(fmt.Sprintf("environment %q must be 1-64 letters, digits, '.', '_' or '-'", environment), clicore.ExitUsage)
 	}

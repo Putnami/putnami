@@ -39,12 +39,12 @@ type whoamiSession struct {
 	Err        error
 }
 
-// whoamiLink is the workspace link of the repository: the id and name
-// the committed manifest link records. Err is the error reading it.
+// whoamiLink is the workspace link of the repository: the workspace id the
+// committed manifest link records, the only identity `putnami cloud setup`
+// commits there. Err is the error reading it.
 type whoamiLink struct {
-	WorkspaceID   string
-	WorkspaceName string
-	Err           error
+	WorkspaceID string
+	Err         error
 }
 
 // WhoamiStatusNode is the whoami status: the session on this machine and the
@@ -143,9 +143,6 @@ func whoamiLinkNode(link whoamiLink) clicore.StatusNode {
 	}
 	node.State = clicore.StatusOK
 	node.Detail = "linked to workspace " + link.WorkspaceID
-	if link.WorkspaceName != "" && link.WorkspaceName != link.WorkspaceID {
-		node.Detail = "linked to workspace " + link.WorkspaceName + " (" + link.WorkspaceID + ")"
-	}
 	return node
 }
 
@@ -228,10 +225,7 @@ func readWhoamiLink(workspaceRoot string) whoamiLink {
 	if err != nil {
 		return whoamiLink{Err: err}
 	}
-	return whoamiLink{
-		WorkspaceID:   strings.TrimSpace(clicore.StringValue(link["workspace_id"])),
-		WorkspaceName: strings.TrimSpace(clicore.StringValue(link["workspace_name"])),
-	}
+	return whoamiLink{WorkspaceID: strings.TrimSpace(clicore.StringValue(link["workspace_id"]))}
 }
 
 // userLabel names the user the way people read it: email, then name, then id.
@@ -239,12 +233,9 @@ func userLabel(user User) string {
 	return clicore.FirstString(user.Email, user.Name, user.ID, "an unnamed user")
 }
 
-// shortWorkspace is the workspace name, or the first eight characters of its
-// id, the way a short commit sha is read.
+// shortWorkspace is the first eight characters of the workspace id, the way a
+// short commit sha is read.
 func shortWorkspace(link whoamiLink) string {
-	if link.WorkspaceName != "" {
-		return link.WorkspaceName
-	}
 	if len(link.WorkspaceID) > 8 {
 		return link.WorkspaceID[:8]
 	}

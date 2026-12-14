@@ -476,7 +476,8 @@ func TestEnvDoctorPicksTheEnvironment(t *testing.T) {
 		want   string
 	}{
 		{name: "default", want: "prod"},
-		{name: "linked", link: "staging", want: "staging"},
+		// setup commits no environment to the link; one written there by hand is ignored.
+		{name: "linked", link: "staging", want: "prod"},
 		{name: "flag", link: "staging", params: map[string]any{"env": "qa"}, want: "qa"},
 		{name: "positional", link: "staging", params: map[string]any{"env": "qa"}, args: []string{"--putnamiContext", "ctx", "--env", "qa", "preview"}, want: "preview"},
 	}

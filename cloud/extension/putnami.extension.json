@@ -535,7 +535,7 @@
             },
             {
               "command": "putnami cloud env doctor",
-              "description": "Check the linked environment (prod when the link names none) before its first deploy"
+              "description": "Check prod before its first deploy"
             },
             {
               "command": "putnami cloud env doctor prod --strict",
@@ -915,7 +915,7 @@
         "environment": {
           "type": "string",
           "default": "prod",
-          "description": "Default Cloud environment."
+          "description": "Environment the setup result reports; the workspace link does not record it."
         },
         "repository": {
           "type": "string",
@@ -2027,7 +2027,7 @@
         },
         "env": {
           "type": "string",
-          "description": "Environment to check when no positional names one. Defaults to the linked environment, then prod."
+          "description": "Environment to check when no positional names one. Defaults to prod."
         },
         "source-revision": {
           "type": "string",
