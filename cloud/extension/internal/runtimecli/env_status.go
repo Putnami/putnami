@@ -67,7 +67,7 @@ func EnvStatus(params map[string]any, args []string, workspaceRoot string, env m
 		return err
 	}
 	if clicore.BoolParam(params, false, "health") || clicore.BoolParam(params, false, "provenance") {
-		params["env"] = clicore.FirstString(named, envLinkedEnvironment(workspaceRoot), "prod")
+		params["env"] = clicore.FirstString(named, "prod")
 		return Status(params, nil, workspaceRoot, env, ioctx)
 	}
 	reqCtx, stop := runtimeCommandContext(ioctx)
@@ -108,16 +108,6 @@ func envStatusName(params map[string]any, args []string) (string, error) {
 		return "", clicore.NewError(fmt.Sprintf("cloud env status takes one environment; got %q and --env %q", positionals[0], flag), clicore.ExitUsage)
 	}
 	return positionals[0], nil
-}
-
-// envLinkedEnvironment is the environment the workspace link records,
-// empty when there is none.
-func envLinkedEnvironment(workspaceRoot string) string {
-	link, err := clicore.ReadCloudLink(workspaceRoot)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(clicore.StringValue(link["environment"]))
 }
 
 // runtimeCommandContext is ioctx.Context, or the background, canceled on

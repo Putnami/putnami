@@ -101,9 +101,8 @@ type clientRestorer func(context.Context, ClientRestoreRequest) error
 // new worktree, or a CI runner has no current install state, so the first
 // arbitrary command (`putnami build`, `putnami cloud ...`, ...) finds
 // workspace-local state already restored — dependencies plus extension-local
-// state such as Cloud's .putnami/cloud-link.json, .putnami/cache.json, and
-// registry token-source recipes — without requiring an explicit `putnami
-// install` first.
+// state such as Cloud's .putnami/cache.json and registry token-source
+// recipes — without requiring an explicit `putnami install` first.
 //
 // It is the workspace-state counterpart to EnsureArtifacts, which materializes
 // extension *binaries*. Properties:

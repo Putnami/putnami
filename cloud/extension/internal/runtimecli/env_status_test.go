@@ -347,8 +347,10 @@ func TestEnvStatusLensesKeepTheTable(t *testing.T) {
 	if err := EnvStatus(params, nil, root, env, cap.io(srv.Client())); err != nil {
 		t.Fatalf("EnvStatus --provenance: %v", err)
 	}
-	if params["env"] != "staging" {
-		t.Fatalf("lens environment = %v, want the linked staging", params["env"])
+	// setup commits no environment to the manifest link, so a lens without a
+	// named environment reads prod even when one was written there by hand.
+	if params["env"] != "prod" {
+		t.Fatalf("lens environment = %v, want prod", params["env"])
 	}
 	if text := strings.Join(cap.stdout, "\n"); !strings.Contains(text, "PROJECT") || !strings.Contains(text, "CONFIG VERSION") {
 		t.Fatalf("--provenance must print the table:\n%s", text)
