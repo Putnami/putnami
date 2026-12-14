@@ -17,7 +17,7 @@ import (
 
 // runStructuredCommand dispatches a structured command (e.g. "extensions
 // install", "projects list") by looking it up in the command registry and
-// invoking its handler with a uniform CommandEnv. The handler writes its own
+// invoking its handler with a uniform commandEnv. The handler writes its own
 // success output in the selected output mode: under --output=json|jsonl one
 // version-2 result envelope (shared.WriteResult), or, for `report`, the
 // contract document it forwards. A handler that fails writes nothing to stdout:
@@ -34,7 +34,7 @@ func (a *App) runStructuredCommand(ctx context.Context, parsed *ParsedArgs, cfg 
 	}
 
 	c, _ := lookupCommand(cmd)
-	env := &CommandEnv{
+	env := &commandEnv{
 		App:          a,
 		Ctx:          ctx,
 		Cfg:          cfg,

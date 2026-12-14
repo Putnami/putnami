@@ -8,7 +8,7 @@
 //     hooks.commands.*).
 //
 // They run under ONE contract, which is the point of keeping them together:
-// bounded by a timeout (DefaultHookTimeoutMs unless the hook overrides it), from
+// bounded by a timeout (defaultHookTimeoutMs unless the hook overrides it), from
 // an explicit working directory, with an environment the CLI states rather than
 // inherits wholesale.
 package hooks
@@ -34,8 +34,8 @@ import (
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
-// DefaultHookTimeoutMs is the default hook timeout (120 seconds).
-const DefaultHookTimeoutMs = 120_000
+// defaultHookTimeoutMs is the default hook timeout (120 seconds).
+const defaultHookTimeoutMs = 120_000
 
 // HookResult holds the outcome of a hook execution.
 type HookResult struct {
@@ -122,7 +122,7 @@ func RunPreBuildHook(
 
 	timeoutMs := hook.TimeoutMs
 	if timeoutMs <= 0 {
-		timeoutMs = DefaultHookTimeoutMs
+		timeoutMs = defaultHookTimeoutMs
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
@@ -278,7 +278,7 @@ func RunOnInstallHookWithWriters(
 
 	timeoutMs := hook.TimeoutMs
 	if timeoutMs <= 0 {
-		timeoutMs = DefaultHookTimeoutMs
+		timeoutMs = defaultHookTimeoutMs
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)

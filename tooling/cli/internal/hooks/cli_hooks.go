@@ -221,7 +221,7 @@ func runShellCommand(ctx context.Context, hook workspaceHook, root string, verbo
 	// Same rule as an extension hook: unset or non-positive means the default.
 	timeoutMs := hook.timeoutMs
 	if timeoutMs <= 0 {
-		timeoutMs = DefaultHookTimeoutMs
+		timeoutMs = defaultHookTimeoutMs
 	}
 	parent := ctx
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutMs)*time.Millisecond)

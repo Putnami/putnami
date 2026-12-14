@@ -377,7 +377,7 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 					if collected != hash {
 						// A write of the run came between: the answer may be
 						// sound, but nothing tells, so its entry is dropped.
-						record.Drop(InputDigestTable, recorded)
+						record.Drop(inputDigestTable, recorded)
 						hash, memoize = collected, false
 					}
 				}

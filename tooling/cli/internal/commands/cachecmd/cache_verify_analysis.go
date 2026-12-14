@@ -51,7 +51,7 @@ type Task struct {
 	WriteClosure  string `json:"writeClosure"`
 }
 
-type GenPath struct {
+type genPath struct {
 	Project string `json:"project"`
 	Path    string `json:"path"`
 	Class   string `json:"class"`
@@ -71,7 +71,7 @@ type Report struct {
 	Commands []string  `json:"commands"`
 	Projects []string  `json:"projects"`
 	Tasks    []Task    `json:"tasks"`
-	GenPaths []GenPath `json:"genPaths,omitempty"`
+	GenPaths []genPath `json:"genPaths,omitempty"`
 	Findings []Finding `json:"findings,omitempty"`
 	Summary  Summary   `json:"summary"`
 }
@@ -88,7 +88,7 @@ type Run struct {
 	StoreRoot string
 }
 
-func SnapshotProjects(root string, projects []*workspace.Project) (map[string]Tree, error) {
+func snapshotProjects(root string, projects []*workspace.Project) (map[string]Tree, error) {
 	trees := make(map[string]Tree, len(projects))
 	for _, project := range projects {
 		if project == nil {
@@ -103,7 +103,7 @@ func SnapshotProjects(root string, projects []*workspace.Project) (map[string]Tr
 	return trees, nil
 }
 
-func Analyze(commands []string, first, second, hit Run) Report {
+func analyze(commands []string, first, second, hit Run) Report {
 	report := Report{Version: ReportVersion, Status: "passed", Commands: append([]string(nil), commands...)}
 	for _, project := range projectsOfPlan(first.Plan) {
 		report.Projects = append(report.Projects, project.ID)
@@ -272,7 +272,7 @@ func analyzeProjectTrees(report *Report, first, hit Run) {
 					Severity: "error", Message: ".gen path has no keyed-input, captured-output, or ephemeral classification"})
 				continue
 			}
-			report.GenPaths = append(report.GenPaths, GenPath{Project: project.ID, Path: item, Class: class})
+			report.GenPaths = append(report.GenPaths, genPath{Project: project.ID, Path: item, Class: class})
 		}
 		for _, item := range diffTrees(first.Trees[project.ID], hit.Trees[project.ID]) {
 			if classify(item, contracts, overrides) == ClassEphemeral {

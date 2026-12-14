@@ -21,7 +21,7 @@ import (
 // evidence together with where its verdict was produced.
 func SessionsListRevision(wsRoot string, outputFormat string, revision string) error {
 	if revision != "" {
-		if err := ValidateRevision(revision); err != nil {
+		if err := validateRevision(revision); err != nil {
 			return err
 		}
 	}

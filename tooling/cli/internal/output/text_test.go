@@ -148,9 +148,9 @@ func TestTextRendererLifecycleFinishPrintsAVisibleSummary(t *testing.T) {
 }
 
 func TestTextRendererVerboseUsesLiveStyleRows(t *testing.T) {
-	initial := ColorsEnabled()
-	defer SetColorsEnabled(initial)
-	SetColorsEnabled(false)
+	initial := colorsEnabled()
+	defer setColorsEnabled(initial)
+	setColorsEnabled(false)
 
 	var out, errOut bytes.Buffer
 	r := NewTextRenderer(&out, &errOut, TextRendererConfig{Verbose: true})
@@ -205,9 +205,9 @@ func TestTextRendererVerboseUsesLiveStyleRows(t *testing.T) {
 // any unsynchronized access. Verbose mode is used so all three lifecycle
 // methods take their writing (locked) paths.
 func TestTextRenderer_ConcurrentJobReports(t *testing.T) {
-	initial := ColorsEnabled()
-	defer SetColorsEnabled(initial)
-	SetColorsEnabled(false)
+	initial := colorsEnabled()
+	defer setColorsEnabled(initial)
+	setColorsEnabled(false)
 
 	var out bytes.Buffer
 	var errOut bytes.Buffer

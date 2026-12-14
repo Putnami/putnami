@@ -60,7 +60,7 @@ func TestTheWebAppTaskPackOfTheFrameworkFitsItsBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := ContextTaskPack(ws, nil, "web-app")
+	report, err := contextTaskPack(ws, nil, "web-app")
 	if err != nil {
 		t.Fatal(err)
 	}

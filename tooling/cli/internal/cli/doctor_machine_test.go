@@ -5,7 +5,7 @@ import "testing"
 func TestDoctorMachineRejectsProfileAndProject(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	cases := []CommandEnv{
+	cases := []commandEnv{
 		{WsRoot: root, Args: []string{"--machine", "--project", "x"}},
 		{WsRoot: root, Args: []string{"--machine", "--project=x"}},
 		{WsRoot: root, Args: []string{"--machine"}, Global: GlobalFlags{ProfileFlag: true, EnvProfile: "dev"}},

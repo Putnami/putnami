@@ -125,7 +125,7 @@ type SyncOutcome struct {
 func Synchronize(req SyncRequest) (*SyncOutcome, error) {
 	outcome, err := synchronize(req)
 	if req.Workspace != nil {
-		SaveGlobWitnesses(req.Workspace.Root, req.Policy)
+		saveGlobWitnesses(req.Workspace.Root, req.Policy)
 	}
 	if err != nil || outcome == nil {
 		return outcome, err
@@ -150,13 +150,13 @@ func checkDeclaredEdges(req SyncRequest, outcome *SyncOutcome) (*SyncOutcome, er
 	if req.Workspace != nil {
 		config = req.Workspace.Config
 	}
-	mode, err := ResolveDeclaredEdgesMode(config)
+	mode, err := resolveDeclaredEdgesMode(config)
 	if err != nil {
 		outcome.Diagnostics = append(outcome.Diagnostics, diag.Warningf(
-			DeclaredEdgeDiagnosticCode, wsproto.WorkspaceConfigFilename,
+			declaredEdgeDiagnosticCode, wsproto.WorkspaceConfigFilename,
 			"%v; the declared-edge check ran in %q", err, mode))
 	}
-	findings := DeclaredEdgeDiagnostics(req.Workspace, mode)
+	findings := declaredEdgeDiagnostics(req.Workspace, mode)
 	if len(findings) == 0 {
 		return outcome, nil
 	}
@@ -182,7 +182,7 @@ func checkVisibility(req SyncRequest, outcome *SyncOutcome) (*SyncOutcome, error
 	if req.Workspace != nil {
 		config = req.Workspace.Config
 	}
-	mode, err := ResolveVisibilityMode(config)
+	mode, err := resolveVisibilityMode(config)
 	var unreadable []diag.Diagnostic
 	if err != nil {
 		// An unreadable switch is reported and the check falls back to its
@@ -190,11 +190,11 @@ func checkVisibility(req SyncRequest, outcome *SyncOutcome) (*SyncOutcome, error
 		// carries the typo is the one a user edits to fix it. A refusal the
 		// fallback causes carries the same warning, so the run names both.
 		unreadable = append(unreadable, diag.Warningf(
-			VisibilityModeInvalidCode, wsproto.WorkspaceConfigFilename,
+			visibilityModeInvalidCode, wsproto.WorkspaceConfigFilename,
 			"%v; the visibility check ran in %q", err, mode))
 		outcome.Diagnostics = append(outcome.Diagnostics, unreadable...)
 	}
-	findings := VisibilityFindings(req.Workspace, mode)
+	findings := visibilityFindings(req.Workspace, mode)
 	if len(findings) == 0 {
 		return outcome, nil
 	}
@@ -496,7 +496,7 @@ func finishSync(root string, req SyncRequest, outcome *SyncOutcome, existing, re
 	}
 	outcome.Snapshot = rebuilt
 	if err := WriteSnapshot(root, rebuilt, req.Policy); err != nil {
-		if !errors.Is(err, ErrSnapshotWriteNotPermitted) {
+		if !errors.Is(err, errSnapshotWriteNotPermitted) {
 			outcome.Diagnostics = append(outcome.Diagnostics, diag.Warningf(
 				extproto.FailureWorkspaceSnapshotInvalid, WorkspaceIndexFilename,
 				"workspace snapshot could not be written: %v", err))

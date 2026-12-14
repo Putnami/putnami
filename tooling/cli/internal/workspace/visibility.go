@@ -25,27 +25,27 @@ import (
 // workspace repairable (RequireProbe: every graph-dependent command fails, the
 // recovery commands stay reachable) applies unchanged.
 
-// VisibilityMode is the severity switch for the visibility check, and it is the
+// visibilityMode is the severity switch for the visibility check, and it is the
 // vocabulary the workspace's other verification policies already use: `off`
 // skips the check, `report` publishes findings as warnings without changing an
 // exit code, `enforce` refuses the graph.
-type VisibilityMode string
+type visibilityMode string
 
 // Visibility modes.
 const (
 	// VisibilityModeOff does not evaluate the check at all.
-	VisibilityModeOff VisibilityMode = "off"
+	VisibilityModeOff visibilityMode = "off"
 	// VisibilityModeReport publishes findings as warnings. The run continues.
-	VisibilityModeReport VisibilityMode = "report"
+	VisibilityModeReport visibilityMode = "report"
 	// VisibilityModeEnforce refuses a graph that carries a violation.
-	VisibilityModeEnforce VisibilityMode = "enforce"
+	VisibilityModeEnforce visibilityMode = "enforce"
 )
 
-// DefaultVisibilityMode is the mode of a workspace that declares none.
+// defaultVisibilityMode is the mode of a workspace that declares none.
 //
 // It is `enforce`: a boundary a project declared holds unless the workspace
 // declares `report` or `off`.
-const DefaultVisibilityMode = VisibilityModeEnforce
+const defaultVisibilityMode = VisibilityModeEnforce
 
 // visibilityOptionNamespace and visibilityOptionKey locate the switch in the
 // workspace document: `options.workspace.visibility`. The namespace is core's
@@ -55,20 +55,20 @@ const (
 	visibilityOptionKey       = "visibility"
 )
 
-// VisibilityDiagnosticCode is the stable machine-readable reason attached to
+// visibilityDiagnosticCode is the stable machine-readable reason attached to
 // every finding, so a consumer branches on it instead of matching prose.
-const VisibilityDiagnosticCode = "workspace.visibility_violation"
+const visibilityDiagnosticCode = "workspace.visibility_violation"
 
-// VisibilityModeInvalidCode is the reason attached to the warning about an
+// visibilityModeInvalidCode is the reason attached to the warning about an
 // unreadable switch. It is not a finding: it names no import.
-const VisibilityModeInvalidCode = "workspace.visibility_mode_invalid"
+const visibilityModeInvalidCode = "workspace.visibility_mode_invalid"
 
-// ValidVisibilityModes is the closed set, in severity order.
-var ValidVisibilityModes = []VisibilityMode{VisibilityModeOff, VisibilityModeReport, VisibilityModeEnforce}
+// validVisibilityModes is the closed set, in severity order.
+var validVisibilityModes = []visibilityMode{VisibilityModeOff, VisibilityModeReport, VisibilityModeEnforce}
 
 // Valid reports whether m is a member of the closed set.
-func (m VisibilityMode) Valid() bool {
-	for _, known := range ValidVisibilityModes {
+func (m visibilityMode) Valid() bool {
+	for _, known := range validVisibilityModes {
 		if m == known {
 			return true
 		}
@@ -76,29 +76,29 @@ func (m VisibilityMode) Valid() bool {
 	return false
 }
 
-// ResolveVisibilityMode reads the switch from the workspace document.
+// resolveVisibilityMode reads the switch from the workspace document.
 //
-// A document that declares no switch resolves to DefaultVisibilityMode. An
-// unknown or non-string value returns DefaultVisibilityMode and an error that
+// A document that declares no switch resolves to defaultVisibilityMode. An
+// unknown or non-string value returns defaultVisibilityMode and an error that
 // names the value, so the caller reports the typo instead of resolving it
 // silently.
-func ResolveVisibilityMode(cfg *wsproto.Config) (VisibilityMode, error) {
+func resolveVisibilityMode(cfg *wsproto.Config) (visibilityMode, error) {
 	if cfg == nil {
-		return DefaultVisibilityMode, nil
+		return defaultVisibilityMode, nil
 	}
 	raw, ok := cfg.Options[visibilityOptionNamespace][visibilityOptionKey]
 	if !ok || raw == nil {
-		return DefaultVisibilityMode, nil
+		return defaultVisibilityMode, nil
 	}
 	text, ok := raw.(string)
 	if !ok {
-		return DefaultVisibilityMode, fmt.Errorf(
+		return defaultVisibilityMode, fmt.Errorf(
 			"options.%s.%s must be a string (one of %s)",
 			visibilityOptionNamespace, visibilityOptionKey, visibilityModeNames())
 	}
-	mode := VisibilityMode(text)
+	mode := visibilityMode(text)
 	if !mode.Valid() {
-		return DefaultVisibilityMode, fmt.Errorf(
+		return defaultVisibilityMode, fmt.Errorf(
 			"unknown options.%s.%s %q (want one of %s)",
 			visibilityOptionNamespace, visibilityOptionKey, text, visibilityModeNames())
 	}
@@ -106,22 +106,22 @@ func ResolveVisibilityMode(cfg *wsproto.Config) (VisibilityMode, error) {
 }
 
 func visibilityModeNames() string {
-	names := make([]string, 0, len(ValidVisibilityModes))
-	for _, mode := range ValidVisibilityModes {
+	names := make([]string, 0, len(validVisibilityModes))
+	for _, mode := range validVisibilityModes {
 		names = append(names, string(mode))
 	}
 	sort.Strings(names)
 	return fmt.Sprintf("%v", names)
 }
 
-// VisibilityFindings evaluates the check over the workspace's resolved graph
+// visibilityFindings evaluates the check over the workspace's resolved graph
 // and renders one diagnostic per violated edge, in the model's own
 // (importer, imported) order.
 //
 // The severity is the mode's: `enforce` produces errors, anything else
 // warnings. `off` produces nothing — the check is not evaluated, rather than
 // evaluated and muted, so a workspace that opted out pays nothing for it.
-func VisibilityFindings(ws *Workspace, mode VisibilityMode) []diag.Diagnostic {
+func visibilityFindings(ws *Workspace, mode visibilityMode) []diag.Diagnostic {
 	if ws == nil || mode == VisibilityModeOff {
 		return nil
 	}
@@ -139,10 +139,10 @@ func VisibilityFindings(ws *Workspace, mode VisibilityMode) []diag.Diagnostic {
 			violation.Imported, ScopeLabel(violation.ImportedScope),
 			violation.Imported, wsproto.DefaultVisibility, wsproto.VisibilityPublic, violation.Source)
 		if mode == VisibilityModeEnforce {
-			findings = append(findings, diag.Errorf(VisibilityDiagnosticCode, violation.Importer, "%s", message))
+			findings = append(findings, diag.Errorf(visibilityDiagnosticCode, violation.Importer, "%s", message))
 			continue
 		}
-		findings = append(findings, diag.Warningf(VisibilityDiagnosticCode, violation.Importer, "%s", message))
+		findings = append(findings, diag.Warningf(visibilityDiagnosticCode, violation.Importer, "%s", message))
 	}
 	return findings
 }
@@ -178,6 +178,6 @@ func declaresVisibilityMode(cfg *wsproto.Config) bool {
 	if !ok || raw == nil {
 		return false
 	}
-	_, err := ResolveVisibilityMode(cfg)
+	_, err := resolveVisibilityMode(cfg)
 	return err == nil
 }

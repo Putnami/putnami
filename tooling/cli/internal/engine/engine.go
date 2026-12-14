@@ -484,7 +484,7 @@ type Request struct {
 	//
 	// UNEXPORTED for the same reason preparation is: Engine.Run reads it
 	// itself, and nothing an adapter can set replaces it.
-	ancestry *AncestrySnapshot
+	ancestry *ancestrySnapshot
 	// workspaceWarnings is the report of the warnings the run's workspace load
 	// found: every result envelope the run writes carries them in
 	// workspaceWarnings, under --quiet too, and the run returns them on
@@ -655,7 +655,7 @@ type SessionResult struct {
 	WorkspaceWarnings []workspace.Warning
 	// ancestry is the snapshot the run read before its first hook, or nil
 	// (Request.ancestry).
-	ancestry *AncestrySnapshot
+	ancestry *ancestrySnapshot
 }
 
 // Engine runs the job lifecycle. It is stateless today; the type exists so
@@ -777,9 +777,9 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 			restoreConfigReader()
 			restoreIndex()
 			// A worker that reports what a run read is told what the file
-			// index answered and read (HeldReading).
+			// index answered and read (heldReading).
 			heldRuns.Lock()
-			reading, _ := heldRuns.memory.(HeldReading)
+			reading, _ := heldRuns.memory.(heldReading)
 			heldRuns.Unlock()
 			if reading != nil && req.WorkspaceRoot != "" {
 				reading.FileReads(req.WorkspaceRoot, int(index.Hits()), int(index.Reads()))
@@ -816,7 +816,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 
 	// A run that may publish reads its bound commit's ancestry here, before
 	// the first hook runs repository code that could rewrite refs or replace
-	// objects (AncestrySnapshot). The snapshot an adapter read at process
+	// objects (ancestrySnapshot). The snapshot an adapter read at process
 	// start for the same workspace, before its bootstrap or install ran any
 	// repository code, is that read (runAncestry).
 	req.ancestry = runAncestry(ctx, req)

@@ -43,7 +43,7 @@ func ChangeHistoryBaseline(job *jobmodel.ScheduledJob) string {
 // keying a verdict to a range nobody read. One run reads each baseline's
 // history once, for the key and the context alike.
 func changeHistoryIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
-	if !KeysChangeHistory(job) {
+	if !keysChangeHistory(job) {
 		return "", nil
 	}
 	baseline := ChangeHistoryBaseline(job)
@@ -57,9 +57,9 @@ func changeHistoryIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, 
 	return extproto.RuntimeInputChangeHistory + "=" + changeHistoryDigest(history), nil
 }
 
-// KeysChangeHistory reports whether job's key holds the change history: a
+// keysChangeHistory reports whether job's key holds the change history: a
 // cached task that declares changeHistory.
-func KeysChangeHistory(job *jobmodel.ScheduledJob) bool {
+func keysChangeHistory(job *jobmodel.ScheduledJob) bool {
 	return DeclaresRuntimeInput(job, extproto.RuntimeInputChangeHistory) && job.JobDef != nil && job.JobDef.Cache
 }
 

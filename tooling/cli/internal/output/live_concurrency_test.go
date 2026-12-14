@@ -45,7 +45,7 @@ func TestLiveRenderer_ConcurrentJobReports(t *testing.T) {
 		}
 	}
 
-	r := NewLiveRenderer(io.Discard, io.Discard)
+	r := newLiveRenderer(io.Discard, io.Discard)
 	r.Start(planned)
 
 	var wg sync.WaitGroup
@@ -88,7 +88,7 @@ func TestLiveRenderer_FinishDuringRedraw(t *testing.T) {
 			JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/test"},
 		},
 	}
-	r := NewLiveRenderer(io.Discard, io.Discard)
+	r := newLiveRenderer(io.Discard, io.Discard)
 	r.Start(planned)
 
 	// Drive a burst of updates so the redrawLoop has work to do while we

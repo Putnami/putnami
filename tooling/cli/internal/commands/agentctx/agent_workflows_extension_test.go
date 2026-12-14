@@ -204,7 +204,7 @@ func TestLocalContentVersionFollowsContent(t *testing.T) {
 	root := t.TempDir()
 	dir := writeLocalContentExtension(t, root, "/tools/contributor", "@local/contributor", "local-plan", "First body.\n")
 	cfg := localContentConfig("/tools/contributor", "@local/contributor")
-	build := func() AgentArtifactResolution {
+	build := func() agentArtifactResolution {
 		t.Helper()
 		source, err := extension.LocateAgentContent(root, cfg, "@local/contributor")
 		if err != nil {

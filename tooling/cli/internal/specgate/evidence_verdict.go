@@ -17,15 +17,15 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
-// EvidenceVerdictTask is the synthetic task a project's evidence verdict is
+// evidenceVerdictTask is the synthetic task a project's evidence verdict is
 // reported under: <project>:evidence~verdict.
-const EvidenceVerdictTask = "evidence~verdict"
+const evidenceVerdictTask = "evidence~verdict"
 
-// EvidenceWarningRecord is the type of the session record that carries one
+// evidenceWarningRecord is the type of the session record that carries one
 // warning finding of a counted project. A session record is no task: it is
 // neither counted nor voted, and a warm run records it without executing
 // anything.
-const EvidenceWarningRecord = "evidence:warning"
+const evidenceWarningRecord = "evidence:warning"
 
 // maxListedFindings bounds the findings one sanction message names; the
 // diagnostics list every one.
@@ -39,7 +39,7 @@ type Finding = evidence.LocatedFinding
 // project it ran for, and why.
 type Refusal = evidence.RefusedFile
 
-// CollectFindings reads the fragment file of every task of the session that
+// collectFindings reads the fragment file of every task of the session that
 // declares one and succeeded, whether it ran or was restored from the cache,
 // and returns its finding fragments located in the workspace.
 //
@@ -49,7 +49,7 @@ type Refusal = evidence.RefusedFile
 // session's. A declared file that is missing, or that the reader refuses, is a
 // refusal of the task, never an empty file. So is a putnami-evidence artifact
 // that a task reports without declaring the file.
-func CollectFindings(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results map[string]*jobs.JobResult) ([]Finding, []Refusal) {
+func collectFindings(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results map[string]*jobs.JobResult) ([]Finding, []Refusal) {
 	if ws == nil {
 		return nil, nil
 	}
@@ -158,27 +158,27 @@ func readFragments(wsRoot string, job *jobs.ScheduledJob) ([]evidence.Fragment, 
 	return evidence.ParseFragments(data)
 }
 
-// EvidenceSanction is one project's failed evidence verdict.
-type EvidenceSanction struct {
+// evidenceSanction is one project's failed evidence verdict.
+type evidenceSanction struct {
 	Message     string
 	Diagnostics []jobs.TaskDiagnostic
 }
 
-// EvidenceVerdict decides what the run's findings fail, under its selection:
+// evidenceVerdict decides what the run's findings fail, under its selection:
 // every project of an unscoped run, the selected projects of a narrowed one,
 // and, under any selection, a finding no project owns and a fragment file the
 // reader refused. It returns the sanction of each
 // failing project, keyed by its id ("" for findings no project owns), and the
 // warning findings of the counted projects, in the order of findings.
-func EvidenceVerdict(findings []Finding, refusals []Refusal, selection *protocoljob.Selection) (map[string]EvidenceSanction, []Finding) {
+func evidenceVerdict(findings []Finding, refusals []Refusal, selection *protocoljob.Selection) (map[string]evidenceSanction, []Finding) {
 	counted := evidence.Selection{}
 	if selection != nil {
 		counted = evidence.Selection{Scoped: selection.Scoped, Projects: selection.ProjectIDs}
 	}
 	failing, warnings := evidence.FindingVerdict(findings, refusals, counted)
-	sanctions := map[string]EvidenceSanction{}
+	sanctions := map[string]evidenceSanction{}
 	for project, failed := range failing {
-		sanction := EvidenceSanction{}
+		sanction := evidenceSanction{}
 		if list := failed.Errors; len(list) > 0 {
 			lines := make([]string, 0, maxListedFindings)
 			for index, finding := range list {
@@ -266,7 +266,7 @@ func warningRecords(warnings []Finding) []jobs.SessionRecord {
 		if column := finding.Fragment.Subject.Column; column > 0 {
 			data["column"] = column
 		}
-		records = append(records, jobs.SessionRecord{Type: EvidenceWarningRecord, Data: data})
+		records = append(records, jobs.SessionRecord{Type: evidenceWarningRecord, Data: data})
 	}
 	return records
 }
@@ -345,17 +345,17 @@ func slashProjectPath(projectPath string) string {
 // selection: each counted project with an error finding fails as
 // <project>:evidence~verdict. The counted projects' warnings go to warn as one
 // line per project and rule with its count, and each one reaches the session
-// record through record, when it is set, as an EvidenceWarningRecord. A task
+// record through record, when it is set, as an evidenceWarningRecord. A task
 // that declares it reads no selection keys on none, so one cache entry serves
 // every selection. observe, when it is set, receives the counted warnings, so
 // the run's checks summary can state them.
 func EvidenceVerdictFinalizer(ws *workspace.Workspace, planned []*jobs.ScheduledJob, selection *protocoljob.Selection, warn io.Writer, record func(jobs.SessionRecord), observe func([]Finding)) func(map[string]*jobs.JobResult) {
 	return func(results map[string]*jobs.JobResult) {
-		findings, refusals := CollectFindings(ws, planned, results)
+		findings, refusals := collectFindings(ws, planned, results)
 		if len(findings) == 0 && len(refusals) == 0 {
 			return
 		}
-		sanctions, warnings := EvidenceVerdict(findings, refusals, selection)
+		sanctions, warnings := evidenceVerdict(findings, refusals, selection)
 		if observe != nil {
 			observe(warnings)
 		}
@@ -377,7 +377,7 @@ func EvidenceVerdictFinalizer(ws *workspace.Workspace, planned []*jobs.Scheduled
 		sort.Strings(projects)
 		for _, project := range projects {
 			sanction := sanctions[project]
-			key := orWorkspace(project) + ":" + EvidenceVerdictTask
+			key := orWorkspace(project) + ":" + evidenceVerdictTask
 			if earlier, ok := results[key]; ok && earlier.Error != nil && earlier.Canonical != nil {
 				sanction.Message = earlier.Error.Message + "; " + sanction.Message
 				sanction.Diagnostics = append(append([]jobs.TaskDiagnostic(nil), earlier.Canonical.Diagnostics...), sanction.Diagnostics...)

@@ -53,10 +53,10 @@ type AgentArtifactRef struct {
 	Extension string
 }
 
-// AgentArtifactResolution is one verified content tree together with the exact
+// agentArtifactResolution is one verified content tree together with the exact
 // pin that describes it. Holding one is the proof that a version was resolved
 // and its bytes were checked; nothing downstream re-derives either.
-type AgentArtifactResolution struct {
+type agentArtifactResolution struct {
 	// Entry is the exact pin: version, identity digest, content manifest
 	// digest.
 	Entry lockfile.AgentArtifactLockEntry
@@ -425,7 +425,7 @@ func replanAgentArtifact(wsRoot string, item preparedAgentArtifact) (*agentartif
 // resolved content tree. Every ownership decision belongs to
 // internal/agentartifacts: this function chooses no path, compares no digest,
 // and skips no check.
-func planResolvedAgentArtifact(wsRoot, name string, resolution AgentArtifactResolution) (*agentartifacts.Artifact, *agentartifacts.Plan, error) {
+func planResolvedAgentArtifact(wsRoot, name string, resolution agentArtifactResolution) (*agentartifacts.Artifact, *agentartifacts.Plan, error) {
 	artifact, err := agentartifacts.LoadArtifact(resolution.Dir, name, resolution.Entry)
 	if err != nil {
 		return nil, nil, err

@@ -66,8 +66,8 @@ const Margin = 2 * time.Second
 // that hashes a file's bytes as they are shares.
 const RawContent = "sha256"
 
-// DigestSize is the size of every digest the index holds: a SHA-256 sum.
-const DigestSize = sha256.Size
+// digestSize is the size of every digest the index holds: a SHA-256 sum.
+const digestSize = sha256.Size
 
 // maxEntries bounds the entries one file holds; past it, a Save keeps the
 // entries this process recorded or confirmed and drops the others. A test
@@ -92,7 +92,7 @@ type key struct{ path, variant string }
 
 type entry struct {
 	stat   Stat
-	digest [DigestSize]byte
+	digest [digestSize]byte
 	// content is the file's bytes for an entry Content recorded, whose
 	// digest is their SHA-256; nil for an entry Digest recorded.
 	content []byte
@@ -445,7 +445,7 @@ func (idx *Index) Reads() int64 {
 // current index: the recorded digest when the file's stat equals the stat
 // recorded with it under variant, otherwise compute's answer. variant names
 // how compute reads the file, so two readings of one file never answer for
-// each other. compute must return a DigestSize digest of what it read from
+// each other. compute must return a digestSize digest of what it read from
 // path, or an error; an error is returned as is and records nothing.
 func Digest(path, variant string, compute func() ([]byte, error)) ([]byte, error) {
 	return current.Load().Digest(path, variant, compute)
@@ -465,7 +465,7 @@ func (idx *Index) Digest(path, variant string, compute func() ([]byte, error)) (
 		return computed, err
 	}, func(before Stat, digest []byte) (entry, bool) {
 		var e entry
-		if len(digest) != DigestSize {
+		if len(digest) != digestSize {
 			return e, false
 		}
 		e.stat = before
@@ -481,9 +481,9 @@ func (idx *Index) Digest(path, variant string, compute func() ([]byte, error)) (
 	return append([]byte(nil), e.digest[:]...), nil
 }
 
-// MaxContent is the largest file Content records: a larger file is read by
+// maxContent is the largest file Content records: a larger file is read by
 // every run.
-const MaxContent = 64 << 10
+const maxContent = 64 << 10
 
 // contentVariant prefixes the variant of an entry Content records, so a
 // digest entry and a content entry of one file never answer for each other.
@@ -495,7 +495,7 @@ const contentVariant = "content/"
 // reading of a small file a caller parses on every run, such as a
 // configuration file. read must return the file's bytes as they are; an
 // error is returned as is and records nothing. Only a file of at most
-// MaxContent bytes whose size equals the length read returned is recorded.
+// maxContent bytes whose size equals the length read returned is recorded.
 // The caller owns the returned slice.
 func Content(path, variant string, read func() ([]byte, error)) ([]byte, error) {
 	return current.Load().Content(path, variant, read)
@@ -512,7 +512,7 @@ func (idx *Index) Content(path, variant string, read func() ([]byte, error)) ([]
 		return data, err
 	}, func(before Stat, content []byte) (entry, bool) {
 		var e entry
-		if len(content) > MaxContent || int64(len(content)) != before.Size {
+		if len(content) > maxContent || int64(len(content)) != before.Size {
 			return e, false
 		}
 		e.stat = before
@@ -523,7 +523,7 @@ func (idx *Index) Content(path, variant string, read func() ([]byte, error)) ([]
 	if err != nil {
 		return nil, err
 	}
-	if wasRead && variant == BytesVariant && idx.enabled() && idx.readOnly && filepath.IsAbs(path) && len(data) <= MaxContent {
+	if wasRead && variant == bytesVariant && idx.enabled() && idx.readOnly && filepath.IsAbs(path) && len(data) <= maxContent {
 		// Adopt reads the file again as it is, which is this reading only.
 		// A file no run can record (not a regular file, too large, on
 		// another filesystem) is not read again for nothing.
@@ -539,21 +539,21 @@ func (idx *Index) Content(path, variant string, read func() ([]byte, error)) ([]
 	return append([]byte{}, e.content...), nil
 }
 
-// BytesVariant names the reading of a file whose bytes the index keeps: the
+// bytesVariant names the reading of a file whose bytes the index keeps: the
 // file as it is.
-const BytesVariant = "bytes"
+const bytesVariant = "bytes"
 
 // ReadFile reads the file at path through the current index, as os.ReadFile
-// does: a file of at most MaxContent bytes whose stat is the one recorded with
+// does: a file of at most maxContent bytes whose stat is the one recorded with
 // its bytes is not read again. The workspace configuration loaders take a
 // file's bytes from it (wsproto.UseConfigReader).
 func ReadFile(path string) ([]byte, error) {
-	return Content(path, BytesVariant, func() ([]byte, error) {
+	return Content(path, bytesVariant, func() ([]byte, error) {
 		return os.ReadFile(path) //nolint:gosec // a file of the workspace a caller names
 	})
 }
 
-// Adopt reads again through idx each file whose bytes (BytesVariant) the
+// Adopt reads again through idx each file whose bytes (bytesVariant) the
 // read-only index from read rather than answered, so that idx records it under its own clock
 // and rule. A process reads its configuration through a read-only index before
 // it knows whether its run may write; the index of a run that records adopts
@@ -869,7 +869,7 @@ var magic = []byte("PNFI")
 
 const formatVersion uint32 = 4
 
-const entryFixed = 8 + 8 + 4 + 4 + 4 + 8 + 8 + 8 + DigestSize + 8 + 4
+const entryFixed = 8 + 8 + 4 + 4 + 4 + 8 + 8 + 8 + digestSize + 8 + 4
 
 var errCorrupt = errors.New("fileindex: damaged index")
 
@@ -909,10 +909,10 @@ func encode(f file) []byte {
 func decode(data []byte) (file, error) {
 	var f file
 	header := len(magic) + 4 + 4 + 8 + 8 + 4
-	if len(data) < header+DigestSize {
+	if len(data) < header+digestSize {
 		return f, errCorrupt
 	}
-	body, sum := data[:len(data)-DigestSize], data[len(data)-DigestSize:]
+	body, sum := data[:len(data)-digestSize], data[len(data)-digestSize:]
 	if want := sha256.Sum256(body); !bytes.Equal(want[:], sum) {
 		return f, errCorrupt
 	}
@@ -969,7 +969,7 @@ func decode(data []byte) (file, error) {
 			return f, errCorrupt
 		}
 		content, ok := readString()
-		if !ok || len(content) > MaxContent {
+		if !ok || len(content) > maxContent {
 			return f, errCorrupt
 		}
 		if strings.HasPrefix(variant, contentVariant) {
@@ -1053,10 +1053,6 @@ func StatAny(path string) (Stat, bool) {
 	}
 	return statFile(info)
 }
-
-// StatOf decodes the stat of info, of any kind of file; ok is false on a
-// platform whose stat this package does not decode.
-func StatOf(info os.FileInfo) (Stat, bool) { return statFile(info) }
 
 // TrustsStats reports whether a stat answers for what lies below dir: dir is
 // on a listed local file system and this platform's stat is decoded.

@@ -66,23 +66,23 @@ type ProjectGuide struct {
 	Dependencies []string
 	Tasks        []TaskPage
 	Skills       []InstalledSkill
-	AIDocs       []FrameworkReference
+	AIDocs       []frameworkReference
 	// DocDirs maps a package to the workspace-relative doc/ directory of the
 	// copy its AI.md resolves to, for the packages that ship one.
 	DocDirs map[string]string
 }
 
-// TaskPackSource is one file a task pack prints.
-type TaskPackSource struct {
+// taskPackSource is one file a task pack prints.
+type taskPackSource struct {
 	Path  string `json:"path"`
 	Bytes int    `json:"bytes"`
 }
 
-// TaskPackReport is the machine-readable result of `context pack --task`.
-type TaskPackReport struct {
+// taskPackReport is the machine-readable result of `context pack --task`.
+type taskPackReport struct {
 	Task    string           `json:"task"`
 	Project string           `json:"project"`
-	Sources []TaskPackSource `json:"sources"`
+	Sources []taskPackSource `json:"sources"`
 	// Content is the text the command prints without --output: the page,
 	// then the footer of references.
 	Content string `json:"content"`
@@ -420,33 +420,33 @@ func readPackageVersion(dir string) string {
 	return manifest.Version
 }
 
-// ContextTaskPack builds the task pack of task for the project args select.
+// contextTaskPack builds the task pack of task for the project args select.
 // A task with no name is a usage error.
-func ContextTaskPack(ws *workspace.Workspace, args []string, task string) (TaskPackReport, error) {
+func contextTaskPack(ws *workspace.Workspace, args []string, task string) (taskPackReport, error) {
 	if task == "" {
-		return TaskPackReport{}, cmderr.Usagef("--task needs a task name: pass --task <name>, such as web-app")
+		return taskPackReport{}, cmderr.Usagef("--task needs a task name: pass --task <name>, such as web-app")
 	}
 	resolver := newFrameworkReferenceResolver(ws)
 	proj, guide, err := selectTaskProject(ws, resolver, args, task)
 	if err != nil {
-		return TaskPackReport{}, err
+		return taskPackReport{}, err
 	}
 	page, ok := findTask(guide.Tasks, task)
 	if !ok {
 		if len(guide.Tasks) == 0 {
-			return TaskPackReport{}, missingTaskError(resolver, proj, guide, task)
+			return taskPackReport{}, missingTaskError(resolver, proj, guide, task)
 		}
-		return TaskPackReport{}, cmderr.NotFoundf("%s for %s: its tasks are %s", unknownTask(task), proj.Name, taskNames(guide.Tasks))
+		return taskPackReport{}, cmderr.NotFoundf("%s for %s: its tasks are %s", unknownTask(task), proj.Name, taskNames(guide.Tasks))
 	}
 	data, err := os.ReadFile(filepath.Join(ws.Root, filepath.FromSlash(page.Path)))
 	if err != nil {
-		return TaskPackReport{}, fmt.Errorf("read %s: %w", page.Path, err)
+		return taskPackReport{}, fmt.Errorf("read %s: %w", page.Path, err)
 	}
 	content, pageOnly := boundTaskContent(string(data), taskFooter(guide, proj.Name), proj.Name)
-	report := TaskPackReport{
+	report := taskPackReport{
 		Task:    task,
 		Project: proj.ID,
-		Sources: []TaskPackSource{{Path: page.Path, Bytes: len(data)}},
+		Sources: []taskPackSource{{Path: page.Path, Bytes: len(data)}},
 		Content: content,
 	}
 	if pageOnly {
@@ -462,7 +462,7 @@ var taskPackWarnings io.Writer = os.Stderr
 
 // renderTaskPack prints a task pack: its content as text, each warning on
 // stderr, or a success v2 envelope whose data is the report.
-func renderTaskPack(outputFormat string, report TaskPackReport) error {
+func renderTaskPack(outputFormat string, report taskPackReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
 			protocolcli.NewResultV2("context pack", report, nil))

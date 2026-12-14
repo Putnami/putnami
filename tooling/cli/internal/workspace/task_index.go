@@ -27,11 +27,11 @@ import (
 // One `<command>~<step>` entry merges what every loaded manifest declares for
 // that command and step, but each declaration keeps the command that names it
 // and is read only in a project the planner may run that command in
-// (MayPlanJob). A pattern of another language is no narrower than the path it
+// (mayPlanJob). A pattern of another language is no narrower than the path it
 // names: a docs check of every stack reads `git:**`, a Docker packaging of
 // several reads `**/*`, so a merged entry would credit a Go project's text file
 // to tasks the project never runs, and their `^` and closure edges would carry
-// it to every dependent. MayPlanJob is the planner's own condition, so the
+// it to every dependent. mayPlanJob is the planner's own condition, so the
 // index stays wider than the plan, and this asymmetry holds: a
 // task wrongly left out is a gate that never ran, one wrongly left in is a
 // cache hit.
@@ -146,15 +146,15 @@ type taskIndex struct {
 	// replacing it (TasksOfManifestChange).
 	ownManifests map[string]bool
 	// baseline reads a manifest as the diff's base records it; nil reads
-	// nothing (WithManifestBaseline).
-	baseline ManifestBaseline
+	// nothing (withManifestBaseline).
+	baseline manifestBaseline
 
-	// planned memoizes MayPlanJob. A copy of the index shares it
-	// (WithManifestBaseline).
+	// planned memoizes mayPlanJob. A copy of the index shares it
+	// (withManifestBaseline).
 	planned *plannedMemo
 }
 
-// plannedMemo memoizes MayPlanJob per command and project ID, and
+// plannedMemo memoizes mayPlanJob per command and project ID, and
 // HasActivationFiles per project directory and pattern set. projectRoots
 // holds the absolute directories of the workspace's projects. mu guards all
 // three.
@@ -910,7 +910,7 @@ func answersForProjects(job *extension.JobDefinition) bool {
 	return job == nil || job.Activation != workspaceOnceActivation
 }
 
-// mayPlan reports MayPlanJob for job in project, once per pair. A declaration
+// mayPlan reports mayPlanJob for job in project, once per pair. A declaration
 // with no command job, or whose command names no extension, takes part in
 // every project: the index cannot tell where it runs, and errs wide.
 func (idx *taskIndex) mayPlan(job *extension.JobDefinition, project *Project) bool {
@@ -931,7 +931,7 @@ func (idx *taskIndex) mayPlan(job *extension.JobDefinition, project *Project) bo
 		}
 	}
 	dir := filepath.Join(idx.ws.Root, filepath.FromSlash(project.Path))
-	planned := MayPlanJob(project, job, func(patterns []string) bool {
+	planned := mayPlanJob(project, job, func(patterns []string) bool {
 		key := dir + "\x00" + strings.Join(patterns, "\x01")
 		found, ok := memo.hasFiles[key]
 		if !ok {
@@ -1235,7 +1235,7 @@ func (idx *taskIndex) registerDeclaring(key, scope string, job *extension.JobDef
 
 // TasksPlannedIn returns the entries of tasks that the planner may run in the
 // project: a qualified task scope stays when one of the extension's commands
-// that declare it may be planned there (MayPlanJob). A command the
+// that declare it may be planned there (mayPlanJob). A command the
 // workspace-once activation plans answers for no project (answersForProjects):
 // the engine plans it once on every impacted run, whatever the selection.
 //

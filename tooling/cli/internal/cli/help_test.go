@@ -104,7 +104,7 @@ func TestStructuredHelpCaptureMatchesProcessStdout(t *testing.T) {
 func TestSortedExtensionFlags_Empty(t *testing.T) {
 	t.Parallel()
 	flags := map[string]extension.FlagDefinition{}
-	names := SortedExtensionFlags(flags)
+	names := sortedExtensionFlags(flags)
 	if len(names) != 0 {
 		t.Errorf("expected empty, got %v", names)
 	}
@@ -117,7 +117,7 @@ func TestSortedExtensionFlags_Sorted(t *testing.T) {
 		"apple":  {Type: "string"},
 		"banana": {Type: "number"},
 	}
-	names := SortedExtensionFlags(flags)
+	names := sortedExtensionFlags(flags)
 	if len(names) != 3 {
 		t.Fatalf("expected 3 names, got %d", len(names))
 	}

@@ -94,7 +94,7 @@ func CacheToolchainVersion(job *jobs.ScheduledJob) string {
 	// changed GOFLAGS, from the environment or Go's environment file, changes
 	// what the same Go produces. A toolchain that declares none keeps the key
 	// it had.
-	if settings := RuntimeToolchainSettingsForRefs(job.Extension, job.JobDef.Toolchains); settings != "" {
+	if settings := runtimeToolchainSettingsForRefs(job.Extension, job.JobDef.Toolchains); settings != "" {
 		version += ";runtime-settings=" + settings
 	}
 	return version

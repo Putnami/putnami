@@ -251,8 +251,8 @@ func TestSnapshot_PlanAndDryRunNeverWrite(t *testing.T) {
 		ws := snapshotWorkspace(t)
 
 		snapshot, err := RefreshSnapshot(ws, policy)
-		if !errors.Is(err, ErrSnapshotWriteNotPermitted) {
-			t.Fatalf("policy %+v: err = %v, want ErrSnapshotWriteNotPermitted", policy, err)
+		if !errors.Is(err, errSnapshotWriteNotPermitted) {
+			t.Fatalf("policy %+v: err = %v, want errSnapshotWriteNotPermitted", policy, err)
 		}
 		if snapshot == nil {
 			t.Fatalf("policy %+v: the in-memory snapshot must still be returned", policy)
@@ -261,7 +261,7 @@ func TestSnapshot_PlanAndDryRunNeverWrite(t *testing.T) {
 			t.Fatalf("policy %+v: snapshot was written to disk", policy)
 		}
 
-		if err := WriteSnapshot(ws.Root, snapshot, policy); !errors.Is(err, ErrSnapshotWriteNotPermitted) {
+		if err := WriteSnapshot(ws.Root, snapshot, policy); !errors.Is(err, errSnapshotWriteNotPermitted) {
 			t.Fatalf("policy %+v: WriteSnapshot err = %v", policy, err)
 		}
 		if _, err := os.Stat(SnapshotPath(ws.Root)); !os.IsNotExist(err) {

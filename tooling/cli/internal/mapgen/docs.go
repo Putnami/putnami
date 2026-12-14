@@ -134,8 +134,8 @@ func firstHeading(data []byte) string {
 //
 // A workspace with neither a docs/ tree nor a non-project README yields nil —
 // the section is simply absent.
-func indexDocs(wsRoot string, projectReadmes map[string]bool) ([]DocEntry, error) {
-	var docs []DocEntry
+func indexDocs(wsRoot string, projectReadmes map[string]bool) ([]docEntry, error) {
+	var docs []docEntry
 	walkErr := filepath.WalkDir(wsRoot, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -163,7 +163,7 @@ func indexDocs(wsRoot string, projectReadmes map[string]bool) ([]DocEntry, error
 		if err != nil {
 			return err
 		}
-		docs = append(docs, DocEntry{Path: slashed, Title: firstHeading(data)})
+		docs = append(docs, docEntry{Path: slashed, Title: firstHeading(data)})
 		return nil
 	})
 	if walkErr != nil {

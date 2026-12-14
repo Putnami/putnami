@@ -207,8 +207,8 @@ func TestRunOnInstallHookWorkspaceScoped(t *testing.T) {
 }
 
 func TestDefaultHookTimeoutMs(t *testing.T) {
-	if DefaultHookTimeoutMs != 120_000 {
-		t.Errorf("DefaultHookTimeoutMs = %d, want 120000", DefaultHookTimeoutMs)
+	if defaultHookTimeoutMs != 120_000 {
+		t.Errorf("defaultHookTimeoutMs = %d, want 120000", defaultHookTimeoutMs)
 	}
 }
 

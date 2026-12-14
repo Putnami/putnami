@@ -24,7 +24,7 @@
 // green the pin prevents, one level down: a cold runner's baked CLI or a stale
 // global `putnami` would gate a commit whose own CLI source was never compiled.
 // The way in is `./putnamiw`, which builds from the tree and names it in
-// FromSourceEnv; the way out is `putnami pin <version>`, still launcher-exempt.
+// fromSourceEnv; the way out is `putnami pin <version>`, still launcher-exempt.
 //
 // One case fails closed for a different reason than the pin: a Go test binary
 // that reaches the exec is refused, because replacing it would end the suite
@@ -86,7 +86,7 @@ const LaunchedEnv = "PUTNAMI_LAUNCHED"
 // package doc and relaunch.
 const NoRelaunchEnv = "PUTNAMI_NO_RELAUNCH"
 
-// FromSourceEnv carries the ABSOLUTE workspace root whose tree produced the
+// fromSourceEnv carries the ABSOLUTE workspace root whose tree produced the
 // running binary. `./putnamiw` exports it immediately before exec'ing the CLI it
 // just built (or reused from the tree-keyed build cache); nothing else sets it.
 //
@@ -104,13 +104,13 @@ const NoRelaunchEnv = "PUTNAMI_NO_RELAUNCH"
 // re-enters `putnami` inside the SAME workspace runs as-is instead of being
 // refused. A child that re-enters a DIFFERENT workspace does not match and is
 // refused, which is the intended answer.
-const FromSourceEnv = "PUTNAMI_FROM_SOURCE"
+const fromSourceEnv = "PUTNAMI_FROM_SOURCE"
 
-// FromSourceKeyEnv carries the CONTENT KEY of the from-source build the running
+// fromSourceKeyEnv carries the CONTENT KEY of the from-source build the running
 // process was started from: the `<key>` segment of
 // `$PUTNAMI_HOME/artifacts/cli-source/<key>/putnami`, the immutable store blob
 // `./putnamiw` built or adopted for this invocation. putnamiw exports it next to
-// FromSourceEnv, on the from-source paths only, and leaves it unset on the
+// fromSourceEnv, on the from-source paths only, and leaves it unset on the
 // keyless fallback (a checkout with no git or no SHA-256 tool, which has no
 // store blob to name).
 //
@@ -124,7 +124,7 @@ const FromSourceEnv = "PUTNAMI_FROM_SOURCE"
 // refused while naming the correct engine. A concurrent run at another tree
 // state now resolves another key, publishes another blob, and re-points only the
 // symlink, which is no longer part of the proof.
-const FromSourceKeyEnv = "PUTNAMI_FROM_SOURCE_KEY"
+const fromSourceKeyEnv = "PUTNAMI_FROM_SOURCE_KEY"
 
 // putnamiHomeEnv locates the machine-global from-source store, with the user
 // home directory (os.UserHomeDir) as its fallback. It is read rather than taken
@@ -136,20 +136,20 @@ const FromSourceKeyEnv = "PUTNAMI_FROM_SOURCE_KEY"
 // sourceStoreRoot.
 const putnamiHomeEnv = "PUTNAMI_HOME"
 
-// IsExemptCommand reports whether a command is exempt from the launcher by name
+// isExemptCommand reports whether a command is exempt from the launcher by name
 // alone, regardless of its flags. `pin` is always exempt so a pin can be changed
 // or removed even when the pinned engine is broken — otherwise `putnami pin`
 // would relaunch into the very engine it is meant to replace. `host-hook` is
 // exempt because the directory an agent host starts it in may be a stale
 // checkout: the relay hands the event to the workspace its cwd names, whose
 // launcher follows that workspace's pin.
-func IsExemptCommand(name string) bool {
+func isExemptCommand(name string) bool {
 	return name == "pin" || name == HostHookCommand
 }
 
 // IsExemptInvocation reports whether a full CLI invocation must run as the
 // invoked binary rather than relaunching into a workspace-pinned one. Beyond the
-// always-exempt commands (IsExemptCommand), it covers the CLI-binary management
+// always-exempt commands (isExemptCommand), it covers the CLI-binary management
 // paths that exist precisely to recover from a broken or outdated pinned engine:
 //
 //   - `cli list` / `cli use`     — inspect or switch installed binaries
@@ -171,7 +171,7 @@ func IsExemptInvocation(args []string) bool {
 	if len(args) == 0 {
 		return false
 	}
-	if IsExemptCommand(args[0]) {
+	if isExemptCommand(args[0]) {
 		return true
 	}
 	switch args[0] {
@@ -255,14 +255,14 @@ func restartEnv(environ []string, set ...string) []string {
 		if name, _, _ := strings.Cut(entry, "="); replaced[name] {
 			continue
 		}
-		// FromSourceEnv and FromSourceKeyEnv go too: Restart hands control to a
+		// fromSourceEnv and fromSourceKeyEnv go too: Restart hands control to a
 		// CLI this process just INSTALLED, which by definition did not come from
 		// the workspace tree. Inheriting the marker or the engine pin would let a
 		// released binary present itself as this workspace's own engine — and the
 		// pin must be dropped with the marker, not after it, or the installed CLI
 		// would carry a pin naming a blob it is not.
 		if strings.HasPrefix(entry, NoRelaunchEnv+"=") || strings.HasPrefix(entry, LaunchedEnv+"=") ||
-			strings.HasPrefix(entry, FromSourceEnv+"=") || strings.HasPrefix(entry, FromSourceKeyEnv+"=") {
+			strings.HasPrefix(entry, fromSourceEnv+"=") || strings.HasPrefix(entry, fromSourceKeyEnv+"=") {
 			continue
 		}
 		env = append(env, entry)
@@ -300,7 +300,7 @@ type Bootstrap struct {
 //
 // A process that holds the run credential hands it only to a pinned CLI that
 // advertises runcredential.CustodyLevel or above, and refuses to launch any
-// other with ErrPinBelowCustodyLevel (see credentialProbe).
+// other with errPinBelowCustodyLevel (see credentialProbe).
 //
 // A non-nil error means the workspace declared a CLI this process is not — a
 // published pin it could not become, or a source workspace whose tree did not
@@ -476,10 +476,10 @@ func (c config) resolveServed(ctx context.Context, entry *lockfile.LockEntry) (s
 //
 // Two things prove the running binary came from this tree:
 //
-//   - FromSourceEnv names this same workspace root. `./putnamiw` sets it after
+//   - fromSourceEnv names this same workspace root. `./putnamiw` sets it after
 //     compiling (or reusing its tree-keyed cache of) exactly these sources.
 //   - the running binary is the engine that run selected: the immutable store
-//     blob FromSourceKeyEnv pins (isPinnedSourceEngine), or `.putnami/bin/putnami`
+//     blob fromSourceKeyEnv pins (isPinnedSourceEngine), or `.putnami/bin/putnami`
 //     on a checkout that has no content key (isWorkspaceEngine).
 //
 // A Go test binary is admitted on its own: `go test` produced it from this very
@@ -492,7 +492,7 @@ func (c config) resolveServed(ctx context.Context, entry *lockfile.LockEntry) (s
 // re-pointed — and a message that says only "at least one" leaves the reader to
 // guess which.
 func sourceWorkspaceDecision(wsRoot string, c config) error {
-	marker := c.getenv(FromSourceEnv)
+	marker := c.getenv(fromSourceEnv)
 	if sameResolvedPath(marker, wsRoot) &&
 		(isPinnedSourceEngine(c) || isWorkspaceEngine(wsRoot, c.self, c.goos)) {
 		return nil
@@ -506,40 +506,40 @@ func sourceWorkspaceDecision(wsRoot string, c config) error {
 		engineProof(wsRoot, c.self, c.goos))
 }
 
-// markerProof states what FromSourceEnv carries, as one clause of the refusal.
+// markerProof states what fromSourceEnv carries, as one clause of the refusal.
 func markerProof(marker, wsRoot string) string {
 	switch {
 	case strings.TrimSpace(marker) == "":
-		return FromSourceEnv + " is unset"
+		return fromSourceEnv + " is unset"
 	case sameResolvedPath(marker, wsRoot):
-		return FromSourceEnv + " names this workspace root"
+		return fromSourceEnv + " names this workspace root"
 	default:
-		return fmt.Sprintf("%s names %s, not this workspace root %s", FromSourceEnv, marker, wsRoot)
+		return fmt.Sprintf("%s names %s, not this workspace root %s", fromSourceEnv, marker, wsRoot)
 	}
 }
 
 // pinProof states what the session's engine pin says, as one clause of the
 // refusal. It distinguishes "no pin at all" — the marker survived but
-// FromSourceKeyEnv did not, which is what a Restart or a hand-written
-// FromSourceEnv looks like — from "the pin names a blob that is not this
+// fromSourceKeyEnv did not, which is what a Restart or a hand-written
+// fromSourceEnv looks like — from "the pin names a blob that is not this
 // binary", which is a genuinely foreign engine run under a borrowed key.
 func pinProof(c config) string {
-	key := strings.TrimSpace(c.getenv(FromSourceKeyEnv))
+	key := strings.TrimSpace(c.getenv(fromSourceKeyEnv))
 	if key == "" {
-		return "no from-source build is pinned (" + FromSourceKeyEnv + " is unset)"
+		return "no from-source build is pinned (" + fromSourceKeyEnv + " is unset)"
 	}
 	root := sourceStoreRoot(c)
 	if root == "" {
-		return fmt.Sprintf("%s pins %s but the from-source store cannot be located", FromSourceKeyEnv, key)
+		return fmt.Sprintf("%s pins %s but the from-source store cannot be located", fromSourceKeyEnv, key)
 	}
 	blob := filepath.Join(root, key, engineBinary(c.goos))
 	if sameFile(c.self, blob) {
-		return fmt.Sprintf("%s pins %s and this binary is its blob", FromSourceKeyEnv, key)
+		return fmt.Sprintf("%s pins %s and this binary is its blob", fromSourceKeyEnv, key)
 	}
 	if _, err := os.Stat(blob); err != nil {
-		return fmt.Sprintf("%s pins %s, whose blob %s is gone", FromSourceKeyEnv, key, blob)
+		return fmt.Sprintf("%s pins %s, whose blob %s is gone", fromSourceKeyEnv, key, blob)
 	}
-	return fmt.Sprintf("%s pins %s, whose blob is %s, not this binary", FromSourceKeyEnv, key, blob)
+	return fmt.Sprintf("%s pins %s, whose blob is %s, not this binary", fromSourceKeyEnv, key, blob)
 }
 
 // engineProof states what .putnami/bin/putnami is, as the other clause. It
@@ -575,10 +575,10 @@ func engineProof(wsRoot, self, goos string) string {
 }
 
 // isPinnedSourceEngine reports whether self IS the store blob this session's
-// engine pin names: `<from-source store>/<FromSourceKeyEnv>/putnami`. It is the
+// engine pin names: `<from-source store>/<fromSourceKeyEnv>/putnami`. It is the
 // PRIMARY proof, and the one a concurrent `./putnamiw` cannot take away.
 //
-// It exists because FromSourceEnv alone is caller-settable, and an environment
+// It exists because fromSourceEnv alone is caller-settable, and an environment
 // variable that a one-line prefix can satisfy is not evidence:
 // `PUTNAMI_FROM_SOURCE=$PWD /usr/local/bin/putnami build --all` would otherwise
 // gate a commit with a released engine while claiming the tree's own — the exact
@@ -605,7 +605,7 @@ func engineProof(wsRoot, self, goos string) string {
 // Compared by inode (os.SameFile), so /tmp and /private/tmp spellings of the
 // same blob, and a symlink that still resolves to it, are the same answer.
 func isPinnedSourceEngine(c config) bool {
-	key := strings.TrimSpace(c.getenv(FromSourceKeyEnv))
+	key := strings.TrimSpace(c.getenv(fromSourceKeyEnv))
 	if key == "" || strings.TrimSpace(c.self) == "" {
 		return false
 	}
@@ -690,7 +690,7 @@ func foreignEngineError(c config, marker, pin, engine string) error {
 				"immutable store blob %s pins, or .putnami/bin/putnami on a checkout with no content key. "+
 				"Here %s, %s, and %s, so running this would gate the commit with an engine the commit "+
 				"does not contain",
-			lockfile.LockFilename, lockfile.SourceWorkspace, self, FromSourceEnv, FromSourceKeyEnv,
+			lockfile.LockFilename, lockfile.SourceWorkspace, self, fromSourceEnv, fromSourceKeyEnv,
 			marker, pin, engine),
 		putnamiwCommand(c.args))
 }

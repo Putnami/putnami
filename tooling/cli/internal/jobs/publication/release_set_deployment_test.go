@@ -107,7 +107,7 @@ func prepareDeploymentReleaseSet(
 	options.Profiles = deploymentProfiles(t)
 	options.Policy = attributionPolicy()
 	options.Versions = testRunVersions(ws)
-	members, err := ReleaseSetMembers(ws.Projects, options.Profiles)
+	members, err := releaseSetMembers(ws.Projects, options.Profiles)
 	if err != nil {
 		t.Fatalf("release-set members: %v", err)
 	}

@@ -20,22 +20,22 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// EnvironmentReport is what `putnami doctor --environment` prints: for each
+// environmentReport is what `putnami doctor --environment` prints: for each
 // selected project, each applied extension, with what its environment catalog
 // makes of the inherited environment.
-type EnvironmentReport struct {
-	Projects []EnvironmentProject `json:"projects"`
+type environmentReport struct {
+	Projects []environmentProject `json:"projects"`
 }
 
-// EnvironmentProject is one project of an EnvironmentReport.
-type EnvironmentProject struct {
+// environmentProject is one project of an environmentReport.
+type environmentProject struct {
 	Project    string                 `json:"project"`
-	Extensions []EnvironmentExtension `json:"extensions"`
+	Extensions []environmentExtension `json:"extensions"`
 }
 
-// EnvironmentExtension is what one extension's catalog makes of this
+// environmentExtension is what one extension's catalog makes of this
 // process's environment for one project.
-type EnvironmentExtension struct {
+type environmentExtension struct {
 	Extension string `json:"extension"`
 	// NoCatalog is true when the extension declares no environment catalog:
 	// its closed tasks receive no variable of their own.
@@ -45,7 +45,7 @@ type EnvironmentExtension struct {
 	Error        string                `json:"error,omitempty"`
 	Variables    []EnvironmentVariable `json:"variables,omitempty"`
 	MachineFiles []string              `json:"machineFiles,omitempty"`
-	Unlocked     []UnlockedSource      `json:"unlocked,omitempty"`
+	Unlocked     []unlockedSource      `json:"unlocked,omitempty"`
 }
 
 // EnvironmentVariable is one inherited variable the catalog classes. Line is
@@ -58,9 +58,9 @@ type EnvironmentVariable struct {
 	Line    string `json:"line,omitempty"`
 }
 
-// UnlockedSource is an ecosystem of the catalog whose packages no lockfile of
+// unlockedSource is an ecosystem of the catalog whose packages no lockfile of
 // the project verifies.
-type UnlockedSource struct {
+type unlockedSource struct {
 	Ecosystem string `json:"ecosystem"`
 	Reason    string `json:"reason"`
 }
@@ -98,30 +98,30 @@ func EnvironmentCommand(wsRoot string, args []string, globalProjects, outputForm
 	if err != nil {
 		return fmt.Errorf("discover extensions: %w", err)
 	}
-	report := EnvironmentRun(ws, projects, extensions, os.Environ())
+	report := environmentRun(ws, projects, extensions, os.Environ())
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		return shared.WriteResult(outputFormat, "doctor", report, nil)
 	}
-	WriteEnvironment(iox.Stdout(), report)
+	writeEnvironment(iox.Stdout(), report)
 	return nil
 }
 
-// EnvironmentRun builds the report of projects under inherited, the
+// environmentRun builds the report of projects under inherited, the
 // environment a task would inherit.
-func EnvironmentRun(ws *workspace.Workspace, projects []*workspace.Project, extensions []*extension.ExtensionDescription, inherited []string) EnvironmentReport {
+func environmentRun(ws *workspace.Workspace, projects []*workspace.Project, extensions []*extension.ExtensionDescription, inherited []string) environmentReport {
 	sorted := append([]*workspace.Project(nil), projects...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 	environ := append([]string(nil), inherited...)
 	sort.Strings(environ)
-	report := EnvironmentReport{Projects: []EnvironmentProject{}}
+	report := environmentReport{Projects: []environmentProject{}}
 	for _, project := range sorted {
-		entry := EnvironmentProject{Project: project.ID}
+		entry := environmentProject{Project: project.ID}
 		for _, ext := range extensions {
 			if ext == nil || !appliesTo(ext, project) {
 				continue
 			}
 			if ext.Environment == nil {
-				entry.Extensions = append(entry.Extensions, EnvironmentExtension{Extension: ext.Name, NoCatalog: true})
+				entry.Extensions = append(entry.Extensions, environmentExtension{Extension: ext.Name, NoCatalog: true})
 				continue
 			}
 			entry.Extensions = append(entry.Extensions, environmentOf(ws, project, ext, environ))
@@ -151,9 +151,9 @@ func appliesTo(ext *extension.ExtensionDescription, project *workspace.Project) 
 	return false
 }
 
-func environmentOf(ws *workspace.Workspace, project *workspace.Project, ext *extension.ExtensionDescription, environ []string) EnvironmentExtension {
+func environmentOf(ws *workspace.Workspace, project *workspace.Project, ext *extension.ExtensionDescription, environ []string) environmentExtension {
 	catalog := ext.Environment
-	out := EnvironmentExtension{Extension: ext.Name}
+	out := environmentExtension{Extension: ext.Name}
 	job := &jobmodel.ScheduledJob{Extension: ext, Project: project}
 	configured, err := cachekey.ConfiguredSettings(ws, job)
 	if err != nil {
@@ -210,13 +210,13 @@ func classify(ext *extension.ExtensionDescription, name, value, class string, co
 // unlockedSources returns each ecosystem of catalog whose packages no lockfile
 // in projectDir verifies: the catalog declares that its lockfiles verify no
 // bytes, or none of them exists.
-func unlockedSources(catalog *extensionproto.EnvironmentCatalog, projectDir string) []UnlockedSource {
+func unlockedSources(catalog *extensionproto.EnvironmentCatalog, projectDir string) []unlockedSource {
 	ecosystems := make([]string, 0, len(catalog.Sources))
 	for ecosystem := range catalog.Sources {
 		ecosystems = append(ecosystems, ecosystem)
 	}
 	sort.Strings(ecosystems)
-	var out []UnlockedSource
+	var out []unlockedSource
 	for _, ecosystem := range ecosystems {
 		source := catalog.Sources[ecosystem]
 		lockfiles := strings.Join(source.Lockfiles, ", ")
@@ -224,7 +224,7 @@ func unlockedSources(catalog *extensionproto.EnvironmentCatalog, projectDir stri
 			if lockfiles == "" {
 				lockfiles = "its lockfile"
 			}
-			out = append(out, UnlockedSource{Ecosystem: ecosystem, Reason: "the catalog declares that " + lockfiles + " verifies no bytes"})
+			out = append(out, unlockedSource{Ecosystem: ecosystem, Reason: "the catalog declares that " + lockfiles + " verifies no bytes"})
 			continue
 		}
 		if !anyExists(projectDir, source.Lockfiles) {
@@ -232,7 +232,7 @@ func unlockedSources(catalog *extensionproto.EnvironmentCatalog, projectDir stri
 			if lockfiles != "" {
 				reason = "none of " + lockfiles + " exists in the project"
 			}
-			out = append(out, UnlockedSource{Ecosystem: ecosystem, Reason: reason})
+			out = append(out, unlockedSource{Ecosystem: ecosystem, Reason: reason})
 		}
 	}
 	return out
@@ -253,8 +253,8 @@ func anyExists(dir string, globs []string) bool {
 const noCatalogLine = "declares no environment catalog; its closed tasks receive only the machine base, " +
 	"their env inputs, the project's envInputs and capabilities, TZ and LANG"
 
-// WriteEnvironment prints report for a person.
-func WriteEnvironment(out io.Writer, report EnvironmentReport) {
+// writeEnvironment prints report for a person.
+func writeEnvironment(out io.Writer, report environmentReport) {
 	if len(report.Projects) == 0 {
 		iox.Fprintln(out, "No selected project applies an extension.")
 		return

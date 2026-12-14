@@ -135,10 +135,10 @@ func useGlobWitness(root, pattern string) {
 	f.mu.Unlock()
 }
 
-// SaveGlobWitnesses writes root's file when this process recorded a witness
+// saveGlobWitnesses writes root's file when this process recorded a witness
 // it did not hold: an unchanged run whose witnesses were read from it writes
 // nothing. The file holds the witnesses of the git-ignored set this run read.
-func SaveGlobWitnesses(root string, policy SnapshotWritePolicy) {
+func saveGlobWitnesses(root string, policy SnapshotWritePolicy) {
 	f := witnessFileOf(root)
 	f.mu.Lock()
 	dirty := f.dirty

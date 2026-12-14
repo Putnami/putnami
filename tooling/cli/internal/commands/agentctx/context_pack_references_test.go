@@ -48,13 +48,13 @@ func TestContextPackListsTheAIMDOfEachPutnamiDependency(t *testing.T) {
 	root := writeReferenceFixture(t)
 
 	var envelope struct {
-		Data ContextPackReport `json:"data"`
+		Data contextPackReport `json:"data"`
 	}
 	out := printContextPack(t, root, []string{"--project", "web"}, "json")
 	if err := json.Unmarshal([]byte(out), &envelope); err != nil {
 		t.Fatalf("decode the result envelope: %v\n%s", err, out)
 	}
-	want := []FrameworkReference{
+	want := []frameworkReference{
 		{Package: "@putnami/application", Path: "libs/app/AI.md"},
 		{Package: "@putnami/web", Path: "node_modules/@putnami/web/AI.md"},
 	}
@@ -94,7 +94,7 @@ func TestContextPackListsTheAIMDOfEachPutnamiDependency(t *testing.T) {
 	}
 
 	var all struct {
-		Data ContextPackReport `json:"data"`
+		Data contextPackReport `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(printContextPack(t, root, []string{"--project", "app"}, "json")), &all); err != nil {
 		t.Fatal(err)

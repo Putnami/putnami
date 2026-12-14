@@ -111,8 +111,8 @@ func TestAWorkerCollectsASampledDigestOfInputSelectorsAtOnce(t *testing.T) {
 	if !ok {
 		t.Fatal("the digest of input selectors has no record key")
 	}
-	_, parts, answered := record.Answer(InputDigestTable, key, record.Hold)
-	if !answered || !record.Put(InputDigestTable, key, []byte("planted\x001\x00memoized"), parts) {
+	_, parts, answered := record.Answer(inputDigestTable, key, record.Hold)
+	if !answered || !record.Put(inputDigestTable, key, []byte("planted\x001\x00memoized"), parts) {
 		t.Fatal("the digest of input selectors was not recorded")
 	}
 	must(t, record.Save())

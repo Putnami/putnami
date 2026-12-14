@@ -37,7 +37,7 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// fakeRenderer records delegate calls from WatchRenderer.
+// fakeRenderer records delegate calls from watchRenderer.
 type fakeRenderer struct {
 	starts       int
 	jobStarts    int
@@ -59,7 +59,7 @@ func (f *fakeRenderer) Finish(_ map[string]*jobs.JobResult, _ jobs.SessionOutcom
 // dir so file changes can be injected.
 func newLoopTestSession(t *testing.T, tmp string, out io.Writer, serveMode bool) (*Session, *recordingRunner) {
 	t.Helper()
-	w := NewWatcher(WatcherConfig{
+	w := NewWatcher(watcherConfig{
 		Roots:        []string{tmp},
 		PollInterval: 5 * time.Millisecond,
 		Debounce:     10 * time.Millisecond,
@@ -73,7 +73,7 @@ func newLoopTestSession(t *testing.T, tmp string, out io.Writer, serveMode bool)
 			ServeMode:    serveMode,
 		},
 		watcher:   w,
-		watchRend: NewWatchRenderer(&fakeRenderer{}, out, serveMode),
+		watchRend: newWatchRenderer(&fakeRenderer{}, out, serveMode),
 	}, runner
 }
 
@@ -167,7 +167,7 @@ func TestSessionRun_ServeMode_StartsAndStopsOnCancel(t *testing.T) {
 
 func TestWatchRenderer_DelegatesToBase(t *testing.T) {
 	fake := &fakeRenderer{}
-	r := NewWatchRenderer(fake, io.Discard, false)
+	r := newWatchRenderer(fake, io.Discard, false)
 	job := &jobs.ScheduledJob{
 		Project: &workspace.Project{ID: "/p", Name: "p"},
 		JobDef:  &extension.JobDefinition{Name: "build"},

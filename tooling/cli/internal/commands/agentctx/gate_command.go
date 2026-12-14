@@ -152,9 +152,3 @@ func gateCommandNames(document ciproto.Document) []string {
 func GateTasks(wsRoot string) string {
 	return gateTasksForWorkspace(wsRoot)
 }
-
-// GateCommand is the argument list of the gate the generated guidance names,
-// after `putnami`, such as "lint,test,build --impacted --enforce-coverage".
-func GateCommand(wsRoot string) string {
-	return gateCommandForWorkspace(wsRoot)
-}

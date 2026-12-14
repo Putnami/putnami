@@ -244,13 +244,13 @@ var extensionNameFormat = regexp.MustCompile(`^(@[a-z0-9-]+/[a-z0-9-]+|[a-z0-9][
 //
 // A contribution that supersedes an artifact this clone still records as
 // installed is refused: two owners would claim the same files.
-func resolveExtensionAgentContent(wsRoot string, cfg *wsproto.Config, ref AgentArtifactRef) (AgentArtifactResolution, error) {
+func resolveExtensionAgentContent(wsRoot string, cfg *wsproto.Config, ref AgentArtifactRef) (agentArtifactResolution, error) {
 	source, err := extension.LocateAgentContent(wsRoot, cfg, ref.Extension)
 	if err != nil {
-		return AgentArtifactResolution{}, err
+		return agentArtifactResolution{}, err
 	}
 	if err := refuseSupersededOwners(wsRoot, source); err != nil {
-		return AgentArtifactResolution{}, err
+		return agentArtifactResolution{}, err
 	}
 	return resolveAgentContentSource(wsRoot, source)
 }
@@ -258,16 +258,16 @@ func resolveExtensionAgentContent(wsRoot string, cfg *wsproto.Config, ref AgentA
 // resolveAgentContentSource returns the exact tree of a located contribution
 // with the pin that binds it: the packaged tree of an installed release, or
 // the build of a local extension's authored source.
-func resolveAgentContentSource(wsRoot string, source *extension.AgentContentSource) (AgentArtifactResolution, error) {
+func resolveAgentContentSource(wsRoot string, source *extension.AgentContentSource) (agentArtifactResolution, error) {
 	contribution := source.Contribution
 	if source.Local && contribution.Source != "" {
 		return buildLocalExtensionAgentContent(wsRoot, source)
 	}
 	if strings.TrimSpace(source.Version) == "" {
-		return AgentArtifactResolution{}, fmt.Errorf(
+		return agentArtifactResolution{}, fmt.Errorf(
 			"extension %s ships built agent content but declares no version to bind it to", source.Name)
 	}
-	return AgentArtifactResolution{
+	return agentArtifactResolution{
 		Entry: lockfile.AgentArtifactLockEntry{
 			Version:      source.Version,
 			Integrity:    source.ManifestHash,
@@ -339,16 +339,16 @@ func sortedNames(set map[string]bool) []string {
 // contribution. The version is derived from the emitted files
 // (localContentVersion), so an unchanged source rebuilds into the same staged
 // tree and the ownership record moves exactly when the content does.
-func buildLocalExtensionAgentContent(wsRoot string, source *extension.AgentContentSource) (AgentArtifactResolution, error) {
+func buildLocalExtensionAgentContent(wsRoot string, source *extension.AgentContentSource) (agentArtifactResolution, error) {
 	contribution := source.Contribution
 	probe, err := sdkagentartifact.BuildExtensionContent(source.Root, contribution.Source, source.Name, localContentProbeVersion)
 	if err != nil {
-		return AgentArtifactResolution{}, fmt.Errorf("build the agent content of %s: %w", source.Name, err)
+		return agentArtifactResolution{}, fmt.Errorf("build the agent content of %s: %w", source.Name, err)
 	}
 	version := localContentVersion(probe.Files)
 	result, err := sdkagentartifact.BuildExtensionContent(source.Root, contribution.Source, source.Name, version)
 	if err != nil {
-		return AgentArtifactResolution{}, fmt.Errorf("build the agent content of %s: %w", source.Name, err)
+		return agentArtifactResolution{}, fmt.Errorf("build the agent content of %s: %w", source.Name, err)
 	}
 	entry := lockfile.AgentArtifactLockEntry{
 		Version:      version,
@@ -357,12 +357,12 @@ func buildLocalExtensionAgentContent(wsRoot string, source *extension.AgentConte
 	}
 	dir := layout.ArtifactDir(wsRoot, layout.AgentArtifacts, source.Name, version)
 	if _, err := agentartifacts.LoadArtifact(dir, source.Name, entry); err == nil {
-		return AgentArtifactResolution{Entry: entry, Dir: dir}, nil
+		return agentArtifactResolution{Entry: entry, Dir: dir}, nil
 	}
 	if err := stageLocalContent(dir, result); err != nil {
-		return AgentArtifactResolution{}, fmt.Errorf("stage the agent content of %s: %w", source.Name, err)
+		return agentArtifactResolution{}, fmt.Errorf("stage the agent content of %s: %w", source.Name, err)
 	}
-	return AgentArtifactResolution{Entry: entry, Dir: dir}, nil
+	return agentArtifactResolution{Entry: entry, Dir: dir}, nil
 }
 
 // prepareExtensionAgentContent carries one opted-in contribution to the last
@@ -393,20 +393,20 @@ func localExtensionAgentContent(wsRoot string, cfg *wsproto.Config, ref AgentArt
 // pass that acts only on what is already installed — the first-run ensure
 // pass. It reports false, with no error, for a local extension (that pass
 // never builds), for a registry extension the lock does not pin (an explicit install pins it first).
-func pinnedExtensionAgentContent(wsRoot string, cfg *wsproto.Config, lf *lockfile.LockFile, ref AgentArtifactRef) (AgentArtifactResolution, bool, error) {
+func pinnedExtensionAgentContent(wsRoot string, cfg *wsproto.Config, lf *lockfile.LockFile, ref AgentArtifactRef) (agentArtifactResolution, bool, error) {
 	declared, err := extension.FindDeclaredExtension(wsRoot, cfg, ref.Extension)
 	if err != nil {
-		return AgentArtifactResolution{}, false, agentArtifactFailure(ref.Name, nil, err)
+		return agentArtifactResolution{}, false, agentArtifactFailure(ref.Name, nil, err)
 	}
 	if declared.Local || lf == nil {
-		return AgentArtifactResolution{}, false, nil
+		return agentArtifactResolution{}, false, nil
 	}
 	if _, pinned := lf.GetExtension(ref.Extension); !pinned {
-		return AgentArtifactResolution{}, false, nil
+		return agentArtifactResolution{}, false, nil
 	}
 	resolution, err := resolveExtensionAgentContent(wsRoot, cfg, ref)
 	if err != nil {
-		return AgentArtifactResolution{}, false, agentArtifactFailure(ref.Name, nil, err)
+		return agentArtifactResolution{}, false, agentArtifactFailure(ref.Name, nil, err)
 	}
 	return resolution, true, nil
 }

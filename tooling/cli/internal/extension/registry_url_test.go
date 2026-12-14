@@ -25,7 +25,7 @@ func TestValidateRegistryURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(AllowInsecureRegistryEnv, tt.insecure)
+			t.Setenv(allowInsecureRegistryEnv, tt.insecure)
 			err := ValidateRegistryURL(tt.url)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ValidateRegistryURL(%q) err = %v, wantErr %v", tt.url, err, tt.wantErr)

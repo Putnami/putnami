@@ -350,7 +350,7 @@ func TestWriteStructuredFailureReportsAnInterruptAsAborted(t *testing.T) {
 func TestRequireWorkspaceSuggestsInit(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "workspace-root", "a-missing-workspace-yields-an-actionable-init-error")
-	err := (&CommandEnv{WsRoot: ""}).requireWorkspace()
+	err := (&commandEnv{WsRoot: ""}).requireWorkspace()
 	if !errors.Is(err, cmderr.ErrNoWorkspace) {
 		t.Errorf("err = %v, want ErrNoWorkspace", err)
 	}
@@ -376,7 +376,7 @@ func TestPackageJSONWorkspacesGiveTheInitError(t *testing.T) {
 	if wsRoot != "" {
 		t.Fatalf("FindRoot = %q, want no root", wsRoot)
 	}
-	err := (&CommandEnv{WsRoot: wsRoot}).requireWorkspace()
+	err := (&commandEnv{WsRoot: wsRoot}).requireWorkspace()
 	if !errors.Is(err, cmderr.ErrNoWorkspace) {
 		t.Fatalf("err = %v, want ErrNoWorkspace", err)
 	}
@@ -532,10 +532,10 @@ func TestRejectStructuredIfUnsupported(t *testing.T) {
 // warnings its load recorded: stderr, and nowhere under --quiet.
 func TestWarningWriter(t *testing.T) {
 	t.Parallel()
-	if got := warningWriter(&CommandEnv{}); got != os.Stderr {
+	if got := warningWriter(&commandEnv{}); got != os.Stderr {
 		t.Errorf("warningWriter = %v, want stderr", got)
 	}
-	if got := warningWriter(&CommandEnv{Global: GlobalFlags{Quiet: true}}); got != nil {
+	if got := warningWriter(&commandEnv{Global: GlobalFlags{Quiet: true}}); got != nil {
 		t.Errorf("warningWriter under --quiet = %v, want nil", got)
 	}
 }
@@ -554,7 +554,7 @@ func assertFailureCarriesWarnings(t *testing.T, cfg *wsproto.Config, wsRoot stri
 	}
 	original := command.run
 	t.Cleanup(func() { command.run = original })
-	command.run = func(env *CommandEnv) error {
+	command.run = func(env *commandEnv) error {
 		env.WorkspaceWarnings().Report(&workspace.Workspace{Warnings: reported})
 		return errors.New("plan failed")
 	}

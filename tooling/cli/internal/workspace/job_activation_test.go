@@ -31,8 +31,8 @@ func TestMayPlanJob(t *testing.T) {
 		{"a command without activation files, by extension name", &Project{ID: "/a", Extensions: []string{"@test/go"}}, bare, missing, true},
 		{"a command without activation files, unused", other, bare, found, false},
 	} {
-		if got := MayPlanJob(tc.project, tc.job, tc.hasFiles); got != tc.want {
-			t.Errorf("%s: MayPlanJob = %v, want %v", tc.name, got, tc.want)
+		if got := mayPlanJob(tc.project, tc.job, tc.hasFiles); got != tc.want {
+			t.Errorf("%s: mayPlanJob = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

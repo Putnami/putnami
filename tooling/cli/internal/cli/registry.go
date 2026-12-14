@@ -13,10 +13,10 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// CommandEnv is the standardized input passed to every structured command
+// commandEnv is the standardized input passed to every structured command
 // handler: handlers read what they need from a single value instead of each
 // carrying a bespoke signature.
-type CommandEnv struct {
+type commandEnv struct {
 	// App is the running CLI application.
 	App *App
 	// Ctx is the invocation context (cancellation, deadlines).
@@ -44,7 +44,7 @@ type CommandEnv struct {
 // its load warnings to. The report writes them where warningWriter says and
 // keeps them, so a structured command's result envelope carries them in
 // workspaceWarnings, under --quiet too.
-func (e *CommandEnv) WorkspaceWarnings() *workspace.WarningReport {
+func (e *commandEnv) WorkspaceWarnings() *workspace.WarningReport {
 	if e.warnings == nil {
 		e.warnings = workspace.NewWarningReport(warningWriter(e))
 	}
@@ -53,7 +53,7 @@ func (e *CommandEnv) WorkspaceWarnings() *workspace.WarningReport {
 
 // envelopeWarnings returns the reported workspace warnings in their result
 // envelope shape, or nil when the command reported none.
-func (e *CommandEnv) envelopeWarnings() []protocolcli.WorkspaceWarning {
+func (e *commandEnv) envelopeWarnings() []protocolcli.WorkspaceWarning {
 	if e == nil {
 		return nil
 	}
@@ -65,7 +65,7 @@ func (e *CommandEnv) envelopeWarnings() []protocolcli.WorkspaceWarning {
 // structured output mode is active ("json", "jsonl", or "cloud-logging"),
 // the returned Reporter is inert, so a handler can report progress
 // unconditionally without risking corruption of a machine stdout stream.
-func (e *CommandEnv) Progress() *progress.Reporter {
+func (e *commandEnv) Progress() *progress.Reporter {
 	return progress.New(os.Stderr, protocolcli.OutputMode(e.OutputFormat).IsMachineReadable())
 }
 
@@ -75,23 +75,23 @@ func (e *CommandEnv) Progress() *progress.Reporter {
 // dispatcher prints a "Try: putnami workspace init" line (human mode) and the
 // result envelope's error.next field surfaces it to agents (structured mode);
 // classification and message are unchanged, so errors.Is(ErrNoWorkspace) holds.
-func (e *CommandEnv) requireWorkspace() error {
+func (e *commandEnv) requireWorkspace() error {
 	if e.WsRoot == "" {
 		return protocolcli.WithNext(cmderr.ErrNoWorkspace, "putnami workspace init")
 	}
 	return nil
 }
 
-// CommandFunc is the uniform entrypoint signature for a structured command.
-// Workspace, config, and output handling all flow through CommandEnv, and the
+// commandFunc is the uniform entrypoint signature for a structured command.
+// Workspace, config, and output handling all flow through commandEnv, and the
 // returned error is mapped to a process exit code by exitCodeForError, so
 // handlers never deal with exit codes directly.
-type CommandFunc func(env *CommandEnv) error
+type commandFunc func(env *commandEnv) error
 
 // command is a registered structured command group.
 type command struct {
 	name string
-	run  CommandFunc
+	run  commandFunc
 }
 
 // commandRegistry binds each structured command NAME to its handler. It is a
@@ -115,7 +115,7 @@ var commandRegistry = map[string]*command{}
 //     requirement — the drift class the catalog closes. Registering it here
 //     instead of adding it to the catalog is how a second, hand-maintained
 //     command vocabulary grows back.
-func registerCommand(name string, run CommandFunc) {
+func registerCommand(name string, run commandFunc) {
 	if _, exists := commandRegistry[name]; exists {
 		panic(fmt.Sprintf("cli: duplicate command registration %q", name))
 	}

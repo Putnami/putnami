@@ -17,10 +17,10 @@ import (
 // destination. Tests replace it; production writes to standard error.
 var mirrorNotices io.Writer = os.Stderr
 
-// BuildMirrorTargets copies the declared registry destinations into the one
+// buildMirrorTargets copies the declared registry destinations into the one
 // release request. The CLI does not select public members or resolve backend
 // credentials; it retains this policy snapshot from planning to finalization.
-func BuildMirrorTargets(policy *ciproto.Distribution) (map[string]distribution.MirrorTarget, error) {
+func buildMirrorTargets(policy *ciproto.Distribution) (map[string]distribution.MirrorTarget, error) {
 	if policy == nil {
 		return nil, nil
 	}
@@ -40,7 +40,7 @@ func BuildMirrorTargets(policy *ciproto.Distribution) (map[string]distribution.M
 	return targets, nil
 }
 
-// ReleasedMirrorTargets keeps the destination of each ecosystem whose every
+// releasedMirrorTargets keeps the destination of each ecosystem whose every
 // member in the released set carries a release version, and withholds the
 // others. The provider copies every public member of the set to a
 // destination the request names, and a copy on an external registry cannot be
@@ -49,7 +49,7 @@ func BuildMirrorTargets(policy *ciproto.Distribution) (map[string]distribution.M
 // omitted entry requests no copy and revokes none already accepted. It
 // returns the kept targets and,
 // per withheld ecosystem, the first prerelease member in coordinate order.
-func ReleasedMirrorTargets(targets map[string]distribution.MirrorTarget, members []distribution.ReleaseSetMember) (map[string]distribution.MirrorTarget, map[string]distribution.ReleaseSetMember) {
+func releasedMirrorTargets(targets map[string]distribution.MirrorTarget, members []distribution.ReleaseSetMember) (map[string]distribution.MirrorTarget, map[string]distribution.ReleaseSetMember) {
 	if len(targets) == 0 {
 		return targets, nil
 	}

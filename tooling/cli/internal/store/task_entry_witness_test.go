@@ -162,10 +162,10 @@ func TestServeWitnessedServesOnlyTheEntriesTheHeldRunWasServed(t *testing.T) {
 		if moved := serveAndWait(answer, []EntryWitness{w}); moved != -1 {
 			t.Fatalf("an untouched result-only entry: moved %d, want -1", moved)
 		}
-		if used, gen := readLastUsed(answer.blobDir(ResultOnlyTaskEntryAddress(resultOnlyKeyA))); used.Before(before) || gen != answer.gen {
+		if used, gen := readLastUsed(answer.blobDir(resultOnlyTaskEntryAddress(resultOnlyKeyA))); used.Before(before) || gen != answer.gen {
 			t.Errorf("result-only last use %v gen %d, want at or after %v with the answer's generation %d", used, gen, before, answer.gen)
 		}
-		if err := os.RemoveAll(answer.blobDir(ResultOnlyTaskEntryAddress(resultOnlyKeyA))); err != nil {
+		if err := os.RemoveAll(answer.blobDir(resultOnlyTaskEntryAddress(resultOnlyKeyA))); err != nil {
 			t.Fatal(err)
 		}
 		if moved := serveAndWait(NewLocalStore(root), []EntryWitness{w}); moved != 0 {

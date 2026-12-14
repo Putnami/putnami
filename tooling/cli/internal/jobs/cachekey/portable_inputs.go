@@ -74,7 +74,7 @@ func PortableInputs(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, c
 		return inputs, nil
 	}
 	if resolver != nil {
-		resolver.PrimeInputs(PlanInputQueries(ws, planned))
+		resolver.PrimeInputs(planInputQueries(ws, planned))
 	}
 	memo := keyFileMemo{}
 	for _, job := range planned {
@@ -174,7 +174,7 @@ func portableKeyEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []strin
 	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
 		names = append(names, policy.Key.Env...)
 	}
-	names = append(names, ProjectEnvInputs(ws, job)...)
+	names = append(names, projectEnvInputs(ws, job)...)
 	return jobmodel.DedupeSorted(names)
 }
 

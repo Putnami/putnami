@@ -67,23 +67,23 @@ import (
 // names the edit to make for the rest, and the check's advice says exactly
 // that. The mode decides whether a report also refuses.
 
-// DeclaredEdgeClass names the declaration a finding is about, which is the file
+// declaredEdgeClass names the declaration a finding is about, which is the file
 // that has to change for it to go away.
-type DeclaredEdgeClass string
+type declaredEdgeClass string
 
 // The declared-edge classes.
 const (
 	// DeclaredEdgeProjectConfig is a putnami.json `dependencies` entry.
-	DeclaredEdgeProjectConfig DeclaredEdgeClass = "putnami-json"
+	DeclaredEdgeProjectConfig declaredEdgeClass = "putnami-json"
 	// DeclaredEdgeOrphanClient is a putnami.json `generatedFrom` whose service no
 	// single provider declares.
-	DeclaredEdgeOrphanClient DeclaredEdgeClass = "generated-from"
+	DeclaredEdgeOrphanClient declaredEdgeClass = "generated-from"
 	// DeclaredEdgeManifest is an edge a PROVIDER reported and attributed to no
 	// import: the project's own language manifest states it and its sources do
 	// not read it. Which manifest that is, and how to edit it, belongs to the
 	// ecosystem rather than to the workspace model — `deps prune` resolves it
 	// the way it already resolves a `deps remove` target.
-	DeclaredEdgeManifest DeclaredEdgeClass = "manifest"
+	DeclaredEdgeManifest declaredEdgeClass = "manifest"
 )
 
 // DeclaredEdgeFinding is one declaration no import backs.
@@ -101,7 +101,7 @@ type DeclaredEdgeFinding struct {
 	// TargetName is that project's resolved name.
 	TargetName string
 	// Class names the declaration, and therefore the repair.
-	Class DeclaredEdgeClass
+	Class declaredEdgeClass
 	// File is the workspace-relative file to edit, empty when no single file
 	// can be named.
 	File string
@@ -112,27 +112,27 @@ type DeclaredEdgeFinding struct {
 	ContractBacked bool
 }
 
-// DeclaredEdgesMode is the severity switch, in the vocabulary the workspace's
+// declaredEdgesMode is the severity switch, in the vocabulary the workspace's
 // other graph policies use: `off` skips the check, `report` publishes findings
 // as warnings without changing an exit code, `enforce` refuses the graph.
-type DeclaredEdgesMode string
+type declaredEdgesMode string
 
 // Declared-edge modes.
 const (
 	// DeclaredEdgesModeOff does not evaluate the check at all.
-	DeclaredEdgesModeOff DeclaredEdgesMode = "off"
+	DeclaredEdgesModeOff declaredEdgesMode = "off"
 	// DeclaredEdgesModeReport publishes findings as warnings. The run continues.
-	DeclaredEdgesModeReport DeclaredEdgesMode = "report"
+	DeclaredEdgesModeReport declaredEdgesMode = "report"
 	// DeclaredEdgesModeEnforce refuses a graph that carries a phantom edge.
-	DeclaredEdgesModeEnforce DeclaredEdgesMode = "enforce"
+	DeclaredEdgesModeEnforce declaredEdgesMode = "enforce"
 )
 
-// DefaultDeclaredEdgesMode is the mode of a workspace that declares none.
+// defaultDeclaredEdgesMode is the mode of a workspace that declares none.
 //
 // It is `report` for one release, exactly like the visibility check it sits
 // beside: a workspace has to be able to run `putnami deps prune` before the
 // check refuses its graph, and the repair edits files the user owns.
-const DefaultDeclaredEdgesMode = DeclaredEdgesModeReport
+const defaultDeclaredEdgesMode = DeclaredEdgesModeReport
 
 // declaredEdgesOptionNamespace and declaredEdgesOptionKey locate the switch in
 // the workspace document: `options.workspace.declaredEdges`. It is a sibling of
@@ -144,18 +144,18 @@ const (
 	declaredEdgesOptionKey       = "declaredEdges"
 )
 
-// DeclaredEdgeDiagnosticCode is the stable machine-readable reason attached to
+// declaredEdgeDiagnosticCode is the stable machine-readable reason attached to
 // every finding, so a consumer branches on it instead of matching prose.
-const DeclaredEdgeDiagnosticCode = "workspace.declared_edge"
+const declaredEdgeDiagnosticCode = "workspace.declared_edge"
 
-// ValidDeclaredEdgesModes is the closed set, in severity order.
-var ValidDeclaredEdgesModes = []DeclaredEdgesMode{
+// validDeclaredEdgesModes is the closed set, in severity order.
+var validDeclaredEdgesModes = []declaredEdgesMode{
 	DeclaredEdgesModeOff, DeclaredEdgesModeReport, DeclaredEdgesModeEnforce,
 }
 
 // Valid reports whether m is a member of the closed set.
-func (m DeclaredEdgesMode) Valid() bool {
-	for _, known := range ValidDeclaredEdgesModes {
+func (m declaredEdgesMode) Valid() bool {
+	for _, known := range validDeclaredEdgesModes {
 		if m == known {
 			return true
 		}
@@ -163,29 +163,29 @@ func (m DeclaredEdgesMode) Valid() bool {
 	return false
 }
 
-// ResolveDeclaredEdgesMode reads the switch from the workspace document.
+// resolveDeclaredEdgesMode reads the switch from the workspace document.
 //
 // An unknown value is an error rather than a fallback, for the reason the
 // visibility switch gives: the value decides whether a phantom edge fails the
 // run, and resolving a typo to the default would answer a question nobody asked
 // — in the direction that reports less.
-func ResolveDeclaredEdgesMode(cfg *wsproto.Config) (DeclaredEdgesMode, error) {
+func resolveDeclaredEdgesMode(cfg *wsproto.Config) (declaredEdgesMode, error) {
 	if cfg == nil {
-		return DefaultDeclaredEdgesMode, nil
+		return defaultDeclaredEdgesMode, nil
 	}
 	raw, ok := cfg.Options[declaredEdgesOptionNamespace][declaredEdgesOptionKey]
 	if !ok || raw == nil {
-		return DefaultDeclaredEdgesMode, nil
+		return defaultDeclaredEdgesMode, nil
 	}
 	text, ok := raw.(string)
 	if !ok {
-		return DefaultDeclaredEdgesMode, fmt.Errorf(
+		return defaultDeclaredEdgesMode, fmt.Errorf(
 			"options.%s.%s must be a string (one of %s)",
 			declaredEdgesOptionNamespace, declaredEdgesOptionKey, declaredEdgesModeNames())
 	}
-	mode := DeclaredEdgesMode(text)
+	mode := declaredEdgesMode(text)
 	if !mode.Valid() {
-		return DefaultDeclaredEdgesMode, fmt.Errorf(
+		return defaultDeclaredEdgesMode, fmt.Errorf(
 			"unknown options.%s.%s %q (want one of %s)",
 			declaredEdgesOptionNamespace, declaredEdgesOptionKey, text, declaredEdgesModeNames())
 	}
@@ -193,22 +193,22 @@ func ResolveDeclaredEdgesMode(cfg *wsproto.Config) (DeclaredEdgesMode, error) {
 }
 
 func declaredEdgesModeNames() string {
-	names := make([]string, 0, len(ValidDeclaredEdgesModes))
-	for _, mode := range ValidDeclaredEdgesModes {
+	names := make([]string, 0, len(validDeclaredEdgesModes))
+	for _, mode := range validDeclaredEdgesModes {
 		names = append(names, string(mode))
 	}
 	sort.Strings(names)
 	return fmt.Sprintf("%v", names)
 }
 
-// UnattributedProjects names, in project order, every project that carries a
+// unattributedProjects names, in project order, every project that carries a
 // dependency edge to a workspace project and for which no provider reported a
 // provenance map.
 //
 // Its edges are not judged, and the answer is stated rather than silently
 // skipped: a workspace has to be able to see that a whole ecosystem is outside
 // the check rather than conclude it is clean.
-func UnattributedProjects(ws *Workspace) []string {
+func unattributedProjects(ws *Workspace) []string {
 	if ws == nil {
 		return nil
 	}
@@ -403,15 +403,15 @@ func dependencyTargetID(ws *Workspace, entry string) string {
 	return ""
 }
 
-// DeclaredEdgeDiagnostics renders one diagnostic per finding, at the severity
+// declaredEdgeDiagnostics renders one diagnostic per finding, at the severity
 // the mode asks for. `off` produces nothing — the check is not evaluated,
 // rather than evaluated and muted.
-func DeclaredEdgeDiagnostics(ws *Workspace, mode DeclaredEdgesMode) []diag.Diagnostic {
+func declaredEdgeDiagnostics(ws *Workspace, mode declaredEdgesMode) []diag.Diagnostic {
 	if ws == nil || mode == DeclaredEdgesModeOff {
 		return nil
 	}
 	findings := DeclaredEdgeFindings(ws)
-	unattributed := UnattributedProjects(ws)
+	unattributed := unattributedProjects(ws)
 	if len(findings) == 0 && len(unattributed) == 0 {
 		return nil
 	}
@@ -420,7 +420,7 @@ func DeclaredEdgeDiagnostics(ws *Workspace, mode DeclaredEdgesMode) []diag.Diagn
 		// Always a warning, whatever the mode: a check that could not run is
 		// not a violation, and refusing a graph over it would fail every
 		// workspace whose provider has not learned to attribute yet.
-		diagnostics = append(diagnostics, diag.Warningf(DeclaredEdgeDiagnosticCode, project,
+		diagnostics = append(diagnostics, diag.Warningf(declaredEdgeDiagnosticCode, project,
 			"declared-edge attribution unavailable for %s: provider reports no dependencySources", project))
 	}
 	for _, finding := range findings {
@@ -430,10 +430,10 @@ func DeclaredEdgeDiagnostics(ws *Workspace, mode DeclaredEdgesMode) []diag.Diagn
 			location = finding.Project
 		}
 		if mode == DeclaredEdgesModeEnforce {
-			diagnostics = append(diagnostics, diag.Errorf(DeclaredEdgeDiagnosticCode, location, "%s", message))
+			diagnostics = append(diagnostics, diag.Errorf(declaredEdgeDiagnosticCode, location, "%s", message))
 			continue
 		}
-		diagnostics = append(diagnostics, diag.Warningf(DeclaredEdgeDiagnosticCode, location, "%s", message))
+		diagnostics = append(diagnostics, diag.Warningf(declaredEdgeDiagnosticCode, location, "%s", message))
 	}
 	return diagnostics
 }

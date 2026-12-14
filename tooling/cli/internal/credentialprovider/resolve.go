@@ -75,7 +75,7 @@ func New(workspaceRoot string, extensions []*extension.ExtensionDescription, pro
 		if err != nil {
 			return nil, err
 		}
-		initCtx, cancel := context.WithTimeout(ctx, DefaultOpTimeout)
+		initCtx, cancel := context.WithTimeout(ctx, defaultOpTimeout)
 		defer cancel()
 		if _, err := session.Initialize(initCtx, broker.runCredential); err != nil {
 			_ = session.Close()

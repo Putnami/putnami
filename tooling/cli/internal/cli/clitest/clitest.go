@@ -54,9 +54,9 @@ import (
 // load, for a shell that exits at once.
 const PortableTaskDeadlineMs = scheduler.DefaultTimeoutMs
 
-// TelemetryOffEnv is the variable Main sets so that no CLI a test runs, in
+// telemetryOffEnv is the variable Main sets so that no CLI a test runs, in
 // process or as a child, records or sends usage telemetry.
-const TelemetryOffEnv = "DO_NOT_TRACK"
+const telemetryOffEnv = "DO_NOT_TRACK"
 
 // TelemetryEndpointEnv and RefusingEndpoint point the telemetry a test turns
 // on at an address that refuses every connection.
@@ -78,7 +78,7 @@ func Main(m *testing.M) int {
 	// No test run records or sends usage telemetry, nor prints its notice,
 	// unless the test turns telemetry on itself; the endpoint refuses, so
 	// none reaches a receiver.
-	_ = os.Setenv(TelemetryOffEnv, "1")
+	_ = os.Setenv(telemetryOffEnv, "1")
 	_ = os.Setenv(TelemetryEndpointEnv, RefusingEndpoint)
 	_ = os.Unsetenv(extension.PrivatePutRegistryURLEnv)
 	// No test starts the host's CLI to resolve a registry credential.

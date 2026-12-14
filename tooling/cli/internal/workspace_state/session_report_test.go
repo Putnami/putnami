@@ -279,7 +279,7 @@ func reportWithCoverage(revision string, entries ...SessionCoverageEntry) *Sessi
 
 func coverageEntry(projectID, projectName string, percentage float64, granularity string, covered, total int) SessionCoverageEntry {
 	return SessionCoverageEntry{
-		Project:  SessionReportProject{ID: projectID, Name: projectName},
+		Project:  sessionReportProject{ID: projectID, Name: projectName},
 		TaskKey:  projectID + ":test",
 		Command:  "test",
 		Provider: "@putnami/test",

@@ -46,8 +46,8 @@ func TestHostRPCChannelComesOnlyFromTheSpawn(t *testing.T) {
 			invocation := buildJobInvocation(ws, job, &JobCommandContext{
 				WorkspaceRoot: ws.Root,
 				Workspace:     JobContextWorkspace{Name: "ws"},
-				Extension:     JobContextExtension{Name: "@test/ext"},
-				Job:           JobContextJob{Name: "build"},
+				Extension:     jobContextExtension{Name: "@test/ext"},
+				Job:           jobContextJob{Name: "build"},
 			}, tc.extraEnv, "")
 
 			var got []string

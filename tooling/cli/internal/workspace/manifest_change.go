@@ -12,17 +12,17 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
-// ManifestBaseline reads a workspace-relative file as the diff's base records
+// manifestBaseline reads a workspace-relative file as the diff's base records
 // it, and reports false when the base records no such file or it cannot be
 // read.
-type ManifestBaseline func(path string) ([]byte, bool)
+type manifestBaseline func(path string) ([]byte, bool)
 
-// WithManifestBaseline returns an index that answers TasksOfManifestChange
+// withManifestBaseline returns an index that answers TasksOfManifestChange
 // against baseline. It leaves the receiver unchanged, so one index can serve
 // two diffs at once. An index this package did not build, a nil index and a
 // nil baseline come back as they are: such an index confines no manifest
 // change, and the extension stays whole.
-func WithManifestBaseline(index TaskImpactIndex, baseline ManifestBaseline) TaskImpactIndex {
+func withManifestBaseline(index TaskImpactIndex, baseline manifestBaseline) TaskImpactIndex {
 	idx, ok := index.(*taskIndex)
 	if !ok || idx == nil || baseline == nil {
 		return index

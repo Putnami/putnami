@@ -58,11 +58,11 @@ type JobCPUBudget struct {
 	Budget        int     `json:"budget"`
 }
 
-// JobResourceReservation is one dispatched job/group's scheduler-only
+// jobResourceReservation is one dispatched job/group's scheduler-only
 // admission claim. Retries reuse the same deterministic claim. Job is the
 // sorted logical member key(s); internal reservation IDs are intentionally
 // never published.
-type JobResourceReservation struct {
+type jobResourceReservation struct {
 	Job       string `json:"job"`
 	CPU       int    `json:"cpu"`
 	MemoryMiB int    `json:"memoryMiB,omitempty"`
@@ -80,7 +80,7 @@ type TuningReport struct {
 	CPUBudgets []JobCPUBudget `json:"cpuBudgets,omitempty"`
 	// ResourceReservations is sorted by member key and bounded, so session
 	// observability cannot grow without limit or depend on completion timing.
-	ResourceReservations []JobResourceReservation `json:"resourceReservations,omitempty"`
+	ResourceReservations []jobResourceReservation `json:"resourceReservations,omitempty"`
 }
 
 // jobTiming records the timestamps used to derive ready wait for a single job.

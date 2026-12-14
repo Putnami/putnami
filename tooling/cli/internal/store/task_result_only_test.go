@@ -39,7 +39,7 @@ func TestResultOnlyEntryRecordsTheResultAndNoFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PublishResultOnlyTaskEntry: %v", err)
 	}
-	if published.Key != resultOnlyKeyA || published.Address != ResultOnlyTaskEntryAddress(resultOnlyKeyA) {
+	if published.Key != resultOnlyKeyA || published.Address != resultOnlyTaskEntryAddress(resultOnlyKeyA) {
 		t.Fatalf("published = %+v", published)
 	}
 
@@ -71,13 +71,13 @@ func TestResultOnlyEntryRecordsTheResultAndNoFile(t *testing.T) {
 // mistake it for an entry that holds files, and no remote path can name it.
 func TestResultOnlyEntryIsAddressedApartFromEveryOtherEntry(t *testing.T) {
 	t.Parallel()
-	address := ResultOnlyTaskEntryAddress(resultOnlyKeyA)
+	address := resultOnlyTaskEntryAddress(resultOnlyKeyA)
 	for name, other := range map[string]string{
 		"task-owned": TaskEntryAddress(resultOnlyKeyA),
 		"remote":     RemoteTaskEntryKey(resultOnlyKeyA),
 		"failure":    TaskFailureAddress(resultOnlyKeyA),
 		"raw key":    resultOnlyKeyA,
-		"other key":  ResultOnlyTaskEntryAddress(resultOnlyKeyB),
+		"other key":  resultOnlyTaskEntryAddress(resultOnlyKeyB),
 	} {
 		if address == other {
 			t.Errorf("the result-only address equals the %s address", name)
@@ -168,7 +168,7 @@ func TestUnreadableResultOnlyEntryIsAMiss(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s := NewLocalStore(t.TempDir())
-			dir := s.blobDir(ResultOnlyTaskEntryAddress(resultOnlyKeyA))
+			dir := s.blobDir(resultOnlyTaskEntryAddress(resultOnlyKeyA))
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -209,7 +209,7 @@ func TestResultOnlyEntryParticipatesInGarbageCollection(t *testing.T) {
 	if len(scan.entries[0].blobs) != 0 {
 		t.Errorf("the result-only entry keeps CAS blobs alive: %+v", scan.entries[0].blobs)
 	}
-	recordInfo, err := os.Stat(filepath.Join(s.blobDir(ResultOnlyTaskEntryAddress(resultOnlyKeyA)), resultOnlyRecordFilename))
+	recordInfo, err := os.Stat(filepath.Join(s.blobDir(resultOnlyTaskEntryAddress(resultOnlyKeyA)), resultOnlyRecordFilename))
 	if err != nil {
 		t.Fatal(err)
 	}

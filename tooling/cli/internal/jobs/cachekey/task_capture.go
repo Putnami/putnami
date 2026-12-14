@@ -13,7 +13,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
-func CleanProjectRel(rel string) (string, bool) {
+func cleanProjectRel(rel string) (string, bool) {
 	if rel == "" {
 		return "", false
 	}
@@ -372,10 +372,10 @@ func declaredPortPathValue(data map[string]any, port string) (string, bool) {
 	return "", false
 }
 
-// cleanProjectRelSlash is CleanProjectRel in slash form, which is what a
+// cleanProjectRelSlash is cleanProjectRel in slash form, which is what a
 // declared output path is.
 func cleanProjectRelSlash(rel string) (string, bool) {
-	clean, ok := CleanProjectRel(rel)
+	clean, ok := cleanProjectRel(rel)
 	if !ok {
 		return "", false
 	}

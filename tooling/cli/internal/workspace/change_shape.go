@@ -19,26 +19,26 @@ import (
 // selection's change shape (ChangeShape.Record).
 const ChangeShapeRecordType = "selection:change-shape"
 
-// ChangeCategory is one kind of changed file in a change-size report.
-type ChangeCategory string
+// changeCategory is one kind of changed file in a change-size report.
+type changeCategory string
 
 // The four categories a change is split into, in report order.
 const (
 	// ChangeCode is authored source and configuration: every file no other
 	// category claims.
-	ChangeCode ChangeCategory = "code"
+	ChangeCode changeCategory = "code"
 	// ChangeTests is test sources and their fixtures.
-	ChangeTests ChangeCategory = "tests"
+	ChangeTests changeCategory = "tests"
 	// ChangeDocs is prose: Markdown and other markup, and doc/ or docs/ trees.
-	ChangeDocs ChangeCategory = "docs"
+	ChangeDocs changeCategory = "docs"
 	// ChangeGenerated is what a tool wrote: lockfiles, generated clients and
 	// sources, files that declare themselves generated, and the agent files
 	// Putnami manages.
-	ChangeGenerated ChangeCategory = "generated"
+	ChangeGenerated changeCategory = "generated"
 )
 
-// ChangeCategories lists every category in report order.
-var ChangeCategories = []ChangeCategory{ChangeCode, ChangeTests, ChangeDocs, ChangeGenerated}
+// changeCategories lists every category in report order.
+var changeCategories = []changeCategory{ChangeCode, ChangeTests, ChangeDocs, ChangeGenerated}
 
 // ChangeSize counts the files of a change and the lines they add and delete.
 // A binary file counts as a file with no lines.
@@ -61,8 +61,8 @@ type ChangeShape struct {
 	Baseline string
 	// Total counts every changed file.
 	Total ChangeSize
-	// Categories splits Total by ChangeCategory; an absent category is empty.
-	Categories map[ChangeCategory]ChangeSize
+	// Categories splits Total by changeCategory; an absent category is empty.
+	Categories map[changeCategory]ChangeSize
 	// Areas groups the projects whose authored code the change touches. Two
 	// projects share an area when one depends on the other, directly or
 	// transitively. Tests, docs and generated files follow the code they sit
@@ -123,7 +123,7 @@ func (c ChangeShape) Notes(quiet bool) string {
 // an error only when git cannot count the lines; the run it describes is not
 // affected either way.
 func (s ImpactedSelection) ChangeShape(ws *Workspace, opts ChangeShapeOptions) (ChangeShape, error) {
-	shape := ChangeShape{Baseline: s.Baseline, Categories: map[ChangeCategory]ChangeSize{}}
+	shape := ChangeShape{Baseline: s.Baseline, Categories: map[changeCategory]ChangeSize{}}
 	if ws == nil || len(s.ChangedFiles) == 0 {
 		return shape, nil
 	}
@@ -172,8 +172,8 @@ func (c ChangeShape) SizeExplanation() string {
 	if c.Total.Files == 0 {
 		return ""
 	}
-	parts := make([]string, 0, len(ChangeCategories))
-	for _, category := range ChangeCategories {
+	parts := make([]string, 0, len(changeCategories))
+	for _, category := range changeCategories {
 		size, ok := c.Categories[category]
 		if !ok || size.Files == 0 {
 			continue
@@ -229,7 +229,7 @@ func (c ChangeShape) Record() ChangeShapeRecord {
 	record := ChangeShapeRecord{
 		Baseline:    c.Baseline,
 		Total:       c.Total,
-		Categories:  make(map[string]ChangeSize, len(ChangeCategories)),
+		Categories:  make(map[string]ChangeSize, len(changeCategories)),
 		Areas:       c.Areas,
 		OnEpic:      c.OnEpic,
 		MixedIntent: c.MixedIntent(),
@@ -237,7 +237,7 @@ func (c ChangeShape) Record() ChangeShapeRecord {
 	if record.Areas == nil {
 		record.Areas = [][]string{}
 	}
-	for _, category := range ChangeCategories {
+	for _, category := range changeCategories {
 		record.Categories[string(category)] = c.Categories[category]
 	}
 	return record
@@ -386,7 +386,7 @@ var (
 
 // classifyChangedFile puts one changed file in its category. Generated wins
 // over tests and docs: a generated test fixture is still generated.
-func classifyChangedFile(slash, absolute string, managed map[string]bool) ChangeCategory {
+func classifyChangedFile(slash, absolute string, managed map[string]bool) changeCategory {
 	if managed[slash] || isGeneratedPath(slash) || carriesGeneratedHeader(absolute) {
 		return ChangeGenerated
 	}

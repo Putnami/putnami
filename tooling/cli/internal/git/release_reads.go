@@ -62,23 +62,23 @@ type onceRelease struct {
 // answers from, and records into, the process's current input record
 // (fileindex.CurrentRecord), none outside a run.
 func NewReleaseBaselineReader(root string) *ReleaseBaselineReader {
-	return NewRecordedReleaseBaselineReader(root, fileindex.CurrentRecord())
+	return newRecordedReleaseBaselineReader(root, fileindex.CurrentRecord())
 }
 
-// ReleaseBaselineTable is the table of the input record that holds the
+// releaseBaselineTable is the table of the input record that holds the
 // release baselines, keyed by the project directory, the tag pattern and the
 // witness of the commits they name.
-const ReleaseBaselineTable = "release-baseline"
+const releaseBaselineTable = "release-baseline"
 
 // baselineKey is the key of dir's baseline under pattern and witness.
 func baselineKey(dir, pattern string, witness baselineWitness) string {
 	return dir + "\x00" + pattern + "\x00" + hex.EncodeToString(witness[:])
 }
 
-// NewRecordedReleaseBaselineReader returns a reader for the work tree at root
+// newRecordedReleaseBaselineReader returns a reader for the work tree at root
 // that answers a baseline from record when its witness holds, and records the
 // baselines it reads. A nil record records nothing.
-func NewRecordedReleaseBaselineReader(root string, record *fileindex.Record) *ReleaseBaselineReader {
+func newRecordedReleaseBaselineReader(root string, record *fileindex.Record) *ReleaseBaselineReader {
 	return &ReleaseBaselineReader{root: root, releases: map[string]*onceRelease{}, record: record}
 }
 
@@ -100,7 +100,7 @@ func (r *ReleaseBaselineReader) Read(dir, tagPattern string) (ReleaseBaseline, e
 	}
 	r.witnessOnce.Do(func() { r.witness, r.witnessed = r.releaseWitness() })
 	if r.witnessed {
-		if value, _, ok := r.record.Answer(ReleaseBaselineTable, baselineKey(dir, tagPattern, r.witness), r.record.Hold); ok {
+		if value, _, ok := r.record.Answer(releaseBaselineTable, baselineKey(dir, tagPattern, r.witness), r.record.Hold); ok {
 			if baseline, ok := decodeRecordedBaseline(value, tagPattern); ok {
 				return baseline, nil
 			}
@@ -116,7 +116,7 @@ func (r *ReleaseBaselineReader) Read(dir, tagPattern string) (ReleaseBaseline, e
 	// The record takes the whole witness again before it writes: a baseline
 	// read while a part of it moved is not kept.
 	witness := r.witness
-	r.record.PutRechecked(ReleaseBaselineTable, baselineKey(dir, tagPattern, witness), encodeRecordedBaseline(baseline),
+	r.record.PutRechecked(releaseBaselineTable, baselineKey(dir, tagPattern, witness), encodeRecordedBaseline(baseline),
 		hex.EncodeToString(witness[:]), func() bool {
 			again, ok := r.recheckWitness()
 			return ok && again == witness

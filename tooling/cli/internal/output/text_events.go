@@ -12,7 +12,7 @@ import (
 // renderVerboseEvent renders a single event in verbose mode. Must be called
 // with r.mu held.
 func (r *TextRenderer) renderVerboseEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
-	noColor := !ColorsEnabled()
+	noColor := !colorsEnabled()
 
 	switch event.Type {
 	case jobs.EventTypePhase:
@@ -24,7 +24,7 @@ func (r *TextRenderer) renderVerboseEvent(job *jobs.ScheduledJob, event jobs.Raw
 			)+"\n")
 		}
 	case jobs.EventTypeLog:
-		line := FormatLogEvent(event, noColor, r.verbosePrefix(job, verboseRunningIcon(), "--:--", noColor))
+		line := formatLogEvent(event, noColor, r.verbosePrefix(job, verboseRunningIcon(), "--:--", noColor))
 		if line != "" {
 			iox.Fprint(r.errOut, line+"\n")
 		}

@@ -16,14 +16,14 @@ import (
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
-// FlagCategory groups flags by purpose for organized help output.
-type FlagCategory struct {
+// flagCategory groups flags by purpose for organized help output.
+type flagCategory struct {
 	Name  string
-	Flags []FlagInfo
+	Flags []flagInfo
 }
 
-// FlagInfo describes a single flag for help rendering.
-type FlagInfo struct {
+// flagInfo describes a single flag for help rendering.
+type flagInfo struct {
 	Long        string
 	Short       string
 	Description string
@@ -41,13 +41,13 @@ type FlagInfo struct {
 // is DERIVED from the command catalog's global-flag table
 // (internal/commandmeta): a flag appears here because it declares a Category
 // there. The same table drives shell completion.
-func flagCategoriesFromCatalog() []FlagCategory {
+func flagCategoriesFromCatalog() []flagCategory {
 	categories := commandmeta.GlobalFlagCategories()
-	out := make([]FlagCategory, 0, len(categories))
+	out := make([]flagCategory, 0, len(categories))
 	for _, category := range categories {
-		infos := make([]FlagInfo, 0, len(category.Flags))
+		infos := make([]flagInfo, 0, len(category.Flags))
 		for _, flag := range category.Flags {
-			infos = append(infos, FlagInfo{
+			infos = append(infos, flagInfo{
 				Long:        flag.Long,
 				Short:       flag.Short,
 				Description: flag.Description,
@@ -56,19 +56,19 @@ func flagCategoriesFromCatalog() []FlagCategory {
 				JobOnly:     flag.JobOnly,
 			})
 		}
-		out = append(out, FlagCategory{Name: category.Name, Flags: infos})
+		out = append(out, flagCategory{Name: category.Name, Flags: infos})
 	}
 	return out
 }
 
-// CommandCategory groups commands by purpose for organized help output.
-type CommandCategory struct {
+// commandCategory groups commands by purpose for organized help output.
+type commandCategory struct {
 	Name     string
-	Commands []CommandInfo
+	Commands []commandInfo
 }
 
-// CommandInfo describes a single command for help rendering.
-type CommandInfo struct {
+// commandInfo describes a single command for help rendering.
+type commandInfo struct {
 	Name        string
 	Description string
 }
@@ -108,18 +108,18 @@ const commandGroupsTitle = "Commands (from extensions):"
 // DERIVED from the command catalog (internal/commandmeta): a command appears
 // here because it declares a Category there, under its Label when it collapses
 // several paths into one row.
-func structuredCommandCategoriesFromCatalog() []CommandCategory {
+func structuredCommandCategoriesFromCatalog() []commandCategory {
 	categories := commandmeta.Categories()
-	out := make([]CommandCategory, 0, len(categories))
+	out := make([]commandCategory, 0, len(categories))
 	for _, category := range categories {
-		infos := make([]CommandInfo, 0, len(category.Commands))
+		infos := make([]commandInfo, 0, len(category.Commands))
 		for _, command := range category.Commands {
-			infos = append(infos, CommandInfo{
+			infos = append(infos, commandInfo{
 				Name:        command.DisplayName(),
 				Description: command.Summary,
 			})
 		}
-		out = append(out, CommandCategory{Name: category.Name, Commands: infos})
+		out = append(out, commandCategory{Name: category.Name, Commands: infos})
 	}
 	return out
 }
@@ -310,7 +310,7 @@ func printCommandHelp(command string, flags map[string]extension.FlagDefinition,
 
 	if len(flags) > 0 {
 		iox.Fprintln(os.Stdout, "Command Flags:")
-		names := SortedExtensionFlags(flags)
+		names := sortedExtensionFlags(flags)
 		for _, name := range names {
 			iox.Fprintln(os.Stdout, extensionFlagHelpLine(name, flags[name]))
 		}
@@ -399,7 +399,7 @@ func missingSubcommandError(command string) error {
 }
 
 // printGlobalOptions prints the abbreviated global-flag listing of categories.
-func printGlobalOptions(categories []FlagCategory) {
+func printGlobalOptions(categories []flagCategory) {
 	iox.Fprintln(os.Stdout, "Global Options:")
 	for _, cat := range categories {
 		iox.Fprintf(os.Stdout, "  %s: ", cat.Name)
@@ -431,7 +431,7 @@ func printRelatedCommands(command string, scope *helpScope) {
 }
 
 // printFlagLine prints a single flag line for the text help output.
-func printFlagLine(w io.Writer, f FlagInfo) {
+func printFlagLine(w io.Writer, f flagInfo) {
 	prefix := "  "
 	flag := f.Long
 	if f.Short != "" {
@@ -451,8 +451,8 @@ func printStructuredFlagLine(f completion.StructuredFlagInfo) {
 	iox.Fprintf(os.Stdout, "  %-28s %s\n", flag, f.Description)
 }
 
-// SortedExtensionFlags returns extension flag names sorted alphabetically.
-func SortedExtensionFlags(flags map[string]extension.FlagDefinition) []string {
+// sortedExtensionFlags returns extension flag names sorted alphabetically.
+func sortedExtensionFlags(flags map[string]extension.FlagDefinition) []string {
 	names := make([]string, 0, len(flags))
 	for name := range flags {
 		names = append(names, name)

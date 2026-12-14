@@ -15,11 +15,11 @@ func HashFile(path string) (string, error) {
 	return lockfile.HashFile(path)
 }
 
-// HashFileContext computes the same bare lowercase SHA-256 as HashFile while
+// hashFileContext computes the same bare lowercase SHA-256 as HashFile while
 // honoring cancellation between streamed chunks. It is used by bounded read
 // preparation for archives and manifests; ordinary callers retain HashFile's
 // historical behavior.
-func HashFileContext(ctx context.Context, path string) (string, error) {
+func hashFileContext(ctx context.Context, path string) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}

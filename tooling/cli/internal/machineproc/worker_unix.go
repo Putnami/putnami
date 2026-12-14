@@ -21,9 +21,9 @@ import (
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
 
-// RunFunc runs one command in this process, as main would: the worker calls
+// runFunc runs one command in this process, as main would: the worker calls
 // it with the client's arguments once it has applied the client's context.
-type RunFunc func(ctx context.Context, args []string) int
+type runFunc func(ctx context.Context, args []string) int
 
 // ownFingerprint and ownRuntimeEnv are the worker's, read when it starts.
 var ownFingerprint, ownRuntimeEnv string
@@ -35,7 +35,7 @@ const goTimeout = 30 * time.Second
 // descriptor 3, until that channel closes. A worker serves one run at a
 // time, and applies the client's environment, working directory, umask and
 // standard streams to its own process for that run.
-func Work(run RunFunc) int {
+func Work(run runFunc) int {
 	inWorker = true
 	// The input record's sampled answers are checked once a run returned,
 	// before the worker takes its next request (checkSamples).
@@ -155,7 +155,7 @@ func readControl(ctrl *conn, admitter *cpuAdmitter) <-chan forwarded {
 // its connection. free tells the supervisor the worker is idle; serve calls
 // it once, before the client learns the exit code. It returns the run the
 // worker settles next, or nil.
-func serve(run RunFunc, req request, files []*os.File, free func()) (settle *pendingSettle) {
+func serve(run runFunc, req request, files []*os.File, free func()) (settle *pendingSettle) {
 	defer closeAll(files)
 	freed := false
 	release := func() {

@@ -123,9 +123,9 @@ func TestMigrateVNextCheck_ReportsPendingMigration(t *testing.T) {
 		t.Errorf("suggested next = %q, want the apply command", next)
 	}
 
-	report, ok := protocolcli.ResultData(runErr).(VNextReport)
+	report, ok := protocolcli.ResultData(runErr).(vNextReport)
 	if !ok {
-		t.Fatalf("check failure carried no VNextReport (data = %#v)", protocolcli.ResultData(runErr))
+		t.Fatalf("check failure carried no vNextReport (data = %#v)", protocolcli.ResultData(runErr))
 	}
 	if report.Outcome != VNextOutcomeMigrate {
 		t.Errorf("outcome = %q, want %q", report.Outcome, VNextOutcomeMigrate)
@@ -133,7 +133,7 @@ func TestMigrateVNextCheck_ReportsPendingMigration(t *testing.T) {
 	if report.LockVersion != lockfile.FormatVersionV4 || report.TargetVersion != lockfile.FormatVersionV5 {
 		t.Errorf("versions = %d → %d, want 4 → 5", report.LockVersion, report.TargetVersion)
 	}
-	assertChanges(t, report.Changes, []VNextChange{
+	assertChanges(t, report.Changes, []vNextChange{
 		{Kind: VNextChangeLockVersion, From: 4, To: 5},
 		{Kind: VNextChangeTaskContract, Extension: "@putnami/go", From: 0, To: 2},
 		{Kind: VNextChangeTaskContract, Extension: "@putnami/typescript", From: 0, To: 3},
@@ -248,11 +248,11 @@ func TestMigrateVNext_V4ProjectsToV5WithoutChangingPins(t *testing.T) {
 	if checkErr == nil {
 		t.Fatalf("v%d must report an explicit migration to v5", version)
 	}
-	report, ok := protocolcli.ResultData(checkErr).(VNextReport)
+	report, ok := protocolcli.ResultData(checkErr).(vNextReport)
 	if !ok {
 		t.Fatalf("check carried no report: %#v", protocolcli.ResultData(checkErr))
 	}
-	assertChanges(t, report.Changes, []VNextChange{{
+	assertChanges(t, report.Changes, []vNextChange{{
 		Kind: VNextChangeLockVersion, From: version, To: lockfile.FormatVersionV5,
 	}})
 
@@ -384,11 +384,11 @@ func TestMigrateVNextCheck_StaleRecordIsAChange(t *testing.T) {
 	if err == nil {
 		t.Fatal("a stale contract record must fail the check")
 	}
-	report, ok := protocolcli.ResultData(err).(VNextReport)
+	report, ok := protocolcli.ResultData(err).(vNextReport)
 	if !ok {
 		t.Fatalf("no report attached: %#v", protocolcli.ResultData(err))
 	}
-	assertChanges(t, report.Changes, []VNextChange{
+	assertChanges(t, report.Changes, []vNextChange{
 		{Kind: VNextChangeTaskContract, Extension: "@putnami/typescript", From: 2, To: 3},
 	})
 }
@@ -492,7 +492,7 @@ func TestMigrateVNext_StructuredOutput(t *testing.T) {
 	if strings.TrimSpace(out) != "" {
 		t.Errorf("check failure wrote to the machine stream instead of leaving it to the dispatcher:\n%s", out)
 	}
-	if _, ok := protocolcli.ResultData(err).(VNextReport); !ok {
+	if _, ok := protocolcli.ResultData(err).(vNextReport); !ok {
 		t.Errorf("failure carries no report for the envelope: %#v", protocolcli.ResultData(err))
 	}
 
@@ -509,7 +509,7 @@ func TestMigrateVNext_StructuredOutput(t *testing.T) {
 		Command  string      `json:"command"`
 		Status   string      `json:"status"`
 		ExitCode int         `json:"exitCode"`
-		Data     VNextReport `json:"data"`
+		Data     vNextReport `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(lines[0]), &envelope); err != nil {
 		t.Fatalf("parse result envelope %q: %v", lines[0], err)
@@ -540,13 +540,13 @@ func TestMigrateVNext_ProbesTheVersionedArtifactDirectory(t *testing.T) {
 	seedV4Lock(t, root, map[string]lockfile.LockEntry{"@putnami/typescript": {Version: "3.1.0"}})
 
 	report := planVNextMigration(root, readLock(t, root))
-	assertChanges(t, report.Changes, []VNextChange{
+	assertChanges(t, report.Changes, []vNextChange{
 		{Kind: VNextChangeLockVersion, From: 4, To: 5},
 		{Kind: VNextChangeTaskContract, Extension: "@putnami/typescript", From: 0, To: 3},
 	})
 }
 
-func assertChanges(t *testing.T, got, want []VNextChange) {
+func assertChanges(t *testing.T, got, want []vNextChange) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("changes = %+v, want %+v", got, want)

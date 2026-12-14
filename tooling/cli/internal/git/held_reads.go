@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
@@ -27,8 +26,8 @@ import (
 // Git read to give it, and a run whose stats all hold starts no Git process
 // for it. A stat that moved, a state the in-process reader does not read, or a call outside the table runs Git as before.
 
-// GitReadTable is the table of the input record that holds the Git answers.
-const GitReadTable = "git-read"
+// gitReadTable is the table of the input record that holds the Git answers.
+const gitReadTable = "git-read"
 
 // readClass says what a held answer is a function of.
 type readClass int
@@ -120,13 +119,6 @@ func UseHeldReads(record *fileindex.Record) (restore func()) {
 
 type heldReads struct{ record *fileindex.Record }
 
-// heldReadAnswers counts the answers the record gave, for tests.
-var heldReadAnswers atomic.Int64
-
-// HeldReadAnswers is the number of Git calls this process answered from the
-// input record.
-func HeldReadAnswers() int64 { return heldReadAnswers.Load() }
-
 func (h heldReads) Answer(dir, stdin string, env, args []string) (string, string, bool) {
 	class := classify(args)
 	k, ok := h.key(dir, stdin, env, args)
@@ -135,21 +127,15 @@ func (h heldReads) Answer(dir, stdin string, env, args []string) (string, string
 	}
 	if class == classIgnoredListing {
 		stdout, stderr, ok := h.answerIgnoredListing(k)
-		if ok {
-			heldReadAnswers.Add(1)
-		}
 		return stdout, stderr, ok
 	}
-	value, _, ok := h.record.Answer(GitReadTable, k, holdsNow)
+	value, _, ok := h.record.Answer(gitReadTable, k, holdsNow)
 	if !ok {
 		return "", "", false
 	}
 	stdout, stderr, ok := decodeHeldRead(value)
 	if class == classWorkTree {
 		stdout, stderr, ok = workTreeAnswer(value, args)
-	}
-	if ok {
-		heldReadAnswers.Add(1)
 	}
 	return stdout, stderr, ok
 }
@@ -183,12 +169,12 @@ func (h heldReads) Asking(dir, stdin string, env, args []string) func(stdout, st
 			// The work tree's answers share one entry and one witness: the
 			// answers already kept under the same witness stay beside this one.
 			var kept []byte
-			if earlier, parts, found := h.record.Answer(GitReadTable, k, holdsNow); found && slices.Equal(parts, after) {
+			if earlier, parts, found := h.record.Answer(gitReadTable, k, holdsNow); found && slices.Equal(parts, after) {
 				kept = earlier
 			}
 			value = withWorkTreeAnswer(kept, args, stdout, stderr)
 		}
-		h.record.Put(GitReadTable, k, value, after)
+		h.record.Put(gitReadTable, k, value, after)
 	}
 }
 
@@ -620,7 +606,7 @@ func walkWitness(repo *localRepo, tracked, indexPath string) ([]fileindex.Record
 	record := fileindex.CurrentRecord()
 	walkKey, keyed := heldReadKey(repo.root, tracked, repositoryEnvironment(), walkArgs)
 	if record != nil && keyed {
-		if _, parts, ok := record.Answer(GitReadTable, walkKey, holdsNow); ok {
+		if _, parts, ok := record.Answer(gitReadTable, walkKey, holdsNow); ok {
 			kept.tracked, kept.parts = tracked, parts
 			return parts, true
 		}
@@ -649,7 +635,7 @@ func walkWitness(repo *localRepo, tracked, indexPath string) ([]fileindex.Record
 	}
 	kept.tracked, kept.parts = tracked, w.parts()
 	if record != nil && keyed && record.Writes() {
-		record.Put(GitReadTable, walkKey, nil, kept.parts)
+		record.Put(gitReadTable, walkKey, nil, kept.parts)
 	}
 	return kept.parts, true
 }
@@ -711,7 +697,7 @@ func heldConfig(repo *localRepo, known []string) (*localConfig, []string, bool) 
 	if record == nil || !ok {
 		return nil, nil, false
 	}
-	value, parts, ok := record.Answer(GitReadTable, k, holdsNow)
+	value, parts, ok := record.Answer(gitReadTable, k, holdsNow)
 	if !ok {
 		return nil, nil, false
 	}
@@ -733,7 +719,6 @@ func heldConfig(repo *localRepo, known []string) (*localConfig, []string, bool) 
 		return nil, nil, false
 	}
 	config.Reading = sha256.Sum256([]byte(output))
-	heldReadAnswers.Add(1)
 	return config, files, true
 }
 
@@ -756,7 +741,7 @@ func keepConfig(repo *localRepo, output string, files []string, stamp string) {
 	if stampFiles(files) != stamp {
 		return
 	}
-	record.Put(GitReadTable, k, encodeHeldRead(output, ""), parts)
+	record.Put(gitReadTable, k, encodeHeldRead(output, ""), parts)
 }
 
 // workTreeAnswer is the answer the entry of a work tree's answers, value,

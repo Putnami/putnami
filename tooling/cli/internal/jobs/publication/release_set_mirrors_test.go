@@ -58,21 +58,21 @@ func TestReleaseCarriesMirrorIntentOnAlreadyCurrentPublication(t *testing.T) {
 
 func TestMirrorPolicyIsOptionalAndRejectsInvalidDestinations(t *testing.T) {
 	for _, policy := range []*ciproto.Distribution{nil, {}, {Registries: map[string]ciproto.RegistryPolicy{"npm": {Visibility: "public"}}}} {
-		if targets, err := BuildMirrorTargets(policy); err != nil || targets != nil {
+		if targets, err := buildMirrorTargets(policy); err != nil || targets != nil {
 			t.Fatalf("undeclared mirror should create no intent: %+v, %v", targets, err)
 		}
 	}
 	whitespace := &ciproto.Distribution{Registries: map[string]ciproto.RegistryPolicy{
 		"npm": {Mirror: &ciproto.Mirror{To: "  https://registry.npmjs.org/putnami  "}},
 	}}
-	targets, err := BuildMirrorTargets(whitespace)
+	targets, err := buildMirrorTargets(whitespace)
 	if err != nil || targets["npm"].To != "https://registry.npmjs.org/putnami" {
 		t.Fatalf("mirror whitespace must match CI validation: targets=%+v err=%v", targets, err)
 	}
 	policy := &ciproto.Distribution{Registries: map[string]ciproto.RegistryPolicy{
 		"npm": {Mirror: &ciproto.Mirror{To: "https://user:secret@registry.example.com"}},
 	}}
-	if targets, err := BuildMirrorTargets(policy); err == nil || targets != nil {
+	if targets, err := buildMirrorTargets(policy); err == nil || targets != nil {
 		t.Fatalf("credential-bearing mirror policy accepted: %+v, %v", targets, err)
 	}
 	ws, _, _ := releaseSetWorkspace(t)
@@ -169,7 +169,7 @@ func TestReleasedMirrorTargetsKeepsOnlyFullyReleasedEcosystems(t *testing.T) {
 		// such member withholds the whole ecosystem, the released one included.
 		{Ecosystem: "go", Coordinate: "go.putnami.dev/protocol", Version: "v0.5.1-20261126120000-abcdef1"},
 	}
-	kept, withheld := ReleasedMirrorTargets(targets, members)
+	kept, withheld := releasedMirrorTargets(targets, members)
 	if want := map[string]distribution.MirrorTarget{"oci": targets["oci"]}; !maps.Equal(kept, want) {
 		t.Fatalf("kept %+v, want %+v", kept, want)
 	}
@@ -189,7 +189,7 @@ func TestReleasedMirrorTargetsKeepsOnlyFullyReleasedEcosystems(t *testing.T) {
 			t.Errorf("isReleaseVersion(%q) = %v, want %v", version, got, release)
 		}
 	}
-	if kept, withheld := ReleasedMirrorTargets(nil, members); kept != nil || withheld != nil {
+	if kept, withheld := releasedMirrorTargets(nil, members); kept != nil || withheld != nil {
 		t.Fatalf("no declared target withholds nothing: %+v %+v", kept, withheld)
 	}
 }

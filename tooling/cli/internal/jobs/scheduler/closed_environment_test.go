@@ -53,8 +53,8 @@ func TestAClosedTaskReceivesTheEnvironmentItsKeyReads(t *testing.T) {
 	process := buildJobInvocation(ws, closed, &JobCommandContext{
 		WorkspaceRoot: ws.Root,
 		Workspace:     JobContextWorkspace{Name: "ws"},
-		Extension:     JobContextExtension{Name: "@test/ext"},
-		Job:           JobContextJob{Name: closed.JobDef.Name},
+		Extension:     jobContextExtension{Name: "@test/ext"},
+		Job:           jobContextJob{Name: closed.JobDef.Name},
 	}, nil, "/ext/runtime").env
 	key := cachekey.JobBaseEnv(ws, closed)
 

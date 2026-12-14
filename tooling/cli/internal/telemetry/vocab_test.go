@@ -22,7 +22,7 @@ var firstJobCommands = []string{
 }
 
 // The shared command vocabulary names every public command that a manifest of
-// FirstPartyScope in this repository declares, as a command or as a verb: a
+// firstPartyScope in this repository declares, as a command or as a verb: a
 // public command or a verb added to such a manifest fails here until the wire contract, the receiver and the
 // Legitimate Interests Assessment change with it. A released name that no
 // manifest declares any more stays, because a released CLI sends it; the
@@ -91,7 +91,7 @@ func TestSessionStartRecordsTheVerbsAFirstPartyExtensionDeclares(t *testing.T) {
 }
 
 // firstPartyExtensions loads every extension manifest of this repository whose
-// extension is in FirstPartyScope, the way discovery names it. The walk skips
+// extension is in firstPartyScope, the way discovery names it. The walk skips
 // every dot-directory, node_modules and dist, like the first-party manifest walk
 // in internal/extension, so another checkout under .claude/worktrees is never
 // read.
@@ -114,7 +114,7 @@ func firstPartyExtensions(t *testing.T) []*extension.ExtensionDescription {
 			return nil
 		}
 		ext := extension.LoadExtensionFromDir(filepath.Dir(path), "")
-		if ext != nil && strings.HasPrefix(ext.Name, FirstPartyScope) {
+		if ext != nil && strings.HasPrefix(ext.Name, firstPartyScope) {
 			found = append(found, ext)
 		}
 		return nil

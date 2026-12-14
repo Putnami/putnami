@@ -100,7 +100,7 @@ func typedSubcommand(parsed *ParsedArgs) string {
 // for it; this check discovers them as App.Run does for `putnami <command>`,
 // so `putnami help ci` and `putnami ci --help` give the same answer. It
 // discovers nothing for any other command.
-func refuseHelpOfRemovedCoreRoot(env *CommandEnv, command string) error {
+func refuseHelpOfRemovedCoreRoot(env *commandEnv, command string) error {
 	if !slices.Contains(removedCoreRoots, command) {
 		return nil
 	}

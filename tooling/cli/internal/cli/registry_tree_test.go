@@ -50,7 +50,7 @@ func TestTreeCommandRepoIsTheSameOnAForeignMachine(t *testing.T) {
 	gittest.AssertMachineIndependent(t, func() string { return treeCommandRepo(t) })
 }
 
-func runTree(t *testing.T, env *CommandEnv) (string, error) {
+func runTree(t *testing.T, env *commandEnv) (string, error) {
 	t.Helper()
 	command, ok := lookupCommand("tree")
 	if !ok {
@@ -77,7 +77,7 @@ func TestCmdTreeFingerprintNeedsNoWorkspace(t *testing.T) {
 	repo := treeCommandRepo(t)
 	t.Chdir(repo)
 
-	output, err := runTree(t, &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint"})
+	output, err := runTree(t, &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint"})
 	if err != nil {
 		t.Fatalf("tree fingerprint outside a workspace: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestCmdTreeFingerprintNeedsNoWorkspace(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "untracked.txt"), []byte("noise\n"), 0o644); err != nil {
 		t.Fatalf("write untracked file: %v", err)
 	}
-	moved, err := runTree(t, &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint"})
+	moved, err := runTree(t, &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint"})
 	if err != nil {
 		t.Fatalf("tree fingerprint after an untracked write: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestCmdTreeFingerprintStructuredOutputMirrorsTheRecord(t *testing.T) {
 	repo := treeCommandRepo(t)
 	t.Chdir(repo)
 
-	output, err := runTree(t, &CommandEnv{
+	output, err := runTree(t, &commandEnv{
 		Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint", OutputFormat: "jsonl",
 	})
 	if err != nil {
@@ -132,7 +132,7 @@ func TestCmdTreeFingerprintStructuredOutputMirrorsTheRecord(t *testing.T) {
 	}
 
 	// The digest the two modes report is one digest, not two.
-	human, err := runTree(t, &CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint"})
+	human, err := runTree(t, &commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint"})
 	if err != nil {
 		t.Fatalf("tree fingerprint: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestCmdTreeRejectsWhatItDoesNotAccept(t *testing.T) {
 	if !ok {
 		t.Fatal("tree command is not registered")
 	}
-	cases := map[string]*CommandEnv{
+	cases := map[string]*commandEnv{
 		"an unknown subcommand": {Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "digest"},
 		"a positional argument": {Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint", Args: []string{"HEAD"}},
 		"an undeclared flag":    {Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "fingerprint", Args: []string{"--algorithm", "sha1"}},
@@ -169,7 +169,7 @@ func TestCmdTreeNamesItsSubcommands(t *testing.T) {
 	if !ok {
 		t.Fatal("tree command is not registered")
 	}
-	err := command.run(&CommandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "digest"})
+	err := command.run(&commandEnv{Ctx: context.Background(), Cfg: &wsproto.Config{}, Sub: "digest"})
 	if !errors.Is(err, cmderr.ErrUsage) || !strings.Contains(err.Error(), "Available: fingerprint") || strings.Contains(err.Error(), "verify") {
 		t.Fatalf("err = %v, want a usage error naming fingerprint alone", err)
 	}

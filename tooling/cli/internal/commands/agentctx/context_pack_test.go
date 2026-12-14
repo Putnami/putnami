@@ -91,7 +91,7 @@ var fixtureLanguages = workspace.ProjectLanguages{"svc/app": {"go"}}
 // root: an application "app" (with a main, a describe hook, committed schema/
 // infra/migration artifacts including a secret-declaring infra manifest) that
 // depends on a library "lib". It returns the loaded workspace and the app
-// project, so a test pins BuildDocument's inputs entirely.
+// project, so a test pins buildDocument's inputs entirely.
 func buildFixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Project) {
 	t.Helper()
 	root := t.TempDir()
@@ -152,9 +152,9 @@ func TestBuildDocument_Deterministic(t *testing.T) {
 	spectest.Proves(t, "agent-context/aggregated-agent-context", "canonical-deterministic-bytes", "go-cli-producer-is-byte-stable-for-identical-inputs")
 	ws, app := buildFixtureWorkspace(t)
 
-	doc, opts, err := BuildDocument(ws, app, fixtureLanguages, fixtureRevision, fixtureVersion)
+	doc, opts, err := buildDocument(ws, app, fixtureLanguages, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument: %v", err)
+		t.Fatalf("buildDocument: %v", err)
 	}
 
 	// Byte-stability: the same inputs must serialize identically every time.
@@ -163,9 +163,9 @@ func TestBuildDocument_Deterministic(t *testing.T) {
 		t.Fatalf("canonicalDocumentBytes: %v", err)
 	}
 	for i := range 3 {
-		doc2, opts2, err := BuildDocument(ws, app, fixtureLanguages, fixtureRevision, fixtureVersion)
+		doc2, opts2, err := buildDocument(ws, app, fixtureLanguages, fixtureRevision, fixtureVersion)
 		if err != nil {
-			t.Fatalf("BuildDocument iteration %d: %v", i, err)
+			t.Fatalf("buildDocument iteration %d: %v", i, err)
 		}
 		got, err := canonicalDocumentBytes(doc2, opts2, app.ID)
 		if err != nil {
@@ -246,9 +246,9 @@ func TestBuildDocument_DependentsResolveToIDs(t *testing.T) {
 	if lib == nil {
 		t.Fatal("fixture lib project missing")
 	}
-	doc, _, err := BuildDocument(ws, lib, nil, fixtureRevision, fixtureVersion)
+	doc, _, err := buildDocument(ws, lib, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument(lib): %v", err)
+		t.Fatalf("buildDocument(lib): %v", err)
 	}
 	if got := doc.Identity.Dependents; len(got) != 1 || got[0] != "/svc/app" {
 		t.Errorf("dependents = %v, want [/svc/app]", got)
@@ -309,9 +309,9 @@ func TestBuildCompositionRoots_GoConventionMain(t *testing.T) {
 	golib := &workspace.Project{ID: "/svc/golib", Name: "golib", Path: "svc/golib", Type: "application"}
 	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{goapp, golib})
 
-	appDoc, _, err := BuildDocument(ws, goapp, nil, fixtureRevision, fixtureVersion)
+	appDoc, _, err := buildDocument(ws, goapp, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument(goapp): %v", err)
+		t.Fatalf("buildDocument(goapp): %v", err)
 	}
 	if len(appDoc.CompositionRoots) != 1 {
 		t.Fatalf("goapp composition roots = %+v, want a single applicationMain", appDoc.CompositionRoots)
@@ -321,9 +321,9 @@ func TestBuildCompositionRoots_GoConventionMain(t *testing.T) {
 		t.Errorf("goapp root = %+v, want applicationMain svc/goapp/main.go convention=main.go", rootEntry)
 	}
 
-	libDoc, _, err := BuildDocument(ws, golib, nil, fixtureRevision, fixtureVersion)
+	libDoc, _, err := buildDocument(ws, golib, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument(golib): %v", err)
+		t.Fatalf("buildDocument(golib): %v", err)
 	}
 	if len(libDoc.CompositionRoots) != 0 {
 		t.Errorf("golib composition roots = %+v, want none (main.go is not package main)", libDoc.CompositionRoots)
@@ -378,7 +378,7 @@ func printedPackIDs(t *testing.T, out string) []string {
 	var envelope struct {
 		Command string            `json:"command"`
 		Status  string            `json:"status"`
-		Data    ContextPackReport `json:"data"`
+		Data    contextPackReport `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(out), &envelope); err != nil {
 		t.Fatalf("decode the result envelope: %v\n%s", err, out)
@@ -471,9 +471,9 @@ func TestCanonicalDocumentBytes_FailsClosedOnUnflaggedSensitive(t *testing.T) {
 	if code := protocolcli.ExitCodeForError(err); code != protocolcli.ExitUsage {
 		t.Fatalf("exit code = %d, want %d", code, protocolcli.ExitUsage)
 	}
-	report, ok := protocolcli.ResultData(err).(ContextSafetyReport)
+	report, ok := protocolcli.ResultData(err).(contextSafetyReport)
 	if !ok {
-		t.Fatalf("error does not carry a ContextSafetyReport: %#v", protocolcli.ResultData(err))
+		t.Fatalf("error does not carry a contextSafetyReport: %#v", protocolcli.ResultData(err))
 	}
 	found := false
 	for _, v := range report.Violations {
@@ -518,9 +518,9 @@ func assertBytesDiv4(t *testing.T, label, abs string, s agentcontext.SourceRange
 func TestBuildDocument_RepresentativeSources(t *testing.T) {
 	ws, app := buildFixtureWorkspace(t)
 
-	doc, _, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+	doc, _, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument: %v", err)
+		t.Fatalf("buildDocument: %v", err)
 	}
 
 	byPath := map[string]agentcontext.SourceRange{}
@@ -640,9 +640,9 @@ func TestBuildDocument_Docs(t *testing.T) {
 		Config: &wsproto.ProjectConfig{Main: "main.go"}}
 	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{app})
 
-	doc, _, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+	doc, _, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument: %v", err)
+		t.Fatalf("buildDocument: %v", err)
 	}
 
 	rel := map[string]agentcontext.DocRelationship{}
@@ -693,9 +693,9 @@ func TestBuildDocument_OverridesApplied(t *testing.T) {
   "sensitive": ["svc/app/service.go"]
 }`)
 
-	doc, opts, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+	doc, opts, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument: %v", err)
+		t.Fatalf("buildDocument: %v", err)
 	}
 
 	src := map[string]agentcontext.SourceRange{}
@@ -808,9 +808,9 @@ func buildConformanceFixture(t *testing.T, withOptIn bool) (*workspace.Workspace
 func TestBuildTestsSection_Populated(t *testing.T) {
 	ws, app := buildConformanceFixture(t, true)
 
-	doc, opts, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+	doc, opts, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument: %v", err)
+		t.Fatalf("buildDocument: %v", err)
 	}
 	tests := doc.Tests
 	if tests == nil {
@@ -855,9 +855,9 @@ func TestBuildTestsSection_Populated(t *testing.T) {
 		t.Fatalf("canonicalDocumentBytes: %v", err)
 	}
 	for i := range 3 {
-		doc2, opts2, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+		doc2, opts2, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 		if err != nil {
-			t.Fatalf("BuildDocument iteration %d: %v", i, err)
+			t.Fatalf("buildDocument iteration %d: %v", i, err)
 		}
 		got, err := canonicalDocumentBytes(doc2, opts2, app.ID)
 		if err != nil {
@@ -885,9 +885,9 @@ func TestBuildTestsSection_Populated(t *testing.T) {
 func TestBuildTestsSection_ApplicableButUnopted(t *testing.T) {
 	ws, app := buildConformanceFixture(t, false)
 
-	doc, _, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+	doc, _, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument: %v", err)
+		t.Fatalf("buildDocument: %v", err)
 	}
 	tests := doc.Tests
 	if tests == nil {
@@ -911,9 +911,9 @@ func TestBuildTestsSection_NoCapabilities(t *testing.T) {
 		t.Fatal("fixture lib project missing")
 	}
 
-	doc, _, err := BuildDocument(ws, lib, nil, fixtureRevision, fixtureVersion)
+	doc, _, err := buildDocument(ws, lib, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument(lib): %v", err)
+		t.Fatalf("buildDocument(lib): %v", err)
 	}
 	tests := doc.Tests
 	if tests == nil {
@@ -928,7 +928,7 @@ func TestBuildTestsSection_NoCapabilities(t *testing.T) {
 }
 
 // TestBuildDocument_OverridesMalformedFailsClosed asserts a present-but-invalid
-// overrides file makes BuildDocument fail closed with an exit-2 classified error
+// overrides file makes buildDocument fail closed with an exit-2 classified error
 // rather than being silently ignored.
 func TestBuildDocument_OverridesMalformedFailsClosed(t *testing.T) {
 	spectest.Proves(t, "agent-context/aggregated-agent-context", "a-producer-emits-a-valid-document-and-writes-nothing", "go-cli-producer-refuses-a-malformed-overrides-file")
@@ -938,9 +938,9 @@ func TestBuildDocument_OverridesMalformedFailsClosed(t *testing.T) {
 		t.Fatalf("write overrides: %v", err)
 	}
 
-	_, _, err := BuildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
+	_, _, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err == nil {
-		t.Fatal("a malformed overrides file must make BuildDocument fail closed")
+		t.Fatal("a malformed overrides file must make buildDocument fail closed")
 	}
 	if code := protocolcli.ExitCodeForError(err); code != protocolcli.ExitUsage {
 		t.Fatalf("exit code = %d, want %d", code, protocolcli.ExitUsage)

@@ -144,10 +144,10 @@ func sortEntries(entries []ProjectEntry) {
 	})
 }
 
-// LiveProjects returns the workspace's project set in canonical (path, id)
+// liveProjects returns the workspace's project set in canonical (path, id)
 // order — the "live set" the reduce enumerates. Callers use it so the reduce and
 // the fragment resolution agree on what a project is.
-func LiveProjects(ws *workspace.Workspace) []*workspace.Project {
+func liveProjects(ws *workspace.Workspace) []*workspace.Project {
 	live := make([]*workspace.Project, 0, len(ws.Projects))
 	live = append(live, ws.Projects...)
 	sort.Slice(live, func(i, j int) bool {

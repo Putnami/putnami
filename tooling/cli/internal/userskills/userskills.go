@@ -23,9 +23,9 @@ import (
 // content tree places each skill under both.
 var userScopeSkillHosts = []string{".claude/skills/", ".agents/skills/"}
 
-// ErrCollide reports a user-scope install whose skills would
+// errCollide reports a user-scope install whose skills would
 // overwrite a file the person owns. Nothing was written.
-var ErrCollide = errors.New("user-scope skills not written: files under the home directory would be overwritten")
+var errCollide = errors.New("user-scope skills not written: files under the home directory would be overwritten")
 
 // InstallUserScopeSkills writes, under home, the skills the extension that the
 // user scope at userRoot pins names in agentContent.userScope, and only them. The content is read through the user-scope pin and verified
@@ -69,7 +69,7 @@ func Install(userRoot, home, name string, out io.Writer) error {
 		for _, entry := range plan.Collisions() {
 			paths = append(paths, "~/"+entry.Path)
 		}
-		return fmt.Errorf("%w: %s", ErrCollide, strings.Join(paths, ", "))
+		return fmt.Errorf("%w: %s", errCollide, strings.Join(paths, ", "))
 	}
 	recorded := stateMatches(state, artifact)
 	if !plan.Mutates() && recorded {

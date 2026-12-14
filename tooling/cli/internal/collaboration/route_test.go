@@ -625,7 +625,7 @@ func TestReconcileHint_AMissionsWriteNamesItsRepeat(t *testing.T) {
 		if op.Access != collab.AccessMutating {
 			continue
 		}
-		hint := ReconcileHint(collab.ContractMissions, op.Name)
+		hint := reconcileHint(collab.ContractMissions, op.Name)
 		contract, operation, ok := collab.ReconcileOperation(collab.ContractMissions, hint)
 		if !ok || contract != collab.ContractMissions || operation != op.Name {
 			t.Errorf("the %s hint %q names %s.%s", op.Name, hint, contract, operation)
@@ -638,7 +638,7 @@ func TestReconcileHint_AMissionsWriteNamesItsRepeat(t *testing.T) {
 	}
 	call := collabBoundCall(t, "missions", "reply", `{"message":"M-1","reply":"yes"}`)
 	envelope := interpretResult(call, collabRespond(t, collab.Response{Outcome: collab.OutcomeUnresolved, Error: &collab.Error{Message: "lost"}}))
-	if envelope.Error.Reconcile != ReconcileHint(collab.ContractMissions, collab.OperationReply) {
+	if envelope.Error.Reconcile != reconcileHint(collab.ContractMissions, collab.OperationReply) {
 		t.Errorf("an unresolved reply carries the hint %q", envelope.Error.Reconcile)
 	}
 }
@@ -722,7 +722,7 @@ func TestInterpret_MissionsRunIdentity(t *testing.T) {
 			if envelope.Outcome != tc.outcome {
 				t.Fatalf("outcome %s, want %s: %+v", envelope.Outcome, tc.outcome, envelope.Error)
 			}
-			if tc.outcome == collab.OutcomeUnresolved && (envelope.Error.Reason != collab.ReasonProviderIdentity || envelope.Error.Reconcile != ReconcileHint(collab.ContractMissions, tc.call.Operation.Name)) {
+			if tc.outcome == collab.OutcomeUnresolved && (envelope.Error.Reason != collab.ReasonProviderIdentity || envelope.Error.Reconcile != reconcileHint(collab.ContractMissions, tc.call.Operation.Name)) {
 				t.Errorf("error %+v, want %s with the %s hint", envelope.Error, collab.ReasonProviderIdentity, tc.call.Operation.Name)
 			}
 		})

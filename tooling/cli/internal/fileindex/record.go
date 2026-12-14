@@ -52,10 +52,10 @@ const RecordFilename = "input-record"
 // recordLockName is the lock a saving run holds while it merges into the file.
 const recordLockName = "input-record.lock"
 
-// RecordScheme is the version of what the record's tables hold and how their
+// recordScheme is the version of what the record's tables hold and how their
 // witnesses are taken. It is part of the record's identity: a CLI that
 // changes either changes it, and loads an older record empty.
-const RecordScheme = "1"
+const recordScheme = "1"
 
 // recordMaxEntries bounds the entries one file holds, and recordMaxParts the parts of
 // all its entries; past either, a Save keeps only what its run recorded or
@@ -149,7 +149,7 @@ func RecordIdentity() string {
 	if exe == "" {
 		return ""
 	}
-	return "inputrecord/" + RecordScheme + "\x00" + exe
+	return "inputrecord/" + recordScheme + "\x00" + exe
 }
 
 // readClock, localDirectory and lstat are the file index's; a test replaces

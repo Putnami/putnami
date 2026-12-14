@@ -185,7 +185,7 @@ func testUpload(t *testing.T, open *registry.OpenParams, registryURL string) *re
 }
 
 func refusalCode(err error) string {
-	var refusal *PublicationRefusalError
+	var refusal *publicationRefusalError
 	if errors.As(err, &refusal) {
 		return refusal.Code
 	}
@@ -382,19 +382,19 @@ func TestAnUploadIsBoundedByItsDeclaredSize(t *testing.T) {
 		member extproto.OutboxMember
 		want   time.Duration
 	}{
-		{"an OCI layout", extproto.OutboxMember{OCI: &extproto.OutboxOCI{}}, DefaultUploadTimeout},
-		{"a small npm tarball", extproto.OutboxMember{NPM: &extproto.OutboxNPM{Tarball: file(4 << 10), Manifest: file(512)}}, DefaultUploadTimeout},
-		{"npm files just under 256 MiB", extproto.OutboxMember{NPM: &extproto.OutboxNPM{Tarball: file(256*mib - 513), Manifest: file(512)}}, DefaultUploadTimeout},
-		{"npm files of 256 MiB", extproto.OutboxMember{NPM: &extproto.OutboxNPM{Tarball: file(256*mib - 512), Manifest: file(512)}}, DefaultUploadTimeout + time.Minute},
-		{"a 500 MiB Go module", extproto.OutboxMember{Go: &extproto.OutboxGo{Zip: file(500 * mib), Mod: file(64), Info: file(64)}}, DefaultUploadTimeout + time.Minute},
-		{"32 put blobs of 512 MiB", extproto.OutboxMember{Put: &extproto.OutboxPut{Manifest: file(4 << 10), Blobs: blobs}}, DefaultUploadTimeout + 64*time.Minute},
+		{"an OCI layout", extproto.OutboxMember{OCI: &extproto.OutboxOCI{}}, defaultUploadTimeout},
+		{"a small npm tarball", extproto.OutboxMember{NPM: &extproto.OutboxNPM{Tarball: file(4 << 10), Manifest: file(512)}}, defaultUploadTimeout},
+		{"npm files just under 256 MiB", extproto.OutboxMember{NPM: &extproto.OutboxNPM{Tarball: file(256*mib - 513), Manifest: file(512)}}, defaultUploadTimeout},
+		{"npm files of 256 MiB", extproto.OutboxMember{NPM: &extproto.OutboxNPM{Tarball: file(256*mib - 512), Manifest: file(512)}}, defaultUploadTimeout + time.Minute},
+		{"a 500 MiB Go module", extproto.OutboxMember{Go: &extproto.OutboxGo{Zip: file(500 * mib), Mod: file(64), Info: file(64)}}, defaultUploadTimeout + time.Minute},
+		{"32 put blobs of 512 MiB", extproto.OutboxMember{Put: &extproto.OutboxPut{Manifest: file(4 << 10), Blobs: blobs}}, defaultUploadTimeout + 64*time.Minute},
 	} {
-		if got := uploadTimeout(DefaultUploadTimeout, tc.member); got != tc.want {
+		if got := uploadTimeout(defaultUploadTimeout, tc.member); got != tc.want {
 			t.Errorf("%s: bound %s, want %s", tc.name, got, tc.want)
 		}
 	}
-	if DefaultUploadTimeout != 10*time.Minute {
-		t.Errorf("DefaultUploadTimeout = %s, want 10m", DefaultUploadTimeout)
+	if defaultUploadTimeout != 10*time.Minute {
+		t.Errorf("defaultUploadTimeout = %s, want 10m", defaultUploadTimeout)
 	}
 }
 
@@ -564,12 +564,12 @@ func TestPublicationResolveAnswersTheSessionHeads(t *testing.T) {
 	}
 }
 
-// WithReleaseTimeout replaces DefaultReleaseTimeout.
+// WithReleaseTimeout replaces defaultReleaseTimeout.
 func WithReleaseTimeout(timeout time.Duration) Option {
 	return func(b *Broker) { b.releaseTimeout = timeout }
 }
 
-// WithUploadTimeout replaces DefaultUploadTimeout, the base bound of one
+// WithUploadTimeout replaces defaultUploadTimeout, the base bound of one
 // upload.
 func WithUploadTimeout(timeout time.Duration) Option {
 	return func(b *Broker) { b.uploadTimeout = timeout }

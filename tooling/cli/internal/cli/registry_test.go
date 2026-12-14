@@ -94,10 +94,10 @@ func TestCommandRegistryCoversStructuredCommands(t *testing.T) {
 
 func TestRequireWorkspace(t *testing.T) {
 	t.Parallel()
-	if err := (&CommandEnv{WsRoot: ""}).requireWorkspace(); !errors.Is(err, cmderr.ErrNoWorkspace) {
+	if err := (&commandEnv{WsRoot: ""}).requireWorkspace(); !errors.Is(err, cmderr.ErrNoWorkspace) {
 		t.Errorf("requireWorkspace with empty root = %v, want ErrNoWorkspace", err)
 	}
-	if err := (&CommandEnv{WsRoot: "/ws"}).requireWorkspace(); err != nil {
+	if err := (&commandEnv{WsRoot: "/ws"}).requireWorkspace(); err != nil {
 		t.Errorf("requireWorkspace with a root = %v, want nil", err)
 	}
 }
@@ -111,7 +111,7 @@ func TestRegisterCommandRejectsDuplicate(t *testing.T) {
 	}()
 	// "extensions" is already registered; the duplicate check fires before any
 	// mutation, so the shared registry is left intact.
-	registerCommand("extensions", func(*CommandEnv) error { return nil })
+	registerCommand("extensions", func(*commandEnv) error { return nil })
 }
 
 // TestRegisterCommandRejectsANameTheCatalogDoesNotDeclare is the guard that lets
@@ -145,5 +145,5 @@ func TestRegisterCommandRejectsANameTheCatalogDoesNotDeclare(t *testing.T) {
 			t.Errorf("registerCommand(%q) mutated the shared registry before rejecting", uncataloged)
 		}
 	}()
-	registerCommand(uncataloged, func(*CommandEnv) error { return nil })
+	registerCommand(uncataloged, func(*commandEnv) error { return nil })
 }

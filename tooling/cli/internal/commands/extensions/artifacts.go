@@ -224,12 +224,12 @@ type ArtifactUpdateOptions struct {
 // receive these values in stable artifact-name order after every concurrent
 // worker has stopped and the lock update (when any) has been published.
 type InstallAction struct {
-	Kind      InstallActionKind
-	Action    InstallActionVerb
+	Kind      installActionKind
+	Action    installActionVerb
 	Name      string
 	Version   string
 	Source    string
-	Status    InstallActionStatus
+	Status    installActionStatus
 	FromCache bool
 	Error     string
 	// RequiredBy is the dependent a dependency resolved for, "" for an
@@ -244,26 +244,26 @@ type InstallAction struct {
 	ChannelVersion string
 }
 
-type InstallActionKind string
+type installActionKind string
 
 const (
-	InstallKindExtension InstallActionKind = "extension"
-	InstallKindTemplate  InstallActionKind = "template"
+	InstallKindExtension installActionKind = "extension"
+	InstallKindTemplate  installActionKind = "template"
 )
 
-type InstallActionVerb string
+type installActionVerb string
 
-const InstallActionInstall InstallActionVerb = "install"
+const installActionInstall installActionVerb = "install"
 
-type InstallActionStatus string
+type installActionStatus string
 
 const (
-	InstallStatusInstalled InstallActionStatus = "installed"
-	InstallStatusUpdated   InstallActionStatus = "updated"
-	InstallStatusRestored  InstallActionStatus = "restored"
-	InstallStatusCached    InstallActionStatus = "cached"
-	InstallStatusLocal     InstallActionStatus = "local"
-	InstallStatusFailed    InstallActionStatus = "failed"
+	InstallStatusInstalled installActionStatus = "installed"
+	InstallStatusUpdated   installActionStatus = "updated"
+	InstallStatusRestored  installActionStatus = "restored"
+	InstallStatusCached    installActionStatus = "cached"
+	InstallStatusLocal     installActionStatus = "local"
+	InstallStatusFailed    installActionStatus = "failed"
 )
 
 // InstallOptions controls artifact install reporting. Out is the human stream;
@@ -815,10 +815,10 @@ func mergeArtifactInstallWork(ctx context.Context, lockFile, requested *lockfile
 	return actions, installed, cached, local, failed
 }
 
-func installActionFor(ops artifactOps, item *artifactInstallWork, status InstallActionStatus) InstallAction {
+func installActionFor(ops artifactOps, item *artifactInstallWork, status installActionStatus) InstallAction {
 	action := InstallAction{
-		Kind:   InstallActionKind(ops.label),
-		Action: InstallActionInstall,
+		Kind:   installActionKind(ops.label),
+		Action: installActionInstall,
 		Name:   item.name,
 		Status: status,
 	}
@@ -888,7 +888,7 @@ func publishInstallActions(actions []InstallAction, work []artifactInstallWork, 
 	}
 }
 
-func legacyInstallStatus(status InstallActionStatus) string {
+func legacyInstallStatus(status installActionStatus) string {
 	switch status {
 	case InstallStatusRestored:
 		return "cached"

@@ -66,7 +66,7 @@ func runInit(t *testing.T, wsRoot string, args ...string) (string, error) {
 	var err error
 	stderr := captureStderr(t, func() {
 		captureStdout(t, func() {
-			err = cmdInit(&CommandEnv{Ctx: context.Background(), WsRoot: wsRoot, Args: args})
+			err = cmdInit(&commandEnv{Ctx: context.Background(), WsRoot: wsRoot, Args: args})
 		})
 	})
 	return stderr, err

@@ -277,10 +277,10 @@ func TestEventsBatchingBoundsChunksByDuration(t *testing.T) {
 // TestOnlyTestsShortenTheEventsBatchInterval pins the production interval and
 // keeps its test seam out of every production file of the module.
 func TestOnlyTestsShortenTheEventsBatchInterval(t *testing.T) {
-	if EventsBatchInterval != 10*time.Second || LogEventsBatchInterval != 2*time.Second {
-		t.Fatalf("EventsBatchInterval = %s, LogEventsBatchInterval = %s, want 10s and 2s", EventsBatchInterval, LogEventsBatchInterval)
+	if EventsBatchInterval != 10*time.Second || logEventsBatchInterval != 2*time.Second {
+		t.Fatalf("EventsBatchInterval = %s, logEventsBatchInterval = %s, want 10s and 2s", EventsBatchInterval, logEventsBatchInterval)
 	}
-	for capability, want := range map[string]time.Duration{SessionReporter.Name: EventsBatchInterval, LogReporter.Name: LogEventsBatchInterval} {
+	for capability, want := range map[string]time.Duration{SessionReporter.Name: EventsBatchInterval, LogReporter.Name: logEventsBatchInterval} {
 		for _, c := range Capabilities() {
 			if c.Name != capability {
 				continue

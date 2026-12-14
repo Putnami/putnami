@@ -74,7 +74,7 @@ func TestAnActivationAnswerIsKeptWhileItsWitnessesHold(t *testing.T) {
 		t.Fatal("a document outside the project's own tree matched")
 	}
 	SaveActivationWitnesses(root, SnapshotWritePolicy{})
-	if _, err := os.Stat(filepath.Join(root, ".putnami", ActivationWitnessFilename)); err != nil {
+	if _, err := os.Stat(filepath.Join(root, ".putnami", activationWitnessFilename)); err != nil {
 		t.Fatalf("no witness file: %v", err)
 	}
 
@@ -84,9 +84,9 @@ func TestAnActivationAnswerIsKeptWhileItsWitnessesHold(t *testing.T) {
 		t.Fatalf("held = %v, %v; want the kept answer", active, ok)
 	}
 	// An unchanged run whose answers all held writes nothing.
-	before, _ := os.Stat(filepath.Join(root, ".putnami", ActivationWitnessFilename))
+	before, _ := os.Stat(filepath.Join(root, ".putnami", activationWitnessFilename))
 	SaveActivationWitnesses(root, SnapshotWritePolicy{})
-	after, _ := os.Stat(filepath.Join(root, ".putnami", ActivationWitnessFilename))
+	after, _ := os.Stat(filepath.Join(root, ".putnami", activationWitnessFilename))
 	if !after.ModTime().Equal(before.ModTime()) {
 		t.Error("an unchanged run rewrote the witness file")
 	}
@@ -143,7 +143,7 @@ func TestAPreviewKeepsNoActivationWitness(t *testing.T) {
 	answer(root, project)
 	SaveActivationWitnesses(root, SnapshotWritePolicy{DryRun: true})
 	SaveActivationWitnesses(root, SnapshotWritePolicy{Plan: true})
-	if _, err := os.Stat(filepath.Join(root, ".putnami", ActivationWitnessFilename)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".putnami", activationWitnessFilename)); !os.IsNotExist(err) {
 		t.Errorf("a preview wrote the witness file: %v", err)
 	}
 }

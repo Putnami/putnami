@@ -78,7 +78,7 @@ type BootstrapOptions struct {
 	// (restoreGeneratedClients). It travels on the options for the reason
 	// RunJob does: the caller in internal/cli owns the engine binding. Nil
 	// skips the pass.
-	RestoreClients ClientRestorer
+	RestoreClients clientRestorer
 }
 
 // ClientRestoreRequest describes the first-run pass's client-generate run.
@@ -92,10 +92,10 @@ type ClientRestoreRequest struct {
 	Display LifecycleDisplay
 }
 
-// ClientRestorer runs client-generate over every project as an ordinary
+// clientRestorer runs client-generate over every project as an ordinary
 // cached engine run: a cache hit restores a client, a miss renders it. The
 // caller in internal/cli supplies it (cli.RestoreGeneratedClients).
-type ClientRestorer func(context.Context, ClientRestoreRequest) error
+type clientRestorer func(context.Context, ClientRestoreRequest) error
 
 // EnsureWorkspaceBootstrap runs `putnami install` once when a fresh checkout, a
 // new worktree, or a CI runner has no current install state, so the first

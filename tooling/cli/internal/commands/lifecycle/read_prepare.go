@@ -18,20 +18,20 @@ import (
 // offline. The warm path is only lock reads and verified stable-link checks.
 const readPreparationTimeout = 5 * time.Second
 
-// ReadPreparedExtension is one registry extension that a read command made
+// readPreparedExtension is one registry extension that a read command made
 // faithful to the workspace lock. Root is the stable, per-worktree path; it is
 // safe to hand to later manifest and documentation readers only because
 // EnsureExtensionLocked validated its exact version and manifest hash first.
-type ReadPreparedExtension struct {
+type readPreparedExtension struct {
 	Name    string
 	Version string
 	Root    string
 }
 
-// ReadPreparationIssue explains why a declared extension was not available to
+// readPreparationIssue explains why a declared extension was not available to
 // a read. Reads continue with local core facts, but callers can surface this
 // reason instead of silently substituting an ambient or latest artifact.
-type ReadPreparationIssue struct {
+type readPreparationIssue struct {
 	Name    string
 	Version string
 	Reason  string
@@ -39,8 +39,8 @@ type ReadPreparationIssue struct {
 
 // ReadPreparationReport is the bounded result used by CLI reads.
 type ReadPreparationReport struct {
-	Extensions []ReadPreparedExtension
-	Issues     []ReadPreparationIssue
+	Extensions []readPreparedExtension
+	Issues     []readPreparationIssue
 }
 
 type readPreparationContextKey struct{}
@@ -90,7 +90,7 @@ func prepareReadOnly(ctx context.Context, wsRoot string, cfg *wsproto.Config) Re
 	if err != nil {
 		for _, name := range cfg.Extensions.Names() {
 			if shared.IsRegistryArtifactRef(name) {
-				report.Issues = append(report.Issues, ReadPreparationIssue{Name: name, Reason: fmt.Sprintf("read %s: %v", lockfile.LockFilename, err)})
+				report.Issues = append(report.Issues, readPreparationIssue{Name: name, Reason: fmt.Sprintf("read %s: %v", lockfile.LockFilename, err)})
 			}
 		}
 		return report
@@ -98,7 +98,7 @@ func prepareReadOnly(ctx context.Context, wsRoot string, cfg *wsproto.Config) Re
 	if lf == nil {
 		for _, name := range cfg.Extensions.Names() {
 			if shared.IsRegistryArtifactRef(name) {
-				report.Issues = append(report.Issues, ReadPreparationIssue{Name: name, Reason: "extension is not pinned because the workspace lock is absent"})
+				report.Issues = append(report.Issues, readPreparationIssue{Name: name, Reason: "extension is not pinned because the workspace lock is absent"})
 			}
 		}
 		return report
@@ -113,14 +113,14 @@ func prepareReadOnly(ctx context.Context, wsRoot string, cfg *wsproto.Config) Re
 		}
 		entry, ok := lf.GetExtension(name)
 		if !ok {
-			report.Issues = append(report.Issues, ReadPreparationIssue{Name: name, Reason: "extension is not pinned in the workspace lock"})
+			report.Issues = append(report.Issues, readPreparationIssue{Name: name, Reason: "extension is not pinned in the workspace lock"})
 			continue
 		}
 		if err := installer.EnsureExtensionLocked(ctx, name, cfg.Extensions.List[name], &entry); err != nil {
-			report.Issues = append(report.Issues, ReadPreparationIssue{Name: name, Version: entry.Version, Reason: err.Error()})
+			report.Issues = append(report.Issues, readPreparationIssue{Name: name, Version: entry.Version, Reason: err.Error()})
 			continue
 		}
-		report.Extensions = append(report.Extensions, ReadPreparedExtension{
+		report.Extensions = append(report.Extensions, readPreparedExtension{
 			Name: name, Version: entry.Version,
 			Root: layout.StableDir(wsRoot, layout.Extensions, name),
 		})
@@ -135,7 +135,7 @@ func prepareReadOnly(ctx context.Context, wsRoot string, cfg *wsproto.Config) Re
 		},
 	})
 	for _, issue := range walk.Issues {
-		report.Issues = append(report.Issues, ReadPreparationIssue{Name: issue.Name, Version: issue.Version, Reason: issue.Reason.Error()})
+		report.Issues = append(report.Issues, readPreparationIssue{Name: issue.Name, Version: issue.Version, Reason: issue.Reason.Error()})
 	}
 	return report
 }

@@ -58,13 +58,13 @@ const (
 	InputResolveDir = "input-resolve"
 )
 
-// RecordRefresh is how old a record's modification time may grow while runs
+// recordRefresh is how old a record's modification time may grow while runs
 // read it before a read stamps it again (KeepRecord), so the artifact store's
 // GC measures a record's idleness from its last use within this bound.
-const RecordRefresh = 24 * time.Hour
+const recordRefresh = 24 * time.Hour
 
 // KeepRecord stamps the modification time of the record file a run just
-// read when it is older than RecordRefresh, so GC keeps a record that runs
+// read when it is older than recordRefresh, so GC keeps a record that runs
 // still read. A failed stamp is ignored.
 func KeepRecord(file *os.File) {
 	info, err := file.Stat()
@@ -72,7 +72,7 @@ func KeepRecord(file *os.File) {
 		return
 	}
 	now := time.Now()
-	if now.Sub(info.ModTime()) < RecordRefresh {
+	if now.Sub(info.ModTime()) < recordRefresh {
 		return
 	}
 	_ = os.Chtimes(file.Name(), now, now)

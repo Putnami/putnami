@@ -262,14 +262,14 @@ func TestRunCLIHooks_TimeoutKillsChildProcess(t *testing.T) {
 // TestRunCommandHooks_DefaultTimeoutApplies pins that a group WITHOUT a
 // timeoutMs still gets one — the extension-hook default — rather than none.
 func TestRunCommandHooks_DefaultTimeoutApplies(t *testing.T) {
-	if DefaultHookTimeoutMs != 120_000 {
-		t.Fatalf("DefaultHookTimeoutMs = %d, want the 120s extension-hook default", DefaultHookTimeoutMs)
+	if defaultHookTimeoutMs != 120_000 {
+		t.Fatalf("defaultHookTimeoutMs = %d, want the 120s extension-hook default", defaultHookTimeoutMs)
 	}
 	collected := collectHooks(&wsproto.HookPhaseConfig{Before: []string{"true"}}, "hooks.cli", "before")
 	if len(collected) != 1 {
 		t.Fatalf("collected %d hooks, want 1", len(collected))
 	}
-	// 0 is the "unset" marker runShellCommand turns into DefaultHookTimeoutMs;
+	// 0 is the "unset" marker runShellCommand turns into defaultHookTimeoutMs;
 	// what must never happen is an unbounded context.
 	if collected[0].timeoutMs != 0 {
 		t.Fatalf("timeoutMs = %d, want 0 (unset → default)", collected[0].timeoutMs)

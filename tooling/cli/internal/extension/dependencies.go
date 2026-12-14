@@ -42,15 +42,15 @@ var versionTag = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([.+-].*)?$`)
 // latestRequest is the request that resolves on the registry's newest release.
 const latestRequest = "latest"
 
-// InPortableChannelAlphabet reports whether name is in the channel alphabet
+// inPortableChannelAlphabet reports whether name is in the channel alphabet
 // every ecosystem accepts.
-func InPortableChannelAlphabet(name string) bool {
+func inPortableChannelAlphabet(name string) bool {
 	return portableChannel.MatchString(name)
 }
 
-// IsVersionTag reports whether s is a semantic version, with or without a
+// isVersionTag reports whether s is a semantic version, with or without a
 // leading v.
-func IsVersionTag(s string) bool {
+func isVersionTag(s string) bool {
 	return versionTag.MatchString(s)
 }
 
@@ -58,7 +58,7 @@ func IsVersionTag(s string) bool {
 // portable channel alphabet and is neither a semantic version, with or without
 // a leading v, nor a range. "latest" is a channel.
 func IsChannelRequest(request string) bool {
-	if !InPortableChannelAlphabet(request) || IsVersionTag(request) {
+	if !inPortableChannelAlphabet(request) || isVersionTag(request) {
 		return false
 	}
 	if request == latestRequest {
@@ -97,10 +97,10 @@ func SatisfiesRange(version, constraint string) bool {
 	return parsed.Match(v)
 }
 
-// DependencyNames returns the registry extensions deps names, sorted
+// dependencyNames returns the registry extensions deps names, sorted
 // (extproto.RegistryDependencies). Any other name is left to the package
 // manager that installed the extension.
-func DependencyNames(deps Dependencies) []string {
+func dependencyNames(deps Dependencies) []string {
 	return extproto.RegistryDependencies(&Manifest{ExtensionDeps: deps})
 }
 
@@ -274,7 +274,7 @@ func withoutDependencyProviders(ext *ExtensionDescription, requiredBy string) []
 // declared path (extproto.CheckDependencyContract). The stamp is read from the
 // manifest itself, only when it names a registry dependency.
 func checkFollowedContract(ext *ExtensionDescription) error {
-	if len(DependencyNames(ext.ExtDeps)) == 0 {
+	if len(dependencyNames(ext.ExtDeps)) == 0 {
 		return nil
 	}
 	path := filepath.Join(ext.Path, ManifestFilename)
@@ -352,7 +352,7 @@ func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*Extens
 				continue
 			}
 		}
-		members = append(members, graphMember{name: root.ext.Name, deps: DependencyNames(root.ext.ExtDeps)})
+		members = append(members, graphMember{name: root.ext.Name, deps: dependencyNames(root.ext.ExtDeps)})
 	}
 
 	deps := walkGraph(members, declared, func(name, requiredBy string) (graphMember, bool) {
@@ -388,7 +388,7 @@ func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*Extens
 			}
 		}
 		extensions = append(extensions, ext)
-		return graphMember{name: name, deps: DependencyNames(ext.ExtDeps)}, true
+		return graphMember{name: name, deps: dependencyNames(ext.ExtDeps)}, true
 	})
 	return extensions, deps, skipped, removed
 }
@@ -498,17 +498,17 @@ func (d *dependencyDiscovery) locks(name string) bool {
 
 func namesDependencies(roots []declaredRoot) bool {
 	for _, root := range roots {
-		if root.ext != nil && root.followed && len(DependencyNames(root.ext.ExtDeps)) > 0 {
+		if root.ext != nil && root.followed && len(dependencyNames(root.ext.ExtDeps)) > 0 {
 			return true
 		}
 	}
 	return false
 }
 
-// DependencyIssue is a dependency a graph walk did not read: the lock does not
+// dependencyIssue is a dependency a graph walk did not read: the lock does not
 // pin it, its build is not installed, its restore failed, or its manifest
 // claims the dependency rung below ExtensionDependenciesContract.
-type DependencyIssue struct {
+type dependencyIssue struct {
 	Name string
 	// RequiredBy is the dependent the walk reached it from.
 	RequiredBy string
@@ -526,7 +526,7 @@ type GraphWalk struct {
 	// Dependencies are the graph's dependencies in walk order.
 	Dependencies []GraphDependency
 	// Issues are the dependencies the walk did not read, in walk order.
-	Issues []DependencyIssue
+	Issues []dependencyIssue
 }
 
 // Dependency returns the dependency name, and whether the graph holds it.
@@ -618,7 +618,7 @@ func WalkWorkspaceGraph(workspaceRoot string, cfg *wsproto.Config, lf *lockfile.
 
 	walk.Dependencies = walkGraph(members, walk.Declared, func(name, requiredBy string) (graphMember, bool) {
 		issue := func(version string, reason error) (graphMember, bool) {
-			walk.Issues = append(walk.Issues, DependencyIssue{Name: name, RequiredBy: requiredBy, Version: version,
+			walk.Issues = append(walk.Issues, dependencyIssue{Name: name, RequiredBy: requiredBy, Version: version,
 				Reason: dependencyNotLoaded(name, requiredBy, reason)})
 			return graphMember{}, false
 		}
@@ -635,7 +635,7 @@ func WalkWorkspaceGraph(workspaceRoot string, cfg *wsproto.Config, lf *lockfile.
 				return issue(entry.Version, err)
 			}
 		}
-		dir := InstalledDependencyDir(workspaceRoot, name, entry.Version)
+		dir := installedDependencyDir(workspaceRoot, name, entry.Version)
 		if dir == "" {
 			return issue(entry.Version, errDependencyNotInstalled)
 		}
@@ -651,10 +651,10 @@ func WalkWorkspaceGraph(workspaceRoot string, cfg *wsproto.Config, lf *lockfile.
 	return walk
 }
 
-// InstalledDependencyDir returns the directory discovery loads the dependency
+// installedDependencyDir returns the directory discovery loads the dependency
 // name from: its stable link, or the artifact directory of version. It
 // returns "" when neither holds a manifest.
-func InstalledDependencyDir(workspaceRoot, name, version string) string {
+func installedDependencyDir(workspaceRoot, name, version string) string {
 	stable := layout.StableDir(workspaceRoot, layout.Extensions, name)
 	probing(stable)
 	if manifestResolves(stable, ManifestFilename) {
@@ -702,7 +702,7 @@ func locateRoot(workspaceRoot, key string, lf *lockfile.LockFile, hosted bool) r
 	if lf != nil {
 		entry, _ = lf.GetExtension(key)
 	}
-	if dir := InstalledDependencyDir(workspaceRoot, key, entry.Version); dir != "" {
+	if dir := installedDependencyDir(workspaceRoot, key, entry.Version); dir != "" {
 		return rootLocation{dir: dir}
 	}
 	return rootLocation{}
@@ -754,7 +754,7 @@ func readRawManifest(dir, ref string) rawManifest {
 		name = ref
 	}
 	return rawManifest{read: true, path: path, name: name, contract: m.CLIContract,
-		declared: m.ExtensionDeps, deps: DependencyNames(m.ExtensionDeps)}
+		declared: m.ExtensionDeps, deps: dependencyNames(m.ExtensionDeps)}
 }
 
 // GraphManifest is a graph member's manifest as an install reads it.

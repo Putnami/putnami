@@ -28,18 +28,18 @@ const StateFile = "reporting.json"
 // pending frame it may hold, a version 3 one.
 const checkpointBytes = 2 * protocolcli.SessionReportingMaxLineBytes
 
-// FinalizationProgressDeadline ends a capability's finalization once this long
+// finalizationProgressDeadline ends a capability's finalization once this long
 // has passed without an acknowledged chunk of any artifact: a reporter that
 // keeps acknowledging keeps delivering, a stuck one stops.
-const FinalizationProgressDeadline = 30 * time.Second
+const finalizationProgressDeadline = 30 * time.Second
 
-// FinalizationCap ends a capability's finalization this long after it began,
+// finalizationCap ends a capability's finalization this long after it began,
 // however steadily its reporter acknowledges.
-const FinalizationCap = 5 * time.Minute
+const finalizationCap = 5 * time.Minute
 
-// CanceledFinalizationBudget caps what remains of a finalization once the
+// canceledFinalizationBudget caps what remains of a finalization once the
 // graph is canceled.
-const CanceledFinalizationBudget = 2 * time.Second
+const canceledFinalizationBudget = 2 * time.Second
 
 // providerSetupTimeout bounds the resolution of a reporter's launch.
 const providerSetupTimeout = 30 * time.Second
@@ -117,7 +117,7 @@ var specVerificationOmissions = map[string]bool{specVerificationAbsent: true, sp
 // EventsBatchInterval is the longest a live session reporter events.jsonl chunk
 // shorter than one frame waits before it leaves: the chunk count, and the
 // receiver's writes, stay bounded by run duration divided by this interval,
-// whatever the run length. LogEventsBatchInterval is the log reporter's.
+// whatever the run length. logEventsBatchInterval is the log reporter's.
 const EventsBatchInterval = 10 * time.Second
 
 // clock is the delivery worker's time source. Only tests replace it.
@@ -1248,25 +1248,25 @@ func (r *Run) recordEvidence() error {
 }
 
 // drain enables terminal transmission and waits for the worker. It cancels the
-// worker FinalizationProgressDeadline after the latest acknowledged chunk, or
-// after drain began when none was acknowledged since, and FinalizationCap after
+// worker finalizationProgressDeadline after the latest acknowledged chunk, or
+// after drain began when none was acknowledged since, and finalizationCap after
 // drain began, whichever comes first. A graph canceled before or during the
-// drain caps what remains to CanceledFinalizationBudget. A worker that
+// drain caps what remains to canceledFinalizationBudget. A worker that
 // completes before a limit succeeds.
 func (r *Run) drain() error {
 	r.once.Do(func() { close(r.finish) })
 	started := r.clock.Now()
-	limit, limitReason := started.Add(FinalizationCap), fmt.Sprintf("finalization reached its %s cap", FinalizationCap)
+	limit, limitReason := started.Add(finalizationCap), fmt.Sprintf("finalization reached its %s cap", finalizationCap)
 	graphDone := r.graphCtx.Done()
 	if r.graphCtx.Err() != nil {
-		limit, limitReason = started.Add(CanceledFinalizationBudget), ""
+		limit, limitReason = started.Add(canceledFinalizationBudget), ""
 		graphDone = nil
 	}
 	for {
 		now := r.clock.Now()
 		deadline, reason := limit, limitReason
-		if stalled := r.lastProgress(started).Add(FinalizationProgressDeadline); stalled.Before(deadline) {
-			deadline, reason = stalled, fmt.Sprintf("no chunk acknowledged for %s", FinalizationProgressDeadline)
+		if stalled := r.lastProgress(started).Add(finalizationProgressDeadline); stalled.Before(deadline) {
+			deadline, reason = stalled, fmt.Sprintf("no chunk acknowledged for %s", finalizationProgressDeadline)
 		}
 		if !now.Before(deadline) {
 			return r.stop(reason)
@@ -1275,7 +1275,7 @@ func (r *Run) drain() error {
 		case <-r.done:
 			return r.err
 		case <-graphDone:
-			if canceled := r.clock.Now().Add(CanceledFinalizationBudget); canceled.Before(limit) {
+			if canceled := r.clock.Now().Add(canceledFinalizationBudget); canceled.Before(limit) {
 				limit, limitReason = canceled, ""
 			}
 			graphDone = nil

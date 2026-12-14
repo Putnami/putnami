@@ -27,7 +27,7 @@ func (r *LiveRenderer) renderServeLog(job *jobs.ScheduledJob, event jobs.RawJobE
 		projColor = row.color
 	}
 	label := serveLogLabel(cmd, job.Project.Name, false, projColor)
-	line := FormatLogEvent(event, false, label)
+	line := formatLogEvent(event, false, label)
 	if line == "" {
 		return
 	}

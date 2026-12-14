@@ -13,15 +13,15 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/publication"
 )
 
-// DefaultReleaseTimeout bounds one release exchange. A release stores the set
+// defaultReleaseTimeout bounds one release exchange. A release stores the set
 // and advances every channel in one transaction, so it gets more time than
 // the other ops.
-const DefaultReleaseTimeout = 2 * time.Minute
+const defaultReleaseTimeout = 2 * time.Minute
 
-// DefaultUploadTimeout is the base bound of one upload exchange. Each upload
+// defaultUploadTimeout is the base bound of one upload exchange. Each upload
 // gets one more minute per uploadBytesPerMinute of the files its member
 // declares (uploadTimeout).
-const DefaultUploadTimeout = 10 * time.Minute
+const defaultUploadTimeout = 10 * time.Minute
 
 // uploadBytesPerMinute is the declared size that adds one minute to the bound
 // of an upload: 256 MiB.
@@ -131,7 +131,7 @@ func (p *Publication) Release(ctx context.Context, params *registry.ReleaseParam
 		return p.session.Release(opCtx, params)
 	})
 	if err != nil {
-		var refusal *PublicationRefusalError
+		var refusal *publicationRefusalError
 		if errors.As(err, &refusal) {
 			return nil, fmt.Errorf("release plan %s: %w", digest, err)
 		}
@@ -145,7 +145,7 @@ func (p *Publication) Release(ctx context.Context, params *registry.ReleaseParam
 // credential it holds itself; the engine asks for none. The exchange is
 // bounded by uploadTimeout and is not retried: an upload the provider did not
 // answer may have reached the registry, so the session ends instead. A
-// refusal is a *PublicationRefusalError.
+// refusal is a *publicationRefusalError.
 func (p *Publication) Upload(ctx context.Context, params *registry.UploadParams) (*registry.UploadResult, error) {
 	if params == nil {
 		return nil, errors.New("credential provider upload: no member")

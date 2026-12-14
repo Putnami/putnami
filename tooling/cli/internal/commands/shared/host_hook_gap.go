@@ -6,7 +6,7 @@ package shared
 // agent-content vertical finds the gaps, and doctor reports them.
 type HostHookGap struct {
 	// Kind says which gap it is.
-	Kind HostHookGapKind
+	Kind hostHookGapKind
 	// Host is the agent host, or empty for a gap every host shares.
 	Host string
 	// File is the absolute path of the user's hook file, or empty.
@@ -17,16 +17,16 @@ type HostHookGap struct {
 	Reason string
 }
 
-// HostHookGapKind says which way the hooks would not run.
-type HostHookGapKind string
+// hostHookGapKind says which way the hooks would not run.
+type hostHookGapKind string
 
 const (
 	// HostHookGapFile is a user hook file that lacks hooks, or that cannot be
 	// located.
-	HostHookGapFile HostHookGapKind = "file"
+	HostHookGapFile hostHookGapKind = "file"
 	// HostHookGapRepository is a repository no explicit install recorded, so
 	// the relay does not serve it.
-	HostHookGapRepository HostHookGapKind = "repository"
+	HostHookGapRepository hostHookGapKind = "repository"
 	// HostHookGapPath is putnami missing from the PATH.
-	HostHookGapPath HostHookGapKind = "path"
+	HostHookGapPath hostHookGapKind = "path"
 )

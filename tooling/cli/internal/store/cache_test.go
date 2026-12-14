@@ -767,9 +767,9 @@ func TestEntry_MarshalRoundtrip(t *testing.T) {
 	}
 
 	// Unmarshal metadata
-	meta, err := UnmarshalMetadata(metaJSON)
+	meta, err := unmarshalMetadata(metaJSON)
 	if err != nil {
-		t.Fatalf("UnmarshalMetadata: %v", err)
+		t.Fatalf("unmarshalMetadata: %v", err)
 	}
 	if meta.Hash != "abc123" {
 		t.Errorf("Hash = %q, want abc123", meta.Hash)
@@ -802,7 +802,7 @@ func TestUnmarshalResult_InvalidJSON(t *testing.T) {
 }
 
 func TestUnmarshalMetadata_InvalidJSON(t *testing.T) {
-	_, err := UnmarshalMetadata([]byte("{invalid"))
+	_, err := unmarshalMetadata([]byte("{invalid"))
 	if err == nil {
 		t.Error("expected error for invalid JSON")
 	}

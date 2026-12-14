@@ -230,8 +230,8 @@ func (t *liveTally) add(status string) {
 	}
 }
 
-// NewLiveRenderer creates a live TUI renderer.
-func NewLiveRenderer(out, errOut io.Writer) *LiveRenderer {
+// newLiveRenderer creates a live TUI renderer.
+func newLiveRenderer(out, errOut io.Writer) *LiveRenderer {
 	w, h := termSize()
 	r := &LiveRenderer{
 		out:    out,

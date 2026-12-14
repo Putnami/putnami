@@ -108,11 +108,11 @@ func TestAChangedFilesContentIsReadAgain(t *testing.T) {
 func TestALargeFilesContentIsNotRecorded(t *testing.T) {
 	f := newFixture(t)
 	aged(t)
-	large := strings.Repeat("x", MaxContent+1)
+	large := strings.Repeat("x", maxContent+1)
 	a := f.write("large.json", large)
 	f.contentRun(map[string]string{a: large})
 	if reads := f.contentRun(map[string]string{a: large}); reads != 1 {
-		t.Fatalf("a file larger than MaxContent was read %d times, want 1", reads)
+		t.Fatalf("a file larger than maxContent was read %d times, want 1", reads)
 	}
 }
 
@@ -180,7 +180,7 @@ func TestARunRecordsTheContentAReadOnlyIndexReadBeforeIt(t *testing.T) {
 	f.contentRun(map[string]string{})
 
 	early := OpenReadOnly(f.index, testIdentity)
-	if _, err := early.Content(a, BytesVariant, contentReader(a)); err != nil {
+	if _, err := early.Content(a, bytesVariant, contentReader(a)); err != nil {
 		t.Fatal(err)
 	}
 	if early.Reads() != 1 {
@@ -191,18 +191,18 @@ func TestARunRecordsTheContentAReadOnlyIndexReadBeforeIt(t *testing.T) {
 	if err := run.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if reads := f.contentRunAs(BytesVariant, map[string]string{a: `{"name":"a"}`}); reads != 0 {
+	if reads := f.contentRunAs(bytesVariant, map[string]string{a: `{"name":"a"}`}); reads != 0 {
 		t.Fatalf("a run after the adopting run read %d files, want 0", reads)
 	}
 
 	// A read-only index adopts nothing.
 	b := f.write("b.json", "{}")
 	early = OpenReadOnly(f.index, testIdentity)
-	if _, err := early.Content(b, BytesVariant, contentReader(b)); err != nil {
+	if _, err := early.Content(b, bytesVariant, contentReader(b)); err != nil {
 		t.Fatal(err)
 	}
 	OpenReadOnly(f.index, testIdentity).Adopt(early)
-	if reads := f.contentRunAs(BytesVariant, map[string]string{b: "{}"}); reads != 1 {
+	if reads := f.contentRunAs(bytesVariant, map[string]string{b: "{}"}); reads != 1 {
 		t.Fatalf("a file only read-only indexes read was read %d times, want 1", reads)
 	}
 }
@@ -212,7 +212,7 @@ func TestAMissingFileIsNoContentRead(t *testing.T) {
 	idx := Open(f.index, testIdentity)
 	missingPath := filepath.Join(f.dir, "absent.json")
 	before := ContentReads()
-	if _, err := idx.Content(missingPath, BytesVariant, contentReader(missingPath)); !os.IsNotExist(err) {
+	if _, err := idx.Content(missingPath, bytesVariant, contentReader(missingPath)); !os.IsNotExist(err) {
 		t.Fatalf("a missing file answered %v, want the read's not-exist error", err)
 	}
 	if ContentReads() != before || idx.Reads() != 0 {
@@ -225,10 +225,10 @@ func TestADigestNeverRecordsUnderAContentVariant(t *testing.T) {
 	aged(t)
 	a := f.write("putnami.json", "{}")
 	idx := Open(f.index, testIdentity)
-	if _, err := idx.Digest(a, contentVariant+BytesVariant, reader(a)); err != nil {
+	if _, err := idx.Digest(a, contentVariant+bytesVariant, reader(a)); err != nil {
 		t.Fatal(err)
 	}
-	got, err := idx.Content(a, BytesVariant, contentReader(a))
+	got, err := idx.Content(a, bytesVariant, contentReader(a))
 	if err != nil || string(got) != "{}" {
 		t.Fatalf("a digest under a content variant answered the file's bytes: %q, %v", got, err)
 	}
@@ -237,13 +237,13 @@ func TestADigestNeverRecordsUnderAContentVariant(t *testing.T) {
 func TestAdoptReadsOnlyWhatARunCanRecord(t *testing.T) {
 	f := newFixture(t)
 	aged(t)
-	large := strings.Repeat("x", MaxContent+1)
+	large := strings.Repeat("x", maxContent+1)
 	big := f.write("large.json", large)
 	small := f.write("small.json", "{}")
 	Open(f.index, testIdentity) // the index directory, as after any earlier run
 	early := OpenReadOnly(f.index, testIdentity)
 	for _, path := range []string{big, small} {
-		if _, err := early.Content(path, BytesVariant, contentReader(path)); err != nil {
+		if _, err := early.Content(path, bytesVariant, contentReader(path)); err != nil {
 			t.Fatal(err)
 		}
 	}

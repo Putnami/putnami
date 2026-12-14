@@ -117,9 +117,9 @@ type resultOnlyRecord struct {
 	Metadata *EntryMetadata `json:"metadata,omitempty"`
 }
 
-// ResultOnlyTaskEntryAddress maps a task cache key to the store address its
+// resultOnlyTaskEntryAddress maps a task cache key to the store address its
 // result-only entry lives at, binding the record format into the address.
-func ResultOnlyTaskEntryAddress(key string) string {
+func resultOnlyTaskEntryAddress(key string) string {
 	sum := sha256.Sum256([]byte(
 		resultOnlyTaskEntryAddressDomain + "\x00" + strconv.Itoa(CurrentResultOnlyTaskEntryFormat) + "\x00" + key))
 	return hex.EncodeToString(sum[:])
@@ -140,7 +140,7 @@ func (s *LocalStore) LookupResultOnlyTaskEntry(key string) *ResultOnlyTaskEntry 
 	release := s.lockShared()
 	defer release()
 
-	address := ResultOnlyTaskEntryAddress(key)
+	address := resultOnlyTaskEntryAddress(key)
 	blobDir := s.blobDir(address)
 	now := time.Now()
 	record := filepath.Join(blobDir, resultOnlyRecordFilename)
@@ -198,7 +198,7 @@ func (s *LocalStore) PublishResultOnlyTaskEntry(hit RemoteTaskEntryHit) (*Result
 	}
 	defer os.RemoveAll(tmpDir) // no-op once renamed; cleanup on every error path
 
-	address := ResultOnlyTaskEntryAddress(hit.Key)
+	address := resultOnlyTaskEntryAddress(hit.Key)
 	meta := EntryMetadata{CreatedAt: time.Now()}
 	if hit.Metadata != nil {
 		meta = *hit.Metadata

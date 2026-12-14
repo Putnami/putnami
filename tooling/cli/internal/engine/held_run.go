@@ -286,11 +286,11 @@ type HeldSettling interface {
 	Settleable(root string, ok bool)
 }
 
-// HeldReading is the optional half of HeldRuns a worker that reports what a
+// heldReading is the optional half of HeldRuns a worker that reports what a
 // run read implements: FileReads hands it what the engine run's file index
 // answered from its record and what it read, which `putnami machine status`
 // shows and the machine process's tests hold.
-type HeldReading interface {
+type heldReading interface {
 	FileReads(root string, digests, reads int)
 }
 
@@ -722,7 +722,7 @@ func collectPlanningReads(run *plannedRun, snapshot *internalworkspace.Snapshot,
 	return reads, ""
 }
 
-// ChangedConfiguration names the first of changed, absolute paths of the
+// changedConfiguration names the first of changed, absolute paths of the
 // worktree at root, that can move what a run loads before it plans, with why,
 // or "" when none can: a path outside the worktree, one that is no regular
 // file (a directory, a link, a removed entry, which can move a listing), a
@@ -730,7 +730,7 @@ func collectPlanningReads(run *plannedRun, snapshot *internalworkspace.Snapshot,
 // contract document, or a path under one of roots, the directories of the
 // extensions the run discovered in the worktree. App.Run weighs its held
 // dispatch with it (cli.takeHeldDispatch), and the engine its held phases.
-func ChangedConfiguration(root string, changed, roots []string) string {
+func changedConfiguration(root string, changed, roots []string) string {
 	if len(changed) == 0 {
 		return "the worker named no changed path"
 	}
@@ -760,7 +760,7 @@ func ChangedConfiguration(root string, changed, roots []string) string {
 	return ""
 }
 
-// ChangedDispatchConfiguration is ChangedConfiguration for what App.Run
+// ChangedDispatchConfiguration is changedConfiguration for what App.Run
 // loads before it dispatches: the workspace's configuration and the
 // extensions discovery found, which read no project's own putnami.json
 // outside an extension's directory, roots.
@@ -769,14 +769,14 @@ func ChangedDispatchConfiguration(root string, changed, roots []string) string {
 	if len(configs) > 0 && len(others) == 0 {
 		return ""
 	}
-	return ChangedConfiguration(root, others, roots)
+	return changedConfiguration(root, others, roots)
 }
 
 // answersChanged says why h cannot answer phases 1 to 3 of asked on a tree
 // changed by changed, or "" when it can: asked asks what h was asked but the
 // version snapshot, whose commit and branch are the held ones, its selection
 // reads no change, and no changed path reaches what its phases read: none is
-// a configuration file (ChangedConfiguration) or a path a step activation
+// a configuration file (changedConfiguration) or a path a step activation
 // answer read. probed names the first changed path that is a metadata input
 // of the probe, which the probe answers again before the held phases are
 // taken (reprobed); "" when none is.
@@ -814,7 +814,7 @@ func (h *heldRun) answersChanged(asked *heldRun, changed []string) (reason, prob
 		return "a project configuration changed, and the held run kept no units of its plan: " + configs[0], "", nil
 	}
 	if len(others) > 0 {
-		if reason := ChangedConfiguration(h.root, others, reads.roots); reason != "" {
+		if reason := changedConfiguration(h.root, others, reads.roots); reason != "" {
 			return reason, "", nil
 		}
 	}
@@ -834,7 +834,7 @@ func (h *heldRun) answersChanged(asked *heldRun, changed []string) (reason, prob
 // root, into the regular files named putnami.json outside the directories
 // of the extensions the run discovered, roots, which may configure a project,
 // and the others. A path that is no regular file stays with the others,
-// which ChangedConfiguration weighs.
+// which changedConfiguration weighs.
 func projectConfigurations(root string, changed, roots []string) (configs, others []string) {
 	for _, path := range changed {
 		rel, err := filepath.Rel(root, path)

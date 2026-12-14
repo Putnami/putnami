@@ -39,7 +39,7 @@ func outputDirsRepo(t *testing.T) string {
 func TestWatcher_WatchesASourcePackageNamedBuild(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "a-source-directory-named-build-is-watched", "a-tracked-build-directory-is-watched-and-an-ignored-dist-is-not")
 	dir := outputDirsRepo(t)
-	w := NewWatcher(WatcherConfig{Roots: []string{dir}, Ignored: gitIgnored(dir), OutputDirIgnored: gitIgnoredDir(dir)})
+	w := NewWatcher(watcherConfig{Roots: []string{dir}, Ignored: gitIgnored(dir), OutputDirIgnored: gitIgnoredDir(dir)})
 	if err := w.TakeSnapshot(); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestWatcher_SkipsOutputDirsGitCannotTellAbout(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "a-source-directory-named-build-is-watched", "an-output-directory-git-cannot-tell-about-is-skipped")
 	dir := t.TempDir()
 	writeRepoFile(t, dir, "internal/build/build.go", "package build")
-	for name, cfg := range map[string]WatcherConfig{
+	for name, cfg := range map[string]watcherConfig{
 		"no git question": {Roots: []string{dir}},
 		"no git answer":   {Roots: []string{dir}, OutputDirIgnored: gitIgnoredDir(dir)},
 	} {

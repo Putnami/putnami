@@ -141,11 +141,11 @@ func runToolchainSettings(ctx context.Context, path, dir string, args, env []str
 	return strings.TrimSpace(string(stdout.buf)), nil
 }
 
-// RuntimeToolchainSettingsForRefs returns the settings key of refs of ext:
+// runtimeToolchainSettingsForRefs returns the settings key of refs of ext:
 // each alias whose resolution carries settings, in sorted order, with their
 // digest. It is empty when no alias of refs declares settings, so the key of
 // a task whose toolchains declare none is unchanged.
-func RuntimeToolchainSettingsForRefs(ext *model.ExtensionDescription, refs []string) string {
+func runtimeToolchainSettingsForRefs(ext *model.ExtensionDescription, refs []string) string {
 	if ext == nil || len(refs) == 0 {
 		return ""
 	}
@@ -192,7 +192,7 @@ func RefreshRuntimeToolchainSettings(ctx context.Context, exts []*model.Extensio
 		runtimeToolchainMu.Unlock()
 		for _, ref := range slices.Sorted(maps.Keys(pending)) {
 			resolution := pending[ref]
-			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, ProbeEnvironment(ext.Environment, base))
+			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, probeEnvironment(ext.Environment, base))
 			runtimeToolchainMu.Lock()
 			ext.RuntimeToolchains[ref] = resolution
 			runtimeToolchainMu.Unlock()

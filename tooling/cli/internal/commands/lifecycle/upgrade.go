@@ -272,22 +272,22 @@ func firstUpgradeReleaseSetDiagnostic(diagnostics []diag.Diagnostic) string {
 	return "unknown release-set validation failure"
 }
 
-// ErrHostedUpgrade refuses `putnami upgrade` on a hosted run
+// errHostedUpgrade refuses `putnami upgrade` on a hosted run
 // (runcredential.Flag). An upgrade rewrites the lock a hosted run executes as
 // committed, and it restarts the CLI it installed after the deps-upgrade
 // hooks, which are repository code: that process would receive the run
 // credential after repository code ran.
-var ErrHostedUpgrade = cmderr.Classify(
+var errHostedUpgrade = cmderr.Classify(
 	fmt.Errorf("putnami upgrade does not accept %s: a hosted run executes the committed lock; upgrade without the run credential and commit the lock it writes",
 		runcredential.Flag),
 	cmderr.ErrUsage)
 
 // Upgrade runs one or more upgrade phases: CLI, extensions, templates, and
 // framework dependencies. When no flags are set, all phases run. A hosted run
-// is refused before any phase starts (ErrHostedUpgrade).
+// is refused before any phase starts (errHostedUpgrade).
 func Upgrade(ctx context.Context, wsRoot string, cfg *wsproto.Config, currentVersion string, binDir string, flags UpgradeFlags, env LifecycleEnv) error {
 	if runcredential.Hosted() {
-		return ErrHostedUpgrade
+		return errHostedUpgrade
 	}
 	return upgradePhases(ctx, wsRoot, cfg, currentVersion, binDir, flags, env)
 }

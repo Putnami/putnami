@@ -34,7 +34,7 @@ func captureStderr(t *testing.T, fn func()) string {
 	return out
 }
 
-// TestCommandEnvProgressGating verifies that CommandEnv.Progress returns a
+// TestCommandEnvProgressGating verifies that commandEnv.Progress returns a
 // reporter gated on the command's output mode: inert (no stderr writes) for the
 // machine renderers "jsonl" and "cloud-logging", and live for human/auto "".
 // This exercises the real accessor, which targets os.Stderr, so the test
@@ -50,7 +50,7 @@ func TestCommandEnvProgressGating(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run("format="+tc.format, func(t *testing.T) {
-			env := &CommandEnv{OutputFormat: tc.format}
+			env := &commandEnv{OutputFormat: tc.format}
 			out := captureStderr(t, func() {
 				r := env.Progress()
 				if r == nil {

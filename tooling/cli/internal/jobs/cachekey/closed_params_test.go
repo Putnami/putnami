@@ -72,7 +72,7 @@ func TestADeliveredRegistryOrCIDefaultKeysATaskWithoutACatalog(t *testing.T) {
 	f := newEnvironmentFixture(t)
 	f.extension.Environment = nil
 	_, plain := f.readerAndOther()
-	if got := DeliveredParamsIdentity(f.ws, plain, nil); got != "" {
+	if got := deliveredParamsIdentity(f.ws, plain, nil); got != "" {
 		t.Fatalf("a task that receives no registry and no ciDefault flag keys %q", got)
 	}
 

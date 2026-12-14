@@ -107,7 +107,7 @@ func markdownCell(cell string) string {
 	return strings.ReplaceAll(cell, "|", `\|`)
 }
 
-func printMarkdownGroup(w io.Writer, entries []CommandInfo) {
+func printMarkdownGroup(w io.Writer, entries []commandInfo) {
 	for _, c := range entries {
 		markdownRow(w, "`putnami "+c.Name+"`", c.Description)
 	}

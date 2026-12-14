@@ -9,8 +9,8 @@ import (
 // DefaultPort is the default port for serve mode.
 const DefaultPort = 3000
 
-// IsPortAvailable checks if a TCP port is available for binding.
-func IsPortAvailable(port int) bool {
+// isPortAvailable checks if a TCP port is available for binding.
+func isPortAvailable(port int) bool {
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		return false

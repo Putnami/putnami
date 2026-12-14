@@ -117,7 +117,7 @@ func RunnerFixtureMain(m *testing.M) int {
 		// machine process either, nor sends usage telemetry,
 		// whatever environment the provider gave it.
 		_ = os.Setenv(machineproc.Env, "off")
-		_ = os.Setenv(TelemetryOffEnv, "1")
+		_ = os.Setenv(telemetryOffEnv, "1")
 		return runRunnerFixtureRole(role)
 	}
 	return Main(m)

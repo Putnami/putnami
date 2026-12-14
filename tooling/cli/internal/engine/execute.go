@@ -788,9 +788,9 @@ func exitCodeFromData(raw any) int {
 // coordinator (publication.ReleaseSetCoordinatorJob), whose work it is; any
 // other stop as a plan step (stopBeforeExecution).
 
-// EarlyStopDiagnosticCode is the code of the diagnostic the failed step of an
+// earlyStopDiagnosticCode is the code of the diagnostic the failed step of an
 // early stop carries.
-const EarlyStopDiagnosticCode = "cli.run_stopped_before_execution"
+const earlyStopDiagnosticCode = "cli.run_stopped_before_execution"
 
 // earlyStopPlanKind is the task kind of the step that stands for a planning
 // stage that stopped the run.
@@ -865,7 +865,7 @@ func (e *Engine) stopBeforeExecution(
 					Data: map[string]any{
 						"severity": string(runtimeproto.SeverityError),
 						"message":  message,
-						"code":     EarlyStopDiagnosticCode,
+						"code":     earlyStopDiagnosticCode,
 						"phase":    earlyStopPlanKind,
 					},
 				}},

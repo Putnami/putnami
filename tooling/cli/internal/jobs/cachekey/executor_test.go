@@ -1279,13 +1279,13 @@ func TestCacheKeyLeavesTheCommandLayersOutOfAStepThatDeclaresSo(t *testing.T) {
 		}
 	}
 	generate, run := mkJob("test~generate", true), mkJob("test~test", false)
-	if got := ProjectFilePatterns(ws, generate); !slices.Equal(got, []string{"golden/**"}) {
+	if got := projectFilePatterns(ws, generate); !slices.Equal(got, []string{"golden/**"}) {
 		t.Errorf("the generate step reads layer patterns %v, want the extension layer's alone", got)
 	}
-	if got := ProjectEnvInputs(ws, generate); len(got) != 0 {
+	if got := projectEnvInputs(ws, generate); len(got) != 0 {
 		t.Errorf("the generate step reads layer env inputs %v, want none", got)
 	}
-	if got := ProjectFilePatterns(ws, run); !slices.Equal(got, []string{"fixtures/**", "qualified/**", "golden/**", "by-path/**"}) {
+	if got := projectFilePatterns(ws, run); !slices.Equal(got, []string{"fixtures/**", "qualified/**", "golden/**", "by-path/**"}) {
 		t.Errorf("the test step reads layer patterns %v, want every layer", got)
 	}
 

@@ -23,7 +23,7 @@ func cliBinaryNameFor(goos string) string {
 	return pkgmeta.ExecutableName(goos, "putnami")
 }
 
-// CLIBinaryName is the file name a StageFunc given to AdmitCLI writes the
+// CLIBinaryName is the file name a stageFunc given to AdmitCLI writes the
 // executable under on this machine.
 func CLIBinaryName() string {
 	return cliBinaryName
@@ -72,11 +72,11 @@ func (s *Store) TouchCLI(sha string) {
 
 // AdmitCLI publishes a verified CLI binary into <root>/cli/<sha>/putnami and
 // returns the absolute path to the executable. stage MUST write the executable
-// as CLIBinaryName() into the staging dir and verify it hashes to sha (see StageFunc):
+// as CLIBinaryName() into the staging dir and verify it hashes to sha (see stageFunc):
 // the blast radius of a poisoned CLI is machine-wide, so publish happens only on
 // stage success. First-writer-wins with putnamiw's own publisher — both target
 // cli/<sha>/, so whichever runs first wins and the other reuses it.
-func (s *Store) AdmitCLI(sha string, stage StageFunc) (string, error) {
+func (s *Store) AdmitCLI(sha string, stage stageFunc) (string, error) {
 	if !isHexDigest(sha) {
 		return "", fmt.Errorf("artifactstore: invalid cli digest %q", sha)
 	}

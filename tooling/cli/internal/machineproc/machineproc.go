@@ -86,7 +86,7 @@ type request struct {
 	// to its worker: from admissionProtocol on, the worker may ask it for CPU.
 	SupervisorProtocol int `json:"supervisorProtocol,omitempty"`
 	// CPUShare is the client's CPU share setting, read from the client's own
-	// Putnami home (ReadCPUShare): with CPUShareFair, the worker asks for CPU.
+	// Putnami home (readCPUShare): with CPUShareFair, the worker asks for CPU.
 	CPUShare string `json:"cpuShare,omitempty"`
 	// Build is the client's build identity (fileindex.BuildIdentity).
 	Build string `json:"build,omitempty"`
@@ -245,11 +245,11 @@ type Status struct {
 	PID        int            `json:"pid"`
 	Started    string         `json:"started"`
 	Executable string         `json:"executable"`
-	Workers    []WorkerStatus `json:"workers"`
+	Workers    []workerStatus `json:"workers"`
 }
 
-// WorkerStatus describes one worker.
-type WorkerStatus struct {
+// workerStatus describes one worker.
+type workerStatus struct {
 	Build      string `json:"build"`
 	PID        int    `json:"pid"`
 	Executable string `json:"executable"`

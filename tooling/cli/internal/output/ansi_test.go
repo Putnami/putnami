@@ -6,25 +6,25 @@ import (
 
 func TestSetColorsEnabled(t *testing.T) {
 	// Save initial state
-	initial := ColorsEnabled()
-	defer SetColorsEnabled(initial)
+	initial := colorsEnabled()
+	defer setColorsEnabled(initial)
 
-	SetColorsEnabled(false)
-	if ColorsEnabled() {
-		t.Error("ColorsEnabled = true after SetColorsEnabled(false)")
+	setColorsEnabled(false)
+	if colorsEnabled() {
+		t.Error("colorsEnabled = true after setColorsEnabled(false)")
 	}
 
-	SetColorsEnabled(true)
-	if !ColorsEnabled() {
-		t.Error("ColorsEnabled = false after SetColorsEnabled(true)")
+	setColorsEnabled(true)
+	if !colorsEnabled() {
+		t.Error("colorsEnabled = false after setColorsEnabled(true)")
 	}
 }
 
 func TestColorize_Enabled(t *testing.T) {
-	initial := ColorsEnabled()
-	defer SetColorsEnabled(initial)
+	initial := colorsEnabled()
+	defer setColorsEnabled(initial)
 
-	SetColorsEnabled(true)
+	setColorsEnabled(true)
 	got := colorize("hello", Red)
 	want := Red + "hello" + Reset
 	if got != want {
@@ -33,10 +33,10 @@ func TestColorize_Enabled(t *testing.T) {
 }
 
 func TestColorize_Disabled(t *testing.T) {
-	initial := ColorsEnabled()
-	defer SetColorsEnabled(initial)
+	initial := colorsEnabled()
+	defer setColorsEnabled(initial)
 
-	SetColorsEnabled(false)
+	setColorsEnabled(false)
 	got := colorize("hello", Red)
 	if got != "hello" {
 		t.Errorf("colorize disabled = %q, want %q", got, "hello")
@@ -44,10 +44,10 @@ func TestColorize_Disabled(t *testing.T) {
 }
 
 func TestColorize_EmptyColor(t *testing.T) {
-	initial := ColorsEnabled()
-	defer SetColorsEnabled(initial)
+	initial := colorsEnabled()
+	defer setColorsEnabled(initial)
 
-	SetColorsEnabled(true)
+	setColorsEnabled(true)
 	got := colorize("hello", "")
 	if got != "hello" {
 		t.Errorf("colorize empty color = %q, want %q", got, "hello")

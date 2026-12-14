@@ -28,9 +28,9 @@ type ImportResult struct {
 	Reused []string
 }
 
-// ErrSessionCollision reports a local session with the same id but different
+// errSessionCollision reports a local session with the same id but different
 // content. Imported records must never overwrite or merge into it.
-var ErrSessionCollision = errors.New("session id collision with different content")
+var errSessionCollision = errors.New("session id collision with different content")
 
 type importedFile struct {
 	name string
@@ -231,12 +231,12 @@ func sessionAlreadyRecorded(dir, reportsRoot string, loaded importedSession) (bo
 		return false, err
 	}
 	if !info.IsDir() {
-		return false, fmt.Errorf("%w: %s is not a session directory", ErrSessionCollision, dir)
+		return false, fmt.Errorf("%w: %s is not a session directory", errSessionCollision, dir)
 	}
 	for _, file := range loaded.files {
 		existing, err := os.ReadFile(sessionFilePath(dir, reportsRoot, loaded.session.ID, file.name))
 		if err != nil || !bytes.Equal(existing, file.data) {
-			return false, fmt.Errorf("%w: session %s file %s differs from the imported record", ErrSessionCollision, loaded.session.ID, file.name)
+			return false, fmt.Errorf("%w: session %s file %s differs from the imported record", errSessionCollision, loaded.session.ID, file.name)
 		}
 	}
 	return true, nil
@@ -300,7 +300,7 @@ func publishSession(sessionsRoot, reportsRoot string, entry importedSession) (re
 		target := filepath.Join(reportsRoot, entry.session.ID+".json")
 		if existing, err := os.ReadFile(target); err == nil {
 			if !bytes.Equal(existing, runReport) {
-				return fmt.Errorf("%w: run report %s", ErrSessionCollision, entry.session.ID)
+				return fmt.Errorf("%w: run report %s", errSessionCollision, entry.session.ID)
 			}
 			return nil
 		}

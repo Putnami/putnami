@@ -37,7 +37,7 @@ import (
 //	manifest (contract 3, loaded by the real loader)
 //	  → extension.Resolve / ExpandPipeline
 //	  → scheduler.RunJob (advertises PUTNAMI_RUNTIME_EVENTS, spawns, parses)
-//	  → WatchRenderer.JobEvent
+//	  → watchRenderer.JobEvent
 //	  → serveReadySignal → the serve loop arms → restart → arms again
 //
 // LIMITATION, stated because the issue asks for it: the workload is a fixture
@@ -149,7 +149,7 @@ func announcedPort(t *testing.T, stream string) int {
 		if !ok || event.Type != jobs.EventTypeReady {
 			continue
 		}
-		if _, port := ReadyClaim(event); port > 0 {
+		if _, port := readyClaim(event); port > 0 {
 			return port
 		}
 	}
@@ -337,12 +337,12 @@ func TestServeLoop_TypedReadinessFromARealJobArmsAndReArms(t *testing.T) {
 		// The watcher root is the workspace root, not the app directory: it
 		// reports paths relative to the root it watched, and those relative
 		// paths are what the change→project mapping resolves against.
-		watcher: NewWatcher(WatcherConfig{
+		watcher: NewWatcher(watcherConfig{
 			Roots:        []string{root},
 			PollInterval: 5 * time.Millisecond,
 			Debounce:     10 * time.Millisecond,
 		}),
-		watchRend: NewWatchRenderer(&fakeRenderer{}, out, true),
+		watchRend: newWatchRenderer(&fakeRenderer{}, out, true),
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

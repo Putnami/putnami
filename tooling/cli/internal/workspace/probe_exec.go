@@ -29,7 +29,7 @@ import (
 // extension", the second is "the extension has a bug". Flattening both into an
 // error string is what makes a broken workspace unrecoverable.
 
-// DefaultProbeTimeout bounds one provider's answer.
+// defaultProbeTimeout bounds one provider's answer.
 //
 // It is generous relative to the measured ~0.18 s fixed process cost
 // because a cold provider may read thousands of manifests, and stingy relative
@@ -37,7 +37,7 @@ import (
 // hang. A timeout is reported as ProbeFailureTimeout, never as a silently empty
 // result: an empty answer drops dependency edges, and a dropped edge is a wrong
 // build rather than a slow one.
-const DefaultProbeTimeout = 60 * time.Second
+const defaultProbeTimeout = 60 * time.Second
 
 // ExecProbeProvider runs one extension executable as a metadata provider.
 type ExecProbeProvider struct {
@@ -65,7 +65,7 @@ type ExecProbeProvider struct {
 	Dir string
 	// Env is the child environment. Nil inherits the parent's.
 	Env []string
-	// Timeout bounds one answer. Zero means DefaultProbeTimeout.
+	// Timeout bounds one answer. Zero means defaultProbeTimeout.
 	Timeout time.Duration
 	// Context scopes the run. Nil means context.Background().
 	Context context.Context
@@ -214,7 +214,7 @@ func (p *ExecProbeProvider) exchange(executable string, controlArgs []string, pa
 	}
 	timeout := p.Timeout
 	if timeout <= 0 {
-		timeout = DefaultProbeTimeout
+		timeout = defaultProbeTimeout
 	}
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()

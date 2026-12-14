@@ -62,12 +62,12 @@ const snapshotFormatVersion = 5
 // existed would stay "valid" across that creation.
 const absentInputDigest = "absent"
 
-// ErrSnapshotWriteNotPermitted is returned by WriteSnapshot when the run's
+// errSnapshotWriteNotPermitted is returned by WriteSnapshot when the run's
 // policy forbids persistence. `--plan` and `--dry-run` may probe in memory but
 // must never write: a planning run is allowed to be speculative, and persisting
 // its view would let a hypothetical selection become the workspace's recorded
 // identity for every later run.
-var ErrSnapshotWriteNotPermitted = errors.New("workspace: snapshot writes are suppressed under --plan/--dry-run")
+var errSnapshotWriteNotPermitted = errors.New("workspace: snapshot writes are suppressed under --plan/--dry-run")
 
 // SnapshotWritePolicy states whether this run may persist the snapshot.
 type SnapshotWritePolicy struct {
@@ -816,7 +816,7 @@ func LoadSnapshot(root string) (*Snapshot, error) {
 // (so rename(2) stays within one filesystem) and renames it into place.
 func WriteSnapshot(root string, snapshot *Snapshot, policy SnapshotWritePolicy) error {
 	if !policy.Persists() {
-		return ErrSnapshotWriteNotPermitted
+		return errSnapshotWriteNotPermitted
 	}
 	if snapshot == nil {
 		return errors.New("workspace: cannot write a nil snapshot")
@@ -881,7 +881,7 @@ func RefreshSnapshot(ws *Workspace, policy SnapshotWritePolicy) (*Snapshot, erro
 	}
 	snapshot := NewSnapshotWithProviders(ws, ws.ProbeDigest(), carried)
 	if !policy.Persists() {
-		return snapshot, ErrSnapshotWriteNotPermitted
+		return snapshot, errSnapshotWriteNotPermitted
 	}
 	if err := WriteSnapshot(ws.Root, snapshot, policy); err != nil {
 		return snapshot, err

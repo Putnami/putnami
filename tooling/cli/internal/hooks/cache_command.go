@@ -159,7 +159,7 @@ func RunCacheCommand(
 
 	timeoutMs := def.TimeoutMs
 	if timeoutMs <= 0 {
-		timeoutMs = DefaultHookTimeoutMs
+		timeoutMs = defaultHookTimeoutMs
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
@@ -222,7 +222,7 @@ func RunCacheCommand(
 // Detached is the point. An exact collection walks the cache, which can be
 // gigabytes; doing that on the way out of a build would put a multi-second walk
 // on the foreground path of a run that has already produced its outputs. The
-// caller throttles (see OpportunisticCacheGCDue), so at most one of these
+// caller throttles (see opportunisticCacheGCDue), so at most one of these
 // starts per extension per interval, and the extension's own collector lock
 // collapses any that overlap anyway.
 func StartDetachedCacheGC(
@@ -299,11 +299,11 @@ func resolveCacheGCCommand(
 	return resolvedCacheCommand{command: command, args: args}, tmplVars, true
 }
 
-// OpportunisticGCStampFile is the throttle stamp core keeps in each extension's
+// opportunisticGCStampFile is the throttle stamp core keeps in each extension's
 // machine cache root. Core owns the SCHEDULE (how often a collection may start)
 // and the extension owns the POLICY (what a collection does) — which is what
 // lets the throttle cost one os.Stat per extension instead of one subprocess.
-const OpportunisticGCStampFile = ".putnami-gc-stamp"
+const opportunisticGCStampFile = ".putnami-gc-stamp"
 
 // opportunisticGCStampLockFile serializes the check-and-reserve operation
 // across worktrees that share one extension cache root. The stamp itself is a
@@ -338,7 +338,7 @@ func MaybeOpportunisticCacheGC(
 		if _, _, ok := resolveCacheGCCommand(ws, ext); !ok {
 			continue
 		}
-		if !OpportunisticCacheGCDue(ws, ext, interval) {
+		if !opportunisticCacheGCDue(ws, ext, interval) {
 			continue
 		}
 		if StartDetachedCacheGC(ws, ext) {
@@ -348,14 +348,14 @@ func MaybeOpportunisticCacheGC(
 	return started
 }
 
-// OpportunisticCacheGCDue reports whether an opportunistic collection may start
+// opportunisticCacheGCDue reports whether an opportunistic collection may start
 // for this extension now, and RESERVES the interval by refreshing the stamp
 // when it says yes.
 //
 // Reserving before the collection rather than after is deliberate: a collector
 // that crashes must not re-trigger on every subsequent run, and two concurrent
 // putnami processes must not both decide it is due.
-func OpportunisticCacheGCDue(
+func opportunisticCacheGCDue(
 	ws *workspace.Workspace,
 	ext *extension.ExtensionDescription,
 	interval time.Duration,
@@ -367,7 +367,7 @@ func OpportunisticCacheGCDue(
 	if root == "" {
 		return false
 	}
-	stamp := filepath.Join(root, OpportunisticGCStampFile)
+	stamp := filepath.Join(root, opportunisticGCStampFile)
 	if info, err := os.Stat(stamp); err == nil && time.Since(info.ModTime()) < interval {
 		return false
 	}

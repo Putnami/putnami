@@ -639,9 +639,6 @@ func TestGateCommandNamesOnlyDeclaredFlags(t *testing.T) {
 			if got := gateCommandForWorkspace(dir); got != tc.want {
 				t.Fatalf("gate command = %q, want %q", got, tc.want)
 			}
-			if got := GateCommand(dir); got != tc.want {
-				t.Fatalf("GateCommand = %q, want the same derivation %q", got, tc.want)
-			}
 			if err := WriteAgentEntrypoints(dir); err != nil {
 				t.Fatalf("WriteAgentEntrypoints: %v", err)
 			}

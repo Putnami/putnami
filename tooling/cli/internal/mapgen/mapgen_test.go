@@ -123,9 +123,9 @@ func writeFile(t *testing.T, root, rel, content string) {
 func TestBuildFragment_ExtractsProjectScopedFacts(t *testing.T) {
 	ws, api, lib := fixtureWorkspace(t)
 
-	fragment, err := BuildFragment(ws.Root, api)
+	fragment, err := buildFragment(ws.Root, api)
 	if err != nil {
-		t.Fatalf("BuildFragment: %v", err)
+		t.Fatalf("buildFragment: %v", err)
 	}
 
 	p := fragment.Project
@@ -171,9 +171,9 @@ func TestBuildFragment_ExtractsProjectScopedFacts(t *testing.T) {
 	}
 
 	// The library has none of the artifacts except putnami.json.
-	libFragment, err := BuildFragment(ws.Root, lib)
+	libFragment, err := buildFragment(ws.Root, lib)
 	if err != nil {
-		t.Fatalf("BuildFragment(lib): %v", err)
+		t.Fatalf("buildFragment(lib): %v", err)
 	}
 	if len(libFragment.Project.Schemas) != 0 {
 		t.Errorf("lib fragment must carry no schemas: %v", libFragment.Project.Schemas)
@@ -189,18 +189,18 @@ func TestBuildFragment_ExtractsProjectScopedFacts(t *testing.T) {
 func TestBuildFragment_ByteStable(t *testing.T) {
 	ws, api, _ := fixtureWorkspace(t)
 
-	first, err := BuildFragment(ws.Root, api)
+	first, err := buildFragment(ws.Root, api)
 	if err != nil {
-		t.Fatalf("BuildFragment: %v", err)
+		t.Fatalf("buildFragment: %v", err)
 	}
 	firstBytes := fragmentBytes(t, first)
 	if strings.Contains(string(firstBytes), ws.Root) {
 		t.Error("canonical fragment bytes leak the absolute workspace root")
 	}
 	for i := range 4 {
-		again, err := BuildFragment(ws.Root, api)
+		again, err := buildFragment(ws.Root, api)
 		if err != nil {
-			t.Fatalf("BuildFragment iteration %d: %v", i, err)
+			t.Fatalf("buildFragment iteration %d: %v", i, err)
 		}
 		if gotBytes := fragmentBytes(t, again); string(gotBytes) != string(firstBytes) {
 			t.Fatalf("iteration %d: fragment not byte-stable\n--- first:\n%s\n--- got:\n%s", i, firstBytes, gotBytes)
@@ -217,9 +217,9 @@ func TestFragment_CarriesTheProjectClassification(t *testing.T) {
 
 	fragments := map[string]*Fragment{}
 	for _, p := range []*workspace.Project{api, lib} {
-		f, err := BuildFragment(ws.Root, p)
+		f, err := buildFragment(ws.Root, p)
 		if err != nil {
-			t.Fatalf("BuildFragment(%s): %v", p.ID, err)
+			t.Fatalf("buildFragment(%s): %v", p.ID, err)
 		}
 		if f.Project.Type != p.Type {
 			t.Errorf("%s fragment type = %q, want %q", p.ID, f.Project.Type, p.Type)
@@ -242,9 +242,9 @@ func TestFragment_CarriesTheProjectClassification(t *testing.T) {
 	// changed.
 	promoted := *lib
 	promoted.Type = "application"
-	after, err := BuildFragment(ws.Root, &promoted)
+	after, err := buildFragment(ws.Root, &promoted)
 	if err != nil {
-		t.Fatalf("BuildFragment(promoted): %v", err)
+		t.Fatalf("buildFragment(promoted): %v", err)
 	}
 	if after.Project.Type != "application" {
 		t.Errorf("reclassified fragment type = %q, want application", after.Project.Type)
@@ -258,9 +258,9 @@ func TestBuildFragment_ListsTheSchemaDirectory(t *testing.T) {
 	ws, api, _ := fixtureWorkspace(t)
 	schemas := func() string {
 		t.Helper()
-		fragment, err := BuildFragment(ws.Root, api)
+		fragment, err := buildFragment(ws.Root, api)
 		if err != nil {
-			t.Fatalf("BuildFragment: %v", err)
+			t.Fatalf("buildFragment: %v", err)
 		}
 		return strings.Join(fragment.Project.Schemas, ",")
 	}
@@ -294,9 +294,9 @@ func TestReduce_ResolvesEdgesAndSortsByPath(t *testing.T) {
 
 	fragments := map[string]*Fragment{}
 	for _, p := range []*workspace.Project{api, lib} {
-		f, err := BuildFragment(ws.Root, p)
+		f, err := buildFragment(ws.Root, p)
 		if err != nil {
-			t.Fatalf("BuildFragment(%s): %v", p.ID, err)
+			t.Fatalf("buildFragment(%s): %v", p.ID, err)
 		}
 		fragments[p.ID] = f
 	}
@@ -347,9 +347,9 @@ func TestReduce_CarriesSchemasAndIndexesNonProjectDocs(t *testing.T) {
 
 	fragments := map[string]*Fragment{}
 	for _, p := range []*workspace.Project{api, lib} {
-		f, err := BuildFragment(ws.Root, p)
+		f, err := buildFragment(ws.Root, p)
 		if err != nil {
-			t.Fatalf("BuildFragment(%s): %v", p.ID, err)
+			t.Fatalf("buildFragment(%s): %v", p.ID, err)
 		}
 		fragments[p.ID] = f
 	}
@@ -446,9 +446,9 @@ func TestRenderJSON_OmitsAmbientValues(t *testing.T) {
 	ws, api, lib := fixtureWorkspace(t)
 	fragments := map[string]*Fragment{}
 	for _, p := range []*workspace.Project{api, lib} {
-		f, err := BuildFragment(ws.Root, p)
+		f, err := buildFragment(ws.Root, p)
 		if err != nil {
-			t.Fatalf("BuildFragment: %v", err)
+			t.Fatalf("buildFragment: %v", err)
 		}
 		fragments[p.ID] = f
 	}
@@ -536,7 +536,7 @@ func TestReadmeSummary_SkipsNonProseOpeners(t *testing.T) {
 func TestBuildFragment_AnUnparseableSchemaIsAnError(t *testing.T) {
 	ws, api, _ := fixtureWorkspace(t)
 	writeFile(t, ws.Root, "svc/api/schema/config.jsonschema.json", `{"type": ["broken"`)
-	if _, err := BuildFragment(ws.Root, api); err == nil {
-		t.Fatal("BuildFragment over an unparseable config schema succeeded")
+	if _, err := buildFragment(ws.Root, api); err == nil {
+		t.Fatal("buildFragment over an unparseable config schema succeeded")
 	}
 }

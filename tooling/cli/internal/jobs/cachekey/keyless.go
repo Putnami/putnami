@@ -51,12 +51,12 @@ type KeylessResolver struct {
 // (ComputeJobCacheHash): each published key of CacheKeyDependencies, then for
 // each keyless dependency what it stands for, and each artifact digest that
 // its artifact inputs, and those of the invocation producers its key folds,
-// read (ArtifactDigestKeys) that was published. A keyless job folds the
+// read (artifactDigestKeys) that was published. A keyless job folds the
 // identity of each keyless dependency, whatever its project, so its own
 // identity covers the whole chain.
 func (r KeylessResolver) View(job *jobmodel.ScheduledJob) map[string]string {
 	view := make(map[string]string)
-	for _, key := range ArtifactDigestKeys(job) {
+	for _, key := range artifactDigestKeys(job) {
 		if value, ok := r.Published(key); ok {
 			view[key] = value
 		}

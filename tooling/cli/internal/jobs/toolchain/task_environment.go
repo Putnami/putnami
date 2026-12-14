@@ -28,14 +28,14 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
-// MachineBaseEnvironment is what a closed task receives of the inherited environment
+// machineBaseEnvironment is what a closed task receives of the inherited environment
 // whatever its catalog says, each name without effect on what a tool
 // produces: the identity and home of the user, the temporary and runtime
 // directories, the terminal, PATH (whose programs a catalog's pathTools key),
 // the network proxies and trust stores, the
 // variables Putnami owns, and the Windows system names, which are unverified
 // while Windows support is suspended.
-var MachineBaseEnvironment = []string{
+var machineBaseEnvironment = []string{
 	"USER", "LOGNAME", "HOME", "SHELL", "TMPDIR", "TERM", "PATH",
 	"http_proxy", "https_proxy", "no_proxy", "all_proxy",
 	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
@@ -46,17 +46,17 @@ var MachineBaseEnvironment = []string{
 	"SystemRoot", "ComSpec", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP",
 }
 
-// FixedTaskEnvironment are the values every closed task receives.
-var FixedTaskEnvironment = map[string]string{
+// fixedTaskEnvironment are the values every closed task receives.
+var fixedTaskEnvironment = map[string]string{
 	"TZ":   "UTC",
 	"LANG": "C.UTF-8",
 }
 
-// EmptyCredentialLocations are the values a closed task that declares no network
+// emptyCredentialLocations are the values a closed task that declares no network
 // effect receives, so the credential files their variables locate, by
 // default under the home, are out of its reach. A directory value names a
 // directory that holds nothing.
-func EmptyCredentialLocations(workspaceRoot string) map[string]string {
+func emptyCredentialLocations(workspaceRoot string) map[string]string {
 	empty := filepath.Join(workspaceRoot, ".putnami", "no-credentials")
 	return map[string]string{
 		"NETRC":                       os.DevNull,
@@ -137,7 +137,7 @@ func ClosedTaskEnvironment(job *jobmodel.ScheduledJob, inherited []string, req T
 		out = append(out, name+"="+value)
 	}
 	if !network {
-		locations := EmptyCredentialLocations(req.WorkspaceRoot)
+		locations := emptyCredentialLocations(req.WorkspaceRoot)
 		if catalog != nil {
 			for name, value := range catalog.CredentialLocations {
 				locations[name] = expand.Replace(value)
@@ -147,15 +147,15 @@ func ClosedTaskEnvironment(job *jobmodel.ScheduledJob, inherited []string, req T
 			out = append(out, name+"="+locations[name])
 		}
 	}
-	for _, name := range sortedEnvNames(FixedTaskEnvironment) {
-		out = append(out, name+"="+FixedTaskEnvironment[name])
+	for _, name := range sortedEnvNames(fixedTaskEnvironment) {
+		out = append(out, name+"="+fixedTaskEnvironment[name])
 	}
 	return out
 }
 
 // admitsInherited reports whether an inherited name reaches a closed task.
 func admitsInherited(catalog *extensionproto.EnvironmentCatalog, network bool, envInputs, declared []string, name string) bool {
-	if matchesAnyName(MachineBaseEnvironment, name) || slices.Contains(envInputs, name) || matchesAnyName(declared, name) {
+	if matchesAnyName(machineBaseEnvironment, name) || slices.Contains(envInputs, name) || matchesAnyName(declared, name) {
 		return true
 	}
 	variable, ok := catalog.Class(name)
@@ -234,12 +234,12 @@ func sortedEnvNames(m map[string]string) []string {
 	return names
 }
 
-// ProbeEnvironment returns the environment a toolchain's settings command of
+// probeEnvironment returns the environment a toolchain's settings command of
 // an extension with catalog runs with: what a closed task of the extension
 // receives that names no task, project or workspace (the machine base, the
 // catalog's machine and location names, its fixed values that name no root,
 // TZ and LANG). A nil catalog names nothing.
-func ProbeEnvironment(catalog *extensionproto.EnvironmentCatalog, inherited []string) []string {
+func probeEnvironment(catalog *extensionproto.EnvironmentCatalog, inherited []string) []string {
 	out := make([]string, 0, len(inherited))
 	for _, kv := range inherited {
 		name, _, ok := strings.Cut(kv, "=")
@@ -253,8 +253,8 @@ func ProbeEnvironment(catalog *extensionproto.EnvironmentCatalog, inherited []st
 			out = append(out, name+"="+value)
 		}
 	}
-	for _, name := range sortedEnvNames(FixedTaskEnvironment) {
-		out = append(out, name+"="+FixedTaskEnvironment[name])
+	for _, name := range sortedEnvNames(fixedTaskEnvironment) {
+		out = append(out, name+"="+fixedTaskEnvironment[name])
 	}
 	return out
 }

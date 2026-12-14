@@ -287,14 +287,14 @@ func checkArtifactVersion(version string) error {
 // earlier in the archive cannot redirect a later file write outside destDir.
 // On Windows a contained symlink fails the extraction instead (extractSymlink).
 func ExtractTarGz(archivePath, destDir string) (err error) {
-	return ExtractTarGzContext(context.Background(), archivePath, destDir)
+	return extractTarGzContext(context.Background(), archivePath, destDir)
 }
 
-// ExtractTarGzContext is ExtractTarGz with cancellation checkpoints around
+// extractTarGzContext is ExtractTarGz with cancellation checkpoints around
 // every archive entry and each streamed file chunk. It never abandons a
 // background extractor: cancellation is observed by the same goroutine before
 // it performs more writes, and Admit removes its private staging directory.
-func ExtractTarGzContext(ctx context.Context, archivePath, destDir string) (err error) {
+func extractTarGzContext(ctx context.Context, archivePath, destDir string) (err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}

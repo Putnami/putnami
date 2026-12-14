@@ -26,7 +26,7 @@ import (
 // and nothing in it can turn a remote failure, a missing bundle or a failed
 // import into a local success.
 type AttemptRecord struct {
-	// Version is AttemptRecordVersion.
+	// Version is attemptRecordVersion.
 	Version int `json:"version"`
 	// Submission is the request's idempotency key, the record's file name.
 	Submission string `json:"submission"`
@@ -64,8 +64,8 @@ type AttemptRecord struct {
 	UpdatedAt string `json:"updatedAt"`
 }
 
-// AttemptRecordVersion is the record document version.
-const AttemptRecordVersion = 1
+// attemptRecordVersion is the record document version.
+const attemptRecordVersion = 1
 
 // StateSubmitting is the client-only state between writing the record and
 // receiving the provider's acknowledgement. A record in this state with no
@@ -108,7 +108,7 @@ func (s *AttemptStore) Write(record *AttemptRecord) error {
 	if record == nil || !validSubmissionKey(record.Submission) {
 		return fmt.Errorf("attempt record needs a valid submission key")
 	}
-	record.Version = AttemptRecordVersion
+	record.Version = attemptRecordVersion
 	// Nanoseconds order two submissions made within one second.
 	record.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	if record.SubmittedAt == "" {
@@ -274,7 +274,7 @@ func readAttemptRecord(path string) (*AttemptRecord, error) {
 	if err := json.Unmarshal(data, &record); err != nil {
 		return nil, fmt.Errorf("attempt record %s: %w", path, err)
 	}
-	if record.Version != AttemptRecordVersion || record.Submission != strings.TrimSuffix(filepath.Base(path), ".json") {
+	if record.Version != attemptRecordVersion || record.Submission != strings.TrimSuffix(filepath.Base(path), ".json") {
 		return nil, fmt.Errorf("attempt record %s has version %d or names another submission", path, record.Version)
 	}
 	if record.State != StateSubmitting && !runner.KnownState(record.State) {

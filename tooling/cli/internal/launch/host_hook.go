@@ -27,9 +27,9 @@ import (
 // HostHookCommand is the word that starts the relay: `putnami host-hook <path> [args]`.
 const HostHookCommand = "host-hook"
 
-// HostHookEventMax bounds the event the relay reads: the bound `agent hook` reads
+// hostHookEventMax bounds the event the relay reads: the bound `agent hook` reads
 // too, wide because a tool response can hold a whole file.
-const HostHookEventMax = 64 << 20
+const hostHookEventMax = 64 << 20
 
 // hostHookSourceWrapper is the wrapper a source workspace runs from its root.
 const hostHookSourceWrapper = "putnamiw"
@@ -41,8 +41,8 @@ const hostHookSourceWrapper = "putnamiw"
 var hostHookChildEnvDrop = []string{
 	LaunchedEnv,
 	NoRelaunchEnv,
-	FromSourceEnv,
-	FromSourceKeyEnv,
+	fromSourceEnv,
+	fromSourceKeyEnv,
 }
 
 // HostHookEnv holds what the relay reads from its process. Tests replace it.
@@ -84,12 +84,12 @@ func RunHostHook(ctx context.Context, args []string, env HostHookEnv) int {
 	if len(args) == 0 {
 		return hostHookFail(env, errors.New("name the command path to run, such as `putnami host-hook agent hook --engine claude-code`"))
 	}
-	event, err := io.ReadAll(io.LimitReader(env.Stdin, HostHookEventMax+1))
+	event, err := io.ReadAll(io.LimitReader(env.Stdin, hostHookEventMax+1))
 	if err != nil {
 		return hostHookFail(env, fmt.Errorf("read the hook event: %w", err))
 	}
-	if len(event) > HostHookEventMax {
-		return hostHookFail(env, fmt.Errorf("the hook event is larger than %d bytes", HostHookEventMax))
+	if len(event) > hostHookEventMax {
+		return hostHookFail(env, fmt.Errorf("the hook event is larger than %d bytes", hostHookEventMax))
 	}
 	dir, root, err := hostHookTarget(event, env.Getwd)
 	if err != nil {
@@ -103,7 +103,7 @@ func RunHostHook(ctx context.Context, args []string, env HostHookEnv) int {
 			return hostHookFail(env, fmt.Errorf("find the home directory: %w", err))
 		}
 		if !HostHookRepositoryRecorded(home, root) {
-			_, _ = fmt.Fprintf(env.Stderr, "putnami host-hook: %s is not in a repository recorded in %s; run any putnami command there to report its sessions\n", root, HostHookTrustPath(home))
+			_, _ = fmt.Fprintf(env.Stderr, "putnami host-hook: %s is not in a repository recorded in %s; run any putnami command there to report its sessions\n", root, hostHookTrustPath(home))
 			return 0
 		}
 	}

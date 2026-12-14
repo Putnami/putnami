@@ -194,7 +194,7 @@ func TestUserScopeSkills_CollisionWritesNothing(t *testing.T) {
 	}
 	var out bytes.Buffer
 	err := Install(userRoot, home, userScopeContentName, &out)
-	if !errors.Is(err, ErrCollide) {
+	if !errors.Is(err, errCollide) {
 		t.Fatalf("err = %v, want a collision", err)
 	}
 	if got := agentFiles(homeTree(t, home)); len(got) != 1 || got[0] != ".agents/skills/spec/SKILL.md" {

@@ -16,8 +16,8 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
-// LoadSample is a read-only measurement; unavailable hosts report Known=false.
-type LoadSample struct {
+// loadSample is a read-only measurement; unavailable hosts report Known=false.
+type loadSample struct {
 	Known     bool    `json:"known"`
 	OneMinute float64 `json:"oneMinute,omitempty"`
 	CPUs      int     `json:"cpus,omitempty"`
@@ -39,51 +39,51 @@ func NativeLoadReader() LoadReader {
 		NumCPU:  runtime.NumCPU}
 }
 
-// MachineLoad returns unknown when the host cannot provide a one-minute load
+// machineLoad returns unknown when the host cannot provide a one-minute load
 // average or a positive logical CPU count.
-func MachineLoad(reader LoadReader) LoadSample {
+func machineLoad(reader LoadReader) loadSample {
 	if reader.NumCPU == nil {
-		return LoadSample{}
+		return loadSample{}
 	}
 	cpus := reader.NumCPU()
 	if cpus < 1 {
-		return LoadSample{}
+		return loadSample{}
 	}
 	var raw string
 	switch reader.OS {
 	case "linux":
 		if reader.ReadFile == nil {
-			return LoadSample{}
+			return loadSample{}
 		}
 		data, err := reader.ReadFile("/proc/loadavg")
 		if err != nil {
-			return LoadSample{}
+			return loadSample{}
 		}
 		raw = string(data)
 	case "darwin":
 		if reader.Command == nil {
-			return LoadSample{}
+			return loadSample{}
 		}
 		data, err := reader.Command("/usr/sbin/sysctl", "-n", "vm.loadavg")
 		if err != nil {
-			return LoadSample{}
+			return loadSample{}
 		}
 		raw = strings.Trim(string(data), "{} \n\t")
 	default:
-		return LoadSample{}
+		return loadSample{}
 	}
 	fields := strings.Fields(raw)
 	if len(fields) == 0 {
-		return LoadSample{}
+		return loadSample{}
 	}
 	load, err := strconv.ParseFloat(fields[0], 64)
 	if err != nil || load < 0 {
-		return LoadSample{}
+		return loadSample{}
 	}
-	return LoadSample{Known: true, OneMinute: load, CPUs: cpus, Ratio: load / float64(cpus)}
+	return loadSample{Known: true, OneMinute: load, CPUs: cpus, Ratio: load / float64(cpus)}
 }
 
-func (s LoadSample) String() string {
+func (s loadSample) String() string {
 	if !s.Known {
 		return "unknown"
 	}
@@ -94,15 +94,15 @@ func (s LoadSample) String() string {
 // prints it, as JSON under structured output and as the bare ratio (or
 // "unknown") otherwise.
 func MachineCommand(outputFormat string, reader LoadReader) error {
-	sample := MachineLoad(reader)
+	sample := machineLoad(reader)
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		return shared.WriteResult(outputFormat, "doctor", sample, nil)
 	}
-	return WriteMachineLoad(iox.Stdout(), outputFormat, sample)
+	return writeMachineLoad(iox.Stdout(), outputFormat, sample)
 }
 
-// WriteMachineLoad prints one sample to out.
-func WriteMachineLoad(out io.Writer, outputFormat string, sample LoadSample) error {
+// writeMachineLoad prints one sample to out.
+func writeMachineLoad(out io.Writer, outputFormat string, sample loadSample) error {
 	if protocolcli.OutputMode(outputFormat).IsMachineReadable() {
 		data, _ := json.Marshal(sample)
 		iox.Fprintln(out, string(data))

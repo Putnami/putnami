@@ -421,12 +421,12 @@ func TestReportingCancellationDuringDrainShortensTheTotalBudget(t *testing.T) {
 	<-r.finish
 	cancelGraph()
 	// Finish always returns, so the wait is unbounded and the verdict comes from
-	// the elapsed time: a regression keeps the full FinalizationProgressDeadline,
+	// the elapsed time: a regression keeps the full finalizationProgressDeadline,
 	// which a wait of a few seconds could only tell apart on an idle host.
 	started := time.Now()
 	err := <-result
-	if elapsed := time.Since(started); elapsed >= FinalizationProgressDeadline {
-		t.Fatalf("cancellation during drain kept the normal %s progress deadline: Finish took %s", FinalizationProgressDeadline, elapsed)
+	if elapsed := time.Since(started); elapsed >= finalizationProgressDeadline {
+		t.Fatalf("cancellation during drain kept the normal %s progress deadline: Finish took %s", finalizationProgressDeadline, elapsed)
 	}
 	if err == nil {
 		t.Fatal("incomplete canceled drain reported success")

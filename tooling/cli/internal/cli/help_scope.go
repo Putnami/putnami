@@ -28,8 +28,8 @@ import (
 // verb's related commands replace the catalog's.
 type helpScope struct {
 	commands   map[string]bool
-	listed     []CommandInfo
-	groups     []CommandInfo
+	listed     []commandInfo
+	groups     []commandInfo
 	vocabulary extension.Vocabulary
 }
 
@@ -89,7 +89,7 @@ func helpScopeOf(result *extension.DiscoveryResult, user map[string]string) *hel
 // subcommand of the group, and a command named like a path of the catalog,
 // which runs the core's command instead. A command several extensions declare
 // takes the description of the first, in extension-name order, that gives one.
-func listedCommands(extensions []*extension.ExtensionDescription) []CommandInfo {
+func listedCommands(extensions []*extension.ExtensionDescription) []commandInfo {
 	ordered := make([]*extension.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if ext != nil {
@@ -110,9 +110,9 @@ func listedCommands(extensions []*extension.ExtensionDescription) []CommandInfo 
 			}
 		}
 	}
-	out := make([]CommandInfo, 0, len(descriptions))
+	out := make([]commandInfo, 0, len(descriptions))
 	for _, name := range slices.Sorted(maps.Keys(descriptions)) {
-		out = append(out, CommandInfo{Name: name, Description: strings.TrimSuffix(descriptions[name], ".")})
+		out = append(out, commandInfo{Name: name, Description: strings.TrimSuffix(descriptions[name], ".")})
 	}
 	return out
 }
@@ -122,7 +122,7 @@ func listedCommands(extensions []*extension.ExtensionDescription) []CommandInfo 
 // core answers that name without loading extensions (shouldDiscoverExtensions),
 // so help leaves it out. A group several extensions declare takes the
 // description of the first, in extension-name order, that gives one.
-func listedGroups(extensions []*extension.ExtensionDescription) []CommandInfo {
+func listedGroups(extensions []*extension.ExtensionDescription) []commandInfo {
 	ordered := make([]*extension.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if ext != nil {
@@ -141,9 +141,9 @@ func listedGroups(extensions []*extension.ExtensionDescription) []CommandInfo {
 			}
 		}
 	}
-	out := make([]CommandInfo, 0, len(descriptions))
+	out := make([]commandInfo, 0, len(descriptions))
 	for _, name := range slices.Sorted(maps.Keys(descriptions)) {
-		out = append(out, CommandInfo{Name: name, Description: strings.TrimSuffix(descriptions[name], ".")})
+		out = append(out, commandInfo{Name: name, Description: strings.TrimSuffix(descriptions[name], ".")})
 	}
 	return out
 }
@@ -224,7 +224,7 @@ func (s *helpScope) related(command string) []string {
 // meaning, or one whose provider a loaded extension declares. A flag only
 // extension commands read is listed only where help lists a job command or a
 // command group.
-func (s *helpScope) listsFlag(flag FlagInfo) bool {
+func (s *helpScope) listsFlag(flag flagInfo) bool {
 	if flag.JobOnly && len(s.jobCommands()) == 0 && len(s.commandGroups()) == 0 {
 		return false
 	}
@@ -234,14 +234,14 @@ func (s *helpScope) listsFlag(flag FlagInfo) bool {
 // jobCommands returns the job commands help lists: the verbs of the
 // vocabulary in its order, then the other listed commands of the loaded
 // extensions by name, each only when a loaded extension declares it.
-func (s *helpScope) jobCommands() []CommandInfo {
+func (s *helpScope) jobCommands() []commandInfo {
 	if s == nil {
 		return nil
 	}
-	out := make([]CommandInfo, 0, len(s.vocabulary.Verbs)+len(s.listed))
+	out := make([]commandInfo, 0, len(s.vocabulary.Verbs)+len(s.listed))
 	for _, verb := range s.vocabulary.Verbs {
 		if s.declares(verb.Name) && !s.declaresGroup(verb.Name) {
-			out = append(out, CommandInfo{Name: verb.Name, Description: strings.TrimSuffix(verb.Description, ".")})
+			out = append(out, commandInfo{Name: verb.Name, Description: strings.TrimSuffix(verb.Description, ".")})
 		}
 	}
 	for _, command := range s.listed {
@@ -254,7 +254,7 @@ func (s *helpScope) jobCommands() []CommandInfo {
 
 // commandGroups returns the command groups help lists, by name. A nil scope
 // loads no extension, so it lists none.
-func (s *helpScope) commandGroups() []CommandInfo {
+func (s *helpScope) commandGroups() []commandInfo {
 	if s == nil {
 		return nil
 	}
@@ -265,23 +265,23 @@ func (s *helpScope) commandGroups() []CommandInfo {
 // Dispatch sends that name to the group before any flat command of an
 // extension, so help lists the name once, as the group.
 func (s *helpScope) declaresGroup(name string) bool {
-	return slices.ContainsFunc(s.commandGroups(), func(group CommandInfo) bool { return group.Name == name })
+	return slices.ContainsFunc(s.commandGroups(), func(group commandInfo) bool { return group.Name == name })
 }
 
 // flagCategories returns the global-flag categories help lists, dropping a
 // category left empty.
-func (s *helpScope) flagCategories() []FlagCategory {
+func (s *helpScope) flagCategories() []flagCategory {
 	categories := flagCategoriesFromCatalog()
-	out := make([]FlagCategory, 0, len(categories))
+	out := make([]flagCategory, 0, len(categories))
 	for _, category := range categories {
-		flags := make([]FlagInfo, 0, len(category.Flags))
+		flags := make([]flagInfo, 0, len(category.Flags))
 		for _, flag := range category.Flags {
 			if s.listsFlag(flag) {
 				flags = append(flags, flag)
 			}
 		}
 		if len(flags) > 0 {
-			out = append(out, FlagCategory{Name: category.Name, Flags: flags})
+			out = append(out, flagCategory{Name: category.Name, Flags: flags})
 		}
 	}
 	return out
@@ -291,15 +291,15 @@ func (s *helpScope) flagCategories() []FlagCategory {
 // it also drops each global flag that command refuses
 // (commandmeta.RefusesGlobalFlag), and each job-only one it declares, which its
 // Command Flags list.
-func (s *helpScope) flagCategoriesFor(path string) []FlagCategory {
+func (s *helpScope) flagCategoriesFor(path string) []flagCategory {
 	categories := s.flagCategories()
-	out := make([]FlagCategory, 0, len(categories))
+	out := make([]flagCategory, 0, len(categories))
 	for _, category := range categories {
-		flags := slices.DeleteFunc(slices.Clone(category.Flags), func(flag FlagInfo) bool {
+		flags := slices.DeleteFunc(slices.Clone(category.Flags), func(flag flagInfo) bool {
 			return commandmeta.RefusesGlobalFlag(path, flag.Long) || (flag.JobOnly && declaresFlag(path, flag.Long))
 		})
 		if len(flags) > 0 {
-			out = append(out, FlagCategory{Name: category.Name, Flags: flags})
+			out = append(out, flagCategory{Name: category.Name, Flags: flags})
 		}
 	}
 	return out

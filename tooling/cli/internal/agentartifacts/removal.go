@@ -90,14 +90,14 @@ func ManagedPaths(workspaceRoot string) map[string]bool {
 func ListStates(workspaceRoot string) ([]*State, error) {
 	dir := stateDirectory(workspaceRoot)
 	if err := checkStateDirectory(workspaceRoot, false); err != nil {
-		return nil, &CorruptStateError{Path: dir, Reason: fmt.Sprintf("state directory is unusable (%v)", err)}
+		return nil, &corruptStateError{Path: dir, Reason: fmt.Sprintf("state directory is unusable (%v)", err)}
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, &CorruptStateError{Path: dir, Reason: fmt.Sprintf("cannot be listed (%v)", err)}
+		return nil, &corruptStateError{Path: dir, Reason: fmt.Sprintf("cannot be listed (%v)", err)}
 	}
 	states := make([]*State, 0, len(entries))
 	for _, entry := range entries {
@@ -109,16 +109,16 @@ func ListStates(workspaceRoot string) ([]*State, error) {
 		path := filepath.Join(dir, name)
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return nil, &CorruptStateError{Path: path, Reason: fmt.Sprintf("cannot be read (%v)", err)}
+			return nil, &corruptStateError{Path: path, Reason: fmt.Sprintf("cannot be read (%v)", err)}
 		}
 		var identity struct {
 			Name string `json:"name"`
 		}
 		if err := json.NewDecoder(bytes.NewReader(data)).Decode(&identity); err != nil || identity.Name == "" {
-			return nil, &CorruptStateError{Path: path, Reason: "records no artifact name"}
+			return nil, &corruptStateError{Path: path, Reason: "records no artifact name"}
 		}
 		if StatePath(workspaceRoot, identity.Name) != path {
-			return nil, &CorruptStateError{Path: path, Reason: fmt.Sprintf("records artifact %q, which is not the artifact this file name belongs to", identity.Name)}
+			return nil, &corruptStateError{Path: path, Reason: fmt.Sprintf("records artifact %q, which is not the artifact this file name belongs to", identity.Name)}
 		}
 		state, err := LoadState(workspaceRoot, identity.Name)
 		if err != nil {

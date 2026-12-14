@@ -10,18 +10,18 @@ import (
 	"testing"
 )
 
-// NodeImportE2EEnv opts into the tests that install a Node repository's own
+// nodeImportE2EEnv opts into the tests that install a Node repository's own
 // tools with the real pnpm, from the npm registry. Each takes about two
 // minutes and needs the network, so the regular gate skips them: set it to 1
 // to run them.
-const NodeImportE2EEnv = "PUTNAMI_NODE_IMPORT_E2E"
+const nodeImportE2EEnv = "PUTNAMI_NODE_IMPORT_E2E"
 
-// RequirePnpm skips the test unless NodeImportE2EEnv is set, and where node
+// RequirePnpm skips the test unless nodeImportE2EEnv is set, and where node
 // or pnpm 10 or later is not on PATH. It returns the pnpm version.
 func RequirePnpm(t *testing.T) string {
 	t.Helper()
-	if os.Getenv(NodeImportE2EEnv) == "" {
-		t.Skipf("set %s=1 to install the repository's tools with the real pnpm, from the npm registry", NodeImportE2EEnv)
+	if os.Getenv(nodeImportE2EEnv) == "" {
+		t.Skipf("set %s=1 to install the repository's tools with the real pnpm, from the npm registry", nodeImportE2EEnv)
 	}
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skipf("the repository's tools run on node, which is not on PATH: %v", err)

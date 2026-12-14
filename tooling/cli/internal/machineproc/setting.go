@@ -58,9 +58,9 @@ func readSettingDoc(getenv func(string) string) settingDoc {
 	return doc
 }
 
-// ReadCPUShare is the user's CPU share: CPUShareFair when the setting says so,
+// readCPUShare is the user's CPU share: CPUShareFair when the setting says so,
 // CPUShareOff otherwise.
-func ReadCPUShare(getenv func(string) string) string {
+func readCPUShare(getenv func(string) string) string {
 	if readSettingDoc(getenv).CPUShare == CPUShareFair {
 		return CPUShareFair
 	}

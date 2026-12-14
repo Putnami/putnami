@@ -281,11 +281,11 @@ exit 9
 // Global.NoCache for itself must not turn it into an instruction to extensions.
 func TestLifecycleEnv_ForwardsOnlyATypedNoCache(t *testing.T) {
 	t.Parallel()
-	typed := lifecycleEnv(&CommandEnv{Global: GlobalFlags{NoCache: true, NoCacheExplicit: true}})
+	typed := lifecycleEnv(&commandEnv{Global: GlobalFlags{NoCache: true, NoCacheExplicit: true}})
 	if !typed.NoCache {
 		t.Error("a typed --no-cache must reach the lifecycle jobs")
 	}
-	internal := lifecycleEnv(&CommandEnv{Global: GlobalFlags{NoCache: true}})
+	internal := lifecycleEnv(&commandEnv{Global: GlobalFlags{NoCache: true}})
 	if internal.NoCache {
 		t.Error("an internal NoCache must not reach the lifecycle jobs")
 	}

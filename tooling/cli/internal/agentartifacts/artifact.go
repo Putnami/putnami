@@ -76,11 +76,11 @@ type Artifact struct {
 	Files []File
 }
 
-// ValidatePin rejects a pin that cannot secure a materialization. Both digests
+// validatePin rejects a pin that cannot secure a materialization. Both digests
 // are required and must be bare lowercase hex: a digest may become a path
 // component, so a malformed value is a path-traversal payload, not merely an
 // unusable hash.
-func ValidatePin(name string, entry lockfile.AgentArtifactLockEntry) error {
+func validatePin(name string, entry lockfile.AgentArtifactLockEntry) error {
 	if strings.TrimSpace(entry.Version) == "" || entry.Version == "0.0.0" {
 		return fmt.Errorf("%s pins %s at no exact version (got %q)", lockfile.LockFilename, name, entry.Version)
 	}
@@ -110,7 +110,7 @@ func ValidatePin(name string, entry lockfile.AgentArtifactLockEntry) error {
 // enforced here: every byte this package WRITES is declared by a manifest the
 // lock binds, and hashes to the digest that manifest declares.
 func LoadArtifact(dir, name string, entry lockfile.AgentArtifactLockEntry) (*Artifact, error) {
-	if err := ValidatePin(name, entry); err != nil {
+	if err := validatePin(name, entry); err != nil {
 		return nil, err
 	}
 	if dir == "" {

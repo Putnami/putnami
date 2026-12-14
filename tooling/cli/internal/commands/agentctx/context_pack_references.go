@@ -22,8 +22,8 @@ const (
 	frameworkReferenceDoc = "AI.md"
 )
 
-// FrameworkReference is the AI.md of one @putnami package a project depends on.
-type FrameworkReference struct {
+// frameworkReference is the AI.md of one @putnami package a project depends on.
+type frameworkReference struct {
 	// Package is the npm package name, such as @putnami/application.
 	Package string `json:"package"`
 	// Path is the workspace-relative path of the package's AI.md.
@@ -32,12 +32,12 @@ type FrameworkReference struct {
 	Tokens agentcontext.TokenEstimate `json:"tokens"`
 }
 
-// ProjectReferences lists the framework references of one packed project.
-type ProjectReferences struct {
+// projectReferences lists the framework references of one packed project.
+type projectReferences struct {
 	// Project is the workspace project id.
 	Project string `json:"project"`
 	// AIDocs are the AI.md files, sorted by package.
-	AIDocs []FrameworkReference `json:"aiDocs"`
+	AIDocs []frameworkReference `json:"aiDocs"`
 }
 
 // frameworkReferenceResolver resolves a package's AI.md: the workspace project
@@ -102,9 +102,9 @@ func frameworkDependencies(manifest packageManifest) []string {
 }
 
 // references returns the framework references of project p, sorted by package.
-func (r *frameworkReferenceResolver) references(p *workspace.Project) ([]FrameworkReference, error) {
+func (r *frameworkReferenceResolver) references(p *workspace.Project) ([]frameworkReference, error) {
 	projDir := filepath.Join(r.root, p.Path)
-	var refs []FrameworkReference
+	var refs []frameworkReference
 	for _, name := range frameworkDependencies(readPackageManifest(projDir)) {
 		rel, data, err := r.resolve(projDir, name)
 		if err != nil {
@@ -113,7 +113,7 @@ func (r *frameworkReferenceResolver) references(p *workspace.Project) ([]Framewo
 		if rel == "" {
 			continue
 		}
-		refs = append(refs, FrameworkReference{Package: name, Path: rel, Tokens: tokenEstimate(data)})
+		refs = append(refs, frameworkReference{Package: name, Path: rel, Tokens: tokenEstimate(data)})
 	}
 	return refs, nil
 }
@@ -159,7 +159,7 @@ func (r *frameworkReferenceResolver) resolve(projDir, name string) (string, []by
 
 // writeFrameworkReferences prints one project's references after its document
 // in the text output.
-func writeFrameworkReferences(w io.Writer, refs ProjectReferences) error {
+func writeFrameworkReferences(w io.Writer, refs projectReferences) error {
 	var out strings.Builder
 	out.WriteString("\nAI.md of the @putnami dependencies of " + refs.Project + " (bytes/4 token estimate):\n")
 	for _, ref := range refs.AIDocs {

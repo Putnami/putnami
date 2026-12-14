@@ -59,12 +59,12 @@ func makeCacheableLiveTestJob(projectName, jobName string) *jobs.ScheduledJob {
 // row/summary assertions.
 func newTestRenderer(t *testing.T, width int, planned ...*jobs.ScheduledJob) (*LiveRenderer, *bytes.Buffer) {
 	t.Helper()
-	initial := ColorsEnabled()
-	SetColorsEnabled(false)
-	t.Cleanup(func() { SetColorsEnabled(initial) })
+	initial := colorsEnabled()
+	setColorsEnabled(false)
+	t.Cleanup(func() { setColorsEnabled(initial) })
 
 	var out, errOut bytes.Buffer
-	r := NewLiveRenderer(&out, &errOut)
+	r := newLiveRenderer(&out, &errOut)
 	r.width = width
 	r.Start(planned)
 	stopSpinner(r)
@@ -78,12 +78,12 @@ func newTestRendererWithCoverage(
 	planned ...*jobs.ScheduledJob,
 ) (*LiveRenderer, *bytes.Buffer) {
 	t.Helper()
-	initial := ColorsEnabled()
-	SetColorsEnabled(false)
-	t.Cleanup(func() { SetColorsEnabled(initial) })
+	initial := colorsEnabled()
+	setColorsEnabled(false)
+	t.Cleanup(func() { setColorsEnabled(initial) })
 
 	var out, errOut bytes.Buffer
-	r := NewLiveRenderer(&out, &errOut)
+	r := newLiveRenderer(&out, &errOut)
 	r.coverageReplay = replay
 	r.width = width
 	r.Start(planned)
@@ -230,9 +230,9 @@ func TestTruncate(t *testing.T) {
 func TestColumnsNoVocabularyNamesRankAfterItAlphabetically(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "single-engine",
 		"columns-no-vocabulary-names-rank-after-it-alphabetically")
-	initial := ColorsEnabled()
-	SetColorsEnabled(false)
-	t.Cleanup(func() { SetColorsEnabled(initial) })
+	initial := colorsEnabled()
+	setColorsEnabled(false)
+	t.Cleanup(func() { setColorsEnabled(initial) })
 
 	names := []string{"serve", "unknown", "lint", "generate", "deploy", "audit", "test", "format", "build"}
 	for _, test := range []struct {
@@ -245,7 +245,7 @@ func TestColumnsNoVocabularyNamesRankAfterItAlphabetically(t *testing.T) {
 			[]string{"build", "test", "audit", "lint", "deploy", "format", "generate", "serve", "unknown"},
 		},
 	} {
-		r := NewLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
+		r := newLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
 		r.verbOrder = test.vocabulary
 		r.width = 400
 		planned := make([]*jobs.ScheduledJob, 0, len(names))
@@ -284,11 +284,11 @@ func TestColumnsNoVocabularyNamesRankAfterItAlphabetically(t *testing.T) {
 // and the summary columns by the vocabulary it was given.
 func TestLiveColumnsFollowTheVocabulary(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "the-live-view-orders-columns-by-the-loaded-vocabulary")
-	initial := ColorsEnabled()
-	SetColorsEnabled(false)
-	t.Cleanup(func() { SetColorsEnabled(initial) })
+	initial := colorsEnabled()
+	setColorsEnabled(false)
+	t.Cleanup(func() { setColorsEnabled(initial) })
 
-	r := NewLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
+	r := newLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
 	r.verbOrder = []string{"build", "test"}
 	r.width = 200
 	r.Start([]*jobs.ScheduledJob{
@@ -648,8 +648,8 @@ func TestCachedCoverageInheritsDimmedReplayStyling(t *testing.T) {
 		metricEvent("coverage", 84, "percent"),
 	}})
 
-	SetColorsEnabled(true)
-	t.Cleanup(func() { SetColorsEnabled(false) })
+	setColorsEnabled(true)
+	t.Cleanup(func() { setColorsEnabled(false) })
 	// Coverage lives in the test cell, so a cache hit dims it as part of one
 	// replayed value instead of styling a column of its own.
 	if cell := r.summaryCell(r.rowByID["app"], "test"); !strings.Contains(cell, colorize("51/51 84.0%", Dim)) {
@@ -887,7 +887,7 @@ func TestRenderHeaderCounts(t *testing.T) {
 }
 
 func TestSessionElapsedNotStarted(t *testing.T) {
-	r := NewLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
+	r := newLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
 	if got := r.sessionElapsed(time.Unix(1000, 0)); got != "--:--" {
 		t.Fatalf("sessionElapsed without start = %q, want --:--", got)
 	}
@@ -1690,9 +1690,9 @@ func TestNarrowTerminalHidesColumnsByAchievementPriority(t *testing.T) {
 		{"lint", "test", "build", "package", "publish", "deploy"},
 		{"check", "verify", "make", "archive", "release", "launch"},
 	} {
-		initial := ColorsEnabled()
-		SetColorsEnabled(false)
-		r := NewLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
+		initial := colorsEnabled()
+		setColorsEnabled(false)
+		r := newLiveRenderer(&bytes.Buffer{}, &bytes.Buffer{})
 		r.verbOrder = names
 		r.width = 140
 		planned := make([]*jobs.ScheduledJob, 0, len(names))
@@ -1701,7 +1701,7 @@ func TestNarrowTerminalHidesColumnsByAchievementPriority(t *testing.T) {
 		}
 		r.Start(planned)
 		stopSpinner(r)
-		SetColorsEnabled(initial)
+		setColorsEnabled(initial)
 
 		widths := make([]int, 0, len(names))
 		for _, name := range names {

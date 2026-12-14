@@ -157,21 +157,21 @@ func TestOpportunisticCacheGCDue(t *testing.T) {
 	t.Setenv(extensionproto.MachineCacheDirEnv, filepath.Join(ws.Root, "machine-caches"))
 	ext := cacheCommandExtension(t, "@test/throttled", fixtureproc.Program{})
 
-	if !OpportunisticCacheGCDue(ws, ext, time.Hour) {
+	if !opportunisticCacheGCDue(ws, ext, time.Hour) {
 		t.Fatal("first call must be due")
 	}
-	if OpportunisticCacheGCDue(ws, ext, time.Hour) {
+	if opportunisticCacheGCDue(ws, ext, time.Hour) {
 		t.Fatal("second call inside the window must not be due")
 	}
-	stamp := filepath.Join(extensionproto.MachineCacheRoot(ext.Name, ws.Root), OpportunisticGCStampFile)
+	stamp := filepath.Join(extensionproto.MachineCacheRoot(ext.Name, ws.Root), opportunisticGCStampFile)
 	if _, err := os.Stat(stamp); err != nil {
 		t.Fatalf("throttle stamp was not written: %v", err)
 	}
 	// A zero/negative interval is "never opportunistically collect".
-	if OpportunisticCacheGCDue(ws, ext, 0) {
+	if opportunisticCacheGCDue(ws, ext, 0) {
 		t.Error("a zero interval must not be due")
 	}
-	if OpportunisticCacheGCDue(nil, ext, time.Hour) || OpportunisticCacheGCDue(ws, nil, time.Hour) {
+	if opportunisticCacheGCDue(nil, ext, time.Hour) || opportunisticCacheGCDue(ws, nil, time.Hour) {
 		t.Error("a nil workspace or extension must not be due")
 	}
 }
@@ -191,7 +191,7 @@ func TestOpportunisticCacheGCDue_ConcurrentReservations(t *testing.T) {
 	for range callers {
 		go func() {
 			<-start
-			results <- OpportunisticCacheGCDue(ws, ext, time.Hour)
+			results <- opportunisticCacheGCDue(ws, ext, time.Hour)
 		}()
 	}
 	close(start)
@@ -231,7 +231,7 @@ func TestMaybeOpportunisticCacheGC_SkipsUnresolvedRuntimeWithoutBurningTheWindow
 	if len(started) != 0 {
 		t.Fatalf("started %v for an extension with no prepared runtime", started)
 	}
-	stamp := filepath.Join(extensionproto.MachineCacheRoot(unprepared.Name, ws.Root), OpportunisticGCStampFile)
+	stamp := filepath.Join(extensionproto.MachineCacheRoot(unprepared.Name, ws.Root), opportunisticGCStampFile)
 	if _, err := os.Stat(stamp); err == nil {
 		t.Fatal("the throttle window was reserved for an extension that could not collect")
 	}

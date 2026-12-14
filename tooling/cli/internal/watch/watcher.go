@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-// DefaultDebounce is the debounce window for coalescing rapid changes.
-const DefaultDebounce = 150 * time.Millisecond
+// defaultDebounce is the debounce window for coalescing rapid changes.
+const defaultDebounce = 150 * time.Millisecond
 
 // DefaultPollInterval is the interval between file system polls. 500ms
 // keeps idle CPU low on large monorepos — at 100ms the watcher
@@ -27,8 +27,8 @@ const DefaultDebounce = 150 * time.Millisecond
 // PollInterval explicitly for fast feedback.
 const DefaultPollInterval = 500 * time.Millisecond
 
-// DefaultIgnorePatterns are directory names excluded from watching.
-var DefaultIgnorePatterns = []string{
+// defaultIgnorePatterns are directory names excluded from watching.
+var defaultIgnorePatterns = []string{
 	".git",
 	"node_modules",
 	".putnami",
@@ -36,20 +36,14 @@ var DefaultIgnorePatterns = []string{
 	".venv",
 }
 
-// OutputDirNames are directory names a build commonly writes its output to.
+// outputDirNames are directory names a build commonly writes its output to.
 // A source package can bear one of them too, such as a Go internal/build
 // package, so the watcher skips such a directory only when Git ignores it, or
-// when Git cannot answer (WatcherConfig.OutputDirIgnored).
-var OutputDirNames = []string{"dist", "build"}
+// when Git cannot answer (watcherConfig.OutputDirIgnored).
+var outputDirNames = []string{"dist", "build"}
 
-// FileEvent represents a detected file change.
-type FileEvent struct {
-	Path    string // relative to watched root
-	ModTime time.Time
-}
-
-// WatcherConfig configures the file watcher.
-type WatcherConfig struct {
+// watcherConfig configures the file watcher.
+type watcherConfig struct {
 	// Roots are the directories to watch recursively.
 	Roots []string
 	// IgnorePatterns are directory names to skip.
@@ -59,7 +53,7 @@ type WatcherConfig struct {
 	// (NewSession binds it to gitIgnored). Nil drops nothing.
 	Ignored func(paths []string) map[string]bool
 	// OutputDirIgnored reports whether Git ignores a directory named in
-	// OutputDirNames, by its path relative to its root, and whether Git
+	// outputDirNames, by its path relative to its root, and whether Git
 	// answered. The watcher walks the directory only on an answer that it is
 	// not ignored; nil, or no answer, skips it. NewSession binds it to Git.
 	OutputDirIgnored func(path string) (ignored, answered bool)
@@ -73,22 +67,22 @@ type WatcherConfig struct {
 // after a debounce window. It uses polling (no external dependencies)
 // for maximum portability.
 type Watcher struct {
-	cfg      WatcherConfig
+	cfg      watcherConfig
 	snapshot map[string]time.Time // path → modTime
 	// skippedOutputDirs caches, by absolute path, whether a directory named in
-	// OutputDirNames is skipped, so Git is asked once per directory.
+	// outputDirNames is skipped, so Git is asked once per directory.
 	skippedOutputDirs map[string]bool
 	mu                sync.Mutex
 }
 
 // NewWatcher creates a file watcher with the given config.
-// If IgnorePatterns is empty, DefaultIgnorePatterns is used.
-func NewWatcher(cfg WatcherConfig) *Watcher {
+// If IgnorePatterns is empty, defaultIgnorePatterns is used.
+func NewWatcher(cfg watcherConfig) *Watcher {
 	if len(cfg.IgnorePatterns) == 0 {
-		cfg.IgnorePatterns = DefaultIgnorePatterns
+		cfg.IgnorePatterns = defaultIgnorePatterns
 	}
 	if cfg.Debounce == 0 {
-		cfg.Debounce = DefaultDebounce
+		cfg.Debounce = defaultDebounce
 	}
 	if cfg.PollInterval == 0 {
 		cfg.PollInterval = DefaultPollInterval
@@ -256,13 +250,13 @@ func (w *Watcher) walkRoot(root string) error {
 }
 
 // skipDir reports whether the walk skips the directory at path: its name
-// matches an ignore pattern, or it is an output directory (OutputDirNames)
+// matches an ignore pattern, or it is an output directory (outputDirNames)
 // that Git ignores or that Git cannot tell about. Callers hold w.mu.
 func (w *Watcher) skipDir(path, name string) bool {
 	if w.shouldIgnore(name) {
 		return true
 	}
-	if !slices.Contains(OutputDirNames, name) {
+	if !slices.Contains(outputDirNames, name) {
 		return false
 	}
 	if skip, known := w.skippedOutputDirs[path]; known {

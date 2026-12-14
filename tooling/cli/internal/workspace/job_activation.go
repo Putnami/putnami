@@ -18,7 +18,7 @@ var ProjectWalkExcludedDirs = map[string]bool{
 	"dist": true, "node_modules": true, "vendor": true,
 }
 
-// MayPlanJob reports whether the planner may run job, one command of an
+// mayPlanJob reports whether the planner may run job, one command of an
 // extension, in proj: a workspace-once command always may; any other one when
 // UsesJobExtension holds and its activation files, when it names any, match a
 // file of the project. hasFiles answers HasActivationFiles for the project's
@@ -27,7 +27,7 @@ var ProjectWalkExcludedDirs = map[string]bool{
 // The planner plans no job that fails these conditions in the project. It
 // also leaves out a disabled job, a job of another channel and a step whose
 // condition is false, so a job this reports true for may still not run.
-func MayPlanJob(proj *Project, job *extension.JobDefinition, hasFiles func(patterns []string) bool) bool {
+func mayPlanJob(proj *Project, job *extension.JobDefinition, hasFiles func(patterns []string) bool) bool {
 	if job.Activation == workspaceOnceActivation {
 		return true
 	}

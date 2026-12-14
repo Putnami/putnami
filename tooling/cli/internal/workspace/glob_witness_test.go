@@ -112,7 +112,7 @@ func TestANewProcessAnswersAnUnchangedGlobInputFromTheWitnessFile(t *testing.T) 
 	}
 	root := settledTree(t)
 	first := globInput(root, "**/*.go")
-	SaveGlobWitnesses(root, SnapshotWritePolicy{})
+	saveGlobWitnesses(root, SnapshotWritePolicy{})
 	if _, err := os.Stat(filepath.Join(root, ".putnami", GlobWitnessFilename)); err != nil {
 		t.Fatalf("no witness file: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestANewProcessAnswersAnUnchangedGlobInputFromTheWitnessFile(t *testing.T) 
 	}
 	// A run that only confirmed its witnesses writes nothing.
 	info, _ := os.Stat(filepath.Join(root, ".putnami", GlobWitnessFilename))
-	SaveGlobWitnesses(root, SnapshotWritePolicy{})
+	saveGlobWitnesses(root, SnapshotWritePolicy{})
 	if after, _ := os.Stat(filepath.Join(root, ".putnami", GlobWitnessFilename)); !after.ModTime().Equal(info.ModTime()) {
 		t.Error("a run that only confirmed its witnesses rewrote the file")
 	}
@@ -145,7 +145,7 @@ func TestANewProcessAnswersAnUnchangedGlobInputFromTheWitnessFile(t *testing.T) 
 func TestAWitnessFileOfAnotherProgramIsNotRead(t *testing.T) {
 	root := settledTree(t)
 	_ = globInput(root, "**/*.go")
-	SaveGlobWitnesses(root, SnapshotWritePolicy{})
+	saveGlobWitnesses(root, SnapshotWritePolicy{})
 	path := filepath.Join(root, ".putnami", GlobWitnessFilename)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -166,7 +166,7 @@ func TestAWitnessFileOfAnotherProgramIsNotRead(t *testing.T) {
 func TestPlanAndDryRunWriteNoWitnessFile(t *testing.T) {
 	root := settledTree(t)
 	_ = globInput(root, "**/*.go")
-	SaveGlobWitnesses(root, SnapshotWritePolicy{Plan: true})
+	saveGlobWitnesses(root, SnapshotWritePolicy{Plan: true})
 	if _, err := os.Stat(filepath.Join(root, ".putnami", GlobWitnessFilename)); err == nil {
 		t.Error("a --plan run wrote the witness file")
 	}
@@ -279,7 +279,7 @@ func TestAWitnessFileThatCannotHoldItsInputsIsNotRead(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := settledTree(t)
 			_ = globInput(root, "**/*.go")
-			SaveGlobWitnesses(root, SnapshotWritePolicy{})
+			saveGlobWitnesses(root, SnapshotWritePolicy{})
 			rewriteWitnessFile(t, root, tc.edit)
 			forgetProcess(root)
 			walks := globWalks.Load()
@@ -300,7 +300,7 @@ func TestTheWitnessFileIsTheSameForTheSameWitnesses(t *testing.T) {
 	var files [2]persistedWitnesses
 	for i := range files {
 		markGlobWitnessesDirty(root)
-		SaveGlobWitnesses(root, SnapshotWritePolicy{})
+		saveGlobWitnesses(root, SnapshotWritePolicy{})
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Skip("no witness file was written")

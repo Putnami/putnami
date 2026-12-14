@@ -84,9 +84,9 @@ func documentLanguages(t *testing.T, ws *workspace.Workspace, path string) []str
 	if project == nil {
 		t.Fatalf("project %s missing from the workspace", path)
 	}
-	doc, _, err := BuildDocument(ws, project, languages, fixtureRevision, fixtureVersion)
+	doc, _, err := buildDocument(ws, project, languages, fixtureRevision, fixtureVersion)
 	if err != nil {
-		t.Fatalf("BuildDocument(%s): %v", path, err)
+		t.Fatalf("buildDocument(%s): %v", path, err)
 	}
 	return doc.Identity.Languages
 }

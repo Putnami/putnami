@@ -229,7 +229,7 @@ func TestRemovedCoreRootIsReadAfterAliases(t *testing.T) {
 func TestHelpChecksOnlyTheRemovedRoots(t *testing.T) {
 	t.Parallel()
 	for _, command := range []string{"lint", "cloud", "help", ""} {
-		if err := refuseHelpOfRemovedCoreRoot(&CommandEnv{}, command); err != nil {
+		if err := refuseHelpOfRemovedCoreRoot(&commandEnv{}, command); err != nil {
 			t.Errorf("help %q is refused: %v", command, err)
 		}
 	}

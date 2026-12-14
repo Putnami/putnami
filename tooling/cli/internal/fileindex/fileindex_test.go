@@ -383,7 +383,7 @@ func TestADamagedEntryIsNeverTrusted(t *testing.T) {
 	// but a body it cannot parse is: the index rejects it whole.
 	f := newFixture(t)
 	encoded := encode(file{identity: testIdentity, stamp: 1, entries: map[key]entry{{path: "x", variant: "sha256"}: {}}})
-	body := encoded[:len(encoded)-DigestSize-1]
+	body := encoded[:len(encoded)-digestSize-1]
 	s := sha256.Sum256(body)
 	if err := os.MkdirAll(filepath.Dir(f.index), 0o755); err != nil {
 		t.Fatal(err)
@@ -1056,7 +1056,7 @@ func TestAnIndexOfTheLastFormatLoadsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := append([]byte(nil), data[:len(data)-DigestSize]...)
+	body := append([]byte(nil), data[:len(data)-digestSize]...)
 	binary.LittleEndian.PutUint32(body[len(magic):], 3)
 	s := sha256.Sum256(body)
 	if err := os.WriteFile(f.index, append(body, s[:]...), 0o644); err != nil {

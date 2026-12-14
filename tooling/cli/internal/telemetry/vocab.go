@@ -31,12 +31,12 @@ type FlagPresence struct {
 	Watch    bool
 }
 
-// FirstPartyScope is the extension-name scope of Putnami's own extensions.
-const FirstPartyScope = "@putnami/"
+// firstPartyScope is the extension-name scope of Putnami's own extensions.
+const firstPartyScope = "@putnami/"
 
 // SessionStart contains the closed-vocabulary dimensions of a session-start
 // event. A command is recorded only when it is in the shared command
-// vocabulary and an extension of FirstPartyScope declares it public; every
+// vocabulary and an extension of firstPartyScope declares it public; every
 // other command is omitted, and a repeated command is recorded once.
 type SessionStart struct {
 	Commands []string
@@ -69,11 +69,11 @@ func recordedCommands(session SessionStart) []string {
 	return commands
 }
 
-// declaredByFirstParty reports whether an extension of FirstPartyScope is
+// declaredByFirstParty reports whether an extension of firstPartyScope is
 // among declarers.
 func declaredByFirstParty(declarers []string) bool {
 	for _, name := range declarers {
-		if strings.HasPrefix(name, FirstPartyScope) {
+		if strings.HasPrefix(name, firstPartyScope) {
 			return true
 		}
 	}

@@ -16,12 +16,12 @@ import (
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
-// PinMovementFunc compares the installed tree of ext with the installed tree
+// pinMovementFunc compares the installed tree of ext with the installed tree
 // at baseDir, another archive of the same extension, by the implementation
 // digest its tasks key on: every task moved, or the runtime entries whose
 // tasks moved ("" for the main executable). The cache key derivation owns it
 // (cachekey.PinMovement).
-type PinMovementFunc func(ext *extension.ExtensionDescription, baseDir string) (every bool, moved []string, err error)
+type pinMovementFunc func(ext *extension.ExtensionDescription, baseDir string) (every bool, moved []string, err error)
 
 // PinArchiveAdmitter returns the directory of the archive lockEntry pins for
 // the extension named name, admitted to the artifact store without touching
@@ -46,7 +46,7 @@ func CompareExtensionPins(
 	diffBase string,
 	foreign bool,
 	admit PinArchiveAdmitter,
-	movement PinMovementFunc,
+	movement pinMovementFunc,
 ) []PinComparison {
 	if ws == nil {
 		return nil
@@ -127,7 +127,7 @@ func comparePin(
 	ext *extension.ExtensionDescription,
 	baseEntry lockfile.LockEntry,
 	admit PinArchiveAdmitter,
-	movement PinMovementFunc,
+	movement pinMovementFunc,
 ) PinComparison {
 	// A base archive that cannot be read may have declared a workspace
 	// provider the tree dropped: its probe may have moved too.

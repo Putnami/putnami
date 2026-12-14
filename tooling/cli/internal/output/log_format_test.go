@@ -31,7 +31,7 @@ func TestFormatLogEvent_HTTPLog(t *testing.T) {
 		"duration":  float64(5),
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if !strings.Contains(line, "GET") {
 		t.Errorf("expected GET in output: %q", line)
 	}
@@ -53,7 +53,7 @@ func TestFormatLogEvent_HTTPLogColor(t *testing.T) {
 		"duration": float64(12),
 	})
 
-	line := FormatLogEvent(event, false, "")
+	line := formatLogEvent(event, false, "")
 	if !strings.Contains(line, "POST") {
 		t.Errorf("expected POST in output: %q", line)
 	}
@@ -70,7 +70,7 @@ func TestFormatLogEvent_GenericLog(t *testing.T) {
 		"logger": "app",
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if !strings.Contains(line, "[app]") {
 		t.Errorf("expected [app] in output: %q", line)
 	}
@@ -82,7 +82,7 @@ func TestFormatLogEvent_GenericLog(t *testing.T) {
 func TestFormatLogEvent_GenericLogNoLogger(t *testing.T) {
 	event := makeLogEvent("warn", "Something happened", nil)
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if !strings.Contains(line, "WRN") {
 		t.Errorf("expected WRN tag in output: %q", line)
 	}
@@ -96,12 +96,12 @@ func TestFormatLogEvent_ErrorLevel(t *testing.T) {
 		"logger": "sql",
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if !strings.Contains(line, "ERR") {
 		t.Errorf("expected ERR tag in output: %q", line)
 	}
 
-	lineColor := FormatLogEvent(event, false, "")
+	lineColor := formatLogEvent(event, false, "")
 	if !strings.Contains(lineColor, "✖") {
 		t.Errorf("expected ✖ icon in color output: %q", lineColor)
 	}
@@ -116,7 +116,7 @@ func TestFormatLogEvent_GenericErrorWithDetails(t *testing.T) {
 		"stack":   "registry.example.com/core/bootstrap.Bootstrap\n\t/src/registry/core/bootstrap/bootstrap.go:80",
 	}
 
-	line := FormatLogEvent(event, true, "serve(npm-registry)")
+	line := formatLogEvent(event, true, "serve(npm-registry)")
 	if !strings.Contains(line, "failed to bootstrap") {
 		t.Errorf("expected base message in output: %q", line)
 	}
@@ -127,7 +127,7 @@ func TestFormatLogEvent_GenericErrorWithDetails(t *testing.T) {
 		t.Errorf("expected stack trace in output: %q", line)
 	}
 
-	lineColor := FormatLogEvent(event, false, "serve(npm-registry)")
+	lineColor := formatLogEvent(event, false, "serve(npm-registry)")
 	if !strings.Contains(lineColor, "connect to registry PostgreSQL") {
 		t.Errorf("expected error detail in color output: %q", lineColor)
 	}
@@ -136,7 +136,7 @@ func TestFormatLogEvent_GenericErrorWithDetails(t *testing.T) {
 func TestFormatLogEvent_DebugSkipped(t *testing.T) {
 	event := makeLogEvent("debug", "Debug trace", nil)
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if line != "" {
 		t.Errorf("expected empty string for debug level, got: %q", line)
 	}
@@ -145,7 +145,7 @@ func TestFormatLogEvent_DebugSkipped(t *testing.T) {
 func TestFormatLogEvent_EmptyMessage(t *testing.T) {
 	event := makeLogEvent("info", "", nil)
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if line != "" {
 		t.Errorf("expected empty string for empty message, got: %q", line)
 	}
@@ -156,7 +156,7 @@ func TestFormatLogEvent_WithLabel(t *testing.T) {
 		"logger": "app",
 	})
 
-	line := FormatLogEvent(event, true, "serve(putnami.dev)")
+	line := formatLogEvent(event, true, "serve(putnami.dev)")
 	if !strings.HasPrefix(line, "  serve(putnami.dev) ") {
 		t.Errorf("expected label prefix, got: %q", line)
 	}
@@ -191,7 +191,7 @@ func TestFormatLogEvent_GenericLogWithDuration(t *testing.T) {
 		"duration": float64(320),
 	})
 
-	line := FormatLogEvent(event, true, "serve(putnami.dev)")
+	line := formatLogEvent(event, true, "serve(putnami.dev)")
 	if !strings.Contains(line, "320ms") {
 		t.Errorf("expected 320ms in output: %q", line)
 	}
@@ -199,7 +199,7 @@ func TestFormatLogEvent_GenericLogWithDuration(t *testing.T) {
 		t.Errorf("expected message in output: %q", line)
 	}
 
-	lineColor := FormatLogEvent(event, false, "serve(putnami.dev)")
+	lineColor := formatLogEvent(event, false, "serve(putnami.dev)")
 	if !strings.Contains(lineColor, "320ms") {
 		t.Errorf("expected 320ms in color output: %q", lineColor)
 	}
@@ -210,7 +210,7 @@ func TestFormatLogEvent_GenericLogNoDuration(t *testing.T) {
 		"logger": "putnami",
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if strings.Contains(line, "ms") || strings.Contains(line, "s ") {
 		t.Errorf("expected no duration in output: %q", line)
 	}
@@ -222,7 +222,7 @@ func TestFormatLogEvent_HTTPStatus5xx(t *testing.T) {
 		"status": float64(500),
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if !strings.Contains(line, "500") {
 		t.Errorf("expected 500 in output: %q", line)
 	}
@@ -241,7 +241,7 @@ func TestFormatLogEvent_HTTPErrorWithDetails(t *testing.T) {
 		"stack":   "Error: token exchange failed\n    at handler (/src/auth.ts:42:11)",
 	}
 
-	line := FormatLogEvent(event, true, "serve(@putnami/auth-server)")
+	line := formatLogEvent(event, true, "serve(@putnami/auth-server)")
 	if !strings.Contains(line, "500") {
 		t.Errorf("expected 500 in output: %q", line)
 	}
@@ -252,7 +252,7 @@ func TestFormatLogEvent_HTTPErrorWithDetails(t *testing.T) {
 		t.Errorf("expected stack trace in output: %q", line)
 	}
 
-	lineColor := FormatLogEvent(event, false, "serve(@putnami/auth-server)")
+	lineColor := formatLogEvent(event, false, "serve(@putnami/auth-server)")
 	if !strings.Contains(lineColor, "token exchange failed") {
 		t.Errorf("expected error message in color output: %q", lineColor)
 	}
@@ -268,7 +268,7 @@ func TestFormatLogEvent_HTTPErrorNoDetails(t *testing.T) {
 		"status": float64(500),
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if strings.Count(line, "\n") != 0 {
 		t.Errorf("expected single line when no error data: %q", line)
 	}
@@ -281,7 +281,7 @@ func TestFormatLogEvent_SlowDuration(t *testing.T) {
 		"duration": float64(2500),
 	})
 
-	line := FormatLogEvent(event, true, "")
+	line := formatLogEvent(event, true, "")
 	if !strings.Contains(line, "2.5s") {
 		t.Errorf("expected 2.5s in output: %q", line)
 	}

@@ -44,9 +44,9 @@ func TestVisibilityChainResolvesSelectorsToCoordinates(t *testing.T) {
 		Versions: &ciproto.VersionPolicy{Stable: "public", Prerelease: "internal"},
 		Members:  []ciproto.MemberPolicy{{Select: ciproto.Selectors{"tag:public-lib"}, Visibility: "public"}},
 	}
-	chain, err := BuildVisibilityChain(visibilityWorkspace(t), policy, "private", visibilityMembers())
+	chain, err := buildVisibilityChain(visibilityWorkspace(t), policy, "private", visibilityMembers())
 	if err != nil {
-		t.Fatalf("BuildVisibilityChain = %v", err)
+		t.Fatalf("buildVisibilityChain = %v", err)
 	}
 	if chain.Repo != distribution.VisibilityInternal {
 		t.Fatalf("repo level = %q, want the declared one", chain.Repo)
@@ -87,9 +87,9 @@ func TestVisibilityChainSelectorKindsAndRuleOrder(t *testing.T) {
 			{Select: ciproto.Selectors{"@putnami/cli"}, Visibility: "private"},
 		},
 	}
-	chain, err := BuildVisibilityChain(ws, policy, "", visibilityMembers())
+	chain, err := buildVisibilityChain(ws, policy, "", visibilityMembers())
 	if err != nil {
-		t.Fatalf("BuildVisibilityChain = %v", err)
+		t.Fatalf("buildVisibilityChain = %v", err)
 	}
 	levels := make(map[string]distribution.Visibility, len(chain.Members))
 	for _, member := range chain.Members {
@@ -113,7 +113,7 @@ func TestVisibilityChainAcceptsARuleThatSelectsNothing(t *testing.T) {
 		Namespace: "putnami",
 		Members:   []ciproto.MemberPolicy{{Select: ciproto.Selectors{"tag:not-carried-here"}, Visibility: "public"}},
 	}
-	chain, err := BuildVisibilityChain(visibilityWorkspace(t), policy, "", visibilityMembers())
+	chain, err := buildVisibilityChain(visibilityWorkspace(t), policy, "", visibilityMembers())
 	if err != nil || len(chain.Members) != 0 {
 		t.Fatalf("chain = %+v, %v; want no member level and no error", chain.Members, err)
 	}
@@ -122,9 +122,9 @@ func TestVisibilityChainAcceptsARuleThatSelectsNothing(t *testing.T) {
 // A workspace that declares no policy publishes the neutral chain: everything
 // internal, no member override, no set level.
 func TestVisibilityChainIsNeutralWithoutAPolicy(t *testing.T) {
-	chain, err := BuildVisibilityChain(visibilityWorkspace(t), nil, "", visibilityMembers())
+	chain, err := buildVisibilityChain(visibilityWorkspace(t), nil, "", visibilityMembers())
 	if err != nil {
-		t.Fatalf("BuildVisibilityChain = %v", err)
+		t.Fatalf("buildVisibilityChain = %v", err)
 	}
 	if chain.Repo != distribution.VisibilityInternal || chain.Set != nil ||
 		len(chain.Registries) != 0 || len(chain.Members) != 0 {
@@ -135,12 +135,12 @@ func TestVisibilityChainIsNeutralWithoutAPolicy(t *testing.T) {
 // A level outside the three ordered ones is a usage error, wherever it was
 // spelled: publish never widens an artifact on a value nobody defined.
 func TestVisibilityChainRefusesAnUnknownLevel(t *testing.T) {
-	if _, err := BuildVisibilityChain(visibilityWorkspace(t), nil, "world", visibilityMembers()); err == nil ||
+	if _, err := buildVisibilityChain(visibilityWorkspace(t), nil, "world", visibilityMembers()); err == nil ||
 		!strings.Contains(err.Error(), "--visibility") {
 		t.Fatalf("--visibility world = %v, want a usage refusal", err)
 	}
 	policy := &ciproto.Distribution{Namespace: "putnami", Visibility: "everyone"}
-	if _, err := BuildVisibilityChain(visibilityWorkspace(t), policy, "", visibilityMembers()); err == nil {
+	if _, err := buildVisibilityChain(visibilityWorkspace(t), policy, "", visibilityMembers()); err == nil {
 		t.Fatal("an unknown repository level was accepted")
 	}
 }
@@ -173,9 +173,9 @@ func memberLevels(chain distribution.VisibilityChain) map[string]distribution.Vi
 // all, because the declaration no longer needs the shared document.
 func TestVisibilityChainReadsProjectAndScopeDeclarations(t *testing.T) {
 	spectest.Proves(t, "cli/channels", "project-declares-its-distribution-visibility", "putnami-json-declares-the-member-level")
-	chain, err := BuildVisibilityChain(distributionWorkspace(t, "public", "private"), nil, "", visibilityMembers())
+	chain, err := buildVisibilityChain(distributionWorkspace(t, "public", "private"), nil, "", visibilityMembers())
 	if err != nil {
-		t.Fatalf("BuildVisibilityChain = %v", err)
+		t.Fatalf("buildVisibilityChain = %v", err)
 	}
 	want := []distribution.MemberVisibility{
 		{Ecosystem: "npm", Coordinate: "@putnami/cli", Visibility: distribution.VisibilityPrivate},
@@ -200,9 +200,9 @@ func TestVisibilityChainProjectDeclarationWinsOverItsScope(t *testing.T) {
 	ws := distributionWorkspace(t, "internal", "private")
 	web := ws.ProjectByID("/typescript/web")
 	web.Scope.Distribution = &wsproto.DistributionConfig{Visibility: "public"}
-	chain, err := BuildVisibilityChain(ws, nil, "", visibilityMembers())
+	chain, err := buildVisibilityChain(ws, nil, "", visibilityMembers())
 	if err != nil {
-		t.Fatalf("BuildVisibilityChain = %v", err)
+		t.Fatalf("buildVisibilityChain = %v", err)
 	}
 	if level := memberLevels(chain)["npm:@putnami/web"]; level != distribution.VisibilityInternal {
 		t.Fatalf("web = %q, want its own internal over its scope's public", level)
@@ -221,9 +221,9 @@ func TestVisibilityChainRulesAnswerSilentProjects(t *testing.T) {
 			{Select: ciproto.Selectors{"@putnami/cli"}, Visibility: "private"},
 		},
 	}
-	chain, err := BuildVisibilityChain(ws, policy, "", visibilityMembers())
+	chain, err := buildVisibilityChain(ws, policy, "", visibilityMembers())
 	if err != nil {
-		t.Fatalf("BuildVisibilityChain = %v", err)
+		t.Fatalf("buildVisibilityChain = %v", err)
 	}
 	levels := memberLevels(chain)
 	if levels["npm:@putnami/web"] != distribution.VisibilityPublic || levels["oci:putnami/web"] != distribution.VisibilityPublic {
@@ -243,12 +243,12 @@ func TestVisibilityChainRefusesADeclarationAndARuleThatDisagree(t *testing.T) {
 		Namespace: "putnami",
 		Members:   []ciproto.MemberPolicy{{Select: ciproto.Selectors{"tag:public-lib", "tag:go"}, Visibility: "public"}},
 	}
-	_, err := BuildVisibilityChain(distributionWorkspace(t, "private", "public"), policy, "", visibilityMembers())
+	_, err := buildVisibilityChain(distributionWorkspace(t, "private", "public"), policy, "", visibilityMembers())
 	if err == nil || !strings.Contains(err.Error(), "typescript/web/putnami.json distribution.visibility") ||
 		!strings.Contains(err.Error(), "distribution.members[0]") {
 		t.Fatalf("own declaration vs rule = %v, want a refusal naming both fields", err)
 	}
-	_, err = BuildVisibilityChain(distributionWorkspace(t, "public", "private"), policy, "", visibilityMembers())
+	_, err = buildVisibilityChain(distributionWorkspace(t, "public", "private"), policy, "", visibilityMembers())
 	if err == nil || !strings.Contains(err.Error(), "inherited by /tooling/cli from its scope") {
 		t.Fatalf("scope declaration vs rule = %v, want a refusal naming the scope", err)
 	}
@@ -258,10 +258,10 @@ func TestVisibilityChainRefusesADeclarationAndARuleThatDisagree(t *testing.T) {
 func TestVisibilityChainRefusesAnUnknownDeclaredLevel(t *testing.T) {
 	spectest.Proves(t, "workspace/workspace-contract", "visibility-and-distribution-fail-closed", "the-cli-refuses-a-declared-distribution-level-that-is-unknown-or-missing")
 	for _, level := range []string{"everyone", ""} {
-		if _, err := BuildVisibilityChain(distributionWorkspace(t, level, "private"), nil, "", visibilityMembers()); err == nil {
+		if _, err := buildVisibilityChain(distributionWorkspace(t, level, "private"), nil, "", visibilityMembers()); err == nil {
 			t.Errorf("project level %q was accepted", level)
 		}
-		if _, err := BuildVisibilityChain(distributionWorkspace(t, "public", level), nil, "", visibilityMembers()); err == nil {
+		if _, err := buildVisibilityChain(distributionWorkspace(t, "public", level), nil, "", visibilityMembers()); err == nil {
 			t.Errorf("scope level %q was accepted", level)
 		}
 	}
@@ -271,7 +271,7 @@ func TestVisibilityChainRefusesAnUnknownDeclaredLevel(t *testing.T) {
 // an ordinary answer.
 func TestLoadDistributionPolicy(t *testing.T) {
 	root := t.TempDir()
-	policy, err := LoadDistributionPolicy(root)
+	policy, err := loadDistributionPolicy(root)
 	if err != nil || policy != nil {
 		t.Fatalf("policy without a document = %+v, %v; want none and no error", policy, err)
 	}
@@ -280,29 +280,29 @@ func TestLoadDistributionPolicy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ciproto.Filename), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	policy, err = LoadDistributionPolicy(root)
+	policy, err = loadDistributionPolicy(root)
 	if err != nil || policy == nil || policy.Namespace != "putnami" {
 		t.Fatalf("policy = %+v, %v", policy, err)
 	}
-	if !ProtectedChannel(policy, "latest") || ProtectedChannel(policy, "canary") || ProtectedChannel(nil, "latest") {
+	if !protectedChannel(policy, "latest") || protectedChannel(policy, "canary") || protectedChannel(nil, "latest") {
 		t.Fatal("protected channels are not read from the declared policy")
 	}
-	repo, err := RepoVisibility(policy)
+	repo, err := repoVisibility(policy)
 	if err != nil || repo != distribution.VisibilityInternal {
 		t.Fatalf("repo level = %q, %v; want the internal default", repo, err)
 	}
-	level, err := ChannelVisibility(policy, "latest", repo)
+	level, err := channelVisibility(policy, "latest", repo)
 	if err != nil || level != distribution.VisibilityPublic {
 		t.Fatalf("latest level = %q, %v", level, err)
 	}
-	if level, err := ChannelVisibility(policy, "canary", repo); err != nil || level != repo {
+	if level, err := channelVisibility(policy, "canary", repo); err != nil || level != repo {
 		t.Fatalf("silent channel level = %q, %v; want the repository level", level, err)
 	}
 
 	if err := os.WriteFile(filepath.Join(root, ciproto.Filename), []byte(`{"version":3}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadDistributionPolicy(root); err == nil {
+	if _, err := loadDistributionPolicy(root); err == nil {
 		t.Fatal("an invalid CI document was accepted")
 	}
 }

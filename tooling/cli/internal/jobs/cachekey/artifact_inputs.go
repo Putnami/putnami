@@ -253,11 +253,11 @@ func publishRecordedArtifacts(job *jobmodel.ScheduledJob, key string, cache *sto
 	}
 }
 
-// ArtifactDigestKeys returns the hash-map entries a job's key reads for its
+// artifactDigestKeys returns the hash-map entries a job's key reads for its
 // artifact inputs and for those of each producer of an invocation-scoped
 // resource it consumes, whose action its key folds (invocationProducerDigest),
 // once each.
-func ArtifactDigestKeys(job *jobmodel.ScheduledJob) []string {
+func artifactDigestKeys(job *jobmodel.ScheduledJob) []string {
 	var keys []string
 	seen := make(map[string]bool)
 	for owner := job; owner != nil; owner = owner.InvocationProducer {

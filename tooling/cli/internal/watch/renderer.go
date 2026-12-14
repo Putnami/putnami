@@ -11,9 +11,9 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
-// WatchRenderer wraps a base renderer with watch-specific behavior:
+// watchRenderer wraps a base renderer with watch-specific behavior:
 // terminal clearing between iterations and displaying changed files.
-type WatchRenderer struct {
+type watchRenderer struct {
 	base      jobs.Renderer
 	out       io.Writer
 	serveMode bool
@@ -24,10 +24,10 @@ type WatchRenderer struct {
 	ready serveReadySignal
 }
 
-// NewWatchRenderer creates a watch-aware renderer that delegates to the
+// newWatchRenderer creates a watch-aware renderer that delegates to the
 // given base renderer for actual job output.
-func NewWatchRenderer(base jobs.Renderer, out io.Writer, serveMode bool) *WatchRenderer {
-	return &WatchRenderer{
+func newWatchRenderer(base jobs.Renderer, out io.Writer, serveMode bool) *watchRenderer {
+	return &watchRenderer{
 		base:      base,
 		out:       out,
 		serveMode: serveMode,
@@ -36,7 +36,7 @@ func NewWatchRenderer(base jobs.Renderer, out io.Writer, serveMode bool) *WatchR
 
 // IterationStart is called at the beginning of each watch iteration.
 // It clears the terminal (unless in serve mode) and prints changed files.
-func (r *WatchRenderer) IterationStart(iteration int, changedFiles []string) {
+func (r *watchRenderer) IterationStart(iteration int, changedFiles []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -67,7 +67,7 @@ func (r *WatchRenderer) IterationStart(iteration int, changedFiles []string) {
 }
 
 // IterationEnd is called after each watch iteration completes.
-func (r *WatchRenderer) IterationEnd(iteration int, success bool, duration time.Duration) {
+func (r *watchRenderer) IterationEnd(iteration int, success bool, duration time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -81,7 +81,7 @@ func (r *WatchRenderer) IterationEnd(iteration int, success bool, duration time.
 // IterationInterrupted reports an iteration a signal cut short. It is neither
 // "done" nor "failed": the jobs were killed before they could be either, and
 // the session is stopping rather than waiting for the next change.
-func (r *WatchRenderer) IterationInterrupted(duration time.Duration) {
+func (r *watchRenderer) IterationInterrupted(duration time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -89,7 +89,7 @@ func (r *WatchRenderer) IterationInterrupted(duration time.Duration) {
 }
 
 // ServeRestarting is called when the server is about to restart.
-func (r *WatchRenderer) ServeRestarting(changedFiles []string) {
+func (r *watchRenderer) ServeRestarting(changedFiles []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -107,7 +107,7 @@ func (r *WatchRenderer) ServeRestarting(changedFiles []string) {
 // serve-up (pagesReload), the member's address reloads each page a browser
 // holds open on it, so the line says that open pages reload; otherwise
 // nothing reloads them, so the line says to.
-func (r *WatchRenderer) ServeRestarted(pagesReload bool) {
+func (r *watchRenderer) ServeRestarted(pagesReload bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -119,14 +119,14 @@ func (r *WatchRenderer) ServeRestarted(pagesReload bool) {
 }
 
 // Shutdown is called when watch mode exits.
-func (r *WatchRenderer) Shutdown() {
+func (r *watchRenderer) Shutdown() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	iox.Fprintf(r.out, "\n  [watch] stopped\n\n")
 }
 
 // AffectedProjects displays which projects will be re-run.
-func (r *WatchRenderer) AffectedProjects(projects []string) {
+func (r *watchRenderer) AffectedProjects(projects []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(projects) > 0 {
@@ -137,28 +137,28 @@ func (r *WatchRenderer) AffectedProjects(projects []string) {
 // ResetServeReadySignal creates a new readiness signal channel for the current
 // serve iteration. The channel is closed on the iteration's first typed `ready`
 // event from the serve job (serve_ready.go).
-func (r *WatchRenderer) ResetServeReadySignal() <-chan struct{} {
+func (r *watchRenderer) ResetServeReadySignal() <-chan struct{} {
 	return r.ready.reset()
 }
 
 // BoundPort is the port the current serve iteration's last typed `ready`
-// claim announced (ReadyClaim), or 0 when none announced one. It is the
+// claim announced (readyClaim), or 0 when none announced one. It is the
 // listener a `--port 0` serve waits on between restarts.
-func (r *WatchRenderer) BoundPort() int {
+func (r *watchRenderer) BoundPort() int {
 	return r.ready.lastPort()
 }
 
 // --- Delegate to base renderer ---
 
-func (r *WatchRenderer) Start(planned []*jobs.ScheduledJob) {
+func (r *watchRenderer) Start(planned []*jobs.ScheduledJob) {
 	r.base.Start(planned)
 }
 
-func (r *WatchRenderer) JobStart(job *jobs.ScheduledJob) {
+func (r *watchRenderer) JobStart(job *jobs.ScheduledJob) {
 	r.base.JobStart(job)
 }
 
-func (r *WatchRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
+func (r *watchRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
 	if r.serveMode {
 		r.ready.observe(event)
 	}
@@ -166,7 +166,7 @@ func (r *WatchRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent)
 }
 
 // BatchJobEvent forwards the physical batch stream to a session-aware base.
-func (r *WatchRenderer) BatchJobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
+func (r *watchRenderer) BatchJobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
 	if recorder, ok := r.base.(interface {
 		BatchJobEvent(*jobs.ScheduledJob, jobs.RawJobEvent)
 	}); ok {
@@ -176,7 +176,7 @@ func (r *WatchRenderer) BatchJobEvent(job *jobs.ScheduledJob, event jobs.RawJobE
 
 // BatchMemberJobEvent preserves human member projection while allowing a
 // machine base to suppress the duplicate through its optional capability.
-func (r *WatchRenderer) BatchMemberJobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
+func (r *watchRenderer) BatchMemberJobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) {
 	if renderer, ok := r.base.(interface {
 		BatchMemberJobEvent(*jobs.ScheduledJob, jobs.RawJobEvent)
 	}); ok {
@@ -186,24 +186,24 @@ func (r *WatchRenderer) BatchMemberJobEvent(job *jobs.ScheduledJob, event jobs.R
 	r.base.JobEvent(job, event)
 }
 
-func (r *WatchRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResult) {
+func (r *watchRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResult) {
 	r.base.JobComplete(job, result)
 }
 
-func (r *WatchRenderer) Finish(results map[string]*jobs.JobResult, outcome jobs.SessionOutcome) {
+func (r *watchRenderer) Finish(results map[string]*jobs.JobResult, outcome jobs.SessionOutcome) {
 	r.base.Finish(results, outcome)
 }
 
 // SessionRecordingRenderer exposes the delegated renderer so the engine can
 // attach a child session directly to a machine renderer without inserting a
 // second recorder between watch and its live output.
-func (r *WatchRenderer) SessionRecordingRenderer() jobs.Renderer {
+func (r *watchRenderer) SessionRecordingRenderer() jobs.Renderer {
 	return r.base
 }
 
 // RecordSessionEvent forwards scheduler/recovery audit signals when the base
 // renderer records the complete v2 session stream.
-func (r *WatchRenderer) RecordSessionEvent(record jobs.SessionRecord) {
+func (r *watchRenderer) RecordSessionEvent(record jobs.SessionRecord) {
 	if recorder, ok := r.base.(interface {
 		RecordSessionEvent(jobs.SessionRecord)
 	}); ok {

@@ -8,10 +8,10 @@ import (
 // every live project's fragment from its inputs on disk, so the render is
 // always complete and always current.
 func ResolveMap(ws *workspace.Workspace) (*RepoMap, error) {
-	live := LiveProjects(ws)
+	live := liveProjects(ws)
 	fragments := make(map[string]*Fragment, len(live))
 	for _, p := range live {
-		fragment, err := BuildFragment(ws.Root, p)
+		fragment, err := buildFragment(ws.Root, p)
 		if err != nil {
 			return nil, err
 		}

@@ -194,8 +194,8 @@ func TestExtensionsPrepare_RefusesAHostedRun(t *testing.T) {
 	defer restore()
 	var out bytes.Buffer
 	err := extensionsPrepare(context.Background(), ws, cfg, "", &out)
-	if !errors.Is(err, ErrHostedPrepare) || !errors.Is(err, cmderr.ErrUsage) {
-		t.Fatalf("a hosted extensions prepare returned %v, want the usage error ErrHostedPrepare", err)
+	if !errors.Is(err, errHostedPrepare) || !errors.Is(err, cmderr.ErrUsage) {
+		t.Fatalf("a hosted extensions prepare returned %v, want the usage error errHostedPrepare", err)
 	}
 	if got := storeFiles(t, store); got != 0 {
 		t.Errorf("a refused preparation left %d files in the artifact store", got)

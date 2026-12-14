@@ -23,16 +23,16 @@ func TestRetentionFromWorkspace(t *testing.T) {
 		cfg  *wsproto.Config
 		want int
 	}{
-		{"nil config", nil, DefaultMaxSessions},
-		{"no sessions block", &wsproto.Config{Name: "ws"}, DefaultMaxSessions},
-		{"empty sessions block", &wsproto.Config{Sessions: &wsproto.SessionsConfig{}}, DefaultMaxSessions},
+		{"nil config", nil, defaultMaxSessions},
+		{"no sessions block", &wsproto.Config{Name: "ws"}, defaultMaxSessions},
+		{"empty sessions block", &wsproto.Config{Sessions: &wsproto.SessionsConfig{}}, defaultMaxSessions},
 		{"authored keep", &wsproto.Config{Sessions: &wsproto.SessionsConfig{Keep: keep(500)}}, 500},
 		{"keep of one", &wsproto.Config{Sessions: &wsproto.SessionsConfig{Keep: keep(1)}}, 1},
 		// The schema's minimum of 1 keeps these unauthorable; a config that
 		// bypassed the schema falls back to the default rather than being read
 		// as "unlimited" or as "delete everything".
-		{"zero keep falls back", &wsproto.Config{Sessions: &wsproto.SessionsConfig{Keep: keep(0)}}, DefaultMaxSessions},
-		{"negative keep falls back", &wsproto.Config{Sessions: &wsproto.SessionsConfig{Keep: keep(-5)}}, DefaultMaxSessions},
+		{"zero keep falls back", &wsproto.Config{Sessions: &wsproto.SessionsConfig{Keep: keep(0)}}, defaultMaxSessions},
+		{"negative keep falls back", &wsproto.Config{Sessions: &wsproto.SessionsConfig{Keep: keep(-5)}}, defaultMaxSessions},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -49,18 +49,18 @@ func TestRetentionFromWorkspace(t *testing.T) {
 func TestNewSessionStoreWithRetention_DefaultIsUnchanged(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "session-record-durability", "retention-is-configurable-and-its-default-is-unchanged")
 	wsRoot := t.TempDir()
-	if got := NewSessionStore(wsRoot).maxSessions; got != DefaultMaxSessions {
-		t.Errorf("NewSessionStore keeps %d, want %d", got, DefaultMaxSessions)
+	if got := NewSessionStore(wsRoot).maxSessions; got != defaultMaxSessions {
+		t.Errorf("NewSessionStore keeps %d, want %d", got, defaultMaxSessions)
 	}
 	configured := NewSessionStoreWithRetention(wsRoot, RetentionFromWorkspace(nil))
-	if configured.maxSessions != DefaultMaxSessions {
-		t.Errorf("unconfigured workspace keeps %d, want %d", configured.maxSessions, DefaultMaxSessions)
+	if configured.maxSessions != defaultMaxSessions {
+		t.Errorf("unconfigured workspace keeps %d, want %d", configured.maxSessions, defaultMaxSessions)
 	}
 	if configured.Root() != NewSessionStore(wsRoot).Root() {
 		t.Errorf("roots differ: %q vs %q", configured.Root(), NewSessionStore(wsRoot).Root())
 	}
-	if got := NewSessionStoreWithRetention(wsRoot, 0).maxSessions; got != DefaultMaxSessions {
-		t.Errorf("a non-positive keep keeps %d, want the default %d", got, DefaultMaxSessions)
+	if got := NewSessionStoreWithRetention(wsRoot, 0).maxSessions; got != defaultMaxSessions {
+		t.Errorf("a non-positive keep keeps %d, want the default %d", got, defaultMaxSessions)
 	}
 }
 
@@ -115,8 +115,8 @@ func TestSessionStore_PruneHonorsConfiguredRetention(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List (default): %v", err)
 	}
-	if len(defaultRemaining) != DefaultMaxSessions {
-		t.Fatalf("unconfigured store settled at %d sessions, want %d", len(defaultRemaining), DefaultMaxSessions)
+	if len(defaultRemaining) != defaultMaxSessions {
+		t.Fatalf("unconfigured store settled at %d sessions, want %d", len(defaultRemaining), defaultMaxSessions)
 	}
 }
 
