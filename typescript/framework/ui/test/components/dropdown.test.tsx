@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement, Fragment, type ReactNode } from 'react';
-import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from '../../src/components/dropdown';
+import { Dropdown, DropdownDivider, DropdownItem, DropdownMenu, DropdownTrigger } from '../../src/components/dropdown';
 import { render } from './render';
 
 // Build a Fragment dynamically so Biome's noUselessFragments lint can't strip it
@@ -67,5 +67,21 @@ describe('Dropdown', () => {
 
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain('Open');
+  });
+});
+
+describe('Dropdown styling', () => {
+  test('an item flags its disabled and danger states, a divider is a separator', () => {
+    const item = render(
+      <DropdownItem isDanger isDisabled icon={<i />} className='mine'>
+        Delete
+      </DropdownItem>,
+    );
+    expect(item).toContain('class="pui-dropdown-item mine" data-disabled="" data-danger=""');
+    expect(item).toContain('class="pui-dropdown-item-icon"');
+    expect(render(<DropdownItem>Keep</DropdownItem>)).not.toMatch(/data-(disabled|danger)/);
+    expect(render(<DropdownDivider className='rule' />)).toContain(
+      'class="pui-dropdown-divider rule" role="separator"',
+    );
   });
 });

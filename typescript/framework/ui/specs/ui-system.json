@@ -21,7 +21,7 @@
     },
     {
       "id": "mode-reactive-colors",
-      "text": "Every component color, status tints included, comes from semantic CSS custom properties, so server and browser emit the same class, changing data-color-mode updates already-rendered components without a class rewrite, and a palette that redefines those properties on the root element, or a surface that rebinds them, recolors every component inside it."
+      "text": "Every component color, status tints and color ramps included, comes from semantic CSS custom properties that the palette of each color mode declares, so server and browser emit the same class, changing data-color-mode updates already-rendered components without a class rewrite, a palette that redefines those properties on the root element, or a surface that rebinds them, recolors every component inside it, and the server and the browser deliver the stylesheet of the innermost ThemeProvider or GlobalStyles."
     },
     {
       "id": "script-free-rendering",

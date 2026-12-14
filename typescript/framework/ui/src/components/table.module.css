@@ -1,0 +1,112 @@
+.pui-table-container {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.pui-table {
+	--ui-table-padding: var(--space-sm) var(--space-md);
+	width: 100%;
+	border-collapse: collapse;
+	font-family: var(--font-sans);
+	font-size: 0.9rem;
+}
+
+.pui-table[data-size='sm'] {
+	--ui-table-padding: var(--space-xs) var(--space-sm);
+	font-size: 0.8rem;
+}
+
+.pui-table[data-size='md'] {
+	--ui-table-padding: var(--space-sm) var(--space-md);
+	font-size: 0.9rem;
+}
+
+.pui-table[data-size='lg'] {
+	--ui-table-padding: var(--space-md) var(--space-lg);
+	font-size: 1rem;
+}
+
+.pui-table th,
+.pui-table td {
+	padding: var(--ui-table-padding);
+}
+
+.pui-table[data-variant='striped'] tbody tr:nth-of-type(odd) {
+	background: var(--color-surface);
+}
+
+.pui-table-head {
+	border-bottom: 2px solid var(--color-border);
+}
+
+.pui-table-body tr {
+	border-bottom: 1px solid var(--color-border);
+}
+
+.pui-table-body tr:last-child {
+	border-bottom: none;
+}
+
+.pui-table-foot {
+	border-top: 2px solid var(--color-border);
+	font-weight: 500;
+}
+
+.pui-table-row {
+	transition: background var(--transition-fast);
+}
+
+.pui-table-row:hover {
+	background: var(--color-surface-hover);
+}
+
+.pui-table-row[data-selected] {
+	background: var(--color-primary-soft) !important;
+}
+
+.pui-table-cell {
+	text-align: left;
+	color: var(--color-text);
+	vertical-align: middle;
+}
+
+.pui-table-cell[data-numeric] {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.pui-table-header-cell {
+	text-align: left;
+	font-weight: 600;
+	color: var(--color-text);
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.pui-table-header-cell[data-numeric] {
+	text-align: right;
+}
+
+.pui-table-header-cell[data-sortable] {
+	cursor: pointer;
+	user-select: none;
+}
+
+.pui-table-header-cell[data-sortable]:hover {
+	background: var(--color-surface-hover);
+}
+
+.pui-table-sort-icon {
+	display: inline-flex;
+	margin-left: var(--space-xs);
+	opacity: 0.3;
+}
+
+.pui-table-sort-icon[data-sorted] {
+	opacity: 1;
+}
+
+.pui-table-sort-icon svg {
+	width: 14px;
+	height: 14px;
+}

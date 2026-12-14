@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { css, styled } from '../emotion';
-import { Box, type BoxProps } from '../layout';
-import { responsiveCss } from '../layout/responsive';
+import { forwardRef } from 'react';
+import type { Box, BoxProps } from '../layout/box';
+import { type BoxElementProps, type LayoutDeclaration, useBoxElement } from '../layout/box-element';
+import { useTheme } from '../theme/hook';
 import type { Theme } from '../theme/theme';
 
 type StackDirection = 'row' | 'column' | 'row-reverse' | 'column-reverse';
@@ -44,63 +45,42 @@ const getSpacing = (spacing: StackSpacing, theme: Theme): string => {
   return theme.space[spacing] || spacing;
 };
 
-const StyledStack = styled(Box)<{
-  $direction?: StackDirection | StackDirection[];
-  $align?: StackAlign;
-  $justify?: StackJustify;
-  $spacing?: StackSpacing | StackSpacing[];
-  $wrap?: boolean;
-}>`
-  display: flex;
-
-  ${({ theme, $direction }) => $direction && responsiveCss(theme, 'flex-direction', $direction)}
-
-  ${({ $align }) =>
-    $align &&
-    css`
-      align-items: ${alignMap[$align]};
-    `}
-
-  ${({ $justify }) =>
-    $justify &&
-    css`
-      justify-content: ${justifyMap[$justify]};
-    `}
-
-  ${({ theme, $spacing }) =>
-    $spacing && responsiveCss(theme, 'gap', $spacing, (v) => getSpacing(v as StackSpacing, theme))}
-
-  ${({ $wrap }) =>
-    $wrap &&
-    css`
-      flex-wrap: wrap;
-    `}
-`;
-
-/** Renders a vertical or horizontal stack of elements with configurable gap and alignment. */
-export function Stack({
-  direction = 'column',
-  align,
-  justify,
-  spacing = 'md',
-  wrap = false,
-  children,
-  ...props
-}: StackProps & ComponentProps<typeof Box>) {
-  return (
-    <StyledStack $direction={direction} $align={align} $justify={justify} $spacing={spacing} $wrap={wrap} {...props}>
-      {children}
-    </StyledStack>
-  );
-}
+/**
+ * Renders a vertical or horizontal stack of elements with configurable gap and
+ * alignment. It is always `display: flex`; `align` and `justify` win over the
+ * `alignItems` and `justifyContent` Box props.
+ */
+export const Stack = forwardRef<HTMLDivElement, StackProps & ComponentProps<typeof Box>>(function Stack(
+  { direction = 'column', align, justify, spacing = 'md', wrap = false, divider: _divider, ...props },
+  ref,
+) {
+  const theme = useTheme<Theme>();
+  const box: BoxElementProps = {
+    ...props,
+    display: 'flex',
+    alignItems: align ? alignMap[align] : props.alignItems,
+    justifyContent: justify ? justifyMap[justify] : props.justifyContent,
+  };
+  const declarations: LayoutDeclaration[] = [];
+  if (direction) declarations.push({ property: 'flex-direction', value: direction });
+  if (spacing) {
+    declarations.push({ property: 'gap', value: spacing, transform: (v) => getSpacing(v as StackSpacing, theme) });
+  }
+  if (wrap) declarations.push({ property: 'flex-wrap', value: 'wrap' });
+  return useBoxElement(box, ref, declarations);
+});
 
 // Convenience components
 /** Renders a horizontal stack (row direction) with centered vertical alignment. */
-export function HStack(props: Omit<StackProps, 'direction'> & ComponentProps<typeof Box>) {
-  return <Stack direction='row' align='center' {...props} />;
-}
+export const HStack = forwardRef<HTMLDivElement, Omit<StackProps, 'direction'> & ComponentProps<typeof Box>>(
+  function HStack(props, ref) {
+    return <Stack ref={ref} direction='row' align='center' {...props} />;
+  },
+);
 
 /** Renders a vertical stack (column direction). */
-export function VStack(props: Omit<StackProps, 'direction'> & ComponentProps<typeof Box>) {
-  return <Stack direction='column' {...props} />;
-}
+export const VStack = forwardRef<HTMLDivElement, Omit<StackProps, 'direction'> & ComponentProps<typeof Box>>(
+  function VStack(props, ref) {
+    return <Stack ref={ref} direction='column' {...props} />;
+  },
+);

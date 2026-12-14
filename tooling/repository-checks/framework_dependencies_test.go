@@ -14,7 +14,7 @@ import (
 // A TypeScript framework package carries no third-party runtime dependency:
 // its dependencies, peer, optional and bundled dependencies name only
 // @putnami/ packages, except react and react-dom in
-// @putnami/web, react, react-dom and @emotion/* in @putnami/ui, and optional
+// @putnami/web and @putnami/ui, and optional
 // peer dependencies in @putnami/document. Development dependencies are free.
 
 var frameworkPackageManifest = regexp.MustCompile(`^typescript/framework/[^/]+/package\.json$`)
@@ -23,7 +23,7 @@ var frameworkPackageManifest = regexp.MustCompile(`^typescript/framework/[^/]+/p
 // package may depend on at run time; a name ending in /* allows its scope.
 var frameworkThirdPartyRuntime = map[string][]string{
 	"@putnami/web": {"react", "react-dom"},
-	"@putnami/ui":  {"react", "react-dom", "@emotion/*"},
+	"@putnami/ui":  {"react", "react-dom"},
 }
 
 // optionalPeersOnly names the framework packages whose third-party runtime
@@ -149,6 +149,7 @@ func TestAThirdPartyRuntimeDependencyIsRefused(t *testing.T) {
 	assertFindings(t, findings,
 		"typescript/framework/web/package.json: dependencies names the third-party package react-router",
 		"typescript/framework/web/package.json: dependencies names the third-party package lodash",
+		"typescript/framework/ui/package.json: dependencies names the third-party package @emotion/react",
 		"typescript/framework/ui/package.json: peerDependencies names the third-party package @emotion-fork/react",
 		"typescript/framework/document/package.json: dependencies names the third-party package @google-cloud/firestore",
 		"typescript/framework/document/package.json: the peer dependency mongodb is not optional in peerDependenciesMeta",

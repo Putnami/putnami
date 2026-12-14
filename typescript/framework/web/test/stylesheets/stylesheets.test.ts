@@ -574,3 +574,108 @@ describe('stylesheet links', () => {
     },
   );
 });
+
+describe('CSS Modules from a package', () => {
+  const root = join(testRoot, 'stylesheet-app-package');
+  // A package outside the project, linked into its node_modules as a workspace links one.
+  const widgets = join(testRoot, 'widget-package');
+  let servedWithPackage: ServedStylesheetApp | undefined;
+
+  beforeAll(async () => {
+    rmSync(widgets, { recursive: true, force: true });
+    const files: Record<string, string> = {
+      'package.json': '{"name":"@example/widgets","version":"0.0.0","main":"src/index.ts","sideEffects":false}\n',
+      'tsconfig.json': '{"compilerOptions":{"jsx":"react-jsx"}}\n',
+      'src/widget.module.css': '.widget {\n\tcolor: rgb(0, 0, 200);\n}\n',
+      'src/widget.tsx': [
+        "import styles from './widget.module.css';",
+        '',
+        'export function Widget() {',
+        '  return <p className={styles.widget}>A widget</p>;',
+        '}',
+        '',
+      ].join('\n'),
+      'src/index.ts': "export { Widget } from './widget';\n",
+    };
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(join(widgets, path, '..'), { recursive: true });
+      writeFileSync(join(widgets, path), content);
+    }
+    generateStylesheetApp(
+      root,
+      {
+        'src/app/widget/page.tsx': [
+          "import { Widget } from '@example/widgets';",
+          "import { page } from '@putnami/web';",
+          '',
+          'export default page().render(function WidgetPage() {',
+          '  return <Widget />;',
+          '});',
+          '',
+        ].join('\n'),
+      },
+      [],
+      { '@example/widgets': widgets },
+    );
+    servedWithPackage = await serveStylesheetApp(root);
+  }, 180_000);
+
+  afterAll(async () => {
+    await servedWithPackage?.stop();
+    rmSync(widgets, { recursive: true, force: true });
+  });
+
+  specTest(
+    'renders the class names of the client bundle for a CSS Module of a linked package, from sources and bundled',
+    { ...feature, check: 'a-css-module-from-a-package-renders-the-same-class-names-on-server-and-client' },
+    async () => {
+      const client = readGenerated(root, 'src/app/.react-styles.gen.ts').match(/\{"widget":"[^}]+\}/)?.[0];
+      expect(client).toBeDefined();
+      const names = JSON.parse(client ?? '{}') as Record<string, string>;
+      expect(names['widget']).toMatch(/^widget_[\w-]+$/);
+
+      // The server, run from sources, renders the client's name, and the page links its rule.
+      const html = await (await fetch(`${servedWithPackage?.origin}/widget`)).text();
+      const rendered = html.match(/<p class="([^"]+)">A widget<\/p>/)?.[1];
+      expect(rendered).toBe(names['widget']);
+      const css = allLinkedHrefs(html)
+        .map((href) => stylesheet(root, href))
+        .join('\n');
+      expect(css).toContain(`.${rendered}{`);
+
+      // A server bundled from another directory renders the client's name too.
+      writeFileSync(
+        join(root, 'bundled-entry.ts'),
+        [
+          "import './.gen/src/app/.react-styles.gen';",
+          "import { Widget } from '@example/widgets';",
+          'console.log(JSON.stringify({ widget: Widget().props.className }));',
+          '',
+        ].join('\n'),
+      );
+      const elsewhere = mkdtempSync(join(tmpdir(), 'putnami-bundled-server-'));
+      try {
+        const build = Bun.spawnSync(
+          [process.execPath, 'build', join(root, 'bundled-entry.ts'), '--target=bun', '--outdir', elsewhere],
+          { cwd: elsewhere, stdout: 'pipe', stderr: 'pipe' },
+        );
+        expect(build.stderr.toString()).toBe('');
+        expect(build.exitCode).toBe(0);
+        const bundle = readFileSync(join(elsewhere, 'bundled-entry.js'), 'utf8');
+        const run = Bun.spawnSync([process.execPath, join(elsewhere, 'bundled-entry.js')], {
+          stdout: 'pipe',
+          stderr: 'pipe',
+          env: { ...process.env, NODE_ENV: 'production' },
+        });
+        expect(run.stderr.toString()).toBe('');
+        expect(JSON.parse(run.stdout.toString())).toEqual({ widget: names['widget'] });
+        // The bundler's own name differs: without the styles module, hydration would not match.
+        const own = bundle.match(/widget: "(widget_[\w-]+)"/)?.[1];
+        expect(own).toBeDefined();
+        expect(own).not.toBe(names['widget']);
+      } finally {
+        rmSync(elsewhere, { recursive: true, force: true });
+      }
+    },
+  );
+});

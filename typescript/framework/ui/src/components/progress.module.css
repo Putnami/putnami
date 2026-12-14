@@ -1,0 +1,76 @@
+.pui-progress {
+	width: 100%;
+	height: 8px;
+	background: var(--color-surface-hover);
+	border-radius: var(--radius-full);
+	overflow: hidden;
+	position: relative;
+}
+
+.pui-progress[data-size='sm'] {
+	height: 4px;
+}
+
+.pui-progress[data-size='lg'] {
+	height: 12px;
+}
+
+/* The bar's width is the one value that varies per render: it comes as an inline style. */
+.pui-progress-bar {
+	height: 100%;
+	border-radius: inherit;
+	transition: width 0.3s ease;
+	background: var(--ui-tone);
+}
+
+.pui-progress-bar[data-indeterminate] {
+	position: absolute;
+	width: 40%;
+	animation: pui-progress-indeterminate 1.2s ease-in-out infinite;
+}
+
+.pui-progress-bar[data-stripe] {
+	background-image: linear-gradient(
+		45deg,
+		color-mix(in srgb, var(--ui-tone-contrast) 20%, transparent) 25%,
+		transparent 25%,
+		transparent 50%,
+		color-mix(in srgb, var(--ui-tone-contrast) 20%, transparent) 50%,
+		color-mix(in srgb, var(--ui-tone-contrast) 20%, transparent) 75%,
+		transparent 75%,
+		transparent
+	);
+	background-size: 1rem 1rem;
+}
+
+.pui-progress-bar[data-stripe][data-animated]:not([data-indeterminate]) {
+	animation: pui-progress-stripe 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pui-progress-bar {
+		transition: none;
+	}
+
+	.pui-progress-bar[data-stripe][data-animated]:not([data-indeterminate]) {
+		animation: none;
+	}
+}
+
+@keyframes pui-progress-indeterminate {
+	0% {
+		left: -40%;
+	}
+	100% {
+		left: 100%;
+	}
+}
+
+@keyframes pui-progress-stripe {
+	0% {
+		background-position: 1rem 0;
+	}
+	100% {
+		background-position: 0 0;
+	}
+}

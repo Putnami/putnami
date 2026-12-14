@@ -42,3 +42,14 @@ describe('Pagination', () => {
     expect(buttonTag(lastPage, 'Previous page')).not.toContain('disabled');
   });
 });
+
+describe('Pagination styling', () => {
+  test('sizes the group, flags the current page and the disabled boundary buttons', () => {
+    const html = render(<Pagination page={1} totalPages={9} size='lg' showFirstLast className='mine' />);
+    expect(html).toContain('class="pui-pagination mine" data-size="lg"');
+    expect(html).toMatch(/data-active="" aria-label="Page 1"/);
+    expect(html.match(/data-active/g)).toHaveLength(1);
+    expect(html.match(/data-disabled/g)).toHaveLength(2);
+    expect(html).toContain('class="pui-pagination-ellipsis"');
+  });
+});

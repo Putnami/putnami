@@ -1,40 +1,47 @@
-// Run in its own process, without test/setup.ts: that preload defines a global
-// `document`, which makes Emotion insert into a browser sheet instead of
-// recording the CSS a server render extracts.
+// Run in its own process, without test/setup.ts: that preload defines a global `document`,
+// which a server render must not see.
 import { Suspense, use } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 // The provider `@putnami/web` exports through `useDocumentMeta`, by its source path: the package
 // entry does not export it, and both paths resolve to the same module.
 import { DocumentMetaProvider } from '../../../web/src/client/document/document-context';
-import { styled } from '../../src/emotion';
 import { ThemeProvider } from '../../src/theme/provider';
+import type { Theme } from '../../src/theme/theme';
 
 const documentMeta: { styleExtractors?: Array<() => unknown[]> } = {};
-const ShellBox = styled.div`color: rgb(1, 2, 3);`;
-const LateBox = styled.div`color: rgb(4, 5, 6);`;
 let open!: () => void;
 const data = new Promise<void>((resolve) => {
   open = resolve;
 });
+// With `late-owner`, the late boundary renders a provider of its own, inside the first one.
+const lateOwner = process.argv[2] === 'late-owner';
+const inner = (base: Theme): Theme => ({ ...base, colors: { ...base.colors, background: '#000003' } });
 function Late() {
   use(data);
-  return <LateBox>late</LateBox>;
+  return lateOwner ? (
+    <ThemeProvider colorMode='light' theme={inner}>
+      <p>late</p>
+    </ThemeProvider>
+  ) : (
+    <p>late</p>
+  );
 }
 
 const stream = await renderToReadableStream(
   <DocumentMetaProvider meta={documentMeta as never}>
     <ThemeProvider colorMode='light'>
-      <ShellBox>shell</ShellBox>
+      <p>shell</p>
       <Suspense fallback={null}>
         <Late />
       </Suspense>
     </ThemeProvider>
   </DocumentMetaProvider>,
 );
-const extractor = documentMeta.styleExtractors?.[0];
+// What every extractor returns, as the document helper pulls them for the head and before each chunk.
+const pull = () => (documentMeta.styleExtractors ?? []).flatMap((extractor) => extractor());
 const calls: unknown[] = [];
-calls.push(extractor?.(), extractor?.());
+calls.push(pull(), pull());
 open();
 await stream.allReady;
-calls.push(extractor?.(), extractor?.());
+calls.push(pull(), pull());
 process.stdout.write(JSON.stringify(calls));

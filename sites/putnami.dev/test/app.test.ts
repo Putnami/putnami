@@ -65,10 +65,10 @@ function toolCard(section: string, href: string): string {
 }
 
 function statusMarkup(card: string): string {
-  const marker = '<div class="tc-status">';
-  const start = card.indexOf(marker);
-  if (start < 0) return '';
-  const contentStart = start + marker.length;
+  // A CSS Module class carries the build's hash: `tcStatus_<hash>`.
+  const marker = /<div class="tcStatus(?:_[^"]*)?">/.exec(card);
+  if (!marker) return '';
+  const contentStart = marker.index + marker[0].length;
   const end = card.indexOf('</div>', contentStart);
   return end < 0 ? '' : card.slice(contentStart, end);
 }

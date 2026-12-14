@@ -1704,6 +1704,12 @@
             "public/**/*"
           ]
         },
+        "stylesheets": {
+          "from": "closure",
+          "files": [
+            "src/**/*.css"
+          ]
+        },
         "config": {
           "from": "project",
           "files": [
@@ -1932,6 +1938,7 @@
         "sources": {
           "from": "project",
           "files": [
+            "src/**/*.css",
             "src/**/*.ts",
             "src/**/*.tsx"
           ]
@@ -2263,6 +2270,7 @@
         "sources": {
           "from": "project",
           "files": [
+            "src/**/*.css",
             "src/**/*.ts",
             "src/**/*.tsx"
           ]

@@ -615,7 +615,18 @@ func TestRunTranspile_NoBrowserConditionKeepsSingleInvocation(t *testing.T) {
 	}
 
 	want := buildTranspileArgs(dir, outDir, params, []string{"./src/index.ts"}, []string{"react"})
-	got := (*calls)[0]
+	// The JSON metafile that names each entry's stylesheet is written to a
+	// temporary directory outside the output.
+	var got []string
+	for _, arg := range (*calls)[0] {
+		if metafile, ok := strings.CutPrefix(arg, "--metafile="); ok {
+			if rel, err := filepath.Rel(outDir, metafile); err == nil && !strings.HasPrefix(rel, "..") {
+				t.Errorf("the metafile %s is written inside the output %s", metafile, outDir)
+			}
+			continue
+		}
+		got = append(got, arg)
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("single-graph args changed:\n got %v\nwant %v", got, want)
 	}

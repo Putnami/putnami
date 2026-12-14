@@ -1,0 +1,190 @@
+.switcher {
+	position: relative;
+}
+
+.switcher > summary {
+	list-style: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px;
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	cursor: pointer;
+	transition: border-color var(--transition-fast);
+}
+
+.switcher > summary::-webkit-details-marker {
+	display: none;
+}
+
+.switcher > summary:hover {
+	border-color: var(--color-text-dim);
+}
+
+.scopeTitles {
+	flex: 1;
+	min-width: 0;
+}
+
+.scopeName {
+	display: block;
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: var(--color-text);
+	line-height: 1.2;
+}
+
+.scopeSub {
+	display: block;
+	font-size: 0.72rem;
+	color: var(--color-text-muted);
+}
+
+.scopeChevron {
+	color: var(--color-text-dim);
+	flex-shrink: 0;
+}
+
+.switcher[open] .scopeChevron {
+	transform: rotate(180deg);
+}
+
+.switchMenu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	right: 0;
+	z-index: 30;
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-xl);
+	padding: 6px;
+}
+
+.switchRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 7px 10px;
+	border-radius: var(--radius-md);
+	font-size: 0.82rem;
+	color: var(--color-text);
+	text-decoration: none;
+}
+
+.switchRow:hover {
+	background: var(--color-surface-hover);
+}
+
+.switchRow[data-active='true'] {
+	color: var(--color-primary);
+	font-weight: 600;
+}
+
+.switchCount {
+	font-size: 0.7rem;
+	font-family: var(--font-mono);
+	color: var(--color-text-dim);
+}
+
+.pageCount {
+	margin: 10px 2px 16px;
+	font-size: 0.72rem;
+	color: var(--color-text-dim);
+	font-family: var(--font-mono);
+}
+
+.leafLink {
+	display: block;
+	padding: 5px 9px;
+	border-radius: var(--radius-md);
+	font-size: 0.82rem;
+	line-height: 1.4;
+	text-decoration: none;
+	color: var(--color-text-muted);
+	transition: all var(--transition-fast);
+}
+
+.leafLink:hover {
+	background: var(--color-surface-hover);
+	color: var(--color-text);
+}
+
+.leafLink[data-active='true'] {
+	color: var(--color-primary);
+	background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+	font-weight: 600;
+}
+
+.groupLink {
+	flex: 1;
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: var(--color-text);
+	text-decoration: none;
+}
+
+.groupLink[data-active='true'] {
+	color: var(--color-primary);
+}
+
+.group {
+	margin-bottom: 2px;
+}
+
+.group > summary {
+	list-style: none;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px;
+	border-radius: var(--radius-md);
+	cursor: pointer;
+	transition: background var(--transition-fast);
+}
+
+.group > summary::-webkit-details-marker {
+	display: none;
+}
+
+.group > summary:hover {
+	background: var(--color-surface-hover);
+}
+
+.groupChevron {
+	color: var(--color-text-dim);
+	flex-shrink: 0;
+	transition: transform var(--transition-fast);
+}
+
+.group[open] > summary .groupChevron {
+	transform: rotate(90deg);
+}
+
+.groupLabel {
+	flex: 1;
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: var(--color-text);
+}
+
+.groupCount {
+	font-size: 0.65rem;
+	font-family: var(--font-mono);
+	color: var(--color-text-muted);
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	padding: 0 6px;
+	line-height: 1.5;
+}
+
+.groupChildren {
+	margin-left: 14px;
+	padding-left: 8px;
+	border-left: 1px solid var(--color-border);
+}

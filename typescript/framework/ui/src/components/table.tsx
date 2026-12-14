@@ -1,6 +1,7 @@
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
-import { css, styled } from '../emotion';
+import { cx } from '../class-names';
 import { Box, type BoxProps } from '../layout';
+import styles from './table.module.css';
 
 type TableVariant = 'simple' | 'striped';
 type TableSize = 'sm' | 'md' | 'lg';
@@ -48,122 +49,6 @@ export interface TableHeaderCellProps extends ThHTMLAttributes<HTMLTableHeaderCe
   onSort?: () => void;
 }
 
-const sizeStyles: Record<TableSize, { padding: string; fontSize: string }> = {
-  sm: { padding: 'var(--space-xs) var(--space-sm)', fontSize: '0.8rem' },
-  md: { padding: 'var(--space-sm) var(--space-md)', fontSize: '0.9rem' },
-  lg: { padding: 'var(--space-md) var(--space-lg)', fontSize: '1rem' },
-};
-
-const TableContainer = styled(Box)`
-  width: 100%;
-  overflow-x: auto;
-`;
-
-const StyledTable = styled.table<{ $variant: TableVariant; $size: TableSize }>`
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--font-sans);
-
-  ${({ $size }) => css`
-    font-size: ${sizeStyles[$size].fontSize};
-  `}
-
-  th, td {
-    ${({ $size }) => css`
-      padding: ${sizeStyles[$size].padding};
-    `}
-  }
-
-  /* Variant: striped */
-  ${({ $variant }) =>
-    $variant === 'striped' &&
-    css`
-      tbody tr:nth-of-type(odd) {
-        background: var(--color-surface);
-      }
-    `}
-`;
-
-const StyledTableHead = styled.thead`
-  border-bottom: 2px solid var(--color-border);
-`;
-
-const StyledTableBody = styled.tbody`
-  tr {
-    border-bottom: 1px solid var(--color-border);
-
-    &:last-child {
-      border-bottom: none;
-    }
-  }
-`;
-
-const StyledTableFoot = styled.tfoot`
-  border-top: 2px solid var(--color-border);
-  font-weight: 500;
-`;
-
-const StyledTableRow = styled.tr`
-  transition: background var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover);
-  }
-
-  &[data-selected] {
-    background: var(--color-primary-soft) !important;
-  }
-`;
-
-const StyledTableCell = styled.td<{ $isNumeric?: boolean }>`
-  text-align: left;
-  color: var(--color-text);
-  vertical-align: middle;
-
-  ${({ $isNumeric }) =>
-    $isNumeric &&
-    css`
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    `}
-`;
-
-const StyledTableHeaderCell = styled.th<{ $isNumeric?: boolean; $isSortable?: boolean }>`
-  text-align: left;
-  font-weight: 600;
-  color: var(--color-text);
-  vertical-align: middle;
-  white-space: nowrap;
-
-  ${({ $isNumeric }) =>
-    $isNumeric &&
-    css`
-      text-align: right;
-    `}
-
-  ${({ $isSortable }) =>
-    $isSortable &&
-    css`
-      cursor: pointer;
-      user-select: none;
-
-      &:hover {
-        background: var(--color-surface-hover);
-      }
-    `}
-`;
-
-const SortIcon = styled.span<{ $direction: 'asc' | 'desc' | null }>`
-  display: inline-flex;
-  margin-left: var(--space-xs);
-  opacity: ${({ $direction }) => ($direction ? 1 : 0.3)};
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-`;
-
 const sortAscIcon = (
   <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'>
     <title>Sort Ascending</title>
@@ -196,47 +81,60 @@ export function Table({
   variant = 'simple',
   size = 'md',
   children,
+  className,
   ...props
 }: TableProps & ComponentProps<typeof Box>) {
   return (
-    <TableContainer {...props}>
-      <StyledTable $variant={variant} $size={size}>
+    <Box {...props} className={cx(styles['pui-table-container'], className)}>
+      <table className={styles['pui-table']} data-variant={variant} data-size={size}>
         {children}
-      </StyledTable>
-    </TableContainer>
+      </table>
+    </Box>
   );
 }
 
 /** Renders the thead section of a Table. */
-export function TableHead({ children, ...props }: TableHeadProps) {
-  return <StyledTableHead {...props}>{children}</StyledTableHead>;
+export function TableHead({ children, className, ...props }: TableHeadProps) {
+  return (
+    <thead {...props} className={cx(styles['pui-table-head'], className)}>
+      {children}
+    </thead>
+  );
 }
 
 /** Renders the tbody section of a Table. */
-export function TableBody({ children, ...props }: TableBodyProps) {
-  return <StyledTableBody {...props}>{children}</StyledTableBody>;
+export function TableBody({ children, className, ...props }: TableBodyProps) {
+  return (
+    <tbody {...props} className={cx(styles['pui-table-body'], className)}>
+      {children}
+    </tbody>
+  );
 }
 
 /** Renders the tfoot section of a Table. */
-export function TableFoot({ children, ...props }: TableFootProps) {
-  return <StyledTableFoot {...props}>{children}</StyledTableFoot>;
+export function TableFoot({ children, className, ...props }: TableFootProps) {
+  return (
+    <tfoot {...props} className={cx(styles['pui-table-foot'], className)}>
+      {children}
+    </tfoot>
+  );
 }
 
 /** Renders a table row with hover highlighting and optional selected state. */
-export function TableRow({ children, isSelected, ...props }: TableRowProps) {
+export function TableRow({ children, isSelected, className, ...props }: TableRowProps) {
   return (
-    <StyledTableRow {...props} data-selected={isSelected || undefined}>
+    <tr {...props} className={cx(styles['pui-table-row'], className)} data-selected={isSelected || undefined}>
       {children}
-    </StyledTableRow>
+    </tr>
   );
 }
 
 /** Renders a table data cell with optional right-aligned numeric formatting. */
-export function TableCell({ children, isNumeric, ...props }: TableCellProps) {
+export function TableCell({ children, isNumeric, className, ...props }: TableCellProps) {
   return (
-    <StyledTableCell $isNumeric={isNumeric} {...props}>
+    <td {...props} className={cx(styles['pui-table-cell'], className)} data-numeric={isNumeric || undefined}>
       {children}
-    </StyledTableCell>
+    </td>
   );
 }
 
@@ -247,18 +145,24 @@ export function TableHeaderCell({
   isSortable,
   sortDirection,
   onSort,
+  className,
   ...props
 }: TableHeaderCellProps) {
   return (
-    <StyledTableHeaderCell
-      $isNumeric={isNumeric}
-      $isSortable={isSortable}
+    <th
       onClick={isSortable ? onSort : undefined}
       {...props}
+      className={cx(styles['pui-table-header-cell'], className)}
+      data-numeric={isNumeric || undefined}
+      data-sortable={isSortable || undefined}
     >
       {children}
-      {!!isSortable && <SortIcon $direction={sortDirection || null}>{getSortIcon(sortDirection || null)}</SortIcon>}
-    </StyledTableHeaderCell>
+      {!!isSortable && (
+        <span className={styles['pui-table-sort-icon']} data-sorted={sortDirection ? '' : undefined}>
+          {getSortIcon(sortDirection || null)}
+        </span>
+      )}
+    </th>
   );
 }
 

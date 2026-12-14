@@ -14,4 +14,12 @@ describe('Spinner', () => {
     expect(html).toContain('id="load-spinner"');
     expect(html).toContain('data-testid="spinner"');
   });
+
+  test('fades in the text color unless it is given a color', () => {
+    expect(render(<Spinner />)).not.toContain('data-color');
+    const html = render(<Spinner color='var(--color-primary)' size='sm' />);
+    expect(html).toContain('data-color=""');
+    expect(html).toContain('--ui-spinner-color:var(--color-primary)');
+    expect(html).toContain('data-size="sm"');
+  });
 });

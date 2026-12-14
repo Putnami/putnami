@@ -1,6 +1,6 @@
 # @putnami/ui
 
-React component library with Emotion, theming, dark mode, and SSR support.
+React component library styled with static CSS Modules, with theming, dark mode, and SSR support.
 
 ## Methods
 
@@ -141,20 +141,31 @@ Automatic via `ThemeProvider`. Persists in `localStorage`, respects `prefers-col
 </Box>
 ```
 
-### Custom Styles (Emotion)
+### Custom Styles (CSS Modules)
 
-```tsx
-import { styled, css } from '@putnami/ui';
+Components are styled by static CSS Modules (`pui-` classes, data-attribute variants).
+Style your own with a CSS Module and the theme's custom properties:
 
-const StyledCard = styled(Card)`
+```css
+/* card-note.module.css */
+.note {
   border: 2px solid var(--color-primary);
-`;
+}
 ```
 
-Colors must come from the `--color-*` custom properties, not `theme.colors.*`:
-Emotion bakes the declaration into the class during SSR, where the palette is
-always light, so a literal never follows a switch to dark mode. Mode-independent
-tokens (spacing, radii, type ramp, breakpoints) are safe to read from the theme.
+```tsx nocheck
+import { Card } from '@putnami/ui';
+import styles from './card-note.module.css';
+
+<Card className={styles.note} />;
+```
+
+Colors must come from the `--color-*` custom properties, not `theme.colors.*`: a
+`var(--color-*)` reference is resolved by the browser, so it follows a switch to
+dark mode, and a literal read in JavaScript does not. Mode-independent tokens
+(spacing, radii, type ramp, breakpoints) are safe to read from the theme.
+`styled`, `css`, `keyframes` and `Global` are no longer exported (release 0.7):
+see `doc/11-styling.md`.
 
 ## Detailed Documentation
 
@@ -169,17 +180,17 @@ See `doc/` folder:
 - `08-navigation.md` — links, tabs, breadcrumbs
 - `09-markdown.md` — markdown renderer
 - `10-icons.md` — icon system
-- `11-emotion.md` — styled components, css prop
+- `11-styling.md` — CSS Modules, theme custom properties, palettes, migrating from Emotion
 
 ## SSR, interaction, and unsafe-content boundaries
 
 - Use semantic `var(--color-*)` properties for mode-dependent colors. A literal
-  read from `theme.colors.*` is baked into the SSR class and will not follow a
+  read from `theme.colors.*` is fixed at render and will not follow a
   later `data-color-mode` switch.
 - The color-mode script `ThemeProvider` injects runs under a strict CSP with
   no source of its own: see
   [Content Security Policy](doc/02-theming.md#content-security-policy).
-- Responsive props compile to mobile-first CSS. Do not read viewport globals in
+- Responsive props compile to mobile-first CSS, through custom properties and the media rules of `box.module.css`. Do not read viewport globals in
   render to choose a layout branch.
 - Overlay and tab primitives provide roles, state, keyboard behavior, focus
   bounds, and dismissal helpers. The application must still supply labels and a

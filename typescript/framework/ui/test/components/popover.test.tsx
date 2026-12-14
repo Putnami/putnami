@@ -96,3 +96,28 @@ describe('Popover', () => {
     expect(closeCalls).toBe(0);
   });
 });
+
+describe('Popover styling', () => {
+  test('the placement is a data attribute, the sections have their own class', () => {
+    const html = render(
+      <Popover
+        isOpen={true}
+        placement='left'
+        className='mine'
+        content={
+          <>
+            <PopoverHeader className='head'>Title</PopoverHeader>
+            <PopoverBody>Details</PopoverBody>
+            <PopoverCloseButton onClose={() => {}} className='x' />
+          </>
+        }
+      >
+        <button type='button'>Trigger</button>
+      </Popover>,
+    );
+    expect(html).toContain('class="pui-popover mine" data-placement="left"');
+    expect(html).toContain('class="pui-popover-header head"');
+    expect(html).toContain('class="pui-popover-body"');
+    expect(html).toContain('class="pui-popover-close x"');
+  });
+});

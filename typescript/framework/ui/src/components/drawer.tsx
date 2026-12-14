@@ -10,8 +10,9 @@ import {
   useRef,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css, keyframes, styled } from '../emotion';
+import { cx } from '../class-names';
 import { useFocusTrap } from '../hooks/use-focus-trap';
+import styles from './drawer.module.css';
 
 type DrawerPlacement = 'left' | 'right' | 'top' | 'bottom';
 type DrawerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -47,180 +48,6 @@ export interface DrawerFooterProps extends ComponentPropsWithoutRef<'div'> {
 export interface DrawerCloseButtonProps extends ComponentPropsWithoutRef<'button'> {
   onClose: () => void;
 }
-
-const horizontalSizes: Record<DrawerSize, string> = {
-  xs: '256px',
-  sm: '320px',
-  md: '400px',
-  lg: '512px',
-  xl: '640px',
-  full: '100vw',
-};
-
-const verticalSizes: Record<DrawerSize, string> = {
-  xs: '200px',
-  sm: '300px',
-  md: '400px',
-  lg: '500px',
-  xl: '600px',
-  full: '100vh',
-};
-
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to { opacity: 1; }
-`;
-
-const slideFromLeft = keyframes`
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-`;
-
-const slideFromRight = keyframes`
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-`;
-
-const slideFromTop = keyframes`
-  from { transform: translateY(-100%); }
-  to { transform: translateY(0); }
-`;
-
-const slideFromBottom = keyframes`
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-`;
-
-const animations: Record<DrawerPlacement, ReturnType<typeof keyframes>> = {
-  left: slideFromLeft,
-  right: slideFromRight,
-  top: slideFromTop,
-  bottom: slideFromBottom,
-};
-
-const Overlay = styled.div`
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: 1000;
-  animation: ${fadeIn} 0.2s ease-out;
-`;
-
-const DrawerContainer = styled.div<{
-  $placement: DrawerPlacement;
-  $size: DrawerSize;
-}>`
-  position: fixed;
-  z-index: 1001;
-  background: var(--color-bg);
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.25));
-
-  ${({ $placement, $size }) => {
-    const isHorizontal = $placement === 'left' || $placement === 'right';
-    const sizeValue = isHorizontal ? horizontalSizes[$size] : verticalSizes[$size];
-
-    if ($placement === 'left') {
-      return css`
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: ${sizeValue};
-        max-width: 100vw;
-        animation: ${animations.left} 0.3s ease-out;
-      `;
-    }
-    if ($placement === 'right') {
-      return css`
-        top: 0;
-        right: 0;
-        bottom: 0;
-        width: ${sizeValue};
-        max-width: 100vw;
-        animation: ${animations.right} 0.3s ease-out;
-      `;
-    }
-    if ($placement === 'top') {
-      return css`
-        top: 0;
-        left: 0;
-        right: 0;
-        height: ${sizeValue};
-        max-height: 100vh;
-        animation: ${animations.top} 0.3s ease-out;
-      `;
-    }
-    // $placement === 'bottom'
-    return css`
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: ${sizeValue};
-      max-height: 100vh;
-      animation: ${animations.bottom} 0.3s ease-out;
-    `;
-  }}
-`;
-
-const StyledDrawerHeader = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-lg);
-  border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--color-text);
-`;
-
-const StyledDrawerBody = styled.div`
-  flex: 1;
-  padding: var(--space-lg);
-  overflow-y: auto;
-  font-family: var(--font-sans);
-  color: var(--color-text);
-`;
-
-const StyledDrawerFooter = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
-  border-top: 1px solid var(--color-border);
-`;
-
-const CloseButton = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  color: var(--color-text-muted);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  svg {
-    width: 20px;
-    height: 20px;
-  }
-`;
 
 const closeIcon = (
   <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'>
@@ -280,17 +107,19 @@ export function Drawer({
 
   return createPortal(
     <>
-      <Overlay onClick={handleOverlayClick} />
-      <DrawerContainer
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the backdrop click is a pointer shortcut; Escape and the close button are the keyboard dismissal */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop click is a pointer shortcut; Escape and the close button are the keyboard dismissal */}
+      <div className={styles['pui-drawer-overlay']} onClick={handleOverlayClick} />
+      <div
         ref={containerRef}
-        $placement={placement}
-        $size={size}
-        className={className}
+        className={cx(styles['pui-drawer'], className)}
+        data-placement={placement}
+        data-size={size}
         role='dialog'
         aria-modal='true'
       >
         {children}
-      </DrawerContainer>
+      </div>
     </>,
     document.body,
   );
@@ -298,48 +127,52 @@ export function Drawer({
 
 /** Renders the header section of a Drawer with a bottom border. */
 export const DrawerHeader = forwardRef<HTMLDivElement, DrawerHeaderProps>(function DrawerHeader(
-  { children, ...rest },
+  { children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledDrawerHeader ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-drawer-header'], className)}>
       {children}
-    </StyledDrawerHeader>
+    </div>
   );
 });
 
 /** Renders the scrollable body section of a Drawer. */
-export const DrawerBody = forwardRef<HTMLDivElement, DrawerBodyProps>(function DrawerBody({ children, ...rest }, ref) {
+export const DrawerBody = forwardRef<HTMLDivElement, DrawerBodyProps>(function DrawerBody(
+  { children, className, ...rest },
+  ref,
+) {
   return (
-    <StyledDrawerBody ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-drawer-body'], className)}>
       {children}
-    </StyledDrawerBody>
+    </div>
   );
 });
 
 /** Renders the footer section of a Drawer with a top border. */
 export const DrawerFooter = forwardRef<HTMLDivElement, DrawerFooterProps>(function DrawerFooter(
-  { children, ...rest },
+  { children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledDrawerFooter ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-drawer-footer'], className)}>
       {children}
-    </StyledDrawerFooter>
+    </div>
   );
 });
 
 /** Renders a close button for the Drawer. */
 export const DrawerCloseButton = forwardRef<HTMLButtonElement, DrawerCloseButtonProps>(function DrawerCloseButton(
-  { onClose, onClick, ...rest },
+  { onClose, onClick, className, ...rest },
   ref,
 ) {
   return (
-    <CloseButton
+    <button
       ref={ref}
       type='button'
       aria-label='Close drawer'
       {...rest}
+      className={cx(styles['pui-drawer-close'], className)}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {
@@ -348,6 +181,6 @@ export const DrawerCloseButton = forwardRef<HTMLButtonElement, DrawerCloseButton
       }}
     >
       {closeIcon}
-    </CloseButton>
+    </button>
   );
 });

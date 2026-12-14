@@ -1,0 +1,6 @@
+.pui-page {
+	min-height: 100vh;
+	background: var(--color-bg);
+	color: var(--color-text);
+	padding: var(--space-md);
+}

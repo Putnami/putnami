@@ -19,3 +19,12 @@ describe('Progress', () => {
     expect(html).toContain('role="progressbar"');
   });
 });
+
+describe('Progress styling', () => {
+  test('the track carries its size and tone, the bar its width and flags', () => {
+    const html = render(<Progress value={25} size='lg' colorScheme='error' hasStripe isAnimated className='mine' />);
+    expect(html).toContain('class="pui-progress pui-tone mine" data-tone="error" data-size="lg"');
+    expect(html).toContain('class="pui-progress-bar" style="width:25%" data-stripe="true" data-animated="true"');
+    expect(html).not.toContain('data-indeterminate');
+  });
+});

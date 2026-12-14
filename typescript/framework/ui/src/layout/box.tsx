@@ -1,8 +1,5 @@
-/** @jsxImportSource @emotion/react */
-import type { Interpolation, Theme } from '@emotion/react';
-import { styled } from '../emotion';
-import { getColorStyle, getSpacing, getThemeValue } from '../theme';
-import { responsiveCss } from './responsive';
+import { forwardRef } from 'react';
+import { type BoxElementProps, useBoxElement } from './box-element';
 
 /** Style props for the Box component supporting responsive values for margin, padding, sizing, positioning, and colors. */
 export type BoxProps = {
@@ -43,56 +40,19 @@ export type BoxProps = {
   flexShrink?: string | number;
   viewBox?: string;
   fill?: string;
-  css?: Interpolation<Theme>;
   type?: string;
   alignItems?: string | string[];
   justifyContent?: string | string[];
 };
 
-/** Base layout primitive. A styled div that maps props to CSS with responsive breakpoint support and theme-aware spacing/colors. */
-export const Box = styled.div<BoxProps>`
-  box-sizing: border-box;
-  ${({ theme, m }: BoxProps & { theme: Theme }) => m && responsiveCss(theme, 'margin', m, (v) => getSpacing(theme, v))}
-  ${({ theme, mt }: BoxProps & { theme: Theme }) => mt && responsiveCss(theme, 'margin-top', mt, (v) => getSpacing(theme, v))}
-  ${({ theme, mr }: BoxProps & { theme: Theme }) => mr && responsiveCss(theme, 'margin-right', mr, (v) => getSpacing(theme, v))}
-  ${({ theme, mb }: BoxProps & { theme: Theme }) => mb && responsiveCss(theme, 'margin-bottom', mb, (v) => getSpacing(theme, v))}
-  ${({ theme, ml }: BoxProps & { theme: Theme }) => ml && responsiveCss(theme, 'margin-left', ml, (v) => getSpacing(theme, v))}
-  ${({ theme, mx }: BoxProps & { theme: Theme }) => mx && responsiveCss(theme, 'margin-inline', mx, (v) => getSpacing(theme, v))}
-  ${({ theme, my }: BoxProps & { theme: Theme }) => my && responsiveCss(theme, 'margin-block', my, (v) => getSpacing(theme, v))}
-
-  ${({ theme, p }: BoxProps & { theme: Theme }) => p && responsiveCss(theme, 'padding', p, (v) => getSpacing(theme, v))}
-  ${({ theme, pt }: BoxProps & { theme: Theme }) => pt && responsiveCss(theme, 'padding-top', pt, (v) => getSpacing(theme, v))}
-  ${({ theme, pr }: BoxProps & { theme: Theme }) => pr && responsiveCss(theme, 'padding-right', pr, (v) => getSpacing(theme, v))}
-  ${({ theme, pb }: BoxProps & { theme: Theme }) => pb && responsiveCss(theme, 'padding-bottom', pb, (v) => getSpacing(theme, v))}
-  ${({ theme, pl }: BoxProps & { theme: Theme }) => pl && responsiveCss(theme, 'padding-left', pl, (v) => getSpacing(theme, v))}
-  ${({ theme, px }: BoxProps & { theme: Theme }) => px && responsiveCss(theme, 'padding-inline', px, (v) => getSpacing(theme, v))}
-  ${({ theme, py }: BoxProps & { theme: Theme }) => py && responsiveCss(theme, 'padding-block', py, (v) => getSpacing(theme, v))}
-
-  ${({ theme, width }: BoxProps & { theme: Theme }) => width && responsiveCss(theme, 'width', width)}
-  ${({ theme, height }: BoxProps & { theme: Theme }) => height && responsiveCss(theme, 'height', height)}
-  ${({ theme, maxWidth }: BoxProps & { theme: Theme }) => maxWidth && responsiveCss(theme, 'max-width', maxWidth)}
-  ${({ theme, minWidth }: BoxProps & { theme: Theme }) => minWidth && responsiveCss(theme, 'min-width', minWidth)}
-  ${({ theme, display }: BoxProps & { theme: Theme }) => display && responsiveCss(theme, 'display', display)}
-  ${({ theme, textAlign }: BoxProps & { theme: Theme }) => textAlign && responsiveCss(theme, 'text-align', textAlign)}
-  ${({ theme, fontSize }: BoxProps & { theme: Theme }) => fontSize && responsiveCss(theme, 'font-size', fontSize)}
-  ${({ theme, alignItems }: BoxProps & { theme: Theme }) => alignItems && responsiveCss(theme, 'align-items', alignItems)}
-  ${({ theme, justifyContent }: BoxProps & { theme: Theme }) => justifyContent && responsiveCss(theme, 'justify-content', justifyContent)}
-  ${({ theme, overflow }: BoxProps & { theme: Theme }) => overflow && responsiveCss(theme, 'overflow', overflow)}
-
-  ${({ theme, position }: BoxProps & { theme: Theme }) => position && responsiveCss(theme, 'position', position)}
-  ${({ theme, top }: BoxProps & { theme: Theme }) => top && responsiveCss(theme, 'top', top)}
-  ${({ theme, right }: BoxProps & { theme: Theme }) => right && responsiveCss(theme, 'right', right)}
-  ${({ theme, bottom }: BoxProps & { theme: Theme }) => bottom && responsiveCss(theme, 'bottom', bottom)}
-  ${({ theme, left }: BoxProps & { theme: Theme }) => left && responsiveCss(theme, 'left', left)}
-  ${({ zIndex }: BoxProps) => zIndex !== undefined && `z-index: ${zIndex};`}
-
-  ${({ theme, bg }: BoxProps & { theme: Theme }) => bg && `background-color: ${getColorStyle(theme, bg)};`}
-  ${({ theme, color }: BoxProps & { theme: Theme }) => color && `color: ${getColorStyle(theme, color)};`}
-
-  ${({ border }: BoxProps) => border && `border: ${border};`}
-  ${({ theme, borderRadius }: BoxProps & { theme: Theme }) => borderRadius && `border-radius: ${getThemeValue(theme.radii, String(borderRadius)) || borderRadius};`}
-
-  ${({ flex }: BoxProps) => flex !== undefined && `flex: ${flex};`}
-  ${({ flexGrow }: BoxProps) => flexGrow !== undefined && `flex-grow: ${flexGrow};`}
-  ${({ flexShrink }: BoxProps) => flexShrink !== undefined && `flex-shrink: ${flexShrink};`}
-`;
+/**
+ * Base layout primitive: an element, a `div` unless `as` names another, whose style
+ * props map to CSS, with responsive arrays and theme-aware spacing, colors and radii. A
+ * number given to a length (`width`, `height`, `maxWidth`, `minWidth`, `top`, `right`,
+ * `bottom`, `left`, `fontSize`, `borderRadius`) is in pixels. On an element its `width`
+ * and `height` attributes size, such as an `img` or an `svg`, a single `width` or `height`
+ * is also written as the attribute.
+ */
+export const Box = forwardRef<HTMLDivElement, BoxElementProps>(function Box(props, ref) {
+  return useBoxElement(props, ref);
+});

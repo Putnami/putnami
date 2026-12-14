@@ -12,8 +12,9 @@ import {
   useContext,
   useState,
 } from 'react';
-import { css, styled } from '../emotion';
+import { cx } from '../class-names';
 import { Box, type BoxProps } from '../layout';
+import styles from './tabs.module.css';
 
 // Flatten React children so that Fragments, arrays, and `.map(...)` outputs are
 // walked as a single sequence. Children.toArray normalizes arrays/iterables but
@@ -127,159 +128,6 @@ export interface TabPanelProps extends BoxProps {
   index?: number;
 }
 
-const sizeStyles: Record<TabsSize, { padding: string; fontSize: string }> = {
-  sm: { padding: 'var(--space-xs) var(--space-sm)', fontSize: '0.8rem' },
-  md: { padding: 'var(--space-sm) var(--space-md)', fontSize: '0.9rem' },
-  lg: { padding: 'var(--space-md) var(--space-lg)', fontSize: '1rem' },
-};
-
-const StyledTabList = styled(Box)<{ $variant: TabsVariant }>`
-  display: flex;
-  position: relative;
-
-  ${({ $variant }) =>
-    $variant === 'line' &&
-    css`
-      border-bottom: 2px solid var(--color-border);
-    `}
-
-  ${({ $variant }) =>
-    $variant === 'enclosed' &&
-    css`
-      border-bottom: 1px solid var(--color-border);
-    `}
-
-  ${({ $variant }) =>
-    $variant === 'soft-rounded' &&
-    css`
-      background: var(--color-surface);
-      border-radius: var(--radius-lg);
-      padding: var(--space-xs);
-      gap: var(--space-xs);
-    `}
-`;
-
-const StyledTab = styled.button<{
-  $variant: TabsVariant;
-  $size: TabsSize;
-  $isActive: boolean;
-  $isDisabled: boolean;
-}>`
-  /* The active tab's text and underline, per color scheme, from the theme's properties. */
-  --ui-tab-ink: var(--color-text);
-  --ui-tab-line: var(--color-text);
-
-  &[data-tone='primary'] {
-    --ui-tab-ink: var(--color-primary-text);
-    --ui-tab-line: var(--color-primary);
-  }
-
-  &[data-tone='secondary'] {
-    --ui-tab-ink: var(--color-secondary-text);
-    --ui-tab-line: var(--color-secondary);
-  }
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-sans);
-  font-weight: 500;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  white-space: nowrap;
-  color: var(--color-text-muted);
-
-  ${({ $size }) => css`
-    padding: ${sizeStyles[$size].padding};
-    font-size: ${sizeStyles[$size].fontSize};
-  `}
-
-  &:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  ${({ $isDisabled }) =>
-    $isDisabled &&
-    css`
-      opacity: 0.5;
-      cursor: not-allowed;
-    `}
-
-  /* Variant: line */
-  ${({ $variant, $isActive }) =>
-    $variant === 'line' &&
-    css`
-      margin-bottom: -2px;
-      border-bottom: 2px solid transparent;
-
-      ${
-        $isActive &&
-        css`
-        color: var(--ui-tab-ink);
-        border-bottom-color: var(--ui-tab-line);
-      `
-      }
-
-      &:hover:not(:disabled) {
-        color: var(--ui-tab-ink);
-      }
-    `}
-
-  /* Variant: enclosed */
-  ${({ $variant, $isActive }) =>
-    $variant === 'enclosed' &&
-    css`
-      border: 1px solid transparent;
-      border-bottom: none;
-      margin-bottom: -1px;
-      border-radius: var(--radius-md) var(--radius-md) 0 0;
-
-      ${
-        $isActive &&
-        css`
-        color: var(--color-text);
-        background: var(--color-bg);
-        border-color: var(--color-border);
-      `
-      }
-
-      &:hover:not(:disabled) {
-        color: var(--color-text);
-      }
-    `}
-
-  /* Variant: soft-rounded */
-  ${({ $variant, $isActive }) =>
-    $variant === 'soft-rounded' &&
-    css`
-      border-radius: var(--radius-md);
-
-      ${
-        $isActive &&
-        css`
-        color: var(--ui-tab-ink);
-        background: var(--color-bg);
-        box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
-      `
-      }
-
-      &:hover:not(:disabled) {
-        color: ${$isActive ? 'var(--ui-tab-ink)' : 'var(--color-text)'};
-      }
-    `}
-`;
-
-const StyledTabPanels = styled(Box)`
-  margin-top: var(--space-md);
-`;
-
-const StyledTabPanel = styled(Box)<{ $isActive: boolean }>`
-  display: ${({ $isActive }) => ($isActive ? 'block' : 'none')};
-`;
-
 /** Renders a tabbed interface with controlled or uncontrolled active index. */
 export function Tabs({
   defaultIndex = 0,
@@ -314,7 +162,7 @@ export function Tabs({
  * Tabs must be either direct children of `TabList`, included via `Array.prototype.map`,
  * or wrapped in Fragments — any other wrapper component will not receive an index.
  */
-export function TabList({ children, ...props }: TabListProps & ComponentProps<typeof Box>) {
+export function TabList({ children, className, ...props }: TabListProps & ComponentProps<typeof Box>) {
   const { variant } = useTabsContext();
 
   let tabIndex = 0;
@@ -330,9 +178,9 @@ export function TabList({ children, ...props }: TabListProps & ComponentProps<ty
 
   return (
     <TabListContext.Provider value={disabledByIndex}>
-      <StyledTabList $variant={variant} role='tablist' {...props}>
+      <Box role='tablist' {...props} className={cx(styles['pui-tabs-list'], className)} data-variant={variant}>
         {childrenWithIndex}
-      </StyledTabList>
+      </Box>
     </TabListContext.Provider>
   );
 }
@@ -359,12 +207,13 @@ export function Tab({ children, isDisabled = false, index = 0 }: TabProps) {
   };
 
   return (
-    <StyledTab
-      $variant={variant}
-      $size={size}
+    <button
+      className={styles['pui-tabs-tab']}
+      data-variant={variant}
+      data-size={size}
       data-tone={colorScheme}
-      $isActive={isActive}
-      $isDisabled={isDisabled}
+      data-active={isActive ? '' : undefined}
+      data-disabled={isDisabled ? '' : undefined}
       disabled={isDisabled}
       onClick={() => !isDisabled && setActiveIndex(index)}
       onKeyDown={handleKeyDown}
@@ -374,7 +223,7 @@ export function Tab({ children, isDisabled = false, index = 0 }: TabProps) {
       type='button'
     >
       {children}
-    </StyledTab>
+    </button>
   );
 }
 
@@ -384,7 +233,7 @@ export function Tab({ children, isDisabled = false, index = 0 }: TabProps) {
  * Panels must be either direct children of `TabPanels`, included via `Array.prototype.map`,
  * or wrapped in Fragments — any other wrapper component will not receive an index.
  */
-export function TabPanels({ children, ...props }: TabPanelsProps & ComponentProps<typeof Box>) {
+export function TabPanels({ children, className, ...props }: TabPanelsProps & ComponentProps<typeof Box>) {
   let panelIndex = 0;
   const childrenWithIndex = flattenChildren(children).map((child) => {
     if (isValidElement<TabPanelProps>(child) && child.type === TabPanel) {
@@ -393,17 +242,27 @@ export function TabPanels({ children, ...props }: TabPanelsProps & ComponentProp
     return child;
   });
 
-  return <StyledTabPanels {...props}>{childrenWithIndex}</StyledTabPanels>;
+  return (
+    <Box {...props} className={cx(styles['pui-tabs-panels'], className)}>
+      {childrenWithIndex}
+    </Box>
+  );
 }
 
 /** Renders a tab panel that is visible only when its index matches the active tab. */
-export function TabPanel({ children, index = 0, ...props }: TabPanelProps & ComponentProps<typeof Box>) {
+export function TabPanel({ children, index = 0, className, ...props }: TabPanelProps & ComponentProps<typeof Box>) {
   const { activeIndex } = useTabsContext();
   const isActive = activeIndex === index;
 
   return (
-    <StyledTabPanel $isActive={isActive} role='tabpanel' hidden={!isActive} {...props}>
+    <Box
+      role='tabpanel'
+      hidden={!isActive}
+      {...props}
+      className={cx(styles['pui-tabs-panel'], className)}
+      data-active={isActive ? '' : undefined}
+    >
       {children}
-    </StyledTabPanel>
+    </Box>
   );
 }

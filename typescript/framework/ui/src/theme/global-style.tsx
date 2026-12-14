@@ -1,21 +1,28 @@
 'use client';
 
-import { css, Global } from '../emotion';
-import { useEffect } from 'react';
-import { createTheme } from './default';
+import { useContext, useMemo } from 'react';
+import { ThemeContext } from './context';
+import { darkTheme as defaultDarkTheme, defaultTheme as defaultLightTheme } from './default';
 import { useTheme } from './hook';
+import { useColorModeAttribute, useThemeStylesheet } from './stylesheet';
 import type { ColorPalette, Theme } from './theme';
-import { toneColorVars } from './tones';
+import { RAMP_STEPS, RAMPS, toneColorVars, toneStateVars } from './tones';
 
-const SCALE_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
+/** The cascade layer of the global stylesheet: every unlayered rule outranks its rules. */
+const THEME_LAYER = 'putnami-base';
+
+/** Emits `--<prefix>-50 … --<prefix>-900` custom properties for a color ramp. */
+function scaleVars(prefix: string, scale: ColorPalette): string {
+  return RAMP_STEPS.map((step) => `--${prefix}-${step}: ${scale[step]};`).join('\n          ');
+}
 
 /**
- * Emits `--<prefix>-50 … --<prefix>-900` custom properties for a color ramp.
- * Raw ramps are mode-independent: components should prefer the semantic tokens,
- * but the ramps are exposed for data viz (charts, heat maps) and the chart palette.
+ * Emits the ramp of each tone, and of `gray`, from one resolved palette:
+ * `--color-<ramp>-50 … --color-<ramp>-900`. Each mode declares its own, so a ramp step
+ * such as `secondary.500` follows the palette and the color mode.
  */
-function scaleVars(prefix: string, scale: ColorPalette): string {
-  return SCALE_STEPS.map((step) => `--${prefix}-${step}: ${scale[step]};`).join('\n          ');
+function paletteRampVars(colors: Theme['colors']): string {
+  return RAMPS.map((ramp) => scaleVars(`color-${ramp}`, colors[ramp])).join('\n          ');
 }
 
 /** Emits semantic color properties for one resolved color palette. */
@@ -34,55 +41,56 @@ export function semanticColorVars(colors: Theme['colors']): string {
     --color-primary-dark: ${colors.primary.dark};
     --color-on-primary: ${colors.primary.contrastText};
     --color-secondary: ${colors.secondary.main};
+    --color-secondary-light: ${colors.secondary.light};
+    --color-secondary-dark: ${colors.secondary.dark};
     --color-on-secondary: ${colors.secondary.contrastText};
     --color-error: ${colors.error.main};
+    --color-error-light: ${colors.error.light};
+    --color-error-dark: ${colors.error.dark};
     --color-on-error: ${colors.error.contrastText};
     --color-success: ${colors.success.main};
+    --color-success-light: ${colors.success.light};
+    --color-success-dark: ${colors.success.dark};
     --color-on-success: ${colors.success.contrastText};
     --color-warning: ${colors.warning.main};
+    --color-warning-light: ${colors.warning.light};
+    --color-warning-dark: ${colors.warning.dark};
     --color-on-warning: ${colors.warning.contrastText};
     --color-info: ${colors.info.main};
+    --color-info-light: ${colors.info.light};
+    --color-info-dark: ${colors.info.dark};
     --color-on-info: ${colors.info.contrastText};
-    --color-info-dark: ${colors.info.dark};`;
+    ${toneStateVars(colors)}`;
 }
 
-/** Props for the global-style palette overrides. */
-export interface GlobalStylesProps {
-  lightTheme?: Theme;
-  darkTheme?: Theme;
-}
-
-/** Renders global CSS reset, typography, design tokens, and CSS custom properties for light/dark modes. */
-export function GlobalStyles({
-  lightTheme = createTheme('light'),
-  darkTheme = createTheme('dark'),
-}: GlobalStylesProps = {}) {
-  const theme = useTheme<Theme>();
+/**
+ * The global stylesheet: the reset, the typography, the design tokens as custom
+ * properties, the semantic colors and the tone ramps of both palettes (the dark ones under
+ * `html[data-color-mode='dark']`), the tone tints, the terminal surface and the utility
+ * classes. The mode-independent tokens come from the light theme. Every rule is in the
+ * cascade layer `putnami-base`, so every unlayered rule of a component or a page outranks
+ * it, whatever its specificity and wherever the stylesheet lands in the document.
+ */
+export function globalStylesheet(lightTheme: Theme, darkTheme: Theme): string {
+  const theme = lightTheme;
   const { fontSizes, fontWeights, lineHeights } = theme.typography;
   const term = theme.terminal;
   const lightColors = lightTheme.colors;
   const darkColors = darkTheme.colors;
 
-  // Set data-color-mode on html element for CSS-based theme detection.
-  // This drives all color switching via attribute selectors in the static CSS below.
-  useEffect(() => {
-    document.documentElement.dataset['colorMode'] = theme.colorMode;
-    document.documentElement.style.colorScheme = theme.colorMode;
-  }, [theme.colorMode]);
-
-  return (
-    <Global
-      styles={css`
+  return `
+      @layer ${THEME_LAYER} {
         /* ——— Light mode (default) ——— */
         :root {
           color-scheme: light;
 
           ${semanticColorVars(lightColors)}
+          ${paletteRampVars(lightColors)}
           ${toneColorVars()}
           /* The scrim under a modal surface, such as a modal or a drawer. */
           --color-overlay: rgba(0, 0, 0, 0.5);
 
-          /* Raw color ramps (50–900) — mode-independent, for charts / data viz */
+          /* Raw color ramps (50–900) of the light palette, by hue — mode-independent, for charts / data viz */
           ${scaleVars('teal', lightColors.primary)}
           ${scaleVars('neutral', lightColors.gray)}
           ${scaleVars('red', lightColors.error)}
@@ -237,6 +245,7 @@ export function GlobalStyles({
           color-scheme: dark;
 
           ${semanticColorVars(darkColors)}
+          ${paletteRampVars(darkColors)}
 
           /* Chart palette — dark mode (brighter hues for contrast) */
           --chart-1: var(--teal-400);
@@ -395,11 +404,11 @@ export function GlobalStyles({
          * Focus-visible policy. Mouse clicks never paint a ring; keyboard nav
          * always does. Inputs opt out here and supply their own inner ring.
          */
-        :focus {
+        :where(:focus) {
           outline: none;
         }
 
-        :focus-visible {
+        :where(:focus-visible) {
           outline: 2px solid var(--color-primary);
           outline-offset: 2px;
           border-radius: var(--radius-sm);
@@ -516,6 +525,8 @@ export function GlobalStyles({
 
         /*
          * Reduced motion. Collapses every transition/animation to near-zero.
+         * An important declaration of a layer outranks every unlayered one, so
+         * this holds over the animations of every component and page.
          * The hero terminal typewriter — the brand's one animated artifact —
          * checks this media query in JS and renders its lines instantly.
          */
@@ -529,7 +540,32 @@ export function GlobalStyles({
             scroll-behavior: auto !important;
           }
         }
-      `}
-    />
-  );
+      }
+      `;
+}
+
+/** Props for the global-style palette overrides. */
+export interface GlobalStylesProps {
+  lightTheme?: Theme;
+  darkTheme?: Theme;
+}
+
+/**
+ * Delivers the global stylesheet of the given themes, by default those of the nearest
+ * `ThemeProvider`, else the default ones: in one `<style data-putnami-theme>` of the
+ * document head, written by the server render and kept current in the browser. It also
+ * sets `data-color-mode` on `<html>` from the current theme. `ThemeProvider` delivers
+ * its own stylesheet; render this inside it only to override the palettes it uses. The
+ * innermost owner of the stylesheet wins, on the server and in the browser alike, so a
+ * `GlobalStyles` inside a `ThemeProvider` replaces the provider's stylesheet.
+ */
+export function GlobalStyles({ lightTheme, darkTheme }: GlobalStylesProps = {}) {
+  const resolved = useContext(ThemeContext);
+  const theme = useTheme<Theme>();
+  const light = lightTheme ?? resolved?.lightTheme ?? defaultLightTheme;
+  const dark = darkTheme ?? resolved?.darkTheme ?? defaultDarkTheme;
+  const text = useMemo(() => globalStylesheet(light, dark), [light, dark]);
+  const depth = useThemeStylesheet(text);
+  useColorModeAttribute(theme.colorMode, depth, false);
+  return null;
 }

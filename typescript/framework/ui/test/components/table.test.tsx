@@ -73,8 +73,53 @@ describe('Table parts', () => {
       expect(html).toMatch(/<thead data-part="head"/);
       expect(html).toMatch(/<tr id="header-row"/);
       expect(html).toMatch(/<tbody aria-live="polite"/);
-      expect(html).toMatch(/<tr data-row-id="r1" aria-current="true" data-selected="true"/);
+      expect(html).toMatch(/<tr data-row-id="r1" aria-current="true" class="[^"]*" data-selected="true"/);
       expect(html).toMatch(/<tfoot title="Totals"/);
     },
   );
+});
+
+describe('Table styling', () => {
+  test('the variant, size, row and cell states are data attributes', () => {
+    const html = render(
+      <Table variant='striped' size='sm' className='mine' mb='md'>
+        <Thead className='head'>
+          <Tr>
+            <Th isNumeric isSortable sortDirection='asc'>
+              Count
+            </Th>
+            <Th>Name</Th>
+          </Tr>
+        </Thead>
+        <Tbody>
+          <Tr isSelected className='row'>
+            <Td isNumeric>1</Td>
+            <Td>Row</Td>
+          </Tr>
+        </Tbody>
+      </Table>,
+    );
+    expect(html).toContain('class="pui-box pui-table-container mine"');
+    expect(html).toContain('class="pui-table" data-variant="striped" data-size="sm"');
+    expect(html).toContain('class="pui-table-head head"');
+    expect(html).toContain('class="pui-table-header-cell" data-numeric="true" data-sortable="true"');
+    expect(html).toContain('class="pui-table-sort-icon" data-sorted=""');
+    expect(html).toContain('class="pui-table-row row" data-selected="true"');
+    expect(html).toContain('class="pui-table-cell" data-numeric="true"');
+    expect(html.match(/data-numeric/g)).toHaveLength(2);
+  });
+
+  test('an unsorted sortable header dims its icon', () => {
+    const html = render(
+      <Table>
+        <Thead>
+          <Tr>
+            <Th isSortable>Name</Th>
+          </Tr>
+        </Thead>
+      </Table>,
+    );
+    expect(html).toContain('class="pui-table-sort-icon"');
+    expect(html).not.toContain('data-sorted');
+  });
 });

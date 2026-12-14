@@ -13,3 +13,10 @@ describe('CopyButton', () => {
     expect(html).toContain('<rect x="9" y="9" width="13" height="13" rx="2" ry="2"');
   });
 });
+
+describe('CopyButton styling', () => {
+  test("is a Box with its own class and the caller's", () => {
+    const html = render(<CopyButton text='x' className='mine' />);
+    expect(html).toContain('class="pui-box pui-copy-button mine"');
+  });
+});

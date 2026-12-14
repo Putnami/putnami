@@ -22,6 +22,7 @@ func TestUnreachableClass(t *testing.T) {
 		"README.md":                 true,
 		"doc/guide.md":              true,
 		"src/index.ts":              false,
+		"src/button.module.css":     false,
 		"src/test/helpers.ts":       false,
 		"src/features/area.ts":      false,
 		"package.json":              false,

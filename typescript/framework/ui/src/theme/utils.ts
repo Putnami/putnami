@@ -1,4 +1,5 @@
 import type { Theme } from './theme';
+import { RAMP_STEPS, RAMPS, TONES } from './tones';
 
 function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -66,13 +67,17 @@ const COLOR_VARIABLES: Record<string, string> = {
   'text.primary': '--color-text',
   'text.secondary': '--color-text-muted',
   'text.disabled': '--color-text-dim',
-  'primary.light': '--color-primary-light',
-  'primary.dark': '--color-primary-dark',
-  'info.dark': '--color-info-dark',
 };
-for (const tone of ['primary', 'secondary', 'error', 'success', 'warning', 'info']) {
+
+// Each ramp of the palette of each mode: `<ramp>.<step>` is `--color-<ramp>-<step>`.
+for (const ramp of RAMPS) {
+  for (const step of RAMP_STEPS) COLOR_VARIABLES[`${ramp}.${step}`] = `--color-${ramp}-${step}`;
+}
+for (const tone of TONES) {
   COLOR_VARIABLES[tone] = `--color-${tone}`;
   COLOR_VARIABLES[`${tone}.main`] = `--color-${tone}`;
+  COLOR_VARIABLES[`${tone}.light`] = `--color-${tone}-light`;
+  COLOR_VARIABLES[`${tone}.dark`] = `--color-${tone}-dark`;
   COLOR_VARIABLES[`${tone}.contrastText`] = `--color-on-${tone}`;
 }
 

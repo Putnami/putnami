@@ -1,11 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import createCache from '@emotion/cache';
-import { CacheProvider, ThemeProvider as EmotionThemeProvider } from '@emotion/react';
 import { specTest } from '@putnami/runtime/spectest';
 import type { ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import {
   Alert,
   Avatar,
@@ -64,33 +61,26 @@ import {
 } from '../../src/components';
 import { Box, Container, Flex, Grid, Page } from '../../src/layout';
 import { createTheme } from '../../src/theme/default';
-import { TONE_MIX, TONES, toneColorVars } from '../../src/theme/tones';
-import { ColorModeContext } from '../../src/theme/provider';
+import { semanticColorVars } from '../../src/theme/global-style';
+import { TONE_MIX, TONE_STATE_MIX, TONES, toneColorVars } from '../../src/theme/tones';
 import type { ResolvedColorMode } from '../../src/theme/theme';
+import { render } from './render';
 
 const FEATURE = 'typescript/ui-system';
 
 /**
- * Renders `ui` with the theme of one mode. Emotion hashes a class from its
- * serialized styles, so the same markup in both modes means the same styles too.
+ * Renders `ui` under a `ThemeProvider` of one mode. The classes are static, so the same
+ * markup in both modes means the same styles too.
  */
-function renderInMode(ui: ReactElement, mode: ResolvedColorMode): string {
-  return renderToStaticMarkup(
-    <ColorModeContext.Provider value={{ colorMode: mode, resolvedColorMode: mode, setColorMode: () => {} }}>
-      <CacheProvider value={createCache({ key: 'css' })}>
-        <EmotionThemeProvider theme={createTheme(mode)}>{ui}</EmotionThemeProvider>
-      </CacheProvider>
-    </ColorModeContext.Provider>,
-  );
-}
+const renderInMode = (ui: ReactElement, mode: ResolvedColorMode): string => render(ui, mode);
 
 const SOURCE_DIRS = ['components', 'layout'].map((dir) => join(import.meta.dir, '../../src', dir));
 
-/** The component sources, by file name. */
+/** The component sources, scripts and CSS Modules, by file name. */
 function componentSources(): Array<[string, string]> {
   return SOURCE_DIRS.flatMap((dir) =>
     readdirSync(dir)
-      .filter((file) => /\.tsx?$/.test(file) && file !== 'index.ts')
+      .filter((file) => (/\.tsx?$/.test(file) && file !== 'index.ts') || file.endsWith('.module.css'))
       .map((file): [string, string] => [file, readFileSync(join(dir, file), 'utf8')]),
   );
 }
@@ -343,6 +333,7 @@ describe('component colors', () => {
     () => {
       const sources = componentSources();
       expect(sources.length).toBeGreaterThan(30);
+      expect(sources.filter(([file]) => file.endsWith('.module.css')).length).toBeGreaterThan(10);
       for (const [file, source] of sources) {
         const code = stripVarFallbacks(stripComments(source));
         // Avatar picks one of its fixed identity colors from a name, the same in every mode, on purpose.
@@ -384,6 +375,47 @@ function contrast(a: [number, number, number], b: [number, number, number]): num
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** The share of the tone and the color it mixes with, of the `--color-<tone>-<state>` declaration of `css`. */
+function stateMix(css: string, tone: string, state: 'hover' | 'active'): { percent: number; target: string } {
+  const declaration = new RegExp(
+    `--color-${tone}-${state}: color-mix\\(in srgb, var\\(--color-${tone}\\) (\\d+)%, (#[0-9a-f]{6})\\);`,
+  ).exec(css);
+  expect({ tone, state, declared: Boolean(declaration) }).toEqual({ tone, state, declared: true });
+  return { percent: Number(declaration?.[1]), target: declaration?.[2] ?? '' };
+}
+
+describe('solid tones', () => {
+  specTest(
+    'keeps the text on each tone at a 4.5:1 contrast in both default palettes, at rest, on hover and when pressed',
+    { feature: FEATURE, requirement: 'mode-reactive-colors', check: 'every-tone-keeps-its-contrast' },
+    () => {
+      const button = readFileSync(join(import.meta.dir, '../../src/components/button.module.css'), 'utf8');
+      expect(button).toMatch(/\[data-variant='solid'\]:hover[^{]*\{\s*background: var\(--ui-tone-hover\);/);
+      expect(button).toMatch(/\[data-variant='solid'\]:active[^{]*\{\s*background: var\(--ui-tone-active\);/);
+      for (const mode of ['light', 'dark'] as const) {
+        const { colors } = createTheme(mode);
+        const css = semanticColorVars(colors);
+        for (const tone of TONES) {
+          const base = hex(colors[tone].main);
+          const text = hex(colors[tone].contrastText);
+          const hover = stateMix(css, tone, 'hover');
+          const active = stateMix(css, tone, 'active');
+          expect([hover.percent, active.percent]).toEqual([TONE_STATE_MIX.hover, TONE_STATE_MIX.active]);
+          const states = {
+            rest: base,
+            hover: mix(base, hex(hover.target), hover.percent),
+            active: mix(base, hex(active.target), active.percent),
+          };
+          for (const [state, background] of Object.entries(states)) {
+            const ratio = contrast(text, background);
+            expect({ mode, tone, state, ok: ratio >= 4.5 }).toEqual({ mode, tone, state, ok: true });
+          }
+        }
+      }
+    },
+  );
+});
+
 describe('tone tints', () => {
   specTest(
     'derives each tone tint from the tone and the page background and text properties',
@@ -406,6 +438,32 @@ describe('tone tints', () => {
         );
       }
       expect(css).not.toMatch(COLOR_LITERAL);
+    },
+  );
+
+  specTest(
+    'binds the local tone properties of every tone to its theme properties, in one static rule each',
+    {
+      feature: FEATURE,
+      requirement: 'mode-reactive-colors',
+      check: 'every-tone-binds-the-local-tone-properties',
+    },
+    () => {
+      const css = readFileSync(join(import.meta.dir, '../../src/components/tone.module.css'), 'utf8');
+      const rule = (tone: string) => {
+        const start = css.indexOf(`.pui-tone[data-tone='${tone}'] {`);
+        expect({ tone, declared: start > -1 }).toEqual({ tone, declared: true });
+        return css.slice(start, css.indexOf('}', start));
+      };
+      for (const tone of TONES) {
+        const body = rule(tone);
+        expect(body).toContain(`--ui-tone: var(--color-${tone});`);
+        expect(body).toContain(`--ui-tone-contrast: var(--color-on-${tone});`);
+        for (const tint of ['soft', 'line', 'text', 'hover', 'active'])
+          expect(body).toContain(`--ui-tone-${tint}: var(--color-${tone}-${tint});`);
+      }
+      expect(rule('gray')).toContain('--ui-tone: var(--color-text-muted);');
+      expect(css.match(/\[data-tone='/g)?.length).toBe(TONES.length + 1);
     },
   );
 

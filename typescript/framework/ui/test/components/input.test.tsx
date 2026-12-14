@@ -24,3 +24,19 @@ describe('Input', () => {
     expect(html).toContain('Right');
   });
 });
+
+describe('Input styling', () => {
+  test("states and layout are data attributes of the wrapper, the class of the field is the caller's to extend", () => {
+    const html = render(
+      <Input size='lg' variant='flushed' fullWidth isInvalid isDisabled leftElement='L' className='mine' />,
+    );
+    expect(html).toContain('data-size="lg" data-variant="flushed" data-full-width="" data-invalid="" data-disabled=""');
+    expect(html).toContain('data-has-left=""');
+    expect(html).not.toContain('data-has-right');
+    expect(html).toContain('class="pui-input-field mine"');
+    expect(html).toContain('class="pui-input-element" data-position="left"');
+    const plain = render(<Input />);
+    expect(plain).toContain('data-size="md" data-variant="outline"');
+    expect(plain).not.toMatch(/data-(full-width|invalid|disabled)/);
+  });
+});

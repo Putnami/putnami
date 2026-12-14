@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Children, isValidElement } from 'react';
-import { css, styled } from '../emotion';
+import { cx } from '../class-names';
+import styles from './breadcrumb.module.css';
 
 /** Props for the Breadcrumb component, a navigation trail showing page hierarchy. */
 export interface BreadcrumbProps {
@@ -26,54 +27,6 @@ export interface BreadcrumbLinkProps {
   onClick?: () => void;
 }
 
-const StyledBreadcrumb = styled.nav`
-  font-family: var(--font-sans);
-  font-size: 0.9rem;
-`;
-
-const BreadcrumbList = styled.ol<{ $spacing: string }>`
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  gap: ${({ $spacing }) => $spacing};
-`;
-
-const StyledBreadcrumbItem = styled.li`
-  display: flex;
-  align-items: center;
-`;
-
-const Separator = styled.span`
-  display: flex;
-  align-items: center;
-  color: var(--color-text-muted);
-  user-select: none;
-`;
-
-const StyledBreadcrumbLink = styled.a<{ $isCurrentPage?: boolean }>`
-  color: var(--color-text-muted);
-  text-decoration: none;
-  transition: color var(--transition-fast);
-
-  ${({ $isCurrentPage }) =>
-    $isCurrentPage
-      ? css`
-          color: var(--color-text);
-          font-weight: 500;
-          cursor: default;
-          pointer-events: none;
-        `
-      : css`
-          &:hover {
-            color: var(--color-text);
-            text-decoration: underline;
-          }
-        `}
-`;
-
 const defaultSeparator = (
   <svg
     width='16'
@@ -96,19 +49,21 @@ export function Breadcrumb({ separator = defaultSeparator, spacing = 'var(--spac
   const items = Children.toArray(children).filter(isValidElement);
 
   return (
-    <StyledBreadcrumb aria-label='Breadcrumb'>
-      <BreadcrumbList $spacing={spacing}>
+    <nav className={styles['pui-breadcrumb']} aria-label='Breadcrumb'>
+      <ol className={styles['pui-breadcrumb-list']} style={{ gap: spacing }}>
         {items.map((child, index) => {
           const itemKey = isValidElement(child) && child.key !== null ? String(child.key) : `crumb-${index}`;
           return (
-            <StyledBreadcrumbItem key={itemKey}>
+            <li key={itemKey} className={styles['pui-breadcrumb-item']}>
               {child}
-              {index < items.length - 1 ? <Separator>{separator}</Separator> : null}
-            </StyledBreadcrumbItem>
+              {index < items.length - 1 ? (
+                <span className={styles['pui-breadcrumb-separator']}>{separator}</span>
+              ) : null}
+            </li>
           );
         })}
-      </BreadcrumbList>
-    </StyledBreadcrumb>
+      </ol>
+    </nav>
   );
 }
 
@@ -121,14 +76,14 @@ export function BreadcrumbItem({ children, className }: BreadcrumbItemProps) {
 export function BreadcrumbLink({ href, isCurrentPage, children, className, onClick }: BreadcrumbLinkProps) {
   const ariaCurrent = isCurrentPage ? ('page' as const) : undefined;
   return (
-    <StyledBreadcrumbLink
+    <a
       href={isCurrentPage ? undefined : (href ?? '')}
-      $isCurrentPage={isCurrentPage}
-      className={className}
+      className={cx(styles['pui-breadcrumb-link'], className)}
+      data-current={isCurrentPage ? '' : undefined}
       onClick={onClick}
       aria-current={ariaCurrent}
     >
       {children}
-    </StyledBreadcrumbLink>
+    </a>
   );
 }

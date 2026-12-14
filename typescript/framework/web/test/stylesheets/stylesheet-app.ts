@@ -11,11 +11,15 @@ export const packageRoot = join(import.meta.dir, '..', '..');
 export const workspaceRoot = join(packageRoot, '..', '..', '..');
 const fixtureRoot = join(packageRoot, 'test', 'fixtures', 'stylesheet-app');
 
-/** Copy the fixture into `projectRoot` and run the web build hook on it. */
+/**
+ * Copy the fixture into `projectRoot` and run the web build hook on it. `links` names packages to
+ * link into its `node_modules`, by name, to their directories, as a workspace links its packages.
+ */
 export function generateStylesheetApp(
   projectRoot: string,
   files: Record<string, string> = {},
   remove: string[] = [],
+  links: Record<string, string> = {},
 ): void {
   rmSync(projectRoot, { recursive: true, force: true });
   mkdirSync(projectRoot, { recursive: true });
@@ -43,6 +47,10 @@ export function generateStylesheetApp(
   }
   for (const name of ['react', 'react-dom']) {
     symlinkSync(join(packageRoot, 'node_modules', name), join(modules, name), 'junction');
+  }
+  for (const [name, target] of Object.entries(links)) {
+    mkdirSync(join(modules, name, '..'), { recursive: true });
+    symlinkSync(target, join(modules, name), 'junction');
   }
   const contextPath = join(projectRoot, 'context.json');
   writeFileSync(

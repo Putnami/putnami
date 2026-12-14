@@ -40,4 +40,32 @@ describe('Text', () => {
   test('passes a custom color through untouched', () => {
     expect(render(<Text color='rebeccapurple'>Body</Text>)).not.toBe(render(<Text color='primary'>Body</Text>));
   });
+
+  test('reads its size, weight and color from the theme custom properties', () => {
+    const html = render(
+      <Text size={['sm', 'lg']} weight='bold' color='error' align='center'>
+        Body
+      </Text>,
+    );
+    expect(html).toContain('class="pui-box pui-text pui-text-body"');
+    expect(html).toContain('data-weight="bold"');
+    expect(html).toContain('--ui-font-size:var(--fs-sm);--ui-font-size-sm:var(--fs-lg)');
+    expect(html).toContain('text-align:center');
+    expect(html).toContain('color:var(--color-error)');
+    expect(render(<Text weight={'heavy' as 'bold'}>Body</Text>)).toContain('data-weight="regular"');
+    expect(render(<Text size={'13px' as 'md'}>Body</Text>)).toContain('font-size:13px');
+  });
+
+  test('clamps its lines through a flag and a custom property, over the display and overflow props', () => {
+    const html = render(
+      <Text lineClamp={2} display='block' overflow='auto'>
+        Body
+      </Text>,
+    );
+    expect(html).toContain('data-line-clamp="true"');
+    expect(html).toContain('--ui-line-clamp:2');
+    expect(html).not.toContain('display:block');
+    expect(html).not.toContain('overflow:auto');
+    expect(render(<Text truncate>Body</Text>)).toContain('data-truncate="true"');
+  });
 });

@@ -46,4 +46,15 @@ describe('Heading', () => {
     const html = render(<Heading color='rebeccapurple'>Title</Heading>);
     expect(html).not.toBe(render(<Heading>Title</Heading>));
   });
+
+  test('is bold, in the text color and at the size of its level by default', () => {
+    const html = render(<Heading level={3}>Title</Heading>);
+    expect(html).toContain('data-weight="bold"');
+    expect(html).toContain('font-size:var(--fs-xl)');
+    expect(html).toContain('color:var(--color-text)');
+    expect(render(<Heading size={['2xl', '3xl', '4xl']}>Title</Heading>)).toContain(
+      '--ui-font-size:var(--fs-2xl);--ui-font-size-sm:var(--fs-3xl);--ui-font-size-md:var(--fs-4xl)',
+    );
+    expect(render(<Heading weight='medium'>Title</Heading>)).toContain('data-weight="medium"');
+  });
 });

@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import { Skeleton, SkeletonText } from '../../src/components/skeleton';
-import { skeletonBlockStyles } from '../../src/components/skeleton.styles';
 import { render } from './render';
+
+/** The stylesheet of a skeleton block: the rules of its module before the lines'. */
+const blockStyles = (): string => {
+  const css = readFileSync(join(import.meta.dir, '../../src/components/skeleton.module.css'), 'utf8');
+  return css.slice(0, css.indexOf('.pui-skeleton-lines {'));
+};
 
 const FEATURE = 'typescript/ui-system';
 
@@ -22,7 +29,7 @@ describe('Skeleton', () => {
     'runs its shimmer only when the reader allows motion',
     { feature: FEATURE, requirement: 'script-free-rendering', check: 'skeleton-motion-stops-under-reduced-motion' },
     () => {
-      const styles = skeletonBlockStyles.styles;
+      const styles = blockStyles();
       const motion = styles.indexOf('@media (prefers-reduced-motion: no-preference)');
       expect(motion).toBeGreaterThan(-1);
       expect(styles.indexOf('animation')).toBeGreaterThan(motion);
@@ -65,7 +72,7 @@ describe('Skeleton', () => {
   });
 
   test('styles read theme variables only', () => {
-    expect(skeletonBlockStyles.styles).toContain('var(--color-surface-hover)');
-    expect(skeletonBlockStyles.styles).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    expect(blockStyles()).toContain('var(--color-surface-hover)');
+    expect(blockStyles()).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 });

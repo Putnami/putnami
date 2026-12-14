@@ -106,3 +106,23 @@ describe('Modal', () => {
     expect(closeCalls).toBe(0);
   });
 });
+
+describe('Modal styling', () => {
+  test('the size is a data attribute, the overlay and the sections have their own class', () => {
+    const html = render(
+      <Modal isOpen={true} onClose={() => {}} size='full' className='mine'>
+        <ModalHeader className='head'>Header</ModalHeader>
+        <ModalBody>Content</ModalBody>
+        <ModalFooter>Footer</ModalFooter>
+        <ModalCloseButton onClose={() => {}} className='x' />
+      </Modal>,
+    );
+    expect(html).toContain('<div class="pui-modal-overlay"></div>');
+    expect(html).toContain('class="pui-modal mine" data-size="full"');
+    expect(html).toContain('class="pui-modal-header head"');
+    expect(html).toContain('class="pui-modal-body"');
+    expect(html).toContain('class="pui-modal-footer"');
+    expect(html).toContain('class="pui-modal-close x"');
+    expect(render(<Modal isOpen onClose={() => {}} />)).toContain('data-size="md"');
+  });
+});

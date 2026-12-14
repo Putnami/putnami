@@ -12,4 +12,11 @@ describe('Divider', () => {
     const html = render(<Divider orientation='vertical' />);
     expect(html).toContain('aria-orientation="vertical"');
   });
+
+  test('carries its variant as a data attribute and its thickness and color as custom properties', () => {
+    const html = render(<Divider variant='dotted' thickness='2px' color='var(--color-primary)' className='mine' />);
+    expect(html).toBe(
+      '<hr class="pui-divider mine" style="--ui-divider-thickness:2px;--ui-divider-color:var(--color-primary)" data-variant="dotted" aria-orientation="horizontal"/>',
+    );
+  });
 });

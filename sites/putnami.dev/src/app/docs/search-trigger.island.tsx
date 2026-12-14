@@ -1,5 +1,5 @@
-import { styled } from '@putnami/ui';
 import { island } from '@putnami/web';
+import styles from './search-trigger.module.css';
 
 /**
  * The docs-hub search field. A static page ships zero JS, so this prominent
@@ -10,14 +10,14 @@ import { island } from '@putnami/web';
 function HubSearch() {
   const openPalette = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
   return (
-    <Trigger type='button' onClick={openPalette} aria-label='Search the documentation'>
+    <button className={styles.trigger} type='button' onClick={openPalette} aria-label='Search the documentation'>
       <SearchIcon />
-      <span className='label'>Search across every tool…</span>
-      <span className='kbd'>
+      <span className={styles.label}>Search across every tool…</span>
+      <span className={styles.kbd}>
         <kbd>⌘</kbd>
         <kbd>K</kbd>
       </span>
-    </Trigger>
+    </button>
   );
 }
 
@@ -39,48 +39,5 @@ function SearchIcon() {
     </svg>
   );
 }
-
-const Trigger = styled.button`
-  width: 100%;
-  max-width: 560px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 52px;
-  padding: 0 18px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  color: var(--color-text-dim);
-  font-family: var(--font-sans);
-  transition: all var(--transition-fast);
-  text-align: left;
-
-  &:hover {
-    border-color: var(--color-text-dim);
-  }
-
-  .label {
-    flex: 1;
-    font-size: 0.95rem;
-    color: var(--color-text-muted);
-  }
-
-  .kbd {
-    display: flex;
-    gap: 3px;
-  }
-
-  kbd {
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    padding: 2px 7px;
-    color: var(--color-text-muted);
-  }
-`;
 
 export default island().load('idle').render(HubSearch);

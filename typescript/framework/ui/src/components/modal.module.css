@@ -1,0 +1,125 @@
+.pui-modal-overlay {
+	position: fixed;
+	inset: 0;
+	background: var(--color-overlay);
+	z-index: 1000;
+	animation: pui-modal-fade-in 0.2s ease-out;
+}
+
+.pui-modal {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	z-index: 1001;
+	width: 90%;
+	max-height: calc(100vh - 64px);
+	background: var(--color-bg);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-xl);
+	display: flex;
+	flex-direction: column;
+	animation: pui-modal-slide-in 0.2s ease-out;
+	max-width: 500px;
+}
+
+.pui-modal[data-size='sm'] {
+	max-width: 400px;
+}
+
+.pui-modal[data-size='md'] {
+	max-width: 500px;
+}
+
+.pui-modal[data-size='lg'] {
+	max-width: 700px;
+}
+
+.pui-modal[data-size='xl'] {
+	max-width: 900px;
+}
+
+.pui-modal[data-size='full'] {
+	max-width: calc(100vw - 32px);
+	max-height: calc(100vh - 32px);
+	border-radius: var(--radius-md);
+}
+
+.pui-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-lg);
+	border-bottom: 1px solid var(--color-border);
+	font-family: var(--font-sans);
+	font-weight: 600;
+	font-size: 1.125rem;
+	color: var(--color-text);
+}
+
+.pui-modal-body {
+	flex: 1;
+	padding: var(--space-lg);
+	overflow-y: auto;
+	font-family: var(--font-sans);
+	color: var(--color-text);
+}
+
+.pui-modal-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-sm);
+	padding: var(--space-lg);
+	border-top: 1px solid var(--color-border);
+}
+
+.pui-modal-close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	background: transparent;
+	border: none;
+	border-radius: var(--radius-md);
+	cursor: pointer;
+	color: var(--color-text-muted);
+	transition: all var(--transition-fast);
+}
+
+.pui-modal-close:hover {
+	background: var(--color-surface-hover);
+	color: var(--color-text);
+}
+
+.pui-modal-close:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+.pui-modal-close svg {
+	width: 20px;
+	height: 20px;
+}
+
+@keyframes pui-modal-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes pui-modal-slide-in {
+	from {
+		opacity: 0;
+		transform: translate(-50%, -48%) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: translate(-50%, -50%) scale(1);
+	}
+}

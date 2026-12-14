@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { deepMerge, getColor, getSpacing, getThemeValue } from '../../src/theme/utils';
+import { deepMerge, getColor, getColorStyle, getSpacing, getThemeValue } from '../../src/theme/utils';
 import { defaultTheme, darkTheme } from '../../src/theme/default';
 
 describe('deepMerge', () => {
@@ -165,6 +165,52 @@ describe('getColor', () => {
 
   it('returns css color strings unchanged', () => {
     expect(getColor(defaultTheme, 'rgb(255,0,0)')).toBe('rgb(255,0,0)');
+  });
+});
+
+describe('getColorStyle', () => {
+  const tones = ['primary', 'secondary', 'error', 'success', 'warning', 'info'] as const;
+
+  it('maps the semantic page tokens to their custom properties', () => {
+    expect(getColorStyle(defaultTheme, 'background')).toBe('var(--color-bg)');
+    expect(getColorStyle(defaultTheme, 'surfaceHover')).toBe('var(--color-surface-hover)');
+    expect(getColorStyle(defaultTheme, 'text.secondary')).toBe('var(--color-text-muted)');
+  });
+
+  it('maps the main, light, dark and contrast text of every tone to custom properties', () => {
+    for (const tone of tones) {
+      expect(getColorStyle(defaultTheme, tone)).toBe(`var(--color-${tone})`);
+      expect(getColorStyle(defaultTheme, `${tone}.main`)).toBe(`var(--color-${tone})`);
+      expect(getColorStyle(defaultTheme, `${tone}.light`)).toBe(`var(--color-${tone}-light)`);
+      expect(getColorStyle(defaultTheme, `${tone}.dark`)).toBe(`var(--color-${tone}-dark)`);
+      expect(getColorStyle(defaultTheme, `${tone}.contrastText`)).toBe(`var(--color-on-${tone})`);
+    }
+  });
+
+  it("maps every ramp step of a tone and of gray to the ramp of the palette's own custom properties", () => {
+    for (const ramp of [...tones, 'gray']) {
+      for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]) {
+        expect(getColorStyle(defaultTheme, `${ramp}.${step}`)).toBe(`var(--color-${ramp}-${step})`);
+      }
+    }
+    expect(getColorStyle(defaultTheme, 'secondary.500')).toBe('var(--color-secondary-500)');
+    expect(getColorStyle(defaultTheme, 'gray.200')).toBe('var(--color-gray-200)');
+  });
+
+  it('resolves the same custom property in both modes', () => {
+    for (const token of ['error.light', 'success.dark', 'primary.50', 'gray.200']) {
+      expect(getColorStyle(darkTheme, token)).toBe(getColorStyle(defaultTheme, token));
+    }
+  });
+
+  it('passes a raw CSS value through', () => {
+    expect(getColorStyle(defaultTheme, '#123456')).toBe('#123456');
+    expect(getColorStyle(defaultTheme, 'rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+    expect(getColorStyle(defaultTheme, 'transparent')).toBe('transparent');
+  });
+
+  it('resolves a theme token that has no custom property as getColor does', () => {
+    expect(getColorStyle(defaultTheme, 'white')).toBe('#ffffff');
   });
 });
 

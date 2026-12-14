@@ -1,8 +1,9 @@
 'use client';
 
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
-import { css, keyframes, styled } from '../emotion';
-import { toneProperties } from './tone';
+import { cx } from '../class-names';
+import styles from './toast.module.css';
+import tone from './tone.module.css';
 
 type ToastStatus = 'info' | 'success' | 'warning' | 'error';
 type ToastPosition = 'top' | 'top-right' | 'top-left' | 'bottom' | 'bottom-right' | 'bottom-left';
@@ -37,166 +38,6 @@ export function useToast(): ToastContextValue {
   }
   return context;
 }
-
-const slideIn = keyframes`
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-`;
-
-const slideOut = keyframes`
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-`;
-
-const ToastContainer = styled.div<{ $position: ToastPosition }>`
-  position: fixed;
-  z-index: 1500;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  pointer-events: none;
-  max-width: 400px;
-  width: 100%;
-  padding: var(--space-md);
-
-  ${({ $position }) => {
-    switch ($position) {
-      case 'top':
-        return css`
-          top: 0;
-          left: 50%;
-          transform: translateX(-50%);
-          align-items: center;
-        `;
-      case 'top-right':
-        return css`
-          top: 0;
-          right: 0;
-          align-items: flex-end;
-        `;
-      case 'top-left':
-        return css`
-          top: 0;
-          left: 0;
-          align-items: flex-start;
-        `;
-      case 'bottom':
-        return css`
-          bottom: 0;
-          left: 50%;
-          transform: translateX(-50%);
-          align-items: center;
-          flex-direction: column-reverse;
-        `;
-      case 'bottom-right':
-        return css`
-          bottom: 0;
-          right: 0;
-          align-items: flex-end;
-          flex-direction: column-reverse;
-        `;
-      case 'bottom-left':
-        return css`
-          bottom: 0;
-          left: 0;
-          align-items: flex-start;
-          flex-direction: column-reverse;
-        `;
-    }
-  }}
-`;
-
-const ToastItem = styled.div<{ $isExiting?: boolean }>`
-  ${toneProperties}
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  background: var(--color-bg);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1));
-  pointer-events: auto;
-  max-width: 100%;
-  animation: ${slideIn} 0.3s ease-out;
-
-  border-left: 4px solid var(--ui-tone);
-
-  ${({ $isExiting }) =>
-    $isExiting &&
-    css`
-      animation: ${slideOut} 0.2s ease-in forwards;
-    `}
-`;
-
-const IconWrapper = styled.span`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-
-  color: var(--ui-tone);
-
-  svg {
-    width: 100%;
-    height: 100%;
-  }
-`;
-
-const Content = styled.div`
-  flex: 1;
-  min-width: 0;
-`;
-
-const Title = styled.div`
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--color-text);
-`;
-
-const Description = styled.div`
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  margin-top: var(--space-xs);
-`;
-
-const CloseButton = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--color-text-muted);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    color: var(--color-text);
-    background: var(--color-surface-hover);
-  }
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-`;
 
 const statusIcons: Record<ToastStatus, ReactNode> = {
   info: (
@@ -311,22 +152,33 @@ export function ToastProvider({ children, defaultPosition = 'top-right' }: Toast
     <ToastContext.Provider value={{ toast, closeToast, closeAll }}>
       {children}
       {Object.entries(toastsByPosition).map(([position, positionToasts]) => (
-        <ToastContainer key={position} $position={position as ToastPosition}>
+        <div key={position} className={styles['pui-toast-container']} data-position={position}>
           {positionToasts.map((t) => (
-            <ToastItem key={t.id} data-tone={t.status || 'info'} $isExiting={exitingIds.has(t.id)} role='alert'>
-              <IconWrapper>{statusIcons[t.status || 'info']}</IconWrapper>
-              <Content>
-                {!!t.title && <Title>{t.title}</Title>}
-                {!!t.description && <Description>{t.description}</Description>}
-              </Content>
+            <div
+              key={t.id}
+              className={cx(styles['pui-toast'], tone['pui-tone'])}
+              data-tone={t.status || 'info'}
+              data-exiting={exitingIds.has(t.id) ? '' : undefined}
+              role='alert'
+            >
+              <span className={styles['pui-toast-icon']}>{statusIcons[t.status || 'info']}</span>
+              <div className={styles['pui-toast-content']}>
+                {!!t.title && <div className={styles['pui-toast-title']}>{t.title}</div>}
+                {!!t.description && <div className={styles['pui-toast-description']}>{t.description}</div>}
+              </div>
               {t.isClosable ? (
-                <CloseButton onClick={() => closeToast(t.id)} aria-label='Close' type='button'>
+                <button
+                  className={styles['pui-toast-close']}
+                  onClick={() => closeToast(t.id)}
+                  aria-label='Close'
+                  type='button'
+                >
                   {closeIcon}
-                </CloseButton>
+                </button>
               ) : null}
-            </ToastItem>
+            </div>
           ))}
-        </ToastContainer>
+        </div>
       ))}
     </ToastContext.Provider>
   );

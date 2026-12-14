@@ -508,8 +508,7 @@ export async function wrapInHtmlDocument(
       // A crawler waits for every Suspense boundary, so the head it reads
       // holds every contribution, lazy components (PageMeta) included. A
       // browser gets the head and the shell as soon as the shell is ready:
-      // what a boundary adds after that streams with it (lateStylesHtml) or
-      // after the root (lateHeadHtml).
+      // what a boundary adds after that is written after the root (lateHeadHtml).
       if (options.waitForAll) await reactStream.allReady;
 
       // A page's own canonical link and `<Lang>` are known only now.
@@ -562,9 +561,6 @@ export async function wrapInHtmlDocument(
         const { done, value } = await reader.read();
         if (canceled) return;
         if (done) return settle(controller, tail());
-        // Styles a later boundary inserted go before the chunk that shows it.
-        const lateStyles = docHelper.lateStylesHtml();
-        if (lateStyles) controller.enqueue(encoder.encode(lateStyles));
         controller.enqueue(value);
       } catch (error) {
         fail(controller, error);

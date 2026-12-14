@@ -246,6 +246,12 @@ func packageNpm(workspaceRoot string, projectPath string, stable bool, versionIn
 	// TypeScript requires. Runs after path rewriting so exports are already .js.
 	injectExportTypes(pkg, packageDir)
 
+	// A sideEffects declaration must keep the stylesheet imports of the
+	// transpiled entries, or a consumer's bundler drops the package's CSS.
+	if err := declareStylesheetSideEffects(pkg, libOutputPath); err != nil {
+		return nil, err
+	}
+
 	// Write updated package.json
 	if err := project.WritePackageJSON(filepath.Join(packageDir, "package.json"), pkg); err != nil {
 		return nil, fmt.Errorf("writing final package.json: %w", err)

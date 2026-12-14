@@ -2,10 +2,12 @@
 
 import type { ComponentProps, MouseEventHandler, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { styled } from '../emotion';
+import { cx } from '../class-names';
 import type { BoxProps } from '../layout';
+import { omitBoxStyleProps } from '../layout/style-props';
+import styles from './button.module.css';
 import { Spinner } from './spinner';
-import { buttonContentStyles, buttonIconStyles, buttonStyles } from './button.styles';
+import tone from './tone.module.css';
 
 export type ButtonVariant = 'solid' | 'outline' | 'ghost' | 'link';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -26,22 +28,11 @@ export interface ButtonProps extends Omit<BoxProps, 'as' | 'color'> {
   children?: ReactNode;
 }
 
-const StyledButton = styled.button`
-  ${buttonStyles}
-`;
-
-const IconWrapper = styled.span(buttonIconStyles);
-
-const ContentWrapper = styled.span(buttonContentStyles);
-
-const LoadingWrapper = styled.span`
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-`;
-
-/** Renders an interactive button with configurable variant, size, color scheme, and loading state with spinner. */
+/**
+ * Renders an interactive button with configurable variant, size, color scheme, and
+ * loading state with spinner. Its look comes from its variant, size and color scheme:
+ * the Box style props its type takes leave the element unstyled and off the DOM.
+ */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps & ComponentProps<'button'>>(function Button(
   {
     variant = 'solid',
@@ -55,6 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps & ComponentProps
     type = 'button',
     onClick,
     children,
+    className,
     ...props
   },
   ref,
@@ -62,28 +54,29 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps & ComponentProps
   const isDisabled = disabled || loading;
 
   return (
-    <StyledButton
+    <button
       ref={ref}
       type={type}
       disabled={isDisabled}
       onClick={onClick}
       aria-busy={loading}
       aria-disabled={isDisabled}
-      {...props}
+      {...omitBoxStyleProps(props)}
+      className={cx(styles['pui-button'], tone['pui-tone'], className)}
       data-tone={colorScheme}
       data-variant={variant}
       data-size={size}
       data-full-width={fullWidth || undefined}
     >
       {!!loading && (
-        <LoadingWrapper>
+        <span className={styles['pui-button-loading']}>
           <Spinner size={size === 'lg' ? 'md' : 'sm'} />
-        </LoadingWrapper>
+        </span>
       )}
 
-      {!!leftIcon && <IconWrapper>{leftIcon}</IconWrapper>}
-      <ContentWrapper>{children}</ContentWrapper>
-      {!!rightIcon && <IconWrapper>{rightIcon}</IconWrapper>}
-    </StyledButton>
+      {!!leftIcon && <span className={styles['pui-button-icon']}>{leftIcon}</span>}
+      <span className={styles['pui-button-content']}>{children}</span>
+      {!!rightIcon && <span className={styles['pui-button-icon']}>{rightIcon}</span>}
+    </button>
   );
 });

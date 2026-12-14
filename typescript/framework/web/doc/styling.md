@@ -117,5 +117,6 @@ the stylesheet; `source(none)` turns it off; `@source "<path>"` adds a path.
 
 - Inline `<Style>` and `<HeaderLink>` (see [Document Management](document-management.md))
   add a style element or a stylesheet link to the head.
-- `@putnami/ui` styles its components with Emotion, during the render. It
-  stays supported and combines with imported stylesheets.
+- `@putnami/ui` styles its components with static CSS Modules, so it
+  combines with your imported stylesheets: the CSS Module support above
+  delivers its stylesheet too (see its styling guide).

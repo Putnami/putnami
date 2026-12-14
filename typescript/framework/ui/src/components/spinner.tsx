@@ -1,6 +1,7 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithoutRef, CSSProperties } from 'react';
 import { forwardRef } from 'react';
-import { css, keyframes, styled } from '../emotion';
+import { cx } from '../class-names';
+import styles from './spinner.module.css';
 
 type SpinnerSize = 'sm' | 'md' | 'lg';
 
@@ -10,51 +11,21 @@ export interface SpinnerProps extends Omit<ComponentPropsWithoutRef<'span'>, 'co
   color?: string;
 }
 
-const spin = keyframes`
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-`;
-
-const sizeMap: Record<SpinnerSize, string> = {
-  sm: '14px',
-  md: '18px',
-  lg: '24px',
-};
-
-const borderWidthMap: Record<SpinnerSize, string> = {
-  sm: '2px',
-  md: '2px',
-  lg: '3px',
-};
-
-const StyledSpinner = styled.span<{
-  $size: SpinnerSize;
-  $color?: string;
-}>`
-  display: inline-block;
-  width: ${({ $size }) => sizeMap[$size]};
-  height: ${({ $size }) => sizeMap[$size]};
-  border-radius: 50%;
-  border: ${({ $size }) => borderWidthMap[$size]} solid transparent;
-  border-top-color: ${({ $color }) => $color || 'currentColor'};
-  border-right-color: ${({ $color }) => $color || 'currentColor'};
-  animation: ${spin} 0.6s linear infinite;
-
-  ${({ $color }) =>
-    !$color &&
-    css`
-      opacity: 0.8;
-    `}
-`;
-
-/** Renders a circular spinning loading indicator. */
+/** Renders a circular spinning loading indicator, in `color` or, slightly faded, in the text color. */
 export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(function Spinner(
-  { size = 'md', color, ...rest },
+  { size = 'md', color, className, style, ...rest },
   ref,
 ) {
-  return <StyledSpinner ref={ref} $size={size} $color={color} role='status' aria-label='Loading' {...rest} />;
+  return (
+    <span
+      ref={ref}
+      role='status'
+      aria-label='Loading'
+      {...rest}
+      className={cx(styles['pui-spinner'], className)}
+      style={{ ...(color ? { '--ui-spinner-color': color } : {}), ...style } as CSSProperties}
+      data-size={size}
+      data-color={color ? '' : undefined}
+    />
+  );
 });

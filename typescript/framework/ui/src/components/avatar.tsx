@@ -1,6 +1,7 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { css, styled } from '../emotion';
+import { cx } from '../class-names';
+import styles from './avatar.module.css';
 
 type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
@@ -11,15 +12,6 @@ export interface AvatarProps extends ComponentPropsWithoutRef<'div'> {
   size?: AvatarSize;
   icon?: ReactNode;
 }
-
-const sizeStyles: Record<AvatarSize, { size: string; fontSize: string }> = {
-  xs: { size: '24px', fontSize: '0.6rem' },
-  sm: { size: '32px', fontSize: '0.75rem' },
-  md: { size: '40px', fontSize: '0.875rem' },
-  lg: { size: '48px', fontSize: '1rem' },
-  xl: { size: '64px', fontSize: '1.25rem' },
-  '2xl': { size: '96px', fontSize: '1.75rem' },
-};
 
 const getInitials = (name: string): string => {
   const parts = name.trim().split(/\s+/);
@@ -57,51 +49,6 @@ const getColorFromName = (name: string): string => {
   return colors[Math.abs(hash) % colors.length];
 };
 
-const StyledAvatar = styled.div<{
-  $size: AvatarSize;
-  $bgColor?: string;
-}>`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  overflow: hidden;
-  flex-shrink: 0;
-  font-family: var(--font-sans);
-  font-weight: 500;
-  color: white;
-  background: ${({ $bgColor }) => $bgColor || 'var(--color-surface-hover)'};
-
-  ${({ $size }) => css`
-    width: ${sizeStyles[$size].size};
-    height: ${sizeStyles[$size].size};
-    font-size: ${sizeStyles[$size].fontSize};
-  `}
-`;
-
-const AvatarImage = styled.img`
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-`;
-
-const IconWrapper = styled.span<{ $size: AvatarSize }>`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-muted);
-
-  ${({ $size }) => css`
-    width: calc(${sizeStyles[$size].size} * 0.6);
-    height: calc(${sizeStyles[$size].size} * 0.6);
-  `}
-
-  svg {
-    width: 100%;
-    height: 100%;
-  }
-`;
-
 const defaultIcon = (
   <svg viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'>
     <title>Avatar</title>
@@ -111,21 +58,31 @@ const defaultIcon = (
 
 /** Renders a circular avatar displaying an image, name initials, or a fallback icon. */
 export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(function Avatar(
-  { src, name, size = 'md', icon, ...rest },
+  { src, name, size = 'md', icon, className, style, ...rest },
   ref,
 ) {
-  const bgColor = name ? getColorFromName(name) : undefined;
+  // A name picks one fixed identity color, the same in every mode, on purpose; without one the
+  // stylesheet's surface color applies.
+  const identity = name ? { background: getColorFromName(name), color: 'white' } : undefined;
 
   return (
-    <StyledAvatar ref={ref} $size={size} $bgColor={bgColor} role='img' aria-label={name} {...rest}>
+    <div
+      ref={ref}
+      role='img'
+      aria-label={name}
+      {...rest}
+      className={cx(styles['pui-avatar'], className)}
+      data-size={size}
+      style={identity || style ? { ...identity, ...style } : undefined}
+    >
       {src ? (
-        <AvatarImage src={src} alt={name || 'Avatar'} />
+        <img className={styles['pui-avatar-image']} src={src} alt={name || 'Avatar'} />
       ) : name ? (
         getInitials(name)
       ) : (
-        <IconWrapper $size={size}>{icon || defaultIcon}</IconWrapper>
+        <span className={styles['pui-avatar-icon']}>{icon || defaultIcon}</span>
       )}
-    </StyledAvatar>
+    </div>
   );
 });
 
@@ -138,42 +95,9 @@ export interface AvatarGroupProps extends ComponentPropsWithoutRef<'div'> {
   children: ReactNode;
 }
 
-const StyledAvatarGroup = styled.div<{ $spacing: string }>`
-  display: inline-flex;
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-
-  > * {
-    border: 2px solid var(--color-bg);
-    margin-left: ${({ $spacing }) => $spacing};
-
-    &:last-child {
-      margin-left: 0;
-    }
-  }
-`;
-
-const ExcessLabel = styled.div<{ $size: AvatarSize }>`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-  font-family: var(--font-sans);
-  font-weight: 500;
-  border: 2px solid var(--color-bg);
-
-  ${({ $size }) => css`
-    width: ${sizeStyles[$size].size};
-    height: ${sizeStyles[$size].size};
-    font-size: ${sizeStyles[$size].fontSize};
-  `}
-`;
-
 /** Renders a group of overlapping avatars with an optional "+N" excess indicator. */
 export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(function AvatarGroup(
-  { max, size = 'md', spacing = '-8px', children, ...rest },
+  { max, size = 'md', spacing = '-8px', children, className, style, ...rest },
   ref,
 ) {
   const childArray = Array.isArray(children) ? children : [children];
@@ -181,9 +105,18 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(function
   const visibleChildren = max ? childArray.slice(0, max) : childArray;
 
   return (
-    <StyledAvatarGroup ref={ref} $spacing={spacing} {...rest}>
-      {excess > 0 && <ExcessLabel $size={size}>+{excess}</ExcessLabel>}
+    <div
+      ref={ref}
+      {...rest}
+      className={cx(styles['pui-avatar-group'], className)}
+      style={{ '--ui-avatar-overlap': spacing, ...style } as CSSProperties}
+    >
+      {excess > 0 && (
+        <div className={styles['pui-avatar-excess']} data-size={size}>
+          +{excess}
+        </div>
+      )}
       {[...visibleChildren].reverse()}
-    </StyledAvatarGroup>
+    </div>
   );
 });

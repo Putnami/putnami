@@ -16,4 +16,14 @@ describe('Card', () => {
     expect(html).toContain('Body Content');
     expect(html).toContain('Footer Content');
   });
+
+  test('carries its variant as a data attribute and lets its Box props win over its own look', () => {
+    const html = render(
+      <Card variant='filled' p={4}>
+        Body
+      </Card>,
+    );
+    expect(html).toStartWith('<div data-variant="filled" class="pui-box pui-card" style="padding:1rem">');
+    expect(render(<CardBody>Body</CardBody>)).toBe('<div class="pui-box pui-card-body">Body</div>');
+  });
 });

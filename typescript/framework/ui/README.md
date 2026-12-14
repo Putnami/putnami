@@ -1,6 +1,6 @@
 # @putnami/ui
 
-React component library with Emotion styling, built-in theming, dark mode, and SSR support.
+React component library styled with static CSS Modules and theme CSS custom properties, with built-in theming, dark mode, and SSR support.
 
 ## Features
 
@@ -9,7 +9,7 @@ React component library with Emotion styling, built-in theming, dark mode, and S
 - 28 components: buttons, cards, tables, modals, drawers, dropdowns, tabs, toasts, and more
 - Responsive props via array values (mobile-first breakpoints)
 - Self-contained SVG icons and a `createIcon` helper
-- Emotion re-exports (`styled`, `css`, `keyframes`) with typed theme
+- Static CSS Modules (`pui-` classes), data-attribute variants, and a documented way to style your own components the same way
 - Dialog, focus-trap, keyboard-navigation, and busy-state semantics for interactive primitives
 - Allowlist-sanitized rich HTML through `MarkdownRenderer` and the exported `sanitizeHtml()` helper
 
@@ -51,7 +51,7 @@ function App() {
 - **[Navigation](doc/08-navigation.md)** — Breadcrumb, Tabs, Pagination, Link
 - **[Markdown](doc/09-markdown.md)** — MarkdownContent, MarkdownRenderer, MarkdownToc
 - **[Icons](doc/10-icons.md)** — Built-in SVG icons, Icon type, and createIcon
-- **[Emotion](doc/11-emotion.md)** — styled, css, keyframes with theme integration
+- **[Styling](doc/11-styling.md)** — CSS Modules, theme custom properties, palettes, migrating from Emotion
 
 ## API Overview
 
@@ -67,14 +67,13 @@ function App() {
 | `Modal` / `Drawer` / `Dropdown` | Overlay components |
 | `Tabs` / `Breadcrumb` / `Pagination` | Navigation components |
 | `Card` / `Table` / `Badge` / `Avatar` | Data display components |
-| `styled` / `css` / `keyframes` | Emotion utilities with typed theme |
 
 ## Browser and server behavior
 
 Components render on the server without reading browser globals during render.
 `ThemeProvider` emits the color-mode bootstrap script needed to resolve a
 persisted or system preference before paint; components use semantic CSS custom
-properties so hydration and later mode switches keep the same Emotion classes.
+properties so hydration and later mode switches keep the same static classes.
 
 Interactive semantics are a component contract, not a complete application
 accessibility audit. Callers still provide labels, meaningful content order,

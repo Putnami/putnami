@@ -1,0 +1,10 @@
+.pui-copy-button {
+	cursor: pointer;
+	transition: all var(--transition-fast);
+}
+
+/* The Box style props are inline declarations, so only an important rule can override them. */
+.pui-copy-button:hover {
+	background: var(--color-surface-hover) !important;
+	color: var(--color-text) !important;
+}

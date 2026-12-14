@@ -51,6 +51,9 @@
               "each-transpiled-module-builds-under-its-nearest-tsconfig",
               "a-lazy-chunk-load-fails-the-transpile-and-names-its-source",
               "output-without-a-lazy-chunk-load-passes",
+              "a-transpiled-entry-imports-the-stylesheet-its-build-emitted",
+              "the-stylesheet-import-moves-no-mapped-line",
+              "a-stylesheet-no-entry-script-imports-fails-the-transpile",
               "a-node-build-fails-on-a-bun-api-and-names-the-chain",
               "a-node-build-passes-without-a-bun-api",
               "the-node-loadable-package-list-matches-the-check",
@@ -190,7 +193,8 @@
               "declared-but-absent-public-assets-fail-packaging",
               "a-project-declaring-public-assets-is-recognized",
               "the-npm-packager-refuses-a-nameless-manifest",
-              "package-refuses-a-tsc-project"
+              "package-refuses-a-tsc-project",
+              "a-side-effect-free-package-keeps-its-stylesheet-imports"
             ]
           }
         },
@@ -343,6 +347,7 @@
               "an-ignored-output-does-not-move-the-key",
               "a-dependency-tsconfig-change-moves-the-dependent-key",
               "a-dependent-test-runs-after-its-library-tsc",
+              "the-bundling-keys-read-the-project-stylesheets",
               "the-generate-cache-policy-is-source-bound",
               "the-generate-key-covers-hook-implementation",
               "the-generate-key-reads-public-across-the-dependency-closure"

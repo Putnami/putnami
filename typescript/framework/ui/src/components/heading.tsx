@@ -1,8 +1,8 @@
 import type { ComponentProps } from 'react';
-import { css, styled } from '../emotion';
+import { cx } from '../class-names';
 import { Box, type BoxProps } from '../layout';
-import { responsiveCss } from '../layout/responsive';
-import type { Theme } from '../theme/theme';
+import { fontSizes, fontWeight, TEXT_COLORS } from './typography';
+import styles from './text.module.css';
 
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 type HeadingElement = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
@@ -39,64 +39,11 @@ const levelToElement: Record<HeadingLevel, HeadingElement> = {
   6: 'h6',
 };
 
-/*
- * Text colors resolve to the custom properties `GlobalStyles` emits, never to
- * `theme.colors.*`. Emotion hashes the declaration into the class name once, at
- * SSR time, where the palette is always light — a baked literal would stay light
- * forever, while a `var()` reference is re-resolved by the browser on every
- * `html[data-color-mode]` flip.
+/**
+ * Renders a themed heading element with automatic size mapping from heading level. Its
+ * size and alignment win over the `fontSize` and `textAlign` Box props, and truncation
+ * over `overflow`.
  */
-const textColorVars: Record<string, string> = {
-  primary: 'var(--color-text)',
-  secondary: 'var(--color-text-muted)',
-  disabled: 'var(--color-text-dim)',
-};
-
-const getHeadingColor = (color: HeadingProps['color']): string => {
-  if (!color) return 'var(--color-text)';
-
-  return textColorVars[color] || color;
-};
-
-const getFontSize = (theme: Theme, size: HeadingSize): string => theme.typography.fontSizes[size] || size;
-
-const getFontWeight = (theme: Theme, weight: HeadingWeight): number =>
-  theme.typography.fontWeights[weight] || theme.typography.fontWeights.bold;
-
-const StyledHeading = styled(Box)<{
-  $size?: HeadingSize | HeadingSize[];
-  $weight?: HeadingWeight;
-  $color?: HeadingProps['color'];
-  $align?: HeadingAlign | HeadingAlign[];
-  $truncate?: boolean;
-}>`
-  font-family: var(--font-sans);
-
-  ${({ theme, $size }) =>
-    $size && responsiveCss(theme, 'font-size', $size, (v) => getFontSize(theme, v as HeadingSize))}
-
-  ${({ theme, $weight }) =>
-    css`
-      font-weight: ${getFontWeight(theme, $weight || 'bold')};
-    `}
-
-  ${({ $color }) =>
-    css`
-      color: ${getHeadingColor($color)};
-    `}
-
-  ${({ theme, $align }) => $align && responsiveCss(theme, 'text-align', $align)}
-
-  ${({ $truncate }) =>
-    $truncate &&
-    css`
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    `}
-`;
-
-/** Renders a themed heading element with automatic size mapping from heading level. */
 export function Heading({
   as,
   level = 2,
@@ -105,20 +52,21 @@ export function Heading({
   color,
   align,
   truncate,
+  className,
+  style,
   ...props
 }: HeadingProps & ComponentProps<typeof Box>) {
-  const element = as || levelToElement[level];
-  const computedSize = size || levelToSize[level];
-
   return (
-    <StyledHeading
-      as={element}
-      $size={computedSize}
-      $weight={weight}
-      $color={color}
-      $align={align}
-      $truncate={truncate}
+    <Box
+      as={as || levelToElement[level]}
       {...props}
+      fontSize={fontSizes(size || levelToSize[level])}
+      textAlign={align || props.textAlign}
+      overflow={truncate ? undefined : props.overflow}
+      className={cx(styles['pui-text'], className)}
+      data-weight={fontWeight(weight, 'bold')}
+      data-truncate={truncate || undefined}
+      style={{ color: (color && TEXT_COLORS[color]) || color || TEXT_COLORS['primary'], ...style }}
     />
   );
 }

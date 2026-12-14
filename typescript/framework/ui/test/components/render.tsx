@@ -7,13 +7,9 @@ export const render = (ui: React.ReactElement, colorMode: ColorMode = 'light'): 
   renderToStaticMarkup(<ThemeProvider colorMode={colorMode}>{ui}</ThemeProvider>);
 
 /**
- * Renders `ui` in both color modes.
- *
- * Emotion hashes the serialized declarations into the class name, so a component
- * that bakes `theme.colors.*` emits a different class per mode. That class is
- * generated once during SSR — where the palette is always light — so the baked
- * literal survives every later mode flip. Styling from the CSS custom properties
- * makes both renders identical and leaves the color for the browser to resolve.
+ * Renders `ui` in both color modes. A component styled from the CSS custom properties
+ * renders the same markup in both: its classes are static, and the browser resolves the
+ * colors of the mode.
  */
 export const renderBothModes = (ui: React.ReactElement): { light: string; dark: string } => ({
   light: render(ui, 'light'),

@@ -296,3 +296,29 @@ describe('nextEnabledTabIndex', () => {
     expect(nextEnabledTabIndex(noneDisabled, 0, 'ArrowDown')).toBeNull();
   });
 });
+
+describe('Tabs styling', () => {
+  test('the variant, size, tone and states are data attributes', () => {
+    const html = render(
+      <Tabs variant='enclosed' size='lg' colorScheme='secondary' className='mine'>
+        <TabList className='row'>
+          <Tab>One</Tab>
+          <Tab isDisabled>Two</Tab>
+        </TabList>
+        <TabPanels className='panels'>
+          <TabPanel className='panel'>First</TabPanel>
+          <TabPanel>Second</TabPanel>
+        </TabPanels>
+      </Tabs>,
+    );
+    expect(html).toContain('class="pui-box mine"');
+    expect(html).toContain('role="tablist" data-variant="enclosed" class="pui-box pui-tabs-list row"');
+    expect(html).toContain(
+      'class="pui-tabs-tab" data-variant="enclosed" data-size="lg" data-tone="secondary" data-active=""',
+    );
+    expect(html).toMatch(/data-disabled="" disabled=""/);
+    expect(html).toContain('class="pui-box pui-tabs-panels panels"');
+    expect(html).toContain('data-active="" class="pui-box pui-tabs-panel panel"');
+    expect(html.match(/data-active/g)).toHaveLength(2);
+  });
+});

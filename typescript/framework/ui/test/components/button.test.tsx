@@ -104,9 +104,8 @@ describe('Button module', () => {
   });
 
   test('a link button is underlined at rest, not only by its tint', () => {
-    const { buttonStyles } =
-      require('../../src/components/button.styles') as typeof import('../../src/components/button.styles');
-    const link = buttonStyles.styles.slice(buttonStyles.styles.indexOf("&[data-variant='link'] {"));
+    const styles = readFileSync(join(import.meta.dir, '../../src/components/button.module.css'), 'utf8');
+    const link = styles.slice(styles.indexOf(".pui-button[data-variant='link'] {"));
     expect(link.slice(0, link.indexOf('}'))).toContain('text-decoration: underline;');
   });
 });

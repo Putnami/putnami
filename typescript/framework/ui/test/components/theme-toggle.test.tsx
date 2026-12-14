@@ -14,3 +14,15 @@ describe('ThemeToggle', () => {
     expect(html).toContain('type="button"');
   });
 });
+
+describe('ThemeToggle styling', () => {
+  test("has its own class before the caller's and keeps the caller's inline style", () => {
+    const html = renderToStaticMarkup(
+      <ThemeProvider colorMode='light'>
+        <ThemeToggle className='mine' style={{ margin: 0 }} />
+      </ThemeProvider>,
+    );
+    expect(html).toContain('class="pui-theme-toggle mine"');
+    expect(html).toContain('style="margin:0"');
+  });
+});

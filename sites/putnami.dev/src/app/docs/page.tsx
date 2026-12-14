@@ -1,9 +1,10 @@
-import { Box, styled } from '@putnami/ui';
+import { Box } from '@putnami/ui';
 import { Link, page, useLoaderData } from '@putnami/web';
 import { PageMeta } from '../../components/page-meta';
 import { StatusDot, ToolGlyph } from '../../components/tool-glyph';
 import { toolList } from '../../lib/tools';
 import type { DocsHubData } from './loader';
+import styles from './hub.module.css';
 import HubSearchIsland from './search-trigger.island';
 
 // The cross-cutting model pages, in reading order: the bet, the layers, the
@@ -53,11 +54,11 @@ export default page()
           url='/docs'
         />
 
-        <Hub>
-          <header className='hub-hero'>
-            <span className='kicker'>Documentation</span>
+        <div className={styles.hub}>
+          <header className={styles.hubHero}>
+            <span className={styles.kicker}>Documentation</span>
             <h1>Start here. Then pick your surface.</h1>
-            <p className='lede'>
+            <p className={styles.lede}>
               Getting started takes you from the install to a running app. The sections below hold the rest: the CLI,
               TypeScript, Go, experimental Python and Cloud.
             </p>
@@ -66,28 +67,28 @@ export default page()
 
           {/* The one way in. */}
           <section aria-label='Start here'>
-            <Link to='/docs/getting-started' className='start-card'>
-              <span className='start-kicker'>New to Putnami? Start here.</span>
-              <span className='start-name'>Getting started</span>
-              <span className='start-desc'>
+            <Link to='/docs/getting-started' className={styles.startCard}>
+              <span className={styles.startKicker}>New to Putnami? Start here.</span>
+              <span className={styles.startName}>Getting started</span>
+              <span className={styles.startDesc}>
                 Install the CLI, create a web app, run it, and see it answer in your browser.
               </span>
-              <span className='start-go'>Open getting started →</span>
+              <span className={styles.startGo}>Open getting started →</span>
             </Link>
           </section>
 
           {/* The cross-cutting model: read once, applies to every surface below. */}
           <section aria-label='The system model'>
-            <div className='section-row'>
+            <div className={styles.sectionRow}>
               <h2>Understand the system</h2>
-              <span className='section-hint'>read once; applies everywhere</span>
+              <span className={styles.sectionHint}>read once; applies everywhere</span>
             </div>
-            <div className='model-grid'>
+            <div className={styles.modelGrid}>
               {MODEL_CARDS.map((card) => (
-                <Link key={card.href} to={card.href} className='model-card'>
-                  <span className='concepts-glyph'>{card.icon}</span>
-                  <span className='mc-name'>{card.title}</span>
-                  <span className='mc-desc'>{card.desc}</span>
+                <Link key={card.href} to={card.href} className={styles.modelCard}>
+                  <span className={styles.conceptsGlyph}>{card.icon}</span>
+                  <span className={styles.mcName}>{card.title}</span>
+                  <span className={styles.mcDesc}>{card.desc}</span>
                 </Link>
               ))}
             </div>
@@ -95,36 +96,36 @@ export default page()
 
           {/* The product surfaces, in the sidebar's order and with its names. */}
           <section aria-label='Product surfaces'>
-            <div className='section-row'>
+            <div className={styles.sectionRow}>
               <h2>Choose your surface</h2>
-              <span className='section-hint'>
+              <span className={styles.sectionHint}>
                 the badge is the reviewed <Link to='/docs/support'>support status</Link>
               </span>
             </div>
-            <div className='tool-grid'>
+            <div className={styles.toolGrid}>
               {toolList().map((tool) => (
-                <Link key={tool.id} to={tool.href} className='tool-card'>
-                  <div className='tc-head'>
+                <Link key={tool.id} to={tool.href} className={styles.toolCard}>
+                  <div className={styles.tcHead}>
                     <ToolGlyph tool={tool} size={42} />
-                    <div className='tc-titles'>
-                      <div className='tc-name'>{tool.name}</div>
-                      <div className='tc-status'>
+                    <div className={styles.tcTitles}>
+                      <div className={styles.tcName}>{tool.name}</div>
+                      <div className={styles.tcStatus}>
                         <StatusDot status={toolStatus[tool.id]} />
                       </div>
                     </div>
                     <ArrowUpRight />
                   </div>
-                  <p className='tc-blurb'>{tool.blurb}</p>
+                  <p className={styles.tcBlurb}>{tool.blurb}</p>
                 </Link>
               ))}
             </div>
           </section>
 
           {/* Labs: everything not stable yet, out of the path above. */}
-          <section className='labs-note' aria-label='Labs'>
-            <div className='section-row'>
+          <section className={styles.labsNote} aria-label='Labs'>
+            <div className={styles.sectionRow}>
               <h2>Labs</h2>
-              <span className='section-hint'>not stable yet</span>
+              <span className={styles.sectionHint}>not stable yet</span>
             </div>
             <p>
               Spec-driven development, agent workflows, <code>putnami observe</code>, other languages and monorepo tools
@@ -132,7 +133,7 @@ export default page()
               support status.
             </p>
           </section>
-        </Hub>
+        </div>
       </Box>
     );
   });
@@ -198,7 +199,7 @@ function LayersIcon() {
 function ArrowUpRight() {
   return (
     <svg
-      className='tc-arrow'
+      className={styles.tcArrow}
       width='17'
       height='17'
       viewBox='0 0 24 24'
@@ -237,252 +238,3 @@ function BotIcon() {
     </svg>
   );
 }
-
-const Hub = styled.div`
-  .hub-hero {
-    margin-bottom: var(--space-2xl);
-  }
-
-  .kicker {
-    display: block;
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    color: var(--color-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    margin-bottom: 10px;
-  }
-
-  .hub-hero h1 {
-    font-size: var(--fs-4xl);
-    letter-spacing: -0.02em;
-    margin: 0 0 12px;
-    max-width: 680px;
-  }
-
-  .lede {
-    font-size: var(--fs-lg);
-    color: var(--color-text-muted);
-    max-width: 600px;
-    line-height: 1.6;
-    margin-bottom: var(--space-lg);
-  }
-
-  /* The one way in */
-  .start-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: var(--space-lg);
-    border: 1px solid var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
-    color: inherit;
-    text-decoration: none;
-    transition: background var(--transition-fast);
-  }
-
-  .start-card:hover {
-    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
-  }
-
-  .start-kicker {
-    font-size: 0.82rem;
-    color: var(--color-text-muted);
-  }
-
-  .start-name {
-    font-size: var(--fs-2xl);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .start-desc {
-    font-size: 0.95rem;
-    line-height: 1.55;
-    color: var(--color-text-muted);
-    max-width: 600px;
-  }
-
-  .start-go {
-    margin-top: 4px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--color-primary);
-  }
-
-  section {
-    margin-top: var(--space-2xl);
-  }
-
-  .section-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-md);
-    margin-bottom: var(--space-md);
-  }
-
-  .section-row h2 {
-    font-size: var(--fs-xl);
-    margin: 0;
-  }
-
-  .section-hint {
-    font-size: 0.8rem;
-    color: var(--color-text-dim);
-  }
-
-  .section-hint a {
-    color: var(--color-primary);
-  }
-
-  .tool-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-md);
-  }
-
-  .model-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-sm);
-  }
-
-  .model-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: var(--space-md);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    text-decoration: none;
-    transition: all var(--transition-fast);
-  }
-
-  .model-card:hover {
-    border-color: var(--color-text-dim);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .mc-name {
-    font-size: 0.92rem;
-    font-weight: 600;
-    color: var(--color-text);
-  }
-
-  .mc-desc {
-    font-size: 0.82rem;
-    line-height: 1.5;
-    color: var(--color-text-muted);
-  }
-
-  .tool-card {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 18px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    text-decoration: none;
-    transition: all var(--transition-fast);
-  }
-
-  .tool-card:hover {
-    border-color: var(--color-text-dim);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .tool-card:hover .tc-arrow {
-    color: var(--color-primary);
-    transform: translate(2px, -2px);
-  }
-
-  .tc-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .tc-titles {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .tc-name {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--color-text);
-    line-height: 1.2;
-  }
-
-  .tc-status {
-    margin-top: 4px;
-  }
-
-  .concepts-glyph {
-    width: 42px;
-    height: 42px;
-    flex: 0 0 42px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-  }
-
-  .tc-arrow {
-    color: var(--color-text-dim);
-    transition: all var(--transition-fast);
-  }
-
-  .tc-blurb {
-    font-size: 0.82rem;
-    color: var(--color-text-muted);
-    line-height: 1.55;
-    margin: 0;
-    flex: 1;
-  }
-
-  .labs-note p {
-    margin: 0;
-    font-size: 0.82rem;
-    color: var(--color-text-muted);
-    line-height: 1.55;
-  }
-
-  .labs-note a {
-    color: var(--color-primary);
-  }
-
-  @media (max-width: 1024px) {
-    .model-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 640px) {
-    .hub-hero h1 {
-      font-size: var(--fs-3xl);
-    }
-
-    /* Heading and hint fight for one line on phones; stack them. */
-    .section-row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
-    }
-  }
-
-  @media (max-width: 768px) {
-    .tool-grid {
-      grid-template-columns: 1fr;
-    }
-    .model-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-`;

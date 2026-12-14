@@ -1,5 +1,3 @@
-import type { Theme as EmotionTheme } from '@emotion/react';
-
 /** User preference for light, dark, or system color mode. */
 export type ColorMode = 'light' | 'dark' | 'system';
 /** Actual resolved color mode after evaluating system preference. */
@@ -135,8 +133,8 @@ export interface ThemeTypography {
   headings: ThemeHeadings;
 }
 
-/** Complete resolved theme object provided via Emotion's ThemeProvider. */
-export interface Theme extends EmotionTheme {
+/** Complete resolved theme object a `ThemeProvider` provides. */
+export interface Theme {
   colorMode: ResolvedColorMode;
   colors: ThemeColors;
   spacing: (factor: number) => string;

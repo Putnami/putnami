@@ -1,8 +1,10 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { styled } from '../emotion';
+import { cx } from '../class-names';
 import { Box, Flex } from '../layout';
+import styles from './markdown-toc.module.css';
 
 /** Represents a documentation topic with rendered HTML content and table of contents entries. */
 export interface TopicDoc {
@@ -21,53 +23,6 @@ interface TocProps {
   items: TocItem[];
   className?: string;
 }
-
-const StyledTocNav = styled(Box)`
-  position: sticky;
-  top: 88px; /* Sticks below navbar */
-  align-self: flex-start;
-  margin-top: 96px; /* Align with bottom of H1 heading */
-  margin-left: var(--space-xl);
-  padding-left: var(--space-lg);
-  border-left: 2px solid var(--color-border);
-`;
-
-interface ActiveProps {
-  $isActive?: boolean;
-  $level?: number;
-}
-
-const StyledLink = styled.a<ActiveProps>`
-  color: ${(props: ActiveProps) => (props.$isActive ? 'var(--color-primary)' : 'var(--color-text-muted)')};
-  text-decoration: none;
-  transition: all 200ms ease;
-  display: block;
-  padding: var(--space-xs) 0;
-  position: relative;
-
-  /* Active indicator bar - position compensates for indentation to stay aligned */
-  &::before {
-    content: '';
-    position: absolute;
-    left: calc(-1 * var(--space-lg) - 2px - ${(props: ActiveProps) => (props.$level && props.$level > 1 ? `(${props.$level - 1} * var(--space-md))` : '0px')});
-    top: 50%;
-    transform: translateY(-50%);
-    width: 2px;
-    height: ${(props: ActiveProps) => (props.$isActive ? '100%' : '0%')};
-    background: var(--color-primary);
-    transition: height 200ms ease;
-  }
-
-  &:hover {
-    color: ${(props: ActiveProps) => (props.$isActive ? 'var(--color-primary)' : 'var(--color-text)')};
-  }
-`;
-
-const StyledListItem = styled(Box)<ActiveProps>`
-  font-size: 0.85rem;
-  transition: transform 150ms ease;
-  transform: ${(props: ActiveProps) => (props.$isActive ? 'translateX(2px)' : 'translateX(0)')};
-`;
 
 const getIntersectingId = (entries: IntersectionObserverEntry[]): string | undefined => {
   const visibleEntries = entries.filter((entry) => entry.isIntersecting);
@@ -141,7 +96,7 @@ export function MarkdownToc({ items, className = '' }: TocProps) {
   }
 
   return (
-    <StyledTocNav as='nav' className={className} display={['none', 'none', 'none', 'block']}>
+    <Box as='nav' className={cx(styles['pui-markdown-toc'], className)} display={['none', 'none', 'none', 'block']}>
       <Box
         as='h3'
         mb='md'
@@ -161,22 +116,26 @@ export function MarkdownToc({ items, className = '' }: TocProps) {
         {items.map((item) => {
           const isActive = activeId === item.id;
           return (
-            <StyledListItem
+            <Box
               as='li'
               key={`${item.id}-key`}
-              $isActive={isActive}
-              style={{
-                paddingLeft: item.level === 1 ? '0' : `calc(${item.level - 1} * var(--space-md))`,
-                fontWeight: item.level === 1 ? 500 : 'normal',
-              }}
+              className={styles['pui-markdown-toc-item']}
+              data-active={isActive ? '' : undefined}
+              style={
+                {
+                  '--ui-toc-depth': Math.max(item.level - 1, 0),
+                  paddingLeft: item.level === 1 ? '0' : `calc(${item.level - 1} * var(--space-md))`,
+                  fontWeight: item.level === 1 ? 500 : 'normal',
+                } as CSSProperties
+              }
             >
-              <StyledLink href={`#${item.id}`} $isActive={isActive} $level={item.level}>
+              <a className={styles['pui-markdown-toc-link']} href={`#${item.id}`}>
                 {item.text}
-              </StyledLink>
-            </StyledListItem>
+              </a>
+            </Box>
           );
         })}
       </Flex>
-    </StyledTocNav>
+    </Box>
   );
 }

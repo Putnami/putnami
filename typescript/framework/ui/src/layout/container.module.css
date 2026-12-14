@@ -1,0 +1,15 @@
+.pui-container {
+	width: 100%;
+	max-width: var(--bp-xl);
+	margin-left: auto;
+	margin-right: auto;
+	padding-left: var(--space-lg);
+	padding-right: var(--space-lg);
+}
+
+@media (min-width: 768px) {
+	.pui-container {
+		padding-left: var(--space-2xl);
+		padding-right: var(--space-2xl);
+	}
+}

@@ -2,12 +2,15 @@ package build
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,6 +73,9 @@ func buildTranspileArgs(projectPath, outputPath string, params TranspileParams, 
 	if params.MetafilePath != "" {
 		args = append(args, "--metafile-md="+params.MetafilePath)
 	}
+	if params.stylesheetMetafile != "" {
+		args = append(args, "--metafile="+params.stylesheetMetafile)
+	}
 	for _, ep := range entrypoints {
 		args = append(args, filepath.Join(projectPath, ep))
 	}
@@ -88,6 +94,11 @@ func buildTranspileArgs(projectPath, outputPath string, params TranspileParams, 
 // --outdir with the same --root, so emitted entry paths land exactly where the
 // published `exports` expect them; chunk filenames are content-hashed, so the
 // two graphs can only ever agree on a name when the bytes are identical.
+//
+// When an entry's module graph imports CSS, bun writes the class names into
+// the JavaScript and the CSS into a stylesheet, but the entry does not load
+// it; after each graph, importEntryStylesheets gives each such entry the
+// import of the stylesheet bun's metafile names for it.
 func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams) ([]string, []string, error) {
 	plan := resolveEntrypointPlan(projectPath)
 	if plan.isEmpty() {
@@ -114,11 +125,20 @@ func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams
 		return nil, nil, fmt.Errorf("creating transpile output %s: %w", outputPath, err)
 	}
 
+	// bun's JSON metafile names the stylesheet of each entry. It is written
+	// outside the output, which holds only the files the package ships.
+	metaDir, err := os.MkdirTemp("", "putnami-ts-transpile-")
+	if err != nil {
+		return nil, nil, fmt.Errorf("creating the transpile metafile directory: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(metaDir) }()
+
 	for _, graph := range plan.graphs() {
 		graphParams := params
 		if graph.browser {
 			graphParams.Target = "browser"
 		}
+		graphParams.stylesheetMetafile = filepath.Join(metaDir, graph.name+".json")
 		if params.Metafile {
 			// One report per graph: both invocations share --outdir, so a
 			// single filename would silently overwrite the server report.
@@ -132,6 +152,9 @@ func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams
 		}
 		if !result.Success {
 			return nil, []string{fmt.Sprintf("Transpile failed [%s graph]: %s", graph.name, result.Stderr)}, nil
+		}
+		if err := importEntryStylesheets(outputPath, graphParams.stylesheetMetafile); err != nil {
+			return nil, []string{fmt.Sprintf("Transpile failed [%s graph]: %v", graph.name, err)}, nil
 		}
 	}
 
@@ -200,6 +223,148 @@ func findLocalChunkRequires(outputPath string, files []string) []string {
 	return errors
 }
 
+// importEntryStylesheets gives each entry of one build graph the import of
+// the stylesheet bun emitted for it. Bun bundles the CSS that an entry's
+// module graph imports, CSS Modules and plain CSS alike, into one stylesheet,
+// and its metafile names it as the entry output's cssBundle: by default
+// [dir]/[name].css beside the entry, but entries whose CSS is identical share
+// the stylesheet of the first one, in its directory. The entry itself does not
+// import it, so a consumer's bundler would never load it. The import is
+// relative to the entry, so it holds no path of the build machine, and the
+// output stays a function of the input.
+//
+// A stylesheet the metafile lists that is neither the cssBundle of an output
+// nor an entry of its own, a stylesheet the package exports, fails rather than
+// ship CSS nothing loads. Without a metafile the stylesheet of an entry is
+// unknown, so an output that holds a stylesheet fails too.
+func importEntryStylesheets(outputPath, metafile string) error {
+	data, err := os.ReadFile(metafile)
+	if errors.Is(err, fs.ErrNotExist) {
+		if stylesheet := firstStylesheet(outputPath); stylesheet != "" {
+			return fmt.Errorf("bun wrote no metafile, so no entry is known to load the stylesheet %s", stylesheet)
+		}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading bun's metafile: %w", err)
+	}
+	var meta struct {
+		Outputs map[string]struct {
+			EntryPoint string `json:"entryPoint"`
+			CSSBundle  string `json:"cssBundle"`
+		} `json:"outputs"`
+	}
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return fmt.Errorf("reading bun's metafile %s: %w", metafile, err)
+	}
+	claimed := map[string]bool{}
+	for _, output := range meta.Outputs {
+		if output.CSSBundle != "" {
+			claimed[path.Clean(output.CSSBundle)] = true
+		}
+	}
+	for _, output := range sortedKeys(meta.Outputs) {
+		if path.Ext(output) != ".css" || claimed[path.Clean(output)] || path.Ext(meta.Outputs[output].EntryPoint) == ".css" {
+			continue
+		}
+		return fmt.Errorf("bun wrote the stylesheet %s, which no entry imports and which is no entry of its own", output)
+	}
+	for _, output := range sortedKeys(meta.Outputs) {
+		bundle := meta.Outputs[output].CSSBundle
+		if bundle == "" {
+			continue
+		}
+		script, err := outputFile(outputPath, output)
+		if err != nil {
+			return err
+		}
+		stylesheet, err := outputFile(outputPath, bundle)
+		if err != nil {
+			return err
+		}
+		if !project.FileExists(stylesheet) {
+			return fmt.Errorf("bun's metafile names the stylesheet %s of %s, which bun did not write", bundle, output)
+		}
+		rel, err := filepath.Rel(filepath.Dir(script), stylesheet)
+		if err != nil {
+			return err
+		}
+		specifier := filepath.ToSlash(rel)
+		if !strings.HasPrefix(specifier, "../") {
+			specifier = "./" + specifier
+		}
+		code, err := os.ReadFile(script)
+		if err != nil {
+			return fmt.Errorf("importing the stylesheet %s: %w", bundle, err)
+		}
+		if err := os.WriteFile(script, withStylesheetImport(code, specifier), 0o644); err != nil {
+			return fmt.Errorf("importing the stylesheet %s: %w", bundle, err)
+		}
+	}
+	return nil
+}
+
+// outputFile resolves a path of bun's metafile, relative to the output
+// directory, and refuses one outside it.
+func outputFile(outputPath, rel string) (string, error) {
+	path := filepath.Join(outputPath, filepath.FromSlash(rel))
+	if inside, err := filepath.Rel(outputPath, path); err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("bun's metafile names %s, outside the output %s", rel, outputPath)
+	}
+	return path, nil
+}
+
+// firstStylesheet returns the first stylesheet under dir, or "".
+func firstStylesheet(dir string) string {
+	found := ""
+	_ = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && filepath.Ext(path) == ".css" {
+			found = path
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
+// stylesheetImport matches the line withStylesheetImport writes.
+var stylesheetImport = regexp.MustCompile(`(?m)^import "\.{1,2}/[^"\n]*\.css";$`)
+
+// ImportsAStylesheet reports whether transpiled code holds the import of a
+// stylesheet that RunTranspile gives an entry whose build emitted one.
+func ImportsAStylesheet(code []byte) bool {
+	return stylesheetImport.Match(code)
+}
+
+// withStylesheetImport returns code with a side-effect import of specifier on
+// a line of its own after the last line of code, before the trailing blank and
+// `//#` comment lines (debugId, sourceMappingURL). No mapped line moves, so
+// every source map stays valid unchanged, and the `// @bun` pragma and a "#!"
+// line stay first. An import declaration is hoisted, so the stylesheet still
+// loads before the module body runs, and after the modules the entry imports
+// first, as the CSS of the source modules follows the CSS they import.
+func withStylesheetImport(code []byte, specifier string) []byte {
+	lines := strings.Split(string(code), "\n")
+	at := len(lines)
+	for at > 0 {
+		line := strings.TrimSpace(lines[at-1])
+		if line != "" && !strings.HasPrefix(line, "//# ") && !strings.HasPrefix(line, "//@ ") {
+			break
+		}
+		at--
+	}
+	statement := "import " + strconv.Quote(specifier) + ";"
+	out := make([]string, 0, len(lines)+1)
+	out = append(out, lines[:at]...)
+	out = append(out, statement)
+	out = append(out, lines[at:]...)
+	result := strings.Join(out, "\n")
+	if at == len(lines) {
+		result += "\n"
+	}
+	return []byte(result)
+}
+
 // TranspileParams holds transpile-specific options.
 type TranspileParams struct {
 	Target    string
@@ -213,6 +378,9 @@ type TranspileParams struct {
 	// MetafilePath is the resolved per-graph report path; RunTranspile derives
 	// it from Metafile, callers leave it empty.
 	MetafilePath string
+	// stylesheetMetafile is the per-graph path of bun's JSON metafile, which
+	// RunTranspile reads to import each entry's stylesheet.
+	stylesheetMetafile string
 }
 
 // transpileGraph is one bun build invocation: a set of entrypoints that may

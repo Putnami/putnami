@@ -1,0 +1,76 @@
+.pui-pagination {
+	--ui-pagination-size: 36px;
+	--ui-pagination-font: 0.9rem;
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	font-family: var(--font-sans);
+}
+
+.pui-pagination[data-size='sm'] {
+	--ui-pagination-size: 28px;
+	--ui-pagination-font: 0.8rem;
+}
+
+.pui-pagination[data-size='md'] {
+	--ui-pagination-size: 36px;
+	--ui-pagination-font: 0.9rem;
+}
+
+.pui-pagination[data-size='lg'] {
+	--ui-pagination-size: 44px;
+	--ui-pagination-font: 1rem;
+}
+
+.pui-pagination-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--color-border);
+	background: var(--color-bg);
+	color: var(--color-text);
+	border-radius: var(--radius-md);
+	cursor: pointer;
+	transition: all var(--transition-fast);
+	font-weight: 500;
+	min-width: var(--ui-pagination-size);
+	height: var(--ui-pagination-size);
+	padding: 0 var(--space-sm);
+	font-size: var(--ui-pagination-font);
+}
+
+.pui-pagination-button:hover:not(:disabled) {
+	background: var(--color-surface-hover);
+	border-color: var(--color-text-muted);
+}
+
+.pui-pagination-button:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+.pui-pagination-button[data-active] {
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+	border-color: var(--color-primary);
+}
+
+.pui-pagination-button[data-active]:hover:not(:disabled) {
+	background: var(--color-primary-dark);
+	border-color: var(--color-primary-dark);
+}
+
+.pui-pagination-button[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.pui-pagination-ellipsis {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--color-text-muted);
+	min-width: var(--ui-pagination-size);
+	height: var(--ui-pagination-size);
+	font-size: var(--ui-pagination-font);
+}

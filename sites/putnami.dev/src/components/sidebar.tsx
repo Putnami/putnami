@@ -1,4 +1,5 @@
-import { Box, styled } from '@putnami/ui';
+import { Box } from '@putnami/ui';
+import styles from './sidebar.module.css';
 import type { ComponentProps } from 'react';
 import { type NavItem, navLabel, toUrlPath } from '../lib/docs/navigation';
 import { pageCountLabel, toolList } from '../lib/tools';
@@ -396,32 +397,32 @@ export function Sidebar({ navItems, currentPath = '', ...props }: SidebarProps) 
   return (
     <Box as='aside' width='260px' flexShrink={0} {...props}>
       {/* Scope switcher: which section am I in, and how do I jump elsewhere */}
-      <Switcher>
+      <details className={styles.switcher}>
         <summary>
           {activeScope?.toolId ? <ToolGlyph tool={activeScope.toolId} size={28} /> : <SectionGlyph />}
-          <span className='scope-titles'>
-            <span className='scope-name'>{activeScope ? activeScope.name : 'Documentation'}</span>
-            <span className='scope-sub'>{activeScope ? activeScope.subtitle : 'browse all'}</span>
+          <span className={styles.scopeTitles}>
+            <span className={styles.scopeName}>{activeScope ? activeScope.name : 'Documentation'}</span>
+            <span className={styles.scopeSub}>{activeScope ? activeScope.subtitle : 'browse all'}</span>
           </span>
           <ChevronDown />
         </summary>
-        <div className='switch-menu' role='menu'>
+        <div className={styles.switchMenu} role='menu'>
           {scopes.map((scope) => (
             <a
               key={scope.id}
               href={scope.href}
               role='menuitem'
               data-active={activeScope === scope}
-              className='switch-row'
+              className={styles.switchRow}
             >
               <span>{scope.name}</span>
-              <span className='switch-count'>{countScopePages(scope, navItems)}</span>
+              <span className={styles.switchCount}>{countScopePages(scope, navItems)}</span>
             </a>
           ))}
         </div>
-      </Switcher>
+      </details>
 
-      <PageCount>{pageCountLabel(totalPages)}</PageCount>
+      <div className={styles.pageCount}>{pageCountLabel(totalPages)}</div>
 
       <Box as='nav' aria-label={activeScope ? `${activeScope.name} navigation` : 'Documentation navigation'}>
         {activeScope
@@ -434,9 +435,15 @@ export function Sidebar({ navItems, currentPath = '', ...props }: SidebarProps) 
               />
             ))
           : scopes.map((scope) => (
-              <LeafLink key={scope.id} href={scope.href} data-active={false} style={{ paddingLeft: 10 }}>
+              <a
+                key={scope.id}
+                href={scope.href}
+                className={styles.leafLink}
+                data-active={false}
+                style={{ paddingLeft: 10 }}
+              >
                 {scope.name}
-              </LeafLink>
+              </a>
             ))}
       </Box>
     </Box>
@@ -450,9 +457,14 @@ function NavNode({ item, currentPath, depth }: { item: NavItem; currentPath: str
 
   if (children.length === 0) {
     return (
-      <LeafLink href={itemPath} data-active={isActive} style={{ paddingLeft: `${10 + depth * 12}px` }}>
+      <a
+        href={itemPath}
+        className={styles.leafLink}
+        data-active={isActive}
+        style={{ paddingLeft: `${10 + depth * 12}px` }}
+      >
         {navLabel(item)}
-      </LeafLink>
+      </a>
     );
   }
 
@@ -463,19 +475,19 @@ function NavNode({ item, currentPath, depth }: { item: NavItem; currentPath: str
     subtreeHasActive(item, currentPath) || DEFAULT_OPEN_GROUPS.has(item.name) || pages <= (depth === 0 ? 6 : 4);
 
   return (
-    <Group open={open} style={{ paddingLeft: depth > 0 ? '8px' : undefined }}>
+    <details className={styles.group} open={open} style={{ paddingLeft: depth > 0 ? '8px' : undefined }}>
       <summary>
-        <ChevronRight className='grp-chevron' />
+        <ChevronRight className={styles.groupChevron} />
         {itemPath === '#' ? (
-          <span className='grp-label'>{navLabel(item)}</span>
+          <span className={styles.groupLabel}>{navLabel(item)}</span>
         ) : (
-          <GroupLink href={itemPath} data-active={isActive} onClick={(e) => e.stopPropagation()}>
+          <a href={itemPath} className={styles.groupLink} data-active={isActive} onClick={(e) => e.stopPropagation()}>
             {navLabel(item)}
-          </GroupLink>
+          </a>
         )}
-        <span className='grp-count'>{pages}</span>
+        <span className={styles.groupCount}>{pages}</span>
       </summary>
-      <div className='grp-children'>
+      <div className={styles.groupChildren}>
         {children.map((child) => (
           <NavNode
             key={`${child.name}-${child.contentPath ?? child.order}`}
@@ -485,7 +497,7 @@ function NavNode({ item, currentPath, depth }: { item: NavItem; currentPath: str
           />
         ))}
       </div>
-    </Group>
+    </details>
   );
 }
 
@@ -529,7 +541,7 @@ function SectionGlyph() {
 function ChevronDown() {
   return (
     <svg
-      className='scope-chevron'
+      className={styles.scopeChevron}
       width='15'
       height='15'
       viewBox='0 0 24 24'
@@ -563,194 +575,3 @@ function ChevronRight({ className }: { className?: string }) {
     </svg>
   );
 }
-
-const Switcher = styled.details`
-  position: relative;
-
-  & > summary {
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: border-color var(--transition-fast);
-  }
-
-  & > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  & > summary:hover {
-    border-color: var(--color-text-dim);
-  }
-
-  .scope-titles {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .scope-name {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--color-text);
-    line-height: 1.2;
-  }
-
-  .scope-sub {
-    display: block;
-    font-size: 0.72rem;
-    color: var(--color-text-muted);
-  }
-
-  .scope-chevron {
-    color: var(--color-text-dim);
-    flex-shrink: 0;
-  }
-
-  &[open] .scope-chevron {
-    transform: rotate(180deg);
-  }
-
-  .switch-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    right: 0;
-    z-index: 30;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-xl);
-    padding: 6px;
-  }
-
-  .switch-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: var(--radius-md);
-    font-size: 0.82rem;
-    color: var(--color-text);
-    text-decoration: none;
-  }
-
-  .switch-row:hover {
-    background: var(--color-surface-hover);
-  }
-
-  .switch-row[data-active='true'] {
-    color: var(--color-primary);
-    font-weight: 600;
-  }
-
-  .switch-count {
-    font-size: 0.7rem;
-    font-family: var(--font-mono);
-    color: var(--color-text-dim);
-  }
-`;
-
-const PageCount = styled.div`
-  margin: 10px 2px 16px;
-  font-size: 0.72rem;
-  color: var(--color-text-dim);
-  font-family: var(--font-mono);
-`;
-
-const LeafLink = styled.a`
-  display: block;
-  padding: 5px 9px;
-  border-radius: var(--radius-md);
-  font-size: 0.82rem;
-  line-height: 1.4;
-  text-decoration: none;
-  color: var(--color-text-muted);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  &[data-active='true'] {
-    color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-    font-weight: 600;
-  }
-`;
-
-const GroupLink = styled.a`
-  flex: 1;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-text);
-  text-decoration: none;
-
-  &[data-active='true'] {
-    color: var(--color-primary);
-  }
-`;
-
-const Group = styled.details`
-  margin-bottom: 2px;
-
-  & > summary {
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: background var(--transition-fast);
-  }
-
-  & > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  & > summary:hover {
-    background: var(--color-surface-hover);
-  }
-
-  .grp-chevron {
-    color: var(--color-text-dim);
-    flex-shrink: 0;
-    transition: transform var(--transition-fast);
-  }
-
-  &[open] > summary .grp-chevron {
-    transform: rotate(90deg);
-  }
-
-  .grp-label {
-    flex: 1;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--color-text);
-  }
-
-  .grp-count {
-    font-size: 0.65rem;
-    font-family: var(--font-mono);
-    color: var(--color-text-muted);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    padding: 0 6px;
-    line-height: 1.5;
-  }
-
-  .grp-children {
-    margin-left: 14px;
-    padding-left: 8px;
-    border-left: 1px solid var(--color-border);
-  }
-`;

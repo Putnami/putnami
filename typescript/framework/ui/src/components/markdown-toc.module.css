@@ -1,0 +1,58 @@
+.pui-markdown-toc {
+	position: sticky;
+	top: 88px; /* Sticks below navbar */
+	align-self: flex-start;
+	margin-top: 96px; /* Align with bottom of H1 heading */
+	margin-left: var(--space-xl);
+	padding-left: var(--space-lg);
+	border-left: 2px solid var(--color-border);
+}
+
+.pui-markdown-toc-item {
+	--ui-toc-depth: 0;
+	font-size: 0.85rem;
+	transition: transform 150ms ease;
+	transform: translateX(0);
+}
+
+.pui-markdown-toc-item[data-active] {
+	transform: translateX(2px);
+}
+
+.pui-markdown-toc-link {
+	color: var(--color-text-muted);
+	text-decoration: none;
+	transition: all 200ms ease;
+	display: block;
+	padding: var(--space-xs) 0;
+	position: relative;
+}
+
+.pui-markdown-toc-item[data-active] .pui-markdown-toc-link {
+	color: var(--color-primary);
+}
+
+/* Active indicator bar - position compensates for indentation to stay aligned */
+.pui-markdown-toc-link::before {
+	content: '';
+	position: absolute;
+	left: calc(-1 * var(--space-lg) - 2px - var(--ui-toc-depth) * var(--space-md));
+	top: 50%;
+	transform: translateY(-50%);
+	width: 2px;
+	height: 0%;
+	background: var(--color-primary);
+	transition: height 200ms ease;
+}
+
+.pui-markdown-toc-item[data-active] .pui-markdown-toc-link::before {
+	height: 100%;
+}
+
+.pui-markdown-toc-link:hover {
+	color: var(--color-text);
+}
+
+.pui-markdown-toc-item[data-active] .pui-markdown-toc-link:hover {
+	color: var(--color-primary);
+}

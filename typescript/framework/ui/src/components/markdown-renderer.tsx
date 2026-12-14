@@ -1,7 +1,7 @@
 import { escapeHtml } from '@putnami/utils';
 import { useEffect, useMemo, useRef } from 'react';
-import { styled } from '../emotion';
 import { MarkdownContent } from './markdown-content';
+import styles from './markdown-renderer.module.css';
 import { sanitizeHtml } from './sanitize-html';
 
 interface MarkdownRendererProps {
@@ -11,10 +11,6 @@ interface MarkdownRendererProps {
 const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.13.0/dist/mermaid.esm.min.mjs';
 const MERMAID_INTEGRITY = 'sha384-hKLcD8I+SfFa1Yk5KEK3RT3Iim6KIltmcuSq13Td5mQ+frHbnVL4E7s33UGBeAzf';
 const COPY_FEEDBACK_MS = 5000;
-
-const MarkdownRendererRoot = styled.div`
-  min-width: 0;
-`;
 
 const COPY_ICON_SVG = `
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -262,9 +258,9 @@ export function MarkdownRenderer({ html }: MarkdownRendererProps) {
   }, []);
 
   return (
-    <MarkdownRendererRoot ref={containerRef} data-markdown-root='true'>
+    <div ref={containerRef} className={styles['pui-markdown-renderer']} data-markdown-root='true'>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: HTML is sanitized by sanitizeHtml() above (strict allowlist) before injection */}
       <MarkdownContent dangerouslySetInnerHTML={{ __html: safeHtml }} />
-    </MarkdownRendererRoot>
+    </div>
   );
 }

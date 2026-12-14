@@ -1,0 +1,105 @@
+.pui-avatar {
+	--ui-avatar-size: 40px;
+	--ui-avatar-font: 0.875rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	overflow: hidden;
+	flex-shrink: 0;
+	font-family: var(--font-sans);
+	font-weight: 500;
+	background: var(--color-surface-hover);
+	width: var(--ui-avatar-size);
+	height: var(--ui-avatar-size);
+	font-size: var(--ui-avatar-font);
+}
+
+.pui-avatar[data-size='xs'],
+.pui-avatar-excess[data-size='xs'] {
+	--ui-avatar-size: 24px;
+	--ui-avatar-font: 0.6rem;
+}
+
+.pui-avatar[data-size='sm'],
+.pui-avatar-excess[data-size='sm'] {
+	--ui-avatar-size: 32px;
+	--ui-avatar-font: 0.75rem;
+}
+
+.pui-avatar[data-size='md'],
+.pui-avatar-excess[data-size='md'] {
+	--ui-avatar-size: 40px;
+	--ui-avatar-font: 0.875rem;
+}
+
+.pui-avatar[data-size='lg'],
+.pui-avatar-excess[data-size='lg'] {
+	--ui-avatar-size: 48px;
+	--ui-avatar-font: 1rem;
+}
+
+.pui-avatar[data-size='xl'],
+.pui-avatar-excess[data-size='xl'] {
+	--ui-avatar-size: 64px;
+	--ui-avatar-font: 1.25rem;
+}
+
+.pui-avatar[data-size='2xl'],
+.pui-avatar-excess[data-size='2xl'] {
+	--ui-avatar-size: 96px;
+	--ui-avatar-font: 1.75rem;
+}
+
+.pui-avatar-image {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.pui-avatar-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--color-text-muted);
+	width: calc(var(--ui-avatar-size) * 0.6);
+	height: calc(var(--ui-avatar-size) * 0.6);
+}
+
+.pui-avatar-icon svg {
+	width: 100%;
+	height: 100%;
+}
+
+.pui-avatar-group {
+	--ui-avatar-overlap: -8px;
+	display: inline-flex;
+	flex-direction: row-reverse;
+	justify-content: flex-end;
+}
+
+.pui-avatar-group > * {
+	border: 2px solid var(--color-bg);
+	margin-left: var(--ui-avatar-overlap);
+}
+
+.pui-avatar-group > *:last-child {
+	margin-left: 0;
+}
+
+.pui-avatar-excess {
+	--ui-avatar-size: 40px;
+	--ui-avatar-font: 0.875rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--color-surface-hover);
+	color: var(--color-text);
+	font-family: var(--font-sans);
+	font-weight: 500;
+	border: 2px solid var(--color-bg);
+	width: var(--ui-avatar-size);
+	height: var(--ui-avatar-size);
+	font-size: var(--ui-avatar-font);
+}

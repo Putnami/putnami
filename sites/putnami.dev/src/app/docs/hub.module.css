@@ -1,0 +1,253 @@
+.hub {
+	display: block;
+}
+
+.hub .hubHero {
+	margin-bottom: var(--space-2xl);
+}
+
+.hub .kicker {
+	display: block;
+	font-size: var(--fs-sm);
+	font-weight: 500;
+	color: var(--color-primary);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	margin-bottom: 10px;
+}
+
+.hub .hubHero h1 {
+	font-size: var(--fs-4xl);
+	letter-spacing: -0.02em;
+	margin: 0 0 12px;
+	max-width: 680px;
+}
+
+.hub .lede {
+	font-size: var(--fs-lg);
+	color: var(--color-text-muted);
+	max-width: 600px;
+	line-height: 1.6;
+	margin-bottom: var(--space-lg);
+}
+
+/* The one way in */
+
+.hub .startCard {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: var(--space-lg);
+	border: 1px solid var(--color-primary);
+	background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+	color: inherit;
+	text-decoration: none;
+	transition: background var(--transition-fast);
+}
+
+.hub .startCard:hover {
+	background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+}
+
+.hub .startKicker {
+	font-size: 0.82rem;
+	color: var(--color-text-muted);
+}
+
+.hub .startName {
+	font-size: var(--fs-2xl);
+	font-weight: 700;
+	color: var(--color-text);
+}
+
+.hub .startDesc {
+	font-size: 0.95rem;
+	line-height: 1.55;
+	color: var(--color-text-muted);
+	max-width: 600px;
+}
+
+.hub .startGo {
+	margin-top: 4px;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--color-primary);
+}
+
+.hub section {
+	margin-top: var(--space-2xl);
+}
+
+.hub .sectionRow {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-md);
+	margin-bottom: var(--space-md);
+}
+
+.hub .sectionRow h2 {
+	font-size: var(--fs-xl);
+	margin: 0;
+}
+
+.hub .sectionHint {
+	font-size: 0.8rem;
+	color: var(--color-text-dim);
+}
+
+.hub .sectionHint a {
+	color: var(--color-primary);
+}
+
+.hub .toolGrid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--space-md);
+}
+
+.hub .modelGrid {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: var(--space-sm);
+}
+
+.hub .modelCard {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: var(--space-md);
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	text-decoration: none;
+	transition: all var(--transition-fast);
+}
+
+.hub .modelCard:hover {
+	border-color: var(--color-text-dim);
+	box-shadow: var(--shadow-sm);
+}
+
+.hub .mcName {
+	font-size: 0.92rem;
+	font-weight: 600;
+	color: var(--color-text);
+}
+
+.hub .mcDesc {
+	font-size: 0.82rem;
+	line-height: 1.5;
+	color: var(--color-text-muted);
+}
+
+.hub .toolCard {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px;
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-lg);
+	text-decoration: none;
+	transition: all var(--transition-fast);
+}
+
+.hub .toolCard:hover {
+	border-color: var(--color-text-dim);
+	box-shadow: var(--shadow-sm);
+}
+
+.hub .toolCard:hover .tcArrow {
+	color: var(--color-primary);
+	transform: translate(2px, -2px);
+}
+
+.hub .tcHead {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.hub .tcTitles {
+	flex: 1;
+	min-width: 0;
+}
+
+.hub .tcName {
+	font-size: 0.95rem;
+	font-weight: 600;
+	color: var(--color-text);
+	line-height: 1.2;
+}
+
+.hub .tcStatus {
+	margin-top: 4px;
+}
+
+.hub .conceptsGlyph {
+	width: 42px;
+	height: 42px;
+	flex: 0 0 42px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--radius-md);
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	color: var(--color-text-muted);
+}
+
+.hub .tcArrow {
+	color: var(--color-text-dim);
+	transition: all var(--transition-fast);
+}
+
+.hub .tcBlurb {
+	font-size: 0.82rem;
+	color: var(--color-text-muted);
+	line-height: 1.55;
+	margin: 0;
+	flex: 1;
+}
+
+.hub .labsNote p {
+	margin: 0;
+	font-size: 0.82rem;
+	color: var(--color-text-muted);
+	line-height: 1.55;
+}
+
+.hub .labsNote a {
+	color: var(--color-primary);
+}
+
+@media (max-width: 1024px) {
+	.hub .modelGrid {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+
+@media (max-width: 640px) {
+	.hub .hubHero h1 {
+		font-size: var(--fs-3xl);
+	}
+
+	/* Heading and hint fight for one line on phones; stack them. */
+
+	.hub .sectionRow {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+}
+
+@media (max-width: 768px) {
+	.hub .toolGrid {
+		grid-template-columns: 1fr;
+	}
+
+	.hub .modelGrid {
+		grid-template-columns: 1fr;
+	}
+}

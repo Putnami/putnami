@@ -13,7 +13,8 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css, keyframes, styled } from '../emotion';
+import { cx } from '../class-names';
+import styles from './tooltip.module.css';
 import { createTooltipTimer, type TooltipTimer } from './tooltip-timing';
 
 type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
@@ -36,74 +37,6 @@ export interface TooltipProps {
   children: ReactElement<TriggerChildProps>;
   className?: string;
 }
-
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-`;
-
-const TooltipContainer = styled.div<{ $placement: TooltipPlacement }>`
-  position: fixed;
-  z-index: 1500;
-  padding: var(--space-xs) var(--space-sm);
-  background: var(--color-text);
-  color: var(--color-bg);
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 500;
-  border-radius: var(--radius-md);
-  max-width: 250px;
-  word-wrap: break-word;
-  pointer-events: none;
-  animation: ${fadeIn} 0.15s ease-out;
-  box-shadow: var(--shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1));
-
-  /* Arrow */
-  &::after {
-    content: '';
-    position: absolute;
-    border: 5px solid transparent;
-
-    ${({ $placement }) => {
-      switch ($placement) {
-        case 'top':
-          return css`
-            bottom: -10px;
-            left: 50%;
-            transform: translateX(-50%);
-            border-top-color: var(--color-text);
-          `;
-        case 'bottom':
-          return css`
-            top: -10px;
-            left: 50%;
-            transform: translateX(-50%);
-            border-bottom-color: var(--color-text);
-          `;
-        case 'left':
-          return css`
-            right: -10px;
-            top: 50%;
-            transform: translateY(-50%);
-            border-left-color: var(--color-text);
-          `;
-        case 'right':
-          return css`
-            left: -10px;
-            top: 50%;
-            transform: translateY(-50%);
-            border-right-color: var(--color-text);
-          `;
-      }
-    }}
-  }
-`;
 
 /** Renders a floating tooltip label that appears on hover or focus of the trigger element. */
 export function Tooltip({
@@ -217,15 +150,15 @@ export function Tooltip({
       {!!isVisible &&
         typeof document !== 'undefined' &&
         createPortal(
-          <TooltipContainer
+          <div
             ref={tooltipRef}
-            $placement={placement}
-            className={className}
+            className={cx(styles['pui-tooltip'], className)}
+            data-placement={placement}
             role='tooltip'
             style={{ top: position.top, left: position.left }}
           >
             {label}
-          </TooltipContainer>,
+          </div>,
           document.body,
         )}
     </>

@@ -680,6 +680,91 @@ func TestGenerateKeysPublicAcrossTheDependencyClosure(t *testing.T) {
 	}
 }
 
+// projectStylesheets is the glob of the stylesheets a project's modules import:
+// CSS Modules and plain CSS, the only stylesheet format Bun bundles without a
+// plugin.
+const projectStylesheets = "src/**/*.css"
+
+// TestTheBundlingKeysReadTheProjectStylesheets pins where a stylesheet edit
+// reaches the keys of the tasks whose output holds it. Bun bundles the CSS a
+// module imports: generate writes a web application's client bundle with the
+// stylesheets of every library it imports, transpile writes a library's
+// stylesheets beside its entries, and compile embeds the server bundle.
+//
+// The generate key reads the stylesheets of every project of the dependency
+// closure, the project included, and not through ^generate: serve and run plan
+// no job for a library, so under them a library's generate key reaches no
+// dependent. Transpile and compile key the project's own stylesheets and run
+// after the command's generate, whose key carries the closure's. A test reads
+// them through the emit manifest, which holds every file of the closure Git
+// does not ignore on its bytes. The type tasks read none: a stylesheet import
+// has the type its ambient module declaration gives it, whatever the
+// stylesheet holds.
+func TestTheBundlingKeysReadTheProjectStylesheets(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-bundling-keys-read-the-project-stylesheets")
+	m := loadExtensionManifest(t)
+	task := func(name string) proto.TaskDefinition {
+		t.Helper()
+		definition, ok := m.Tasks[name]
+		if !ok {
+			t.Fatalf("manifest task %q is missing", name)
+		}
+		return definition
+	}
+	isStylesheet := func(pattern string) bool { return strings.HasSuffix(pattern, ".css") }
+
+	generate := proto.DeriveTaskCacheKey(task("build-generate").Inputs)
+	if !slices.Contains(generate.ClosureFiles, projectStylesheets) {
+		t.Errorf("generate closure key files = %v, want %q so a library's stylesheet moves the key of every workload that bundles it, under serve and run too", generate.ClosureFiles, projectStylesheets)
+	}
+	if slices.ContainsFunc(generate.Files, isStylesheet) {
+		t.Errorf("generate key files = %v also name a stylesheet; the closure input already reads the project's own", generate.Files)
+	}
+	for _, name := range []string{"build-transpile", "build-compile"} {
+		key := proto.DeriveTaskCacheKey(task(name).Inputs)
+		if !slices.Contains(key.Files, projectStylesheets) {
+			t.Errorf("%s key files = %v, want %q so a stylesheet edit moves the key of the bundle that holds it", name, key.Files, projectStylesheets)
+		}
+	}
+
+	steps := 0
+	for commandName, command := range m.Commands {
+		generateSteps := map[string]bool{}
+		for _, step := range command.Run {
+			if step.Task == "build-generate" {
+				generateSteps[step.ID] = true
+			}
+		}
+		for _, step := range command.Run {
+			if step.Task != "build-transpile" && step.Task != "build-compile" {
+				continue
+			}
+			steps++
+			if !slices.ContainsFunc(step.DependsOn, func(dependency string) bool { return generateSteps[dependency] }) {
+				t.Errorf("%s step %s dependencies = %v, want the command's generate step, whose key carries the closure's stylesheets", commandName, step.ID, step.DependsOn)
+			}
+		}
+	}
+	if steps == 0 {
+		t.Fatal("no pipeline runs build-transpile or build-compile")
+	}
+
+	if port := task("test-run").Inputs["emitManifest"]; !port.FoldsArtifact() {
+		t.Errorf("test-run emitManifest = %+v, want the folded emit manifest, which holds the stylesheets a test imports", port)
+	}
+	emit := proto.DeriveTaskCacheKey(task("build-emit").Inputs)
+	if !slices.Contains(emit.Files, "git:**/*") || !slices.Contains(emit.ClosureFiles, "git:**/*") {
+		t.Errorf("build-emit key files = %v, closure files = %v, want git:**/* in both so the manifest holds the closure's stylesheets", emit.Files, emit.ClosureFiles)
+	}
+
+	for _, name := range []string{"build-types", "test-types"} {
+		key := proto.DeriveTaskCacheKey(task(name).Inputs)
+		if slices.ContainsFunc(key.Files, isStylesheet) || slices.ContainsFunc(key.ClosureFiles, isStylesheet) {
+			t.Errorf("%s key files = %v, closure files = %v read a stylesheet, which no type depends on", name, key.Files, key.ClosureFiles)
+		}
+	}
+}
+
 // TestGenerateKeysTheConfFiles pins that the generate key reads the conf
 // files the bundled serve entry embeds, conf/.env.yaml and every
 // conf/.env.<env>.yaml of the project, so an edit to one moves the generate

@@ -1,12 +1,11 @@
 {
   "name": "@putnami/ui",
   "version": "0.0.0",
-  "description": "UI component library with Emotion styling",
+  "description": "UI component library styled with static CSS Modules and theme CSS custom properties",
   "keywords": [
     "ui",
     "components",
     "react",
-    "emotion",
     "design-system"
   ],
   "homepage": "https://putnami.dev",
@@ -25,9 +24,6 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "@emotion/cache": "^11.14.0",
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.1",
     "@putnami/web": "workspace:*",
     "@putnami/runtime": "workspace:*",
     "@putnami/utils": "workspace:*",
@@ -36,7 +32,8 @@
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.2.3"
+    "@types/react-dom": "^19.2.3",
+    "happy-dom": "^20.14.5"
   },
   "private": false
 }

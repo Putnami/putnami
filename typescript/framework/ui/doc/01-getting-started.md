@@ -1,6 +1,6 @@
 # Getting Started
 
-`@putnami/ui` is a React component library built on [Emotion](https://emotion.sh) with built-in theming, dark mode, responsive utilities, and SSR support. It provides layout primitives, data display components, form controls, overlays, and feedback elements.
+`@putnami/ui` is a React component library styled with static CSS Modules and theme CSS custom properties, with built-in theming, dark mode, responsive utilities, and SSR support. It provides layout primitives, data display components, form controls, overlays, and feedback elements.
 
 ## Installation
 
@@ -42,13 +42,12 @@ The library exports five modules:
 | `layout` | `Box`, `Flex`, `Grid`, `Container`, `Page` primitives |
 | `components` | 28 UI components (buttons, cards, tables, overlays, etc.) |
 | `icons` | `Icon` type and pre-exported Lucide icons |
-| `emotion` | Re-exported Emotion primitives (`styled`, `css`, `Global`, `keyframes`) |
 
 ## Key Concepts
 
 ### Theming
 
-All components consume the theme via Emotion's `ThemeProvider`. The default theme includes:
+All components read the theme through `ThemeProvider`: its CSS custom properties for styling, and `useTheme()` for the values a component computes. The default theme includes:
 - **Color palettes**: primary (teal), secondary (neutral), error, success, warning, info — each with a full 50-900 scale plus semantic `main`/`light`/`dark`/`contrastText`
 - **Spacing**: token-based (`xs` through `xxl`) or numeric factor (e.g., `spacing(4)` = `1rem`)
 - **Typography**: font families (sans + mono), sizes (`xs` through `4xl`), weights, heading styles
@@ -79,6 +78,6 @@ Layout props accept arrays for responsive values. The first value is the base (m
 ### SSR Support
 
 The library works with `@putnami/web` SSR out of the box:
-- `ThemeProvider` creates a per-request Emotion cache with `compat: true`
-- Styles are extracted after rendering and injected into `<head>`
+- Components render static classes: the stylesheet of their CSS Modules is linked by the build, and the server and the client use the same class names
+- `ThemeProvider` writes the theme's global stylesheet in one `<style data-putnami-theme>` of `<head>`
 - A blocking color-mode script prevents theme flash on first load

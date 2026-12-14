@@ -16,7 +16,7 @@ const teal: SemanticColor = {
   main: '#14b8a6',
   light: '#0d9488',
   dark: '#115e59',
-  contrastText: '#ffffff',
+  contrastText: '#042f2e',
 };
 
 const neutral: SemanticColor = {
@@ -50,7 +50,7 @@ const red: SemanticColor = {
   main: '#ef4444',
   light: '#f87171',
   dark: '#dc2626',
-  contrastText: '#ffffff',
+  contrastText: '#000000',
 };
 
 const emerald: SemanticColor = {
@@ -67,7 +67,7 @@ const emerald: SemanticColor = {
   main: '#10b981',
   light: '#34d399',
   dark: '#059669',
-  contrastText: '#ffffff',
+  contrastText: '#022c22',
 };
 
 const amber: SemanticColor = {
@@ -101,7 +101,7 @@ const sky: SemanticColor = {
   main: '#0ea5e9',
   light: '#38bdf8',
   dark: '#0284c7',
-  contrastText: '#ffffff',
+  contrastText: '#082f49',
 };
 
 // GitHub-dark inspired palette for the terminal surface.
@@ -169,12 +169,14 @@ export const darkColors: ThemeColors = {
     main: '#f87171',
     light: '#fca5a5',
     dark: '#ef4444',
+    contrastText: '#450a0a',
   },
   success: {
     ...emerald,
     main: '#34d399',
     light: '#6ee7b7',
     dark: '#10b981',
+    contrastText: '#022c22',
   },
   warning: {
     ...amber,
@@ -187,6 +189,7 @@ export const darkColors: ThemeColors = {
     main: '#38bdf8',
     light: '#7dd3fc',
     dark: '#0ea5e9',
+    contrastText: '#082f49',
   },
   text: {
     primary: '#fafafa',

@@ -146,6 +146,24 @@ transpile phase, which builds browser-condition entrypoints in their own
 Types entries are then injected after rewriting, so `exports` conditions carry
 a leading `types` key pointing at a `.d.ts` that was actually emitted.
 
+### Stylesheets and `sideEffects`
+
+The transpiled lib ships its stylesheets beside the entries that import them
+(see [Build → Stylesheets](./02-build.md#phase-2-transpile)). A bundler drops a
+side-effect-only import of a module the package declares free of side
+effects, and may skip a side-effect-free entry that only re-exports a split
+chunk, its imports with it. So when lib holds a stylesheet and `package.json`
+declares `sideEffects` as `false` or as a list, the published `sideEffects`
+lists `**/*.css` and every entry that imports a stylesheet, after the patterns
+the list already held:
+
+```json
+{ "sideEffects": ["**/*.css", "./src/index.js"] }
+```
+
+A package that declares no `sideEffects`, or `true`, keeps every import
+already and is published as it is.
+
 ### Workspace Dependency Resolution
 
 Dependencies declared as `workspace:*` are resolved to concrete versions:

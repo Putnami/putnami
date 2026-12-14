@@ -1,0 +1,8 @@
+.pui-link {
+	text-decoration: none;
+	color: var(--color-text);
+}
+
+.pui-link:hover {
+	color: var(--color-text-muted);
+}

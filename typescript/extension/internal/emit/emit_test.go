@@ -47,6 +47,7 @@ export function area(s: Shape): number {
 `)
 	writeFile(t, filepath.Join(ws, "lib", "src", "shape.ts"), "export interface Shape { w: number; h: number }\n")
 	writeFile(t, filepath.Join(ws, "lib", "src", "query.sql"), "select 1;\n")
+	writeFile(t, filepath.Join(ws, "lib", "src", "button.module.css"), ".button {\n  color: red;\n}\n")
 	writeFile(t, filepath.Join(ws, "app", "package.json"), `{"name":"app"}`)
 	// Each member holds the config its modules resolve with, as every project
 	// here does: a search that leaves its member reads what the key does not.
@@ -108,6 +109,9 @@ func TestManifestMovesWithWhatRuns(t *testing.T) {
 		},
 		"a file read at run time": func(ws string) {
 			writeFile(t, filepath.Join(ws, "lib", "src", "query.sql"), "select 2;\n")
+		},
+		"a stylesheet a module imports": func(ws string) {
+			writeFile(t, filepath.Join(ws, "lib", "src", "button.module.css"), ".button {\n  color: red;\n}\n\n")
 		},
 		"the governing config": func(ws string) {
 			writeFile(t, filepath.Join(ws, "lib", "tsconfig.json"), `{ "extends": "../tsconfig.base.json", "compilerOptions": { "jsx": "react" } }`)

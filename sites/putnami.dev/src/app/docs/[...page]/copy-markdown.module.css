@@ -1,0 +1,27 @@
+.copyButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 32px;
+	padding: 0 11px;
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	cursor: pointer;
+	color: var(--color-text-muted);
+	font-size: 0.78rem;
+	font-weight: 500;
+	font-family: var(--font-sans);
+	white-space: nowrap;
+	transition: all var(--transition-fast);
+}
+
+.copyButton:hover {
+	border-color: var(--color-text-dim);
+	color: var(--color-text);
+}
+
+.copyButton[data-done='true'],
+.copyButton[data-done='true']:hover {
+	color: var(--color-success);
+}

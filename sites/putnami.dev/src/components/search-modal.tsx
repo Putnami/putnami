@@ -1,12 +1,12 @@
 'use client';
 
 import { useTrack } from '@putnami/analytics';
-import { styled } from '@putnami/ui';
 import { type ChangeEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copyPageAsMarkdown } from '../lib/page-markdown';
 import type { SearchResult } from '../lib/search/types';
 import { TOOL_ORDER, TOOLS } from '../lib/tools';
+import styles from './search-modal.module.css';
 import { ToolGlyph } from './tool-glyph';
 
 // Debounce delay in ms
@@ -77,7 +77,11 @@ function highlightMatches(text: string, queryTokens: string[]): React.ReactNode[
   let offset = 0;
   for (const part of parts) {
     if (regex.test(part)) {
-      result.push(<Mark key={`mark-${offset}`}>{part}</Mark>);
+      result.push(
+        <mark className={styles.mark} key={`mark-${offset}`}>
+          {part}
+        </mark>,
+      );
     } else {
       result.push(part);
     }
@@ -241,11 +245,16 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     kind === 'action' ? 'Actions' : kind === 'tool' ? 'Go to surface' : hasQuery ? 'Pages' : 'Suggested pages';
 
   return createPortal(
-    <Overlay onClick={onClose}>
-      <Dialog onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
-        <SearchHeader>
+    // The backdrop click is a pointer shortcut: Escape closes the palette from the keyboard (handleKeyDown).
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard closes the palette with Escape, handled on the dialog
+    // biome-ignore lint/a11y/noStaticElementInteractions: a backdrop is not a control
+    <div className={styles.overlay} onClick={onClose}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the dialog only contains clicks and routes the palette's keys */}
+      <div className={styles.dialog} onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
+        <div className={styles.searchHeader}>
           <SearchIcon />
-          <SearchInput
+          <input
+            className={styles.searchInput}
             ref={inputRef}
             type='text'
             placeholder='Search docs or run a command…'
@@ -258,11 +267,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
             aria-controls='palette-results'
             aria-autocomplete='list'
           />
-          <ScopeChip>docs</ScopeChip>
-        </SearchHeader>
+          <span className={styles.scopeChip}>docs</span>
+        </div>
 
         {rows.length > 0 && (
-          <ResultsList ref={listRef} id='palette-results' role='listbox'>
+          <div className={styles.resultsList} ref={listRef} id='palette-results' role='listbox'>
             {rows.map((row, i) => (
               <PaletteRow
                 key={rowKey(row)}
@@ -276,33 +285,33 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                 onHover={setActiveIndex}
               />
             ))}
-          </ResultsList>
+          </div>
         )}
 
         {hasQuery && rows.length === 0 && (
-          <EmptyState>
+          <div className={styles.emptyState}>
             <EmptyIcon />
             <span>No matches for &ldquo;{query}&rdquo;</span>
-          </EmptyState>
+          </div>
         )}
 
-        <SearchFooter>
-          <FooterHint>
-            <Kbd>↑</Kbd>
-            <Kbd>↓</Kbd>
+        <div className={styles.searchFooter}>
+          <div className={styles.footerHint}>
+            <kbd className={styles.kbd}>↑</kbd>
+            <kbd className={styles.kbd}>↓</kbd>
             <span>navigate</span>
-          </FooterHint>
-          <FooterHint>
-            <Kbd>↵</Kbd>
+          </div>
+          <div className={styles.footerHint}>
+            <kbd className={styles.kbd}>↵</kbd>
             <span>select</span>
-          </FooterHint>
-          <FooterHint>
-            <Kbd>esc</Kbd>
+          </div>
+          <div className={styles.footerHint}>
+            <kbd className={styles.kbd}>esc</kbd>
             <span>close</span>
-          </FooterHint>
-        </SearchFooter>
-      </Dialog>
-    </Overlay>,
+          </div>
+        </div>
+      </div>
+    </div>,
     document.body,
   );
 }
@@ -328,23 +337,26 @@ function PaletteRow({
 }) {
   return (
     <div>
-      {header && <GroupHeader>{header}</GroupHeader>}
-      <ResultItem
+      {header && <div className={styles.groupHeader}>{header}</div>}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the input drives the rows by the keyboard (aria-activedescendant) */}
+      {/* biome-ignore lint/a11y/useFocusableInteractive: focus stays on the combobox input, which names the active row */}
+      <div
+        className={styles.resultItem}
         id={`palette-row-${index}`}
         data-row-index={index}
         role='option'
         aria-selected={active}
-        $active={active}
+        data-active={active}
         onClick={() => onRun(row)}
         onMouseEnter={() => onHover(index)}
       >
         <RowIcon row={row} copied={copied} />
-        <RowBody>
-          <ResultTitle>{rowTitle(row, queryTokens, copied)}</ResultTitle>
-          <ResultMeta>{rowMeta(row, queryTokens)}</ResultMeta>
-        </RowBody>
-        {active && <EnterHint>↵</EnterHint>}
-      </ResultItem>
+        <span className={styles.rowBody}>
+          <div className={styles.resultTitle}>{rowTitle(row, queryTokens, copied)}</div>
+          <div className={styles.resultMeta}>{rowMeta(row, queryTokens)}</div>
+        </span>
+        {active && <span className={styles.enterHint}>↵</span>}
+      </div>
     </div>
   );
 }
@@ -375,12 +387,12 @@ function rowMeta(row: Row, tokens: string[]): React.ReactNode {
 function RowIcon({ row, copied }: { row: Row; copied: boolean }) {
   if (row.kind === 'tool') return <ToolGlyph tool={row.id} size={28} />;
   if (row.kind === 'action') {
-    return <IconBox>{copied ? <CheckIcon /> : <ClipboardIcon />}</IconBox>;
+    return <span className={styles.iconBox}>{copied ? <CheckIcon /> : <ClipboardIcon />}</span>;
   }
   return (
-    <IconBox>
+    <span className={styles.iconBox}>
       <FileIcon />
-    </IconBox>
+    </span>
   );
 }
 
@@ -508,202 +520,3 @@ function EmptyIcon() {
     </svg>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styled components
-// ---------------------------------------------------------------------------
-
-const Overlay = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  background: rgba(8, 8, 10, 0.55);
-  backdrop-filter: blur(3px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: min(14vh, 110px);
-`;
-
-const Dialog = styled.div`
-  width: 90%;
-  max-width: 620px;
-  max-height: 70vh;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.25));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-`;
-
-const SearchHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-dim);
-`;
-
-const SearchInput = styled.input`
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 1rem;
-  font-family: var(--font-sans);
-  padding: var(--space-xs) 0;
-
-  &::placeholder {
-    color: var(--color-text-muted);
-  }
-`;
-
-const ScopeChip = styled.span`
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  font-size: 0.7rem;
-  font-weight: 500;
-  font-family: var(--font-mono);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-`;
-
-const ResultsList = styled.div`
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-xs) 6px;
-`;
-
-const GroupHeader = styled.div`
-  padding: 10px 12px 4px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-text-dim);
-`;
-
-const ResultItem = styled.div<{ $active: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-  background: ${({ $active }) => ($active ? 'var(--color-surface-hover)' : 'transparent')};
-
-  &:hover {
-    background: var(--color-surface-hover);
-  }
-`;
-
-const IconBox = styled.span`
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text-muted);
-`;
-
-const RowBody = styled.span`
-  flex: 1;
-  min-width: 0;
-`;
-
-const ResultTitle = styled.div`
-  font-weight: 500;
-  font-size: 0.85rem;
-  color: var(--color-text);
-  font-family: var(--font-sans);
-`;
-
-const ResultMeta = styled.div`
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-  font-family: var(--font-sans);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-`;
-
-const EnterHint = styled.span`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 18px;
-  min-width: 18px;
-  padding: 0 5px;
-  font-size: 0.65rem;
-  font-family: var(--font-mono);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-`;
-
-const Mark = styled.mark`
-  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
-  color: inherit;
-  border-radius: 2px;
-  padding: 0 1px;
-`;
-
-const EmptyState = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-2xl);
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  font-family: var(--font-sans);
-`;
-
-const SearchFooter = styled.div`
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-xs) var(--space-md);
-  border-top: 1px solid var(--color-border);
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  font-family: var(--font-sans);
-`;
-
-const FooterHint = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 4px;
-`;
-
-const Kbd = styled.kbd`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  font-size: 0.7rem;
-  font-family: var(--font-sans);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  color: var(--color-text-muted);
-`;

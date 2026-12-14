@@ -1,7 +1,7 @@
-import { styled } from '@putnami/ui';
 import { island } from '@putnami/web';
 import { useState } from 'react';
 import { copyPageAsMarkdown } from '../../../lib/page-markdown';
+import styles from './copy-markdown.module.css';
 
 /**
  * The quiet "Copy as Markdown" agent affordance on doc pages. Static pages ship
@@ -21,10 +21,11 @@ function CopyMarkdown() {
   };
 
   return (
-    <CopyButton
+    <button
       type='button'
+      className={styles.copyButton}
       onClick={onClick}
-      $done={done}
+      data-done={done}
       title='Copy this page as Markdown for an LLM or agent'
       // Declared in src/analytics.ts. One capturing listener on the document
       // reads these attributes, so the click needs no analytics import.
@@ -33,7 +34,7 @@ function CopyMarkdown() {
     >
       {done ? <CheckIcon /> : <ClipboardIcon />}
       {done ? 'Copied for LLM' : 'Copy as Markdown'}
-    </CopyButton>
+    </button>
   );
 }
 
@@ -73,28 +74,5 @@ function CheckIcon() {
     </svg>
   );
 }
-
-const CopyButton = styled.button<{ $done: boolean }>`
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 11px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  color: ${({ $done }) => ($done ? 'var(--color-success)' : 'var(--color-text-muted)')};
-  font-size: 0.78rem;
-  font-weight: 500;
-  font-family: var(--font-sans);
-  white-space: nowrap;
-  transition: all var(--transition-fast);
-
-  &:hover {
-    border-color: var(--color-text-dim);
-    color: ${({ $done }) => ($done ? 'var(--color-success)' : 'var(--color-text)')};
-  }
-`;
 
 export default island().load('idle').render(CopyMarkdown);

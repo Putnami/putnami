@@ -15,7 +15,7 @@
  * Every other package of a client bundle reaches its production build through
  * the build's own resolution: React and React DOM switch on `NODE_ENV`, which
  * the build folds to production, and a package with a `development` export
- * condition (Emotion's) selects its production files unless that condition is
+ * condition selects its production files unless that condition is
  * passed, which the client build never does.
  */
 import { existsSync, readFileSync, realpathSync } from 'node:fs';

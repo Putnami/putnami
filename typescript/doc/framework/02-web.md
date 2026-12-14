@@ -646,9 +646,8 @@ document head and the React shell as soon as the shell is ready; a Suspense
 boundary first sends its fallback, then its content when its data resolves.
 
 What a boundary adds to the document after the shell still reaches the page:
-an Emotion style of `@putnami/ui` is written just before the chunk that uses
-it, and a title, meta or link tag is applied by one nonced script after the
-root. A crawler or link-preview request (the `crawlerUserAgents` option) waits
+a style a render inserted late is written after the root, and a title, meta or
+link tag is applied by one nonced script after the root. A crawler or link-preview request (the `crawlerUserAgents` option) waits
 for every boundary instead, so its `<head>` holds every tag without
 JavaScript. So does a page whose HTML one cache serves to every caller: a
 server cache `ttl`, or a `Cache-Control` a shared cache may store (`maxAge`,

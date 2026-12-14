@@ -1,5 +1,6 @@
 import { Link, page, useLoaderData } from '@putnami/web';
-import { Box, Breadcrumb, BreadcrumbItem, Flex, Grid, MarkdownRenderer, styled } from '@putnami/ui';
+import type { CSSProperties } from 'react';
+import { Box, Breadcrumb, BreadcrumbItem, Flex, Grid, MarkdownRenderer } from '@putnami/ui';
 import { BASE_URL, PageMeta } from '../../../components/page-meta';
 import { statusLabel, statusMeaning } from '../../../lib/support/catalog';
 import { UNCLASSIFIED_LABEL } from '../../../lib/support/languages';
@@ -9,6 +10,7 @@ import DocEnhancerIsland from './doc-enhancer.island';
 import DocTocIsland from './doc-toc.island';
 import { LabsIndex } from './labs-index';
 import type { DocLoaderData, LabsBanner } from './loader';
+import styles from './page.module.css';
 import type { DocsCrumb } from '../../../lib/docs/navigation';
 
 // Materialize every lock-pinned content bundle before enumerating doc paths.
@@ -93,16 +95,20 @@ export default page()
         <Flex mb='lg' alignItems='center' justifyContent='space-between' gap='md' wrap='wrap'>
           <Breadcrumb>
             <BreadcrumbItem>
-              <BreadcrumbLink to='/docs'>Docs</BreadcrumbLink>
+              <Link className={styles.breadcrumbLink} to='/docs'>
+                Docs
+              </Link>
             </BreadcrumbItem>
             {crumbs.map((crumb, index) => (
               <BreadcrumbItem key={`${index}-${crumb.label}`}>
                 {index === crumbs.length - 1 ? (
-                  <BreadcrumbCurrent>{crumb.label}</BreadcrumbCurrent>
+                  <span className={styles.breadcrumbCurrent}>{crumb.label}</span>
                 ) : crumb.href ? (
-                  <BreadcrumbLink to={crumb.href}>{crumb.label}</BreadcrumbLink>
+                  <Link className={styles.breadcrumbLink} to={crumb.href}>
+                    {crumb.label}
+                  </Link>
                 ) : (
-                  <BreadcrumbStep>{crumb.label}</BreadcrumbStep>
+                  <span className={styles.breadcrumbStep}>{crumb.label}</span>
                 )}
               </BreadcrumbItem>
             ))}
@@ -117,9 +123,9 @@ export default page()
               attaches copy buttons / mermaid / code-group tabs in place. */}
           <MarkdownRenderer html={html} />
           {toc.length > 0 && (
-            <TocRail>
+            <aside className={styles.tocRail} style={{ '--docs-sticky-top': `${DOCS_STICKY_TOP}px` } as CSSProperties}>
               <DocTocIsland items={toc} />
-            </TocRail>
+            </aside>
           )}
         </Grid>
         <DocEnhancerIsland />
@@ -134,7 +140,11 @@ export default page()
 function LabsNotice({ labs }: { labs: LabsBanner }) {
   const label = labs.status ? statusLabel(labs.status) : UNCLASSIFIED_LABEL;
   return (
-    <Notice role='note' data-labs-status={labs.extension ? (labs.status ?? 'unclassified') : 'several'}>
+    <p
+      className={styles.notice}
+      role='note'
+      data-labs-status={labs.extension ? (labs.status ?? 'unclassified') : 'several'}
+    >
       <strong>Labs</strong>
       {labs.extension ? (
         <>
@@ -147,72 +157,6 @@ function LabsNotice({ labs }: { labs: LabsBanner }) {
         <>: this page lists surfaces that are not stable yet, each with its status. </>
       )}
       <Link to='/docs/support'>What each status means</Link>
-    </Notice>
+    </p>
   );
 }
-
-const Notice = styled.p`
-  margin: 0 0 var(--space-lg);
-  padding: var(--space-sm) var(--space-md);
-  border-left: 3px solid var(--color-primary);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  font-size: var(--fs-sm);
-  line-height: 1.6;
-  color: var(--color-text);
-
-  code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-  }
-
-  a {
-    color: var(--color-primary);
-  }
-`;
-
-const BreadcrumbLink = styled(Link)`
-  color: var(--color-text-muted);
-  text-decoration: none;
-  transition: color var(--transition-fast);
-
-  &:hover {
-    color: var(--color-text);
-  }
-`;
-
-const BreadcrumbStep = styled.span`
-  color: var(--color-text-muted);
-`;
-
-const BreadcrumbCurrent = styled.span`
-  color: var(--color-text);
-  font-weight: 500;
-`;
-
-/*
- * Sticky rail for the on-this-page TOC. The island host element is a plain
- * block only as tall as its content, so the TOC component's own sticky
- * positioning can never engage inside it — the rail owns stickiness (and
- * independent scrolling for long TOCs) and flattens the nav inside.
- * Hidden below the lg breakpoint, where the grid collapses to one column and
- * the TOC itself is display: none.
- */
-const TocRail = styled.aside`
-  display: none;
-
-  @media (min-width: 1024px) {
-    display: block;
-    position: sticky;
-    top: ${DOCS_STICKY_TOP}px;
-    max-height: calc(100vh - ${DOCS_STICKY_TOP}px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding-bottom: var(--space-lg);
-  }
-
-  & nav {
-    position: static;
-    margin-top: 0;
-  }
-`;

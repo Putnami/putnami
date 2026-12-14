@@ -1,8 +1,9 @@
-import { Box, styled } from '@putnami/ui';
+import { Box } from '@putnami/ui';
 import type { ReactNode } from 'react';
 import { Link, page, useT } from '@putnami/web';
 import { PageMeta } from '../../components/page-meta';
 import privacy from './privacy.messages';
+import styles from './privacy.module.css';
 
 /**
  * The site's privacy notice.
@@ -27,9 +28,9 @@ function Privacy() {
   return (
     <Box as='main'>
       <PageMeta title={t.metaTitle()} description={t.metaDescription()} url='/privacy' />
-      <Prose>
+      <article className={styles.prose}>
         <h1>{t.title()}</h1>
-        <p className='lede'>{t.lede()}</p>
+        <p className={styles.lede}>{t.lede()}</p>
 
         <h2>{t.controllerTitle()}</h2>
         <p>{t.controller({ mail })}</p>
@@ -84,7 +85,7 @@ function Privacy() {
 
         <h2>{t.howTitle()}</h2>
         <p>{t.how({ link })}</p>
-      </Prose>
+      </article>
     </Box>
   );
 }
@@ -92,57 +93,3 @@ function Privacy() {
 export default page()
   .static()
   .render(() => <Privacy />);
-
-const Prose = styled.article`
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: var(--space-3xl) var(--space-lg);
-  color: var(--color-text);
-  line-height: 1.7;
-
-  h1 {
-    font-size: 2.5rem;
-    margin-bottom: var(--space-lg);
-  }
-
-  h2 {
-    font-size: 1.25rem;
-    margin-top: var(--space-2xl);
-    margin-bottom: var(--space-sm);
-  }
-
-  p,
-  ul {
-    margin-bottom: var(--space-md);
-  }
-
-  ul {
-    padding-left: var(--space-lg);
-  }
-
-  li {
-    margin-bottom: var(--space-xs);
-  }
-
-  .lede {
-    font-size: 1.125rem;
-    color: var(--color-text-muted);
-  }
-
-  code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    background: var(--color-surface);
-    border-radius: 4px;
-    padding: 0.1em 0.35em;
-  }
-
-  a {
-    color: var(--color-primary);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-`;

@@ -37,7 +37,7 @@ The checks that read this repository's files as text, on every change:
 - the `AI.md` of a TypeScript framework package is a quick reference: at most
   12 KiB, opening with its `## Methods` table;
 - a TypeScript framework package declares no third-party runtime dependency
-  beyond the React and Emotion packages of `@putnami/web` and `@putnami/ui` and
+  beyond the React packages of `@putnami/web` and `@putnami/ui` and
   the optional peers of `@putnami/document`;
 - no project outside `integrations/` depends on an integration.
 

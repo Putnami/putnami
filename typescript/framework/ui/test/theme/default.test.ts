@@ -134,7 +134,7 @@ describe('lightColors', () => {
     expect(lightColors.primary.main).toBeString();
     expect(lightColors.primary.light).toBeString();
     expect(lightColors.primary.dark).toBeString();
-    expect(lightColors.primary.contrastText).toBe('#ffffff');
+    expect(lightColors.primary.contrastText).toBe('#042f2e');
   });
 
   it('has all palette scales (50–900) for primary', () => {

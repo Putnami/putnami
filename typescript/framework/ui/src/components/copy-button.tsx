@@ -1,24 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { styled } from '../emotion';
+import { cx } from '../class-names';
 import { Box } from '../layout';
+import styles from './copy-button.module.css';
 
 /** Props for the CopyButton component, a button that copies text to the clipboard with visual feedback. */
 export interface CopyButtonProps {
   text: string;
   className?: string;
 }
-
-const StyledButton = styled(Box)`
-  cursor: pointer;
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover) !important;
-    color: var(--color-text) !important;
-  }
-`;
 
 type CopyState = 'idle' | 'copied' | 'error';
 
@@ -40,9 +31,9 @@ export function CopyButton({ text, className = '' }: CopyButtonProps) {
   const label = state === 'copied' ? 'Copied' : state === 'error' ? 'Failed to copy' : 'Copy to clipboard';
 
   return (
-    <StyledButton
+    <Box
       as='button'
-      className={className}
+      className={cx(styles['pui-copy-button'], className)}
       onClick={handleCopy}
       aria-label={label}
       title={label}
@@ -100,6 +91,6 @@ export function CopyButton({ text, className = '' }: CopyButtonProps) {
           <path d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' />
         </Box>
       )}
-    </StyledButton>
+    </Box>
   );
 }

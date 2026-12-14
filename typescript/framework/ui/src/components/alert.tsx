@@ -2,8 +2,9 @@
 
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { styled } from '../emotion';
-import { toneProperties } from './tone';
+import { cx } from '../class-names';
+import styles from './alert.module.css';
+import tone from './tone.module.css';
 
 type AlertStatus = 'info' | 'success' | 'warning' | 'error';
 type AlertVariant = 'subtle' | 'solid' | 'left-accent' | 'top-accent';
@@ -19,112 +20,6 @@ export interface AlertProps extends Omit<ComponentPropsWithoutRef<'div'>, 'title
   actions?: ReactNode;
   onClose?: () => void;
 }
-
-const StyledAlert = styled.div`
-  ${toneProperties}
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-md);
-  font-family: var(--font-sans);
-  position: relative;
-  --ui-alert-icon: var(--ui-tone);
-  --ui-alert-ink: var(--ui-tone-text);
-  background: var(--ui-tone-soft);
-  color: var(--color-text);
-  border: 1px solid var(--ui-tone-line);
-
-  &[data-variant='solid'] {
-    --ui-alert-icon: var(--ui-tone-contrast);
-    --ui-alert-ink: var(--ui-tone-contrast);
-    background: var(--ui-tone);
-    color: var(--ui-tone-contrast);
-    border-color: transparent;
-  }
-
-  &[data-variant='left-accent'] {
-    border-left: 4px solid var(--ui-tone);
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  }
-
-  &[data-variant='top-accent'] {
-    border-top: 4px solid var(--ui-tone);
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
-  }
-`;
-
-const IconWrapper = styled.span`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  color: var(--ui-alert-icon);
-
-  svg {
-    width: 100%;
-    height: 100%;
-  }
-`;
-
-const Content = styled.div`
-  flex: 1;
-  min-width: 0;
-`;
-
-const Title = styled.div`
-  font-weight: 600;
-  margin-bottom: var(--space-xs);
-  color: var(--ui-alert-ink);
-`;
-
-const Description = styled.div`
-  font-size: 0.9rem;
-  line-height: 1.5;
-`;
-
-const Actions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  margin-top: var(--space-sm);
-`;
-
-const CloseButton = styled.button`
-  position: absolute;
-  top: var(--space-sm);
-  right: var(--space-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  color: var(--ui-alert-ink);
-
-  &:hover {
-    background: color-mix(in srgb, currentColor 12%, transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 1px;
-  }
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-`;
 
 // Default icons for each status
 const defaultIcons: Record<AlertStatus, ReactNode> = {
@@ -171,24 +66,31 @@ const closeIcon = (
 
 /** Renders a contextual alert message with status icon, title, description, and optional close button. */
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
-  { status = 'info', variant = 'subtle', title, icon, children, actions, onClose, ...rest },
+  { status = 'info', variant = 'subtle', title, icon, children, actions, onClose, className, ...rest },
   ref,
 ) {
   const displayIcon = icon === undefined ? defaultIcons[status] : icon;
 
   return (
-    <StyledAlert ref={ref} role='alert' {...rest} data-tone={status} data-variant={variant}>
-      {!!displayIcon && <IconWrapper>{displayIcon}</IconWrapper>}
-      <Content>
-        {!!title && <Title>{title}</Title>}
-        {!!children && <Description>{children}</Description>}
-        {!!actions && <Actions>{actions}</Actions>}
-      </Content>
+    <div
+      ref={ref}
+      role='alert'
+      {...rest}
+      className={cx(styles['pui-alert'], tone['pui-tone'], className)}
+      data-tone={status}
+      data-variant={variant}
+    >
+      {!!displayIcon && <span className={styles['pui-alert-icon']}>{displayIcon}</span>}
+      <div className={styles['pui-alert-content']}>
+        {!!title && <div className={styles['pui-alert-title']}>{title}</div>}
+        {!!children && <div className={styles['pui-alert-description']}>{children}</div>}
+        {!!actions && <div className={styles['pui-alert-actions']}>{actions}</div>}
+      </div>
       {!!onClose && (
-        <CloseButton onClick={onClose} aria-label='Close alert' type='button'>
+        <button className={styles['pui-alert-close']} onClick={onClose} aria-label='Close alert' type='button'>
           {closeIcon}
-        </CloseButton>
+        </button>
       )}
-    </StyledAlert>
+    </div>
   );
 });

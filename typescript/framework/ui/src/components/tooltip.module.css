@@ -1,0 +1,62 @@
+.pui-tooltip {
+	position: fixed;
+	z-index: 1500;
+	padding: var(--space-xs) var(--space-sm);
+	background: var(--color-text);
+	color: var(--color-bg);
+	font-family: var(--font-sans);
+	font-size: 0.8rem;
+	font-weight: 500;
+	border-radius: var(--radius-md);
+	max-width: 250px;
+	word-wrap: break-word;
+	pointer-events: none;
+	animation: pui-tooltip-fade-in 0.15s ease-out;
+	box-shadow: var(--shadow-md);
+}
+
+/* Arrow */
+.pui-tooltip::after {
+	content: '';
+	position: absolute;
+	border: 5px solid transparent;
+}
+
+.pui-tooltip[data-placement='top']::after {
+	bottom: -10px;
+	left: 50%;
+	transform: translateX(-50%);
+	border-top-color: var(--color-text);
+}
+
+.pui-tooltip[data-placement='bottom']::after {
+	top: -10px;
+	left: 50%;
+	transform: translateX(-50%);
+	border-bottom-color: var(--color-text);
+}
+
+.pui-tooltip[data-placement='left']::after {
+	right: -10px;
+	top: 50%;
+	transform: translateY(-50%);
+	border-left-color: var(--color-text);
+}
+
+.pui-tooltip[data-placement='right']::after {
+	left: -10px;
+	top: 50%;
+	transform: translateY(-50%);
+	border-right-color: var(--color-text);
+}
+
+@keyframes pui-tooltip-fade-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}

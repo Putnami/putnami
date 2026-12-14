@@ -80,3 +80,11 @@ describe('MarkdownRenderer', () => {
     });
   });
 });
+
+describe('MarkdownRenderer styling', () => {
+  test('wraps the content in its own root, which the enhancer island targets', () => {
+    const html = render(<MarkdownRenderer html='<p>Text</p>' />);
+    expect(html).toContain('<div class="pui-markdown-renderer" data-markdown-root="true">');
+    expect(html).toContain('class="pui-markdown-content"');
+  });
+});

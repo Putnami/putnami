@@ -13,7 +13,7 @@ Layout primitives provide the foundation for building page structure. All layout
 
 ## Box
 
-The foundational styled `div` that maps props directly to CSS properties. All layout components extend `Box`.
+The foundational `div` that maps props to inline styles, and responsive arrays to custom properties that `box.module.css` applies. All layout components extend `Box`.
 
 ```typescript nocheck
 import { Box } from '@putnami/ui';
@@ -25,7 +25,7 @@ import { Box } from '@putnami/ui';
 
 ### Box Props
 
-All props accept responsive arrays: `p={['sm', 'md', 'lg']}`.
+All props accept responsive arrays: `p={['sm', 'md', 'lg']}`. The first value is the base, and the later ones map in order to the default breakpoints, `sm` (640px), `md` (768px), `lg` (1024px), `xl` (1280px) and `xxl` (1536px), whatever breakpoints the theme declares: each value is an inline custom property that one static rule of the Box stylesheet applies at its breakpoint. A single value is an inline style. Either way, the style props of a component built on a Box, such as `Card` or `Container`, win over its own look.
 
 | Category | Props |
 |----------|-------|
@@ -41,6 +41,8 @@ All props accept responsive arrays: `p={['sm', 'md', 'lg']}`.
 **Spacing values**: Use theme tokens (`'xs'`, `'sm'`, `'md'`, `'lg'`, `'xl'`, `'xxl'`) or numbers (multiplied by 0.25rem). Raw CSS values also work.
 
 **Color values**: Use dot-path theme colors (`'surface'`, `'surfaceHover'`, `'text.primary'`) or CSS values.
+
+**Length values**: A number given to `width`, `height`, `maxWidth`, `minWidth`, `top`, `right`, `bottom`, `left`, `fontSize` or `borderRadius` is in pixels; a string is written as given. On an element its `width` and `height` attributes size, such as an `img` or an `svg`, a single `width` or `height` is also written as the attribute.
 
 ### Polymorphism
 
@@ -170,7 +172,7 @@ import { Page } from '@putnami/ui';
 
 ### `responsiveCss(theme, property, value, transform?)`
 
-Generates CSS with media queries from an array of values. Used internally by all layout components.
+Generates CSS with media queries for the theme's breakpoints from an array of values, for CSS you write as a string. The layout components use static rules instead.
 
 ```typescript
 responsiveCss(theme, 'padding', ['8px', '16px', '24px']);
@@ -184,7 +186,7 @@ responsiveCss(theme, 'padding', ['8px', '16px', '24px']);
 ```typescript
 import { up, down, between } from '@putnami/ui';
 
-const styles = css`
+const styles = `
   ${up(theme, 'md')} { display: flex; }
   ${down(theme, 'sm')} { display: block; }
   ${between(theme, 'sm', 'lg')} { padding: 1rem; }

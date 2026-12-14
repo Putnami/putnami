@@ -33,7 +33,7 @@ function gate() {
  * A page whose shell sets a title, a meta tag and an extracted style, and whose
  * Suspense boundary, once its gate opens, adds another title, meta tag and
  * extracted style. The extractor returns what was inserted since its last
- * call, as the Emotion one of @putnami/ui does.
+ * call, as the theme one of @putnami/ui does.
  */
 function streamingPageElement(data: Promise<string>) {
   const inserted: string[] = [];
@@ -43,7 +43,6 @@ function streamingPageElement(data: Promise<string>) {
     returned = inserted.length;
     return fresh.map((name) => ({
       dangerouslySetInnerHTML: { __html: `.${name}{color:red}` },
-      'data-emotion': `css ${name}`,
     }));
   };
 
@@ -145,11 +144,11 @@ describe('SSR streaming', () => {
   );
 
   specTest(
-    'writes a style a late boundary inserted before the chunk that shows it',
+    'writes a style a late boundary inserted after the root, once',
     {
       feature: 'typescript/web-application-delivery',
       requirement: 'ssr-streaming',
-      check: 'a-late-style-is-written-before-the-chunk-that-needs-it',
+      check: 'a-late-style-is-written-after-the-root',
     },
     async () => {
       const { promise, open } = gate();
@@ -158,11 +157,12 @@ describe('SSR streaming', () => {
       const html = await new Response(body).text();
       const [head, rest] = html.split('</head>');
 
-      expect(head).toContain('data-emotion="css shell"');
-      expect(head).not.toContain('css late');
-      const style = rest.indexOf('<style data-emotion="css late">.late{color:red}</style>');
-      expect(style).toBeGreaterThan(-1);
-      expect(style).toBeLessThan(rest.indexOf('Late content'));
+      expect(head).toContain('<style>.shell{color:red}</style>');
+      expect(head).not.toContain('.late{');
+      const afterRoot = html.slice(html.lastIndexOf('</div>'));
+      expect(afterRoot).toContain('<style>.late{color:red}</style>');
+      // No style is written inside the root, where hydration would find it.
+      expect(rest.slice(0, rest.lastIndexOf('</div>'))).not.toContain('<style');
       // Each style is written once.
       expect(html.split('.shell{color:red}').length - 1).toBe(1);
       expect(html.split('.late{color:red}').length - 1).toBe(1);

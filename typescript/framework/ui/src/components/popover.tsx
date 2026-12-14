@@ -14,8 +14,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css, keyframes, styled } from '../emotion';
-import { isOutsideClick } from '../hooks/use-dismiss';
+import { cx } from '../class-names';
+import { isDismissKey, isOutsideClick } from '../hooks/use-dismiss';
+import styles from './popover.module.css';
 
 type PopoverPlacement = 'top' | 'bottom' | 'left' | 'right';
 type PopoverTrigger = 'click' | 'hover';
@@ -56,121 +57,6 @@ export interface PopoverCloseButtonProps extends ComponentPropsWithoutRef<'butto
   onClose: () => void;
 }
 
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-`;
-
-const PopoverContainer = styled.div<{ $placement: PopoverPlacement }>`
-  position: fixed;
-  z-index: 1000;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1));
-  min-width: 200px;
-  max-width: 350px;
-  animation: ${fadeIn} 0.15s ease-out;
-
-  /* Arrow */
-  &::before {
-    content: '';
-    position: absolute;
-    width: 12px;
-    height: 12px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    transform: rotate(45deg);
-
-    ${({ $placement }) => {
-      switch ($placement) {
-        case 'top':
-          return css`
-            bottom: -7px;
-            left: 50%;
-            margin-left: -6px;
-            border-top: none;
-            border-left: none;
-          `;
-        case 'bottom':
-          return css`
-            top: -7px;
-            left: 50%;
-            margin-left: -6px;
-            border-bottom: none;
-            border-right: none;
-          `;
-        case 'left':
-          return css`
-            right: -7px;
-            top: 50%;
-            margin-top: -6px;
-            border-bottom: none;
-            border-left: none;
-          `;
-        case 'right':
-          return css`
-            left: -7px;
-            top: 50%;
-            margin-top: -6px;
-            border-top: none;
-            border-right: none;
-          `;
-      }
-    }}
-  }
-`;
-
-const StyledPopoverHeader = styled.div`
-  padding: var(--space-md) var(--space-lg);
-  border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 0.95rem;
-  color: var(--color-text);
-`;
-
-const StyledPopoverBody = styled.div`
-  padding: var(--space-md) var(--space-lg);
-  font-family: var(--font-sans);
-  font-size: 0.9rem;
-  color: var(--color-text);
-`;
-
-const CloseButton = styled.button`
-  position: absolute;
-  top: var(--space-sm);
-  right: var(--space-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--color-text-muted);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-`;
-
 const closeIcon = (
   <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'>
     <title>Close</title>
@@ -179,7 +65,21 @@ const closeIcon = (
   </svg>
 );
 
-/** Renders a floating content panel anchored to a trigger element, activated by click or hover. */
+/** While `isOpen`, calls `close` when Escape is pressed anywhere in the document. */
+function useCloseOnEscape(isOpen: boolean, close: () => void): void {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isDismissKey(e.key)) {
+        close();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, close]);
+}
+
+/** Renders a floating content panel anchored to a trigger element, activated by click or hover, and dismissed by Escape. */
 export function Popover({
   placement = 'bottom',
   trigger = 'click',
@@ -277,6 +177,8 @@ export function Popover({
     return undefined;
   }, [isOpen, calculatePosition]);
 
+  useCloseOnEscape(isOpen, close);
+
   useEffect(() => {
     if (isOpen && closeOnBlur) {
       const handleClickOutside = (e: MouseEvent) => {
@@ -321,16 +223,17 @@ export function Popover({
       {!!isOpen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <PopoverContainer
+          // biome-ignore lint/a11y/noStaticElementInteractions: the hover handlers keep a hover-triggered popover open while the pointer is over it
+          <div
             ref={popoverRef}
-            $placement={placement}
-            className={className}
+            className={cx(styles['pui-popover'], className)}
+            data-placement={placement}
             style={{ top: position.top, left: position.left }}
             onMouseEnter={trigger === 'hover' ? open : undefined}
             onMouseLeave={trigger === 'hover' ? close : undefined}
           >
             {content}
-          </PopoverContainer>,
+          </div>,
           document.body,
         )}
     </>
@@ -339,39 +242,40 @@ export function Popover({
 
 /** Renders the header section of a Popover. */
 export const PopoverHeader = forwardRef<HTMLDivElement, PopoverHeaderProps>(function PopoverHeader(
-  { children, ...rest },
+  { children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledPopoverHeader ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-popover-header'], className)}>
       {children}
-    </StyledPopoverHeader>
+    </div>
   );
 });
 
 /** Renders the body section of a Popover. */
 export const PopoverBody = forwardRef<HTMLDivElement, PopoverBodyProps>(function PopoverBody(
-  { children, ...rest },
+  { children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledPopoverBody ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-popover-body'], className)}>
       {children}
-    </StyledPopoverBody>
+    </div>
   );
 });
 
 /** Renders a close button for the Popover. */
 export const PopoverCloseButton = forwardRef<HTMLButtonElement, PopoverCloseButtonProps>(function PopoverCloseButton(
-  { onClose, onClick, ...rest },
+  { onClose, onClick, className, ...rest },
   ref,
 ) {
   return (
-    <CloseButton
+    <button
       ref={ref}
       type='button'
       aria-label='Close popover'
       {...rest}
+      className={cx(styles['pui-popover-close'], className)}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {
@@ -380,6 +284,6 @@ export const PopoverCloseButton = forwardRef<HTMLButtonElement, PopoverCloseButt
       }}
     >
       {closeIcon}
-    </CloseButton>
+    </button>
   );
 });

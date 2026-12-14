@@ -89,3 +89,23 @@ describe('Drawer', () => {
     expect(closeCalls).toBe(0);
   });
 });
+
+describe('Drawer styling', () => {
+  test('the placement and size are data attributes, the overlay and the sections have their own class', () => {
+    const html = render(
+      <Drawer isOpen={true} onClose={() => {}} placement='bottom' size='xl' className='mine'>
+        <DrawerHeader className='head'>Header</DrawerHeader>
+        <DrawerBody>Content</DrawerBody>
+        <DrawerFooter>Footer</DrawerFooter>
+        <DrawerCloseButton onClose={() => {}} className='x' />
+      </Drawer>,
+    );
+    expect(html).toContain('<div class="pui-drawer-overlay"></div>');
+    expect(html).toContain('class="pui-drawer mine" data-placement="bottom" data-size="xl"');
+    expect(html).toContain('class="pui-drawer-header head"');
+    expect(html).toContain('class="pui-drawer-body"');
+    expect(html).toContain('class="pui-drawer-footer"');
+    expect(html).toContain('class="pui-drawer-close x"');
+    expect(render(<Drawer isOpen onClose={() => {}} />)).toContain('data-placement="right" data-size="md"');
+  });
+});

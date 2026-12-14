@@ -175,25 +175,6 @@ export class SsrDocumentHelper implements DocumentHelper {
   }
 
   /**
-   * The styles a render produced since the head, or since the last call, as
-   * HTML. The streaming renderer writes them before the React chunk that needs
-   * them. Only extracted Emotion styles (`data-emotion`) are returned: the
-   * Emotion client moves them into `<head>` before hydration, so they never
-   * reach the hydrated root. Any other style waits for {@link lateHeadHtml}.
-   */
-  lateStylesHtml(): string {
-    const sent = this.sent;
-    if (!sent || !this.documentMeta.styleExtractors?.length) return '';
-    const html: string[] = [];
-    for (const style of this.pullExtractedStyles()) {
-      if (!isEmotionStyle(style) || sent.elements.has(style)) continue;
-      sent.elements.add(style);
-      html.push(asHtml('style', style));
-    }
-    return html.join('');
-  }
-
-  /**
    * What the render added to the document head after the head was sent, as
    * HTML written after the root: the styles and scripts not sent yet, and one
    * nonced script that sets the title and lang and puts each new or changed
@@ -255,19 +236,14 @@ export class SsrDocumentHelper implements DocumentHelper {
   private sent?: SentHead;
 
   /**
-   * Run the style extractors (e.g. Emotion CSS) and add what they return to
+   * Run the style extractors and add what they return to
    * the document styles. An extractor returns what was inserted since its
    * previous call, so it is called again for each chunk the render streams.
    */
-  private pullExtractedStyles(): StyleHTMLAttributes<HTMLStyleElement>[] {
-    const pulled: StyleHTMLAttributes<HTMLStyleElement>[] = [];
+  private pullExtractedStyles(): void {
     for (const extractor of this.documentMeta.styleExtractors ?? []) {
-      for (const style of extractor()) {
-        pulled.push(style);
-        this.addStyle(style);
-      }
+      for (const style of extractor()) this.addStyle(style);
     }
-    return pulled;
   }
 
   private scriptHtml(script: ScriptHTMLAttributes<HTMLScriptElement>): string {
@@ -341,9 +317,6 @@ const metaSelector = (meta: MetaHTMLAttributes<HTMLMetaElement>): string | undef
   if (meta.httpEquiv) return `meta[http-equiv="${escapeCssAttrValue(String(meta.httpEquiv))}"]`;
   return undefined;
 };
-
-const isEmotionStyle = (style: StyleHTMLAttributes<HTMLStyleElement>) =>
-  typeof (style as Record<string, unknown>)['data-emotion'] === 'string';
 
 /**
  * Applies a late head patch: `t` the title, `l` the lang, `e` the tags, each

@@ -1,7 +1,8 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { styled } from '../emotion';
-import { toneProperties } from './tone';
+import { cx } from '../class-names';
+import styles from './badge.module.css';
+import tone from './tone.module.css';
 
 type BadgeVariant = 'solid' | 'subtle' | 'outline';
 type BadgeSize = 'sm' | 'md' | 'lg';
@@ -15,57 +16,21 @@ export interface BadgeProps extends ComponentPropsWithoutRef<'span'> {
   children?: ReactNode;
 }
 
-const StyledBadge = styled.span`
-  ${toneProperties}
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  vertical-align: middle;
-  font-size: 0.75rem;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-
-  &[data-size='sm'] {
-    font-size: 0.65rem;
-    padding: 2px 6px;
-  }
-
-  &[data-size='lg'] {
-    font-size: 0.85rem;
-    padding: 4px 10px;
-    border-radius: var(--radius-md);
-  }
-
-  &[data-variant='solid'] {
-    background: var(--ui-tone);
-    color: var(--ui-tone-contrast);
-  }
-
-  &[data-variant='subtle'] {
-    background: var(--ui-tone-soft);
-    color: var(--ui-tone-text);
-  }
-
-  &[data-variant='outline'] {
-    background: transparent;
-    color: var(--ui-tone-text);
-    box-shadow: inset 0 0 0 1px var(--ui-tone-line);
-  }
-`;
-
 /** Renders a small inline label with solid, subtle, or outline styling. */
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
-  { variant = 'subtle', size = 'md', colorScheme = 'gray', children, ...rest },
+  { variant = 'subtle', size = 'md', colorScheme = 'gray', children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledBadge ref={ref} {...rest} data-tone={colorScheme} data-variant={variant} data-size={size}>
+    <span
+      ref={ref}
+      {...rest}
+      className={cx(styles['pui-badge'], tone['pui-tone'], className)}
+      data-tone={colorScheme}
+      data-variant={variant}
+      data-size={size}
+    >
       {children}
-    </StyledBadge>
+    </span>
   );
 });

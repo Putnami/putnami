@@ -10,8 +10,9 @@ import {
   useRef,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css, keyframes, styled } from '../emotion';
+import { cx } from '../class-names';
 import { useFocusTrap } from '../hooks/use-focus-trap';
+import styles from './modal.module.css';
 
 type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -45,128 +46,6 @@ export interface ModalFooterProps extends ComponentPropsWithoutRef<'div'> {
 export interface ModalCloseButtonProps extends ComponentPropsWithoutRef<'button'> {
   onClose: () => void;
 }
-
-const sizeStyles: Record<ModalSize, string> = {
-  sm: '400px',
-  md: '500px',
-  lg: '700px',
-  xl: '900px',
-  full: 'calc(100vw - 32px)',
-};
-
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-`;
-
-const slideIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translate(-50%, -48%) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-`;
-
-const Overlay = styled.div`
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: 1000;
-  animation: ${fadeIn} 0.2s ease-out;
-`;
-
-const ModalContainer = styled.div<{ $size: ModalSize }>`
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1001;
-  width: 90%;
-  max-height: calc(100vh - 64px);
-  background: var(--color-bg);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.25));
-  display: flex;
-  flex-direction: column;
-  animation: ${slideIn} 0.2s ease-out;
-
-  ${({ $size }) => css`
-    max-width: ${sizeStyles[$size]};
-  `}
-
-  ${({ $size }) =>
-    $size === 'full' &&
-    css`
-      max-height: calc(100vh - 32px);
-      border-radius: var(--radius-md);
-    `}
-`;
-
-const StyledModalHeader = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-lg);
-  border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--color-text);
-`;
-
-const StyledModalBody = styled.div`
-  flex: 1;
-  padding: var(--space-lg);
-  overflow-y: auto;
-  font-family: var(--font-sans);
-  color: var(--color-text);
-`;
-
-const StyledModalFooter = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
-  border-top: 1px solid var(--color-border);
-`;
-
-const CloseButton = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  color: var(--color-text-muted);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  svg {
-    width: 20px;
-    height: 20px;
-  }
-`;
 
 const closeIcon = (
   <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'>
@@ -225,10 +104,18 @@ export function Modal({
 
   return createPortal(
     <>
-      <Overlay onClick={handleOverlayClick} />
-      <ModalContainer ref={containerRef} $size={size} className={className} role='dialog' aria-modal='true'>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the backdrop click is a pointer shortcut; Escape and the close button are the keyboard dismissal */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop click is a pointer shortcut; Escape and the close button are the keyboard dismissal */}
+      <div className={styles['pui-modal-overlay']} onClick={handleOverlayClick} />
+      <div
+        ref={containerRef}
+        className={cx(styles['pui-modal'], className)}
+        data-size={size}
+        role='dialog'
+        aria-modal='true'
+      >
         {children}
-      </ModalContainer>
+      </div>
     </>,
     document.body,
   );
@@ -236,48 +123,52 @@ export function Modal({
 
 /** Renders the header section of a Modal with a bottom border. */
 export const ModalHeader = forwardRef<HTMLDivElement, ModalHeaderProps>(function ModalHeader(
-  { children, ...rest },
+  { children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledModalHeader ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-modal-header'], className)}>
       {children}
-    </StyledModalHeader>
+    </div>
   );
 });
 
 /** Renders the scrollable body section of a Modal. */
-export const ModalBody = forwardRef<HTMLDivElement, ModalBodyProps>(function ModalBody({ children, ...rest }, ref) {
+export const ModalBody = forwardRef<HTMLDivElement, ModalBodyProps>(function ModalBody(
+  { children, className, ...rest },
+  ref,
+) {
   return (
-    <StyledModalBody ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-modal-body'], className)}>
       {children}
-    </StyledModalBody>
+    </div>
   );
 });
 
 /** Renders the footer section of a Modal with a top border. */
 export const ModalFooter = forwardRef<HTMLDivElement, ModalFooterProps>(function ModalFooter(
-  { children, ...rest },
+  { children, className, ...rest },
   ref,
 ) {
   return (
-    <StyledModalFooter ref={ref} {...rest}>
+    <div ref={ref} {...rest} className={cx(styles['pui-modal-footer'], className)}>
       {children}
-    </StyledModalFooter>
+    </div>
   );
 });
 
 /** Renders a close button for the Modal. */
 export const ModalCloseButton = forwardRef<HTMLButtonElement, ModalCloseButtonProps>(function ModalCloseButton(
-  { onClose, onClick, ...rest },
+  { onClose, onClick, className, ...rest },
   ref,
 ) {
   return (
-    <CloseButton
+    <button
       ref={ref}
       type='button'
       aria-label='Close modal'
       {...rest}
+      className={cx(styles['pui-modal-close'], className)}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {
@@ -286,6 +177,6 @@ export const ModalCloseButton = forwardRef<HTMLButtonElement, ModalCloseButtonPr
       }}
     >
       {closeIcon}
-    </CloseButton>
+    </button>
   );
 });

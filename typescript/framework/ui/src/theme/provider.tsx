@@ -1,9 +1,7 @@
 'use client';
 
-import createCache, { type EmotionCache } from '@emotion/cache';
-import { CacheProvider, ThemeProvider as EmotionThemeProvider } from '@emotion/react';
 import { useDocumentMeta } from '@putnami/web';
-import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   buildColorModeScript,
   isColorModeScript,
@@ -11,8 +9,10 @@ import {
   resolveColorMode,
   STORAGE_KEY,
 } from './color-mode';
+import { ThemeContext } from './context';
 import { createTheme } from './default';
-import { GlobalStyles } from './global-style';
+import { globalStylesheet } from './global-style';
+import { StylesheetOwnerDepth, useColorModeAttribute, useThemeStylesheet } from './stylesheet';
 import type { ColorMode, ResolvedColorMode, Theme } from './theme';
 import { deepMerge } from './utils';
 
@@ -30,51 +30,6 @@ export const ColorModeContext = createContext<ColorModeContextValue | null>(null
 function getStoredColorMode(): ColorMode | null {
   if (typeof window === 'undefined') return null;
   return parseStoredColorMode(localStorage.getItem(STORAGE_KEY));
-}
-
-/**
- * Create an Emotion cache for SSR with compat mode enabled.
- * `compat: true` prevents Emotion from rendering inline `<style>` tags
- * alongside components during SSR, which would cause hydration mismatches.
- * Instead, styles are collected in `cache.inserted` and extracted into `<head>`.
- */
-function createSsrEmotionCache(): { cache: EmotionCache; getStyleTags: () => Array<{ css: string; names: string }> } {
-  const cache = createCache({ key: 'css' });
-  cache.compat = true;
-
-  const insertedNames: string[] = [];
-  const originalInsert = cache.insert.bind(cache);
-  cache.insert = (...args: Parameters<EmotionCache['insert']>) => {
-    const serialized = args[1];
-    if (cache.inserted[serialized.name] === undefined) {
-      insertedNames.push(serialized.name);
-    }
-    return originalInsert(...args);
-  };
-
-  // Each call returns what was inserted since the previous one: the streaming
-  // renderer calls it again for each chunk, and writes each style once.
-  let returned = 0;
-  const getStyleTags = () => {
-    const tags: Array<{ css: string; names: string }> = [];
-    let css = '';
-    const names: string[] = [];
-    const fresh = insertedNames.slice(returned);
-    returned = insertedNames.length;
-    for (const name of fresh) {
-      const inserted = cache.inserted[name];
-      if (typeof inserted === 'string') {
-        css += inserted;
-        names.push(name);
-      }
-    }
-    if (css) {
-      tags.push({ css, names: names.join(' ') });
-    }
-    return tags;
-  };
-
-  return { cache, getStyleTags };
 }
 
 /** Props for the ThemeProvider component. */
@@ -99,7 +54,14 @@ export function resolveTheme(themeProp: ThemeProviderProps['theme'], colorMode: 
   return deepMerge(baseTheme, themeProp);
 }
 
-/** Root provider that supplies the Emotion theme and color mode context. Handles SSR with per-request Emotion cache and color-mode flash prevention. */
+/**
+ * Root provider that supplies the theme and the color mode context, and delivers the
+ * global stylesheet of both palettes. Handles SSR color-mode flash prevention. Of nested
+ * providers and `GlobalStyles`, the innermost one delivers the stylesheet of the document,
+ * on the server and in the browser alike. The mode of `<html>` is decided by one provider
+ * of the document, in any React root: one with a `colorMode` prop, else the outermost, else
+ * the first mounted. Each provider still resolves its own mode for its descendants.
+ */
 export function ThemeProvider({ theme: themeProp, colorMode: colorModeProp, children }: ThemeProviderProps) {
   // Initialize color mode from prop or default to 'system'
   // We avoid reading from storage during initialization to prevent hydration mismatch
@@ -149,19 +111,18 @@ export function ThemeProvider({ theme: themeProp, colorMode: colorModeProp, chil
     }
   }, []);
 
-  // Resolve both palettes so GlobalStyles can switch custom CSS variables without
-  // re-rendering components. A theme factory receives the matching base theme for
-  // each mode, preserving mode-specific overrides.
-  const { lightTheme, darkTheme, finalTheme } = useMemo(() => {
-    const lightTheme = resolveTheme(themeProp, 'light');
-    const darkTheme = resolveTheme(themeProp, 'dark');
-
-    return {
-      lightTheme,
-      darkTheme,
-      finalTheme: resolvedColorMode === 'dark' ? darkTheme : lightTheme,
-    };
-  }, [themeProp, resolvedColorMode]);
+  // Resolve both palettes so the global stylesheet switches custom CSS variables
+  // without re-rendering components. A theme factory receives the matching base theme
+  // for each mode, preserving mode-specific overrides.
+  const { lightTheme, darkTheme } = useMemo(
+    () => ({ lightTheme: resolveTheme(themeProp, 'light'), darkTheme: resolveTheme(themeProp, 'dark') }),
+    [themeProp],
+  );
+  const themes = useMemo(
+    () => ({ theme: resolvedColorMode === 'dark' ? darkTheme : lightTheme, lightTheme, darkTheme }),
+    [lightTheme, darkTheme, resolvedColorMode],
+  );
+  const stylesheet = useMemo(() => globalStylesheet(lightTheme, darkTheme), [lightTheme, darkTheme]);
 
   const colorModeValue = useMemo(
     () => ({
@@ -172,51 +133,27 @@ export function ThemeProvider({ theme: themeProp, colorMode: colorModeProp, chil
     [colorMode, setColorMode, resolvedColorMode],
   );
 
-  // --- Emotion SSR: create a per-request cache and register a style extractor ---
+  const depth = useThemeStylesheet(stylesheet);
+  // The resolved theme names the mode the page is drawn in: a theme may pin it, whatever the preference.
+  useColorModeAttribute(themes.theme.colorMode, depth, colorModeProp !== undefined);
+
+  // On the server, a blocking script detects the color mode before first paint. It sets
+  // data-color-mode on <html> so the static CSS variables of the global stylesheet apply the
+  // correct palette immediately, avoiding a flash and ensuring Firefox/Safari render the
+  // right background.
   const documentMeta = useDocumentMeta();
-  const ssrCacheRef = useRef<ReturnType<typeof createSsrEmotionCache> | null>(null);
-
-  if (isServer && !ssrCacheRef.current) {
-    const ssrCache = createSsrEmotionCache();
-    ssrCacheRef.current = ssrCache;
-
-    if (documentMeta) {
-      // Inject a blocking script that detects color mode before first paint.
-      // This sets data-color-mode on <html> so the static CSS variables in
-      // GlobalStyles apply the correct palette immediately, avoiding a flash
-      // and ensuring Firefox/Safari render the right background.
-      documentMeta.scripts ||= [];
-      const hasColorModeScript = documentMeta.scripts.some(isColorModeScript);
-      if (!hasColorModeScript) {
-        documentMeta.scripts.unshift({ children: buildColorModeScript() });
-      }
-
-      // Register a style extractor on DocumentMeta. SsrDocumentHelper calls it
-      // for the head, then before each chunk the render streams after the shell.
-      documentMeta.styleExtractors ||= [];
-      documentMeta.styleExtractors.push(() =>
-        ssrCache.getStyleTags().map((tag) => ({
-          dangerouslySetInnerHTML: { __html: tag.css },
-          'data-emotion': `${ssrCache.cache.key} ${tag.names}`,
-        })),
-      );
+  if (isServer && documentMeta) {
+    documentMeta.scripts ||= [];
+    if (!documentMeta.scripts.some(isColorModeScript)) {
+      documentMeta.scripts.unshift({ children: buildColorModeScript() });
     }
   }
 
-  const emotionContent = (
-    <EmotionThemeProvider theme={finalTheme}>
-      <GlobalStyles lightTheme={lightTheme} darkTheme={darkTheme} />
-      {children}
-    </EmotionThemeProvider>
-  );
-
   return (
     <ColorModeContext.Provider value={colorModeValue}>
-      {ssrCacheRef.current ? (
-        <CacheProvider value={ssrCacheRef.current.cache}>{emotionContent}</CacheProvider>
-      ) : (
-        emotionContent
-      )}
+      <ThemeContext.Provider value={themes}>
+        <StylesheetOwnerDepth value={depth}>{children}</StylesheetOwnerDepth>
+      </ThemeContext.Provider>
     </ColorModeContext.Provider>
   );
 }

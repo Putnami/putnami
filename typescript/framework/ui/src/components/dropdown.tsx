@@ -16,8 +16,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css, keyframes, styled } from '../emotion';
+import { cx } from '../class-names';
 import { isDismissKey, isOutsideClick } from '../hooks/use-dismiss';
+import styles from './dropdown.module.css';
 
 // Flatten React children so Fragments and arrays surface their inner elements,
 // letting `Dropdown` find its trigger/menu through common wrappers and conditional rendering.
@@ -81,96 +82,6 @@ type TriggerChildProps = {
   'aria-expanded'?: boolean;
   'aria-haspopup'?: 'menu';
 };
-
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-`;
-
-const MenuContainer = styled.div<{ $minWidth: string }>`
-  position: fixed;
-  z-index: 1000;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1));
-  padding: var(--space-xs) 0;
-  min-width: ${({ $minWidth }) => $minWidth};
-  animation: ${fadeIn} 0.15s ease-out;
-`;
-
-const StyledDropdownItem = styled.button<{
-  $isDisabled?: boolean;
-  $isDanger?: boolean;
-}>`
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  padding: var(--space-sm) var(--space-md);
-  background: transparent;
-  border: none;
-  font-family: var(--font-sans);
-  font-size: 0.9rem;
-  text-align: left;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  color: var(--color-text);
-
-  &:hover:not(:disabled) {
-    background: var(--color-surface-hover);
-  }
-
-  &:focus-visible {
-    outline: none;
-    background: var(--color-surface-hover);
-  }
-
-  ${({ $isDisabled }) =>
-    $isDisabled &&
-    css`
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-    `}
-
-  ${({ $isDanger }) =>
-    $isDanger &&
-    css`
-      color: var(--color-error);
-
-      &:hover:not(:disabled) {
-        background: var(--color-error);
-        color: var(--color-on-error);
-      }
-    `}
-`;
-
-const IconWrapper = styled.span`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-
-  svg {
-    width: 100%;
-    height: 100%;
-  }
-`;
-
-const StyledDropdownDivider = styled.div`
-  height: 1px;
-  background: var(--color-border);
-  margin: var(--space-xs) 0;
-`;
 
 /** Renders a dropdown menu with a trigger element, positioned relative to the trigger. */
 export function Dropdown({ placement = 'bottom-start', offset = 4, closeOnSelect = true, children }: DropdownProps) {
@@ -291,15 +202,14 @@ export function Dropdown({ placement = 'bottom-start', offset = 4, closeOnSelect
         !!menu &&
         typeof document !== 'undefined' &&
         createPortal(
-          <MenuContainer
+          <div
             ref={menuRef}
-            $minWidth={menu.props.minWidth || '180px'}
-            className={menu.props.className}
+            className={cx(styles['pui-dropdown-menu'], menu.props.className)}
             role='menu'
-            style={{ top: position.top, left: position.left }}
+            style={{ top: position.top, left: position.left, minWidth: menu.props.minWidth || undefined }}
           >
             {menu.props.children}
-          </MenuContainer>,
+          </div>,
           document.body,
         )}
     </DropdownContext.Provider>
@@ -335,22 +245,23 @@ export function DropdownItem({
   };
 
   return (
-    <StyledDropdownItem
-      $isDisabled={isDisabled}
-      $isDanger={isDanger}
+    <button
       onClick={handleClick}
-      className={className}
+      className={cx(styles['pui-dropdown-item'], className)}
+      data-disabled={isDisabled ? '' : undefined}
+      data-danger={isDanger ? '' : undefined}
       role='menuitem'
       disabled={isDisabled}
       type='button'
     >
-      {!!icon && <IconWrapper>{icon}</IconWrapper>}
+      {!!icon && <span className={styles['pui-dropdown-item-icon']}>{icon}</span>}
       {children}
-    </StyledDropdownItem>
+    </button>
   );
 }
 
 /** Renders a horizontal separator line between dropdown menu items. */
 export function DropdownDivider({ className }: DropdownDividerProps) {
-  return <StyledDropdownDivider className={className} role='separator' />;
+  // biome-ignore lint/a11y/useSemanticElements: a div keeps the markup the component always rendered
+  return <div className={cx(styles['pui-dropdown-divider'], className)} role='separator' />;
 }

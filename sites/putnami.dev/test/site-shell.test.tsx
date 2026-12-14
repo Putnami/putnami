@@ -105,6 +105,9 @@ describe('one name per section', () => {
     { header: '/docs/labs', docs: '/docs/labs' },
   ];
 
+  // A CSS Module class is `name` alone when the module runs without the
+  // generated server (test/css-modules.setup.ts), and `name_<hash>` once the
+  // application of another test file has adopted the build's class names.
   it('names each section in the sidebar and the breadcrumb as the header names it', async () => {
     const navItems = await getNavTree({} as Parameters<typeof getNavTree>[0]);
     const header = ssr(<SiteHeader path='/docs' />);
@@ -113,9 +116,9 @@ describe('one name per section', () => {
       expect({ section: section.header, name }).toEqual({ section: section.header, name: expect.any(String) });
 
       const sidebar = ssr(<Sidebar navItems={navItems} currentPath={section.docs} />);
-      const scope = /<span class="scope-name">([^<]*)<\/span>/.exec(sidebar)?.[1].replace(/&amp;/g, '&');
+      const scope = /<span class="scopeName(?:_[^"]*)?">([^<]*)<\/span>/.exec(sidebar)?.[1].replace(/&amp;/g, '&');
       expect({ section: section.docs, sidebar: scope }).toEqual({ section: section.docs, sidebar: name });
-      const row = /<a[^>]*href="([^"]*)"[^>]*class="switch-row"[^>]*><span>([^<]*)<\/span>/g;
+      const row = /<a[^>]*href="([^"]*)"[^>]*class="switchRow(?:_[^"]*)?"[^>]*><span>([^<]*)<\/span>/g;
       const rows = [...sidebar.matchAll(row)].map((m) => ({ href: decodeURIComponent(m[1]), label: m[2] }));
       const switcher = rows.find((r) => r.href === section.docs)?.label;
       expect({ section: section.docs, switcher }).toEqual({ section: section.docs, switcher: name });
@@ -132,7 +135,7 @@ describe('one name per section', () => {
     const navItems = await getNavTree({} as Parameters<typeof getNavTree>[0]);
     const scopes = [
       ...ssr(<Sidebar navItems={navItems} currentPath='/docs/elsewhere' />).matchAll(
-        /<a[^>]*href="([^"]*)"[^>]*class="switch-row"[^>]*><span>([^<]*)<\/span><span class="switch-count">(\d+)<\/span>/g,
+        /<a[^>]*href="([^"]*)"[^>]*class="switchRow(?:_[^"]*)?"[^>]*><span>([^<]*)<\/span><span class="switchCount(?:_[^"]*)?">(\d+)<\/span>/g,
       ),
     ].map((m) => ({ href: decodeURIComponent(m[1]), name: m[2].replace(/&amp;/g, '&'), count: Number(m[3]) }));
     expect(scopes.length).toBeGreaterThan(5);

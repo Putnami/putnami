@@ -153,8 +153,11 @@ source binding: the `source-v1` digest the scheduler stamps into
 `.gen/version.json`. The binding covers every project file, test files, specs
 and `putnami.features.json` included. The generate key reads `src/`, `bin/`,
 `putnami.extension.json`, `package.json` and the workspace configuration of the
-project, and the `public/` folder of every project in its dependency closure,
-the project itself included. A `staticFiles` scan root in a library's
+project, and the `public/` folder and the `src/**/*.css` stylesheets of every
+project in its dependency closure, the project itself included. A library's
+stylesheet therefore moves the key of every workload whose client bundle holds
+it, under `serve` and `run` too, which plan no generate of a library. A
+`staticFiles` scan root in a library's
 `public/` therefore moves the key of every workload that stages it, and the
 plugin refuses a scan root outside every project's `public/` (see
 [static files](../../framework/application/doc/static-files.md#where-a-static-folder-lives)).
@@ -396,6 +399,32 @@ Transpile emitted a lazy chunk load: index-js9j0sc9.js calls import.meta.require
 Replace that `require()` with a static import. When the `require()` avoided
 an import cycle, break the cycle instead. Requires of a package or a `node:`
 builtin are not affected.
+
+**Stylesheets**: when an entry's module graph imports CSS, CSS Modules and
+plain stylesheets alike, Bun writes each CSS Module's class names into the
+JavaScript and all the CSS into one stylesheet, which its metafile names as
+the entry's `cssBundle`: `[dir]/[name].css` beside the entry, or the
+stylesheet of an earlier entry of the same graph whose CSS is identical. The
+entry does not load it, so a consumer's bundler would never see the styles.
+After each graph, the transpile phase gives each such entry a side-effect
+import of its stylesheet, relative to the entry:
+
+```js nocheck
+export{o as Button};
+import "./index.css";
+
+//# debugId=…
+```
+
+The import goes after the last line of code and before the trailing `//#`
+comments, so the `// @bun` pragma or a `#!` line stays first, no mapped line
+moves and every source map stays valid. An import declaration is hoisted: the
+stylesheet still loads before the module body runs. A stylesheet of the
+output that the metafile neither assigns to an entry nor lists as an entry of
+its own, a stylesheet the package exports, fails the transpile instead of
+shipping CSS nothing loads, and so does any stylesheet of a graph for which
+Bun wrote no metafile. Bun derives a CSS Module's class names from its path relative
+to the project, so two builds of the same sources write the same bytes.
 
 #### Node.js target
 

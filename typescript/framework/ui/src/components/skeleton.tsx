@@ -1,7 +1,7 @@
 import type { ComponentPropsWithoutRef, CSSProperties } from 'react';
 import { forwardRef } from 'react';
-import { styled } from '../emotion';
-import { skeletonBlockStyles } from './skeleton.styles';
+import { cx } from '../class-names';
+import styles from './skeleton.module.css';
 
 /** Props for Skeleton, a placeholder block shaped like the content that is loading. */
 export interface SkeletonProps extends Omit<ComponentPropsWithoutRef<'span'>, 'children'> {
@@ -19,18 +19,6 @@ export interface SkeletonTextProps extends Omit<ComponentPropsWithoutRef<'span'>
   lines?: number;
 }
 
-/**
- * The size comes from inline custom properties, so the rules stay static: one
- * class for every size, color mode and palette.
- */
-const Block = styled.span(skeletonBlockStyles);
-
-const Lines = styled.span`
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-`;
-
 function toLength(value: string | number | undefined): string | undefined {
   return typeof value === 'number' ? `${value}px` : value;
 }
@@ -42,7 +30,7 @@ function toLength(value: string | number | undefined): string | undefined {
  * under `prefers-reduced-motion`.
  */
 export const Skeleton = forwardRef<HTMLSpanElement, SkeletonProps>(function Skeleton(
-  { width, height, circle = false, style, ...rest },
+  { width, height, circle = false, style, className, ...rest },
   ref,
 ) {
   // A circle needs a width: without one it takes the size of a line of text.
@@ -51,10 +39,12 @@ export const Skeleton = forwardRef<HTMLSpanElement, SkeletonProps>(function Skel
     '--ui-skeleton-width': toLength(circle ? circleSize : width),
     '--ui-skeleton-height': toLength(height ?? circleSize),
   } as CSSProperties;
+  // The size comes from inline custom properties, so the rules stay static: one class for every size, color mode and palette.
   return (
-    <Block
+    <span
       ref={ref}
       {...rest}
+      className={cx(styles['pui-skeleton'], className)}
       style={{ ...size, ...style }}
       data-shape={circle ? 'circle' : undefined}
       aria-hidden='true'
@@ -64,16 +54,16 @@ export const Skeleton = forwardRef<HTMLSpanElement, SkeletonProps>(function Skel
 
 /** A paragraph of skeleton lines, hidden from assistive technology like `Skeleton`. */
 export const SkeletonText = forwardRef<HTMLSpanElement, SkeletonTextProps>(function SkeletonText(
-  { lines = 3, ...rest },
+  { lines = 3, className, ...rest },
   ref,
 ) {
   const count = Math.max(1, Math.floor(lines));
   return (
-    <Lines ref={ref} {...rest} aria-hidden='true'>
+    <span ref={ref} {...rest} className={cx(styles['pui-skeleton-lines'], className)} aria-hidden='true'>
       {Array.from({ length: count }, (_, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the lines are identical and never reorder.
         <Skeleton key={index} height='0.75rem' width={index === count - 1 && count > 1 ? '60%' : undefined} />
       ))}
-    </Lines>
+    </span>
   );
 });

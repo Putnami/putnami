@@ -1,0 +1,149 @@
+.pui-toast-container {
+	position: fixed;
+	z-index: 1500;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	pointer-events: none;
+	max-width: 400px;
+	width: 100%;
+	padding: var(--space-md);
+}
+
+.pui-toast-container[data-position='top'] {
+	top: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	align-items: center;
+}
+
+.pui-toast-container[data-position='top-right'] {
+	top: 0;
+	right: 0;
+	align-items: flex-end;
+}
+
+.pui-toast-container[data-position='top-left'] {
+	top: 0;
+	left: 0;
+	align-items: flex-start;
+}
+
+.pui-toast-container[data-position='bottom'] {
+	bottom: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	align-items: center;
+	flex-direction: column-reverse;
+}
+
+.pui-toast-container[data-position='bottom-right'] {
+	bottom: 0;
+	right: 0;
+	align-items: flex-end;
+	flex-direction: column-reverse;
+}
+
+.pui-toast-container[data-position='bottom-left'] {
+	bottom: 0;
+	left: 0;
+	align-items: flex-start;
+	flex-direction: column-reverse;
+}
+
+.pui-toast {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-md);
+	padding: var(--space-md) var(--space-lg);
+	background: var(--color-bg);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-lg);
+	pointer-events: auto;
+	max-width: 100%;
+	animation: pui-toast-slide-in 0.3s ease-out;
+	border-left: 4px solid var(--ui-tone);
+}
+
+.pui-toast[data-exiting] {
+	animation: pui-toast-slide-out 0.2s ease-in forwards;
+}
+
+.pui-toast-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 20px;
+	height: 20px;
+	color: var(--ui-tone);
+}
+
+.pui-toast-icon svg {
+	width: 100%;
+	height: 100%;
+}
+
+.pui-toast-content {
+	flex: 1;
+	min-width: 0;
+}
+
+.pui-toast-title {
+	font-weight: 600;
+	font-size: 0.9rem;
+	color: var(--color-text);
+}
+
+.pui-toast-description {
+	font-size: 0.85rem;
+	color: var(--color-text-muted);
+	margin-top: var(--space-xs);
+}
+
+.pui-toast-close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	background: transparent;
+	border: none;
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	color: var(--color-text-muted);
+	transition: all var(--transition-fast);
+}
+
+.pui-toast-close:hover {
+	color: var(--color-text);
+	background: var(--color-surface-hover);
+}
+
+.pui-toast-close svg {
+	width: 14px;
+	height: 14px;
+}
+
+@keyframes pui-toast-slide-in {
+	from {
+		transform: translateX(100%);
+		opacity: 0;
+	}
+	to {
+		transform: translateX(0);
+		opacity: 1;
+	}
+}
+
+@keyframes pui-toast-slide-out {
+	from {
+		transform: translateX(0);
+		opacity: 1;
+	}
+	to {
+		transform: translateX(100%);
+		opacity: 0;
+	}
+}

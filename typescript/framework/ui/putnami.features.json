@@ -62,6 +62,7 @@
             "kind": "acceptance",
             "checks": [
               "a-click-on-the-triggering-node-does-not-dismiss",
+              "a-popover-closes-on-escape",
               "an-outside-click-dismisses-the-surface",
               "an-unattached-ref-never-dismisses",
               "arrow-left-moves-to-the-previous-tab",
@@ -80,13 +81,21 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-ramp-step-resolves-to-the-ramp-of-the-palette-of-each-mode",
               "a-semantic-color-token-resolves-through-the-theme",
               "a-surface-that-rebinds-the-page-colors-rebinds-the-tints",
               "both-palettes-emit-custom-color-variables",
               "every-component-renders-the-same-markup-in-both-modes",
+              "every-tone-binds-the-local-tone-properties",
+              "every-tone-keeps-its-contrast",
+              "hydration-breaks-a-tie-at-the-same-depth-as-the-server",
+              "hydration-keeps-the-stylesheet-the-server-wrote",
               "no-component-emits-a-color-literal",
               "status-tints-derive-from-the-status-and-background-variables",
               "the-dark-palette-resolves-its-own-colors",
+              "the-document-color-mode-has-one-owner",
+              "the-innermost-owner-writes-the-stylesheet-in-the-browser",
+              "the-innermost-owner-writes-the-stylesheet-on-the-server",
               "the-resolved-mode-is-applied-to-html-as-attribute-and-color-scheme"
             ]
           }
@@ -99,8 +108,12 @@
             "kind": "acceptance",
             "checks": [
               "a-null-entry-is-skipped",
+              "a-responsive-value-applies-from-the-width-of-its-breakpoint",
               "a-scalar-value-produces-a-simple-declaration",
               "a-single-element-array-adds-no-breakpoint",
+              "box-ignores-entries-past-the-last-breakpoint",
+              "box-maps-array-entries-to-the-base-and-the-breakpoints",
+              "box-skips-a-null-entry",
               "later-values-map-in-order-to-every-declared-breakpoint",
               "surplus-values-beyond-the-breakpoints-are-ignored",
               "the-first-array-value-is-the-base-declaration"

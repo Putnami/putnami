@@ -50,7 +50,7 @@ export interface CspOptions {
   nonce?: string;
   /** Additional script-src values (e.g., CDN domains). */
   scriptSrc?: string[];
-  /** Additional style-src values. Default includes `'unsafe-inline'` for Emotion. */
+  /** Additional style-src values. Default includes `'unsafe-inline'`, for inline `<style>` elements and `style` attributes. */
   styleSrc?: string[];
   /** Additional connect-src values (e.g., API domains, WebSocket endpoints). */
   connectSrc?: string[];

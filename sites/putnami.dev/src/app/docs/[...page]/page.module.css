@@ -1,0 +1,68 @@
+.notice {
+	margin: 0 0 var(--space-lg);
+	padding: var(--space-sm) var(--space-md);
+	border-left: 3px solid var(--color-primary);
+	border-radius: 0 var(--radius-md) var(--radius-md) 0;
+	background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+	font-size: var(--fs-sm);
+	line-height: 1.6;
+	color: var(--color-text);
+}
+
+.notice code {
+	font-family: var(--font-mono);
+	font-size: 0.9em;
+}
+
+.notice a {
+	color: var(--color-primary);
+}
+
+.breadcrumbLink {
+	color: var(--color-text-muted);
+	text-decoration: none;
+	transition: color var(--transition-fast);
+}
+
+.breadcrumbLink:hover {
+	color: var(--color-text);
+}
+
+.breadcrumbStep {
+	color: var(--color-text-muted);
+}
+
+.breadcrumbCurrent {
+	color: var(--color-text);
+	font-weight: 500;
+}
+
+/*
+ * Sticky rail for the on-this-page TOC. The island host element is a plain
+ * block only as tall as its content, so the TOC component's own sticky
+ * positioning can never engage inside it — the rail owns stickiness (and
+ * independent scrolling for long TOCs) and flattens the nav inside.
+ * Hidden below the lg breakpoint, where the grid collapses to one column and
+ * the TOC itself is display: none. The page sets `--docs-sticky-top`, the
+ * offset the rail pins at.
+ */
+.tocRail {
+	display: none;
+}
+
+@media (min-width: 1024px) {
+	.tocRail {
+		display: block;
+		position: sticky;
+		top: var(--docs-sticky-top);
+		max-height: calc(100vh - var(--docs-sticky-top));
+		overflow-y: auto;
+		scrollbar-width: thin;
+		padding-bottom: var(--space-lg);
+	}
+}
+
+.tocRail nav {
+	position: static;
+	margin-top: 0;
+}

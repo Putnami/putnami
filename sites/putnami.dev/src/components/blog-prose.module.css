@@ -1,0 +1,243 @@
+/*
+ * The journal's reading column is 42rem wide; a table, a chart or an image of
+ * a post may grow past it, up to 64rem, on a wide screen.
+ *
+ * The classes a rule names with `:global` are plain hooks the markup carries:
+ * the journal's pages and `PostEnd` set them, and the Markdown renderer sets
+ * `mermaid-diagram` (see `lib/markdown-classes.ts`).
+ */
+
+/*
+ * The masthead of a post: the journal's name, which links back to the
+ * journal, and a discreet "All articles" link. It scrolls with the page, and
+ * it replaces the product site's header on a post.
+ */
+.masthead {
+	max-width: 42rem;
+	margin: 0 auto;
+	padding: var(--space-lg) var(--space-lg) 0;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-md);
+}
+
+.masthead a {
+	text-decoration: none;
+}
+
+.masthead > :global(.journal-name) {
+	color: var(--color-text);
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+.masthead > :global(.journal-all) {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	color: var(--color-text-muted);
+}
+
+.masthead > :global(.journal-all):hover {
+	color: var(--color-text);
+}
+
+/*
+ * The reading column of the journal, for its home and for a post. It styles
+ * only its own parts: the title, the lede, the byline, the list of posts, a
+ * post's body and a post's end. A post's body is a `MarkdownRenderer`, which
+ * keeps the typography of the docs; its tables, diagrams and images may grow
+ * past the column, up to the wide width, and a table scrolls sideways past it.
+ * A terminal recording (a `figure.rec`) keeps its own layout.
+ */
+.prose {
+	max-width: 42rem;
+	margin: 0 auto;
+	padding: var(--space-2xl) var(--space-lg) var(--space-3xl);
+	color: var(--color-text);
+	font-size: 1.0625rem;
+}
+
+.prose > h1 {
+	font-size: 2.5rem;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	margin: var(--space-sm) 0 var(--space-md);
+}
+
+.prose > :global(.lede) {
+	font-size: 1.1875rem;
+	line-height: 1.6;
+	color: var(--color-text-muted);
+	margin: 0 0 var(--space-md);
+}
+
+.prose > :global(.byline) {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	color: var(--color-text-muted);
+	margin: 0 0 var(--space-xl);
+	padding-bottom: var(--space-lg);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.prose > :global(.journal-links) {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-md);
+}
+
+.prose > :global(.posts) {
+	list-style: none;
+	padding: 0;
+	margin: var(--space-2xl) 0 0;
+}
+
+.prose > :global(.posts) > li {
+	padding: var(--space-lg) 0;
+	border-top: 1px solid var(--color-border);
+}
+
+.prose > :global(.posts) :global(.meta) {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	color: var(--color-text-muted);
+	margin: 0;
+}
+
+.prose > :global(.posts) h2 {
+	font-size: 1.375rem;
+	line-height: 1.3;
+	margin: var(--space-xs) 0;
+}
+
+.prose > :global(.posts) p:not(:global(.meta)) {
+	margin: 0;
+	line-height: 1.6;
+	color: var(--color-text-muted);
+}
+
+.prose > :global(.post-body) table,
+.prose > :global(.post-body) img,
+.prose > :global(.post-body) :global(.mermaid-diagram) {
+	position: relative;
+	left: 50%;
+	transform: translateX(-50%);
+	min-width: 100%;
+	max-width: min(64rem, calc(100vw - 2 * var(--space-lg)));
+}
+
+.prose > :global(.post-body) table {
+	display: block;
+	width: max-content;
+	overflow-x: auto;
+}
+
+/* A diagram's drawing takes the width of its box: the box takes the wide width. */
+.prose > :global(.post-body) :global(.mermaid-diagram) {
+	width: min(64rem, calc(100vw - 2 * var(--space-lg)));
+}
+
+.prose > :global(.post-body) img {
+	min-width: 0;
+}
+
+.prose > :global(.post-end) {
+	margin-top: var(--space-2xl);
+	padding-top: var(--space-lg);
+	border-top: 1px solid var(--color-border);
+}
+
+.prose > :global(.post-end) h2 {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	font-weight: 400;
+	text-transform: lowercase;
+	color: var(--color-text-muted);
+	margin: 0 0 var(--space-sm);
+}
+
+.prose > :global(.post-end) ul {
+	list-style: none;
+	padding: 0;
+	margin: 0 0 var(--space-xl);
+}
+
+.prose > :global(.post-end) :global(.share) ul {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-xs) var(--space-md);
+}
+
+.prose > :global(.post-end) :global(.share) li {
+	padding: 0;
+}
+
+.prose > :global(.post-end) :global(.share) button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--color-primary);
+	font: inherit;
+	cursor: pointer;
+}
+
+.prose > :global(.post-end) :global(.share) button:hover {
+	text-decoration: underline;
+}
+
+.prose > :global(.post-end) :global(.share) :global(.copy-outcome) {
+	margin-left: var(--space-sm);
+	color: var(--color-text-muted);
+}
+
+.prose > :global(.post-end) :global(.share) :global(.copy-outcome)[data-state='failed'] {
+	color: var(--color-error);
+}
+
+.prose > :global(.post-end) li {
+	padding: var(--space-sm) 0;
+}
+
+.prose > :global(.post-end) li p {
+	margin: 0;
+	line-height: 1.5;
+	color: var(--color-text-muted);
+	font-size: 0.9375rem;
+}
+
+.prose > :global(.post-end) :global(.author) {
+	margin: 0 0 var(--space-lg);
+}
+
+.prose > :global(.post-end) :global(.author) p {
+	margin: 0 0 var(--space-xs);
+	line-height: 1.6;
+	color: var(--color-text-muted);
+	font-size: 0.9375rem;
+}
+
+.prose > :global(.post-end) :global(.site-links) {
+	font-family: var(--font-mono);
+	font-size: 0.8125rem;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-md);
+}
+
+/* :where keeps this rule below the markdown body's own link color, as it was before the
+   CSS Modules: the journal's links outside the post body take the primary color. */
+:where(.prose) a {
+	color: var(--color-primary);
+	text-decoration: none;
+}
+
+:where(.prose) a:hover {
+	text-decoration: underline;
+}

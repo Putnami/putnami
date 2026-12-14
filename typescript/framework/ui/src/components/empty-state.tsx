@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { styled } from '../emotion';
+import { cx } from '../class-names';
+import styles from './empty-state.module.css';
 
 type HeadingLevel = 2 | 3 | 4 | 5 | 6;
 
@@ -18,64 +19,27 @@ export interface EmptyStateProps extends Omit<ComponentPropsWithoutRef<'div'>, '
   headingLevel?: HeadingLevel;
 }
 
-const Root = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-2xl) var(--space-xl);
-  text-align: center;
-  color: var(--color-text);
-  font-family: var(--font-sans);
-`;
-
-const Icon = styled.div`
-  display: flex;
-  color: var(--color-text-dim);
-  margin-bottom: var(--space-xs);
-`;
-
-const Title = styled.h2`
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-tight);
-  color: var(--color-text);
-`;
-
-const Description = styled.p`
-  margin: 0;
-  max-width: 46ch;
-  font-size: var(--fs-sm);
-  line-height: var(--lh-relaxed);
-  color: var(--color-text-muted);
-`;
-
-const Actions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-`;
-
 /**
  * What a view shows while it has nothing to show: what will fill it and how to get
  * there, never a blank page. Everything renders from server markup, so the actions
  * work without a script when they are links.
  */
 export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function EmptyState(
-  { title, description, icon, actions, headingLevel = 2, children, ...rest },
+  { title, description, icon, actions, headingLevel = 2, children, className, ...rest },
   ref,
 ) {
+  const Title = `h${headingLevel}` as const;
   return (
-    <Root ref={ref} {...rest}>
-      {!!icon && <Icon aria-hidden='true'>{icon}</Icon>}
-      <Title as={`h${headingLevel}`}>{title}</Title>
-      {!!description && <Description>{description}</Description>}
+    <div ref={ref} {...rest} className={cx(styles['pui-empty-state'], className)}>
+      {!!icon && (
+        <div aria-hidden='true' className={styles['pui-empty-state-icon']}>
+          {icon}
+        </div>
+      )}
+      <Title className={styles['pui-empty-state-title']}>{title}</Title>
+      {!!description && <p className={styles['pui-empty-state-description']}>{description}</p>}
       {children}
-      {!!actions && <Actions>{actions}</Actions>}
-    </Root>
+      {!!actions && <div className={styles['pui-empty-state-actions']}>{actions}</div>}
+    </div>
   );
 });

@@ -1,9 +1,7 @@
-/** @jsxImportSource @emotion/react */
-import type { Theme } from '@emotion/react';
-import { styled } from '../emotion';
-import { getSpacing } from '../theme';
-import { Box, type BoxProps } from './box';
-import { responsiveCss } from './responsive';
+import { forwardRef } from 'react';
+import { getSpacing, type Theme, useTheme } from '../theme';
+import type { BoxProps } from './box';
+import { type BoxElementProps, type LayoutDeclaration, useBoxElement } from './box-element';
 
 /** Props extending BoxProps with flexbox-specific properties (gap, direction, align, justify, wrap). */
 export type FlexProps = BoxProps & {
@@ -18,23 +16,27 @@ export type FlexProps = BoxProps & {
   flexWrap?: string | string[];
 };
 
-/** Flexbox layout component. Extends Box with `display: flex` and flexbox shorthand props. */
-export const Flex = styled(Box)<FlexProps>`
-  ${({ display }: FlexProps & { theme: Theme }) => !display && 'display: flex;'}
-  ${({ theme, gap }: FlexProps & { theme: Theme }) =>
-    gap && responsiveCss(theme, 'gap', gap, (v) => getSpacing(theme, v))}
-
-  ${({ theme, direction }: FlexProps & { theme: Theme }) => direction && responsiveCss(theme, 'flex-direction', direction)}
-  ${({ theme, flexDirection }: FlexProps & { theme: Theme }) =>
-    flexDirection && responsiveCss(theme, 'flex-direction', flexDirection)}
-
-  ${({ theme, align }: FlexProps & { theme: Theme }) => align && responsiveCss(theme, 'align-items', align)}
-  ${({ theme, alignItems }: FlexProps & { theme: Theme }) => alignItems && responsiveCss(theme, 'align-items', alignItems)}
-
-  ${({ theme, justify }: FlexProps & { theme: Theme }) => justify && responsiveCss(theme, 'justify-content', justify)}
-  ${({ theme, justifyContent }: FlexProps & { theme: Theme }) =>
-    justifyContent && responsiveCss(theme, 'justify-content', justifyContent)}
-
-  ${({ theme, wrap }: FlexProps & { theme: Theme }) => wrap && responsiveCss(theme, 'flex-wrap', wrap)}
-  ${({ theme, flexWrap }: FlexProps & { theme: Theme }) => flexWrap && responsiveCss(theme, 'flex-wrap', flexWrap)}
-`;
+/**
+ * Flexbox layout component. Extends Box with `display: flex`, unless `display` says
+ * otherwise, and flexbox shorthand props; the long form of a prop wins over its short
+ * form, such as `alignItems` over `align`.
+ */
+export const Flex = forwardRef<HTMLDivElement, FlexProps & BoxElementProps>(function Flex(
+  { gap, direction, align, justify, wrap, flexDirection, alignItems, justifyContent, flexWrap, display, ...props },
+  ref,
+) {
+  const theme = useTheme<Theme>();
+  const box = {
+    ...props,
+    display: display || 'flex',
+    alignItems: alignItems || align,
+    justifyContent: justifyContent || justify,
+  };
+  const declarations: LayoutDeclaration[] = [];
+  if (gap) declarations.push({ property: 'gap', value: gap, transform: (v) => getSpacing(theme, v) });
+  const flow = flexDirection || direction;
+  if (flow) declarations.push({ property: 'flex-direction', value: flow });
+  const wrapping = flexWrap || wrap;
+  if (wrapping) declarations.push({ property: 'flex-wrap', value: wrapping });
+  return useBoxElement(box, ref, declarations);
+});

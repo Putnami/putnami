@@ -1,50 +1,9 @@
 'use client';
 
-import { keyframes, styled } from '../emotion';
+import { cx } from '../class-names';
 import { useColorMode } from '../theme/hook';
 import type { ColorMode } from '../theme/theme';
-
-const spin = keyframes`
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-`;
-
-const ToggleButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem;
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  svg {
-    width: 20px;
-    height: 20px;
-    transition: transform 0.3s ease;
-  }
-
-  &:hover svg {
-    animation: ${spin} 0.5s ease-in-out;
-  }
-`;
+import styles from './theme-toggle.module.css';
 
 // Sun icon for light mode
 function SunIcon() {
@@ -111,15 +70,15 @@ export function ThemeToggle({ className, style }: ThemeToggleProps) {
     colorMode === 'system' ? `System theme (${resolvedColorMode})` : colorMode === 'dark' ? 'Dark mode' : 'Light mode';
 
   return (
-    <ToggleButton
+    <button
       type='button'
       onClick={handleClick}
-      className={className}
+      className={cx(styles['pui-theme-toggle'], className)}
       style={style}
       aria-label={`Toggle theme. Currently: ${label}`}
       title={label}
     >
       {resolvedColorMode === 'dark' ? <MoonIcon /> : <SunIcon />}
-    </ToggleButton>
+    </button>
   );
 }

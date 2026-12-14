@@ -78,3 +78,27 @@ describe('AvatarGroup', () => {
     expect(html).toContain('data-testid="avatar-group"');
   });
 });
+
+describe('Avatar styling', () => {
+  test('sizes by data attribute and takes the identity color of a name as an inline style', () => {
+    const named = render(<Avatar name='John Doe' size='xl' style={{ opacity: 0.5 }} className='mine' />);
+    expect(named).toContain('data-size="xl"');
+    expect(named).toMatch(/class="pui-avatar mine"/);
+    expect(named).toMatch(/style="background:#[0-9a-f]{6};color:white;opacity:0\.5"/);
+    // Without a name the stylesheet's surface color applies, and the fallback icon is wrapped.
+    const anonymous = render(<Avatar />);
+    expect(anonymous).not.toContain('style=');
+    expect(anonymous).toContain('class="pui-avatar-icon"');
+  });
+
+  test('a group passes its overlap as a custom property and sizes the excess label', () => {
+    const html = render(
+      <AvatarGroup max={1} size='sm' spacing='-4px' style={{ opacity: 0.5 }}>
+        <Avatar name='A' />
+        <Avatar name='B' />
+      </AvatarGroup>,
+    );
+    expect(html).toContain('style="--ui-avatar-overlap:-4px;opacity:0.5"');
+    expect(html).toContain('class="pui-avatar-excess" data-size="sm"');
+  });
+});

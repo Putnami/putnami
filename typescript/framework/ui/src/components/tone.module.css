@@ -1,0 +1,78 @@
+/*
+ * Binds the local --ui-tone* properties to the theme's custom properties, per data-tone
+ * value: --ui-tone (the tone), --ui-tone-contrast (text on the tone), --ui-tone-soft (a
+ * tinted background), --ui-tone-line (a border), --ui-tone-text (text on the soft
+ * background), and, for the semantic tones, --ui-tone-hover and --ui-tone-active (the
+ * tone on hover and when pressed, which keep the contrast of the text on the tone). A
+ * component adds the tone class beside its own, sets data-tone and draws with the local
+ * properties, so its class is the same in every mode and palette, and the browser
+ * resolves the color from whatever the page's properties say. The semantic tones are
+ * those of src/theme/tones.ts.
+ */
+.pui-tone[data-tone='primary'] {
+	--ui-tone: var(--color-primary);
+	--ui-tone-contrast: var(--color-on-primary);
+	--ui-tone-soft: var(--color-primary-soft);
+	--ui-tone-line: var(--color-primary-line);
+	--ui-tone-text: var(--color-primary-text);
+	--ui-tone-hover: var(--color-primary-hover);
+	--ui-tone-active: var(--color-primary-active);
+}
+
+.pui-tone[data-tone='secondary'] {
+	--ui-tone: var(--color-secondary);
+	--ui-tone-contrast: var(--color-on-secondary);
+	--ui-tone-soft: var(--color-secondary-soft);
+	--ui-tone-line: var(--color-secondary-line);
+	--ui-tone-text: var(--color-secondary-text);
+	--ui-tone-hover: var(--color-secondary-hover);
+	--ui-tone-active: var(--color-secondary-active);
+}
+
+.pui-tone[data-tone='info'] {
+	--ui-tone: var(--color-info);
+	--ui-tone-contrast: var(--color-on-info);
+	--ui-tone-soft: var(--color-info-soft);
+	--ui-tone-line: var(--color-info-line);
+	--ui-tone-text: var(--color-info-text);
+	--ui-tone-hover: var(--color-info-hover);
+	--ui-tone-active: var(--color-info-active);
+}
+
+.pui-tone[data-tone='success'] {
+	--ui-tone: var(--color-success);
+	--ui-tone-contrast: var(--color-on-success);
+	--ui-tone-soft: var(--color-success-soft);
+	--ui-tone-line: var(--color-success-line);
+	--ui-tone-text: var(--color-success-text);
+	--ui-tone-hover: var(--color-success-hover);
+	--ui-tone-active: var(--color-success-active);
+}
+
+.pui-tone[data-tone='warning'] {
+	--ui-tone: var(--color-warning);
+	--ui-tone-contrast: var(--color-on-warning);
+	--ui-tone-soft: var(--color-warning-soft);
+	--ui-tone-line: var(--color-warning-line);
+	--ui-tone-text: var(--color-warning-text);
+	--ui-tone-hover: var(--color-warning-hover);
+	--ui-tone-active: var(--color-warning-active);
+}
+
+.pui-tone[data-tone='error'] {
+	--ui-tone: var(--color-error);
+	--ui-tone-contrast: var(--color-on-error);
+	--ui-tone-soft: var(--color-error-soft);
+	--ui-tone-line: var(--color-error-line);
+	--ui-tone-text: var(--color-error-text);
+	--ui-tone-hover: var(--color-error-hover);
+	--ui-tone-active: var(--color-error-active);
+}
+
+.pui-tone[data-tone='gray'] {
+	--ui-tone: var(--color-text-muted);
+	--ui-tone-contrast: var(--color-bg);
+	--ui-tone-soft: var(--color-surface-hover);
+	--ui-tone-line: color-mix(in srgb, var(--color-text-muted) 60%, var(--color-bg));
+	--ui-tone-text: var(--color-text-muted);
+}
