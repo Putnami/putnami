@@ -41,6 +41,9 @@ func writeOutboxTestBundle(t *testing.T) string {
 	if err := os.MkdirAll(filepath.Join(bundleDir, "payload"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	writeJSONFile(t, filepath.Join(appDir, "putnami.json"), map[string]any{"name": outboxTestApp})
 	operations := `[{"kind":"sql","target":"default","namespace":"core","name":"001_example","up":{"path":"payload/001.sql","hash":"` + outboxTestSQLHash + `"},"safety":"safe-online"}]`
 	// The bundle digest excludes the digest member, so the digest of the bundle

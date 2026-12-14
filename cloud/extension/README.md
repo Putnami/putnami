@@ -1687,9 +1687,9 @@ destination is `<repo>[:tag]` (the manifest keeps its digest). Both verbs probe
 (`/v2/_putnami/copy` and `/v2/_putnami/tag-digest`) when advertised. That is a
 pure metadata operation within the shared content-addressed store, so no blob
 bytes move and a multi-arch image index is copied whole (every child platform
-manifest comes along). Against a registry that does not advertise the
-capability they fall back to the standard distribution API (cross-repository
-blob mount and manifest PUT; a multi-arch index is refused there). Credentials
+manifest comes along). A registry that does not advertise the capability is
+refused with `this registry does not advertise copy/v1` (or `tag-digest/v1`),
+and nothing is written to it. Credentials
 flow through the same registry token seam as `cloud token --for oci`, never
 provider credentials.
 

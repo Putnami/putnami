@@ -34,8 +34,10 @@ func TestPrepareMigrationRequiresExplicitNamespaceForExistingBundle(t *testing.T
 	app := "apps/example-api"
 	appDir := filepath.Join(root, filepath.FromSlash(app))
 	bundleDir := stagedBundleDir(root, app)
-	if err := os.MkdirAll(filepath.Join(bundleDir, "payload", "sql", "default", "core"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{filepath.Join(bundleDir, "payload", "sql", "default", "core"), appDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeJSONFile(t, filepath.Join(appDir, "putnami.json"), map[string]any{"name": app})
 	digest := strings.Repeat("a", 64)
@@ -246,8 +248,10 @@ func TestResolveMigrationTargetReadsTheStagedBundle(t *testing.T) {
 	root := resolvedTempDir(t)
 	appDir := filepath.Join(root, "apps", "data-api")
 	staged := stagedBundleDir(root, "apps/data-api")
-	if err := os.MkdirAll(staged, 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{staged, appDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(staged, "bundle.json"), []byte(`{"protocol":"migration-bundle.v1","appName":"fresh"}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -334,8 +338,10 @@ func writeMigrationProject(t *testing.T, root, dir, name, bundleAppName string) 
 	t.Helper()
 	appDir := filepath.Join(root, filepath.FromSlash(dir))
 	bundle := resolveBundleDir(root, filepath.FromSlash(dir))
-	if err := os.MkdirAll(filepath.Join(bundle, "payload", "sql", "default", "core"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, directory := range []string{filepath.Join(bundle, "payload", "sql", "default", "core"), appDir} {
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeJSONFile(t, filepath.Join(appDir, "putnami.json"), map[string]any{
 		"name": name, "options": map[string]any{"@putnami/cloud:publish-migration": map[string]any{"namespace": "workspace-native"}},
@@ -500,8 +506,10 @@ func TestPrepareMigrationNamesTheManifestFieldThatDisagrees(t *testing.T) {
 	app := "apps/auth-server"
 	appDir := filepath.Join(root, filepath.FromSlash(app))
 	bundle := stagedBundleDir(root, app)
-	if err := os.MkdirAll(filepath.Join(bundle, "payload", "sql", "default", "core"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{filepath.Join(bundle, "payload", "sql", "default", "core"), appDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeJSONFile(t, filepath.Join(appDir, "putnami.json"), map[string]any{
 		"name": app, "options": map[string]any{"@putnami/cloud:publish-migration": map[string]any{"namespace": "cloud"}},

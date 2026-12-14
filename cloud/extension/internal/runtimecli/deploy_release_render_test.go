@@ -107,7 +107,7 @@ func TestReleaseFollowUp_TimedOutWaitOmitsRerun(t *testing.T) {
 }
 
 // TestReleaseAcceptedLine_ProvisioningNotYetApplied pins that a Provisioning
-// release is labelled accepted-but-not-applied rather than reading as a
+// release is labeled accepted-but-not-applied rather than reading as a
 // completed deploy, keeps the "still provisioning" phrase the wait-timeout
 // render asserts on, and that a settled release gets no such line.
 func TestReleaseAcceptedLine_ProvisioningNotYetApplied(t *testing.T) {
