@@ -3,7 +3,7 @@ import type { HttpRequestContext } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import type { HttpResponse } from './http-response';
 import { skipsSecurityHeaders, skipsSecurityHeadersAt } from './minimal.util';
-import { markFixedJsonAnswer, middlewareFromForm } from './middleware-form';
+import { markFixedJsonAnswer, markPassesAtRoute, middlewareFromForm } from './middleware-form';
 import { actsOnRoutes } from './route-scope';
 import { markBodilessSecurityHeaders } from './security-headers-bodiless';
 
@@ -287,6 +287,8 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
     const fixed = { headers: { plain: jsonTemplates.plain.headers, secured: jsonTemplates.secured.headers } };
     markFixedJsonAnswer(form, (matched) => (skipsSecurityHeadersAt(matched) ? null : fixed));
   }
+  // Whether a route skips the headers is known at start, from its matched handlers.
+  markPassesAtRoute(form, skipsSecurityHeadersAt);
   const middleware = middlewareFromForm(form);
   // The headers of an answer with no body and no header of its own, known at
   // start: a native OPTIONS answer carries them without running the middleware.

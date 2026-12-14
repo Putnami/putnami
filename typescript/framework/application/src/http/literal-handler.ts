@@ -27,6 +27,28 @@ export function answersLiteral(handler: unknown): boolean {
   return reader.done();
 }
 
+/** The JSON value each handler marked by {@link answeringConstantJson} answers. */
+const CONSTANT_JSON = new WeakMap<object, object>();
+
+/**
+ * Marks `handler` as one that answers `HttpResponse.json(value)` on every
+ * call, with status 200 and no header but its `Content-Type`, and reads
+ * nothing: a route serves it as it serves a handler that answers a literal
+ * (see {@link answersLiteral}), from a `Response` built at start, whenever
+ * the forms acting on the route add headers known at start. `value` must not
+ * change after it is marked. Internal: the framework's own constant routes,
+ * such as `platform()`'s `/livez`, mark their handler.
+ */
+export function answeringConstantJson<H extends (...args: never[]) => unknown>(handler: H, value: object): H {
+  CONSTANT_JSON.set(handler, value);
+  return handler;
+}
+
+/** The JSON value a handler marked by {@link answeringConstantJson} answers, or `undefined`. */
+export function constantJsonOf(handler: unknown): object | undefined {
+  return typeof handler === 'function' ? CONSTANT_JSON.get(handler) : undefined;
+}
+
 /** One token: punctuation as itself, a string or number literal, or a word. */
 interface Token {
   readonly kind: 'punct' | 'string' | 'number' | 'word';

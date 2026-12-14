@@ -175,6 +175,47 @@ export function fixedJsonAnswerOf(form: MiddlewareForm<unknown>): FixedJsonAnswe
 }
 
 /** `Symbol.for` keeps the mark readable across two copies of the framework. */
+const PASSES_AT_ROUTE = Symbol.for('putnami.http.middleware.form.passesAtRoute');
+
+/**
+ * Whether a form's `passes` answers `true` for every request of a route whose
+ * matched handlers are `matched`, or `false` for every one: known at start.
+ */
+export type PassesAtRoute = (matched: HttpRequestContextInternal['__matchedHandlers']) => boolean;
+
+/**
+ * Records on `form` that its `passes` reads nothing of the request but its
+ * matched handlers, which `passesAt` reads at start instead: a route compiled
+ * at start then runs a `passes` that answers that constant, with no read of
+ * the request. Internal: only a form whose `passes` reads the request's
+ * matched handlers alone carries it.
+ */
+export function markPassesAtRoute<S>(form: MiddlewareForm<S>, passesAt: PassesAtRoute): MiddlewareForm<S> {
+  (form as MarkedForm & { [PASSES_AT_ROUTE]?: PassesAtRoute })[PASSES_AT_ROUTE] = passesAt;
+  return form;
+}
+
+/** Passes every request. */
+const PASSES = (): boolean => true;
+/** Passes no request. */
+const RUNS = (): boolean => false;
+
+/**
+ * The form a route whose matched handlers are `matched` runs: `form` itself,
+ * or, when it is marked by {@link markPassesAtRoute}, a form whose `passes`
+ * answers what `passes` answers at that route, a constant, and whose other
+ * hooks are `form`'s.
+ */
+export function formAtRoute<S>(
+  form: MiddlewareForm<S>,
+  matched: HttpRequestContextInternal['__matchedHandlers'],
+): MiddlewareForm<S> {
+  const passesAt = (form as MarkedForm & { [PASSES_AT_ROUTE]?: PassesAtRoute })[PASSES_AT_ROUTE];
+  if (passesAt === undefined || form.passes === undefined) return form;
+  return Object.freeze({ ...form, passes: passesAt(matched) ? PASSES : RUNS });
+}
+
+/** `Symbol.for` keeps the mark readable across two copies of the framework. */
 const READS_NATIVE_ANSWER = Symbol.for('putnami.http.middleware.form.readsNativeAnswer');
 
 /**

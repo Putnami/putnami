@@ -1,0 +1,29 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/http-path-costs",
+  "outcomes": [
+    "A request on the HTTP path runs no framework work its answer does not need: a constant probe, a HEAD, a wrong method and an injected endpoint answer as before, from what is known at start"
+  ],
+  "nonGoals": [
+    "Changing any answer: each requirement holds the answer its earlier path gave, status, headers and body"
+  ],
+  "requirements": [
+    {
+      "id": "constant-probe",
+      "text": "platform()'s /livez, on a generated route, answers from a Response built at start with the headers the forms acting on it add, known at start: its handler does not run per request, whatever the request accepts, and its answer is the compiled route's."
+    },
+    {
+      "id": "head-compiled",
+      "text": "A HEAD request Bun hands a generated GET route is served as the compiled route serves it, its compiled HEAD when it has one, not through the whole pipeline, with the compiled route's answer."
+    },
+    {
+      "id": "guarded-wrong-method",
+      "text": "At a path that does not serve a request's method, where only the security headers and the origin guard act, Bun's table answers 405 with Allow when the origin guard lets the request through from its headers alone (no Origin and no Sec-Fetch-Site, or a Sec-Fetch-Site it accepts as is); any other request keeps the pipeline, which answers 403 to a cross-site one. Every request answers as on the pipeline."
+    },
+    {
+      "id": "inject-map-at-build",
+      "text": "An endpoint's .inject() map is read when its handler is built: each request resolves those tokens without reading the map again, a token added to the map afterwards is not resolved, and a failed resolution rejects the request's answer as before."
+    }
+  ]
+}

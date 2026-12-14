@@ -7,12 +7,17 @@ import type { Context } from './context.type';
 // and runInContext() / useContext() operate on different stores.
 const GLOBAL_KEY = Symbol.for('__putnami_async_storage__');
 
+/** The shared instance, once this copy read it: each run and read then skips the global lookup. */
+let storage: AsyncLocalStorage<unknown> | undefined;
+
 const getAsyncStorage = <C>(): AsyncLocalStorage<C> => {
+  if (storage !== undefined) return storage as AsyncLocalStorage<C>;
   const g = globalThis as Record<symbol, AsyncLocalStorage<unknown> | undefined>;
   if (!g[GLOBAL_KEY]) {
     g[GLOBAL_KEY] = new AsyncLocalStorage<C>();
   }
-  return g[GLOBAL_KEY] as AsyncLocalStorage<C>;
+  storage = g[GLOBAL_KEY];
+  return storage as AsyncLocalStorage<C>;
 };
 
 /**

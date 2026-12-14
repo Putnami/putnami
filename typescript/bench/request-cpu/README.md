@@ -414,6 +414,76 @@ live heaps of the ablated configurations differ from `default`'s by at most
 at the default cadence too: at an equal cadence (below), the gap is smaller.
 The application package's HTTP server guide gives the table of a run.
 
+## What the HTTP path still costs
+
+The HTTP path is what a request costs the framework before and after its
+handler: Bun's route table, the generated route, its context, the async
+context, the protections of `matched` and the answer. Costs below are
+measured in process, the generated route's function called in a loop on
+requests built beforehand (no socket), on a 4-vCPU Intel Xeon @ 2.10 GHz
+host, Bun 1.4.5, medians of 7 to 9 runs: they move by about ±200 ns from
+one run to the next, so a cut under that is shown by a microbenchmark of its
+own. Before 0.7 (main at `c18d480e`) and after:
+
+| Shape | `bare` | `matched` | Cut |
+| --- | --- | --- | --- |
+| probe (`/livez`) | 741 -> 285 ns | 1 149 -> 339 ns | `platform()` marks the handler as answering one JSON value: the route answers from the `Response` built at start, as `health` does |
+| inject | 1 212 -> 775 ns | 1 433 -> 1 068 ns | the `.inject()` map is read once, when the handler is built; the wrapper adds no promise of its own; a singleton's resolution copies no resolution chain per container hop (29 -> 15 ns, microbenchmark) |
+| wrong (`PUT /users/:id`) | | 3.7 -> 0.9 µs | the 405 is answered from Bun's table when the origin guard lets the request through from its headers alone; any other request keeps the pipeline |
+| head (`HEAD /users/:id`) | | CPU 43.9 -> 37.4 µs with its read | a HEAD Bun hands a generated GET route runs the route's compiled HEAD, not the whole pipeline |
+
+Also cut: the security headers' `passes`, known at start from the route's
+matched handlers, answers a constant; the async context storage is read once
+per copy of the runtime, not looked up on `globalThis` per run.
+
+What stays, with its cost and why it cannot go:
+
+- **The route context**, about 23 fields written per request (29 with a
+  deadline): the one framework object of a request, which every
+  handler, form and query reads.
+- **The async context**, `AsyncLocalStorage.run` and one `getStore()` in
+  the continuation of an asynchronous handler: about 20 ns in a
+  microbenchmark, more under a server. It is what `useContext()` and the
+  database read; `http({ asyncContext: false })` switches it off.
+- **One continuation after an asynchronous handler**: the handler resolves
+  a value, not a `Response`, and the framework builds the `Response` once it
+  resolves. Plain Bun's handler builds its own.
+- **The request deadline** (`matched`): two clock reads per request, about
+  35 ns each: `deadlineAt`, a public field on the wall clock that a copy of
+  the context keeps (the spec `generated-routes#route-context` holds its
+  shape), and the arrival on the monotonic clock the deadline queue reads. An
+  answer that waits takes one more promise, which the deadline settles with
+  its 408 when the handler has not answered: a race needs a promise the
+  framework settles.
+- **Reading a header or the URL of a Bun request**: under a server, the
+  first `req.headers.get()` costs about 440 ns (Bun builds every header on
+  that read) and `req.url` about 330 ns. Content negotiation reads `Accept`,
+  HSTS reads the scheme (`X-Forwarded-Proto` and the URL), the origin guard
+  reads `Origin` and `Sec-Fetch-Site` of a write: each is the protection's
+  own input. `matched` switches negotiation and HSTS off, so its `health` and
+  probe read neither.
+- **What `bare` reads of a request on `get` and `list`**: counted in process
+  on the generated routes, `get` reads no header and not the URL; `list`
+  reads `req.url` once, to parse its query, as plain Bun's `new URL(request.url)`
+  does. No header is read on either (no `traceparent`, request id, `Origin`,
+  `Accept`, `Content-Type` or `Host`): the context reads a header only when
+  something asks for it.
+- **`logger()`** reads the clock when a request enters: an error record
+  written after a 5xx carries its duration, and which request fails is not
+  known when it enters.
+- **The answer**: `HttpResponse.json(...)` then its `Response` costs what
+  `Response.json` with a frozen init costs (1.6 µs for the `insert` answer,
+  microbenchmark): the serialization, `toISOString` of the entity's dates
+  included, is the answer's own work.
+
+An ablation of the defaults (`--ablation --cpu`, `health` and `get`, 3
+rounds of 5 s, load1 1.6 to 6.3) read, on `health`: content negotiation
++2.31 ± 1.07 µs (its `Accept` read and the route it then runs), `default`
+over `bare` +1.22 ± 0.61 µs, `bare` over `plain` +1.12 ± 0.37 µs; every
+other default within the A/A band of ±2.11 µs. On `get` the band was
+±6.09 µs: `default` over `bare` read +2.41 ± 1.82 µs and `bare` over `plain`
++2.80 ± 1.05 µs; no single default is read apart from noise at 3 rounds.
+
 ## Equal cadence
 
 The bytes a request allocates, as the collection log counts them, depend on

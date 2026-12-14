@@ -635,12 +635,13 @@ async function send(base: string, written: Probe) {
 }
 
 /** Which code answered a request the generated server got. */
-type Answered = 'generated' | 'serve' | 'negotiated' | 'outside' | 'more than one';
+type Answered = 'generated' | 'serve' | 'negotiated' | 'other method' | 'outside' | 'more than one';
 
 /**
  * `module`, its runtime watched: each request the generated table takes is recorded as its route's
- * generated code (it builds the request's context with its route's factory, or answers its literal), `rt.serve` (the whole pipeline) or
- * `rt.negotiated` (the compiled negotiation). A request it does not record never reached the table.
+ * generated code (it builds the request's context with its route's factory, or answers its literal), `rt.serve` (the whole pipeline),
+ * `rt.negotiated` (the compiled negotiation) or `rt.otherMethod` (the compiled route, for a HEAD Bun hands a GET route). A request
+ * it does not record never reached the table.
  */
 function watched(module: GeneratedRoutes) {
   const names = new Map<unknown, string>();
@@ -697,6 +698,12 @@ function watched(module: GeneratedRoutes) {
             return call(...args);
           };
         }
+        if (key === 'otherMethod') {
+          return (...args: unknown[]) => {
+            calls.push({ answered: 'other method', route: names.get(args[2]) });
+            return call(...args);
+          };
+        }
         return call;
       },
     });
@@ -740,14 +747,14 @@ const TABLE: { method: string; path: RegExp; route: string }[] = [
 
 /**
  * The code a probe should reach in `config`. Bun's table matches the path as sent, slashes
- * collapsed; a HEAD goes to the whole pipeline; a negotiated route goes to its negotiation.
+ * collapsed; a HEAD goes to its compiled route; a negotiated route goes to its negotiation.
  */
 function expectedAnswer(probe: Probe, config: ReferenceConfig): Answered {
   const path = (probe.path.split('?')[0] ?? '').replace(/\/{2,}/g, '/');
   const method = probe.method === 'HEAD' ? 'GET' : probe.method;
   const route = TABLE.find((entry) => entry.method === method && entry.path.test(path));
   if (!route) return 'outside';
-  if (probe.method === 'HEAD') return 'serve';
+  if (probe.method === 'HEAD') return 'other method';
   // The `[id]` of every route is a Uuid: its schema refuses a dot segment, which the route then
   // answers with its 400 instead of handing it to the pipeline (paramsAgree checks no Uuid).
   if (route.route === 'GET /page' && negotiates(config)) return 'negotiated';

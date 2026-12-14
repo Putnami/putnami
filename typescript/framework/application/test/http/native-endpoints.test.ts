@@ -271,7 +271,7 @@ describe('endpoints served through Bun routes', () => {
     expect(routed()).toBe(1);
   });
 
-  it("answers HEAD and OPTIONS from Bun's table, and keeps an unsafe wrong method and 404 on the fetch path", async () => {
+  it("answers HEAD, OPTIONS and a wrong method the origin guard lets through from Bun's table, and keeps a cross-site one and 404 on the fetch path", async () => {
     const { base, routed } = await start();
     const head = await fetch(`${base}/users/42`, { method: 'HEAD' });
     expect(head.status).toBe(200);
@@ -280,11 +280,19 @@ describe('endpoints served through Bun routes', () => {
     expect(options.status).toBe(204);
     expect(options.headers.get('Allow')).toContain('POST');
     expect(routed()).toBe(0);
-    // The origin guard acts on an unsafe method.
+    // The origin guard acts on an unsafe method: it lets a request with no Origin through, from the table.
     const notAllowed = await fetch(`${base}/users/42`, { method: 'DELETE' });
     expect(notAllowed.status).toBe(405);
     expect(notAllowed.headers.get('Allow')).toContain('GET');
     await notAllowed.arrayBuffer();
+    expect(routed()).toBe(0);
+    // A cross-site one keeps the fetch path, where the guard refuses it.
+    const crossSite = await fetch(`${base}/users/42`, {
+      method: 'DELETE',
+      headers: { Origin: 'https://evil.example' },
+    });
+    expect(crossSite.status).toBe(403);
+    await crossSite.arrayBuffer();
     const missing = await fetch(`${base}/nowhere`);
     expect(missing.status).toBe(404);
     await missing.arrayBuffer();

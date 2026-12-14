@@ -2,6 +2,7 @@ import type { ContainerContext } from '@putnami/runtime';
 import type { HealthContribution, Module, Plugin } from '../application';
 import { HttpPlugin } from '../http/http.plugin';
 import { HttpResponse } from '../http/http-response';
+import { answeringConstantJson } from '../http/literal-handler';
 import { middlewareFromForm } from '../http/middleware-form';
 import { withoutBody } from '../http/http-methods.middleware';
 import { actsOnRoutes, frontsRoutes, routeMayMatch } from '../http/route-scope';
@@ -187,7 +188,8 @@ export class PlatformPlugin implements Plugin {
     const httpPlugin = await owner.ensurePlugin(HttpPlugin);
     // The probe paths, under the prefix: it is fixed at construction.
     const probes = new Map<string, () => HttpResponse | Promise<HttpResponse>>([
-      [joinPrefix(this.prefix, PATH_LIVEZ), () => this.livez()],
+      // Its answer never changes: a route serves it from a Response built at start.
+      [joinPrefix(this.prefix, PATH_LIVEZ), answeringConstantJson(() => this.livez(), LIVE_ENVELOPE)],
       [
         joinPrefix(this.prefix, PATH_HEALTHZ),
         () => {
