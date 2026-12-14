@@ -649,17 +649,30 @@ cached tasks on:
 - every machine file that exists, by its content without the parts its
   exclusions name, never by its path;
 - the real path of every PATH program the catalog names;
+- the catalog's own digest.
 
 A path under the workspace root or the home, in a machine variable or a PATH
 program, is keyed as `{workspaceRoot}/...` or `{home}/...`, so two checkouts
 of one tree and two users share their keys; a system path keys as itself.
-- the catalog's own digest.
 
 A project lists `capabilities` in an option layer (`options.test.capabilities`
 in the workspace or the project): the key folds which of them are present,
 never their values. `envInputs` is read in the workspace's option layers as in
 the project's. A task whose extension declares no catalog, and that reads no
-setting, registry entry or capability, keys as before.
+setting, registry entry or capability, is closed like every cached task. Its
+key also folds what it receives as parameters without declaring them: the
+project's effective registry entry of each ecosystem and the value of each
+flag with a `ciDefault`. A task that receives neither keeps its key; one that
+receives them changes its key once.
+
+`putnami doctor --environment` lists, for each selected project, the inherited
+variables its extensions' catalogs class, with the line to write for a setting
+that contradicts the configuration, the machine files that exist, and each
+unlocked source: an ecosystem whose catalog declares that its lockfiles verify
+no bytes, or whose lockfiles the project lacks. The registry configuration of
+an unlocked source is in the key of the tasks that resolve. It also names each
+extension the project applies that declares no catalog, whose closed tasks
+receive no variable of their own.
 
 The context of a kept key holds the same identity, and a machine worker's held
 answer compares it, so a machine file or a PATH program that moved outside the
@@ -668,19 +681,26 @@ worktree is never served from a record.
 ### The closed environment
 
 A key reads only what the task receives, because a closed task receives
-nothing else. The CLI closes the environment of a cached task of an extension
-with a catalog, of `workspace-fetch` and `workspace-install`, and of a task
-that produces an invocation-scoped output another task binds (such as
-`test-env-up`); the protocol's catalog section lists what such a task
-receives. The key and the process build that environment through one function,
-so an undeclared variable neither reaches the task nor moves its key: a run
+nothing else. The CLI closes the environment of every cached task, of
+`workspace-fetch` and `workspace-install`, and of a task that produces an
+invocation-scoped output another task binds (such as `test-env-up`), whatever
+its extension declares; the protocol's catalog section lists what such a task
+receives. A task of an extension without a catalog receives the machine base,
+its `env` inputs, the project's `envInputs` and `capabilities`, the empty
+credential locations when it declares no network effect, `TZ=UTC` and
+`LANG=C.UTF-8`. A container engine's variables (its address, context,
+certificates and client configuration) are no part of the machine base: an
+extension whose closed tasks reach a container engine classes them in its
+catalog. Serve, run, publish and hooks keep the inherited environment. The key
+and the process build that environment through one function, so an
+undeclared variable neither reaches the task nor moves its key: a run
 after its change executes nothing.
 
 An inherited setting that contradicts the configured value fails the key with
 the line to write (`options["<extension>"].environment.NAME`, or the native
 file and entry); an equal value passes, and a machine variable is never
-refused. A toolchain's settings probe of an extension with a catalog runs with
-what a closed task receives that names no task or project. An extension
+refused. A toolchain's settings probe runs with what a closed task of its
+extension receives that names no task or project. An extension
 runtime is built without the Go settings that change a binary, and with
 `GOENV=off`.
 
@@ -906,6 +926,12 @@ process cost without claiming that it eliminates the guard's other work.
 5. All writes go to `tmp/` first, then atomically rename to `blobs/` at the entry's address.
 
 Only a task whose manifest declares its outputs is stored. An undeclared task executes on every run.
+
+A result that carries a diagnostic with the code `service-unavailable` is not
+stored, locally or remotely: the task reports that a service its result
+depends on did not answer, such as a test database whose suites it skipped.
+No key reads whether a service answers, so the next run at the same key
+executes the task again, and stores its result once the service answers.
 
 ### Failure replay (negative entries)
 

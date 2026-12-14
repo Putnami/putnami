@@ -35,10 +35,20 @@ func settingsFixture(t *testing.T, workspaceRoot, bin, settings, settingsErr str
 	requirement := runtimeToolchainFixture("compiler")
 	requirement.Settings = &extensionproto.RuntimeToolchainSettings{Args: []string{"env", "SETTING_A", "SETTING_B"}}
 	ext := runtimeToolchainExtension(requirement)
+	ext.Environment = machineCatalog("SETTING_A", "SETTING_B")
 	if err := resolveRuntimeToolchainsContext(context.Background(), workspaceRoot, ext, []string{"compiler"}, base); err != nil {
 		t.Fatal(err)
 	}
 	return ext, record
+}
+
+// machineCatalog classes names machine, so the settings probe receives them.
+func machineCatalog(names ...string) *extensionproto.EnvironmentCatalog {
+	catalog := &extensionproto.EnvironmentCatalog{Variables: map[string]extensionproto.EnvironmentVariable{}}
+	for _, name := range names {
+		catalog.Variables[name] = extensionproto.EnvironmentVariable{Class: extensionproto.EnvironmentClassMachine}
+	}
+	return catalog
 }
 
 // settingsIn resolves a compiler of its own directory, alone on PATH, with
@@ -184,6 +194,7 @@ func TestRefreshRuntimeToolchainSettingsAsksAgain(t *testing.T) {
 	requirement := runtimeToolchainFixture("compiler")
 	requirement.Settings = &extensionproto.RuntimeToolchainSettings{Args: []string{"env", "FLAGS"}}
 	ext := runtimeToolchainExtension(requirement)
+	ext.Environment = machineCatalog("COMPILER_CONFIG")
 	base := []string{"PATH=" + bin + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin", "COMPILER_CONFIG=" + config}
 	if err := resolveRuntimeToolchainsContext(context.Background(), workspaceRoot, ext, []string{"compiler"}, base); err != nil {
 		t.Fatal(err)

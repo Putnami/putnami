@@ -54,6 +54,23 @@ func resolveMachineFilePaths(file extensionproto.MachineFile, env []string, root
 	return resolved
 }
 
+// ExistingMachineFiles returns the absolute paths of the machine files of
+// catalog that exist under env, for a workspace at root, in catalog order.
+func ExistingMachineFiles(catalog *extensionproto.EnvironmentCatalog, env []string, root string) []string {
+	if catalog == nil {
+		return nil
+	}
+	var existing []string
+	for _, file := range catalog.MachineFiles {
+		for _, p := range resolveMachineFilePaths(file, env, root) {
+			if info, err := os.Stat(p); err == nil && !info.IsDir() {
+				existing = append(existing, p)
+			}
+		}
+	}
+	return existing
+}
+
 // placeMachineFile returns the paths file names under env once its
 // placeholder is resolved, globs left as written.
 func placeMachineFile(file extensionproto.MachineFile, env []string, root string) []string {

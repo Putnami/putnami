@@ -1,6 +1,8 @@
 package cachekey
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
 	"slices"
@@ -9,6 +11,7 @@ import (
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionmodel "go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -216,6 +219,50 @@ func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
 	return names
 }
 
+// DeliveredParamsIdentity returns the key material of the parameters a
+// closed task of an extension without a catalog receives and does not
+// declare: the project's effective registry entry of each ecosystem and the
+// value of each flag with a ciDefault its key does not read. It is "" for any
+// other task, and for one that receives neither, which keeps its key.
+func DeliveredParamsIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap) string {
+	if !toolchain.ClosesTaskEnvironment(job) || job.Extension.Environment != nil {
+		return ""
+	}
+	h := sha256.New()
+	framing.HashField(h, "format", []byte("delivered1"))
+	folded := false
+	if job.Project != nil {
+		ecosystems := make([]string, 0, len(job.Project.Registries))
+		for ecosystem := range job.Project.Registries {
+			ecosystems = append(ecosystems, ecosystem)
+		}
+		sort.Strings(ecosystems)
+		for _, ecosystem := range ecosystems {
+			framing.HashField(h, "registries", []byte(ecosystem+"="+registryEntry(job, ecosystem)))
+			folded = true
+		}
+	}
+	if flags := unkeyedCIDefaultFlags(job); len(flags) > 0 {
+		resolved := ResolvedJobParams(job, commandParams, JobConfigDefaults(ws, job))
+		for _, name := range flags {
+			value, ok := resolved[name]
+			if !ok {
+				value, ok = resolved[KebabToCamel(name)]
+			}
+			if !ok {
+				continue
+			}
+			encoded, _ := json.Marshal(value)
+			framing.HashField(h, "ci-default", []byte(name+"="+string(encoded)))
+			folded = true
+		}
+	}
+	if !folded {
+		return ""
+	}
+	return "delivered=" + hex.EncodeToString(h.Sum(nil))
+}
+
 // DeliveredJobParams is the parameter bag BuildJobContext hands a task as
 // ctx.Params. The batch key and the plan-time batch cap check read it through
 // this one function, so neither can resolve a parameter differently from what
@@ -235,13 +282,17 @@ func DeliveredJobParams(
 	// ResolvedJobParams is the exact projection the cache-key builder hashes, so
 	// routing the endpoints through it would make a mirror change every task's
 	// key and evict a store that holds the same bytes.
-	if len(job.Project.Registries) > 0 && (!toolchain.ClosesTaskEnvironment(job) || readsRegistries(job) || toolchain.TaskReachesNetwork(job)) {
+	withholds := toolchain.ClosesTaskEnvironment(job) && job.Extension.Environment != nil
+	if len(job.Project.Registries) > 0 && (!withholds || readsRegistries(job) || toolchain.TaskReachesNetwork(job)) {
 		params["registries"] = job.Project.Registries
 	}
-	// A closed task receives no parameter whose value follows the CI
-	// variable (a flag with a ciDefault) unless its key reads it, as it
-	// receives no CI variable.
-	if toolchain.ClosesTaskEnvironment(job) {
+	// A closed task of an extension that declares a catalog, which can
+	// declare a registries port, receives the registries only when it reads
+	// them or reaches the network, and no parameter whose value follows the
+	// CI variable (a flag with a ciDefault) unless its key reads it, as it
+	// receives no CI variable. A task of an extension without a catalog
+	// receives both.
+	if withholds {
 		for _, name := range unkeyedCIDefaultFlags(job) {
 			delete(params, name)
 			delete(params, KebabToCamel(name))

@@ -105,6 +105,24 @@
         }
       },
       {
+        "id": "doctor-environment",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-contradicting-setting-shows-the-line-to-write",
+            "an-equal-setting-and-a-machine-variable-show-no-line",
+            "no-credential-value-is-printed",
+            "an-unlocked-source-is-named",
+            "a-locked-source-is-not-named",
+            "an-extension-without-a-catalog-is-named"
+          ]
+        }
+      },
+      {
         "id": "doctor-names-a-missing-readme",
         "stage": "coded",
         "evidenceKinds": [

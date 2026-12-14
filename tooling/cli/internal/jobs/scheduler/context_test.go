@@ -1256,6 +1256,10 @@ func TestRegistriesParamIsNotACacheKeyInput(t *testing.T) {
 			}},
 		},
 	}, "docker")
+	// The extension declares a catalog and the task the network effect: it
+	// receives the registries, and its key does not read them.
+	job.Extension.Environment = &extensionproto.EnvironmentCatalog{}
+	job.Extension.Tasks["docker"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{Effects: []string{extensionproto.EffectNetwork}}}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
 	entry, present := ctx.Params["registries"].(map[string]json.RawMessage)

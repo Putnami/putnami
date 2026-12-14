@@ -111,10 +111,42 @@ func TestCloses_CachedFetchInstallAndProducersCloseOthersStayOpen(t *testing.T) 
 			t.Errorf("%s: ClosesTaskEnvironment = %v, want %v", name, got, tc.want)
 		}
 	}
-	withoutCatalog := taskEnvJob("build", true)
-	withoutCatalog.Extension.Environment = nil
-	if ClosesTaskEnvironment(withoutCatalog) {
-		t.Error("a task of an extension without a catalog is closed")
+}
+
+func TestCloses_ATaskOfAnExtensionWithoutACatalogIsClosed(t *testing.T) {
+	spectest.Proves(t, taskEnvSpec, "a-closed-task-receives-only-what-its-key-reads", "a-task-of-an-extension-without-a-catalog-is-closed")
+	build := taskEnvJob("build", true)
+	build.Extension.Environment = nil
+	if !ClosesTaskEnvironment(build) {
+		t.Fatal("a cached task of an extension without a catalog is open")
+	}
+	serve := taskEnvJob("serve", false)
+	serve.Extension.Environment = nil
+	if ClosesTaskEnvironment(serve) {
+		t.Error("serve of an extension without a catalog is closed")
+	}
+	env := ClosedTaskEnvironment(build, taskEnvInherited, TaskEnvironmentRequest{WorkspaceRoot: "/ws", ProjectRoot: "/ws/proj", Declared: []string{"SAMPLE_DECL*"}})
+	for name, want := range map[string]string{
+		"HOME": "/home/u", "PATH": "/usr/bin", "SAMPLE_IN": "in", "SAMPLE_DECLARED": "declared",
+		"TZ": "UTC", "LANG": "C.UTF-8", "NETRC": os.DevNull,
+	} {
+		if got := taskEnvLast(env, name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	for _, name := range []string{"UNDECLARED", "GOFLAGS", "TOOL_LIBS", "TOOL_CACHE", "TOOL_MIRROR", "TOOL_TOKEN_MAIN", "TOOLFLAGS", "TOOL_COLOR", "TOOL_NETRC"} {
+		if taskEnvValues(env, name) != nil {
+			t.Errorf("%s reached a closed task of an extension without a catalog", name)
+		}
+	}
+	probe := ProbeEnvironment(nil, taskEnvInherited)
+	if taskEnvLast(probe, "HOME") != "/home/u" || taskEnvLast(probe, "TZ") != "UTC" || taskEnvLast(probe, "LANG") != "C.UTF-8" {
+		t.Errorf("the probe without a catalog lost the base, TZ or LANG: %q", probe)
+	}
+	for _, name := range []string{"UNDECLARED", "TOOL_LIBS", "SAMPLE_IN"} {
+		if taskEnvValues(probe, name) != nil {
+			t.Errorf("%s reached the probe of an extension without a catalog", name)
+		}
 	}
 }
 
@@ -221,9 +253,6 @@ func TestProbeEnv_ReceivesNoSetting(t *testing.T) {
 	}
 	if taskEnvLast(env, "TOOL_LIBS") != "/opt/libs" || taskEnvLast(env, "TOOL_COLOR") != "never" || taskEnvLast(env, "TZ") != "UTC" {
 		t.Errorf("the probe lost its machine names or fixed values: %q", env)
-	}
-	if got := ProbeEnvironment(nil, taskEnvInherited); !slices.Equal(got, taskEnvInherited) {
-		t.Error("the probe of an extension without a catalog changed its environment")
 	}
 }
 

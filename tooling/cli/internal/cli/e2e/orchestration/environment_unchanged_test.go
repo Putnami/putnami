@@ -16,10 +16,12 @@ import (
 // machine variable, a machine file under the home whose servers section holds
 // credentials, and a program its tool finds on PATH. The task fails when it
 // receives an undeclared variable, a time zone other than UTC, or not the
-// configured setting.
+// configured setting. A second project is built by an extension that
+// declares no catalog; its cached task fails as well when it receives an
+// undeclared variable or a time zone other than UTC.
 var environmentFiles = map[string]string{
 	".gitignore": ".putnami\n",
-	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/envtool"], "includes": ["lib"],` +
+	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/envtool", "/.ext/plaintool"], "includes": ["lib", "plain"],` +
 		` "options": {"sample/envtool": {"environment": {"ENVTOOLFLAGS": "-x"}}}}` + "\n",
 	".ext/envtool/putnami.extension.json": `{
   "cliContract": 40,
@@ -49,8 +51,27 @@ var environmentFiles = map[string]string{
   }
 }
 `,
-	"lib/putnami.json": `{"name": "lib", "extensions": ["sample/envtool"]}` + "\n",
-	"lib/lib.c":        "int add(int a, int b) { return a + b; }\n",
+	".ext/plaintool/putnami.extension.json": `{
+  "cliContract": 40,
+  "name": "sample/plaintool",
+  "commands": {"build": {"run": [{"id": "build", "task": "build-exec"}]}},
+  "tasks": {
+    "build-exec": {
+      "kind": "command",
+      "command": "sh",
+      "args": ["-c", "test -f plain.c && test -z \"$UNDECLARED_KNOB\" && test \"$TZ\" = UTC && test \"$LANG\" = C.UTF-8"],
+      "cwd": "{projectRoot}",
+      "cache": {"enabled": true},
+      "inputs": {"sources": {"from": "project", "files": ["**/*.c"]}},
+      "declares": {}
+    }
+  }
+}
+`,
+	"lib/putnami.json":   `{"name": "lib", "extensions": ["sample/envtool"]}` + "\n",
+	"plain/putnami.json": `{"name": "plain", "extensions": ["sample/plaintool"]}` + "\n",
+	"plain/plain.c":      "int one(void) { return 1; }\n",
+	"lib/lib.c":          "int add(int a, int b) { return a + b; }\n",
 }
 
 // TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask
@@ -58,7 +79,9 @@ var environmentFiles = map[string]string{
 // task the second run executes. A change of a variable the task does not
 // declare, which it never receives, and an edit inside the machine file's
 // excluded credential section execute nothing either; a machine variable
-// change executes the build again.
+// change executes the build again. The task of the extension without a
+// catalog is closed alike: it passes with the undeclared variable set, and
+// that variable's change executes nothing.
 func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
@@ -95,8 +118,8 @@ func TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask(t *
 		}
 		return keys
 	}
-	if cold := executed(); len(cold) == 0 {
-		t.Fatal("the cold run executed no task; the case proves nothing")
+	if cold := executed(); len(cold) < 2 {
+		t.Fatalf("the cold run executed %v, want both builds", cold)
 	}
 	clitest.ForgetTaskHistory(t, root)
 	if again := executed(); len(again) > 0 {

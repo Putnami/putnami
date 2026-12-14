@@ -1,18 +1,19 @@
 // The task environment: the environment a task's process receives.
 //
-// A task is closed when its extension declares an environment catalog and the
-// task is cached, fetches or installs the workspace's dependencies, or
-// produces an invocation-scoped output another task binds. A closed task
-// receives, of the inherited environment, only the machine base, the names
-// its catalog classes machine or location, the names it classes source or
-// credential when the task declares the network effect, the names the task's
-// env inputs read, and the names its project declares as env inputs or
-// capabilities. Then the CLI sets the settings the task reads, the catalog's
-// fixed values, the empty credential locations of a task that reaches no
-// network, TZ and LANG.
+// A task is closed when it is cached, fetches or installs the workspace's
+// dependencies, or produces an invocation-scoped output another task binds,
+// whatever its extension declares. A closed task receives, of the inherited
+// environment, only the machine base, the names its extension's catalog
+// classes machine or location, the names it classes source or credential
+// when the task declares the network effect, the names the task's env inputs
+// read, and the names its project declares as env inputs or capabilities.
+// Then the CLI sets the settings the task reads, the catalog's fixed values,
+// the empty credential locations of a task that reaches no network, TZ and
+// LANG. A task of an extension without a catalog receives the same, with no
+// catalog name: an extension whose tools read a variable declares it.
 //
-// Every other task, such as serve, run or publish, keeps the inherited
-// environment: no task binds what it produces.
+// Every other task, such as serve, run, publish or a hook, keeps the
+// inherited environment: no task binds what it produces.
 package toolchain
 
 import (
@@ -69,7 +70,7 @@ func EmptyCredentialLocations(workspaceRoot string) map[string]string {
 
 // ClosesTaskEnvironment reports whether job receives the closed environment.
 func ClosesTaskEnvironment(job *jobmodel.ScheduledJob) bool {
-	if job == nil || job.JobDef == nil || job.Extension == nil || job.Extension.Environment == nil {
+	if job == nil || job.JobDef == nil || job.Extension == nil {
 		return false
 	}
 	if jobmodel.CanUseCache(job) {
@@ -107,9 +108,13 @@ type TaskEnvironmentRequest struct {
 }
 
 // ClosedTaskEnvironment returns the environment a closed job receives of inherited, with
-// the values the CLI sets on it, last entry winning.
+// the values the CLI sets on it, last entry winning. A job of an extension
+// without a catalog receives no catalog name or value.
 func ClosedTaskEnvironment(job *jobmodel.ScheduledJob, inherited []string, req TaskEnvironmentRequest) []string {
-	catalog := job.Extension.Environment
+	var catalog *extensionproto.EnvironmentCatalog
+	if job.Extension != nil {
+		catalog = job.Extension.Environment
+	}
 	network := TaskReachesNetwork(job)
 	var envInputs []string
 	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
@@ -126,14 +131,17 @@ func ClosedTaskEnvironment(job *jobmodel.ScheduledJob, inherited []string, req T
 		out = append(out, name+"="+req.Settings[name])
 	}
 	expand := strings.NewReplacer("{workspaceRoot}", req.WorkspaceRoot, "{projectRoot}", req.ProjectRoot)
-	for _, name := range sortedEnvNames(catalog.Fixed) {
-		value := expand.Replace(catalog.Fixed[name])
+	fixed := fixedOf(catalog)
+	for _, name := range sortedEnvNames(fixed) {
+		value := expand.Replace(fixed[name])
 		out = append(out, name+"="+value)
 	}
 	if !network {
 		locations := EmptyCredentialLocations(req.WorkspaceRoot)
-		for name, value := range catalog.CredentialLocations {
-			locations[name] = expand.Replace(value)
+		if catalog != nil {
+			for name, value := range catalog.CredentialLocations {
+				locations[name] = expand.Replace(value)
+			}
 		}
 		for _, name := range sortedEnvNames(locations) {
 			out = append(out, name+"="+locations[name])
@@ -198,6 +206,14 @@ func EnvironmentRefusals(ext *extensionmodel.ExtensionDescription, inherited []s
 	return refusals
 }
 
+// fixedOf returns the catalog's fixed values, none without a catalog.
+func fixedOf(catalog *extensionproto.EnvironmentCatalog) map[string]string {
+	if catalog == nil {
+		return nil
+	}
+	return catalog.Fixed
+}
+
 func quoteSetting(s string) string { return "\"" + s + "\"" }
 
 func matchesAnyName(patterns []string, name string) bool {
@@ -218,15 +234,12 @@ func sortedEnvNames(m map[string]string) []string {
 	return names
 }
 
-// ProbeEnvironment returns the environment a toolchain's settings command of an
-// extension that declares catalog runs with: what a closed task of the
-// extension receives that names no task, project or workspace (the machine
-// base, the catalog's machine and location names, its fixed values that name
-// no root, TZ and LANG). Without a catalog it is inherited, unchanged.
+// ProbeEnvironment returns the environment a toolchain's settings command of
+// an extension with catalog runs with: what a closed task of the extension
+// receives that names no task, project or workspace (the machine base, the
+// catalog's machine and location names, its fixed values that name no root,
+// TZ and LANG). A nil catalog names nothing.
 func ProbeEnvironment(catalog *extensionproto.EnvironmentCatalog, inherited []string) []string {
-	if catalog == nil {
-		return inherited
-	}
 	out := make([]string, 0, len(inherited))
 	for _, kv := range inherited {
 		name, _, ok := strings.Cut(kv, "=")
@@ -234,8 +247,9 @@ func ProbeEnvironment(catalog *extensionproto.EnvironmentCatalog, inherited []st
 			out = append(out, kv)
 		}
 	}
-	for _, name := range sortedEnvNames(catalog.Fixed) {
-		if value := catalog.Fixed[name]; !strings.Contains(value, "{") {
+	probeFixed := fixedOf(catalog)
+	for _, name := range sortedEnvNames(probeFixed) {
+		if value := probeFixed[name]; !strings.Contains(value, "{") {
 			out = append(out, name+"="+value)
 		}
 	}

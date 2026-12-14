@@ -171,6 +171,8 @@ Set `error.timedOut` to `true` when the failure is a deadline the producer's own
 }
 ```
 
+A `diagnostic` event with the code `"service-unavailable"` reports that a service the job's result depends on did not answer, such as a test database whose suites the job skipped. The Putnami CLI stores no cache entry for a result that carries one, and the next run executes the job again.
+
 Set `error.code` to `"host-unsupported"` when this host cannot run the job at all, such as a race detector run on a host without the C compiler it needs. The failure describes the host, not the job's inputs, so the Putnami CLI never records it in its failure-replay cache, and the next run executes the job again. Every other code is the producer's own. A result can carry both `code` and `timedOut`.
 
 ```json

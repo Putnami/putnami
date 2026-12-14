@@ -2081,6 +2081,15 @@ Defaults can be overridden with flags or environment variables:
 | Build cache URL | `--cache-url` | `PUTNAMI_CACHE_URL` | `https://cache.putnami.cloud` |
 | Build cache mode | `--cache-mode` | `PUTNAMI_CACHE_MODE` | none: `minimal` on a hosted run, `full` on a developer machine |
 
+The extension declares an empty environment catalog. Its cached tasks
+(`cloud-image-layers-check`, `cloud-validate-site-content`,
+`cloud-site-content-generate`, `cloud-validate-config-project`) read no setting,
+machine variable or machine file: they receive the machine base, the
+`PUTNAMI_*` variables above among them, the project's `envInputs` and
+`capabilities`, `TZ=UTC` and `LANG=C.UTF-8`. Nothing is written in
+`options["@putnami/cloud"].environment`. Its other commands are not cached and
+keep the inherited environment.
+
 All commands avoid direct Google Cloud calls and use the control-plane API for
 cloud workspace and status data.
 

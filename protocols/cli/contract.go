@@ -52,7 +52,10 @@ package cli
 //	   at 40 hands a cached task only the environment its key reads and keys
 //	   the configured settings; a reader below 40 would hand the tools the
 //	   whole inherited environment and key without the settings, so a
-//	   manifest that declares any of them is stamped 40.
+//	   manifest that declares any of them is stamped 40. A reader at 40
+//	   also stores no cache entry for a result that carries a diagnostic
+//	   with the code `service-unavailable`: the result depends on whether
+//	   a service answered, which no key reads.
 //	39: ADDITIVE, NO FLOOR — a task's declared dependencies
 //	   (`declares.dependencies`: the packages it reads whose content a
 //	   lockfile among its inputs verifies, each naming the input port that

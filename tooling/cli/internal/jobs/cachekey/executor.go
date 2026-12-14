@@ -928,6 +928,9 @@ func computeJobKey(
 	if environment != "" {
 		policy.RuntimeIdentity = append(policy.RuntimeIdentity, environment)
 	}
+	if delivered := DeliveredParamsIdentity(ws, job, commandParams); delivered != "" {
+		policy.RuntimeIdentity = append(policy.RuntimeIdentity, delivered)
+	}
 
 	// Collect upstream hashes for dependencies. An edge to a producer whose
 	// artifact the job binds (an artifact input) folds the artifact's digest
@@ -1354,6 +1357,22 @@ func ResultEmittedMeta(result *jobmodel.JobResult) bool {
 // host-unsupported, on a failure or a skip.
 func ResultIsHostUnsupported(result *jobmodel.JobResult) bool {
 	return result != nil && result.Error != nil && result.Error.Code == extproto.HostUnsupportedFailureCode
+}
+
+// ResultNamesUnavailableService reports whether the task's result carries a
+// diagnostic with the code service-unavailable: the result depends on a
+// service's state, which the key does not read, so no entry stores it.
+func ResultNamesUnavailableService(result *jobmodel.JobResult) bool {
+	if result == nil {
+		return false
+	}
+	diagnostics, _, _, _ := jobmodel.RecordsFromEvents(result.Events)
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == extproto.UnavailableServiceDiagnosticCode {
+			return true
+		}
+	}
+	return false
 }
 
 // TaskIsDeterministic reports whether the job's task declares that its result is
