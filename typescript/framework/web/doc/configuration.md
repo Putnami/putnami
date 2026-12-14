@@ -69,8 +69,8 @@ putnami:
 ```
 
 Its route module is still generated under the project's `.gen/`, in
-`.gen/@external/`, so it resolves `@putnami/web` from the project and
-`putnami test` and the built workload serve its pages.
+`.gen/@external/`, so it resolves `@putnami/web` from the project and the
+server loads it and serves the pages.
 
 #### `scanRoots`
 

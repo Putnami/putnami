@@ -67,7 +67,7 @@
     },
     {
       "id": "handler-loader-activation",
-      "text": "Every handler folder, inside the project or not, is served from a generated loader under the project's .gen."
+      "text": "A handler folder outside the project is served from a generated loader under the project's .gen."
     }
   ]
 }

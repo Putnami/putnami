@@ -940,7 +940,7 @@ toPosixPath('..\\..\\src\\api\\get');
 
 ### `scanRootGenDir(projectRoot, scanPath)`
 
-The folder under the project's `.gen/` that holds the files generated for a scan root, such as a route or handler loader. The generate step that writes them and the runtime that looks them up both derive it with this function. A scan root inside the project keeps its path under `.gen/`; a first folder whose name starts with `@` takes one more `@`. A root outside the project, such as a workspace library's `src/app`, goes under `.gen/@external/<n>/`, `n` being the count of `..` of its project-relative path, followed by the rest of that path. No folder it returns leaves `.gen/`.
+The folder under the project's `.gen/` that holds the files generated for a scan root, such as a route or handler loader. The generate step that writes them and the runtime that looks them up both derive it with this function. A scan root inside the project keeps its path under `.gen/`; a first folder whose name starts with `@` takes one more `@`. A root outside the project, such as a workspace library's `src/app`, goes under `.gen/@external/<n>/`, `n` being the count of `..` of its project-relative path, followed by the rest of that path; a root on another drive, which has no relative path, under `.gen/@external/drive/` followed by its absolute path without the drive's colon. No folder it returns leaves `.gen/`.
 
 **Type:**
 ```typescript

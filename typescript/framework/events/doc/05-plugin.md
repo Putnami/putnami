@@ -322,7 +322,7 @@ application().use(events({ scanPath: eventHandlers }));
 ```
 
 Its loader is still generated under the project's `.gen/`, in `.gen/@external/`, so it resolves
-`@putnami/events` from the project and `putnami test` and the built workload subscribe its handlers.
+`@putnami/events` from the project and the application subscribes its handlers when it starts.
 
 ## Push Delivery (serverless)
 
