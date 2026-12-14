@@ -394,7 +394,7 @@ func TestAPinnedToolchainSetsItsHome(t *testing.T) {
 	tc := Toolchain{Command: []string{"stubjava", "-version"}, Pattern: `^tool (?<version>[0-9.]+)`, Provisioned: "STUB_PINNED", Home: "STUB_HOME"}
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
-	got, err := tc.Select(context.Background(), bin, Expected{Version: "21", Source: ".java-version"}, []string{"PATH=" + bin, "STUB_PINNED=" + pinned, "STUB_HOME=/elsewhere"})
+	got, err := tc.Select(context.Background(), bin, Expected{Version: "21.0.5", Source: ".java-version"}, []string{"PATH=" + bin, "STUB_PINNED=" + pinned, "STUB_HOME=/elsewhere"})
 	if err != nil || got.Executable != pinned {
 		t.Fatalf("select: %+v %v", got, err)
 	}
@@ -568,5 +568,32 @@ func TestAFurtherCheckDeclaresNoStatedVersion(t *testing.T) {
 	p.Toolchain.Also[0].Stated = nil
 	if err := p.Validate(); err != nil {
 		t.Errorf("the same further check without stated is accepted: %v", err)
+	}
+}
+
+func TestTheCheckRunsTheToolchainOfItsHome(t *testing.T) {
+	tc := Toolchain{Command: []string{"stubjavac", "-version"}, Pattern: `^tool (?<version>[0-9.]+)`, Home: "STUB_HOME"}
+	expected := Expected{Version: "21", Source: ".java-version"}
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubVersionTool(t, filepath.Join(home, "bin"), "stubjavac", "21.0.5")
+	bin := t.TempDir()
+	stubVersionTool(t, bin, "stubjavac", "17.0.2")
+	ctx := context.Background()
+	t.Setenv("PATH", bin)
+
+	got, err := tc.Select(ctx, bin, expected, []string{"PATH=" + bin, "STUB_HOME=" + home})
+	if err != nil || got.Verdict.Fail {
+		t.Fatalf("the check reads the toolchain of the home, not the one on PATH: %+v %v", got, err)
+	}
+	if !strings.HasPrefix(environmentValue(got.Env, "PATH"), filepath.Join(home, "bin")+string(os.PathListSeparator)) {
+		t.Errorf("the home's bin comes first on the task's PATH: %v", got.Env)
+	}
+
+	got, err = tc.Select(ctx, bin, expected, []string{"PATH=" + bin, "STUB_HOME=" + t.TempDir()})
+	if err != nil || !got.Verdict.Fail || environmentValue(got.Env, "PATH") != bin {
+		t.Errorf("a home without the command leaves the toolchain on PATH: %+v %v", got, err)
 	}
 }

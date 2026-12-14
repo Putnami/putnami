@@ -332,6 +332,7 @@ tests.
 - `internal/jobs/toolchain.TestFirstPartyUVRuntimeResolvesTheInstallUnderThePutnamiHome`
 - `internal/jobs/toolchain.TestFirstPartyWorkspaceInstallRunsBeforeTheLockPinsItsToolchain`
 - `internal/jobs/toolchain.TestTheClientgenEmitterResolvesAnInstallThatHoldsBinBun`
+- `internal/jobs/toolchain.TestTheStackCatalogsRefuseTheirSettingsAndPassTheirMachineValues`
 - `internal/telemetry.TestCommandVocabularyMatchesFirstPartyCommands`
 - `internal/watch.TestServeFixtureAnswersTheAdvertisedProtocolVersion`
 - `internal/watch.TestServeLoop_TypedReadinessFromARealJobArmsAndReArms`

@@ -246,6 +246,62 @@ warning. The task's key reads `putnami.features.json` and `features/*.json`,
 so a new check reruns it. See
 [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
+## The environment a task runs with
+
+MSBuild reads every environment variable as a property, so a cached .NET task
+receives only the variables the manifest catalogs: a property set in the
+shell, such as `Configuration=Release` or `TreatWarningsAsErrors=true`, never
+reaches it. Write MSBuild properties in `Directory.Build.props`, an input of
+every .NET task:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+</Project>
+```
+
+The catalog names `Configuration`, `Platform`, `TreatWarningsAsErrors`,
+`NoWarn`, `LangVersion`, `Nullable`, `TargetFramework`, `Version`,
+`RestoreLockedMode`, `RestoreSources` and the other build and restore
+properties as settings of `Directory.Build.props`; one set in the shell
+differs from the workspace and is refused. `DOTNET_ROLL_FORWARD` and
+`DOTNET_ROLL_FORWARD_TO_PRERELEASE`, which key `lint`, `test`, `build` and
+`package`, and `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, which key
+`test`, are written in `options["@putnami/dotnet"].environment`:
+
+```json
+{
+  "options": {
+    "@putnami/dotnet": { "environment": { "DOTNET_ROLL_FORWARD": "Major" } }
+  }
+}
+```
+
+- Machine values, such as `DOTNET_ROOT`, `MSBuildSDKsPath` or
+  `NUGET_PLUGIN_PATHS`, reach the task, and their digest is in its key.
+- Runtime tuning a person sets for a machine, such as `DOTNET_gcServer`,
+  `DOTNET_GC*` or `DOTNET_Tiered*`, is a machine value too: it is never
+  refused.
+- Caches and budgets, such as `NUGET_PACKAGES` or `DOTNET_CLI_HOME`, reach
+  the task and stay out of its key.
+- A project with `packages.lock.json` restores what the lockfile verifies by
+  content hash, so its package sources are out of the key. A project without
+  one keys its registry configuration: the `NuGet.Config` files of the
+  workspace, which are inputs, and the user's and the machine's
+  `NuGet.Config`, whose content is in the key except their
+  `packageSourceCredentials` and `apikeys`. `putnami doctor` names such a
+  project.
+- Feed credentials, `NuGetPackageSourceCredentials_<source>`,
+  `VSS_NUGET_EXTERNAL_FEED_ENDPOINTS` and `VSS_NUGET_ACCESSTOKEN`, reach a task
+  and never its key.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
+
 ## What reaches the cache key
 
 A task's key covers the project's files its task reads; every

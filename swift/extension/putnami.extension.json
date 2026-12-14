@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/swift",
-  "cliContract": 14,
+  "cliContract": 40,
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -418,6 +418,42 @@
             "putnami.features.json",
             "features/*.json"
           ]
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS": {
+          "from": "setting"
+        },
+        "OTHER_SWIFT_FLAGS": {
+          "from": "setting"
+        },
+        "SWIFT_OPTIMIZATION_LEVEL": {
+          "from": "setting"
+        },
+        "GCC_PREPROCESSOR_DEFINITIONS": {
+          "from": "setting"
+        },
+        "ONLY_ACTIVE_ARCH": {
+          "from": "setting"
+        },
+        "ARCHS": {
+          "from": "setting"
+        },
+        "CODE_SIGNING_ALLOWED": {
+          "from": "setting"
+        },
+        "CODE_SIGN_IDENTITY": {
+          "from": "setting"
+        },
+        "DEVELOPMENT_TEAM": {
+          "from": "setting"
+        },
+        "hostPlatform": {
+          "from": "runtime"
         }
       },
       "outputs": {
@@ -477,6 +513,42 @@
           ]
         },
         "extensionVersion": {
+          "from": "runtime"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS": {
+          "from": "setting"
+        },
+        "OTHER_SWIFT_FLAGS": {
+          "from": "setting"
+        },
+        "SWIFT_OPTIMIZATION_LEVEL": {
+          "from": "setting"
+        },
+        "GCC_PREPROCESSOR_DEFINITIONS": {
+          "from": "setting"
+        },
+        "ONLY_ACTIVE_ARCH": {
+          "from": "setting"
+        },
+        "ARCHS": {
+          "from": "setting"
+        },
+        "CODE_SIGNING_ALLOWED": {
+          "from": "setting"
+        },
+        "CODE_SIGN_IDENTITY": {
+          "from": "setting"
+        },
+        "DEVELOPMENT_TEAM": {
+          "from": "setting"
+        },
+        "hostPlatform": {
           "from": "runtime"
         }
       },
@@ -609,6 +681,39 @@
         },
         "dry-run": {
           "from": "params"
+        },
+        "CC": {
+          "from": "setting"
+        },
+        "CXX": {
+          "from": "setting"
+        },
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS": {
+          "from": "setting"
+        },
+        "OTHER_SWIFT_FLAGS": {
+          "from": "setting"
+        },
+        "SWIFT_OPTIMIZATION_LEVEL": {
+          "from": "setting"
+        },
+        "GCC_PREPROCESSOR_DEFINITIONS": {
+          "from": "setting"
+        },
+        "ONLY_ACTIVE_ARCH": {
+          "from": "setting"
+        },
+        "ARCHS": {
+          "from": "setting"
+        },
+        "CODE_SIGNING_ALLOWED": {
+          "from": "setting"
+        },
+        "CODE_SIGN_IDENTITY": {
+          "from": "setting"
+        },
+        "DEVELOPMENT_TEAM": {
+          "from": "setting"
         }
       },
       "cwd": "{projectRoot}",
@@ -678,6 +783,130 @@
           "toolchain-cache",
           "workspace-files"
         ]
+      }
+    }
+  },
+  "environment": {
+    "variables": {
+      "CC": {
+        "class": "setting"
+      },
+      "CXX": {
+        "class": "setting"
+      },
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS": {
+        "class": "setting"
+      },
+      "OTHER_SWIFT_FLAGS": {
+        "class": "setting"
+      },
+      "SWIFT_OPTIMIZATION_LEVEL": {
+        "class": "setting"
+      },
+      "GCC_PREPROCESSOR_DEFINITIONS": {
+        "class": "setting"
+      },
+      "ONLY_ACTIVE_ARCH": {
+        "class": "setting"
+      },
+      "ARCHS": {
+        "class": "setting"
+      },
+      "CODE_SIGNING_ALLOWED": {
+        "class": "setting"
+      },
+      "CODE_SIGN_IDENTITY": {
+        "class": "setting"
+      },
+      "DEVELOPMENT_TEAM": {
+        "class": "setting"
+      },
+      "DEVELOPER_DIR": {
+        "class": "machine"
+      },
+      "TOOLCHAINS": {
+        "class": "machine"
+      },
+      "SDKROOT": {
+        "class": "machine"
+      },
+      "SWIFT_EXEC": {
+        "class": "machine"
+      },
+      "SWIFTPM_CUSTOM_*": {
+        "class": "machine"
+      },
+      "SWIFT_DRIVER_*_EXEC": {
+        "class": "machine"
+      },
+      "ASDF_*_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_DATA_DIR": {
+        "class": "machine"
+      },
+      "ASDF_DIR": {
+        "class": "machine"
+      },
+      "MISE_*": {
+        "class": "machine"
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      },
+      "GIT_ASKPASS": {
+        "class": "credential"
+      },
+      "DOCKER_HOST": {
+        "class": "machine"
+      },
+      "DOCKER_CONTEXT": {
+        "class": "machine"
+      },
+      "DOCKER_CERT_PATH": {
+        "class": "machine"
+      },
+      "DOCKER_TLS_VERIFY": {
+        "class": "machine"
+      },
+      "TESTCONTAINERS_*": {
+        "class": "machine"
+      },
+      "DOCKER_CONFIG": {
+        "class": "credential"
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{home}/.swiftpm/configuration/mirrors.json"
+      },
+      {
+        "path": "{home}/.swiftpm/configuration/registries.json"
+      },
+      {
+        "path": "{ancestors}/.swift-format"
+      },
+      {
+        "path": "{ancestors}/.swift-version"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      }
+    ],
+    "pathTools": [
+      "swift",
+      "swiftc",
+      "xcodebuild",
+      "xcrun",
+      "clang",
+      "git"
+    ],
+    "sources": {
+      "swiftpm": {
+        "lockfiles": [
+          "Package.resolved"
+        ],
+        "verifies": "bytes"
       }
     }
   }

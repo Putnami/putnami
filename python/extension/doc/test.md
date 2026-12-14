@@ -136,6 +136,23 @@ jobs of the run.
 The scrub is confined to the test paths. `putnami run` and `putnami serve` start
 a real application and inherit the environment whole, host identity included.
 
+## Inputs and settings
+
+The test task reads the project's `pyproject.toml`, `pytest.ini`, `tox.ini`,
+`setup.cfg` and `.python-version`, and the workspace `pyproject.toml`,
+`uv.lock`, `uv.toml` and `.python-version`; an edit to any of them re-keys it.
+uv reads the workspace `uv.toml` alone (`UV_NO_CONFIG=1`, with
+`UV_CONFIG_FILE` naming it): see
+[uv Configuration](./configuration.md#uv-configuration).
+
+Test settings are written in `options["@putnami/python"].environment`, and the
+test task's cache key folds each value: `PYTHONPATH`, `PYTHONHASHSEED`,
+`PYTHONWARNINGS`, `PYTHONOPTIMIZE`, `PYTHONDEVMODE`, `PYTEST_PLUGINS`,
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD`, and the uv and compiler settings listed in
+[Environment Settings](./configuration.md#environment-settings).
+`PYTEST_ADDOPTS` belongs in `[tool.pytest.ini_options] addopts` of
+`pyproject.toml`.
+
 ## Batching
 
 `test-run` is `batchable`: when the scheduler resolves to a single worker it may

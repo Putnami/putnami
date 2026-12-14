@@ -26,7 +26,9 @@
     ],
     "manifests": [
       "Package.swift",
-      "Package@swift-*.swift"
+      "Package@swift-*.swift",
+      ".swiftpm/configuration/mirrors.json",
+      ".swiftpm/configuration/registries.json"
     ],
     "lintConfig": [
       "{root}/.swift-format"

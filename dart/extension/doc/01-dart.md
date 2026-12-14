@@ -189,6 +189,24 @@ warning. The task's key reads `putnami.features.json` and `features/*.json`,
 so a new check reruns it. See
 [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
+## The environment a task runs with
+
+The manifest catalogs every variable and machine file `dart`, `flutter` and
+pub read, and a cached task receives and keys only what it names.
+
+- Machine values, such as `FLUTTER_ROOT`, `JAVA_HOME`, `ANDROID_HOME`,
+  `CHROME_EXECUTABLE` or `DART_VM_OPTIONS`, the VM options a person sets for a
+  machine, reach the task, and their digest is in its key, with
+  the content of `~/.flutter_settings` and the Flutter `settings` file.
+- `PUB_CACHE` and `PUB_ENVIRONMENT` reach the task and stay out of its key.
+  `PUB_HOSTED_URL` reaches the tasks that reach the network: `pubspec.lock`
+  records the sha256 of every hosted package, and the extension resolves with
+  `--enforce-lockfile`.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
+
 ## What reaches the cache key
 
 A task's key covers the package's files its task reads, the workspace-root

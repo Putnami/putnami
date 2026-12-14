@@ -2,11 +2,13 @@ package java
 
 import (
 	"bufio"
+	"context"
 	"crypto/md5" //nolint:gosec // the Gradle wrapper's directory name
 	"encoding/json"
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +17,7 @@ import (
 	job "go.putnami.dev/protocol/job"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
+	"go.putnami.dev/tooling/stacks"
 	"go.putnami.dev/tooling/stacks/stackstest"
 )
 
@@ -196,10 +199,10 @@ func TestAnOfflineWorkspaceInstallInstallsNothing(t *testing.T) {
 		t.Errorf("Maven verifies offline, and Gradle does not run: %s", got)
 	}
 
-	// The wrapper's distribution, once in GRADLE_USER_HOME, is verified offline.
+	// The wrapper's distribution, once in the workspace's Gradle user home, is verified offline.
 	url := "https://services.gradle.org/distributions/gradle-8.14.3-bin.zip"
 	sum := md5.Sum([]byte(url)) //nolint:gosec // the wrapper's directory name
-	stackstest.WriteFile(t, os.Getenv("GRADLE_USER_HOME"), "wrapper/dists/gradle-8.14.3-bin/"+new(big.Int).SetBytes(sum[:]).Text(36)+"/gradle-8.14.3-bin.zip.ok", "")
+	stackstest.WriteFile(t, gradleUserHome(root), "wrapper/dists/gradle-8.14.3-bin/"+new(big.Int).SetBytes(sum[:]).Text(36)+"/gradle-8.14.3-bin.zip.ok", "")
 	if err := os.Remove(log); err != nil {
 		t.Fatal(err)
 	}
@@ -274,5 +277,34 @@ func TestWorkspaceInstallGivesAnAndroidBuildTheSDK(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(sdk, "java-home")); strings.TrimSpace(string(got)) != filepath.Join(home, "toolchains", "java", "java-21.0.13", "jdk-17") {
 		t.Errorf("sdkmanager ran on JAVA_HOME=%q", got)
+	}
+}
+
+func TestGradleRunsWithTheWorkspaceUserHome(t *testing.T) {
+	spectest.Proves(t, environmentFeature, "gradle-reads-a-workspace-user-home", "a-user-init-script-does-not-run")
+	root := t.TempDir()
+	home := t.TempDir()
+	stackstest.WriteFile(t, home, ".gradle/init.d/user.gradle", "allprojects { println 'user init script' }\n")
+	stackstest.WriteFile(t, home, ".gradle/gradle.properties", "org.gradle.java.installations.auto-detect=true\n")
+	stackstest.WriteFile(t, root, "settings.gradle.kts", "include(\":app\")\n")
+	t.Setenv("HOME", home)
+	request := stacks.EnvRequest{Root: root, Meta: stacks.Metadata{Variant: VariantGradle, Root: "."}, Env: []string{"GRADLE_USER_HOME=" + filepath.Join(home, ".gradle")}}
+	entries, err := Env(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	userHome := filepath.Join(root, ".putnami", "gradle")
+	if !slices.Contains(entries, "GRADLE_USER_HOME="+userHome) || !slices.Contains(entries, "MAVEN_SKIP_RC=1") {
+		t.Fatalf("every step runs with the workspace's Gradle user home and no mavenrc: %v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(userHome, "init.d")); !os.IsNotExist(err) {
+		t.Errorf("the workspace's Gradle user home holds no init script: %v", err)
+	}
+	props, err := os.ReadFile(filepath.Join(userHome, "gradle.properties")) //nolint:gosec // the test's own file
+	if err != nil || !strings.Contains(string(props), "org.gradle.java.installations.auto-detect=false") || !strings.Contains(string(props), "org.gradle.java.installations.auto-download=false") {
+		t.Errorf("the workspace's Gradle user home turns JDK detection and download off: %q %v", props, err)
+	}
+	if again, err := Env(context.Background(), request); err != nil || !slices.Equal(again, entries) {
+		t.Errorf("a second step gets the same environment: %v %v", again, err)
 	}
 }

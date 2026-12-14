@@ -38,6 +38,9 @@ func Test(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[st
 
 	wsRoot := ctx.WorkspaceRoot
 	projectRoot := ctx.Project.FullPath
+	if !refuseToolUVSettings(wsRoot, []string{ctx.Project.FullPath}, emit) {
+		return "FAILED", nil, nil
+	}
 
 	uv, ok := syncWorkspaceFn(wsRoot, emit)
 	if !ok {

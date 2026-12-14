@@ -309,6 +309,96 @@
           }
         }
       ]
+    },
+    {
+      "id": "java/java-environment",
+      "type": "feature",
+      "name": "Run Java tasks with the environment the workspace declares",
+      "outcome": "A Java task receives and keys only the environment its catalog names: a setting is written in the workspace, a machine value is passed and keyed, and a credential reaches only a task that reaches the network",
+      "owner": "java",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "unlocked-sources-are-keyed",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-settings-xml-mirror-re-keys-maven-tasks",
+              "a-servers-change-keeps-the-key",
+              "a-gradle-repository-change-re-keys-gradle-tasks"
+            ]
+          }
+        },
+        {
+          "id": "the-jdk-check-reads-java-home",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "javac-of-java-home-is-the-checked-javac"
+            ]
+          }
+        },
+        {
+          "id": "gradle-reads-a-workspace-user-home",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-user-init-script-does-not-run"
+            ]
+          }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-maven-args-names-maven-config"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

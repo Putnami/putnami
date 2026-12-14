@@ -13,13 +13,32 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 )
 
-// stubSyncWorkspace makes the one-time UV workspace sync a no-op so batch tests
-// exercise the split logic without a real `uv` toolchain on PATH.
+// stubSyncWorkspace makes the one-time UV workspace sync and the pinned Ruff
+// install no-ops so batch tests exercise the split logic without a real `uv`
+// toolchain on PATH.
 func stubSyncWorkspace(t *testing.T) {
 	t.Helper()
 	orig := syncWorkspace
 	t.Cleanup(func() { syncWorkspace = orig })
 	syncWorkspace = func(string, *jsonl.Emitter) (string, bool) { return stubUV, true }
+	stubInstallRuff(t)
+}
+
+// stubRuff is the Ruff program the stubbed install returns.
+const stubRuff = "/lint-output/ruff-pinned/bin/ruff"
+
+// stubInstallRuff replaces the pinned Ruff install with one that installs
+// nothing and returns stubRuff.
+func stubInstallRuff(t *testing.T) {
+	t.Helper()
+	orig := installRuff
+	t.Cleanup(func() { installRuff = orig })
+	installRuff = func(uv, _, _ string, _ []string) (string, error) {
+		if uv != stubUV {
+			t.Fatalf("Ruff install uv = %q, want the resolved uv %q", uv, stubUV)
+		}
+		return stubRuff, nil
+	}
 }
 
 // stubRuffExec replaces the ruff subprocess seam.

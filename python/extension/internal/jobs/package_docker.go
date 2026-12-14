@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.putnami.dev/python/extension/internal/toolchain"
 	"go.putnami.dev/sdk/extension/cli"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/dockerpublish"
@@ -119,6 +120,9 @@ func assembleImage(ctx *pctx.Context, flags map[string]string, emit *jsonl.Emitt
 	}
 	wsRoot := ctx.WorkspaceRoot
 	projectRoot := ctx.Project.FullPath
+	if err := toolchain.CheckToolUVSettings(wsRoot, projectRoot); err != nil {
+		return fail(CodeImageFailed, err)
+	}
 	if _, err := os.Stat(filepath.Join(wsRoot, "uv.lock")); err != nil {
 		return fail(CodeImageFailed, fmt.Errorf("%s has no uv.lock: an image installs the locked dependencies; run `putnami install`", wsRoot))
 	}

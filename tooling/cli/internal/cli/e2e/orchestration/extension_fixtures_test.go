@@ -134,7 +134,6 @@ var delegatedToolsAbsentFiles = map[string]string{
 var skippedExtensions = map[string]string{
 	"@putnami/python": "its lint and test tasks resolve ruff and pytest with uv from the package index; " +
 		"no Python tool is provisioned offline in Contributor CI",
-	"@putnami/java":   "its tasks run Maven or Gradle on a JDK, which Contributor CI does not provision",
 	"@putnami/dotnet": "its tasks run the .NET SDK, which Contributor CI does not provision",
 	"@putnami/dart":   "its tasks run the Dart SDK, which Contributor CI does not provision",
 	"@putnami/swift":  "its tasks run the Swift toolchain, which Contributor CI does not provision",

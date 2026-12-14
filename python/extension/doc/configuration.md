@@ -112,6 +112,11 @@ ignore = ["E501"]
 
 The extension passes `--cache-dir .putnami/bin/extensions/putnami-python/.ruff_cache` automatically.
 
+The lint runs Ruff 0.17.6, the release the extension pins, whatever the
+project's dependencies name; see [Lint](./lint.md#pinned-ruff). `ruff.toml` and
+`.ruff.toml`, in the project and at the workspace root, are inputs of the lint
+tasks.
+
 ### Batching and configuration discovery
 
 Both Ruff phases are batchable — the fixing tasks (`lint-format-fix`,
@@ -147,6 +152,9 @@ addopts = "--tb=short"
 ```
 
 The extension passes `--cache-dir .putnami/bin/extensions/putnami-python/.pytest_cache` automatically.
+
+The project's `pytest.ini`, `tox.ini`, `setup.cfg` and `.python-version` are
+inputs of the test task.
 
 ## uv Release
 
@@ -231,6 +239,58 @@ once per worktree. uv downloads one only when no installed Python satisfies
 `requires-python`.
 
 If you set either variable yourself, the extension keeps your value.
+
+## uv Configuration
+
+Every uv command the extension runs has `UV_NO_CONFIG=1`, so uv reads no
+user or system `uv.toml`, such as `~/.config/uv/uv.toml`. When the workspace
+root holds a `uv.toml`, `UV_CONFIG_FILE` names it, and uv reads that file
+alone. A `UV_CONFIG_FILE` set in your shell does not reach uv. uv does not read
+the settings of the `[tool.uv]` table of `pyproject.toml` either, so lint, test
+and package fail on one, such as `resolution`, `prerelease` or a
+`[tool.uv.pip]` table, with the line to move: write it in the workspace
+`uv.toml`, as a top-level key. The project definition stays in
+`pyproject.toml` and still applies: `workspace`, `sources`, `index`,
+`managed`, `package`, `default-groups`, `dependency-groups`,
+`dev-dependencies`, `conflicts`, `environments`, `required-environments`,
+`constraint-dependencies`, `override-dependencies`,
+`build-constraint-dependencies`, `exclude-dependencies`, `build-backend`, and
+the `required-version` the extension writes.
+
+The workspace `uv.toml` and `.python-version` are inputs of the lint, test and
+package tasks, so an edit to either re-keys them. Write the Python version in
+`.python-version`, not in `UV_PYTHON`, and uv settings such as `resolution`,
+`prerelease` or `exclude-newer` in `uv.toml`, not in their `UV_*` variables.
+
+## Environment Settings
+
+The extension's manifest catalogs the environment variables uv, Ruff and
+pytest read. A setting that has no native file is written in
+`options["@putnami/python"].environment`, and the cache key of each task that
+reads it folds the value:
+
+```json
+{
+  "options": {
+    "@putnami/python": {
+      "environment": {
+        "PYTHONHASHSEED": "0",
+        "UV_FROZEN": "1"
+      }
+    }
+  }
+}
+```
+
+| Settings | Tasks they key |
+|----------|----------------|
+| `UV_FROZEN`, `UV_LOCKED`, `UV_NO_SYNC`, `UV_PROJECT_ENVIRONMENT`, `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS` | lint, test and package |
+| `PYTHONPATH`, `PYTHONHASHSEED`, `PYTHONWARNINGS`, `PYTHONOPTIMIZE`, `PYTHONDEVMODE`, `PYTEST_PLUGINS`, `PYTEST_DISABLE_PLUGIN_AUTOLOAD` | test |
+
+`options["@putnami/python"].environment` refuses a setting held in a native
+file: `UV_PYTHON` belongs in `.python-version`, `PYTEST_ADDOPTS` in
+`[tool.pytest.ini_options] addopts`, and the other `UV_*` settings in
+`uv.toml`.
 
 ## Next Steps
 

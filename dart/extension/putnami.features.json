@@ -245,6 +245,19 @@
               "a-passed-case-named-as-a-check-proves-it"
             ]
           }
+        },
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
         }
       ]
     }

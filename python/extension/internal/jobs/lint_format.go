@@ -28,9 +28,16 @@ func LintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	}
 
 	wsRoot := ctx.WorkspaceRoot
+	if !refuseToolUVSettings(wsRoot, []string{ctx.Project.FullPath}, emit) {
+		return "FAILED", nil, nil
+	}
 	projectRoot := ctx.Project.FullPath
 
 	uv, ok := syncWorkspace(wsRoot, emit)
+	if !ok {
+		return "FAILED", nil, nil
+	}
+	ruff, ok := pinnedRuff(ctx, emit, uv)
 	if !ok {
 		return "FAILED", nil, nil
 	}
@@ -42,7 +49,7 @@ func LintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	if !fix {
 		ruffArgs = append(ruffArgs, "--check")
 	}
-	cmdArgs := toolchain.UVRunWithToolArgs(uv, "ruff", packageName, projectRoot, ruffArgs...)
+	cmdArgs := toolchain.UVRunWithToolArgs(uv, ruff, packageName, projectRoot, ruffArgs...)
 
 	emit.PhaseStart("format")
 	output, err := ruffSingleRun(cmdArgs[0], cmdArgs[1:], projectRoot, cpubudget.Bind(MakeEnv(wsRoot, projectRoot, nil), ruffThreadVars...))

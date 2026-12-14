@@ -72,8 +72,10 @@ jobs:
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # Gradle and Maven keep their caches under the JVM's user.home, the home
-      # the passwd entry names, which in a job container is not $HOME.
+      # Maven keeps its repository under the JVM's user.home, the home the
+      # passwd entry names, which in a job container is not $HOME. Gradle runs
+      # with the workspace's user home, .putnami/gradle, and never reads one
+      # under that home.
       - name: Check that the machine has no JDK, Gradle, Maven or cache
         run: |
           for tool in java javac gradle mvn; do
@@ -104,7 +106,8 @@ jobs:
           for dir in java/java-21.0.13 java/java-17.0.21 java/java-11.0.33 gradle/gradle-9.8.2 maven/maven-3.9.16; do
             test -d "$toolchains/$dir" || { echo "::error::the install did not install $dir"; exit 1; }
           done
-          test -d "$JVM_USER_HOME/.gradle/wrapper/dists/gradle-8.14.3-bin"
+          test -d "$GITHUB_WORKSPACE/.putnami/gradle/wrapper/dists/gradle-8.14.3-bin" || { echo "::error::the Gradle wrapper distribution is not under the workspace's Gradle user home"; exit 1; }
+          test ! -e "$JVM_USER_HOME/.gradle/wrapper/dists" || { echo "::error::the install wrote a Gradle distribution under ~/.gradle"; exit 1; }
           test -d "$JVM_USER_HOME/.m2/repository/org/springframework/boot"
 
       - name: Turn the remote cache off
