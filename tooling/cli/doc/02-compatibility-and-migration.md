@@ -20,7 +20,7 @@ document fails the build.
 |---|---|---|---|
 | Lock file | `putnami.lock.json` | 4 – 5 | Older: delete it and run `putnami install`. Newer: upgrade the CLI. |
 | Machine result envelope | `--output=json` / `--output=jsonl`, session files | 2 emitted, 1 readable | No downgrade. Pin a pre-removal CLI build. |
-| Extension contract stamp | `cliContract` in `putnami.extension.json` | 4 – 37, at least what the manifest's vocabulary requires (5 for agent content) | Re-package the extension, or upgrade the CLI. |
+| Extension contract stamp | `cliContract` in `putnami.extension.json` | 4 – 40, at least what the manifest's vocabulary requires (5 for agent content) | Re-package the extension, or upgrade the CLI. |
 | Support catalog | `putnami.support.json` | exactly 1 | Author the file at version 1. |
 | Pre-release version suffix | Published npm/Go versions, image tags, locks, release sets | `<sha>[-<dirty>]` (prior releases) and `<commitTime>-<sha>[-<dirty>]` (current) both read | Nothing to migrate: every reader treats the suffix as an opaque semver identifier; only native `@latest` ordering needs the current shape. |
 | Infra requirements | `<project>/infra/requirements.json`, `<workload>/infra/runtime.json` | exactly 1 (currently 2) | Migrate the manifest. See [protocols/infra](../../../protocols/infra/README.md#migrating-a-workspace-from-v1-to-v2). |
@@ -142,7 +142,7 @@ design, not a missing feature.
 This CLI implements CLI ↔ extension contract 4 and the additive contract 5,
 which covers the extension `agentContent` contribution. It loads a manifest
 stamped at least at the contract its vocabulary requires — 4, or 5 for a
-manifest that declares agent content, higher for later vocabulary — and at most at the latest contract it reads (currently 37). The stamp is *earned*
+manifest that declares agent content, higher for later vocabulary — and at most at the latest contract it reads (currently 40). The stamp is *earned*
 at package time — the packager validates the staged manifest strictly and
 stamps the lowest contract that covers it — so it is evidence, never a claim.
 
