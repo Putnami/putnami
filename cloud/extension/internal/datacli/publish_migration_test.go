@@ -244,6 +244,9 @@ func TestResolveMigrationTargetIgnoresABundleOutsideGen(t *testing.T) {
 	root := resolvedTempDir(t)
 	appDir := filepath.Join(root, "apps", "data-api")
 	stray := filepath.Join(root, ".putnami", "out", "apps/data-api", "~build", "migration-bundle")
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(stray, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -119,7 +119,7 @@ func TestEnvDoctorPublishNamesEachUndeclaredNamespace(t *testing.T) {
 			t.Errorf("fix lacks %q:\n%s", want, row.Fix)
 		}
 	}
-	if len(out) != 4 || !out[0].Migrated || !out[1].Migrated || out[2].Migrated || out[3].Migrated {
+	if len(out) != 4 || !out[0].Migrated || out[1].Migrated || out[2].Migrated || out[3].Migrated {
 		t.Fatalf("workloads = %+v", out)
 	}
 }
