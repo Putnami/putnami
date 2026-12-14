@@ -86,7 +86,7 @@ func stageCrate(c context.Context, ctx *pctx.Context, root stacks.RootStep, emit
 	}
 	cmd := exec.CommandContext(c, root.Program("cargo"), "update", "--workspace") //nolint:gosec // the selected toolchain
 	cmd.Dir = staged
-	cmd.Env = root.Env
+	cmd.Env = append(slices.Clip(root.Env), targetDirEnv(staged))
 	if err := runForwarding(cmd, emit, nil); err != nil {
 		return fmt.Errorf("cargo update --workspace: %w", err)
 	}
@@ -477,7 +477,7 @@ func publishCrate(c context.Context, ctx *pctx.Context, root stacks.RootStep, em
 		args = append(args, "--registry", registry)
 	}
 	cargo := root.Program("cargo")
-	env := root.Env
+	env := append(slices.Clip(root.Env), targetDirEnv(staged))
 	dryRun := ctx.Params.Bool("dry-run", false, "dryRun")
 	packages := []string{root.Component}
 	if dryRun {
@@ -539,7 +539,7 @@ func listCrate(c context.Context, cargo, staged string, env []string, root stack
 func withPathDependencies(c context.Context, cargo, staged string, root stacks.RootStep) (packages, outside []string, err error) {
 	cmd := exec.CommandContext(c, cargo, "metadata", "--no-deps", "--format-version", "1") //nolint:gosec // the selected toolchain
 	cmd.Dir = staged
-	cmd.Env = root.Env
+	cmd.Env = append(slices.Clip(root.Env), targetDirEnv(staged))
 	out, err := procstat.Output(cmd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("cargo metadata: %w", err)

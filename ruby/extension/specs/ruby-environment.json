@@ -1,0 +1,29 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "ruby/ruby-environment",
+  "outcomes": [
+    "A Ruby task's output depends only on the workspace's settings and the machine values its key reads: a Bundler setting is written in .bundle/config or the workspace options, never taken from the shell."
+  ],
+  "nonGoals": [
+    "Verifying gem bytes: a Gemfile.lock pins versions only."
+  ],
+  "requirements": [
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes every variable and machine file Ruby and Bundler read."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "Each setting re-keys only the tasks that read it."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "An inherited Bundler setting fails the run, naming the .bundle/config line."
+    },
+    {
+      "id": "unlocked-sources-are-keyed",
+      "text": "Gem sources and mirrors re-key the tasks that use the bundle."
+    }
+  ]
+}

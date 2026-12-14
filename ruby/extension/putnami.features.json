@@ -293,6 +293,70 @@
           }
         }
       ]
+    },
+    {
+      "id": "ruby/ruby-environment",
+      "type": "feature",
+      "name": "Key Ruby tasks on the settings and machine values their tools read",
+      "outcome": "A team running @putnami/ruby writes each Bundler and Ruby setting in .bundle/config, .rspec or options[\"@putnami/ruby\"].environment; an inherited setting is refused with the line to write, each setting keys only the tasks that read it, and gem sources and mirrors key the tasks that use the bundle",
+      "owner": "ruby",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-bundle-without-names-bundle-config",
+              "an-official-ruby-image-environment-is-not-refused"
+            ]
+          }
+        },
+        {
+          "id": "unlocked-sources-are-keyed",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-gemfile-source-change-re-keys-test-run",
+              "a-bundler-mirror-re-keys-test-run"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

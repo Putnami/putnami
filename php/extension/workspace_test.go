@@ -132,7 +132,7 @@ func TestWorkspaceInstallInstallsEachStackRootTheWorkspaceIncludes(t *testing.T)
 		t.Fatalf("one install of the root, and none of a current one, got %q", lines)
 	}
 	env := readLines(t, log+".env")[0]
-	if !strings.Contains(env, "cache="+filepath.Join(cache, "composer")+" ") || !strings.HasSuffix(env, "network=") {
+	if !strings.Contains(env, "cache="+filepath.Join(cache, "composer")+" ") || !strings.Contains(env, "network= ") {
 		t.Errorf("env = %q", env)
 	}
 }
@@ -170,7 +170,7 @@ func TestAnOfflineWorkspaceInstallDisablesTheNetwork(t *testing.T) {
 	if status, err := runWorkspaceJob(t, root, WorkspaceInstallJob(stack(t)), phpProject(root, ".", `{}`)); status != "OK" || err != nil {
 		t.Fatalf("install: %s %v", status, err)
 	}
-	if env := readLines(t, log+".env"); len(env) != 1 || !strings.HasSuffix(env[0], "network=1") {
+	if env := readLines(t, log+".env"); len(env) != 1 || !strings.Contains(env[0], "network=1 ") {
 		t.Errorf("env = %q", env)
 	}
 }

@@ -258,6 +258,96 @@
               "a-passed-case-named-as-a-check-proves-it"
             ]
           }
+        },
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "inherited-settings-are-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-composer-vendor-dir-is-replaced",
+              "an-official-php-image-environment-is-not-refused"
+            ]
+          }
+        },
+        {
+          "id": "the-vendor-directory-is-the-stack-root",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "composer-installs-into-vendor"
+            ]
+          }
+        },
+        {
+          "id": "unlocked-sources-are-keyed",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-repository-change-re-keys-test-run"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "php/php-environment",
+      "type": "feature",
+      "name": "Run PHP tests under the APP_ENV they need",
+      "outcome": "A team running @putnami/php on hosted CI, which exports APP_ENV=test, runs its tests unrefused with APP_ENV=test, and an APP_ENV that contradicts the value the tests run with still stops the run",
+      "owner": "php",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "test-run-defaults-app-env-to-test",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-hosted-ci-app-env-is-not-refused-for-test-run",
+              "an-inherited-app-env-of-prod-is-refused-for-test-run"
+            ]
+          }
         }
       ]
     }

@@ -1085,6 +1085,12 @@ extension's cached tasks and to build their environment.
   classes a variable before any pattern does; of two patterns that match it,
   the one with more literal characters classes it, and two equally specific
   patterns that can match one name are refused.
+- A `setting` without a native `file` may state a `default`: the value its
+  tasks run with when the workspace configures none. The key folds it, the
+  task receives it, and an inherited value is compared with it.
+- An inherited `setting` stops the run only for a task that reads it: a task
+  with its `setting` port, or, for a setting in a native `file`, every cached
+  task of the extension. A value equal to the one the task runs with passes.
 - `machineFiles` are the files outside the workspace the tools read that no
   `fixed` value neutralizes. A path is absolute or starts with `{home}`,
   `{xdgConfig}`, `{env:NAME}` (with `default` when NAME is unset or empty) or
@@ -1092,7 +1098,10 @@ extension's cached tasks and to build their environment.
   matches every file of that name. Their content, without the parts `exclude`
   names (xml element paths, json or toml key paths, properties or ini key
   globs), is in the key of every cached task of the extension, so no
-  credential they hold enters a key.
+  credential they hold enters a key. A properties exclusion's `keep` key
+  globs keep a key a match glob names when the keep glob has more literal
+  characters, as `BUNDLE_MIRROR__*` keeps Bundler's mirrors in the digest
+  while `BUNDLE_*__*` drops its host credentials.
 - `fixed` values are set on every cached task of the extension, and may name
   `{workspaceRoot}` or `{projectRoot}`. A fixed name is not cataloged.
 - `pathTools` are the programs the tools find on PATH outside a locked

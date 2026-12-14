@@ -63,6 +63,10 @@
       "text": [
         "A Pants command takes no CPU budget."
       ]
+    },
+    {
+      "id": "delegated-tasks-stay-uncached",
+      "text": "No delegated task is cached or binds another task's output, and the manifest declares no environment catalog."
     }
   ],
   "decisions": [

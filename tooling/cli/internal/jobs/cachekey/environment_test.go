@@ -504,6 +504,68 @@ func TestMachineFileProjections(t *testing.T) {
 	}
 }
 
+// A keep glob more specific than the match glob that names a key keeps its
+// line in the digest; a key the keep glob does not name is still dropped.
+func TestMachineFileProjections_AMoreSpecificKeepGlobKeepsTheKey(t *testing.T) {
+	spectest.Proves(t, environmentSpec, environmentRequirement, "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none")
+	exclude := extensionproto.MachineFileExclude{
+		Kind:  extensionproto.MachineFileExcludeProperties,
+		Match: []string{"BUNDLE_*__*"},
+		Keep:  []string{"BUNDLE_MIRROR__*"},
+	}
+	cases := []struct {
+		a, b string
+		same bool
+	}{
+		{"BUNDLE_GEMS__EXAMPLE__COM: \"u:a\"\n", "BUNDLE_GEMS__EXAMPLE__COM: \"u:b\"\n", true},
+		{"BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/: \"https://a\"\n", "BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/: \"https://b\"\n", false},
+		{"BUNDLE_JOBS: \"4\"\n", "BUNDLE_JOBS: \"8\"\n", false},
+	}
+	for _, tc := range cases {
+		same := string(projectMachineFile([]byte(tc.a), exclude)) == string(projectMachineFile([]byte(tc.b), exclude))
+		if same != tc.same {
+			t.Errorf("%q and %q: projections equal = %v, want %v", tc.a, tc.b, same, tc.same)
+		}
+	}
+}
+
+// A setting the workspace configures nowhere runs with the catalog's
+// default: the key folds it, and an inherited value equal to it passes while
+// one that differs fails the key with the line to write.
+func TestEnvironmentKey_AnInheritedSettingIsComparedWithItsDefault(t *testing.T) {
+	spectest.Proves(t, environmentSpec, "a-refusal-compares-with-the-value-the-task-runs-with", "an-inherited-setting-equal-to-its-default-passes")
+	spectest.Proves(t, environmentSpec, "a-refusal-compares-with-the-value-the-task-runs-with", "an-inherited-setting-other-than-its-default-is-refused")
+	f := newEnvironmentFixture(t)
+	f.extension.Environment.Variables["TOOL_ENV"] = extensionproto.EnvironmentVariable{Class: extensionproto.EnvironmentClassSetting, Default: "test"}
+	reader := f.job("test", map[string]extension.TaskInputPort{"TOOL_ENV": {From: extensionproto.TaskInputFromSetting}})
+	other := f.job("package", nil)
+	configured, err := ConfiguredSettings(f.ws, reader)
+	if err != nil || configured["TOOL_ENV"] != "test" {
+		t.Fatalf("configured = %v, %v; want the default test", configured, err)
+	}
+	unset := f.key(reader)
+
+	t.Setenv("TOOL_ENV", "test")
+	if got := f.key(reader); got != unset {
+		t.Error("an inherited value equal to the default moved the key")
+	}
+
+	t.Setenv("TOOL_ENV", "prod")
+	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
+	if _, err := ComputeJobCacheHash(f.ws, reader, nil, nil, cm, nil); err == nil ||
+		!strings.Contains(err.Error(), `TOOL_ENV is set in the environment to "prod"`) {
+		t.Errorf("an inherited value other than the default = %v, want the refusal", err)
+	}
+	if _, err := ComputeJobCacheHash(f.ws, other, nil, nil, cm, nil); err != nil {
+		t.Errorf("a task that does not read TOOL_ENV was refused: %v", err)
+	}
+
+	f.setSetting(f.ws.Config.Options, "TOOL_ENV", "prod")
+	if _, err := ComputeJobCacheHash(f.ws, reader, nil, nil, cm, nil); err != nil {
+		t.Errorf("an inherited value equal to the configured one was refused: %v", err)
+	}
+}
+
 // A machine file that is a device, such as the /dev/null a variable names to
 // turn a tool's configuration off, keys as absent and is not read: an
 // unchanged run reads nothing it would have to read again.

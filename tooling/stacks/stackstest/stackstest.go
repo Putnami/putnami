@@ -349,3 +349,145 @@ type commandStep struct {
 	Task      string   `json:"task"`
 	DependsOn []string `json:"dependsOn"`
 }
+
+// AssertDelegatedTasksUncached holds the rule of a delegating integration:
+// the tool it delegates to keys its own work, so no task of the manifest at
+// manifestPath is cached, no task reads another task's output through a
+// `from: "task"` input or a step's `fromStep` binding, and the manifest
+// declares no environment catalog. The variables the delegated tool reads
+// reach it through the inherited environment and enter no Putnami key.
+func AssertDelegatedTasksUncached(t testing.TB, manifestPath string) {
+	t.Helper()
+	m := ReadManifest(t, manifestPath)
+	if m.Environment != nil {
+		t.Errorf("%s declares an environment catalog; a delegating integration keys nothing", manifestPath)
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.Tasks)) {
+		task := m.Tasks[name]
+		if task.Cache.IsEnabled() {
+			t.Errorf("task %s is cached; the delegated tool keys its own work", name)
+		}
+		for _, port := range slices.Sorted(maps.Keys(task.Inputs)) {
+			if task.Inputs[port].From == proto.TaskInputFromTask {
+				t.Errorf("task %s input %s reads another task's output", name, port)
+			}
+		}
+	}
+	for _, command := range slices.Sorted(maps.Keys(m.Commands)) {
+		for _, step := range m.Commands[command].Run {
+			if step.Cache != nil && step.Cache.Enabled != nil && *step.Cache.Enabled {
+				t.Errorf("command %s step %s turns the cache on", command, step.ID)
+			}
+			for _, input := range slices.Sorted(maps.Keys(step.With)) {
+				if step.With[input].FromStep != "" {
+					t.Errorf("command %s step %s binds %s to the output of step %s", command, step.ID, input, step.With[input].FromStep)
+				}
+			}
+		}
+	}
+}
+
+// The entries of a completeness table: each extension spells its catalog as
+// a Go literal with them and CheckCatalog compares it with its manifest.
+var (
+	Machine    = proto.EnvironmentVariable{Class: proto.EnvironmentClassMachine}
+	Credential = proto.EnvironmentVariable{Class: proto.EnvironmentClassCredential}
+)
+
+// Setting is a cataloged setting held in file at entry, or, with no file, in
+// options["<extension>"].environment.
+func Setting(file, entry string) proto.EnvironmentVariable {
+	return proto.EnvironmentVariable{Class: proto.EnvironmentClassSetting, File: file, Entry: entry}
+}
+
+// Location is a cataloged location with its evidence.
+func Location(evidence string) proto.EnvironmentVariable {
+	return proto.EnvironmentVariable{Class: proto.EnvironmentClassLocation, Evidence: evidence}
+}
+
+// Source is a cataloged source with its evidence.
+func Source(evidence string) proto.EnvironmentVariable {
+	return proto.EnvironmentVariable{Class: proto.EnvironmentClassSource, Evidence: evidence}
+}
+
+// CheckCatalog fails when the environment catalog of the manifest at path
+// differs from want, or when the extension sets on its own processes a name
+// in setByExtension that the catalog classes setting, source or credential:
+// those reach a task only from the workspace configuration or the machine.
+func CheckCatalog(t testing.TB, path string, want *proto.EnvironmentCatalog, setByExtension []string) {
+	t.Helper()
+	got := ReadManifest(t, path).Environment
+	if got == nil {
+		t.Fatalf("%s declares no environment catalog", path)
+	}
+	for _, name := range slices.Sorted(maps.Keys(want.Variables)) {
+		if g, ok := got.Variables[name]; !ok {
+			t.Errorf("the manifest does not catalog %s", name)
+		} else if g != want.Variables[name] {
+			t.Errorf("%s = %+v, want %+v", name, g, want.Variables[name])
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(got.Variables)) {
+		if _, ok := want.Variables[name]; !ok {
+			t.Errorf("the manifest catalogs %s, which the inventory does not list", name)
+		}
+	}
+	gotRest, wantRest := *got, *want
+	gotRest.Variables, wantRest.Variables = nil, nil
+	if !reflect.DeepEqual(gotRest, wantRest) {
+		g, _ := json.MarshalIndent(gotRest, "", "  ")
+		w, _ := json.MarshalIndent(wantRest, "", "  ")
+		t.Errorf("machine files, fixed values, path tools, credential locations or sources differ:\ngot  %s\nwant %s", g, w)
+	}
+	for _, name := range setByExtension {
+		if variable, ok := got.Class(name); ok {
+			switch variable.Class {
+			case proto.EnvironmentClassSetting, proto.EnvironmentClassSource, proto.EnvironmentClassCredential:
+				t.Errorf("the extension sets %s, which the catalog classes %s", name, variable.Class)
+			}
+		}
+	}
+}
+
+// SettingReaders returns, for each setting a task of m reads through a
+// `from: "setting"` port, the sorted names of the tasks whose key reads it.
+func SettingReaders(m *proto.Manifest) map[string][]string {
+	readers := map[string][]string{}
+	for _, name := range slices.Sorted(maps.Keys(m.Tasks)) {
+		for _, setting := range proto.DeriveTaskCacheKey(m.Tasks[name].Inputs).Settings {
+			readers[setting] = append(readers[setting], name)
+		}
+	}
+	return readers
+}
+
+// WorkspaceFileReaders returns the sorted names of the tasks of m whose key
+// reads the stack-root file name.
+func WorkspaceFileReaders(m *proto.Manifest, name string) []string {
+	var readers []string
+	for _, task := range slices.Sorted(maps.Keys(m.Tasks)) {
+		if slices.Contains(proto.DeriveTaskCacheKey(m.Tasks[task].Inputs).WorkspaceFiles, name) {
+			readers = append(readers, task)
+		}
+	}
+	return readers
+}
+
+// CheckImageEnvironment fails when the catalog of the manifest at path gives
+// a variable of an image's environment another class than want names, an
+// empty class meaning the catalog does not name it, or classes one a
+// setting: the CLI refuses an inherited setting, so a run in the image would
+// stop.
+func CheckImageEnvironment(t testing.TB, path string, want map[string]string) {
+	t.Helper()
+	catalog := ReadManifest(t, path).Environment
+	for _, name := range slices.Sorted(maps.Keys(want)) {
+		got, _ := catalog.Class(name)
+		if got.Class != want[name] {
+			t.Errorf("%s is classed %q, want %q", name, got.Class, want[name])
+		}
+		if got.Class == proto.EnvironmentClassSetting {
+			t.Errorf("%s, which the image sets, is a setting: a run in the image is refused", name)
+		}
+	}
+}

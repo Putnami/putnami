@@ -168,10 +168,13 @@ tests.
 - `internal/cli/e2e/orchestration.TestATscOutputGitDoesNotIgnoreIsRefusedOnceItKeysTheBuild`
 - `internal/cli/e2e/orchestration.TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`
 - `internal/cli/e2e/orchestration.TestAgentAttributionIsServedFromTheCacheUnderItsMessageAndOption`
+- `internal/cli/e2e/orchestration.TestAnInheritedBundleWithoutNamesBundleConfig`
+- `internal/cli/e2e/orchestration.TestAnInheritedRustflagsNamesCargoConfig`
 - `internal/cli/e2e/orchestration.TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask`
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`
 - `internal/cli/e2e/orchestration.TestTheColdRunGoCallsHoldTheirLedger`
 - `internal/cli/e2e/orchestration.TestTheExtensionCounts`
+- `internal/cli/e2e/orchestration.TestTheHostedCIEnvironmentRunsPHP`
 - `internal/cli/e2e/orchestration.TestTheRunAfterAColdRunDoesTheWorkOfARunInARow`
 - `internal/cli/e2e/orchestration.TestThisRepositoryStartsAtItsPrecomputedKeys`
 - `internal/cli/e2e/pantsdelegation.TestAChangeToOnePantsPackageRunsItAndItsDependentsThroughPants`

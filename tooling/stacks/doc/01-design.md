@@ -445,6 +445,22 @@ A change in one component changes its file hash and the upstream hash of its
 dependents, so only they rerun. A `lint` that reads `sources` and `manifests`
 keeps its key when only `Cargo.lock` moves.
 
+### The environment catalog
+
+A stack extension's `putnami.extension.json` declares, in its top-level
+`environment` member, every variable and machine file its tools read, each
+with its class: a setting, written in the tool's committed native file or in
+`options["<extension>"].environment` and read through `from: "setting"`
+ports; a machine value, whose digest keys every cached task; a source a
+lockfile verifies; a location with its evidence; or a credential, which only
+network tasks receive and no key holds. It also names the machine files the
+tools read (their projected content is in the key), the fixed values set on
+every cached task, the programs found on PATH and the lockfiles of each
+ecosystem. The profile does not carry the catalog: the CLI reads the
+manifest. Each extension holds its catalog to a completeness table in its
+tests, and a value the extension sets on its own processes, such as Rust's
+`CARGO_TARGET_DIR`, is never a cataloged setting.
+
 ### The toolchain version
 
 The key carries the **expected** version: the value the toolchain file
@@ -614,6 +630,13 @@ affected component instead of importing its targets.
 - A report step may name `{runtime}`: a tool whose outputs it caches, such as
   Bazel's test logs, keeps them, and the extension's runtime copies the run's
   reports into `{output}`, which the core never reads from another run.
+
+The integrations stay out of every Putnami key: no task of their manifests is
+cached or reads another task's output, and they declare no environment
+catalog, so the variables the delegated tools read (`NX_*`, `TURBO_*`,
+`PANTS_*`, `MOON_*`, `RUSH_*`, `.bazelrc`) reach them through the inherited
+environment. `stackstest.AssertDelegatedTasksUncached` holds each manifest to
+it.
 
 A delegated stack is an integration with a third-party tool, so it lives in
 `integrations/<tool>`, not in a language root.

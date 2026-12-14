@@ -293,6 +293,7 @@
     "cli/supervised-serve-run#the-watch-loop-owns-the-serve-restarts",
     "cli/task-environment#a-closed-task-receives-only-what-its-key-reads",
     "cli/task-environment#a-key-reads-the-environment-its-catalog-names",
+    "cli/task-environment#a-refusal-compares-with-the-value-the-task-runs-with",
     "cli/task-environment#a-toolchain-probe-and-runtime-build-read-no-setting",
     "cli/task-environment#an-inherited-setting-that-contradicts-the-configuration-fails",
     "cli/task-environment#an-unchanged-go-workspace-with-settings-executes-no-task",

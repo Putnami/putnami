@@ -155,7 +155,7 @@ func projectMachineFile(data []byte, exclude extensionproto.MachineFileExclude) 
 	case extensionproto.MachineFileExcludeJSON:
 		return projectJSON(data, exclude.Match)
 	case extensionproto.MachineFileExcludeProperties:
-		return projectKeyLines(data, exclude.Match)
+		return projectKeyLines(data, exclude.Match, exclude.Keep)
 	case extensionproto.MachineFileExcludeINI:
 		return projectINI(data, exclude.Match)
 	case extensionproto.MachineFileExcludeTOML:
@@ -252,8 +252,9 @@ func dropJSONPaths(raw json.RawMessage, prefix string, match []string) (json.Raw
 
 // projectKeyLines drops every `key=value`, `key: value` or `key value` line
 // whose key matches a glob, case-insensitively, as properties files spell
-// credentials in any case.
-func projectKeyLines(data []byte, match []string) []byte {
+// credentials in any case, unless a keep glob with more literal characters
+// than every matching glob names the key.
+func projectKeyLines(data []byte, match, keep []string) []byte {
 	var out bytes.Buffer
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	scanner.Buffer(make([]byte, 64*1024), 1<<20)
@@ -264,7 +265,7 @@ func projectKeyLines(data []byte, match []string) []byte {
 		if i := strings.IndexAny(trimmed, "=: \t"); i >= 0 {
 			key = trimmed[:i]
 		}
-		if key != "" && matchesKeyGlob(strings.ToLower(key), match) {
+		if key != "" && droppedKey(strings.ToLower(key), match, keep) {
 			continue
 		}
 		out.WriteString(line)
@@ -274,6 +275,31 @@ func projectKeyLines(data []byte, match []string) []byte {
 		return unparsable
 	}
 	return out.Bytes()
+}
+
+// droppedKey reports whether a lowercase key is matched by a match glob and
+// named by no keep glob more specific than every match glob that matches it.
+func droppedKey(key string, match, keep []string) bool {
+	matched := -1
+	for _, m := range match {
+		if globMatch(strings.ToLower(m), key) {
+			matched = max(matched, globSpecificity(m))
+		}
+	}
+	if matched < 0 {
+		return false
+	}
+	for _, k := range keep {
+		if globMatch(strings.ToLower(k), key) && globSpecificity(k) > matched {
+			return false
+		}
+	}
+	return true
+}
+
+// globSpecificity is the number of literal characters of a glob.
+func globSpecificity(glob string) int {
+	return len(glob) - strings.Count(glob, "*")
 }
 
 // projectINI drops, case-insensitively, every section whose name matches a

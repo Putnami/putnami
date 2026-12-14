@@ -320,6 +320,60 @@ move the key on every run.
 | `test` | `sources`, `targets`, `manifests`, `testConfig`, `lockfiles` | A rustfmt or clippy configuration change |
 | `build` | `sources`, `manifests`, `lockfiles` | A change to a test, a bench, an example, or a lint or nextest configuration |
 
+## Settings and the environment
+
+A setting that changes what Cargo or rustc produces is written in the
+workspace, never taken from your shell. The manifest's `environment` catalog
+classes every variable and file the tools read:
+
+- **Settings in `.cargo/config.toml`**: `RUSTFLAGS`, `RUSTDOCFLAGS`, `RUSTC`,
+  `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER`, `RUSTDOC` and their
+  `CARGO_BUILD_*` and `CARGO_ENCODED_*` forms go in `[build]`;
+  `CARGO_PROFILE_*` in `[profile.<name>]`; `CARGO_TARGET_<triple>_RUSTFLAGS`,
+  `_LINKER` and `_RUNNER` in `[target.<triple>]`; `CARGO_INCREMENTAL`,
+  `CARGO_BUILD_TARGET`, `CARGO_NET_OFFLINE` and `CARGO_UNSTABLE_*` in their
+  tables; `CC`, `CXX`, `AR`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, their
+  per-target, `TARGET_` and `HOST_` forms and `CRATE_CC_NO_DEFAULTS` in
+  `[env]`. `NEXTEST_RETRIES` is `profile.ci.retries` in
+  `.config/nextest.toml`, and `CLIPPY_CONF_DIR` is the directory of
+  `clippy.toml`. The committed file is an input of every task that runs
+  cargo, so an edit reruns them. The same variable inherited from your shell
+  stops the run before any task starts, with a diagnostic that names the entry
+  to write.
+- **Settings in `options["@putnami/rust"].environment`**: `RUST_BACKTRACE`,
+  `RUST_LOG` and `RUST_MIN_STACK`, which only the test task reads and keys:
+
+  ```json
+  { "options": { "@putnami/rust": { "environment": { "RUST_BACKTRACE": "1" } } } }
+  ```
+
+- **Machine values** such as `CARGO_HOME`, `RUSTUP_HOME`, `RUSTUP_TOOLCHAIN`,
+  `PKG_CONFIG_PATH`, `OPENSSL_DIR`, `SDKROOT` and `PROTOC` reach the tasks, and
+  their digest is in every key. So is the content of `~/.cargo/config.toml`,
+  any `.cargo/config.toml` above the workspace, `~/.rustup/settings.toml`,
+  the rustfmt and clippy files above the workspace or in your home, and
+  `.tool-versions`, less the registry tokens and credential providers. The
+  programs found on PATH, cargo, rustc and the C toolchain among them, key the
+  tasks by their resolved path.
+- **Sources**: the registry and source replacement variables reach only the
+  tasks that declare the network, and stay out of the key: `Cargo.lock`
+  records the checksum of every crate and the commit of every git dependency,
+  and every cargo step passes `--locked`.
+- **Docker**: `package --docker-load` loads the image into the Docker
+  daemon, so `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH` and
+  `DOCKER_TLS_VERIFY` are machine values and `docker` a program found on PATH.
+- **Credentials**: `CARGO_REGISTRY_TOKEN`, `CARGO_REGISTRIES_<name>_TOKEN`,
+  the credential providers, `SSH_AUTH_SOCK`, `GIT_ASKPASS` and `DOCKER_CONFIG` reach only the
+  tasks that declare the network, and never a key.
+- **Locations** that change timing or terminal output only, the CPU budget,
+  `NEXTEST_PROFILE` and `CARGO_TERM_*`, pass through out of the key.
+
+The extension owns the target directory: every cargo it starts writes into
+`target/` at the stack root, whatever `CARGO_TARGET_DIR` your shell or a
+`build.target-dir` names, so the test task always finds
+`{root}/target/nextest/ci/junit.xml` and build its binary under
+`{root}/target/debug`.
+
 ## Common overrides
 
 A crate overrides any value of the profile in its own `putnami.json`, under

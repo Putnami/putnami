@@ -8,6 +8,7 @@
     "monorepo/turbo-adoption#a-moved-task-keeps-its-depends-on",
     "monorepo/turbo-adoption#an-import-declares-only-what-moves",
     "monorepo/turbo-adoption#delegate-imports-listed-packages",
+    "monorepo/turbo-adoption#delegated-tasks-stay-uncached",
     "monorepo/turbo-adoption#import-adopts-typescript-conventions",
     "monorepo/turbo-adoption#import-keeps-eslint",
     "monorepo/turbo-adoption#import-maps-a-tsc-build-script",

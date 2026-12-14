@@ -2,6 +2,10 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "ruby/ruby-environment#environment-catalog",
+    "ruby/ruby-environment#inherited-settings-are-refused",
+    "ruby/ruby-environment#settings-re-key-the-tasks-that-run-them",
+    "ruby/ruby-environment#unlocked-sources-are-keyed",
     "ruby/stack-extension#cases-prove-checks-by-name",
     "ruby/stack-extension#components-become-projects",
     "ruby/stack-extension#fetches-the-locked-gems",

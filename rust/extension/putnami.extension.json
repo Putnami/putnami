@@ -1,7 +1,196 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/rust",
-  "cliContract": 14,
+  "cliContract": 40,
+  "environment": {
+    "variables": {
+      "RUSTFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustflags"},
+      "CARGO_ENCODED_RUSTFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustflags"},
+      "CARGO_BUILD_RUSTFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustflags"},
+      "RUSTDOCFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustdocflags"},
+      "CARGO_ENCODED_RUSTDOCFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustdocflags"},
+      "CARGO_BUILD_RUSTDOCFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustdocflags"},
+      "RUSTC": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustc"},
+      "CARGO_BUILD_RUSTC": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustc"},
+      "RUSTC_WRAPPER": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustc-wrapper"},
+      "CARGO_BUILD_RUSTC_WRAPPER": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustc-wrapper"},
+      "RUSTC_WORKSPACE_WRAPPER": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustc-workspace-wrapper"},
+      "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustc-workspace-wrapper"},
+      "RUSTDOC": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustdoc"},
+      "CARGO_BUILD_RUSTDOC": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.rustdoc"},
+      "CARGO_BUILD_TARGET": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.target"},
+      "CARGO_INCREMENTAL": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.incremental"},
+      "CARGO_BUILD_INCREMENTAL": {"class": "setting", "file": ".cargo/config.toml", "entry": "build.incremental"},
+      "CARGO_NET_OFFLINE": {"class": "setting", "file": ".cargo/config.toml", "entry": "net.offline"},
+      "CARGO_TARGET_*_RUSTFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "target.<triple>.rustflags"},
+      "CARGO_TARGET_*_LINKER": {"class": "setting", "file": ".cargo/config.toml", "entry": "target.<triple>.linker"},
+      "CARGO_TARGET_*_RUNNER": {"class": "setting", "file": ".cargo/config.toml", "entry": "target.<triple>.runner"},
+      "CARGO_PROFILE_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "profile.<name>.<key>"},
+      "CARGO_UNSTABLE_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "unstable.<flag>"},
+      "CC": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CC"},
+      "CXX": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CXX"},
+      "AR": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.AR"},
+      "CFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CFLAGS"},
+      "CXXFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CXXFLAGS"},
+      "LDFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.LDFLAGS"},
+      "TARGET_CC": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.TARGET_CC"},
+      "TARGET_CXX": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.TARGET_CXX"},
+      "TARGET_AR": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.TARGET_AR"},
+      "TARGET_CFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.TARGET_CFLAGS"},
+      "TARGET_CXXFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.TARGET_CXXFLAGS"},
+      "HOST_CC": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.HOST_CC"},
+      "HOST_CXX": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.HOST_CXX"},
+      "HOST_CFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.HOST_CFLAGS"},
+      "HOST_CXXFLAGS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.HOST_CXXFLAGS"},
+      "CRATE_CC_NO_DEFAULTS": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CRATE_CC_NO_DEFAULTS"},
+      "CC_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CC_<target>"},
+      "CXX_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CXX_<target>"},
+      "AR_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.AR_<target>"},
+      "CFLAGS_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CFLAGS_<target>"},
+      "CXXFLAGS_*": {"class": "setting", "file": ".cargo/config.toml", "entry": "env.CXXFLAGS_<target>"},
+      "NEXTEST_RETRIES": {"class": "setting", "file": ".config/nextest.toml", "entry": "profile.ci.retries"},
+      "CLIPPY_CONF_DIR": {"class": "setting", "file": "clippy.toml", "entry": "the directory that holds clippy.toml"},
+      "RUST_BACKTRACE": {"class": "setting"},
+      "RUST_LOG": {"class": "setting"},
+      "RUST_MIN_STACK": {"class": "setting"},
+      "CARGO_HOME": {"class": "machine"},
+      "RUSTUP_HOME": {"class": "machine"},
+      "RUSTUP_TOOLCHAIN": {"class": "machine"},
+      "ASDF_*_VERSION": {"class": "machine"},
+      "ASDF_DATA_DIR": {"class": "machine"},
+      "ASDF_DIR": {"class": "machine"},
+      "MISE_*": {"class": "machine"},
+      "DOCKER_HOST": {"class": "machine"},
+      "DOCKER_CONTEXT": {"class": "machine"},
+      "DOCKER_CERT_PATH": {"class": "machine"},
+      "DOCKER_TLS_VERIFY": {"class": "machine"},
+      "LLVM_COV": {"class": "machine"},
+      "LLVM_PROFDATA": {"class": "machine"},
+      "SDKROOT": {"class": "machine"},
+      "MACOSX_DEPLOYMENT_TARGET": {"class": "machine"},
+      "DEVELOPER_DIR": {"class": "machine"},
+      "PKG_CONFIG_PATH": {"class": "machine"},
+      "PKG_CONFIG_LIBDIR": {"class": "machine"},
+      "PKG_CONFIG_SYSROOT_DIR": {"class": "machine"},
+      "LIBRARY_PATH": {"class": "machine"},
+      "CPATH": {"class": "machine"},
+      "LD_LIBRARY_PATH": {"class": "machine"},
+      "DYLD_LIBRARY_PATH": {"class": "machine"},
+      "OPENSSL_DIR": {"class": "machine"},
+      "OPENSSL_LIB_DIR": {"class": "machine"},
+      "OPENSSL_INCLUDE_DIR": {"class": "machine"},
+      "OPENSSL_STATIC": {"class": "machine"},
+      "PROTOC": {"class": "machine"},
+      "CARGO_BUILD_JOBS": {"class": "location", "evidence": "A CPU budget the stack core sets: it changes timing only."},
+      "NEXTEST_TEST_THREADS": {"class": "location", "evidence": "A CPU budget the stack core sets: it changes timing only."},
+      "RUST_TEST_THREADS": {"class": "location", "evidence": "A CPU budget the stack core sets: it changes timing only."},
+      "NEXTEST_PROFILE": {"class": "location", "evidence": "The test step passes --profile ci, which wins over the variable."},
+      "NEXTEST_HIDE_PROGRESS_BAR": {"class": "location", "evidence": "Terminal output only; the extension reads the JUnit report."},
+      "CARGO_TERM_*": {"class": "location", "evidence": "Terminal output only; the extension reads files, not the terminal."},
+      "CARGO_REGISTRIES_*_INDEX": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_REGISTRIES_*_PROTOCOL": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_REGISTRY_DEFAULT": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_SOURCE_*": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_HTTP_*": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_NET_RETRY": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_NET_GIT_FETCH_WITH_CLI": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "GIT_SSH_COMMAND": {"class": "source", "evidence": "Cargo.lock records the SHA-256 of every registry crate and the commit of every git dependency, and every cargo step passes --locked."},
+      "CARGO_REGISTRY_TOKEN": {"class": "credential"},
+      "CARGO_REGISTRIES_*_TOKEN": {"class": "credential"},
+      "CARGO_REGISTRY_CREDENTIAL_PROVIDER": {"class": "credential"},
+      "CARGO_REGISTRIES_*_CREDENTIAL_PROVIDER": {"class": "credential"},
+      "SSH_AUTH_SOCK": {"class": "credential"},
+      "GIT_ASKPASS": {"class": "credential"},
+      "DOCKER_CONFIG": {"class": "credential"}
+    },
+    "machineFiles": [
+      {
+        "path": "{env:CARGO_HOME}/config.toml",
+        "default": "{home}/.cargo/config.toml",
+        "exclude": [
+          {
+            "kind": "toml",
+            "match": ["registry/token", "registries/*/token", "registry/credential-provider", "registries/*/credential-provider", "registry/global-credential-providers", "http/proxy"]
+          }
+        ]
+      },
+      {
+        "path": "{env:CARGO_HOME}/config",
+        "default": "{home}/.cargo/config",
+        "exclude": [
+          {
+            "kind": "toml",
+            "match": ["registry/token", "registries/*/token", "registry/credential-provider", "registries/*/credential-provider", "registry/global-credential-providers", "http/proxy"]
+          }
+        ]
+      },
+      {
+        "path": "{ancestors}/.cargo/config.toml",
+        "exclude": [
+          {
+            "kind": "toml",
+            "match": ["registry/token", "registries/*/token", "registry/credential-provider", "registries/*/credential-provider", "registry/global-credential-providers", "http/proxy"]
+          }
+        ]
+      },
+      {
+        "path": "{ancestors}/.cargo/config",
+        "exclude": [
+          {
+            "kind": "toml",
+            "match": ["registry/token", "registries/*/token", "registry/credential-provider", "registries/*/credential-provider", "registry/global-credential-providers", "http/proxy"]
+          }
+        ]
+      },
+      {
+        "path": "{env:RUSTUP_HOME}/settings.toml",
+        "default": "{home}/.rustup/settings.toml"
+      },
+      {
+        "path": "{ancestors}/rust-toolchain.toml"
+      },
+      {
+        "path": "{ancestors}/rust-toolchain"
+      },
+      {
+        "path": "{ancestors}/rustfmt.toml"
+      },
+      {
+        "path": "{ancestors}/.rustfmt.toml"
+      },
+      {
+        "path": "{home}/.rustfmt.toml"
+      },
+      {
+        "path": "{home}/rustfmt.toml"
+      },
+      {
+        "path": "{xdgConfig}/rustfmt/rustfmt.toml"
+      },
+      {
+        "path": "{xdgConfig}/rustfmt/.rustfmt.toml"
+      },
+      {
+        "path": "{ancestors}/clippy.toml"
+      },
+      {
+        "path": "{ancestors}/.clippy.toml"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.tool-versions"
+      }
+    ],
+    "pathTools": ["cargo", "rustc", "rustup", "rustfmt", "cargo-clippy", "clippy-driver", "cargo-nextest", "cargo-llvm-cov", "cc", "c++", "gcc", "g++", "clang", "clang++", "ld", "make", "cmake", "pkg-config", "protoc", "docker"],
+    "sources": {
+      "cargo": {
+        "lockfiles": ["Cargo.lock"],
+        "verifies": "bytes"
+      }
+    }
+  },
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -498,6 +687,15 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 1800000,
       "inputs": {
+        "RUST_BACKTRACE": {
+          "from": "setting"
+        },
+        "RUST_LOG": {
+          "from": "setting"
+        },
+        "RUST_MIN_STACK": {
+          "from": "setting"
+        },
         "test": {
           "from": "params"
         },
@@ -664,51 +862,6 @@
         },
         "platforms": {
           "from": "params"
-        },
-        "RUSTFLAGS": {
-          "from": "env"
-        },
-        "CARGO_ENCODED_RUSTFLAGS": {
-          "from": "env"
-        },
-        "RUSTC_WRAPPER": {
-          "from": "env"
-        },
-        "CARGO_BUILD_RUSTFLAGS": {
-          "from": "env"
-        },
-        "CARGO_BUILD_RUSTC_WRAPPER": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_RPATH": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_OPT_LEVEL": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_LTO": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_DEBUG": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_STRIP": {
-          "from": "env"
-        },
-        "CARGO_PROFILE_RELEASE_PANIC": {
-          "from": "env"
         },
         "extensionVersion": {
           "from": "runtime"

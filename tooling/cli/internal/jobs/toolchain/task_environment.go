@@ -163,11 +163,14 @@ func admitsInherited(catalog *extensionproto.EnvironmentCatalog, network bool, e
 	return false
 }
 
-// EnvironmentRefusals returns, for each inherited variable the catalog classes setting
-// whose value differs from the configured one, the line to write instead.
-// configured holds the values the workspace configures; an empty inherited
-// value is no value. A machine variable is never refused.
-func EnvironmentRefusals(ext *extensionmodel.ExtensionDescription, inherited []string, configured map[string]string) []string {
+// EnvironmentRefusals returns, for each inherited variable the catalog classes
+// setting that the task reads and whose value differs from the one the task
+// runs with, the line to write instead. A setting held in a native file is
+// read by every task of the extension; any other only by a task whose key
+// names it in reads. configured holds the values the task runs with: the
+// configured ones, else the catalog's defaults (cachekey.ConfiguredSettings).
+// An empty inherited value is no value. A machine variable is never refused.
+func EnvironmentRefusals(ext *extensionmodel.ExtensionDescription, inherited []string, configured map[string]string, reads []string) []string {
 	if ext == nil || ext.Environment == nil {
 		return nil
 	}
@@ -185,7 +188,7 @@ func EnvironmentRefusals(ext *extensionmodel.ExtensionDescription, inherited []s
 			refusals = append(refusals, name+" is set in the environment; "+ext.Name+" reads it from "+variable.File+": write "+variable.Entry+" there, and unset "+name)
 			continue
 		}
-		if configured[name] == value {
+		if !slices.Contains(reads, name) || configured[name] == value {
 			continue
 		}
 		refusals = append(refusals, name+" is set in the environment to "+quoteSetting(value)+"; "+ext.Name+" reads it from options["+quoteSetting(ext.Name)+"].environment."+name+

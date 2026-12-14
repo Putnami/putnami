@@ -134,7 +134,7 @@ func fetchCrates(ctx context.Context, root stacks.RootStep, emit *jsonl.Emitter)
 		return nil
 	}
 	step := root
-	step.Env = append(slices.Clip(root.Env), "RUSTC_WRAPPER=", "RUSTC_WORKSPACE_WRAPPER=", "RUSTC="+selectedRustc(root))
+	step.Env = append(slices.Clip(root.Env), "RUSTC_WRAPPER=", "RUSTC_WORKSPACE_WRAPPER=", "RUSTC="+selectedRustc(root), targetDirEnv(root.Dir))
 	return runCargo(ctx, step, emit, CodeCargoFetchFailed, "fetch", "--locked")
 }
 
@@ -166,7 +166,7 @@ func fetched(ctx context.Context, root stacks.RootStep) bool {
 	}
 	cmd := exec.CommandContext(ctx, root.Program("cargo"), "fetch", "--locked", "--offline", "--quiet") //nolint:gosec // the selected toolchain
 	cmd.Dir = root.Dir
-	cmd.Env = root.Env
+	cmd.Env = append(slices.Clip(root.Env), targetDirEnv(root.Dir))
 	return procstat.Run(cmd) == nil
 }
 
@@ -195,7 +195,7 @@ func runCargo(ctx context.Context, root stacks.RootStep, emit *jsonl.Emitter, co
 	emit.Info("$ cargo " + strings.Join(args, " ") + " in " + root.Dir)
 	cmd := exec.CommandContext(ctx, root.Program("cargo"), args...) //nolint:gosec // the selected toolchain
 	cmd.Dir = root.Dir
-	cmd.Env = root.Env
+	cmd.Env = append(slices.Clip(root.Env), targetDirEnv(root.Dir))
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := procstat.Run(cmd); err != nil {

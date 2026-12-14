@@ -105,6 +105,7 @@
       "**/.rubocop*.yml",
       "{root}/.rubocop.yml",
       "{root}/.rubocop_todo.yml",
+      "{root}/.bundle/config",
       "!vendor/**",
       "!node_modules/**",
       "!tmp/**"
@@ -128,6 +129,8 @@
     "boot": [
       "{root}/Gemfile",
       "{root}/.rspec",
+      "{root}/.rspec-local",
+      "{root}/.bundle/config",
       "{root}/.simplecov",
       "{root}/app/**",
       "{root}/lib/**",

@@ -304,6 +304,51 @@ an ERB view or `.rspec`, so a change to them reruns test only. A pack's test
 reads the application's own code at the stack root, since its specs boot the
 application: a change there reruns the tests of every pack.
 
+## Settings and the environment
+
+A setting that changes what Ruby or Bundler produces is written in the
+workspace, never taken from your shell. The manifest's `environment` catalog
+classes every variable and file the tools read:
+
+- **Settings in `.bundle/config`**: `BUNDLE_GEMFILE`, `BUNDLE_WITHOUT`,
+  `BUNDLE_WITH`, `BUNDLE_ONLY`, `BUNDLE_DEPLOYMENT`, `BUNDLE_FROZEN`,
+  `BUNDLE_PATH`, `BUNDLE_BIN`, `BUNDLE_CLEAN`,
+  `BUNDLE_FORCE_RUBY_PLATFORM`, `BUNDLE_SPECIFIC_PLATFORM`,
+  `BUNDLE_AUTO_INSTALL` and `BUNDLE_LOCKFILE`; `SPEC_OPTS` goes in `.rspec`,
+  one option per line. The stack root's `.bundle/config` is an input of lint
+  and test, and `.rspec` and `.rspec-local` of test. The same variable
+  inherited from your shell stops the run before any task starts, with a
+  diagnostic that names the line to write.
+- **Settings in `options["@putnami/ruby"].environment`**: `RUBYLIB` (lint,
+  test and package), `RUBOCOP_OPTS` (lint), `RAILS_ENV` and `RACK_ENV`
+  (test). Each keys only the tasks that read it:
+
+  ```json
+  { "options": { "@putnami/ruby": { "environment": { "RAILS_ENV": "test" } } } }
+  ```
+
+- **Machine values** such as `RUBYOPT`, `GEM_HOME`, `GEM_PATH`, the rbenv, asdf and mise
+  variables, the library search paths, Bundler mirrors
+  (`BUNDLE_MIRROR__*`) and `BUNDLE_APP_CONFIG` reach the tasks, and their digest
+  is in every key, so the environment of the official ruby image runs as is.
+  So is the content of `~/.bundle/config` and of the `config` file in
+  `BUNDLE_APP_CONFIG` (their mirrors included, their host credentials left out), the rbenv version, `.ruby-version` and
+  `.tool-versions` above the workspace or in your home, and the user's
+  RuboCop and RSpec configuration.
+- **Docker**: `package --docker-load` loads the image into the Docker
+  daemon, so `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH` and
+  `DOCKER_TLS_VERIFY` are machine values and `docker` a program found on PATH.
+- **Credentials**: Bundler's per-host credentials (`BUNDLE_<HOST>`),
+  `GEM_HOST_API_KEY`, `SSH_AUTH_SOCK`, `GIT_ASKPASS` and `DOCKER_CONFIG` reach only the tasks
+  that declare the network, and never a key.
+- **Locations** that change timing or warnings only, the CPU budget,
+  `RUBOCOP_CACHE_ROOT`, `RUBY_GC_*` and `RUBY_YJIT_ENABLE`, pass through out of
+  the key.
+
+Gem sources are in the key of the tasks that use the bundle: the `source`
+lines of the `Gemfile`, the `remote:` entries of `Gemfile.lock`, the stack
+root's `.bundle/config`, the mirrors and the user's Bundler configuration.
+
 ## Override the profile
 
 A component overrides any value of the profile in its own `putnami.json`,

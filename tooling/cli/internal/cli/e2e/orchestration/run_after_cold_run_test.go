@@ -175,6 +175,12 @@ func TestTheRunAfterAColdRunDoesTheWorkOfARunInARow(t *testing.T) {
 		// too, where TestTheExtensionCounts skips the go case.
 		proves("cli/task-environment", "an-unchanged-go-workspace-with-settings-executes-no-task",
 			"the-go-case-with-settings-settles")
+		// The Go extension declares its environment catalog, the cold run
+		// keyed and executed the case's tasks, and the unchanged run in a row
+		// keyed none and started no job. TestTheExtensionCounts proves it too
+		// on a machine that has the lint tools its go case provisions.
+		proves("cli/task-environment", "a-key-reads-the-environment-its-catalog-names",
+			"an-unchanged-stack-workspace-with-a-catalog-executes-no-task")
 	}
 
 }

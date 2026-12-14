@@ -33,6 +33,10 @@
     {
       "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
       "text": "A run of an unchanged TypeScript workspace that configures a setting of its extension executes no task."
+    },
+    {
+      "id": "a-refusal-compares-with-the-value-the-task-runs-with",
+      "text": "An inherited setting is refused only for a task that reads it, and is compared with the value the task runs with: the configured one, else the catalog's default."
     }
   ],
   "decisions": []

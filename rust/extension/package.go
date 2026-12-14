@@ -228,7 +228,7 @@ func compile(c context.Context, ctx *pctx.Context, root stacks.RootStep, emit *j
 	for _, p := range platforms {
 		targets = append(targets, rustTargets[platformName(p)])
 	}
-	tools, err := provideCompiler(c, root.Expected, targets, root.Env, emit.Info)
+	tools, err := provideCompiler(c, root.Expected, targets, append(slices.Clip(root.Env), targetDirEnv(root.Dir)), emit.Info)
 	if err != nil {
 		return err
 	}

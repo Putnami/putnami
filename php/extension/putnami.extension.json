@@ -1,7 +1,91 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/php",
-  "cliContract": 14,
+  "cliContract": 40,
+  "environment": {
+    "variables": {
+      "XDEBUG_MODE": {"class": "setting"},
+      "XDEBUG_CONFIG": {"class": "setting"},
+      "APP_ENV": {"class": "setting", "default": "test"},
+      "APP_DEBUG": {"class": "setting"},
+      "COMPOSER_ROOT_VERSION": {"class": "setting"},
+      "PHPRC": {"class": "machine"},
+      "PHP_INI_SCAN_DIR": {"class": "machine"},
+      "COMPOSER_HOME": {"class": "machine"},
+      "PHPENV_VERSION": {"class": "machine"},
+      "ASDF_*_VERSION": {"class": "machine"},
+      "ASDF_DATA_DIR": {"class": "machine"},
+      "ASDF_DIR": {"class": "machine"},
+      "MISE_*": {"class": "machine"},
+      "DOCKER_HOST": {"class": "machine"},
+      "DOCKER_CONTEXT": {"class": "machine"},
+      "DOCKER_CERT_PATH": {"class": "machine"},
+      "DOCKER_TLS_VERIFY": {"class": "machine"},
+      "COMPOSER_CACHE_DIR": {"class": "location", "evidence": "Composer's cache holds archives keyed by package, version and reference; the extension sets it."},
+      "COMPOSER_PROCESS_TIMEOUT": {"class": "location", "evidence": "A time budget only."},
+      "COMPOSER_MEMORY_LIMIT": {"class": "location", "evidence": "A memory budget only."},
+      "COMPOSER_ALLOW_SUPERUSER": {"class": "location", "evidence": "Silences a warning."},
+      "COMPOSER_NO_INTERACTION": {"class": "location", "evidence": "Answers prompts; the lockfile decides what is installed."},
+      "COMPOSER_DISABLE_NETWORK": {"class": "location", "evidence": "It allows or forbids downloads; a lockfile install yields the same files or fails."},
+      "COMPOSER_AUTH": {"class": "credential"},
+      "SSH_AUTH_SOCK": {"class": "credential"},
+      "GIT_ASKPASS": {"class": "credential"},
+      "DOCKER_CONFIG": {"class": "credential"}
+    },
+    "machineFiles": [
+      {
+        "path": "{env:COMPOSER_HOME}/config.json",
+        "default": "{xdgConfig}/composer/config.json",
+        "exclude": [
+          {
+            "kind": "json",
+            "match": ["config/http-basic", "config/github-oauth", "config/gitlab-oauth", "config/gitlab-token", "config/bitbucket-oauth", "config/bearer", "config/forgejo-token"]
+          }
+        ]
+      },
+      {
+        "path": "{env:PHPRC}",
+        "default": "/etc/php.ini"
+      },
+      {
+        "path": "/etc/php/*/cli/php.ini"
+      },
+      {
+        "path": "/etc/php/*/cli/conf.d/*.ini"
+      },
+      {
+        "path": "/usr/local/etc/php/php.ini"
+      },
+      {
+        "path": "/usr/local/etc/php/conf.d/*.ini"
+      },
+      {
+        "path": "/usr/local/lib/php.ini"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.php-version"
+      }
+    ],
+    "fixed": {
+      "COMPOSER": "composer.json",
+      "COMPOSER_VENDOR_DIR": "vendor",
+      "COMPOSER_BIN_DIR": "vendor/bin",
+      "COMPOSER_NO_DEV": "0"
+    },
+    "pathTools": ["php", "git", "unzip", "docker"],
+    "sources": {
+      "packagist": {
+        "lockfiles": ["composer.lock"],
+        "verifies": "none"
+      }
+    }
+  },
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -382,6 +466,15 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 1800000,
       "inputs": {
+        "COMPOSER_ROOT_VERSION": {
+          "from": "setting"
+        },
+        "XDEBUG_CONFIG": {
+          "from": "setting"
+        },
+        "XDEBUG_MODE": {
+          "from": "setting"
+        },
         "sources": {
           "from": "project",
           "files": [
@@ -439,6 +532,21 @@
       "cwd": "{projectRoot}",
       "timeoutMs": 1800000,
       "inputs": {
+        "APP_DEBUG": {
+          "from": "setting"
+        },
+        "APP_ENV": {
+          "from": "setting"
+        },
+        "COMPOSER_ROOT_VERSION": {
+          "from": "setting"
+        },
+        "XDEBUG_CONFIG": {
+          "from": "setting"
+        },
+        "XDEBUG_MODE": {
+          "from": "setting"
+        },
         "test": {
           "from": "params"
         },
@@ -614,6 +722,9 @@
         "package-docker"
       ],
       "inputs": {
+        "COMPOSER_ROOT_VERSION": {
+          "from": "setting"
+        },
         "application": {
           "from": "project",
           "files": [

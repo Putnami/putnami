@@ -106,7 +106,8 @@ func TestTheCratesOfACargoWorkspaceBecomeProjects(t *testing.T) {
 // logs its arguments and writes the reports cargo-nextest and
 // cargo-llvm-cov write. The real tools are the stack's own build: the stub
 // stands at that boundary. The cargo also records, in the log's .env file,
-// the variables that choose its network, its home and its rustc; answers
+// the variables that choose its network, its home and its rustc; writes
+// its reports and binaries under CARGO_TARGET_DIR, as cargo does; answers
 // help with a nextest that lists --no-tests, unless
 // STUB_NEXTEST_WITHOUT_NO_TESTS is set; and plays cargo fetch, which marks
 // the stack root fetched and writes a Cargo.lock it lacks, and whose
@@ -134,8 +135,8 @@ case "$*" in fetch*)
   [ -f "$PWD/Cargo.lock" ] || echo "version = 4" > "$PWD/Cargo.lock"
   : > "$PWD/.stub-fetched";;
 *nextest*)
-  mkdir -p "`+root+`/target/nextest/ci"
-  cat > "`+root+`/target/nextest/ci/junit.xml" <<'XML'
+  mkdir -p "${CARGO_TARGET_DIR:-`+root+`/target}/nextest/ci"
+  cat > "${CARGO_TARGET_DIR:-`+root+`/target}/nextest/ci/junit.xml" <<'XML'
 `+junit+`
 XML
   prev=""
@@ -155,7 +156,7 @@ run*)
 build*)
   prev=""
   for a in "$@"; do
-    if [ "$prev" = "--package" ]; then mkdir -p "`+root+`/target/debug" && printf 'bin' > "`+root+`/target/debug/$a"; fi
+    if [ "$prev" = "--package" ]; then mkdir -p "${CARGO_TARGET_DIR:-`+root+`/target}/debug" && printf 'bin' > "${CARGO_TARGET_DIR:-`+root+`/target}/debug/$a"; fi
     prev="$a"
   done;;
 esac
@@ -265,6 +266,31 @@ func TestATaskRunsTheProfileStepsAfterTheToolchainCheck(t *testing.T) {
 	stubTools(t, root, "1.80.0", junitPass)
 	if status, _, _, err := runJob(t, root, "crates/api", stacks.TaskBuild); status != "FAILED" || err == nil || err.Error() != stacks.CodeToolchainMismatch {
 		t.Errorf("a toolchain mismatch fails the task: %s %v", status, err)
+	}
+}
+
+// Whatever CARGO_TARGET_DIR the caller's environment holds, cargo writes
+// under the stack root's target/, where test and build read their reports
+// and binaries.
+func TestAnInheritedCargoTargetDirMovesNoReport(t *testing.T) {
+	spectest.Proves(t, feature, "the-target-directory-is-the-stack-root", "an-inherited-cargo-target-dir-moves-no-report")
+	root := fixture(t)
+	stubTools(t, root, "1.82.0", junitPass)
+	elsewhere := t.TempDir()
+	t.Setenv("CARGO_TARGET_DIR", elsewhere)
+	if status, data, _, err := runJob(t, root, "crates/api", stacks.TaskTest); status != "OK" || err != nil || data["testSummary"].(map[string]any)["total"] != 2 {
+		t.Fatalf("test under an inherited CARGO_TARGET_DIR: %s %v %v", status, err, data)
+	}
+	if status, _, out, err := runJob(t, root, "crates/api", stacks.TaskBuild); status != "OK" || err != nil {
+		t.Fatalf("build under an inherited CARGO_TARGET_DIR: %s %v", status, err)
+	} else if _, err := os.Stat(filepath.Join(out, "build", "artifacts", "api")); err != nil {
+		t.Errorf("the binary is copied from the stack root's target/debug: %v", err)
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) > 0 {
+		t.Errorf("cargo wrote under the inherited CARGO_TARGET_DIR: %v", entries)
+	}
+	if got := targetDirEnv(root); got != "CARGO_TARGET_DIR="+filepath.Join(root, "target") {
+		t.Errorf("targetDirEnv = %q", got)
 	}
 }
 

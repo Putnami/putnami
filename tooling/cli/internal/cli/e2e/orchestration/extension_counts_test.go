@@ -163,6 +163,32 @@ var rustFiles = map[string]string{
 		"    #[test]\n    fn adds() {\n        assert_eq!(super::add(1, 2), 3);\n    }\n}\n",
 }
 
+// rubyFiles is a gem with no dependency whose lint is Ruby's syntax check and
+// which has no test, so a run needs no gem from the network. Its frozen
+// bundle keeps Bundler from rewriting the lockfile.
+var rubyFiles = map[string]string{
+	".gitignore":             ".putnami\n",
+	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/ruby", "/.ext/dev"], "includes": ["lib"]}` + "\n",
+	"lib/putnami.json": `{"name": "lib", "extensions": ["@putnami/ruby"],` +
+		` "options": {"@putnami/ruby": {"tasks": {"lint": {"steps": [["ruby", "-wc", "lib/greet.rb"]]}}}}}` + "\n",
+	"lib/.bundle/config": "---\nBUNDLE_FROZEN: \"true\"\n",
+	"lib/Gemfile":        "source \"https://rubygems.org\"\n",
+	"lib/Gemfile.lock":   "GEM\n  remote: https://rubygems.org/\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n",
+	"lib/lib/greet.rb":   "# Greets a name.\ndef greet(name)\n  \"hello #{name}\"\nend\n",
+}
+
+// phpFiles is a package with no dependency whose lint is PHP's syntax check
+// and which has no test, so a run needs no package from the network.
+var phpFiles = map[string]string{
+	".gitignore":             ".putnami\nvendor\n",
+	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/php", "/.ext/dev"], "includes": ["lib"]}` + "\n",
+	"lib/putnami.json": `{"name": "lib", "extensions": ["@putnami/php"],` +
+		` "options": {"@putnami/php": {"tasks": {"lint": {"steps": [["php", "-l", "src/Greet.php"]]}, "test": null}}}}` + "\n",
+	"lib/composer.json": `{"name": "counts/lib", "require": {}}` + "\n",
+	"lib/composer.lock": `{"content-hash": "", "packages": [], "packages-dev": []}` + "\n",
+	"lib/src/Greet.php": "<?php\n\nfunction greet(string $name): string\n{\n    return \"hello $name\";\n}\n",
+}
+
 // clientgenFiles is a provider whose OpenAPI contract generates a TypeScript
 // client, as in the client generation cache test.
 var clientgenFiles = map[string]string{
@@ -274,8 +300,42 @@ var extensionCases = []extensionCase{
 		// The config call reads Git's configuration for the in-process
 		// listings; the ls-files they replace are not measured here
 		// (cargo-nextest absent), so their count keeps its ceiling.
-		cold: "engine job 4 · git 18 | engine git check-ignore 1 · config 1 · diff 1 · for-each-ref 1 · ls-files 4 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan: "engine git 9 | engine git diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		cold:    "engine job 4 · git 18 | engine git check-ignore 1 · config 1 · diff 1 · for-each-ref 1 · ls-files 4 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine git 9 | engine git diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		settles: true,
+	},
+	{
+		name:       "ruby",
+		extensions: []string{"@putnami/ruby"},
+		links:      map[string]string{".ext/ruby": "ruby/extension", ".ext/dev": "tooling/dev"},
+		tools:      []string{"ruby", "bundle"},
+		toolchains: []string{"go"},
+		files:      rubyFiles,
+		setup:      [][]string{{"projects", "sync"}},
+		command:    []string{"lint,test", "--all", "--max-parallel", "1"},
+		// other 1: the probe of the optional Ruby runtime toolchain, which a
+		// Ruby that is not the pinned one may answer on a run.
+		cold:     "engine job 4 · git 14 · other 1 | engine git diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:     "engine git 2 · other 1 | engine git diff 1 · status 1 | jobs none | jobs git none",
+		settings: 1,
+		settles:  true,
+		// The install step of each command checks the bundle on every run:
+		// it is uncached, since what it checks is outside the workspace.
+		everyRun: []string{"/lib:lint~install", "/lib:test~install"},
+	},
+	{
+		name:        "php",
+		extensions:  []string{"@putnami/php"},
+		provisioned: pinnedComposer,
+		links:       map[string]string{".ext/php": "php/extension", ".ext/dev": "tooling/dev"},
+		tools:       []string{"php"},
+		toolchains:  []string{"go"},
+		files:       phpFiles,
+		setup:       [][]string{{"projects", "sync"}},
+		command:     []string{"lint,test", "--all", "--max-parallel", "1"},
+		cold:        "engine job 0",
+		plan:        "engine job 0",
+		settles:     true,
 	},
 	{
 		name:       "java",
@@ -457,7 +517,7 @@ var extensionCases = []extensionCase{
 func TestTheExtensionCounts(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
-	held, unwritten, goSettled := holdExtensionCounts(t, false)
+	held, unwritten, settled, goSettled := holdExtensionCounts(t, false)
 	// Each extension's plan holds its git calls alone: the handshakes, the
 	// toolchain probes and the workspace probe are read from what the runs
 	// before recorded. The proof needs a case that ran.
@@ -471,12 +531,23 @@ func TestTheExtensionCounts(t *testing.T) {
 		spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty",
 			"an-unchanged-run-writes-no-file-in-the-work-tree")
 	}
+	// A stack extension that declares its environment catalog settles: its
+	// keys read the catalog's machine values and files, and none moves
+	// between two runs of one machine.
+	if settled > 0 {
+		spectest.Proves(t, "cli/task-environment", "a-key-reads-the-environment-its-catalog-names",
+			"an-unchanged-stack-workspace-with-a-catalog-executes-no-task")
+	}
 	// The go case's workspace configures Go settings and a module proxy.
 	if goSettled {
 		spectest.Proves(t, "cli/task-environment", "an-unchanged-go-workspace-with-settings-executes-no-task",
 			"the-go-case-with-settings-settles")
 	}
 }
+
+// catalogCases are the cases of a stack extension that declares an
+// environment catalog.
+var catalogCases = []string{"go", "php", "ruby", "rust"}
 
 // TestTheFrameworkExtensionCounts is TestTheExtensionCounts for the cases that
 // execute the TypeScript framework's sources. @putnami/cli-repository-framework
@@ -485,15 +556,16 @@ func TestTheExtensionCounts(t *testing.T) {
 func TestTheFrameworkExtensionCounts(t *testing.T) {
 	repotest.RequireFramework(t)
 	clitest.RequireShell(t)
-	_, _, _ = holdExtensionCounts(t, true)
+	_, _, _, _ = holdExtensionCounts(t, true)
 }
 
 // holdExtensionCounts runs each extension case whose framework field is
 // framework as a subtest, and returns how many cases planned the unchanged
-// workspace with git calls alone and how many settling cases wrote nothing.
-// It also reports whether the go case, whose workspace configures Go
-// settings, executed no task in its unchanged run.
-func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int, goSettled bool) {
+// workspace with git calls alone, how many settling cases wrote nothing, and
+// how many settling cases of a catalogCases extension executed no task. It
+// also reports whether the go case, whose workspace configures Go settings,
+// executed no task in its unchanged run.
+func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten, settled int, goSettled bool) {
 	t.Helper()
 	// The cases share one Putnami home, so its copies are made once. They run
 	// one after another: each sets the process environment of its runs with
@@ -541,8 +613,13 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int, goS
 				}
 				if !slices.Equal(sorted(executed), sorted(tc.everyRun)) {
 					t.Errorf("a run after a run of the unchanged workspace executed %v, want only %v", executed, tc.everyRun)
-				} else if tc.name == "go" {
-					goSettled = true
+				} else {
+					if slices.Contains(catalogCases, tc.name) && cold.Tasks > 0 {
+						settled++
+					}
+					if tc.name == "go" {
+						goSettled = true
+					}
 				}
 				if unchangedRunWritesNothing(t, root, tc.command) {
 					unwritten++
@@ -578,7 +655,7 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int, goS
 	if ran == 0 {
 		t.Fatalf("no extension case has framework %v", framework)
 	}
-	return held, unwritten, goSettled
+	return held, unwritten, settled, goSettled
 }
 
 // startsOnlyGit reports whether a plan's ledger names no process but the
@@ -1141,6 +1218,21 @@ func rustTestTools(t *testing.T) []string {
 		paths = append(paths, filepath.Join(toolsRoot(t), "rust", tool.name+"-"+string(m[1]), tool.name))
 	}
 	return paths
+}
+
+// pinnedComposer is the composer.phar @putnami/php pins, provisioned under
+// the machine's Putnami home at the version php/extension/install.go pins.
+func pinnedComposer(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(repoRoot, "php/extension/install.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`composerVersion\s*=\s*"([^"]+)"`).FindSubmatch(data)
+	if m == nil {
+		t.Fatal("php/extension/install.go declares no composerVersion")
+	}
+	return []string{filepath.Join(toolsRoot(t), "php", "composer-"+string(m[1]), "composer.phar")}
 }
 
 func readJSON(t *testing.T, rel string, into any) {

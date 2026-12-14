@@ -186,7 +186,7 @@ func TestClosed_SetsSettingsFixedValuesTZAndLANGLast(t *testing.T) {
 func TestRefusals_NameTheLineToWrite(t *testing.T) {
 	spectest.Proves(t, taskEnvSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "a-contradicting-setting-fails-with-the-line-to-write")
 	ext := &extensionmodel.ExtensionDescription{Name: "@sample/tool", Environment: taskEnvCatalog()}
-	refusals := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-inherited", "TOOL_OPTIONS=-x"}, map[string]string{"TOOLFLAGS": "-configured"})
+	refusals := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-inherited", "TOOL_OPTIONS=-x"}, map[string]string{"TOOLFLAGS": "-configured"}, []string{"TOOLFLAGS"})
 	if len(refusals) != 2 {
 		t.Fatalf("refusals = %q, want two", refusals)
 	}
@@ -202,11 +202,11 @@ func TestRefusals_AnEqualValueOrAMachineVariablePasses(t *testing.T) {
 	spectest.Proves(t, taskEnvSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "an-equal-value-or-a-machine-variable-passes")
 	ext := &extensionmodel.ExtensionDescription{Name: "@sample/tool", Environment: taskEnvCatalog()}
 	got := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-configured", "TOOL_LIBS=/opt/libs", "TOOL_OPTIONS=", "UNDECLARED=x"},
-		map[string]string{"TOOLFLAGS": "-configured"})
+		map[string]string{"TOOLFLAGS": "-configured"}, []string{"TOOLFLAGS"})
 	if len(got) != 0 {
 		t.Errorf("refusals = %q, want none", got)
 	}
-	if got := EnvironmentRefusals(&extensionmodel.ExtensionDescription{Name: "@sample/plain"}, []string{"TOOLFLAGS=x"}, nil); got != nil {
+	if got := EnvironmentRefusals(&extensionmodel.ExtensionDescription{Name: "@sample/plain"}, []string{"TOOLFLAGS=x"}, nil, []string{"TOOLFLAGS"}); got != nil {
 		t.Errorf("an extension without a catalog refused %q", got)
 	}
 }
@@ -235,5 +235,20 @@ func TestPrepareEnv_ReadsNoGoSetting(t *testing.T) {
 	}
 	if taskEnvLast(env, "GOENV") != "off" || taskEnvLast(env, "HOME") != "/home/u" || taskEnvLast(env, "GOPROXY") != "https://proxy" {
 		t.Errorf("prepare env = %q, want GOENV=off and the rest kept", env)
+	}
+}
+
+// A task that does not read a setting is not refused for it: the inherited
+// TOOLFLAGS stops only a task whose key names it. A setting held in a native
+// file is read by every task of the extension and still stops it.
+func TestEnvironmentRefusals_ATaskIsNotRefusedForASettingItDoesNotRead(t *testing.T) {
+	spectest.Proves(t, taskEnvSpec, "a-refusal-compares-with-the-value-the-task-runs-with", "a-task-is-not-refused-for-a-setting-it-does-not-read")
+	ext := &extensionmodel.ExtensionDescription{Name: "@sample/tool", Environment: taskEnvCatalog()}
+	refusals := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-inherited", "TOOL_OPTIONS=-x"}, nil, nil)
+	if len(refusals) != 1 || !strings.HasPrefix(refusals[0], "TOOL_OPTIONS ") {
+		t.Errorf("refusals of a task that reads no option setting = %q, want the native-file setting alone", refusals)
+	}
+	if got := EnvironmentRefusals(ext, []string{"TOOLFLAGS=-inherited"}, nil, []string{"TOOLFLAGS"}); len(got) != 1 {
+		t.Errorf("refusals of the task that reads TOOLFLAGS = %q, want one", got)
 	}
 }

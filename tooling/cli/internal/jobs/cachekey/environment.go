@@ -121,7 +121,7 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 	if catalog == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
 		return "", nil
 	}
-	if refusals := toolchain.EnvironmentRefusals(job.Extension, os.Environ(), configured); len(refusals) > 0 {
+	if refusals := toolchain.EnvironmentRefusals(job.Extension, os.Environ(), configured, settings); len(refusals) > 0 {
 		return "", fmt.Errorf("the environment contradicts the workspace configuration: %s", strings.Join(refusals, "; "))
 	}
 	values := envMap(env)
@@ -177,9 +177,10 @@ func readsMachineEnvironment(ext *extension.ExtensionDescription) bool {
 	return len(c.NamesOfClass(extensionproto.EnvironmentClassMachine)) > 0 || len(c.MachineFiles) > 0 || len(c.PathTools) > 0
 }
 
-// ConfiguredSettings returns the values job's project configures for its
-// extension's cataloged settings: `options["<extension>"].environment` of
-// the workspace, then of the project, the project's value winning. A name the
+// ConfiguredSettings returns the values job's tasks run with for its
+// extension's cataloged settings: the catalog's defaults, then
+// `options["<extension>"].environment` of the workspace, then of the
+// project, the later value winning. A name the
 // catalog does not declare as a setting the workspace configures is an
 // error that names the catalog, and for a setting held in a native file,
 // the file and the entry to write instead.
@@ -200,6 +201,16 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 		}
 	}
 	var configured map[string]string
+	if catalog := job.Extension.Environment; catalog != nil {
+		for name, variable := range catalog.Variables {
+			if variable.Class == extensionproto.EnvironmentClassSetting && variable.File == "" && variable.Default != "" {
+				if configured == nil {
+					configured = map[string]string{}
+				}
+				configured[name] = variable.Default
+			}
+		}
+	}
 	for _, options := range sources {
 		raw, ok := options[EnvironmentOptionKey]
 		if !ok || raw == nil {

@@ -128,6 +128,22 @@
     {
       "id": "cases-prove-checks-by-name",
       "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
+    },
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes every variable and machine file Cargo, rustc and their tools read."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "Each setting re-keys only the tasks that read it."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "An inherited RUSTFLAGS or other Cargo build setting fails the run, naming the .cargo/config.toml entry."
+    },
+    {
+      "id": "the-target-directory-is-the-stack-root",
+      "text": "Cargo writes into target/ at the stack root whatever CARGO_TARGET_DIR the shell sets."
     }
   ],
   "decisions": [

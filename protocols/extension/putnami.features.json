@@ -586,6 +586,7 @@
               "each-name-has-one-class",
               "a-source-or-location-states-its-evidence",
               "a-native-file-setting-names-file-and-entry",
+              "a-default-is-the-value-of-a-setting-without-native-file",
               "machine-files-fixed-values-and-path-tools-are-well-formed",
               "a-setting-port-names-a-cataloged-setting",
               "a-registries-port-names-its-ecosystem",
