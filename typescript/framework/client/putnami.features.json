@@ -419,6 +419,7 @@
               "closing-a-reopening-stream-releases-its-connection-and-emits-one-measurement",
               "a-reopening-never-resets-the-idle-budget",
               "a-reopening-has-its-own-bounded-handshake-and-its-failure-ends-the-session",
+              "a-reopening-dials-its-own-connection-so-the-provider-reads-one-request-per-attempt",
               "the-emitted-ts-client-continues-a-declared-cursor-stream-through-the-real-runtime",
               "the-emitted-ts-client-reopens-a-declared-best-effort-stream-through-the-real-runtime"
             ]
