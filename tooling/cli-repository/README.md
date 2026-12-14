@@ -39,9 +39,10 @@ cannot run in parallel inside one test binary: the runner compiles that
 package's test binary once and runs each of its marked tests in a process of
 its own, concurrently with the others (`processPerTest` names each such package
 and its state). The longest of them, whose cases run one after another, start
-first and keep the default CPU priority, and every other process runs at a
-lower one (`longestFirst`), so the suite does not end on a long chain left
-alone on one core. The tests a run starts share one directory
+first (`longestFirst`). No process runs at a lower CPU priority: in a gate that
+runs every project at once, a lower priority is lower than every other task's.
+Twenty seconds before go test's deadline the runner stops what still runs and
+fails the suite with a report of each process, the last thing it prints. The tests a run starts share one directory
 (`repotest.SharedCacheEnv`) for the Go caches and the artifact store their
 Putnami homes would each fill: both are content-addressed and safe under
 concurrent use, so a package compiles and an extension runtime builds once per
