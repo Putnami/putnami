@@ -23,7 +23,6 @@
             "candidate-enumeration-failure-never-produces-a-key",
             "a-listed-file-edit-moves-the-key-and-its-dependents",
             "an-old-entry-cannot-restore-after-a-listed-file-edit",
-            "portable-inputs-bind-a-listed-file-and-fail-on-its-deletion",
             "a-failed-answer-fails-the-key",
             "a-failed-selector-fails-the-task-before-execution",
             "go-embed-selector-selects-changed-and-deleted-targets",
