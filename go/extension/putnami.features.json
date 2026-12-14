@@ -352,6 +352,10 @@
               "the-conf-binding-carries-the-resolved-mode",
               "require-test-db-without-a-binding-hands-an-empty-require-binding",
               "suites-skipped-without-a-test-database-are-summarized",
+              "a-run-that-may-skip-a-database-suite-turns-go-test-cache-off",
+              "a-batch-member-that-skipped-a-database-suite-carries-the-warning",
+              "a-race-run-that-skipped-a-database-suite-carries-the-warning",
+              "a-plain-text-run-that-may-skip-a-database-suite-carries-the-warning",
               "test-declares-the-infra-flags",
               "infra-down-reaches-test-env-up-and-its-teardown"
             ]

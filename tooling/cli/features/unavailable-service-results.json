@@ -22,6 +22,19 @@
             "a-run-after-an-unavailable-service-executes-the-task-again"
           ]
         }
+      },
+      {
+        "id": "a-run-that-names-an-unavailable-service-records-no-run-marker",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unavailable-service-run-does-not-advance-the-run-marker"
+          ]
+        }
       }
     ]
   }

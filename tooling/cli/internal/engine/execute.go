@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -592,7 +593,13 @@ func (e *Engine) executeSession(
 		iox.Fprint(os.Stderr, req.selectionEvidence.closingNotes)
 	}
 
-	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) {
+	// A run with a result that names an unavailable service, such as a test
+	// run that skipped its database suites, records no successful-run marker:
+	// the marker claims that everything the command covers passed at HEAD, so
+	// a later bare run, once the service answers, would select only what
+	// changed since and never run those suites.
+	unavailable := slices.ContainsFunc(slices.Collect(maps.Values(result.Results)), cachekey.ResultNamesUnavailableService)
+	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) && !unavailable {
 		recordSuccessfulBuild(sessStore, ws, wsRoot, req.Commands, req.runMarkerParams(), req.Global.Debug, remote, observedRunMarkerSHA(req))
 	}
 

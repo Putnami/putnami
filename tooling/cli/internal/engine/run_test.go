@@ -1005,6 +1005,44 @@ func TestExecute_FailedRunDoesNotAdvanceLastBuildSHA(t *testing.T) {
 	}
 }
 
+// TestExecute_UnavailableServiceRunDoesNotAdvanceLastBuildSHA is the selection
+// half of a result that names an unavailable service: a run that passed only
+// because its database suites were skipped leaves the successful-run marker
+// where it was, so the next bare run still selects the project and runs them.
+func TestExecute_UnavailableServiceRunDoesNotAdvanceLastBuildSHA(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/unavailable-service-results", "a-run-that-names-an-unavailable-service-records-no-run-marker",
+		"an-unavailable-service-run-does-not-advance-the-run-marker")
+	f := newExecuteFixture(t)
+	f.req.Global.All = true
+	initCLISelectionGitRepo(t, f.wsRoot)
+	store := workspace_state.NewSessionStore(f.wsRoot)
+	if err := store.RecordSuccessfulBuild("main", []string{"build"}, nil, "previous"); err != nil {
+		t.Fatalf("RecordSuccessfulBuild: %v", err)
+	}
+	f.planned[0].JobDef.Command = fixtureproc.Write(t, filepath.Join(t.TempDir(), "skips"), fixtureproc.Program{
+		Stdout: `{"v":2,"type":"meta","data":{"protocol":2}}` + "\n" +
+			`{"v":2,"type":"diagnostic","severity":"warning","code":"service-unavailable","message":"1 suite(s) skipped because their test database did not answer"}` + "\n" +
+			`{"v":2,"type":"result","data":{"status":"OK"}}` + "\n",
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	if code != ExitSuccess {
+		t.Fatalf("exit code = %d, want %d", code, ExitSuccess)
+	}
+
+	gotSHA, err := store.LastBuildSHA("main", []string{"build"}, nil)
+	if err != nil {
+		t.Fatalf("LastBuildSHA: %v", err)
+	}
+	if gotSHA != "previous" {
+		t.Errorf("LastBuildSHA = %q, want previous: a run that names an unavailable service advanced the marker", gotSHA)
+	}
+}
+
 func TestShouldRecordSuccessfulBuildPolicy(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

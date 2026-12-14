@@ -12,6 +12,10 @@
     {
       "id": "a-result-that-names-an-unavailable-service-is-not-cached",
       "text": "A successful task result that carries a diagnostic with the code service-unavailable is stored neither in the local cache nor in the remote cache, and the next run at the same key executes the task; a result without that diagnostic is stored as before."
+    },
+    {
+      "id": "a-run-that-names-an-unavailable-service-records-no-run-marker",
+      "text": "A run with a result that carries a diagnostic with the code service-unavailable records no successful-run marker, so the next bare run still selects the projects it covers."
     }
   ],
   "decisions": []

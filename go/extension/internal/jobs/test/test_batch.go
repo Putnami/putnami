@@ -364,7 +364,7 @@ func executeBatchGroup(
 	// Invocations run one after another: the batch holds one scheduler slot,
 	// and each `go test` already spreads its own packages over the CPUs.
 	for _, invocation := range invocations {
-		args := batchTestArgs(options, tempDir, invocation.coverFile, invocation.coverPackages, invocation.patterns)
+		args := batchTestArgs(invocationTestOptions(options, invocation), tempDir, invocation.coverFile, invocation.coverPackages, invocation.patterns)
 		output, commandErr := runGoCommand(goBinary, args, group.root, runEnv)
 		runOutputs, runFailed, unattributedFailure := splitBatchTestOutput(string(output), invocation.projects, commandErr != nil)
 		timedOut := parse.TestTimedOut(string(output))
@@ -398,7 +398,10 @@ func executeBatchGroup(
 		}
 	}
 
-	emitSkippedWithoutTestDatabase(emit, transcripts...)
+	// A suite skipped without a test database is charged to the member that
+	// owns its package, and one no member owns to every member of the group,
+	// so no member result that skipped one is cached.
+	unowned := unownedSkippedSuites(transcripts, outputs)
 
 	// The group's tests have ended: one attribution resolves its paths once.
 	attribution := specreport.NewAttribution()
@@ -431,6 +434,7 @@ func executeBatchGroup(
 			attribution.ObservingTests(fragments, project.fullPath),
 		)
 		attachBatchVerification(attribution, &result, fragments, project)
+		attachSkippedWithoutTestDatabase(&result, project, outputs[project.ref.ID], unowned, options.useJSON)
 		results = append(results, result)
 	}
 	return results
@@ -506,6 +510,16 @@ type batchInvocation struct {
 	patterns      []string
 	coverPackages []string
 	coverFile     string
+}
+
+// invocationTestOptions are the options of one invocation: the group's, with
+// Go's test cache off when a member may skip a suite without its test
+// database (goTestCount).
+func invocationTestOptions(options batchOptions, invocation batchInvocation) batchOptions {
+	for _, project := range invocation.projects {
+		options.count = goTestCount(options.count, project.env, project.fullPath)
+	}
+	return options
 }
 
 // planBatchInvocations decides how many `go test` processes one group needs.

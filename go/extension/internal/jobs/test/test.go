@@ -124,7 +124,9 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	if short {
 		testArgs = append(testArgs, "-short")
 	}
-	count = resolveCount(count, coverageThreshold)
+	// Go's test cache would replay a suite skipped without its test database
+	// once the database answers (goTestCount).
+	count = goTestCount(resolveCount(count, coverageThreshold), testEnv, ctx.Project.FullPath)
 	if count != "" {
 		testArgs = append(testArgs, "-count", count)
 	}
@@ -217,7 +219,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	outputStr := string(output)
 	testFailed := err != nil
 	emitTestTranscript(emit, outputStr, useJSON, verbose, "")
-	emitSkippedWithoutTestDatabase(emit, outputStr)
+	reportSkippedWithoutTestDatabase(emit, outputStr, useJSON, testEnv, ctx.Project.FullPath)
 
 	if testFailed {
 		emit.PhaseEnd("run", "failed")

@@ -495,6 +495,22 @@ with `--verbose` and in the run's JSON output and session):
 2 suite(s) skipped because their test database did not answer, so their SQL did not run: example.com/svc/store.TestRepo, example.com/svc/store.TestTx. Start the database, or pass --require-test-db to fail them.
 ```
 
+The warning carries the code `service-unavailable`, so the CLI stores no cache
+entry for the result and records no successful-run marker: the next run
+executes the tests again. A batched run charges each suite to the member that
+owns its package, and a suite no member owns to every member of the group.
+The race step reports its skips the same way. Under `--test-json=false` the
+transcript names no suite, so a run that may skip one carries an unnamed
+warning with the same code.
+
+A run may skip such a suite when its module is or requires
+`go.putnami.dev/database`, the run's mode is not `require`, and there is no
+binding, one in the `auto` mode, or one in the `skip` mode that names a
+database. Go's own test cache keys on the binding a suite reads, not on
+whether its database answered, so such a run passes `-count 1` unless
+`--count` is set: a run once the database answers runs the suite instead of
+replaying the skip.
+
 Use the canonical test binding shape when you need full control:
 
 ```yaml

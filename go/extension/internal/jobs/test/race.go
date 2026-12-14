@@ -128,10 +128,18 @@ func runRacePackages(ctx *pctx.Context, emit *jsonl.Emitter, goBinary string, en
 	emit.PhaseStart("run")
 	emit.Progress(1, 2, fmt.Sprintf("Running %d package(s) under the race detector...", len(packages)))
 	args := raceTestArgs(ctx.Params, verbose, useJSON, os.Getenv(extensionproto.TaskDeadlineMsEnv), packages)
+	// Go's test cache would replay a suite skipped without its test database
+	// once the database answers (goTestCount).
+	if count := ctx.Params.String("count"); goTestCount(count, env, dir) != count {
+		args = slices.Insert(args, 2, "-count", goTestCount(count, env, dir))
+	}
 	output, runErr := runGoCommand(goBinary, args, dir, env)
 	outputStr := string(output)
 	testFailed := runErr != nil
 	emitTestTranscript(emit, outputStr, useJSON, verbose, "")
+	// A suite the race run skipped without a test database is reported as in
+	// the test step, so the race step's result is not cached either.
+	reportSkippedWithoutTestDatabase(emit, outputStr, useJSON, env, dir)
 	if testFailed {
 		emit.PhaseEnd("run", "failed")
 	} else {

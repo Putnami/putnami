@@ -38,7 +38,7 @@
     },
     {
       "id": "race-on-touched-packages",
-      "text": "The race detector runs on packages the diff touched."
+      "text": "The race detector runs on touched packages."
     },
     {
       "id": "tidy",
@@ -66,7 +66,7 @@
     },
     {
       "id": "test-environment",
-      "text": "A test gets its database binding and declared infrastructure flags, but not the host's platform identity."
+      "text": "A test gets its database binding and declared infrastructure flags, not the host's platform identity; database skips never replay."
     },
     {
       "id": "batched-tests",
@@ -78,7 +78,7 @@
     },
     {
       "id": "go-jobs-read-the-tree-from-their-context",
-      "text": "Go jobs read the tree from their job context, not Git."
+      "text": "Go jobs read the tree from their context, not Git."
     },
     {
       "id": "image",

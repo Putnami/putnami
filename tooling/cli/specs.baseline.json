@@ -307,6 +307,7 @@
     "cli/toolchain-lock#init-records-pins",
     "cli/toolchain-lock#install-pins-before-installers",
     "cli/unavailable-service-results#a-result-that-names-an-unavailable-service-is-not-cached",
+    "cli/unavailable-service-results#a-run-that-names-an-unavailable-service-records-no-run-marker",
     "cli/usage-telemetry#ci-and-agent-are-closed-values",
     "cli/usage-telemetry#ci-and-agent-runs-deliver-before-exit",
     "cli/usage-telemetry#collects-by-default",
