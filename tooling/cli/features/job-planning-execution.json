@@ -197,6 +197,7 @@
           "kind": "acceptance",
           "checks": [
             "the-dag-is-deterministic",
+            "a-plan-from-held-units-is-the-cold-plan",
             "write-serialization-stays-separate-from-functional-deps",
             "a-missing-selected-command-is-rejected",
             "runner-publication-functional-gates",
@@ -266,7 +267,14 @@
             "columns-no-vocabulary-names-rank-after-it-alphabetically",
             "cell-width-and-hide-priority-derive-from-traits",
             "an-answered-unchanged-run-starts-no-git-process",
-            "an-unchanged-validate-is-answered-from-memory"
+            "an-unchanged-validate-is-answered-from-memory",
+            "without-it-the-run-after-a-cold-run-does-the-work-of-a-run-in-a-row",
+            "without-it-a-changed-tree-run-keys-only-what-the-change-reaches",
+            "a-changed-leaf-run-works-only-on-what-it-reaches",
+            "a-warm-provider-source-change-works-only-on-what-it-reaches",
+            "an-unchanged-run-after-a-typescript-build-is-answered-from-memory",
+            "a-warm-project-configuration-change-plans-only-what-it-reaches",
+            "a-warm-project-configuration-change-keys-only-what-it-reaches"
           ]
         }
       },
@@ -304,7 +312,7 @@
             "a-replayed-failure-blocks-its-dependents",
             "a-replayed-failure-reports-its-provenance-and-original-output",
             "only-a-failure-the-key-explains-is-recorded",
-            "a-go-work-workspace-without-nested-clients-run-twice-executes-no-task",
+            "a-go-work-workspace-with-a-nested-client-run-twice-executes-no-task",
             "one-run-counts-one-observation-per-key",
             "a-recorded-failure-stays-local",
             "a-success-clears-the-recorded-failure",
@@ -453,7 +461,10 @@
             "a-warm-hit-restores-the-declared-artifact-by-kind",
             "coverage-is-recorded-and-replayed-under-the-command-that-measured-it",
             "a-cache-hit-reports-the-coverage-its-producing-run-measured",
-            "a-third-party-producer-command-gates-the-run"
+            "a-third-party-producer-command-gates-the-run",
+            "a-proof-a-task-states-is-an-observation",
+            "a-proof-and-a-report-of-one-check-block-as-a-duplicate",
+            "a-restored-fragment-file-gives-its-proofs"
           ]
         }
       },

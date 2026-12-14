@@ -244,9 +244,8 @@ in which it selects no test passes. The filter is part of the task's key, so
 a filtered result never answers an unfiltered run. A test step an override
 names for another runner gets no filter.
 
-`putnami lint` also checks every relative link and anchor of the component's
-`README.md` files and `doc/` trees, as the other language extensions do; a
-broken one fails it. `--docs-links=false` skips the check.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## The Ruby and Bundler checks
 
@@ -264,6 +263,20 @@ root.
 | The Bundler versions differ | The warning `stacks.toolchain_mismatch`; set `toolchain.also[0].check` to `fail` to fail the task |
 | `ruby` or `bundle` is not on `PATH`, and no pinned release matches | The task fails with `stacks.toolchain_missing` |
 | No file states an exact version | The warning `stacks.toolchain_unpinned`: the cache key carries no version for that tool |
+
+## Prove a requirement from a test
+
+A passed test case proves a check of the project's own requirements by its
+name: read as words (camelCase, snake_case, kebab-case or spaces, with a
+leading `test` dropped, and a leading qualifier such as a TRX method's
+namespace and class dropped), it equals the check.
+`testIssuesAnInvoice` and `issues an invoice` both prove `issues-an-invoice`.
+The test task writes each proof to `putnami-evidence.jsonl` in its output,
+and the spec gate reads it as it reads any other proof. A name that is a check
+of two requirements proves neither, with a `stacks.ambiguous_check_name`
+warning. The task's key reads `putnami.features.json` and `features/*.json`,
+so a new check reruns it. See
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
 ## What reaches the cache key
 

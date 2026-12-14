@@ -242,6 +242,9 @@ class SseOpener<T> {
       headers,
       signal: attempt.signal,
       redirect: 'error',
+      // A reopening follows a break, so the pooled socket is the one most likely dead, and a client that
+      // replays a GET on a dead pooled socket would send the provider one request more than the attempt.
+      ...(reopening ? { keepalive: false } : {}),
     });
     attempt.finish({ status: response.status });
     if (!response.ok) {

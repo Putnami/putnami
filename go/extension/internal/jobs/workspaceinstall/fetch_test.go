@@ -48,7 +48,7 @@ func recordedJob(t *testing.T, workspace, proxyURL, cacheRoot string, fakeTools 
 // as installJob.run does.
 func (i *installJob) fetch(t *testing.T, credential *registry.Credential) string {
 	t.Helper()
-	status := fetch(i.job, false, "", i.members, credential)
+	status := fetch(i.job, false, i.members, credential)
 	if i.stdout.Len() > 0 {
 		t.Errorf("a command wrote to the job event stream:\n%s", i.stdout)
 	}
@@ -62,7 +62,7 @@ func (i *installJob) fetch(t *testing.T, credential *registry.Credential) string
 func downloads(record jobtest.GoRecord) bool {
 	args := " " + strings.Join(record.Args, " ") + " "
 	return strings.Contains(args, " list -m ") || strings.Contains(args, " mod download ") ||
-		strings.Contains(args, " install ")
+		strings.Contains(args, " mod tidy ") || strings.Contains(args, " install ")
 }
 
 // requireCredentialOnlyInDownloads checks the custody of the credential over

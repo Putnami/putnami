@@ -414,6 +414,11 @@ func (s fileSelection) readsUnder(dir string, region store.InputRegion) bool {
 		}
 		return true
 	}
+	// A write below a directory an exclusion removes whole, such as the stop
+	// at a nested project root, reaches no file the selection reads.
+	if rel, err := filepath.Rel(s.dir, dir); err == nil && rel != ".." && !strings.HasPrefix(filepath.ToSlash(rel), "../") && wsproto.ExcludesTree(filepath.ToSlash(rel), s.excludes) {
+		return false
+	}
 	dirSegments := strings.Split(filepath.ToSlash(filepath.Clean(dir)), "/")
 	for _, include := range s.includes {
 		before, _, recursive := strings.Cut(include, "**")

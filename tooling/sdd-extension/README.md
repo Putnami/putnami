@@ -313,18 +313,17 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   listing of the Git candidate cut and the workspace membership. An edit to a
   file no index names replays the verdict. See
   [the validation jobs](doc/02-validation-jobs.md#recipes-validate--cached-on-what-its-indexes-name).
-- `codeowners-sync`,
-  `docs-links-validate` and `feature-coverage-validate` read files no narrow
-  pattern names: every `putnami.json` above a project, any
-  file a link names, and the feature manifest and specs of every project. Each
-  reads the repository's Git candidate cut and nothing else: the tracked files
-  and the untracked files no ignore rule excludes. Each declares the input
-  `git:**`, which holds exactly that cut, so editing, adding, deleting or
-  renaming a candidate moves the key, and an ignored file is neither read nor
-  keyed. The key also holds the workspace membership with each project's
-  configuration, where `feature-coverage-validate` reads each
-  `featureAuthority`. Outside a Git work tree the steps read the disk, and the
-  `git:` input has no key, so they run every time.
+- `docs-links-validate`, `feature-coverage-validate` and `codeowners-sync`
+  read the Git candidate cut and are keyed on what they read, beside the
+  listing of the cut: the documents and the files their anchors name, which
+  the `docs:workspace` selector lists; every feature manifest and spec, with
+  the external specs the manifests name, which the `specs:workspace` selector
+  lists, and the workspace membership with each project's configuration,
+  where `feature-coverage-validate` reads each `featureAuthority`; and every
+  `putnami.json`, `specs.baseline.json` and `CODEOWNERS`, which
+  `codeowners-sync`'s `git:` patterns name. An edit to a README or a source
+  file a step does not read replays its verdict. See
+  [the validation jobs](doc/02-validation-jobs.md#docs-links-validate-feature-coverage-validate-and-codeowners-sync--cached-on-what-they-read).
 - `features-validate` runs once, as a step of `validate-workspace`, and
   validates every project `validate` activates on, each as its own task did
   before. It reads the same Git candidate cut: the feature manifests and

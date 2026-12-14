@@ -93,7 +93,5 @@ and lint reports it as a warning. Set
 `"@putnami/typescript:lint": { "skip-guard": false }` under `options` in
 `putnami.workspace.json` to turn the guard off.
 
-Lint also checks every relative link and anchor in the project's `README.md`
-files and `doc/` trees, and fails on one that does not resolve. Set
-`"lint": { "docs-links": false }` under `options` in a project's
-`putnami.json` to turn the check off for that project.
+Lint checks no documentation link. The workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`, run by `putnami validate`.

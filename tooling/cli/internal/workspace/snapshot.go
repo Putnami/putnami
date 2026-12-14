@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -913,4 +914,43 @@ func ForgetProcessMemos() {
 		}
 		return true
 	})
+}
+
+// ReadsPath says whether rel, a workspace-relative slash-separated path, is a
+// metadata input the snapshot recorded: a workspace, project or provider
+// input file, a file a provider's glob input matches, or an install input a
+// provider declares at the workspace root. A change of such a path may move
+// what the probe answers: a machine worker's held plan is reused across it
+// only once the probe answered the same again (engine.heldRun.answersChanged).
+func (s *Snapshot) ReadsPath(rel string) bool {
+	if s == nil {
+		return false
+	}
+	rel = strings.TrimPrefix(filepath.ToSlash(rel), "./")
+	reads := func(inputs []SnapshotInput) bool {
+		for _, input := range inputs {
+			if input.Kind == inputKindGlob {
+				if matchWorkspaceGlob(rel, input.Path) {
+					return true
+				}
+			} else if strings.TrimPrefix(input.Path, "./") == rel {
+				return true
+			}
+		}
+		return false
+	}
+	if reads(s.Inputs) {
+		return true
+	}
+	for _, project := range s.Projects {
+		if reads(project.Inputs) {
+			return true
+		}
+	}
+	for _, provider := range s.Providers {
+		if reads(provider.Inputs) || slices.Contains(provider.InstallInputs, rel) {
+			return true
+		}
+	}
+	return false
 }

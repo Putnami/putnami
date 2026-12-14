@@ -96,7 +96,7 @@ The test task reads the JUnit and coverage reports into its test and coverage
 summary. A failed case, a step that fails, or a report that is missing fails
 the task.
 
-## Test filter and documentation links
+## Test filter
 
 `putnami test --test <filter>`, short `-t`, adds `--filter <filter>` to the
 task's last step when that step is the `swiftpm-test` or `xcodebuild` command;
@@ -108,9 +108,8 @@ reaches the components the selected ones depend on: a package in which it
 selects no test passes with empty reports. An Xcode project whose scheme has
 no target the filter names fails, since `xcodebuild` refuses the selection.
 
-`putnami lint` also checks every relative link and anchor of the component's
-`README.md` files and `doc/` trees, and a broken one fails it.
-`--docs-links=false` turns the check off.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## Install and upgrade dependencies
 
@@ -264,6 +263,55 @@ always runs, and nothing is installed.
 - An Xcode project keeps its toolchain check only: the extension installs no
   Xcode.
 
+## Prove a requirement from a test
+
+A passed test case proves a check of the project's own requirements by its
+name: read as words (camelCase, snake_case, kebab-case or spaces, with a
+leading `test` dropped, and a leading qualifier such as a TRX method's
+namespace and class dropped), it equals the check.
+`testIssuesAnInvoice` and `issues an invoice` both prove `issues-an-invoice`.
+The test task writes each proof to `putnami-evidence.jsonl` in its output,
+and the spec gate reads it as it reads any other proof. A name that is a check
+of two requirements proves neither, with a `stacks.ambiguous_check_name`
+warning. The task's key reads `putnami.features.json` and `features/*.json`,
+so a new check reruns it. See
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
+
+## The environment a task runs with
+
+`Package.swift` can read any variable through `ProcessInfo`, and `xcodebuild`
+reads build settings from the environment, so a cached Swift task receives
+only the variables the manifest catalogs. A compiler or build setting, `CC`,
+`CXX`, `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, `OTHER_SWIFT_FLAGS`,
+`SWIFT_OPTIMIZATION_LEVEL`, `GCC_PREPROCESSOR_DEFINITIONS`,
+`ONLY_ACTIVE_ARCH`, `ARCHS`, `CODE_SIGNING_ALLOWED`, `CODE_SIGN_IDENTITY` or
+`DEVELOPMENT_TEAM`, is written in `options["@putnami/swift"].environment`,
+and keys `build`, `test` and `package`; one set in the shell that differs is
+refused.
+
+```json
+{
+  "options": {
+    "@putnami/swift": { "environment": { "OTHER_SWIFT_FLAGS": "-warnings-as-errors" } }
+  }
+}
+```
+
+- Machine values, such as `DEVELOPER_DIR`, `TOOLCHAINS`, `SDKROOT` or
+  `SWIFT_EXEC`, reach the task, and their digest is in its key, with the
+  content of `~/.swiftpm/configuration/mirrors.json` and `registries.json`.
+- `build` and `test` keys read the host platform: a build on another
+  operating system or architecture runs again.
+- A package's own `.swiftpm/configuration/mirrors.json` and `registries.json`
+  are in its `manifests` set.
+- Any other variable reaches no cached task. A test that needs one declares it
+  in `envInputs`, which keys its value, or as a capability, which keys its
+  presence.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
+
 ## What reaches the cache key
 
 Each task reads the files of its selector, `swift:lint`, `swift:test` or
@@ -274,7 +322,7 @@ Each task reads the files of its selector, `swift:lint`, `swift:test` or
 | `sources` | `Sources/**`, `Plugins/**` | `**`: every file of the project's directory |
 | `swiftSources` | | `**/*.swift` |
 | `tests` | `Tests/**` | (in `sources`) |
-| `manifests` | `Package.swift`, `Package@swift-*.swift` | `*.xcodeproj/project.pbxproj`, `*.xcodeproj/xcshareddata/**` |
+| `manifests` | `Package.swift`, `Package@swift-*.swift`, `.swiftpm/configuration/mirrors.json`, `.swiftpm/configuration/registries.json` | `*.xcodeproj/project.pbxproj`, `*.xcodeproj/xcshareddata/**` |
 | `lintConfig` | `.swift-format`, in the component and at the workspace root | the same |
 | `lockfiles` | `Package.resolved` | `*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` |
 

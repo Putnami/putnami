@@ -1745,6 +1745,42 @@
           }
         }
       ]
+    },
+    {
+      "id": "cloud/task-environment",
+      "type": "feature",
+      "name": "Closed environment of the cached Cloud tasks",
+      "outcome": "A cached task of @putnami/cloud produces what its key reads: the manifest classes every environment name its tools read, and a site-content generator receives the machine base and the names its project declares, not the caller's whole environment",
+      "owner": "cloud",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "the-manifest-classes-what-its-cached-tasks-read",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-validates-at-contract-40"
+            ]
+          }
+        },
+        {
+          "id": "a-generator-receives-the-names-its-project-declares",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-generator-receives-the-task-environment-unchanged"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -293,7 +293,9 @@ class MemberSet {
       if (at !== undefined && at >= member.retiresAt) {
         this.retire(member);
       } else if (searchPath !== undefined && member.session.searchPath === searchPath) {
-        this.free.splice(i, 1);
+        // The most recently released is the last: taken with no array of the removed.
+        if (i === this.free.length - 1) this.free.pop();
+        else this.free.splice(i, 1);
         return member;
       }
     }
@@ -351,7 +353,7 @@ class MemberSet {
       if (this.waiters.length === 0 || this.members.length >= this.max) return;
       next = this.create();
     }
-    const waiter = this.waiters.shift();
+    const waiter = this.waiters.length === 0 ? undefined : this.waiters.shift();
     if (!waiter) {
       this.free.push(next);
       return;

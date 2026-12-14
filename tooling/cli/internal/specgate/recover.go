@@ -86,6 +86,9 @@ type RecoveredReport struct {
 	// Field is the rendered, workspace-relative form of Path used in report
 	// references and diagnostics.
 	Field string
+	// Fragments is true when the file is the task's evidence fragment file,
+	// whose proofs are its observations, rather than its verification report.
+	Fragments bool
 }
 
 // UnconsultedProject is one candidate no observation source could be reached
@@ -220,10 +223,10 @@ func (source *evidenceSource) resolve(projectID string, owned map[string]bool) *
 			evidence.unread.refuse(candidate.ID)
 			continue
 		}
-		parsed, parseFindings := features.ParseAndValidateVerificationReport(data)
-		if parsed == nil || diag.HasErrors(parseFindings) {
+		observed, parseFindings := readObservations(report.Fragments, data)
+		if diag.HasErrors(parseFindings) {
 			evidence.diagnostics = append(evidence.diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation,
-				report.Field, "restored verification report of task %s failed its strict reader", report.Task))
+				report.Field, "restored observations of task %s failed their strict reader", report.Task))
 			evidence.unread.refuse(candidate.ID)
 			continue
 		}
@@ -231,7 +234,7 @@ func (source *evidenceSource) resolve(projectID string, owned map[string]bool) *
 			Task: report.Task, Project: candidate.ID, Path: report.Field, Digest: digest, Restored: true,
 		}
 		seenFeature := make(map[string]bool)
-		for _, observation := range parsed.Observations {
+		for _, observation := range observed {
 			// Provenance containment is NOT relaxed for a restored report: the
 			// declaration it names must still be a regular file of the CANDIDATE
 			// project, so a cached report can no more claim another project's

@@ -17,8 +17,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// buildTestEnv assembles the `go test` subprocess environment, resolving the
-// database test binding with the precedence the contract states:
+// buildTestEnv assembles the `go test` subprocess environment. It sets
+// PUTNAMI_TEST_DB_MODE to the run's binding mode (dbtestenv.BindingMode of the
+// infra parameter), and resolves the database test binding with the
+// precedence the contract states:
 //
 //  1. An EXTERNALLY set DATABASE_TEST_BINDINGS always wins and is forwarded
 //     untouched. It is also the value this task declares as a `{"from": "env"}`
@@ -34,13 +36,15 @@ import (
 //	   credential's bytes are never a cache input.
 //	3. The project's committed conf datasources, synthesized here as before,
 //	   carrying the run's mode when the conf states none: require under
-//	   `--require-test-db` or on CI, the resolved `--infra` mode otherwise.
-//	4. Under `--require-test-db` with none of the above, an empty binding in
-//	   the require mode, so a suite that asks for a test database fails
-//	   instead of skipping.
+//	   `--require-test-db`, the resolved `--infra` mode otherwise.
+//	4. In the require mode with none of the above, an empty binding in that
+//	   mode, so a suite that asks for a test database fails instead of
+//	   skipping.
 func buildTestEnv(ctx *pctx.Context, projectPath string, race bool, goBinary string) ([]string, error) {
 	env := testCompileEnv(projectPath, race, goBinary)
 	envName := testEnvironment()
+	mode := dbtestenv.BindingMode(ctx, dbtestenv.ResolveMode(ctx))
+	env = setEnv(env, dbtestenv.EnvTestDBMode, string(mode))
 
 	if strings.TrimSpace(os.Getenv(envDatabaseTestBindings)) != "" {
 		return env, nil
@@ -50,7 +54,6 @@ func buildTestEnv(ctx *pctx.Context, projectPath string, race bool, goBinary str
 		return setEnv(env, envDatabaseTestBindings, provisioned), nil
 	}
 
-	mode := dbtestenv.BindingMode(ctx, dbtestenv.ResolveMode(ctx, os.Getenv(dbtestenv.EnvCI) != ""))
 	binding, ok, err := loadDatabaseTestBinding(projectPath, envName, mode)
 	if err != nil {
 		return nil, err
@@ -58,7 +61,7 @@ func buildTestEnv(ctx *pctx.Context, projectPath string, race bool, goBinary str
 	if ok {
 		return setEnv(env, envDatabaseTestBindings, binding), nil
 	}
-	if dbtestenv.RequiresTestDatabase(ctx) {
+	if mode == pdb.TestModeRequire {
 		return setEnv(env, envDatabaseTestBindings, requiredEmptyBinding), nil
 	}
 	return env, nil
@@ -90,7 +93,7 @@ func testCompileEnv(projectPath string, race bool, goBinary string) []string {
 	return env
 }
 
-// requiredEmptyBinding is the binding a `--require-test-db` run hands a test
+// requiredEmptyBinding is the binding a run in the require mode hands a test
 // process that has no other: no datasource, in the require mode, so the test
 // provider fails a suite that asks for one instead of skipping it.
 const requiredEmptyBinding = `{"protocolVersion":1,"mode":"require","databases":{}}`

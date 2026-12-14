@@ -112,6 +112,23 @@ func TestWriteAllowedResolvesProjectAndWorkspaceOutputRoots(t *testing.T) {
 	}
 }
 
+// A task that names the files it rewrites in place may write those, and only
+// those: the license is its own declaration, not a sibling's.
+func TestWriteAllowedHonorsTheDeclaredRewrites(t *testing.T) {
+	job := &jobs.ScheduledJob{Project: &workspace.Project{ID: "/app", Path: "apps/app"}}
+	tidy := cachekey.VerificationContract{Rewrites: []string{"go.mod", "go.sum"}}
+	sibling := cachekey.VerificationContract{}
+	if !writeAllowed(job, tidy, []cachekey.VerificationContract{tidy}, "apps/app/go.mod", overrides{}) {
+		t.Error("a write of a declared rewritten file must be allowed")
+	}
+	if writeAllowed(job, tidy, []cachekey.VerificationContract{tidy}, "apps/app/main.go", overrides{}) {
+		t.Error("a write of a file the task does not declare it rewrites must fail")
+	}
+	if writeAllowed(job, sibling, []cachekey.VerificationContract{sibling, tidy}, "apps/app/go.mod", overrides{}) {
+		t.Error("a sibling's rewrites must not license another task's write")
+	}
+}
+
 // TestWriteAllowedHonorsProjectLevelOwnership pins a write-ownership fix: write ownership
 // is the PROJECT's declared output surface, matching the one-owner-per-output
 // model the manifests declare (build-generate owns <project>/.gen whole while

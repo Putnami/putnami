@@ -208,6 +208,11 @@ export function bundleStyles(
   return { byModule, entry: report.eagerStylesheets.map(route), cssModules: report.cssModules };
 }
 
+/** The command that runs the client build worker on a request: the Bun that runs this build. */
+export function clientWorkerCommand(worker: string, requestPath: string): string[] {
+  return [process.execPath, worker, requestPath];
+}
+
 /**
  * Run the client build worker on a request in a Bun process of its own, from the workspace root,
  * and read the report it writes. `what` names the build in its errors.
@@ -217,7 +222,6 @@ async function runClientWorker<Report>(
   requestPath: string,
   what: string,
 ): Promise<{ report: Report; workspaceRoot: string }> {
-  const bunPath = process.env['BUN_PATH'] || 'bun';
   const projectRoot = getProjectRoot();
   // A project with no putnami.workspace.json above it bundles from its own root.
   const workspaceRoot = getWorkspaceRoot(false, projectRoot);
@@ -233,7 +237,7 @@ async function runClientWorker<Report>(
   ).join(pathDelimiter);
 
   await write(requestPath, JSON.stringify(request));
-  const args = [bunPath, webPackage.clientBuildWorker, requestPath];
+  const args = clientWorkerCommand(webPackage.clientBuildWorker, requestPath);
 
   const proc = spawn(args, {
     // Use workspace root so Bun can resolve dependencies from workspace node_modules

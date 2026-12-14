@@ -458,8 +458,8 @@ func runRecipesValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (str
 // A stale or missing committed file is written on CI too, where the rule that
 // fails a run whose gate changed the tree reports it.
 //
-// It reads the candidate cut and is cached on the input
-// `git:**`, which holds every putnami.json it reads and the file it rewrites.
+// It reads the candidate cut and is cached on `git:` inputs that name every
+// putnami.json and specs baseline it reads and the file it rewrites.
 // The CLI never replays a run that rewrote the file: the next run is keyed on
 // the rewritten bytes, and only its clean result is replayed.
 func runCodeownersSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
@@ -491,13 +491,14 @@ func runCodeownersSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (stri
 
 // runDocsLinksValidate is the sixth step of the workspace-scoped
 // `validate-workspace` command. It checks the relative links of every
-// document of the workspace, whatever the selection, with the rule each
-// language extension's `lint-docs` task applies inside its project.
+// document of the workspace, whatever the selection, with the SDK's docslinks
+// rule: the one link check of the workspace.
 //
 // A link may name any file of the workspace, so the step reads the candidate
-// cut through one docslinks.Reader and the task is cached on the input
-// `git:**`: deleting or renaming a link target moves the key, and an ignored
-// file is neither read nor keyed.
+// cut through one docslinks.Reader. The task is cached on what the
+// docs:workspace selector lists and on the listing of the cut: deleting or
+// renaming a link target moves the key, and an ignored file is neither read
+// nor keyed.
 func runDocsLinksValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	workspaceOptions, err := wsview.WorkspaceOptionsFromContext(ctx)
 	if err != nil {
@@ -581,11 +582,10 @@ func runAgentAttributionValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []str
 // workspace that declares no list has not adopted the gate and passes with a
 // note.
 //
-// It reads the candidate cut and is cached on the input
-// `git:**`, which holds every manifest and spec it reads and the debt list.
-// Each member's putnami.json reaches it on the wire, and a key on the cut also
-// holds the membership with its configs, so declaring a featureAuthority moves
-// the key.
+// It reads the candidate cut and is cached on what the specs:workspace
+// selector lists, every manifest and spec it reads, and on the listing of the
+// cut. Each member's putnami.json reaches it on the wire, and the key holds
+// the membership with its configs, so declaring a featureAuthority moves it.
 func runFeatureCoverageValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	workspaceOptions, err := wsview.WorkspaceOptionsFromContext(ctx)
 	if err != nil {

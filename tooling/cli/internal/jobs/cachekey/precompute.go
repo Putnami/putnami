@@ -92,7 +92,10 @@ func cacheKeyUsesAmbientInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJ
 		(len(policy.Key.Env) > 0 || len(policy.Key.Runtime) > 0) {
 		return true
 	}
-	return len(ProjectEnvInputs(ws, job)) > 0
+	if readsMachineEnvironment(job.Extension) {
+		return true
+	}
+	return len(ProjectEnvInputs(ws, job)) > 0 || len(optionLayerStrings(ws, job, CapabilitiesOptionKey)) > 0
 }
 
 // PrecomputeOption configures one PrecomputeKeys call.
@@ -103,6 +106,14 @@ type precomputeConfig struct {
 	entryKey EntryKeyResolver
 	// revisionOnly reads no local entry (RevisionOnly).
 	revisionOnly bool
+	// kept are the keys the run may keep (WithKeptKeys).
+	kept map[string]KeptKey
+}
+
+// WithKeptKeys makes PrecomputeKeys take the kept key of each job of kept
+// whose context holds instead of computing it (KeyKeptOrComputed).
+func WithKeptKeys(kept map[string]KeptKey) PrecomputeOption {
+	return func(config *precomputeConfig) { config.kept = kept }
 }
 
 // WithCacheStats records the call's key computations in stats.
@@ -212,7 +223,7 @@ func PrecomputeKeys(
 		}
 
 		started := time.Now()
-		hash, err := ComputeJobCacheHash(ws, job, commandParams, versions, cache, resolver.View(job))
+		hash, _, err := KeyKeptOrComputed(config.kept, ws, job, commandParams, versions, cache, resolver.View(job))
 		cacheStats.RecordLocalKeys(started, time.Now())
 		if err != nil {
 			return nil, fmt.Errorf("precompute cache key for %s: %w", job.Key(), err)

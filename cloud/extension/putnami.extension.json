@@ -1,8 +1,9 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
-  "cliContract": 24,
+  "cliContract": 40,
   "name": "@putnami/cloud",
   "version": "0.1.0",
+  "environment": {},
   "ecosystems": [
     {
       "id": "archive",
@@ -3132,7 +3133,7 @@
         "manifest": {"from": "project", "files": ["putnami.jso[n]"]},
         "declaration": {"from": "project", "files": ["site-content.jso[n]"]}
       },
-      "description": "Run the generator command of each generated section the project's site-content.json declares, with {output} replaced by the absolute path of .gen/site-content/<section>. Fails when a command fails or writes no file. Succeeds with nothing to do when the project declares no generated section. Cached and deterministic: the key holds site-content.json, where the commands live, putnami.json, and the files the project lists in options[\"@putnami/cloud:build\"].filePatterns, which are the generator's inputs. The extension sends no network request; the command runs with the job's environment and must find its program on PATH.",
+      "description": "Run the generator command of each generated section the project's site-content.json declares, with {output} replaced by the absolute path of .gen/site-content/<section>. Fails when a command fails or writes no file. Succeeds with nothing to do when the project declares no generated section. Cached and deterministic: the key holds site-content.json, where the commands live, putnami.json, and the files the project lists in options[\"@putnami/cloud:build\"].filePatterns, which are the generator's inputs. The extension sends no network request; the command finds its program on PATH and receives the machine base, TZ=UTC, LANG=C.UTF-8 and the variables the project lists in envInputs, keyed by value, or capabilities, keyed by presence.",
       "timeoutMs": 600000
     },
     "cloud-validate-config-project": {

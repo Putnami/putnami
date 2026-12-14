@@ -106,6 +106,8 @@
     "cloud/publish-channels#publish-tasks-declare-their-channels",
     "cloud/secret-config-key#declared-key-stored",
     "cloud/secret-config-key#undeclared-key-stored-with-warning",
+    "cloud/task-environment#a-generator-receives-the-names-its-project-declares",
+    "cloud/task-environment#the-manifest-classes-what-its-cached-tasks-read",
     "cloud/telemetry-settings#app-names-the-service",
     "cloud/telemetry-settings#for-ends-the-row",
     "cloud/telemetry-settings#reset-removes-the-row",

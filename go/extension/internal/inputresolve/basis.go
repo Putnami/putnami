@@ -60,7 +60,8 @@ type resolution struct {
 // their exclusions; the directories each referent is reached through; and the
 // go.mod of each directory between the project and a listed file.
 func (r *resolution) basis() (wsproto.InputBasis, error) {
-	if err := r.checkScanModules(); err != nil {
+	nestedModules, err := r.checkScanModules()
+	if err != nil {
 		return wsproto.InputBasis{}, err
 	}
 	queryListing, err := r.queryListing()
@@ -83,6 +84,13 @@ func (r *resolution) basis() (wsproto.InputBasis, error) {
 	sources := append([]string{"**/*.go"}, ignoredSourceExclusions...)
 	if !r.includeTests {
 		sources = append(sources, "!**/*_test.go")
+	}
+	// The scan reads no source of a module nested in the project: the
+	// content set leaves each out, so an edit there moves no basis digest and
+	// selects no task of the enclosing project. The listing set of every
+	// go.mod still names where a nested module starts and stops.
+	for _, module := range nestedModules {
+		sources = append(sources, "!"+literalPattern(module, false)+"/**")
 	}
 	content := [][]string{sources}
 	if len(referents) > 0 {
@@ -109,9 +117,12 @@ func (r *resolution) basis() (wsproto.InputBasis, error) {
 // checkScanModules walks the tree as the source scan walks it and refuses a
 // go.mod that is a link in a directory the scan visits. The scan stats that
 // go.mod, following the link, while the digest records only the link's
-// target text.
-func (r *resolution) checkScanModules() error {
-	return filepath.WalkDir(r.dir, func(p string, d fs.DirEntry, err error) error {
+// target text. It returns the directories below the project that hold a
+// go.mod, relative slash paths in walk order: the nested modules the scan
+// does not enter.
+func (r *resolution) checkScanModules() ([]string, error) {
+	var nested []string
+	err := filepath.WalkDir(r.dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -136,10 +147,12 @@ func (r *resolution) checkScanModules() error {
 			return err
 		}
 		if present {
+			nested = append(nested, filepath.ToSlash(rel))
 			return filepath.SkipDir
 		}
 		return nil
 	})
+	return nested, err
 }
 
 // moduleFile reports whether the project directory rel holds a go.mod, and

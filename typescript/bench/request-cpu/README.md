@@ -123,9 +123,11 @@ printed host line names the routes the run served, and the baseline line the
 routes its baseline served; `--write-baseline` records them as `routes` (a
 baseline that names none served the compiled routes). The generated modules
 are written to a temporary directory the run removes when it ends.
-`--routes compiled` serves the compiled routes (`http({ routes: false })`); the
-allocation budgets are measured on them, and `--check-budgets` and
-`--write-budgets` serve them unless `--routes` says otherwise.
+`--routes compiled` serves the compiled routes (`http({ routes: false })`).
+`--write-budgets` serves the generated routes too, as a built application
+does, and records them in the budgets file; `--check-budgets` serves the routes
+its budgets were measured on (the compiled routes for budgets that name none);
+with `--routes` naming other routes, it cannot compare, and exits 2.
 
 ### Two passes
 
@@ -467,6 +469,45 @@ the framework against itself, where bytes repeat within 2 % over 5 s
 windows, and `--equal-cadence` refuses `--write-baseline`, the budget runs and
 the bytes regression limit.
 
+## What a database read still costs
+
+A profile of `bare` on `get` and `list` (`bun --cpu-prof` on the pinned
+server under wrk, main at `c18d480e`), split by what the stack does, against
+`plain`'s profile: on `get` the database path took about 3.8 µs more than
+plain's driver call, the rest of the request path 1.2 µs more, validation 0.4
+µs more. On `list`, 8.1 µs more on the database path, of which about 3.8 µs
+reading the 20 rows (plain hands the driver's rows out as they are). The
+sizes below are in-process microbenchmarks on one pinned CPU of the host of
+the CPU mode, Bun 1.4.5.
+
+Cut by this change:
+
+- **Row reading of a compiled find.** A compiled find selects the schema's
+  columns under their properties; its rows are now read in place by one
+  function per table, built once, that reads each column under its own name,
+  with no column list read from each result's first row. 20 rows: about
+  1.75 µs to 0.8 µs; one row: about 160 ns to 75 ns. A row it does not read
+  in place is read as before (`test/entity-helper-selected-rows.test.ts`).
+- **Configuration of a fresh Repository.** A Repository built per request
+  resolved its datasource's configuration twice for its two tunings; once now
+  (about 12 to 21 ns a resolution).
+- **Pool lease.** The most recently released member is taken with `pop`, not
+  `splice`, and a release with no waiter does not `shift` an empty queue.
+
+What stays, per query, with its reason:
+
+| Cost | Size | Why it stays |
+| --- | --- | --- |
+| Datasource resolution (`openClient`, through `effectiveConfig`) | 23 to 36 ns, of which 2 `process.env` reads, 9 ns | A query follows a change of `DATABASE_URL` or `DATABASE_BINDINGS`: the documented test flow sets `DATABASE_URL` in test files, and `provision()` writes `DATABASE_BINDINGS` at runtime; a cache would query the old database (`test/database-url.test.ts`, "follows DATABASE_URL when it changes") |
+| Clock read at the start | 44 ns | The failure record (`query failed`, its histogram) carries the query's duration; a failure is not known in advance |
+| Pool clock at the lease | 44 ns | The member's lifetime and the stall guard are checked against it |
+| Pool clock at the release of a shared member | 44 ns | The stall guard reads when the last statement finished (requirement `operations-share-a-connection`, check `a-stalled-member-takes-no-joiner`) |
+| The statement object, its 3 continuations and its answer promise | 55 to 95 ns, and 17 ns for the promise | The answer rejects at once on the request's abort, before the driver settles; the member goes back when the driver settles; flattening the classes measured no gain |
+| The request context read | 10 ns | The abort hooks, the transaction and the logger of the request |
+| Compiled statement lookup | 24 to 38 ns | The filter's keys and the `orderBy` pick the compiled template; a request may send any of them |
+| The dropped DEBUG `query executed` record | 24 ns in all: logger 6, level check 6, dropped call 15 | The runtime counts every dropped record (`log.records{outcome=dropped}`) for telemetry; the level can change live |
+| The count of `list` | one more statement | The handler asks for it after its find; it is compiled once and sent in the call's turn on a shared member, as a find is, as a template with no parameter (the extended protocol, as plain's) |
+
 ## Reading a result
 
 CPU time depends on the machine and its load, so the bench's CPU is not part
@@ -612,8 +653,9 @@ to any of the 23 projects of its transitive dependency closure, most of them
 protocol modules, beside `@putnami/application`, `@putnami/database`,
 `@putnami/migration` and `@putnami/runtime`, the framework packages its
 subject serves from. It costs about 4.5 minutes, with the CPUs it pins busy.
-`--check-budgets` and `--write-budgets` measure the compiled routes, whatever
-the default run serves, and refuse `--routes generated`.
+`--check-budgets` and `--write-budgets` measure the generated routes the
+subject writes for `bare` and `matched`, as the full bench does; a check
+against budgets measured on other routes cannot compare, and exits 2.
 
 `--write-budgets` measures 5 such runs (`--budget-runs`) and records each, the
 host class, and per shape the highest of the runs as `measured`; each budget
@@ -626,11 +668,14 @@ the budgets come from: `bare list` 21 539 bytes against 20 810, `bare check`
 fails a change that adds more than 8 % to a shape on the host the budgets come
 from, and about 4 % on the CI runner.
 
-Today's, from the committed tree `66ccb877` (the request path of `main` at
-`01aae08f`), on a linux x64 host, 4 CPUs (Intel Xeon @ 2.30 GHz), Bun 1.4.5,
-allocation pass `pinned-1-cpu`, load1 4.3 at the end. No window of the 5 runs
-had a collection that logged no bytes, none was measured again, and the spread
-of each shape over the runs is at most 1.9 % (`matched health`).
+Today's, on the generated routes, from the committed tree `b61d77cd` (the
+request path of `main` at `d5bee3ed` with the cuts of this change), on a linux x64
+host, 4 CPUs (Intel Xeon @ 2.10 GHz), Bun 1.4.5, allocation pass
+`pinned-1-cpu`, load1 4.2 at the end. No window of the 5 runs had a collection
+that logged no bytes, none was measured again, and the spread of each shape
+over the runs is at most 1.3 % (`matched get`). The budgets before them were
+measured on the compiled routes at `66ccb877`: `bare get` 5 628 bytes,
+`bare list` 22 475.
 
 The floor column is not a budget measure: it is `plain` in the full bench's
 baseline above, uncorrected, measured at `42900a78`, at the default cadence;
@@ -639,11 +684,11 @@ bytes compared with plain Bun go through `--equal-cadence` (above). `plain probe
 
 | Shape | `bare` measured | `bare` budget | `matched` measured | `matched` budget | `plain` floor |
 | --- | --- | --- | --- | --- | --- |
-| health | 1 333 | 1 440 | 1 541 | 1 665 | 995 |
-| get | 5 211 | 5 628 | 5 706 | 6 163 | 3 068 |
-| list | 20 810 | 22 475 | 24 873 | 26 863 | 11 417 |
-| insert | 7 480 | 8 079 | 8 084 | 8 731 | 3 814 |
-| check | 2 977 | 3 216 | 3 590 | 3 878 | 1 528 |
+| health | 965 | 1 043 | 968 | 1 046 | 995 |
+| get | 4 366 | 4 716 | 4 711 | 5 088 | 3 068 |
+| list | 15 151 | 16 364 | 15 479 | 16 718 | 11 417 |
+| insert | 7 236 | 7 815 | 7 564 | 8 170 | 3 814 |
+| check | 2 729 | 2 948 | 3 137 | 3 388 | 1 528 |
 
 The budgets file records `budgetsDigest`, a digest of its budgets, and the
 decision's check equals it: raising a budget changes the decision file, in the

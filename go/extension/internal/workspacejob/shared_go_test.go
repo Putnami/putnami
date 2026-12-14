@@ -39,7 +39,7 @@ func TestTheJobRunsTheGoProvisionedUnderThePutnamiHome(t *testing.T) {
 		t.Fatalf("GoBinary = %q, want the provisioned %q", j.GoBinary, binary)
 	}
 
-	j.SetupGoEnv("")
+	j.SetupGoEnv()
 	goRoot := filepath.Join(workspacejob.ManagedGoDir(root, lockedGo), "go")
 	if got := j.Env.Get("GOROOT"); got != goRoot {
 		t.Fatalf("GOROOT = %q, want %q", got, goRoot)
@@ -117,7 +117,7 @@ func TestAGoInsideTheWorkspaceRunsWithoutADownload(t *testing.T) {
 	}
 
 	// The copy runs from its own GOROOT, ahead of any other go.
-	j.SetupGoEnv("")
+	j.SetupGoEnv()
 	goRoot := filepath.Join(workspacejob.ManagedGoDir(copyRoot, lockedGo), "go")
 	if got := j.Env.Get("GOROOT"); got != goRoot {
 		t.Fatalf("GOROOT = %q, want %q", got, goRoot)

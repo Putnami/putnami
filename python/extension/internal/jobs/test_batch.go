@@ -93,6 +93,9 @@ func TestBatch(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, m
 	}
 
 	wsRoot := ctx.WorkspaceRoot
+	if !refuseToolUVSettings(wsRoot, projectDirs(projects), emit) {
+		return "FAILED", nil, nil
+	}
 
 	// Sync the UV workspace once for the whole group (mirrors the solo sync). A
 	// failure here blocks every member, so failing the batch is correct.

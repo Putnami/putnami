@@ -1,0 +1,30 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/early-exit-session",
+    "type": "feature",
+    "name": "Early exit session",
+    "outcome": "A run that stops before its tasks execute still delivers a session whose failed step carries the message the run wrote on stderr, so a CI verdict names the cause instead of a missing session",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-run-that-stops-before-its-session-reports-it",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-release-set-resolve-failure-reports-a-failed-coordinator",
+            "a-stop-before-execution-reports-a-failed-plan-step",
+            "a-text-run-without-a-reporter-records-no-session"
+          ]
+        }
+      }
+    ]
+  }
+}

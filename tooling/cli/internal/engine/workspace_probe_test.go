@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,7 +117,7 @@ func TestReportProbeFailure_RecoveryPathsSurvive(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			req := c.req
-			req.Global.Quiet = true
+			req.Global.Quiet, req.stageOut = true, io.Discard
 			if got := reportProbeFailure(&req, failure); got != c.want {
 				t.Fatalf("reportProbeFailure = %d, want %d", got, c.want)
 			}
@@ -126,7 +127,7 @@ func TestReportProbeFailure_RecoveryPathsSurvive(t *testing.T) {
 
 func TestReportProbeFailure_UnclassifiedErrorStillFails(t *testing.T) {
 	t.Parallel()
-	req := Request{Commands: []string{"build"}}
+	req := Request{Commands: []string{"build"}, stageOut: io.Discard}
 	req.Global.Quiet = true
 	if got := reportProbeFailure(&req, os.ErrClosed); got != ExitError {
 		t.Fatalf("reportProbeFailure = %d, want ExitError for an unclassified error", got)
@@ -140,7 +141,10 @@ func TestReportProbeFailure_RefusedGraphNamesItsOwnRepair(t *testing.T) {
 	failure.Diagnostics = []diag.Diagnostic{diag.Errorf("workspace.visibility_violation", "/apps/api", "imports /libs/core")}
 	req := Request{Commands: []string{"build"}}
 	var code int
-	stderr := captureStderr(t, func() { code = reportProbeFailure(&req, failure) })
+	stderr := captureStderr(t, func() {
+		req.stageOut = os.Stderr
+		code = reportProbeFailure(&req, failure)
+	})
 	if code != ExitError {
 		t.Fatalf("reportProbeFailure = %d, want ExitError", code)
 	}

@@ -12,9 +12,10 @@ require (
 	go.putnami.dev/protocol/runtime v0.0.0
 )
 
-require go.putnami.dev/protocol/cli v0.0.0 // indirect
-
-replace go.putnami.dev/protocol/capabilities => ../capabilities
+require (
+	go.putnami.dev/protocol/cli v0.0.0 // indirect
+	go.putnami.dev/protocol/workspace v0.0.0 // indirect
+)
 
 replace go.putnami.dev/protocol/cli => ../cli
 

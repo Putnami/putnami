@@ -49,7 +49,7 @@
     },
     {
       "id": "one-report-per-project",
-      "text": "The test job merges the fragments into one strict report per project, where a failure beats a pass and a pass beats a skip."
+      "text": "The test job merges the fragments into one strict report per project, a failure beating a pass and a pass a skip; each observation becomes a proof."
     },
     {
       "id": "ratchets-and-decisions",

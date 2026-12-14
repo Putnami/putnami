@@ -43,6 +43,4 @@ replace (
 	go.putnami.dev/protocol/storage => ../../../protocols/storage
 )
 
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
-
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime

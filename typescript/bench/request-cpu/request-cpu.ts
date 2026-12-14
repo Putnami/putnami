@@ -55,7 +55,8 @@
  *   --budget-runs N                   runs --write-budgets measures; each budget starts from the highest (default 5)
  *   --max-unlogged-share P            share of a budget window's collections that may log no bytes (default 0.05)
  *   --routes generated|compiled       serve the routes generated for each framework configuration, as a built application
- *                                     does by default, or its compiled routes (`http({ routes: false })`); the budgets: compiled
+ *                                     does by default, or its compiled routes (`http({ routes: false })`); a budget check
+ *                                     serves the routes its budgets were measured on
  *   --cpu                             the CPU mode: CPU per request alone, at A/B precision (README.md, "CPU mode")
  *   --equal-cadence                   the allocation pass at one collection cadence for every configuration, to compare
  *                                     bytes with plain; 60 s allocation windows or more (README.md, "Equal cadence")
@@ -214,6 +215,8 @@ interface Options {
   maxUnloggedShare: number;
   /** `generated`: each configuration serves the routes generated for its shape (`http({ routes })`). */
   routes: RouteMode;
+  /** Whether `--routes` chose the routes, rather than the default. */
+  routesGiven: boolean;
   /** The CPU mode: CPU per request alone, servers, database and load on their own CPUs, wrk when present. */
   cpu: boolean;
   /** The allocation pass at an equal collection cadence for every configuration (EQUAL_CADENCE_ENV). */
@@ -466,6 +469,32 @@ export interface Budgets {
   budgets: Record<BudgetConfig, ShapeBytes>;
   /** budgetsDigest(budgets): the decision's check holds it, so a change of a budget changes the decision. */
   budgetsDigest: string;
+  /** The routes the runs served; budgets that name none were measured on the compiled routes. */
+  routes?: RouteMode;
+}
+
+/** The routes `budgets` were measured on. */
+export function budgetRoutes(budgets: Pick<Budgets, 'routes'>): RouteMode {
+  return budgets.routes ?? 'compiled';
+}
+
+/**
+ * Why a budget check cannot compare its run with `budgets`, or `undefined`
+ * when it can: the bytes compare only within one allocation mode, one Bun and
+ * one kind of routes.
+ */
+export function budgetsRefusal(
+  budgets: Pick<Budgets, 'allocMode' | 'bun' | 'routes'>,
+  run: { allocMode: AllocMode; bun: string; routes: RouteMode },
+): string | undefined {
+  if (budgets.allocMode !== run.allocMode) {
+    return `the budgets were measured ${budgets.allocMode}, this host runs ${run.allocMode}`;
+  }
+  if (budgets.bun !== run.bun) return `the budgets were measured on Bun ${budgets.bun}, this is Bun ${run.bun}`;
+  const routes = budgetRoutes(budgets);
+  if (routes !== run.routes)
+    return `the budgets were measured on the ${routes} routes, this run serves the ${run.routes} routes`;
+  return undefined;
 }
 
 /** One measured window of a budget run. */
@@ -523,6 +552,9 @@ export function readBudgets(text: string | undefined): Budgets | string {
         return `the budgets file has no ${config} ${shape} budget`;
       }
     }
+  }
+  if (budgets.routes !== undefined && budgets.routes !== 'compiled' && budgets.routes !== 'generated') {
+    return `the budgets file records routes ${String(budgets.routes)}, not compiled or generated`;
   }
   if (budgets.budgetsDigest !== budgetsDigest(budgets.budgets as Record<BudgetConfig, ShapeBytes>)) {
     return 'the budgets file records another digest than its budgets';
@@ -706,6 +738,7 @@ export function parseOptions(argv: string[]): Options {
     budgetRuns: DEFAULT_BUDGET_RUNS,
     maxUnloggedShare: DEFAULT_BUDGET_UNLOGGED_SHARE,
     routes: 'generated',
+    routesGiven: false,
     cpu: false,
     equalCadence: false,
     ablation: false,
@@ -884,13 +917,8 @@ export function parseOptions(argv: string[]): Options {
   if (options.checkBudgets && options.writeBudgets) {
     throw new Error('--check-budgets and --write-budgets are two runs: pass one');
   }
-  if ((options.checkBudgets || options.writeBudgets) && options.routes === 'generated') {
-    // The budgets were measured on the compiled routes: their runs measure them, unless asked otherwise.
-    if (routesGiven) {
-      throw new Error('the budgets are measured on the compiled routes: --routes generated measures something else');
-    }
-    options.routes = 'compiled';
-  }
+  // A budget check serves the routes its budgets were measured on, unless --routes says otherwise.
+  options.routesGiven = routesGiven;
   const methodScenarios = options.scenarios.filter((name) => (METHOD_SCENARIOS as readonly string[]).includes(name));
   if (methodScenarios.length > 0 && options.configs.includes('plain')) {
     throw new Error(
@@ -1542,12 +1570,9 @@ async function runBudgets(options: Options, databaseUrl: string, sharedDatabase:
   }
   const committed = typeof read === 'string' ? undefined : read;
   if (options.checkBudgets && committed) {
-    const refused =
-      committed.allocMode !== host.allocMode
-        ? `the budgets were measured ${committed.allocMode}, this host runs ${host.allocMode}`
-        : committed.bun !== Bun.version
-          ? `the budgets were measured on Bun ${committed.bun}, this is Bun ${Bun.version}`
-          : undefined;
+    const routes = options.routesGiven ? options.routes : budgetRoutes(committed);
+    options.routes = routes;
+    const refused = budgetsRefusal(committed, { allocMode: host.allocMode, bun: Bun.version, routes });
     if (refused) {
       log(`cannot check the budgets: ${refused}`);
       process.exitCode = 2;
@@ -1555,17 +1580,27 @@ async function runBudgets(options: Options, databaseUrl: string, sharedDatabase:
     }
   }
   const servers: Served[] = [];
+  // The routes generated for each configuration, removed with the run.
+  const routesDir = options.routes === 'generated' ? mkdtempSync(join(tmpdir(), 'request-cpu-routes-')) : undefined;
   const interrupted = () => {
     for (const proc of running) proc.kill();
     for (const served of servers) served.server.kill();
     host.stopDatabase?.();
+    if (routesDir) rmSync(routesDir, { recursive: true, force: true });
     process.exit(130);
   };
   process.once('SIGINT', interrupted);
   process.once('SIGTERM', interrupted);
   const sql = new Bun.SQL(databaseUrl, { max: 1 });
   try {
-    for (const config of BUDGET_CONFIGS) servers.push(await startServer(config, 'alloc', databaseUrl, host.allocCpus));
+    for (const config of BUDGET_CONFIGS) {
+      let routes: string | undefined;
+      if (routesDir) {
+        routes = join(routesDir, `${config}.routes.gen.ts`);
+        await emitSubjectRoutes(config, databaseUrl, routes);
+      }
+      servers.push(await startServer(config, 'alloc', databaseUrl, host.allocCpus, routes));
+    }
     const routesOf = routesFor(await seed((servers[0] as Served).url));
     const load1: number[] = [];
     const ctx: WindowContext = {
@@ -1675,6 +1710,7 @@ async function runBudgets(options: Options, databaseUrl: string, sharedDatabase:
         measured,
         budgets: limits,
         budgetsDigest: budgetsDigest(limits),
+        routes: options.routes,
       };
       writeFileSync(options.budgets, `${JSON.stringify(budgets, null, 2)}\n`);
       log(`budgets written to ${options.budgets}`);
@@ -1705,6 +1741,7 @@ async function runBudgets(options: Options, databaseUrl: string, sharedDatabase:
       served.server.kill();
       await served.server.exited;
     }
+    if (routesDir) rmSync(routesDir, { recursive: true, force: true });
   }
 }
 

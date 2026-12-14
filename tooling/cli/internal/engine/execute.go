@@ -12,6 +12,7 @@ import (
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	runner "go.putnami.dev/protocol/runner"
+	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hooks"
@@ -24,6 +25,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/profiler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/sessionrefs"
+	"go.putnami.dev/tooling/cli/internal/sessionreporter"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
@@ -230,7 +232,7 @@ func (e *Engine) execute(
 		lease, err := store.AcquireScratch(req.WorkspaceRoot)
 		if err != nil {
 			iox.Fprintf(os.Stderr, "putnami: %v\n", err)
-			return SessionResult{ExitCode: ExitError}
+			return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cache, sink, nil, ExitError, "putnami: "+err.Error())
 		}
 		defer func() { _ = lease.Close() }()
 		// A hosted run executes with the cache provider it started before the
@@ -241,7 +243,7 @@ func (e *Engine) execute(
 		remote, err := hostedRunRemoteCache(ctx, req, ws, discovered, cache)
 		if err != nil {
 			iox.Fprintf(os.Stderr, "putnami: %v\n", err)
-			return SessionResult{ExitCode: ExitError}
+			return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cache, sink, nil, ExitError, "putnami: "+err.Error())
 		}
 		if remote != req.hostedRemote {
 			defer remote.Close()
@@ -538,6 +540,7 @@ func (e *Engine) executeSession(
 	// entry used at or after it.
 	result := scheduler.RunPlan(ctx, scheduler.RunRequest{
 		Workspace:                      ws,
+		Reloaded:                       req.reload.plan(),
 		Plan:                           planned,
 		CommandParams:                  req.CommandParams,
 		ExtensionParams:                extensionParams,
@@ -774,4 +777,106 @@ func exitCodeFromData(raw any) int {
 	default:
 		return 0
 	}
+}
+
+// A run that stops after it loaded the workspace and before its plan executes
+// still records a session when a session reporter or a machine output reads
+// it: the session holds one failed step that carries the message the run
+// wrote on stderr, so a reader of the session names the cause. The step runs
+// in-process, keys nothing and stores no cache entry, and the run keeps the
+// exit code it had. A stop of the release-set preparation is reported as the
+// coordinator (publication.ReleaseSetCoordinatorJob), whose work it is; any
+// other stop as a plan step (stopBeforeExecution).
+
+// EarlyStopDiagnosticCode is the code of the diagnostic the failed step of an
+// early stop carries.
+const EarlyStopDiagnosticCode = "cli.run_stopped_before_execution"
+
+// earlyStopPlanKind is the task kind of the step that stands for a planning
+// stage that stopped the run.
+const earlyStopPlanKind = "plan"
+
+// stageStopFormat is the message of a planning stage that stopped the run
+// without writing a cause: the stage, then the exit code.
+const stageStopFormat = "%s stopped the run with exit code %d"
+
+// earlyStopProject is the internal project of a planning stop. Its ID names
+// no workspace project, whose IDs start with "/".
+var earlyStopProject = &workspace.Project{ID: "putnami", Name: "putnami", Path: ".putnami/internal/plan"}
+
+var earlyStopExtension = &extension.ExtensionDescription{Name: "@putnami/cli", Version: "internal"}
+
+// stopBeforeExecution returns the result of a run that stops before its plan
+// executes, with exit code code. When a session reporter or a machine output
+// reads the run, and the run records sessions at all, it first executes a
+// session whose one step is job, failed with message, without the scratch
+// lease and without any cache, so it also reports a failure to take either
+// (Engine.execute). A nil job is the step
+// of a planning stage: <command>~plan of the internal project putnami, of
+// kind plan, for the first command the run names.
+func (e *Engine) stopBeforeExecution(
+	ctx context.Context,
+	req *Request,
+	ws *workspace.Workspace,
+	discovered *extension.DiscoveryResult,
+	projects []*workspace.Project,
+	cache *store.CacheManager,
+	sink EventSink,
+	job *scheduler.ScheduledJob,
+	code int,
+	message string,
+) SessionResult {
+	stopped := SessionResult{ExitCode: code, Projects: projects}
+	if ws == nil || discovered == nil || req.WorkspaceLifecycle || req.settling || req.previewsOnly() || req.Global.Watch {
+		return stopped
+	}
+	if !machineOutputRequested(req) && len(sessionreporter.Selected(ctx)) == 0 {
+		return stopped
+	}
+	if cache == nil {
+		cache = newRunCacheManager(req, ws)
+	}
+	if job == nil {
+		command := "run"
+		if len(req.Commands) > 0 {
+			command = req.Commands[0]
+		}
+		job = &scheduler.ScheduledJob{
+			Project:   earlyStopProject,
+			Extension: earlyStopExtension,
+			JobDef: &extension.JobDefinition{
+				ExtensionName: earlyStopExtension.Name,
+				Name:          command + "~plan",
+				CommandName:   command,
+				Kind:          earlyStopPlanKind,
+				Cache:         false,
+			},
+		}
+	}
+	req.internalJobs = map[string]scheduler.InternalJobRunner{
+		job.Key(): func(context.Context, map[string]*scheduler.JobResult) *scheduler.JobResult {
+			return &scheduler.JobResult{
+				Status: "failed",
+				Error:  &scheduler.JobError{Message: message},
+				Events: []scheduler.RawJobEvent{{
+					Version: runtimeproto.MaxKnownProtocolVersion,
+					Type:    scheduler.EventTypeDiagnostic,
+					Message: message,
+					Data: map[string]any{
+						"severity": string(runtimeproto.SeverityError),
+						"message":  message,
+						"code":     EarlyStopDiagnosticCode,
+						"phase":    earlyStopPlanKind,
+					},
+				}},
+			}
+		},
+	}
+	// The session neither takes the scratch lease nor reads a cache, local or
+	// remote: its one step writes no output and keys nothing, so a stop of
+	// either still reaches the session store and the reporter.
+	req.Global.NoCache = true
+	result := e.executeSession(ctx, req, ws, projects, discovered, []*scheduler.ScheduledJob{job}, cache, sink)
+	result.ExitCode, result.Projects = code, projects
+	return result
 }

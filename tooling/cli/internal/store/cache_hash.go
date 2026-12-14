@@ -88,7 +88,7 @@ type fileEntry struct {
 // It also reports whether a match is a symbolic link, and the directories
 // the walk listed, its search root first (absent when the root does not
 // exist), for the input record's witness.
-func globDoubleStar(dir, pattern string) ([]string, bool, []string) {
+func globDoubleStar(dir, pattern string, excludes []string) ([]string, bool, []string) {
 	pattern = filepath.ToSlash(pattern)
 	parts := strings.SplitN(pattern, "**", 2)
 	prefix := strings.Trim(strings.TrimSuffix(parts[0], "/"), "/")
@@ -119,6 +119,15 @@ func globDoubleStar(dir, pattern string) ([]string, bool, []string) {
 			switch d.Name() {
 			case "node_modules", ".git", ".putnami", "out", "dist", "vendor":
 				return filepath.SkipDir
+			}
+			// A directory an exclusion removes whole holds no match, and its
+			// listing is no part of the selection: the walk does not enter
+			// it, so a write below a nested project root a stop excludes
+			// leaves the selection's witness unmoved.
+			if len(excludes) > 0 {
+				if rel, relErr := filepath.Rel(dir, p); relErr == nil && wsproto.ExcludesTree(filepath.ToSlash(rel), excludes) {
+					return filepath.SkipDir
+				}
 			}
 			listed = append(listed, p)
 			return nil
@@ -414,7 +423,7 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 		if strings.Contains(pattern, "**") {
 			var linked bool
 			var walked []string
-			matches, linked, walked = globDoubleStar(dir, pattern)
+			matches, linked, walked = globDoubleStar(dir, pattern, excludes)
 			matchedLink = matchedLink || linked
 			listed = append(listed, walked...)
 		} else {
@@ -1126,6 +1135,22 @@ func (r InputRegion) Overlaps(other InputRegion) bool {
 		}
 	}
 	return false
+}
+
+// Within reports whether every file the region holds lies at or under dir,
+// through any link on its roots: it is bounded, and each root and link target
+// is dir or below it.
+func (r InputRegion) Within(dir string) bool {
+	if r.unbounded {
+		return false
+	}
+	d := regionPath(dir)
+	for _, root := range r.roots {
+		if !strings.HasPrefix(root, d) || (len(root) != len(d) && !strings.HasSuffix(d, "/") && root[len(d)] != '/') {
+			return false
+		}
+	}
+	return true
 }
 
 // OverlapsAsSpelled is Overlaps between the roots as written, before any link
@@ -1916,8 +1941,20 @@ func sum256(data []byte) []byte {
 	return digest[:]
 }
 
-// hashEnvVars computes a hash from the values of specified environment variables.
-func hashEnvVars(names []string) string {
+// hashEnvVars computes a hash from the values of specified environment
+// variables, read from env (the last entry of a name wins), or from this
+// process's environment when env is nil.
+func hashEnvVars(names []string, env []string) string {
+	lookup := os.Getenv
+	if env != nil {
+		values := make(map[string]string, len(env))
+		for _, kv := range env {
+			if name, value, ok := strings.Cut(kv, "="); ok {
+				values[name] = value
+			}
+		}
+		lookup = func(name string) string { return values[name] }
+	}
 	sorted := make([]string, len(names))
 	copy(sorted, names)
 	sort.Strings(sorted)
@@ -1926,7 +1963,7 @@ func hashEnvVars(names []string) string {
 	for _, name := range sorted {
 		h.Write([]byte(name))
 		h.Write([]byte("="))
-		h.Write([]byte(os.Getenv(name)))
+		h.Write([]byte(lookup(name)))
 		h.Write([]byte{0})
 	}
 

@@ -12,7 +12,7 @@
     {
       "id": "a-tidy-check-records-a-skip-its-inputs-explain",
       "text": [
-        "A tidy check that cannot resolve the module graph records its skip with its warning only when every failed lookup is a 404 or 410 answer of an http(s) proxy for a module go.work uses or replaces; any other failure is marked host-unsupported and never recorded.",
+        "A tidy check runs offline and records its skip with its warning only when every failed lookup is for a module go.work uses or replaces, refused by a 404 or 410 answer or by GOPROXY=off; any other failed lookup fails the check with a diagnostic that names the module and putnami install.",
         "The check's key holds go.work, the module's Go sources, and its dependency closure's Go sources, go.mod and go.sum, so an import change re-keys it."
       ]
     }

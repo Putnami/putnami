@@ -30,15 +30,33 @@ comment included, runs those tests and not these.
 
 The tests stay in the CLI's packages, beside the unexported code they check.
 Each one calls `repotest.Require(t)` as its first statement, which skips it
-unless `PUTNAMI_CLI_REPOSITORY_TESTS=1`. `TestTheCLITestsThatReadTheRepository`, through the runner both projects
-share (`markedrun`), finds the marked tests by parsing the CLI's `_test.go` files, runs them with
-`go test` over their packages with that variable set, and reports each one as
-a subtest. `TestTheMarkerIsTheFirstStatementOfATestFunction` refuses either marker
+unless `PUTNAMI_CLI_REPOSITORY_TESTS=1`.
+`TestTheCLITestsThatReadTheRepository`, through the runner both projects share
+(`markedrun`), finds the marked tests by parsing the CLI's `_test.go` files,
+runs them with `go test` over their packages with that variable set, and
+reports each one as a subtest. The marked tests of a package whose tests hold
+process-wide state, such as the end-to-end orchestration counts, which run the
+CLI in process, cannot run in parallel inside one test binary: the runner
+compiles that package's test binary once and runs each of its marked tests in
+a process of its own, concurrently with the others (`processPerTest` names
+each such package and its state). The longest of them, whose cases run one
+after another, start first (`longestFirst`). No process runs at a lower CPU
+priority: in a gate that runs every project at once, a lower priority is lower
+than every other task's. Twenty seconds before go test's deadline the runner
+stops what still runs and fails the suite with a report of each process, the
+last thing it prints. The tests a run starts share the machine's Go caches and
+artifact store (`repotest.SharedGoCacheEnv`) instead of the ones their Putnami
+homes would each fill: both are content-addressed and safe under concurrent
+use, so a package compiles and an extension runtime builds once, or not at all
+when the run that started the suite already built it. Each test keeps a home
+of its own, and a test that needs the Go caches cold sets its own. The runner
+logs when each process ran and its CPU time.
+`TestTheMarkerIsTheFirstStatementOfATestFunction` refuses either marker
 anywhere else. The helper functions of the CLI's tests that find the
 repository root call `repotest.Reads(t)`, which fails a test that reaches one
 unmarked. The `repoRoot` globals a `TestMain` sets in the end-to-end packages
-and relative paths to sibling projects are not guarded: review keeps the
-tests that use them marked.
+and relative paths to sibling projects are not guarded: review keeps the tests
+that use them marked.
 
 A spec proof is reported by the project whose tree declares it. The marked
 tests write their `spectest.Proves` fragments to a directory of their own;
@@ -146,12 +164,18 @@ tests.
 - `internal/cli/e2e/nxdelegation.TestAnImportedNxTestWaitsForTheNxBuildAndFoldsItsKey`
 - `internal/cli/e2e/nxdelegation.TestAnNxPnpmWorkspaceImportsAndRunsItsOwnNodeTools`
 - `internal/cli/e2e/nxdelegation.TestTheWorkspaceAdoptsOnlyTheProjectsTheNxGraphLists`
-- `internal/cli/e2e/orchestration.TestAGoWorkWorkspaceWithoutNestedClientsRunTwiceExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestARunInARowReadsNoMachineFileANullDeviceNames`
+- `internal/cli/e2e/orchestration.TestATidyRunTwiceOnAnUncommittedTreeExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestATidyThatRewritesItsModuleSettlesInOneRun`
 - `internal/cli/e2e/orchestration.TestATscOutputGitDoesNotIgnoreIsRefusedOnceItKeysTheBuild`
+- `internal/cli/e2e/orchestration.TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`
 - `internal/cli/e2e/orchestration.TestAgentAttributionIsServedFromTheCacheUnderItsMessageAndOption`
+- `internal/cli/e2e/orchestration.TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask`
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`
 - `internal/cli/e2e/orchestration.TestTheColdRunGoCallsHoldTheirLedger`
 - `internal/cli/e2e/orchestration.TestTheExtensionCounts`
+- `internal/cli/e2e/orchestration.TestTheRunAfterAColdRunDoesTheWorkOfARunInARow`
 - `internal/cli/e2e/orchestration.TestThisRepositoryStartsAtItsPrecomputedKeys`
 - `internal/cli/e2e/pantsdelegation.TestAChangeToOnePantsPackageRunsItAndItsDependentsThroughPants`
 - `internal/cli/e2e/pantsdelegation.TestANestedPantsPackageRunsWithItsEdgesAcrossScopes`
@@ -210,6 +234,7 @@ tests.
 - `internal/commands/lifecycle.TestInitLanguagesFollowTheExtensionManifests`
 - `internal/commands/lifecycle.TestInitStartersNameTheirExtension`
 - `internal/commands/lifecycle.TestTheInitBriefOfTypescriptWebNamesOnlyPathsThatExist`
+- `internal/engine.TestEachEditReKeysOnlyTheEvidenceTasksThatReadIt`
 - `internal/engine.TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept`
 - `internal/engine.TestUnpublishedProjects_CloudArchivePublishIsTheProjectsOwnJob`
 - `internal/extension.TestFirstPartyDeclaredTasksConform`
@@ -222,6 +247,7 @@ tests.
 - `internal/extension.TestTheFirstPartyBatchableTasksKeepTheirTallyAndPhase`
 - `internal/extension.TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath`
 - `internal/jobs/cachekey.TestAPinMoveReKeysOnlyTheFirstPartyTasksThatReadIt`
+- `internal/jobs/cachekey.TestAProjectPatternStopsAtANestedGoModuleProject`
 - `internal/jobs/cachekey.TestClientgenTsKeyFollowsAnInstalledExtensionBiomeConfiguration`
 - `internal/jobs/cachekey.TestFirstPartyCaptureReachability`
 - `internal/jobs/cachekey.TestGoBuildKeyIgnoresADependencyForeignOptions`
@@ -237,7 +263,10 @@ tests.
 - `internal/jobs/planner.TestADroppedStepSplicesItsDependents`
 - `internal/jobs/planner.TestAGoSiteProjectPlansTheGoBuildBesideTheSiteContentGenerateStep`
 - `internal/jobs/planner.TestAPlainSiteContentProjectPlansValidateAndPackage`
+- `internal/jobs/planner.TestAPlanFromHeldUnitsIsTheColdPlanAcrossACycle`
+- `internal/jobs/planner.TestAPlanFromHeldUnitsIsTheColdPlanAfterEachConfigurationEdit`
 - `internal/jobs/planner.TestAPlanHoldsOnlyTheStepsTheProjectContextGivesWork`
+- `internal/jobs/planner.TestAPlanOfAnUnchangedTreeTakesEveryHeldUnit`
 - `internal/jobs/planner.TestAStepThatGainsWorkIsPlannedInTheNextRun`
 - `internal/jobs/planner.TestAnIdleLibraryStillCarriesItsSourcesToItsDependents`
 - `internal/jobs/planner.TestBuildPlansNoCloudJobForAProjectThatUsesNoCloudFeature`
@@ -248,6 +277,7 @@ tests.
 - `internal/jobs/planner.TestInactiveChannels_AJobWithNoChannelAlwaysPackages`
 - `internal/jobs/planner.TestInactiveChannels_IgnoresOtherCommandsAndUnmatchedProjects`
 - `internal/jobs/planner.TestInactiveChannels_NamesAProjectWithEveryChannelOff`
+- `internal/jobs/planner.TestMeasureAPlanFromHeldUnitsAgainstAColdPlan`
 - `internal/jobs/planner.TestNativeValidateGuardIsDisableable`
 - `internal/jobs/planner.TestNativeValidateGuardIsNotPlannedForAnotherCommand`
 - `internal/jobs/planner.TestNativeValidatePlansNoGeneration`
@@ -261,6 +291,7 @@ tests.
 - `internal/jobs/planner.TestPlan_GoPackageYieldsTheImageToTheRoutedPackager`
 - `internal/jobs/planner.TestPlan_PlannerConditionCommandSetIsOrderIndependent`
 - `internal/jobs/planner.TestProviderGenerationNeverOverlapsATestOfItsClient`
+- `internal/jobs/planner.TestRandomEditSequencesPlanAsColdPlans`
 - `internal/jobs/planner.TestRealTestPipelinesLeaveTheCommandLayerOutOfTheirBuildSteps`
 - `internal/jobs/planner.TestSharedExecutions_AnOrderingStepPassesItsProducersThrough`
 - `internal/jobs/planner.TestSharedExecutions_DependentsWaitForAnotherCommandsGenerator`
@@ -272,6 +303,7 @@ tests.
 - `internal/jobs/planner.TestTheGeneratedSiteContentSelectionFingerprintFollowsTheGeneratorInputs`
 - `internal/jobs/planner.TestTheGeneratedSiteContentValidationKeyFoldsTheGenerateKey`
 - `internal/jobs/planner.TestThePlanHoldsOnlyLedgeredTasks`
+- `internal/jobs/planner.TestTheSiteContentGeneratorReceivesOnlyTheEnvInputsItsProjectDeclares`
 - `internal/jobs/planner.TestTheStepsThatReadAGeneratedSiteContentSectionWaitForItsGenerateStep`
 - `internal/jobs/publication.TestARoutedImageKeepsTheDeploymentMemberKeyable`
 - `internal/jobs/publication.TestReleaseSetScopePlanningResolvesTheShippedGoOwner`
@@ -290,7 +322,7 @@ tests.
 - `internal/jobs/scheduler.TestSynchronizeFirstPartyRuntimesFromCleanArtifactStore`
 - `internal/jobs/scheduler.TestTheAPICheckKeysOnTheReleaseBaselineNotTheCommit`
 - `internal/jobs/scheduler.TestTheJobContextCarriesTheTagsTheCacheKeyHolds`
-- `internal/jobs/scheduler.TestTheShippedEmitAndDocsTasksReadTheirCuts`
+- `internal/jobs/scheduler.TestTheShippedEmitAndSpecsTasksReadTheirCuts`
 - `internal/jobs/scheduler.TestTwoLanesOnOneTreeShareTheirCacheKeys`
 - `internal/jobs/scheduler.TestTypeScriptGenerateEditOutsideItsKeyExecutesAtTheNewBinding`
 - `internal/jobs/scheduler.TestWarmSourceBoundHitsComputeTheBindingOnce`
@@ -303,6 +335,7 @@ tests.
 - `internal/jobs/toolchain.TestFirstPartyUVRuntimeResolvesTheInstallUnderThePutnamiHome`
 - `internal/jobs/toolchain.TestFirstPartyWorkspaceInstallRunsBeforeTheLockPinsItsToolchain`
 - `internal/jobs/toolchain.TestTheClientgenEmitterResolvesAnInstallThatHoldsBinBun`
+- `internal/jobs/toolchain.TestTheStackCatalogsRefuseTheirSettingsAndPassTheirMachineValues`
 - `internal/telemetry.TestCommandVocabularyMatchesFirstPartyCommands`
 - `internal/watch.TestServeFixtureAnswersTheAdvertisedProtocolVersion`
 - `internal/watch.TestServeLoop_TypedReadinessFromARealJobArmsAndReArms`

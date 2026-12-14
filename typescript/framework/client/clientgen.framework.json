@@ -140,7 +140,7 @@
           "path": "typescript/framework/client/src/runtime/sse-continuation.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "eb1ec0d6cd701efd548be143fba96e5e28a73ef6ca74d1db4170d565f9eceba9"
+          "fingerprint": "996f0d44794119c5ce847ffb23853d47f799327059362edd2dee70aa83cfbb56"
         }
       ],
       "owner": "@putnami/client",

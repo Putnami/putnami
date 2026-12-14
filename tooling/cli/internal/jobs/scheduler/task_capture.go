@@ -146,6 +146,11 @@ func sourceInputDigest(
 	commandParams map[string]any,
 	cache *store.CacheManager,
 ) (string, error) {
+	// A task that names the files it rewrites is clean when those files are
+	// as it found them: its digest reads them alone.
+	if rewrites := cachekey.DeclaredRewrites(job); len(rewrites) > 0 && !cachekey.RewritesSourcesAnywhere(job) {
+		return cache.HashFiles(filepath.Join(ws.Root, job.Project.Path), rewrites, nil, cachekey.JobConfigScope(ws, job))
+	}
 	patterns, workspacePatterns := cachekey.KeyFilePatterns(ws, job, commandParams)
 	if len(patterns) == 0 {
 		return "", fmt.Errorf(
@@ -884,7 +889,7 @@ func (s *Scheduler) lookupDeclaredEntry(
 	noop := func() {}
 
 	keyStarted := time.Now()
-	hash, err := cachekey.ComputeJobCacheHash(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache, hashCopy)
+	hash, err := s.keyOf(job, hashCopy)
 	s.cacheStats.RecordLocalKeys(keyStarted, time.Now())
 	s.waits.key(job, keyStarted)
 	if err != nil || hash == "" {

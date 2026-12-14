@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -22,9 +23,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -80,6 +84,7 @@ var Framework = Suite{Project: "@putnami/cli-repository-framework", Call: repote
 // spectest.Proves itself cannot be passed: its declaration would then be this
 // file, which no reporting project holds.
 func Run(t *testing.T, suite Suite, race bool, prove func(t *testing.T, proof Proof)) int {
+	runBegan = time.Now()
 	cliDir := filepath.Join(RepositoryRoot(t), filepath.FromSlash(CLIModuleDir))
 	marked := markedTests(t, cliDir, suite.Call)
 	if len(marked) == 0 {
@@ -87,7 +92,7 @@ func Run(t *testing.T, suite Suite, race bool, prove func(t *testing.T, proof Pr
 	}
 
 	fragmentDir := t.TempDir()
-	results, packageOutput := runMarkedTests(t, cliDir, suite, race, marked, fragmentDir)
+	results, packageOutput, stopped := runMarkedTests(t, cliDir, suite, race, marked, fragmentDir)
 	proofs := proofsByTest(t, cliDir, fragmentDir, marked)
 	declared := 0
 	for _, test := range marked {
@@ -98,6 +103,9 @@ func Run(t *testing.T, suite Suite, race bool, prove func(t *testing.T, proof Pr
 			}
 			result, ran := results[test]
 			switch {
+			case !ran && stopped != "":
+				// The report below names what held the suite; the package's output would bury it.
+				t.Fatalf("%s did not run: its process was stopped at go test's deadline", test)
 			case !ran:
 				t.Fatalf("%s did not run:\n%s", test, packageOutput[test.pkg])
 			case result.action == "fail":
@@ -106,6 +114,9 @@ func Run(t *testing.T, suite Suite, race bool, prove func(t *testing.T, proof Pr
 				t.Skipf("%s skipped:\n%s", test, result.output)
 			}
 		})
+	}
+	if stopped != "" {
+		t.Error(stopped)
 	}
 	return declared
 }
@@ -244,44 +255,433 @@ type testEvent struct {
 	Output  string
 }
 
-// runMarkedTests runs the marked tests in one go test invocation over their
-// packages, their spec fragments written to fragmentDir, and returns the
-// outcome of each, its output with the lines of its failed subtests first, and
-// the output of each package.
-func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked []markedTest, fragmentDir string) (map[markedTest]testResult, map[string]string) {
+// processPerTest names the packages whose marked tests cannot share a test
+// binary, with the process-wide state that prevents it. Their tests run one
+// after another inside a binary, since t.Parallel cannot isolate that state,
+// so each of them runs in a test process of its own instead, concurrently with
+// the others and with the go test of every other package: their package, run
+// as one binary, took most of the suite's wall time.
+var processPerTest = map[string]string{
+	CLIModulePath + "/internal/cli/e2e/orchestration": "each test runs the CLI in process: it swaps os.Stdout and " +
+		"os.Stderr, changes the working directory, and sets the environment of the runs it counts with t.Setenv",
+}
+
+// longestFirst names, longest first, the marked tests whose process holds the
+// suite's critical path: each runs its cases one after another, so it cannot
+// use more than one core for long, and it sets the suite's wall time once
+// every other process has ended. They start first. Every process keeps the
+// default CPU priority: a lower one is lower against the whole machine, not
+// against the suite alone, and in a gate that runs every project at once it
+// starved the go test of the other packages past go test's deadline. Measured
+// on 2 vCPU with the suite alone, in minutes of
+// wall time with every process running at once: TestTheExtensionCounts 5.4,
+// TestAWarmChange… 5.8 (it no longer waits for the other packages), then
+// TestTheColdRunGoCallsHoldTheirLedger 4.2 and
+// TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask 3.5; the go
+// test of the other packages took 4.9, spread over its packages.
+var longestFirst = []markedTest{
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches"},
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheExtensionCounts"},
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheFrameworkExtensionCounts"},
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheColdRunGoCallsHoldTheirLedger"},
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask"},
+}
+
+// subtestShards splits the cases of a marked test whose cases run one after
+// another, and each prepare a workspace of their own, over processes of their
+// own: a -test.run pattern of its subtests per process. The patterns of a
+// test partition every subtest name, whatever the cases are (the last one is
+// the complement of the others), so each case runs in exactly one process, and
+// a process whose pattern matches no case runs none. The cases of a process
+// still share its Putnami home; the shared cache keeps a runtime built once.
+// Each was the suite's critical path, waiting on its own runs far more than
+// computing: TestAWarmChange… 4.4 minutes, TestTheExtensionCounts 3.5, on
+// 2 vCPU with the processes above.
+var subtestShards = map[markedTest][]string{
+	// sources, the_workspace's_configuration; an_unchanged_run…,
+	// an_answer_that_moves; the four a_project's_configuration: edits.
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches"}: {
+		"^an", "^a_", "^a$|^a[^n_]", "^[^a]",
+	},
+	// The cases by name: bazel, cloud; delegated_tools_absent, go, moon; nx,
+	// pants, rush, rust; sdd, shell, turbo, typescript.
+	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheExtensionCounts"}: {
+		"^[a-c]", "^[d-m]", "^[n-r]", "^[^a-r]",
+	},
+}
+
+// mergeResults folds the outcome of one process of a test into what the
+// test's other processes reported: a failure wins, then a pass, and the test
+// skips only when every process skipped it. The output keeps every process's.
+func mergeResults(held, next testResult) testResult {
+	if held.action == "" {
+		return next
+	}
+	merged := testResult{action: held.action, output: held.output + next.output}
+	switch {
+	case held.action == "fail" || next.action == "fail":
+		merged.action = "fail"
+	case held.action == "pass" || next.action == "pass":
+		merged.action = "pass"
+	}
+	return merged
+}
+
+// testRun is one process of the marked tests: the go test of the packages
+// that share their binaries, or one marked test of a processPerTest package.
+type testRun struct {
+	cmd      *exec.Cmd
+	packages []string // the packages whose output a failure to start charges
+	label    string   // what the transcript calls the process
+	rank     int      // its place in longestFirst, len(longestFirst) when it has none
+	stderr   bytes.Buffer
+	stdout   []byte
+	err      error
+	mu       sync.Mutex // guards started and elapsed, which awaitOrReport reads
+	started  time.Time
+	elapsed  time.Duration
+}
+
+// runMarkedTests runs the marked tests, their spec fragments written to
+// fragmentDir, and returns the outcome of each, its output with the lines of
+// its failed subtests first, and the output of each package. The tests of the
+// packages processPerTest does not name run in one go test invocation over
+// their packages; each test of a package it names runs in its own process of
+// that package's test binary, compiled once. All of them run concurrently.
+func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked []markedTest, fragmentDir string) (map[markedTest]testResult, map[string]string, string) {
 	t.Helper()
+	// The marked tests share the machine's Go caches and artifact store
+	// (repotest.SharedGoCacheEnv), or fresh ones for this run where none
+	// resolves.
+	goCache, artifacts := sharedCaches(t, os.Getenv)
+	env := append(os.Environ(), repotest.Env+"="+suite.Env, spectest.FragmentDirEnv+"="+fragmentDir,
+		repotest.SharedGoCacheEnv+"="+goCache, repotest.SharedArtifactDirEnv+"="+artifacts)
+	goBin := goBinary(t)
 	packages := map[string]bool{}
 	names := map[string]bool{}
+	isolated := map[string][]markedTest{}
 	for _, test := range marked {
+		if _, ok := processPerTest[test.pkg]; ok {
+			isolated[test.pkg] = append(isolated[test.pkg], test)
+			continue
+		}
 		packages[test.pkg] = true
 		names[regexp.QuoteMeta(test.name)] = true
 	}
-	args := []string{"test", "-json", "-count=1", "-timeout=20m", "-run", "^(" + strings.Join(sortedKeys(names), "|") + ")$"}
-	if race {
-		args = append(args, "-race")
-	}
-	args = append(args, sortedKeys(packages)...)
 
-	cmd := exec.Command(goBinary(t), args...)
-	cmd.Dir = cliDir
-	cmd.Env = append(os.Environ(), repotest.Env+"="+suite.Env, spectest.FragmentDirEnv+"="+fragmentDir)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	stdout, err := cmd.Output()
+	var runs []*testRun
+	var wg sync.WaitGroup
+	start := func(run *testRun) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var stdout bytes.Buffer
+			run.cmd.Stdout = &stdout
+			run.cmd.Stderr = &run.stderr
+			inOwnGroup(run.cmd)
+			run.mu.Lock()
+			run.started = time.Now()
+			run.mu.Unlock()
+			if run.err = run.cmd.Start(); run.err == nil {
+				run.err = run.cmd.Wait()
+			}
+			run.mu.Lock()
+			run.elapsed = time.Since(run.started)
+			run.mu.Unlock()
+			run.stdout = stdout.Bytes()
+			progress("%s ended after %s, %s of CPU", run.label, run.elapsed.Round(time.Second), cpuOf(run.cmd).Round(time.Second))
+		}()
+	}
+	rank := func(test markedTest) int {
+		for i, long := range longestFirst {
+			if long == test {
+				return i
+			}
+		}
+		return len(longestFirst)
+	}
+	if len(packages) > 0 {
+		args := []string{"test", "-json", "-count=1", "-timeout=20m", "-run", "^(" + strings.Join(sortedKeys(names), "|") + ")$"}
+		if race {
+			args = append(args, "-race")
+		}
+		args = append(args, sortedKeys(packages)...)
+		cmd := exec.Command(goBin, args...)
+		cmd.Dir = cliDir
+		cmd.Env = env
+		runs = append(runs, &testRun{cmd: cmd, packages: sortedKeys(packages), label: "the go test of the other packages", rank: len(longestFirst)})
+	}
+	binDir := t.TempDir()
+	var compileMu sync.Mutex
+	compileFailures := map[string]string{}
+	var compiles sync.WaitGroup
+	isolatedRuns := map[string][]*testRun{}
+	for _, pkg := range sortedIsolated(isolated) {
+		binary := filepath.Join(binDir, strings.ReplaceAll(strings.TrimPrefix(pkg, CLIModulePath+"/"), "/", "_")+".test")
+		compiles.Add(1)
+		go func() {
+			defer compiles.Done()
+			args := []string{"test", "-c", "-o", binary}
+			if race {
+				args = append(args, "-race")
+			}
+			cmd := exec.Command(goBin, append(args, pkg)...)
+			cmd.Dir = cliDir
+			cmd.Env = env
+			compiling := time.Now()
+			out, err := cmd.CombinedOutput()
+			progress("compiled %s in %s, %s of CPU", pkg, time.Since(compiling).Round(time.Second), cpuOf(cmd).Round(time.Second))
+			if err != nil {
+				compileMu.Lock()
+				compileFailures[pkg] = fmt.Sprintf("go test -c %s: %v\n%s", pkg, err, out)
+				compileMu.Unlock()
+			}
+		}()
+		dir := filepath.Join(cliDir, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(pkg, CLIModulePath), "/")))
+		for _, test := range isolated[pkg] {
+			shards := subtestShards[test]
+			if len(shards) == 0 {
+				shards = []string{""}
+			}
+			for _, shard := range shards {
+				pattern, label := "^"+regexp.QuoteMeta(test.name)+"$", test.String()
+				if shard != "" {
+					pattern += "/" + shard
+					label += "/" + shard
+				}
+				// go test runs a test binary in its package directory, with
+				// these flags; test2json turns its output into go test -json's.
+				cmd := exec.Command(goBin, "tool", "test2json", "-t", "-p", pkg, binary,
+					"-test.v=test2json", "-test.paniconexit0", "-test.timeout=20m", "-test.run", pattern)
+				cmd.Dir = dir
+				cmd.Env = env
+				isolatedRuns[pkg] = append(isolatedRuns[pkg], &testRun{cmd: cmd, packages: []string{pkg}, label: label, rank: rank(test)})
+			}
+		}
+	}
+	// The processes of a package start once its binary is built, and every
+	// process starts in longestFirst's order.
+	compiles.Wait()
+	for _, pkg := range sortedIsolated(isolated) {
+		if _, failed := compileFailures[pkg]; failed {
+			continue
+		}
+		runs = append(runs, isolatedRuns[pkg]...)
+	}
+	sort.SliceStable(runs, func(i, j int) bool { return runs[i].rank < runs[j].rank })
+	for _, run := range runs {
+		start(run)
+	}
+	stopped := awaitOrStop(t, runs, &wg)
+
+	// When each process ran, so a slow suite names its critical path.
+	var begun time.Time
+	for _, run := range runs {
+		if begun.IsZero() || run.started.Before(begun) {
+			begun = run.started
+		}
+	}
+	for _, run := range runs {
+		from := run.started.Sub(begun)
+		t.Logf("%s ran from %s to %s, %s of CPU", run.label, from.Round(time.Second), (from + run.elapsed).Round(time.Second), cpuOf(run.cmd).Round(time.Second))
+	}
+
+	results := map[markedTest]testResult{}
+	packageOutput := map[string]string{}
+	for _, run := range runs {
+		if run.err != nil {
+			var exited *exec.ExitError
+			if !errors.As(run.err, &exited) {
+				t.Fatalf("%s: %v\n%s", strings.Join(run.cmd.Args, " "), run.err, run.stderr.String())
+			}
+		}
+		runResults, runOutput := foldTestEvents(run.stdout, marked)
+		for test, result := range runResults {
+			results[test] = mergeResults(results[test], result)
+		}
+		for pkg, out := range runOutput {
+			packageOutput[pkg] += out
+		}
+		if run.stderr.Len() > 0 {
+			for _, pkg := range run.packages {
+				packageOutput[pkg] += run.stderr.String()
+			}
+		}
+	}
+	for pkg, failure := range compileFailures {
+		packageOutput[pkg] += failure
+	}
+	return results, packageOutput, stopped
+}
+
+// sharedCaches resolves the Go cache root and the artifact store of the
+// machine the suite runs on, as the run that started it placed them: the Go
+// cache root its go test was given (PUTNAMI_GO_CACHE_DIR, or the directory of
+// a GOCACHE named build whose GOMODCACHE is its sibling mod), and the artifact
+// store (PUTNAMI_ARTIFACT_DIR, else the artifacts of PUTNAMI_HOME or of the
+// user's Putnami home). What does not resolve is a fresh directory of this run.
+func sharedCaches(t *testing.T, getenv func(string) string) (goCache, artifacts string) {
+	t.Helper()
+	goCache = getenv("PUTNAMI_GO_CACHE_DIR")
+	if build := getenv("GOCACHE"); goCache == "" && filepath.Base(build) == "build" &&
+		getenv("GOMODCACHE") == filepath.Join(filepath.Dir(build), "mod") {
+		goCache = filepath.Dir(build)
+	}
+	artifacts = getenv("PUTNAMI_ARTIFACT_DIR")
+	if home := getenv("PUTNAMI_HOME"); artifacts == "" && home != "" {
+		artifacts = filepath.Join(home, "artifacts")
+	}
+	if home, err := os.UserHomeDir(); artifacts == "" && err == nil {
+		artifacts = filepath.Join(home, ".putnami", "artifacts")
+	}
+	if goCache == "" || artifacts == "" {
+		fresh := writableTempDir(t)
+		if goCache == "" {
+			goCache = filepath.Join(fresh, "go")
+		}
+		if artifacts == "" {
+			artifacts = filepath.Join(fresh, "artifacts")
+		}
+	}
+	return goCache, artifacts
+}
+
+// writableTempDir is a temporary directory removed after the test even when
+// it holds read-only files, as the Go module cache does.
+func writableTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "markedrun-shared-cache-")
 	if err != nil {
-		var exited *exec.ExitError
-		if !errors.As(err, &exited) {
-			t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, stderr.String())
-		}
+		t.Fatalf("create the shared cache: %v", err)
 	}
+	t.Cleanup(func() {
+		_ = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+			if err == nil && entry.IsDir() {
+				_ = os.Chmod(path, 0o755)
+			}
+			return nil
+		})
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("remove the shared cache: %v", err)
+		}
+	})
+	return dir
+}
 
-	results, packageOutput := foldTestEvents(stdout, marked)
-	if stderr.Len() > 0 {
-		for pkg := range packages {
-			packageOutput[pkg] += stderr.String()
+// deadlineMargin is how long before go test's deadline the runner stops the
+// processes still running and reports them: go test's own timeout panics
+// with a stack dump that buries which process held the suite.
+const deadlineMargin = 20 * time.Second
+
+// awaitOrStop waits for every run, or, when go test's deadline comes within
+// deadlineMargin first, stops the runs still going and returns a report that
+// names each and how long it ran, which Run states last, where a report that
+// keeps the end of a long output reads it. The suite fails either way; this
+// way it says why.
+func awaitOrStop(t *testing.T, runs []*testRun, wg *sync.WaitGroup) string {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	deadline, ok := t.Deadline()
+	if !ok {
+		<-done
+		return ""
+	}
+	select {
+	case <-done:
+		return ""
+	case <-time.After(time.Until(deadline) - deadlineMargin):
+	}
+	var running []string
+	for _, run := range runs {
+		run.mu.Lock()
+		started, ended := run.started, run.elapsed > 0
+		run.mu.Unlock()
+		if ended || started.IsZero() {
+			continue
+		}
+		running = append(running, fmt.Sprintf("%s (running for %s)", run.label, time.Since(started).Round(time.Second)))
+		stopGroup(run.cmd)
+	}
+	<-done
+	for _, run := range runs {
+		if len(run.packages) > 1 {
+			if unfinished := unfinishedTests(run.stdout); len(unfinished) > 0 {
+				running = append(running, "  in "+run.label+", still running: "+strings.Join(unfinished, ", "))
+			}
 		}
 	}
-	return results, packageOutput
+	var ended []string
+	for _, run := range runs {
+		if run.elapsed > 0 && !slices.ContainsFunc(running, func(line string) bool { return strings.HasPrefix(line, run.label+" (") }) {
+			ended = append(ended, fmt.Sprintf("%s (%s, %s of CPU)", run.label, run.elapsed.Round(time.Second), cpuOf(run.cmd).Round(time.Second)))
+		}
+	}
+	return fmt.Sprintf("go test's deadline was %s away and these processes still ran, so they were stopped:\n%s\nthese had ended:\n%s",
+		deadlineMargin, strings.Join(running, "\n"), strings.Join(ended, "\n"))
+}
+
+// unfinishedTests reads a go test -json stream that was stopped and names the
+// tests that had started and not ended, by package.
+func unfinishedTests(stdout []byte) []string {
+	open := map[string]bool{}
+	var order []string
+	scanner := bufio.NewScanner(bytes.NewReader(stdout))
+	scanner.Buffer(make([]byte, 0, 1<<20), 64<<20)
+	for scanner.Scan() {
+		var event testEvent
+		if json.Unmarshal(scanner.Bytes(), &event) != nil || event.Test == "" || strings.Contains(event.Test, "/") {
+			continue
+		}
+		key := strings.TrimPrefix(event.Package, CLIModulePath+"/") + "." + event.Test
+		switch event.Action {
+		case "run":
+			if !open[key] {
+				order = append(order, key)
+			}
+			open[key] = true
+		case "pass", "fail", "skip":
+			open[key] = false
+		}
+	}
+	var unfinished []string
+	for _, key := range order {
+		if open[key] {
+			unfinished = append(unfinished, key)
+		}
+	}
+	return unfinished
+}
+
+// progress writes one line to the standard error of the test binary as it
+// happens: a suite that a timeout stops prints none of its t.Log lines, and
+// these say which process held it.
+func progress(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "markedrun %s: "+format+"\n", append([]any{time.Since(runBegan).Round(time.Second)}, args...)...)
+}
+
+// runBegan is when Run began, the origin of the progress lines.
+var runBegan = time.Now()
+
+// cpuOf is the CPU time the ended command and the processes it waited for
+// used.
+func cpuOf(cmd *exec.Cmd) time.Duration {
+	if cmd.ProcessState == nil {
+		return 0
+	}
+	return cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
+}
+
+func sortedIsolated(isolated map[string][]markedTest) []string {
+	keys := make([]string, 0, len(isolated))
+	for key := range isolated {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // foldTestEvents reads the `go test -json` stream of the marked tests: the

@@ -28,6 +28,10 @@
     {
       "id": "packaged-routes",
       "text": "A compiled executable of a built application serves the generated routes module its build registered, without reading the project's .gen from disk."
+    },
+    {
+      "id": "path-rules",
+      "text": "The emitted route code builds no function or literal per request and uses no spread, map, filter, Object.entries, async, try/finally or optional chaining; a line that does names why, in an `exception:` comment."
     }
   ]
 }

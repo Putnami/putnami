@@ -20,8 +20,11 @@ import (
 const (
 	testModuleOrigin  = "go.putnami.dev"
 	testModulePattern = testModuleOrigin + "/*"
-	testOriginEnv     = goRegistryURLEnvVar + "=https://" + testModuleOrigin
 )
+
+// testOriginEnv names, as PUTNAMI_WORKSPACE_ROOT, a workspace whose
+// registries.go.origin is testModuleOrigin; TestMain writes it.
+var testOriginEnv string
 
 func writeGoWork(t *testing.T, dir string) string {
 	t.Helper()
@@ -250,104 +253,56 @@ func TestGoCommandEnvNeverLeadsWithTheModuleOrigin(t *testing.T) {
 	}
 }
 
-func TestGoCommandEnvRepairsInheritedOriginLeadingProxy(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-toolchain", "an-inherited-origin-leading-proxy-chain-is-repaired")
-	env := GoCommandEnv([]string{
-		testOriginEnv,
-		"GOPROXY=https://" + testModuleOrigin + ",https://proxy.golang.org,direct",
-		"GONOPROXY=corp.example/*",
-	}, "")
-
-	if got, want := envValue(env, "GOPROXY"), defaultGoProxy; got != want {
-		t.Fatalf("GOPROXY = %q, want repaired default %q", got, want)
-	}
-	if got, want := envValue(env, "GONOPROXY"), "corp.example/*,"+testModulePattern; got != want {
-		t.Fatalf("GONOPROXY = %q, want %q", got, want)
-	}
-}
-
-// TestGoCommandEnvLeavesCallerProxyRoutingIntact pins the other half of that
-// contract. GONOPROXY ships with our default GOPROXY and only with it: a caller
-// that names a proxy — the publish smoke test against a token-authenticated
-// registry, a job pinned to a local fixture — expects it to serve
-// go.putnami.dev/* as well.
-func TestGoCommandEnvLeavesCallerProxyRoutingIntact(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-toolchain", "caller-supplied-proxy-routing-is-left-intact")
-	env := GoCommandEnv([]string{testOriginEnv, "GOPROXY=https://registry.example.test,off"}, "")
-
-	// "none", not "": Go falls GONOPROXY back to GOPRIVATE whenever GONOPROXY is
-	// empty, and GOPRIVATE can come from Go's own env file, which this process
-	// environment cannot see. An empty value would let a developer's
-	// `go env -w GOPRIVATE=<origin>/*` bypass the proxy the caller just chose.
-	if got, want := envValue(env, "GONOPROXY"), "none"; got != want {
-		t.Fatalf("GONOPROXY = %q, want %q: the caller's proxy must serve the origin's modules", got, want)
-	}
-}
-
-// TestGoCommandEnvOverridesFileLevelPrivateRouting is the regression proof for
-// that fallback. A developer machine carrying `GOPRIVATE=<origin>/*` in
-// `go env -w` sent a job whose caller named a fixture proxy straight to the real
-// origin, which answered 401. The process environment cannot see or edit Go's
-// env file, so the only fix is emitting a non-empty GONOPROXY.
-func TestGoCommandEnvOverridesFileLevelPrivateRouting(t *testing.T) {
-	env := GoCommandEnv([]string{testOriginEnv, "GOPROXY=file:///tmp/fixture-proxy"}, "")
-
-	if got := envValue(env, "GONOPROXY"); got == "" {
-		t.Fatal("GONOPROXY is empty; Go would fall back to a file-level GOPRIVATE and bypass the fixture proxy")
-	}
-	if got := envValue(env, "GONOPROXY"); strings.Contains(got, testModuleOrigin) {
-		t.Fatalf("GONOPROXY = %q, want the origin routed through the caller's proxy", got)
-	}
-}
-
-// TestGoCommandEnvDropsInheritedNoProxyWhenCallerNamesAProxy covers the pairing
-// surviving process inheritance. An outer job exports the companion GONOPROXY;
-// a descendant that sets only GOPROXY inherits it and would keep routing
-// go.putnami.dev/* past the very proxy it just chose. Patterns the caller owns
-// stay put.
-func TestGoCommandEnvDropsInheritedNoProxyWhenCallerNamesAProxy(t *testing.T) {
-	env := GoCommandEnv([]string{
-		testOriginEnv,
-		"GOPROXY=http://127.0.0.1:8080",
-		"GONOPROXY=corp.example/*," + testModulePattern + ",other.example/*",
-	}, "")
-
-	if got, want := envValue(env, "GONOPROXY"), "corp.example/*,other.example/*"; got != want {
-		t.Fatalf("GONOPROXY = %q, want %q", got, want)
-	}
-}
-
-func TestGoCommandEnvPreservesExplicitCredentialAndProxySettings(t *testing.T) {
-	spectest.Proves(t, "go/go-project-toolchain", "managed-toolchain", "explicit-credential-and-proxy-settings-are-preserved")
-	env := GoCommandEnv([]string{
-		"HOME=/home/ignored",
-		"PUTNAMI_HOME=/putnami/ignored",
+// TestGoCommandEnvRoutesModulesFromRegistriesOnly pins the routing of every go
+// command to the effective registries.go entry: an inherited GOPROXY,
+// GOPRIVATE, GONOPROXY, GONOSUMDB or GOSUMDB never reaches it, and the
+// private and sumdb entries set GOPRIVATE, GONOPROXY, GONOSUMDB and GOSUMDB.
+func TestGoCommandEnvRoutesModulesFromRegistriesOnly(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "registries", "private-and-sumdb-reach-every-go-command")
+	spectest.Proves(t, "go/go-environment", "registries-key-the-tidy", "a-registry-change-re-keys-build-tidy-only")
+	inherited := []string{
 		"NETRC=/caller/.netrc",
-		testOriginEnv,
-		"GOPROXY=https://proxy.example.test,direct",
-		"GONOPROXY=corp.example/*",
-		"GONOSUMDB=corp.example/*,go.putnami.dev/*",
+		"GOPROXY=https://inherited.example.test,direct",
+		"GOPRIVATE=inherited.example/*",
+		"GONOPROXY=inherited.example/*",
+		"GONOSUMDB=inherited.example/*",
+		"GOSUMDB=inherited.example.test",
 		"GOTOOLCHAIN=auto",
-	}, "")
-
-	// GONOPROXY stays untouched: the caller named a proxy and expects it to
-	// serve go.putnami.dev/* too. Injecting our pattern would route those
-	// modules past the very proxy the caller selected.
-	for _, want := range []string{
-		"NETRC=/caller/.netrc",
-		"GOPROXY=https://proxy.example.test,direct",
-		"GONOPROXY=corp.example/*",
-		"GONOSUMDB=corp.example/*,go.putnami.dev/*",
-		"GOTOOLCHAIN=local",
+	}
+	registries := []byte(`{"go":{"origin":"https://go.acme.test","proxy":["https://mirror.acme.test","direct"],` +
+		`"private":["corp.example/*","git.corp.example"],"sumdb":"sum.corp.example"}}`)
+	env := GoCommandEnvFor(inherited, "", registries)
+	for key, want := range map[string]string{
+		"NETRC":       "/caller/.netrc",
+		"GOPROXY":     "https://mirror.acme.test,direct",
+		"GOPRIVATE":   "corp.example/*,git.corp.example",
+		"GONOPROXY":   "corp.example/*,git.corp.example,go.acme.test/*",
+		"GONOSUMDB":   "corp.example/*,git.corp.example,go.acme.test/*",
+		"GOSUMDB":     "sum.corp.example",
+		"GOTOOLCHAIN": "local",
 	} {
-		if !slices.Contains(env, want) {
-			t.Errorf("GoCommandEnv missing preserved/normalized %q: %v", want, env)
+		if got := envValue(env, key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+		if n := envKeyCount(env, key); n != 1 {
+			t.Errorf("%s entries = %d, want exactly 1: %v", key, n, env)
 		}
 	}
-	for _, key := range []string{"NETRC", "GOPROXY", "GONOPROXY", "GONOSUMDB", "GOTOOLCHAIN"} {
-		if got := envKeyCount(env, key); got != 1 {
-			t.Errorf("%s entries = %d, want exactly 1: %v", key, got, env)
+
+	// An entry without private, sumdb or origin unsets what it does not
+	// declare.
+	bare := GoCommandEnvFor(inherited, "", []byte(`{"go":{"proxy":["https://mirror.acme.test"]}}`))
+	for _, key := range []string{"GOPRIVATE", "GONOPROXY", "GONOSUMDB", "GOSUMDB"} {
+		if n := envKeyCount(bare, key); n != 0 {
+			t.Errorf("%s entries = %d, want none: the entry declares none: %v", key, n, bare)
 		}
+	}
+	if got := envValue(bare, "GOPROXY"); got != "https://mirror.acme.test" {
+		t.Errorf("GOPROXY = %q, want the declared chain", got)
+	}
+	// sumdb off disables the checksum database.
+	if got := envValue(GoCommandEnvFor(nil, "", []byte(`{"go":{"sumdb":"off"}}`)), "GOSUMDB"); got != "off" {
+		t.Errorf("GOSUMDB = %q, want off", got)
 	}
 }
 
@@ -463,11 +418,9 @@ func TestRegistryCredentialHost(t *testing.T) {
 		t.Errorf("undeclared origin host = %q, want empty", got)
 	}
 	// A bare host (the shape a human writes) and an https URL agree.
-	if got := RegistryCredentialHost([]string{goRegistryURLEnvVar + "=Vanity.Example.Test"}, ""); got != "vanity.example.test" {
+	if got := hostOfRegistryURL("Vanity.Example.Test"); got != "vanity.example.test" {
 		t.Errorf("bare declared host = %q, want vanity.example.test", got)
 	}
-	// The environment wins over the workspace file, exactly as moduleOriginHost
-	// resolves it inside GoCommandEnv.
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, workspaceConfigFile),
 		[]byte(`{"registries":{"go":{"origin":"https://modules.example.test"}}}`), 0o644); err != nil {
@@ -499,13 +452,10 @@ func envKeyCount(env []string, key string) int {
 // Putnami's: repaired proxy chain, companion GONOPROXY, checksum exclusion.
 func TestGoCommandEnvHonorsAnyDeclaredVanityHost(t *testing.T) {
 	const host = "go.acme.test"
-	env := GoCommandEnv([]string{
-		goRegistryURLEnvVar + "=https://" + host,
-		"GOPROXY=https://" + host + ",https://proxy.golang.org,direct",
-	}, "")
+	env := GoCommandEnvFor(nil, "", []byte(`{"go":{"origin":"https://`+host+`","proxy":["https://`+host+`","https://proxy.golang.org","direct"]}}`))
 
 	if got, want := envValue(env, "GOPROXY"), defaultGoProxy; got != want {
-		t.Errorf("GOPROXY = %q, want repaired default %q", got, want)
+		t.Errorf("GOPROXY = %q, want the chain without the origin %q", got, want)
 	}
 	for _, key := range []string{"GONOPROXY", "GONOSUMDB"} {
 		if got, want := envValue(env, key), host+"/*"; got != want {
@@ -523,7 +473,7 @@ func TestGoCommandEnvHonorsAnyDeclaredVanityHost(t *testing.T) {
 // TestGoCommandEnvInjectsNothingWithoutADeclaredOrigin covers the workspace that
 // has no vanity server at all. Injecting a pattern there would exclude modules
 // from the checksum database that genuinely belong in it, so the correct
-// behavior is stock Go: no GONOPROXY, no GONOSUMDB, caller proxy untouched.
+// behavior is stock Go: no GONOPROXY, no GONOSUMDB, the public proxy chain.
 func TestGoCommandEnvInjectsNothingWithoutADeclaredOrigin(t *testing.T) {
 	env := GoCommandEnv([]string{
 		workspaceRootEnvVar + "=" + t.TempDir(),
@@ -535,15 +485,14 @@ func TestGoCommandEnvInjectsNothingWithoutADeclaredOrigin(t *testing.T) {
 			t.Errorf("%s = %q, want empty with no declared origin", key, got)
 		}
 	}
-	if got, want := envValue(env, "GOPROXY"), "https://proxy.example.test,direct"; got != want {
-		t.Errorf("GOPROXY = %q, want the caller's value %q", got, want)
+	if got, want := envValue(env, "GOPROXY"), defaultGoProxy; got != want {
+		t.Errorf("GOPROXY = %q, want the public default %q, not the inherited value", got, want)
 	}
 }
 
 // TestGoCommandEnvReadsTheOriginFromTheWorkspaceFile pins the declaration a
-// consumer actually writes. GO_REGISTRY_URL is the publish-time form; a build
-// job has only the workspace root, so the workspace file must carry the same
-// declaration or every non-publish invocation loses the protection.
+// consumer actually writes: a job has the workspace root, and the workspace
+// file carries the declaration.
 func TestGoCommandEnvReadsTheOriginFromTheWorkspaceFile(t *testing.T) {
 	root := t.TempDir()
 	config := `{"registries":{"go":{"origin":"https://go.acme.test"}}}`
@@ -558,26 +507,6 @@ func TestGoCommandEnvReadsTheOriginFromTheWorkspaceFile(t *testing.T) {
 	}
 	if got, want := envValue(env, "GONOSUMDB"), "go.acme.test/*"; got != want {
 		t.Errorf("GONOSUMDB = %q, want %q from the workspace declaration", got, want)
-	}
-}
-
-// TestGoCommandEnvPrefersTheEnvironmentDeclaration keeps the publish path
-// authoritative: a job that names its registry explicitly must not be
-// overridden by the workspace default.
-func TestGoCommandEnvPrefersTheEnvironmentDeclaration(t *testing.T) {
-	root := t.TempDir()
-	config := `{"registries":{"go":{"origin":"https://go.workspace.test"}}}`
-	if err := os.WriteFile(filepath.Join(root, workspaceConfigFile), []byte(config), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	env := GoCommandEnv([]string{
-		workspaceRootEnvVar + "=" + root,
-		goRegistryURLEnvVar + "=https://go.job.test",
-	}, "")
-
-	if got, want := envValue(env, "GONOPROXY"), "go.job.test/*"; got != want {
-		t.Errorf("GONOPROXY = %q, want the job's declaration %q", got, want)
 	}
 }
 
@@ -675,12 +604,7 @@ func TestContextWithoutAGoEntryKeepsTheWorkspaceDeclaration(t *testing.T) {
 // must also clear it.
 func useContextRegistriesForTest(t *testing.T, registries []byte) {
 	t.Helper()
-	UseContextRegistries(registries)
-	t.Cleanup(func() {
-		declaredGoRegistryMu.Lock()
-		defer declaredGoRegistryMu.Unlock()
-		contextGoRegistries = nil
-	})
+	t.Cleanup(UseContextRegistries(registries))
 }
 
 // TestModuleDownloadsDisabledReadsTheLeadingProxyEntry pins the predicate the
@@ -716,25 +640,21 @@ func TestModuleDownloadsDisabledReadsTheLeadingProxyEntry(t *testing.T) {
 	}
 }
 
-// TestGoCommandEnvPreservesDisabledModuleDownloads pins the agreement between
-// the value a `go` command observes and the value a cache key hashes. GOPROXY is
-// a declared cache-key input of build-tidy, and the key hashes the INHERITED
-// value; the tidy phase reads the resolved one. An inherited `off` must survive
-// resolution, whether or not the workspace declares a module origin, or the key
-// and the behavior it describes are computed from two different strings.
-func TestGoCommandEnvPreservesDisabledModuleDownloads(t *testing.T) {
+// TestGoCommandEnvTurnsDownloadsOffFromRegistriesOrTheOfflineSignal pins the
+// agreement between the value a `go` command observes and the inputs
+// build-tidy's key reads: its registries entry and the offline signal. An
+// inherited GOPROXY=off does not reach the command; a declared `off` chain or
+// the offline signal does.
+func TestGoCommandEnvTurnsDownloadsOffFromRegistriesOrTheOfflineSignal(t *testing.T) {
 	spectest.Proves(t, "go/go-project-toolchain", "tidy",
-		"an-inherited-off-survives-environment-resolution")
-	for _, env := range [][]string{
-		{"GOPROXY=off"},
-		{testOriginEnv, "GOPROXY=off"},
-	} {
-		resolved := GoCommandEnv(env, "")
-		if got := envValue(resolved, "GOPROXY"); got != "off" {
-			t.Errorf("GoCommandEnv(%v) GOPROXY = %q, want the inherited \"off\"", env, got)
-		}
-		if !ModuleDownloadsDisabled(resolved) {
-			t.Errorf("GoCommandEnv(%v) no longer disables module downloads", env)
-		}
+		"a-declared-or-offline-off-reaches-the-go-command")
+	if ModuleDownloadsDisabled(GoCommandEnv([]string{workspaceRootEnvVar + "=" + t.TempDir(), "GOPROXY=off"}, "")) {
+		t.Error("an inherited GOPROXY=off reached the go command; registries.go.proxy decides it")
+	}
+	if !ModuleDownloadsDisabled(GoCommandEnvFor(nil, "", []byte(`{"go":{"proxy":["off"]}}`))) {
+		t.Error("a declared off chain does not disable module downloads")
+	}
+	if !ModuleDownloadsDisabled(GoCommandEnv([]string{testOriginEnv, offlineSignal}, "")) {
+		t.Error("the offline signal does not disable module downloads")
 	}
 }

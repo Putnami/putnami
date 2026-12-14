@@ -184,7 +184,8 @@
           "from": "project",
           "files": [
             "bazel:test"
-          ]
+          ],
+          "nestedProjects": true
         }
       },
       "cache": {
@@ -207,7 +208,8 @@
           "from": "project",
           "files": [
             "bazel:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -262,7 +264,8 @@
           "from": "project",
           "files": [
             "bazel:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

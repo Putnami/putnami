@@ -242,3 +242,19 @@ var (
 	resolveProjectIdentity = model.ResolveProjectIdentity
 	traceChangeImpact      = model.TraceChangeImpact
 )
+
+// --- Nested projects ---
+
+// NestedProjectRoots returns the outermost project roots nested in a project.
+var NestedProjectRoots = model.NestedProjectRoots
+
+// NestedProjectStops returns the exclusions that stop a pattern set at the
+// nested roots none of its patterns names.
+var NestedProjectStops = model.NestedProjectStops
+
+// UnderNestedRoot returns the nested root a project-relative path lies under.
+var UnderNestedRoot = model.UnderNestedRoot
+
+// StopAtNestedRoots returns a project's patterns with the stops at its nested
+// roots, unless the task reads below them.
+var StopAtNestedRoots = model.StopAtNestedRoots

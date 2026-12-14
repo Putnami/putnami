@@ -61,7 +61,7 @@
     },
     {
       "id": "spec-gate",
-      "text": "The spec gate plans declared producers, judges only in-scope observations, names duplicates, spares other hosts' and environments' checks, records empty verdicts and fails on selected errors."
+      "text": "The gate plans declared producers, judges only in-scope reports and proofs, names duplicates, spares other hosts' and environments' checks, records empty verdicts, fails on selected errors."
     },
     {
       "id": "publish-channels",
@@ -123,6 +123,8 @@
     "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md",
     "tooling/cli/doc/adr/an-unreachable-machine-supervisor-stops.md",
     "tooling/cli/doc/adr/a-cached-task-keys-the-change-history-it-reads.md",
-    "tooling/cli/doc/adr/an-unchanged-run-of-a-go-work-workspace-executes-no-task.md"
+    "tooling/cli/doc/adr/an-unchanged-run-of-a-go-work-workspace-executes-no-task.md",
+    "tooling/cli/doc/adr/a-run-without-the-machine-process-keys-only-what-changed.md",
+    "tooling/cli/doc/adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md"
   ]
 }

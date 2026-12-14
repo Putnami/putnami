@@ -162,6 +162,36 @@ those caches: `putnami cache gc` fans out to its `cache-gc` command, which
 bounds each of them to 10 GiB by default. CI should persist the cache directory
 rather than `node_modules`.
 
+## Package manager settings
+
+A setting that changes the layout an install produces is written in the
+package manager's own committed file, never in your shell: a different value
+in the shell stops the run and names the file and the entry to write.
+
+| Shell variable | Write instead |
+|----------------|---------------|
+| `YARN_NODE_LINKER`, `YARN_PNP_MODE`, `YARN_NM_HOISTING_LIMITS` | `nodeLinker`, `pnpMode`, `nmHoistingLimits` in `.yarnrc.yml` |
+| `YARN_ENABLE_SCRIPTS`, `YARN_ENABLE_IMMUTABLE_INSTALLS`, `YARN_CHECKSUM_BEHAVIOR` | `enableScripts`, `enableImmutableInstalls`, `checksumBehavior` in `.yarnrc.yml` |
+| `YARN_RC_FILENAME` | the file name `.yarnrc.yml` |
+| `npm_config_node_linker`, `npm_config_shamefully_hoist` | `node-linker`, `shamefully-hoist` in `.npmrc` |
+| `npm_config_public_hoist_pattern`, `npm_config_hoist_pattern` | `public-hoist-pattern`, `hoist-pattern` in `.npmrc` |
+| `npm_config_ignore_scripts`, `npm_config_frozen_lockfile` | `ignore-scripts`, `frozen-lockfile` in `.npmrc` |
+
+Where packages come from is not a setting: the lockfile (`bun.lock`,
+`package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`) records the integrity
+hash of every package, and the install refuses a mismatch. So
+`BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY`, `npm_config_registry`,
+`YARN_NPM_REGISTRY_SERVER`, `COREPACK_NPM_REGISTRY`, `GIT_SSH_COMMAND` and the
+package managers' own proxies (`YARN_HTTP_PROXY`, `YARN_HTTPS_PROXY`,
+`npm_config_proxy`, `npm_config_https_proxy`, `npm_config_noproxy`) reach
+the tasks that declare the network effect, such as the fetch and the install,
+and stay out of every key. The caches and homes of the package managers
+(`BUN_INSTALL_CACHE_DIR`, `PNPM_HOME`, `COREPACK_HOME`, `YARN_CACHE_FOLDER` and
+the like) reach the tasks too, out of the keys. Registry tokens
+(`NPM_TOKEN`, `NODE_AUTH_TOKEN`, `BUN_CONFIG_TOKEN`, `YARN_NPM_AUTH_TOKEN` and
+the user `.npmrc` that `NPM_CONFIG_USERCONFIG` names) reach only the tasks that
+declare the network effect, never a key.
+
 ## Private registries: credentials at install time
 
 `@putnami/*` packages live on a private registry. Before the install runs, the

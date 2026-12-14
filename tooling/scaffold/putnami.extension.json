@@ -1,7 +1,39 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/scaffold",
-  "cliContract": 4,
+  "cliContract": 40,
+  "environment": {},
+  "runtime": {
+    "executable": "compiled/putnami-scaffold",
+    "toolchains": {
+      "runtimeCompiler": {
+        "lock": "go",
+        "candidates": [
+          { "from": "environment", "environment": "GOROOT", "path": "bin/go" },
+          { "from": "path", "path": "go" },
+          { "from": "putnami-home", "path": "toolchains/go/go-{version}/go/bin/go" }
+        ],
+        "probe": {
+          "args": ["env", "GOVERSION"],
+          "expect": "go{version}",
+          "unset": ["GOROOT"],
+          "environment": { "GOTOOLCHAIN": "local" },
+          "self": { "args": ["env", "GOROOT"], "path": "bin/go" }
+        },
+        "environment": {
+          "GOROOT": { "from": "ancestor", "levels": 2 },
+          "GOTOOLCHAIN": { "from": "literal", "value": "local" }
+        },
+        "prependPath": true
+      }
+    },
+    "prepare": {
+      "command": "{extensionRoot}/bin/prepare",
+      "args": ["--output", "{runtimeOutput}"],
+      "inputs": ["bin/prepare", "cmd/**", "go.mod", "go.sum", "internal/**"],
+      "toolchains": ["runtimeCompiler"]
+    }
+  },
   "commands": {
     "package": {
       "description": "Package a content project into a distributable archive: a project template, or a content-only extension that declares agentContent.",
@@ -27,9 +59,9 @@
   },
   "tasks": {
     "package-content": {
-      "description": "Package a content project into a distributable .tar.gz: a project template (selected by putnami.template.json), or a content-only extension (selected by a putnami.extension.json that declares agentContent, packaged once per registry platform key with identical bytes). One task rather than two because both write the same archive directory and every output has exactly one owner; a project carries one content form, two forms fail the task, and the task skips when it carries none. Ownership decision: it owns <command-output>/archives, the same subpath the Go extension's package-archives owns in ITS manifest — the two never meet, because a project applies one of the two extensions: @putnami/contributor declares agent content but ships a compiled runtime, so it is not a content-only extension and applies the Go extension, not this one. It owns <command-output>/metadata.json for the same reason: the archive publication manifest the archive uploader reads has one writer per project, and for a content project that writer is this task. Its channel record goes inside archives/, beside the archive it describes, so both documents are restored by this task's own declaration. Template staging happens in a temp directory that is removed before the task returns, so it is never an output; the task shells out only to cp and tar and therefore declares no effects at all.",
+      "description": "Package a content project into a distributable .tar.gz: a project template (selected by putnami.template.json), or a content-only extension (selected by a putnami.extension.json that declares agentContent, packaged once per registry platform key with identical bytes). One task rather than two because both write the same archive directory and every output has exactly one owner; a project carries one content form, two forms fail the task, and the task skips when it carries none. Ownership decision: it owns <command-output>/archives, the same subpath the Go extension's package-archives owns in ITS manifest — the two never meet, because a project applies one of the two extensions: @putnami/contributor declares agent content but ships a compiled runtime, so it is not a content-only extension and applies the Go extension, not this one. It owns <command-output>/metadata.json for the same reason: the archive publication manifest the archive uploader reads has one writer per project, and for a content project that writer is this task. Its channel record goes inside archives/, beside the archive it describes, so both documents are restored by this task's own declaration. Template staging happens in a temp directory that is removed before the task returns, so it is never an output; the task runs no other program and therefore declares no effects at all.",
       "kind": "command",
-      "command": "{extensionRoot}/bin/scaffold-run",
+      "command": "{extensionRuntime}",
       "args": ["package-content"],
       "cwd": "{workspaceRoot}",
       "timeoutMs": 300000,

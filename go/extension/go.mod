@@ -34,7 +34,9 @@ require (
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
 	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/events v0.0.0 // indirect
+	go.putnami.dev/protocol/evidence v0.0.0 // indirect
 	go.putnami.dev/protocol/oci v0.0.0 // indirect
 	go.putnami.dev/protocol/put v0.0.0 // indirect
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
@@ -55,9 +57,11 @@ require (
 replace (
 	go.putnami.dev/protocol/cache => ../../protocols/cache
 	go.putnami.dev/protocol/cli => ../../protocols/cli
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
 	go.putnami.dev/protocol/config => ../../protocols/config
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
 	go.putnami.dev/protocol/distribution => ../../protocols/distribution
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/gomod => ../../protocols/gomod
 	go.putnami.dev/protocol/infra => ../../protocols/infra
 	go.putnami.dev/protocol/put => ../../protocols/put

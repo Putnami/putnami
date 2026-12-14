@@ -62,6 +62,17 @@ type planCache struct {
 	// wsRoot is the workspace root a job's activation files are kept under,
 	// with their witnesses (workspace.RecordActivation); "" keeps none.
 	wsRoot string
+
+	// ws is the workspace planned, nil for a cache built without one.
+	ws *workspace.Workspace
+	// closureAsks counts the closures the plan's activation gates asked for.
+	closureAsks int
+	// dependencyClosures is keyed by project ID and memoizes the projects a
+	// `^command` dependency plans its command in (dependencyClosureOf).
+	dependencyClosures map[string][]string
+	// units is the plan's memo of its units, nil when the plan keeps none
+	// (Plan): only PlanWithUnits takes and keeps them.
+	units *unitMemo
 }
 
 // newPlanCache returns an empty cache for a plan of ws; callers do not need to
@@ -77,6 +88,7 @@ func newPlanCache(ws *workspace.Workspace) *planCache {
 		hasFiles:               make(map[string]bool),
 		projectRoots:           make(map[string]bool),
 		closureRoots:           make(map[string][]string),
+		dependencyClosures:     make(map[string][]string),
 		activation:             make(map[string]bool),
 	}
 	if ws == nil {
@@ -91,6 +103,7 @@ func newPlanCache(ws *workspace.Workspace) *planCache {
 	rootsSum := sha256.Sum256([]byte(strings.Join(rels, "\x00")))
 	cache.rootsDigest = hex.EncodeToString(rootsSum[:])
 	cache.wsRoot = ws.Root
+	cache.ws = ws
 	return cache
 }
 
@@ -107,6 +120,7 @@ func hasActivationFiles(projRoot string, patterns []string, cache *planCache) bo
 		// not enter.
 		rel, err := filepath.Rel(cache.wsRoot, projRoot)
 		if cache.wsRoot == "" || cache.rootsDigest == "" || err != nil {
+			workspace.NoteUnwitnessedActivation()
 			v := hasActivationFilesUncached(projRoot, patterns, cache.projectRoots)
 			cache.hasFiles[key] = v
 			return v
@@ -121,6 +135,7 @@ func hasActivationFiles(projRoot string, patterns []string, cache *planCache) bo
 		cache.hasFiles[key] = v
 		return v
 	}
+	workspace.NoteUnwitnessedActivation()
 	return hasActivationFilesUncached(projRoot, patterns, nil)
 }
 

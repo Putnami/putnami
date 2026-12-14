@@ -249,15 +249,6 @@
           }
         },
         {
-          "id": "checks-documentation-links",
-          "stage": "coded",
-          "evidenceKinds": ["attestation"],
-          "verification": {
-            "kind": "acceptance",
-            "checks": ["lint-fails-on-a-broken-documentation-link-unless-docs-links-is-off"]
-          }
-        },
-        {
           "id": "filters-the-tests",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -273,6 +264,15 @@
           "verification": {
             "kind": "acceptance",
             "checks": ["the-tools-take-a-budget-of-2"]
+          }
+        },
+        {
+          "id": "cases-prove-checks-by-name",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-passed-case-named-as-a-check-proves-it"]
           }
         }
       ]

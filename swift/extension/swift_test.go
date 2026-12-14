@@ -562,3 +562,17 @@ func TestTheManifestConformsToTheStackCore(t *testing.T) {
 		t.Errorf("selectors = %v", got)
 	}
 }
+
+func TestAPassedCaseNamedAsACheckProvesIt(t *testing.T) {
+	spectest.Proves(t, feature, "cases-prove-checks-by-name", "a-passed-case-named-as-a-check-proves-it")
+	root := fixture(t)
+	s := stubTools(t)
+	s.demoReports(t, root, false)
+	stackstest.CheckCaseProofs(t, filepath.Join(root, "Packages/Pricing"), "testTotalAddsTax", "testTotalOfNothingIsZero", func() string {
+		status, _, out, err := runJob(t, root, "Packages/Pricing", stacks.TaskTest)
+		if status != "OK" || err != nil {
+			t.Fatalf("test: %s %v", status, err)
+		}
+		return out
+	})
+}

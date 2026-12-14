@@ -97,6 +97,42 @@ func TestComputeCriticalPath_IncludesSerializeAfter(t *testing.T) {
 	}
 }
 
+// A task that ran in less than a millisecond, such as a warmed program that
+// exits at once, is still the critical path: the session records the same
+// fields whatever the run's timing.
+func TestComputeCriticalPath_ASubMillisecondRunIsStillThePath(t *testing.T) {
+	job := makeScheduledJob("proj", "a", nil)
+	results := map[string]*JobResult{job.Key(): {Duration: 400 * time.Microsecond}}
+
+	cp := computeCriticalPath([]*ScheduledJob{job}, results)
+	if cp == nil {
+		t.Fatal("a run under a millisecond lost its critical path")
+	}
+	if cp.DurationMs != 0 || len(cp.Chain) != 1 || cp.Chain[0].Job != job.Key() || cp.Chain[0].DurationMs != 0 {
+		t.Fatalf("critical path = %+v, want the single job, reported as 0 ms", cp)
+	}
+}
+
+// Chains are weighed at the precision they were measured: two chains that
+// round to the same millisecond are not a tie, and the longer one is picked
+// whatever the order of their keys.
+func TestComputeCriticalPath_WeighsChainsBelowTheMillisecond(t *testing.T) {
+	shorter := makeScheduledJob("proj", "a", nil)
+	longer := makeScheduledJob("proj", "b", nil)
+	results := map[string]*JobResult{
+		shorter.Key(): {Duration: 1400 * time.Microsecond},
+		longer.Key():  {Duration: 1600 * time.Microsecond},
+	}
+
+	cp := computeCriticalPath([]*ScheduledJob{shorter, longer}, results)
+	if cp == nil || len(cp.Chain) != 1 || cp.Chain[0].Job != longer.Key() {
+		t.Fatalf("critical path = %+v, want %s", cp, longer.Key())
+	}
+	if cp.DurationMs != 1 {
+		t.Fatalf("critical path duration = %d ms, want 1", cp.DurationMs)
+	}
+}
+
 func TestComputeCriticalPath_NoDurationsReturnsNil(t *testing.T) {
 	planned := []*ScheduledJob{makeScheduledJob("proj", "a", nil)}
 	if cp := computeCriticalPath(planned, map[string]*JobResult{}); cp != nil {

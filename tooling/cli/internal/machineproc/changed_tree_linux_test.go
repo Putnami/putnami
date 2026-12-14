@@ -193,3 +193,129 @@ func TestTheWatcherListsTheDirectoriesItDoesNotEnter(t *testing.T) {
 		t.Errorf("Skipped = %v, want the dist directory created after the walk", got)
 	}
 }
+
+// TestAChangedTreeIsOfferedTheHeldPhasesWithTheChangedPaths pins the offer of
+// what the held run's App.Run and engine runs computed on a changed tree:
+// App.Run is offered its dispatch before any engine run, and each engine run
+// the held one at its position, with the changed paths; the engine's reason
+// to plan again, and the lookups of the run's plans, reach the decision. A
+// write after the decision withdraws the offers, and a settling run is offered
+// none.
+func TestAChangedTreeIsOfferedTheHeldPhasesWithTheChangedPaths(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	w, root := watchedTree(t, 0)
+	write(t, filepath.Join(root, "putnami.workspace.json"), "{}")
+	req := request{Dir: root, Args: []string{"build"}}
+	held := holdRunOf(t, w, root, req, []any{"plan record"}, []heldEngineRun{{record: "engine run", plan: 0}})
+	memory.Lock()
+	held.dispatch = "dispatch"
+	memory.Unlock()
+	m := RunMemory{}
+
+	changed := filepath.Join(root, "a", "f.txt")
+	write(t, changed, "edited")
+	if _, d := beforeRun(req, false); !d.ChangedTree {
+		t.Fatalf("decided %+v, want a changed tree", d)
+	}
+	if record, paths := TakeChangedDispatch(root); record != "dispatch" || !slices.Equal(paths, []string{changed}) {
+		t.Fatalf("App.Run was offered %v and %v, want the held dispatch and %s", record, paths, changed)
+	}
+	KeepDispatch(root, "dispatch", true)
+	if m.TakeRun(root) != nil {
+		t.Error("an engine run on a changed tree was offered the held run whole")
+	}
+	if record, paths := m.TakeChangedRun(root); record != "engine run" || !slices.Equal(paths, []string{changed}) {
+		t.Fatalf("the engine run was offered %v and %v, want the held one and %s", record, paths, changed)
+	}
+	if record, _ := TakeChangedDispatch(root); record != nil {
+		t.Errorf("App.Run was offered %v after an engine run took its position", record)
+	}
+	m.Replanned(root, "first reason")
+	m.Replanned(root, "second reason")
+	m.KeepRun(root, nil, true)
+	m.Take(root)
+	m.Looked(root, 3)
+	memory.Lock()
+	run := memory.run
+	memory.Unlock()
+	if run.replanned != "first reason" || run.lookups != 3 || run.planned != 0 || run.skipped != 1 || !run.dispatchHeld || !run.dispatchKept {
+		t.Errorf("the run recorded %+v", run)
+	}
+
+	// A write after the decision withdraws the offers.
+	holdRunOf(t, w, root, req, []any{"plan record"}, []heldEngineRun{{record: "engine run", plan: 0}})
+	write(t, changed, "edited again")
+	if _, d := beforeRun(req, false); !d.ChangedTree {
+		t.Fatalf("decided %+v, want a changed tree", d)
+	}
+	write(t, filepath.Join(root, "a", "g.txt"), "written after the decision")
+	m.TakeRun(root)
+	if record, _ := m.TakeChangedRun(root); record != nil {
+		t.Errorf("a write after the decision left %v offered", record)
+	}
+
+	// A settling run is offered nothing.
+	holdRunOf(t, w, root, req, []any{"plan record"}, []heldEngineRun{{record: "engine run", plan: 0}})
+	write(t, changed, "edited a third time")
+	beforeRun(req, true)
+	m.TakeRun(root)
+	if record, _ := m.TakeChangedRun(root); record != nil {
+		t.Errorf("a settling run was offered %v", record)
+	}
+}
+
+// TestASettlingRunThatPlansOtherJobsThanAReusedPlanWithdrawsEverything pins
+// the check of a plan taken from the held run on a changed tree: the worker
+// keeps its fingerprint until the next request, whether or not it keeps the
+// run, and the settling run that follows plans the tree itself; a fingerprint
+// of its plan that differs withdraws everything the worker holds. The same
+// fingerprint, a request that is no settling run, and a settling run after a
+// run that planned the tree itself withdraw nothing.
+func TestASettlingRunThatPlansOtherJobsThanAReusedPlanWithdrawsEverything(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	w, root := watchedTree(t, 0)
+	write(t, filepath.Join(root, "putnami.workspace.json"), "{}")
+	req := request{Dir: root, Args: []string{"build"}}
+	m := RunMemory{}
+	settle := func(reused, settled string) string {
+		t.Helper()
+		holdRunOf(t, w, root, req, []any{"plan record"}, nil)
+		check, d := beforeRun(req, false)
+		if reused != "" {
+			m.Planned(root, reused, true)
+		}
+		afterRun(check, d, 1)
+		holdRunOf(t, w, root, req, []any{"plan record"}, nil)
+		check, d = beforeRun(req, true)
+		m.Planned(root, settled, false)
+		afterRun(check, d, 0)
+		memory.Lock()
+		defer memory.Unlock()
+		withdrawn := memory.withdrawn
+		memory.withdrawn = ""
+		return withdrawn
+	}
+	if withdrawn := settle("plan A", "plan B"); !strings.Contains(withdrawn, "differs from the plan of the tree") {
+		t.Errorf("a settling run planning other jobs than a reused plan withdrew %q, want everything", withdrawn)
+	}
+	if withdrawn := settle("plan A", "plan A"); withdrawn != "" {
+		t.Errorf("a settling run planning the reused plan withdrew %q", withdrawn)
+	}
+	if withdrawn := settle("", "plan B"); withdrawn != "" {
+		t.Errorf("a settling run after a run that planned the tree itself withdrew %q", withdrawn)
+	}
+	// A request that is no settling run forgets the fingerprint.
+	holdRunOf(t, w, root, req, []any{"plan record"}, nil)
+	check, d := beforeRun(req, false)
+	m.Planned(root, "plan A", true)
+	afterRun(check, d, 1)
+	check, d = beforeRun(req, false)
+	m.Planned(root, "plan B", false)
+	afterRun(check, d, 1)
+	memory.Lock()
+	_, kept := memory.reusedPlans[root]
+	memory.Unlock()
+	if kept {
+		t.Error("a request after the reused plan left its fingerprint for a later settling run")
+	}
+}

@@ -538,3 +538,16 @@ func TestANestedPubWorkspaceIsAStackRoot(t *testing.T) {
 
 // job2Force is the force flag of workspace-install.
 func job2Force() job.Params { return job.Params{"force": json.RawMessage(`true`)} }
+
+func TestAPassedCaseNamedAsACheckProvesIt(t *testing.T) {
+	spectest.Proves(t, feature, "cases-prove-checks-by-name", "a-passed-case-named-as-a-check-proves-it")
+	root := fixture(t)
+	stubTools(t, "3.29.2", "3.7.2", junitPass)
+	stackstest.CheckCaseProofs(t, filepath.Join(root, "packages/pricing"), "formats euros", "adds the VAT", func() string {
+		status, _, out, err := runJob(t, root, "packages/pricing", stacks.TaskTest)
+		if status != "OK" || err != nil {
+			t.Fatalf("test: %s %v", status, err)
+		}
+		return out
+	})
+}

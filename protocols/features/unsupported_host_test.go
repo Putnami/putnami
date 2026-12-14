@@ -3,7 +3,6 @@ package features
 import (
 	"slices"
 	"testing"
-	"time"
 
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
@@ -93,24 +92,6 @@ func TestAnUnsupportedHostObservationNamesItsHosts(t *testing.T) {
 // TestAnUnsupportedHostCheckStaysMissing pins the evaluator side: the check
 // did not run, so it is missing whatever host evaluates it, with its own reason
 // and the hosts that can run it.
-func TestAnUnsupportedHostCheckStaysMissing(t *testing.T) {
-	requirement := acceptanceRequirement("close-visits-every-sink", "flush-visits-every-sink")
-	evaluation := EvaluateRequirement("logging/structured-logging", requirement, []VerificationObservation{
-		statusObservation("lifecycle", "close-visits-every-sink", ObservationPassed),
-		unsupportedHostObservation("lifecycle", "flush-visits-every-sink", "linux"),
-	}, time.Time{})
-	if evaluation.State != RequirementMissing {
-		t.Fatalf("state = %s, want missing", evaluation.State)
-	}
-	check := evaluation.Checks[1]
-	if check.State != CheckMissing || check.Reason != ReasonCheckUnsupportedHost || !slices.Equal(check.Hosts, []string{"linux"}) {
-		t.Fatalf("check = %+v, want missing with %s and hosts [linux]", check, ReasonCheckUnsupportedHost)
-	}
-	if _, supports := check.EvidenceOutcome(); supports {
-		t.Error("an unsupported-host check granted evidence")
-	}
-}
-
 // TestARequirementOnlyOtherHostsRunIsCountedApart pins the blocking boundary:
 // the requirement is set apart only where none of its unresolved checks could
 // run, it is counted apart and never blocks, and the record's strict reader

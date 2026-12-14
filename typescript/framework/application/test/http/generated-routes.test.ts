@@ -85,6 +85,14 @@ afterEach(async () => {
 });
 
 /** Starts the reference application in `config`, serving `routes` when given, and returns its base URL. */
+/**
+ * The init of a request whose effects a test counts: the records it logs, the code it enters, the
+ * responses it builds. Bun's fetch replays a GET on a new connection when a reused keep-alive socket
+ * closes after the request went out, so the server would serve it twice for one answer; a connection
+ * of its own makes each count that of its one request.
+ */
+const OWN_CONNECTION = { keepalive: false } as const;
+
 async function start(config: ReferenceConfig, routes?: GeneratedRoutes, plugins: Plugin[] = []) {
   const reference = referenceApp(config, routes, seeded(), plugins);
   await reference.app.start();
@@ -617,6 +625,7 @@ async function send(base: string, written: Probe) {
     });
   }
   const response = await fetch(`${base}${probe.path}`, {
+    ...OWN_CONNECTION,
     method: probe.method,
     headers: probe.headers,
     body,
@@ -1155,11 +1164,17 @@ describe('generated routes', () => {
             for (const init of requests) {
               records.length = 0;
               sink.entries.length = 0;
-              const want = { ...(await exact(await fetch(`${compiled.base}${path}`, init))), records: [...records] };
+              const want = {
+                ...(await exact(await fetch(`${compiled.base}${path}`, { ...init, ...OWN_CONNECTION }))),
+                records: [...records],
+              };
               const wantLogged = requestRecords(sink.entries);
               records.length = 0;
               sink.entries.length = 0;
-              const got = { ...(await exact(await fetch(`${served.base}${path}`, init))), records: [...records] };
+              const got = {
+                ...(await exact(await fetch(`${served.base}${path}`, { ...init, ...OWN_CONNECTION }))),
+                records: [...records],
+              };
               expect({ level, path, init, ...got, logged: requestRecords(sink.entries) }).toEqual({
                 level,
                 path,
@@ -1409,7 +1424,7 @@ describe('generated routes with forms and a deadline', () => {
     for (const [index, [path, init]] of requests.entries()) {
       const id = String(index);
       const headers = { ...(init.headers as Record<string, string> | undefined), 'x-id': id };
-      const answer = await answerOf(await fetch(`${base}${path}`, { ...init, headers }));
+      const answer = await answerOf(await fetch(`${base}${path}`, { ...init, headers, ...OWN_CONNECTION }));
       // The slow route answered its 408: its handler is released, and its late hooks are tagged with its own id.
       for (const release of slowWaiting.splice(0)) release();
       const own = events.filter((event) => event.startsWith(`${id} `)).map((event) => event.slice(id.length + 1));
@@ -1526,7 +1541,10 @@ describe('generated routes with forms and a deadline', () => {
     const code = emitRoutes(shape);
     // The continuations settle the held request themselves: no promise chain of its own holds the deadline.
     expect(code).toContain('return rt.hold(ctx); // http({ requestTimeoutMs }): on, 408 past the deadline');
-    expect(code).toContain('(settled) => answered_GET_async(ctx, p0, settled),');
+    // Built once per route, they read the request rt.carry carried: no closure per request, and no async context.
+    expect(code).toMatch(/if \(p0\) rt\.carry\(ctx, value, answered\d+_passed, failed\d+_passed\);/);
+    expect(code).toContain('const ctx = rt.carried(); // http({ asyncContext }): off, the context rt.carry carried');
+    expect(code).not.toContain('(settled) =>');
     expect(code).not.toContain('rt.inContext(');
     expectNamedLines(code);
     // Each generated route function that answered, counted: a server that fell back to its compiled routes counts none.
@@ -2070,7 +2088,7 @@ describe("platform()'s probes", () => {
         for (const route of PROBE_ROUTES) {
           const path = route.slice('GET '.length);
           const from = calls.length;
-          const response = await fetch(`${served.base}${path}`);
+          const response = await fetch(`${served.base}${path}`, OWN_CONNECTION);
           expect({ config, path, status: response.status }).toEqual({ config, path, status: 200 });
           expect({ config, path, calls: calls.slice(from) }).toEqual({
             config,
@@ -2196,7 +2214,9 @@ describe('a generated route that answers a JSON value under the security headers
       // A JSON value the route answers with status 200 builds no HttpResponse on the generated route.
       for (const path of [`/users/${USER_ID}`, '/answers/query?q=1', '/answers/thenable']) {
         for (const init of requests) {
-          const { result, built: count } = await built(() => fetch(`${served.base}${path}`, init));
+          const { result, built: count } = await built(() =>
+            fetch(`${served.base}${path}`, { ...init, ...OWN_CONNECTION }),
+          );
           expect({ config, path, status: result.status, count }).toEqual({ config, path, status: 200, count: 0 });
           await result.arrayBuffer();
         }
@@ -2261,7 +2281,8 @@ describe('a generated route that answers a JSON value under the security headers
           const of = async (base: string, path: string, init: RequestInit) => {
             records.length = 0;
             sink.clear();
-            const answer = await exact(await fetch(`${base}${path}`, init));
+            // Its records are those of its one request: a connection of its own (OWN_CONNECTION).
+            const answer = await exact(await fetch(`${base}${path}`, { ...init, ...OWN_CONNECTION }));
             return { ...answer, records: [...records], logged: requestRecords(sink.entries) };
           };
           for (const path of logged) {
@@ -2274,7 +2295,9 @@ describe('a generated route that answers a JSON value under the security headers
           // A JSON value the route answers with status 200 builds no HttpResponse on the generated route.
           for (const path of ['/users', `/users/${USER_ID}`, '/answers/query?q=1', '/answers/thenable']) {
             for (const init of requests) {
-              const { result, built: count } = await built(() => fetch(`${served.base}${path}`, init));
+              const { result, built: count } = await built(() =>
+                fetch(`${served.base}${path}`, { ...init, ...OWN_CONNECTION }),
+              );
               expect({ config, level, path, status: result.status, count }).toEqual({
                 config,
                 level,

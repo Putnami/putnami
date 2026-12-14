@@ -170,8 +170,9 @@ is the single source of truth for every registry endpoint the workspace uses:
 ```
 
 A project overrides one entry in its own `putnami.json`, replacing it whole (it
-does not inherit the workspace's `scopes` map). `DOCKER_REGISTRY`,
-`GO_REGISTRY_URL` and `PUTNAMI_REGISTRY_URL` override an entry for one run.
+does not inherit the workspace's `scopes` map). `DOCKER_REGISTRY`
+and `PUTNAMI_REGISTRY_URL` override an entry for one run; the Go entry has no
+variable, since the Go tools read `registries.go` alone.
 
 ### Activated scopes
 
@@ -282,7 +283,7 @@ A project declares the files its commands read as `options.<layer>.filePatterns`
 }
 ```
 
-The build cache hashes the files a declaration selects, and `--impacted` selects the declaring project when one changes. `*` matches inside a segment, `**` any number of segments, a leading `!` excludes, and only a literal `../` reaches outside the project. Prefix a pattern with `git:` to read only tracked, non-ignored files, as in `git:../sibling/doc/**`.
+The build cache hashes the files a declaration selects, and `--impacted` selects the declaring project when one changes. `*` matches inside a segment, `**` any number of segments, a leading `!` excludes, and only a literal `../` reaches outside the project. Prefix a pattern with `git:` to read only tracked, non-ignored files, as in `git:../sibling/doc/**`. A pattern stops at the root of every project nested in the one it reads, so an edit inside a nested project keys and selects that project alone; a pattern whose literal prefix names the nested root, such as `clients/ts/src/**`, reads below it.
 
 ## Declared dependencies
 

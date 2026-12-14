@@ -211,6 +211,11 @@ The extension runs each hook in the project directory with these variables set:
 `runHookCommand` from `@putnami/utils` sets the same three variables from the
 hook context it reads, so a hook sees them whichever way it was launched.
 
+A generate or config-extract hook runs with `NODE_ENV=development`, whatever
+your shell sets, so it reads the `local` configuration environment. The
+inherited `APP_ENV`, `ENV`, `K_SERVICE` and `CONFIG_DATA`, the host platform
+identity variables and the job variables do not reach it.
+
 When the checked-out framework is newer than the running scheduler, a complete
 pre-source-binding scheduler stamp produces a protocol-v1 activation manifest
 without feature evidence. The extension reads that manifest through the same
@@ -853,6 +858,43 @@ To run that test:
 4. Record each of the three results with the deploy target and the Bun
    version. If all three work, the default can turn on; if the WebSocket
    stream fails, it stays off.
+
+## Environment
+
+The extension's manifest catalogs every environment variable its tools read,
+and a cached task receives only those its catalog lets through, so no output
+depends on a value its key does not read.
+
+A setting that changes what a tool produces is written in the workspace
+configuration, and the key of every task that runs the tool reads it:
+
+```json
+{
+  "options": {
+    "@putnami/typescript": {
+      "environment": {
+        "ESLINT_USE_FLAT_CONFIG": "true"
+      }
+    }
+  }
+}
+```
+
+`options["@putnami/typescript"].environment` holds `ESLINT_USE_FLAT_CONFIG`,
+which the ESLint tasks read, and `BABEL_ENV`, which the test run reads. A
+different value of one of them in your shell stops the run with a diagnostic
+that names the line to write; an equal value passes. Package manager layout
+settings live in `.yarnrc.yml` and `.npmrc` (see
+[Workspace Install](./08-workspace-install.md#package-manager-settings)).
+
+`NODE_OPTIONS`, `BUN_OPTIONS`, `NODE_PATH` and `BUN_INSTALL` are machine
+values, set per machine: they reach the tasks, their digest is in the key of
+every cached task of the extension, and they never stop a run. The project's
+own `bunfig.toml` and the `.env`, `.env.local`, `.env.test`, `.env.development`
+and `.env.production` files Bun loads from the project directory are inputs of
+every task that starts Bun or Node, ignored ones included. `NODE_ENV`,
+`APP_ENV`, `ENV`, `K_SERVICE`, `CONFIG_DATA` and `CI` never reach a cached
+task.
 
 ## Output Layout
 

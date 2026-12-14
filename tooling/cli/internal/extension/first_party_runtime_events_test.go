@@ -19,8 +19,7 @@ import (
 // noisy: a script whose only output is a dropped `{"type":"result"}` line still
 // exits 0, the runner synthesizes success from the exit code, and a cacheable
 // task with an `optionalEmpty` output persists an EMPTY-SUCCESS cache entry that
-// every later run replays. The one that motivated this test was
-// tooling/scaffold/bin/scaffold-run's no-Go-toolchain SKIP arm.
+// every later run replays.
 //
 // tooling/doc/04-extensions.md ("The JSONL event protocol") states the rule
 // (shell extensions that emit JSONL by hand must stamp `"v":2`); this pins it,

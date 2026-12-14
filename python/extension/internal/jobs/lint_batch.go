@@ -79,9 +79,16 @@ func runLintBatch(ctx *pctx.Context, emit *jsonl.Emitter, mode string, fix bool)
 		return "FAILED", nil, fmt.Errorf("lint batch requires at least one selected project")
 	}
 	wsRoot := ctx.WorkspaceRoot
+	if !refuseToolUVSettings(wsRoot, projectDirs(projects), emit) {
+		return "FAILED", nil, nil
+	}
 
 	// Synchronize the UV workspace exactly once for the grouped invocation.
 	uv, ok := syncWorkspace(wsRoot, emit)
+	if !ok {
+		return "FAILED", nil, nil
+	}
+	ruff, ok := pinnedRuff(ctx, emit, uv)
 	if !ok {
 		return "FAILED", nil, nil
 	}
@@ -91,18 +98,18 @@ func runLintBatch(ctx *pctx.Context, emit *jsonl.Emitter, mode string, fix bool)
 		return "FAILED", nil, err
 	}
 
-	// ctx.Project is the batch leader (misses[0]); resolve uv against it. ruff
-	// is a standalone tool (added via `--with ruff`), so the leader's package
-	// only selects the uv environment, never which files get linted.
+	// ctx.Project is the batch leader (misses[0]); resolve uv against it. Ruff
+	// is the standalone pinned program, so the leader's package only selects
+	// the uv environment, never which files get linted.
 	packageName := ResolvePackageName(ctx)
 	cacheDir := filepath.Join(wsRoot, ".putnami/bin/extensions/putnami-python/.ruff_cache")
 
 	var report ruffBatchReport
 	switch mode {
 	case lintBatchFormat:
-		report, err = runRuffFormat(uv, wsRoot, cacheDir, packageName, targets, fix)
+		report, err = runRuffFormat(uv, ruff, wsRoot, cacheDir, packageName, targets, fix)
 	case lintBatchCheck:
-		report, err = runRuffCheck(uv, wsRoot, cacheDir, packageName, targets, fix)
+		report, err = runRuffCheck(uv, ruff, wsRoot, cacheDir, packageName, targets, fix)
 	default:
 		return "FAILED", nil, fmt.Errorf("unsupported lint batch mode %q", mode)
 	}
@@ -141,13 +148,13 @@ func ruffBatchTargets(projects []pctx.ProjectRef) ([]string, error) {
 
 // runRuffFormat runs `ruff format` once over all targets. Without --fix it adds
 // --check so ruff reports (instead of writing) each file that needs formatting.
-func runRuffFormat(uv, wsRoot, cacheDir, packageName string, targets []string, fix bool) (ruffBatchReport, error) {
+func runRuffFormat(uv, ruff, wsRoot, cacheDir, packageName string, targets []string, fix bool) (ruffBatchReport, error) {
 	ruffArgs := append([]string{"format"}, targets...)
 	ruffArgs = append(ruffArgs, "--cache-dir", cacheDir)
 	if !fix {
 		ruffArgs = append(ruffArgs, "--check")
 	}
-	res, err := runRuff(uv, wsRoot, packageName, ruffArgs)
+	res, err := runRuff(uv, ruff, wsRoot, packageName, ruffArgs)
 	if err != nil {
 		return ruffBatchReport{}, err
 	}
@@ -168,14 +175,14 @@ func runRuffFormat(uv, wsRoot, cacheDir, packageName string, targets []string, f
 // runRuffCheck runs `ruff check --output-format=json` once over all targets.
 // JSON output is required so each finding carries its filename for reliable
 // per-project attribution.
-func runRuffCheck(uv, wsRoot, cacheDir, packageName string, targets []string, fix bool) (ruffBatchReport, error) {
+func runRuffCheck(uv, ruff, wsRoot, cacheDir, packageName string, targets []string, fix bool) (ruffBatchReport, error) {
 	ruffArgs := []string{"check", "--output-format=json"}
 	ruffArgs = append(ruffArgs, targets...)
 	ruffArgs = append(ruffArgs, "--cache-dir", cacheDir)
 	if fix {
 		ruffArgs = append(ruffArgs, "--fix")
 	}
-	res, err := runRuff(uv, wsRoot, packageName, ruffArgs)
+	res, err := runRuff(uv, ruff, wsRoot, packageName, ruffArgs)
 	if err != nil {
 		return ruffBatchReport{}, err
 	}
@@ -188,15 +195,17 @@ func runRuffCheck(uv, wsRoot, cacheDir, packageName string, targets []string, fi
 	return ruffBatchReport{findings: findings, success: res.Success, rawTail: toolchain.TailText(res.Stderr, res.Stdout, 10)}, nil
 }
 
-func runRuff(uv, wsRoot, packageName string, ruffArgs []string) (*exec.Result, error) {
-	cmdArgs := toolchain.UVRunWithToolArgs(uv, "ruff", packageName, wsRoot, ruffArgs...)
-	return ruffExecRun(cmdArgs[0], cmdArgs[1:], exec.Dir(wsRoot), exec.Env(batchRuffEnv(wsRoot)))
+func runRuff(uv, ruff, wsRoot, packageName string, ruffArgs []string) (*exec.Result, error) {
+	cmdArgs := toolchain.UVRunWithToolArgs(uv, ruff, packageName, wsRoot, ruffArgs...)
+	return ruffExecRun(cmdArgs[0], cmdArgs[1:], exec.Dir(wsRoot), exec.UnsetEnv(uvConfigVars...), exec.Env(batchRuffEnv(wsRoot)))
 }
 
 // batchRuffEnv disables color so the "Would reformat:" paths and JSON stay
-// clean for parsing, pins the workspace env vars the toolchain expects, and
-// keeps uv's managed Pythons and cache in the workspace (toolchain.UVDirEnv).
-// exec.Env layers this map onto the inherited environment.
+// clean for parsing, pins the workspace env vars the toolchain expects, keeps
+// uv's managed Pythons and cache in the workspace (toolchain.UVDirEnv), and
+// makes uv read the workspace uv.toml and no other (toolchain.UVConfigEnv).
+// exec.Env layers this map onto the inherited environment, from which
+// exec.UnsetEnv(uvConfigVars...) drops the uv configuration variables.
 func batchRuffEnv(wsRoot string) map[string]string {
 	env := map[string]string{
 		"NO_COLOR":            "1",
@@ -204,6 +213,9 @@ func batchRuffEnv(wsRoot string) map[string]string {
 		"PUTNAMI_WORKING_DIR": wsRoot,
 	}
 	for k, v := range toolchain.UVDirEnv(wsRoot, os.Environ()) {
+		env[k] = v
+	}
+	for k, v := range toolchain.UVConfigEnv(wsRoot) {
 		env[k] = v
 	}
 	for k, v := range cpubudget.Vars(ruffThreadVars...) {

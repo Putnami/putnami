@@ -3,6 +3,7 @@
 package toolchain
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -53,6 +54,31 @@ func UVDirEnv(workspaceRoot string, base []string) map[string]string {
 	return out
 }
 
+// The variables that decide which uv.toml uv reads.
+const (
+	UVNoConfigEnv   = "UV_NO_CONFIG"
+	UVConfigFileEnv = "UV_CONFIG_FILE"
+)
+
+// UVConfigEnv returns the variables that make uv read the workspace uv.toml
+// and no other: UV_NO_CONFIG=1 turns off the discovery of every uv.toml, the
+// user's and the system's among them, and UV_CONFIG_FILE names the
+// workspace's own when the workspace root holds one. The settings of a
+// [tool.uv] table in pyproject.toml do not apply either; its workspace
+// members, sources and indexes still do. A caller drops any inherited
+// UV_CONFIG_FILE first, so a uv.toml outside the workspace never applies.
+func UVConfigEnv(workspaceRoot string) map[string]string {
+	env := map[string]string{UVNoConfigEnv: "1"}
+	if strings.TrimSpace(workspaceRoot) == "" {
+		return env
+	}
+	path := filepath.Join(workspaceRoot, "uv.toml")
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		env[UVConfigFileEnv] = path
+	}
+	return env
+}
+
 // envSet reports whether base gives name a non-blank value. The last entry
 // wins, as it does for os/exec, and names match the way this platform's process
 // environment does (envkeys.Host).
@@ -76,12 +102,14 @@ func UVRunArgs(uv, packageName, workspaceRoot string, extra ...string) []string 
 	return args
 }
 
-// UVRunWithToolArgs builds a uv run command that invokes a tool in directory,
-// run by the uv program at uv (see ResolveUV).
-// Returns: [uv, "run", "--with", tool, "--package", name, "--directory", directory, tool, toolArgs...]
-func UVRunWithToolArgs(uv, tool, packageName, directory string, toolArgs ...string) []string {
-	args := make([]string, 0, 9+len(toolArgs))
-	args = append(args, uv, "run", "--with", tool, "--package", packageName, "--directory", directory, tool)
+// UVRunWithToolArgs builds a uv run command that invokes the tool program
+// in directory, inside the environment of the uv workspace member
+// packageName, run by the uv program at uv (see ResolveUV). program is a path
+// to an installed executable, such as RuffProgram, not a name uv resolves.
+// Returns: [uv, "run", "--package", name, "--directory", directory, program, toolArgs...]
+func UVRunWithToolArgs(uv, program, packageName, directory string, toolArgs ...string) []string {
+	args := make([]string, 0, 7+len(toolArgs))
+	args = append(args, uv, "run", "--package", packageName, "--directory", directory, program)
 	args = append(args, toolArgs...)
 	return args
 }

@@ -6,10 +6,6 @@ go 1.25.7
 // requirements of cli/machine-contract.
 require go.putnami.dev/protocol/features v0.0.0
 
-replace go.putnami.dev/protocol/capabilities => ../capabilities
-
-replace go.putnami.dev/protocol/diagnostic => ../diagnostic
-
 replace go.putnami.dev/protocol/features => ../features
 
 // The v0.1 series predates the open-source cut: its sources will not exist in

@@ -67,24 +67,24 @@ func unreachableBinding(mode pdb.TestMode) *pdb.TestBinding {
 }
 
 // A required suite whose database does not answer fails, and the failure names
-// the binding it tried without its password: the require mode, or CI with any
-// mode.
+// the binding it tried without its password: the binding's require mode, or
+// the run's require mode with any binding.
 func TestForTestFailsARequiredSuiteAndNamesTheBinding(t *testing.T) {
 	spectest.Proves(t, "go/persistence-transactions", "test-database-availability", "an-unreachable-required-database-fails-and-names-the-binding")
 	for _, tc := range []struct {
 		name    string
-		ci      string
+		runMode string
 		binding *pdb.TestBinding
 		names   string
 	}{
 		{"require mode", "", unreachableBinding(pdb.TestModeRequire), "default=svc@127.0.0.1:1/svc_test"},
 		{"no mode stated", "", unreachableBinding(""), "default=svc@127.0.0.1:1/svc_test"},
-		{"auto on CI", "true", unreachableBinding(pdb.TestModeAuto), "default=svc@127.0.0.1:1/svc_test"},
-		{"no binding on CI", "true", nil, "no DATABASE_TEST_BINDINGS is set"},
+		{"auto in a require run", "require", unreachableBinding(pdb.TestModeAuto), "default=svc@127.0.0.1:1/svc_test"},
+		{"no binding in a require run", "require", nil, "no DATABASE_TEST_BINDINGS is set"},
 		{"an empty require binding", "", &pdb.TestBinding{ProtocolVersion: 1, Mode: pdb.TestModeRequire}, "names no database"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv(envCI, tc.ci)
+			t.Setenv(envTestDBMode, tc.runMode)
 			t.Setenv(EnvTestBinding, "")
 			r := runForTest(t, Options{Binding: tc.binding})
 			if r.outcome != "fail" {
@@ -100,11 +100,11 @@ func TestForTestFailsARequiredSuiteAndNamesTheBinding(t *testing.T) {
 	}
 }
 
-// Outside require and CI, a suite whose database does not answer is skipped,
+// Outside the require mode, a suite whose database does not answer is skipped,
 // with the marker putnami test counts.
 func TestForTestSkipsAnUnreachableDatabaseOutsideRequire(t *testing.T) {
 	spectest.Proves(t, "go/persistence-transactions", "test-database-availability", "an-unreachable-database-is-skipped-outside-require")
-	t.Setenv(envCI, "")
+	t.Setenv(envTestDBMode, "")
 	t.Setenv(EnvTestBinding, "")
 	for _, tc := range []struct {
 		name    string
@@ -129,7 +129,7 @@ func TestForTestSkipsAnUnreachableDatabaseOutsideRequire(t *testing.T) {
 // database, so the summary of suites whose database did not answer leaves it
 // out.
 func TestForTestSkipsTheSkipModeWithoutTheMarker(t *testing.T) {
-	t.Setenv(envCI, "")
+	t.Setenv(envTestDBMode, "")
 	r := runForTest(t, Options{Binding: &pdb.TestBinding{ProtocolVersion: 1, Mode: pdb.TestModeSkip}})
 	if r.outcome != "skip" || strings.Contains(r.message, SkipMarker) {
 		t.Errorf("outcome = %s (%s), want a skip without %q", r.outcome, r.message, SkipMarker)
@@ -159,7 +159,7 @@ func TestUnavailableTellsAnAnsweringServerFromNoServer(t *testing.T) {
 // invalid binding in the environment.
 func TestForTestFailsAProvisioningFailureThatIsNotAConnectionFailure(t *testing.T) {
 	spectest.Proves(t, "go/persistence-transactions", "test-database-availability", "a-provisioning-failure-that-is-not-a-connection-failure-fails")
-	t.Setenv(envCI, "")
+	t.Setenv(envTestDBMode, "")
 
 	t.Setenv(EnvTestBinding, "")
 	r := runForTest(t, Options{Binding: unreachableBinding(pdb.TestModeAuto), Datasources: []string{"billing"}})

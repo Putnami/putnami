@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.putnami.dev/tooling/cli/internal/abort"
@@ -178,6 +179,9 @@ type SchedulerResult struct {
 	// a plan with a source-bound task holds them (held_partial.go).
 	ignored     []string
 	ignoredRead bool
+	// lookups counts the tasks whose entry the run looked up in the store,
+	// when a machine worker runs the plan.
+	lookups int
 }
 
 // Scheduler executes a DAG of scheduled jobs with parallel goroutines.
@@ -346,6 +350,9 @@ type Scheduler struct {
 	// since the run it holds: that run's record of the plan and the paths
 	// changed since (held_partial.go). nil for every other run.
 	changedTree *changedTreeOffer
+	// keptState is what a run in its own process keeps between runs: the
+	// keys the run before computed, and the tree they read (kept_keys.go).
+	keptState
 	// partial holds, by job key, the held result of each task the change does
 	// not reach, which the run answers without keying it; nil unless
 	// changedTree answered some.
@@ -353,6 +360,9 @@ type Scheduler struct {
 	// partialHashes is the run's map of published keys, which a task answered
 	// from partial publishes its held key into.
 	partialHashes map[string]string
+	// lookups counts the tasks whose entry the run looked up in the store,
+	// for the counts a machine worker reports (HeldCounting).
+	lookups atomic.Int64
 	// writtenStamps are the build stamps prepareRun rewrote with a field a
 	// generate asset reads moved, absolute, and movedStamps those with a field
 	// a file pattern of a key reads moved.
@@ -522,6 +532,12 @@ func newScheduler(
 type RunRequest struct {
 	// Workspace is the resolved workspace the plan belongs to.
 	Workspace *workspace.Workspace
+	// Reloaded says a machine worker's engine planned Plan from the units of
+	// the run it holds, after project configurations changed and nothing else
+	// its phases read; nil otherwise. A run on that changed tree then answers
+	// from the held record the tasks the change does not reach
+	// (held_partial.go).
+	Reloaded *ReloadedPlan
 	// Plan is the scheduled job DAG to execute.
 	Plan []*ScheduledJob
 	// CommandParams are the run's command params. Values declared as task inputs
@@ -599,9 +615,21 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 				s.answerOnly, s.remote = newAnswerOnly(s), nil
 			} else {
 				s.changedTree = changed
+				if changed != nil {
+					changed.reloaded = req.Reloaded
+				}
 			}
+		} else {
+			// A run in its own process keys only what changed since the
+			// run before it (kept_keys.go).
+			s.openKept(req)
 		}
-		return s.Run(ctx)
+		result := s.Run(ctx)
+		s.saveKept(result)
+		if memory != nil && result != nil {
+			result.lookups = int(s.lookups.Load())
+		}
+		return result
 	})
 }
 
@@ -687,7 +715,7 @@ func (s *Scheduler) prepareRun() {
 		}
 	}
 	var onWrite func(string, bool, bool)
-	if s.changedTree != nil {
+	if s.changedTree != nil || s.keptRun != nil {
 		onWrite = func(path string, treeMoved, assetMoved bool) {
 			if assetMoved {
 				s.writtenStamps = append(s.writtenStamps, path)
@@ -855,6 +883,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 	start := time.Now()
 	decision := s.beginRun()
 	s.answerUnreached()
+	s.decideKept()
 	maxWorkers := decision.Workers
 	s.capacity = newCapacitySampler(decision.CPUCapacity, decision.Workers)
 	s.capacity.start()

@@ -30,6 +30,10 @@
       "text": "Impacted selection maps changed files to the tasks reading them plus the transitive dependent closure, and a run records its trace, diff base and changed files as a session event."
     },
     {
+      "id": "nested-project-inputs",
+      "text": "Keys and --impacted stop project and closure patterns at nested project roots they do not name, unless an input declares nestedProjects; a selector listing an undeclared nested file fails its task."
+    },
+    {
       "id": "a-hosted-run-compares-runtimes-prepared-before-it",
       "text": "`putnami extensions prepare` admits the runtimes a later hosted --impacted comparison looks up, preparing only what the diff reaches, and a hosted run prepares none."
     },
@@ -81,5 +85,8 @@
       "id": "a-client-binds-from-generated-from",
       "text": "A project declaring generatedFrom binds to the provider whose committed contract names that service, and a contract change moves the client's key while an implementation change does not."
     }
+  ],
+  "decisions": [
+    "tooling/cli/doc/adr/a-project-pattern-stops-at-nested-project-roots.md"
   ]
 }

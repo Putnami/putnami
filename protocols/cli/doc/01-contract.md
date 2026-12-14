@@ -443,6 +443,33 @@ task's other skips under their key. A reader below 37 would record the marked
 skip and serve it until the task's inputs move, so the floor binds a manifest
 wherever it loads from. Only a manifest with such a task is stamped 37; a
 deterministic task that does not declare it keeps its stamp.
+Contract `38` (`NestedProjectInputsContract`) stops a task's project and
+closure file patterns at the root of every workspace project nested in the
+project they read, unless a pattern names that root, and reads an input port's
+`nestedProjects`: a port that declares it reads below those roots. It raises
+no floor: a reader below 38 stops at no nested root, the wider key, so a
+manifest that declares `nestedProjects` keeps the stamp its other vocabulary
+requires.
+Contract `39` (`DeclaredDependenciesContract`) names three members of a task's
+declaration: `declares.dependencies`, the packages the task reads whose content
+a lockfile among its inputs verifies, each naming the input port that keys the
+lockfile, and `declares.mutatesSourcesUnder`, the boolean parameter under which
+a task that mutates sources rewrites them, and `declares.rewrites`, the files
+of its project a task rewrites in place, the narrow form of `mutatesSources`: a
+reader at 39 reuses only a result that left those files as it found them and
+serializes the tasks of a project that may rewrite one file, without ordering
+the project's readers against them. It raises no floor: a reader below 39 keys
+the same lockfile through the same port, treats a task that mutates sources as
+a rewriter on every run, as a reader at 39 does, and runs a task that declares
+rewrites as it did before. The task contract digest holds the three members, so
+a task that declares one is keyed once anew.
+Contract `40` (`EnvironmentContract`) names the environment catalog of an
+extension manifest (`environment`: what its tools read from the process
+environment and from machine files, each name classed setting, machine,
+source, location or credential) and the `setting` and `registries` task input
+ports. It raises the floor: a reader below 40 would run the extension's cached
+tasks with the whole inherited environment and key them without the
+configured settings, so a manifest that declares any of them is stamped 40.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

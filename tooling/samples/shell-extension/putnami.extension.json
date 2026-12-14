@@ -1,7 +1,20 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
-  "cliContract": 4,
+  "cliContract": 40,
   "name": "sample/shell-extension",
+  "environment": {
+    "variables": {
+      "CC": { "class": "setting" },
+      "CFLAGS": { "class": "setting" },
+      "CPPFLAGS": { "class": "setting" },
+      "LDFLAGS": { "class": "setting" },
+      "MAKEFLAGS": { "class": "setting" },
+      "CPATH": { "class": "machine" },
+      "LIBRARY_PATH": { "class": "machine" },
+      "PKG_CONFIG_PATH": { "class": "machine" }
+    },
+    "pathTools": ["make", "cc"]
+  },
   "commands": {
     "build": {
       "flags": {
@@ -42,6 +55,13 @@
       "kind": "command",
       "command": "{extensionRoot}/bin/build",
       "cwd": "{projectRoot}",
+      "inputs": {
+        "CC": { "from": "setting" },
+        "CFLAGS": { "from": "setting" },
+        "CPPFLAGS": { "from": "setting" },
+        "LDFLAGS": { "from": "setting" },
+        "MAKEFLAGS": { "from": "setting" }
+      },
       "cache": {
         "enabled": true,
         "key": {
@@ -64,6 +84,13 @@
       "kind": "command",
       "command": "{extensionRoot}/bin/test",
       "cwd": "{projectRoot}",
+      "inputs": {
+        "CC": { "from": "setting" },
+        "CFLAGS": { "from": "setting" },
+        "CPPFLAGS": { "from": "setting" },
+        "LDFLAGS": { "from": "setting" },
+        "MAKEFLAGS": { "from": "setting" }
+      },
       "cache": {
         "enabled": true,
         "noOutput": true,

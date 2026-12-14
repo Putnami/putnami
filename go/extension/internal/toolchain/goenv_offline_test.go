@@ -14,7 +14,8 @@ import (
 const offlineSignal = "PUTNAMI_OFFLINE_DEPENDENCIES=1"
 
 // offlineGoldenEnv is a representative job environment: a declared module
-// origin, a caller GOFLAGS and a caller GONOPROXY pattern, and a cache root.
+// origin, a caller GOFLAGS, an inherited GONOPROXY pattern the declared
+// routing replaces, and a cache root.
 func offlineGoldenEnv(cacheRoot string, extra ...string) []string {
 	return append([]string{
 		"PATH=/usr/bin",
@@ -43,7 +44,7 @@ func TestGoCommandEnvIsUnchangedWithoutTheOfflineSignal(t *testing.T) {
 		"GOMODCACHE=" + filepath.Join(cacheRoot, "mod"),
 		"GOTOOLCHAIN=local",
 		"GOPROXY=" + defaultGoProxy,
-		"GONOPROXY=corp.example/*," + testModulePattern,
+		"GONOPROXY=" + testModulePattern,
 		"GONOSUMDB=" + testModulePattern,
 	}
 	if got := GoCommandEnv(offlineGoldenEnv(cacheRoot), ""); !slices.Equal(got, want) {
@@ -186,7 +187,7 @@ func offlineGoEnv(t *testing.T, extra ...string) (string, []string) {
 	}
 	env := setEnvValue(os.Environ(), "GOENV", "off")
 	env = setEnvValue(env, "GOFLAGS", "")
-	for _, key := range []string{"GOPROXY", "GONOPROXY", "GOPRIVATE", "GOWORK", goRegistryURLEnvVar} {
+	for _, key := range []string{"GOPROXY", "GONOPROXY", "GOPRIVATE", "GOWORK"} {
 		env = removeEnv(env, key)
 	}
 	return goBinary, append(env, extra...)

@@ -7,12 +7,14 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
 	"go.putnami.dev/sdk/extension/pkgmeta"
 
 	"go.putnami.dev/go/extension/internal/platform"
+	"go.putnami.dev/go/extension/internal/toolchain"
 	"go.putnami.dev/go/extension/internal/workspacejob/jobtest"
 )
 
@@ -175,6 +177,7 @@ func TestBuildPinnedTool_CrossCompilesOfflineFromTheWarmedModuleCache(t *testing
 
 	// The runner's contract, verbatim: no proxy, no registry, no fallback.
 	t.Setenv("GOPROXY", "off")
+	useGoProxy(t, "off")
 
 	target := foreignTarget()
 	gopath := t.TempDir()
@@ -207,6 +210,7 @@ func TestBuildPinnedTool_OfflineWithoutTheWarmUpNamesTheCauseAndTheFix(t *testin
 	cacheRoot := t.TempDir()
 	probeCacheEnv(t, proxy, cacheRoot)
 	t.Setenv("GOPROXY", "off")
+	useGoProxy(t, "off")
 
 	build, err := newPinnedToolBuild("go", t.TempDir(), 0)
 	if err != nil {
@@ -232,6 +236,13 @@ func TestBuildPinnedTool_OfflineWithoutTheWarmUpNamesTheCauseAndTheFix(t *testin
 // rerouting the fetch behind the environment, and the explicit empty
 // GOPRIVATE/GONOPROXY keep a developer machine's private-module setup from
 // sending example.com to a real host.
+// useGoProxy routes the go commands GoCommandEnv builds to the proxy given,
+// with no checksum database, as a workspace's registries.go entry does.
+func useGoProxy(t *testing.T, proxy string) {
+	t.Helper()
+	t.Cleanup(toolchain.UseContextRegistries([]byte(`{"go":{"proxy":[` + strconv.Quote(proxy) + `],"sumdb":"off"}}`)))
+}
+
 func probeCacheEnv(t *testing.T, proxy, cacheRoot string) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -250,6 +261,7 @@ func probeCacheEnv(t *testing.T, proxy, cacheRoot string) {
 	t.Setenv("GOCACHE", filepath.Join(cacheRoot, "build"))
 	t.Setenv("GOPATH", filepath.Join(cacheRoot, "gopath"))
 	t.Setenv("GOPROXY", jobtest.FileURL(proxy))
+	useGoProxy(t, jobtest.FileURL(proxy))
 	t.Setenv("GOSUMDB", "off")
 	t.Setenv("GONOSUMDB", "")
 	t.Setenv("GONOPROXY", "")

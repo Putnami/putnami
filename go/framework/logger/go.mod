@@ -11,10 +11,6 @@ replace go.putnami.dev/errors => ../errors
 
 replace go.putnami.dev/protocol/features => ../../../protocols/features
 
-replace go.putnami.dev/protocol/capabilities => ../../../protocols/capabilities
-
-replace go.putnami.dev/protocol/diagnostic => ../../../protocols/diagnostic
-
 // The v0.1 series predates the open-source cut: its sources will not exist in
 // the public repository, whose history starts at the v0.2.0 initial commit.
 // The range starts at the -0 prerelease floor so the v0.1.x-<sha> candidate

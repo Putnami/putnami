@@ -9,7 +9,6 @@ import (
 
 	ruby "go.putnami.dev/ruby/extension"
 	"go.putnami.dev/sdk/extension/cli"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/tooling/stacks"
 )
 
@@ -28,7 +27,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 		if handled, err = ruby.HandleToolchainResolve(args, stdin, stdout, stack.Profile); !handled && err == nil {
 			err = stack.Entrypoint(args, stdin, stdout, func(jobs map[string]cli.JobFunc) {
 				jobs[stacks.TaskTest] = ruby.TestJob(stack)
-				jobs["lint-docs"] = docslinks.Job("Gemfile", "package.yml")
 				jobs[ruby.InstallJobName] = ruby.InstallJob(stack)
 				jobs[ruby.WorkspaceFetchJobName] = ruby.WorkspaceFetchJob(stack)
 				jobs[ruby.WorkspaceInstallJobName] = ruby.WorkspaceInstallJob(stack)

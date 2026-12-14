@@ -1,0 +1,109 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/task-environment",
+    "type": "feature",
+    "name": "Task environment",
+    "outcome": "A setting that changes what a tool produces is written in the workspace configuration, the keys of the tasks that run the tool read it, and the CLI hands it to the tool",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-key-reads-the-environment-its-catalog-names",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-setting-change-re-keys-only-the-tasks-that-read-it",
+            "a-registry-change-re-keys-only-the-tasks-that-read-it",
+            "a-machine-file-edit-re-keys-its-extension-and-a-credential-edit-none",
+            "a-machine-variable-and-a-path-program-re-key-their-extension",
+            "a-capability-keys-by-presence-not-by-value",
+            "an-env-input-reads-the-value-the-task-receives",
+            "an-unconfigurable-setting-fails-the-key",
+            "a-task-without-a-catalog-keeps-its-key",
+            "the-context-key-folds-the-environment-as-the-key-does",
+            "an-unchanged-run-with-a-catalog-executes-no-task"
+          ]
+        }
+      },
+      {
+        "id": "a-closed-task-receives-only-what-its-key-reads",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-undeclared-variable-reaches-no-closed-task-but-an-open-one",
+            "a-credential-reaches-only-a-network-task",
+            "the-fixed-values-and-settings-are-set-last",
+            "the-key-and-the-process-receive-the-same-environment",
+            "a-closed-task-receives-no-unkeyed-registry-or-ci-default",
+            "an-unchanged-run-with-an-undeclared-variable-change-executes-no-task"
+          ]
+        }
+      },
+      {
+        "id": "an-inherited-setting-that-contradicts-the-configuration-fails",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-contradicting-setting-fails-with-the-line-to-write",
+            "an-equal-value-or-a-machine-variable-passes"
+          ]
+        }
+      },
+      {
+        "id": "a-toolchain-probe-and-runtime-build-read-no-setting",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-probe-receives-no-setting",
+            "the-runtime-build-reads-no-go-setting"
+          ]
+        }
+      },
+      {
+        "id": "an-unchanged-go-workspace-with-settings-executes-no-task",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-go-case-with-settings-settles"
+          ]
+        }
+      },
+      {
+        "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unchanged-typescript-run-with-a-setting-executes-no-task"
+          ]
+        }
+      }
+    ]
+  }
+}

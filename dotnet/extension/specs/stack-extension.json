@@ -82,16 +82,32 @@
       "text": "deps-upgrade updates every project's package references, and refuses an SDK older than .NET 10 or an offline run."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the project's documentation, unless docs-links is off."
-    },
-    {
       "id": "filters-the-tests",
       "text": "test --test runs the tests the filter selects, and a test project with none selected passes."
     },
     {
       "id": "tools-take-the-cpu-budget",
       "text": "The tasks run dotnet within the job's CPU budget, unless the environment sets DOTNET_PROCESSOR_COUNT."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
+    },
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes every variable and machine file the tools read as a setting, machine value, source, location or credential."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "A configured setting re-keys exactly the tasks that run the tool reading it, and a setting's native file is an input of each of them."
+    },
+    {
+      "id": "unlocked-sources-are-keyed",
+      "text": "Each task that restores keys the NuGet.Config files of the workspace and the machine, without their credentials."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "An MSBuild property set in the shell is refused, naming Directory.Build.props; a machine value passes."
     }
   ],
   "decisions": [

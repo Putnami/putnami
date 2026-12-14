@@ -57,12 +57,10 @@ replace (
 	go.putnami.dev/app => ../../go/framework/app
 	go.putnami.dev/cache => ../../go/framework/cache
 	go.putnami.dev/ctxutil => ../../go/framework/ctxutil
-	go.putnami.dev/database => ../../go/framework/database
 	go.putnami.dev/errors => ../../go/framework/errors
 	go.putnami.dev/http => ../../go/framework/http
 	go.putnami.dev/inject => ../../go/framework/inject
 	go.putnami.dev/logger => ../../go/framework/logger
-	go.putnami.dev/schema => ../../go/framework/schema
 	go.putnami.dev/security => ../../go/framework/security
 	go.putnami.dev/telemetry => ../../go/framework/telemetry
 )
@@ -70,8 +68,6 @@ replace (
 replace go.putnami.dev/config => ../../go/framework/config
 
 replace go.putnami.dev/migration => ../../go/framework/migration
-
-replace go.putnami.dev/protocol/transaction => ../../protocols/transaction
 
 replace go.putnami.dev/protocol/config => ../../protocols/config
 

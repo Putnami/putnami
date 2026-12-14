@@ -1,6 +1,7 @@
 package extension
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -11,9 +12,10 @@ import (
 // before discovery reads the path: a write after the read moves the path
 // away from a stat taken before it, so no write since the read hides under
 // the witness. Every directory discovery probes for an extension is
-// witnessed with its manifest and its putnami.json, also where none of them
-// exists: an extension that arrives there later moves the witness of that
-// absence.
+// witnessed with its manifest, also where none exists: an extension that
+// arrives there later moves the witness of that absence. Its putnami.json,
+// which discovery reads only beside a manifest, is witnessed there alone: a
+// project's own configuration elsewhere is no read of discovery.
 
 // probeWitnesses is one WitnessProbes in progress.
 type probeWitnesses struct {
@@ -27,8 +29,8 @@ var probes struct {
 }
 
 // WitnessProbes makes discovery take, with witness, the stat of each
-// directory it probes for an extension and of the manifest and putnami.json
-// there, before it reads any of them, until the function it returns is
+// directory it probes for an extension and of the manifest there, and of the
+// putnami.json beside a manifest, before it reads any of them, until the function it returns is
 // called; that function returns them by path, each path's first. witness
 // takes the stat of an absent path too.
 func WitnessProbes(witness func(path string) string) (taken func() map[string]string) {
@@ -53,7 +55,14 @@ func probing(dir string) {
 		return
 	}
 	dir = filepath.Clean(dir)
-	for _, path := range []string{dir, filepath.Join(dir, ManifestFilename), filepath.Join(dir, "putnami.json")} {
+	// Discovery reads the putnami.json of a directory only beside a manifest
+	// (tryLoadExtension), so a project's own configuration is witnessed only
+	// there: the manifest's witness, taken absent, moves when one arrives.
+	paths := []string{dir, filepath.Join(dir, ManifestFilename)}
+	if _, err := os.Lstat(paths[1]); !os.IsNotExist(err) {
+		paths = append(paths, filepath.Join(dir, "putnami.json"))
+	}
+	for _, path := range paths {
 		for _, w := range probes.active {
 			if _, ok := w.taken[path]; !ok {
 				w.taken[path] = w.witness(path)

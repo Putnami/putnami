@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://putnami.dev/schemas/putnami-evidence-fragment.json",
   "title": "Evidence fragment",
-  "description": "One line of a putnami-evidence.jsonl file: one fact a task observed about a change. A fragment states no project, task, commit or verdict.",
+  "description": "One line of a putnami-evidence.jsonl file: one fact a task observed about a change, a finding a check reported or a proof a test made of a requirement check. A fragment states no project, task, commit or verdict.",
   "type": "object",
   "additionalProperties": false,
   "required": ["protocolVersion", "kind", "source", "subject"],
   "properties": {
     "protocolVersion": { "const": 1 },
-    "kind": { "enum": ["finding"] },
+    "kind": { "enum": ["finding", "proof"] },
     "source": {
       "type": "object",
       "additionalProperties": false,
@@ -31,12 +31,52 @@
     },
     "rule": { "type": "string", "minLength": 1, "maxLength": 4096 },
     "severity": { "enum": ["error", "warning", "info"] },
-    "message": { "type": "string", "minLength": 1, "maxLength": 4096 }
+    "message": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "feature": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "requirement": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "check": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "status": { "enum": ["passed", "failed", "skipped", "unsupported-host"] },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "aggregation", "value", "unit"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 4096 },
+        "aggregation": { "type": "string", "maxLength": 4096 },
+        "value": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 4096 }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "string", "format": "date-time" },
+        "end": { "type": "string", "format": "date-time" }
+      }
+    },
+    "environment": { "type": "string", "maxLength": 4096 },
+    "hosts": { "type": "array", "minItems": 1, "items": { "type": "string", "maxLength": 4096 } }
   },
   "allOf": [
     {
       "if": { "properties": { "kind": { "const": "finding" } } },
-      "then": { "required": ["rule", "severity", "message"] }
+      "then": {
+        "required": ["rule", "severity", "message"],
+        "propertyNames": { "not": { "enum": ["feature", "requirement", "check", "status", "measurement", "window", "environment", "hosts"] } }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "proof" } } },
+      "then": {
+        "required": ["feature", "requirement", "check"],
+        "oneOf": [{ "required": ["status"] }, { "required": ["measurement", "window"] }],
+        "propertyNames": { "not": { "enum": ["rule", "severity", "message"] } },
+        "properties": {
+          "subject": { "propertyNames": { "not": { "enum": ["line", "column"] } } }
+        }
+      }
     }
   ]
 }

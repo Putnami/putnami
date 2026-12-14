@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/java",
-  "cliContract": 14,
+  "cliContract": 40,
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -115,13 +115,6 @@
   "commands": {
     "lint": {
       "description": "Lint the Gradle projects with check, without their tests, and the Maven modules with clean, then verify -DskipTests.",
-      "flags": {
-        "docs-links": {
-          "type": "boolean",
-          "default": true,
-          "description": "Check every relative link and anchor in the project's README.md files and doc/ trees; a broken one fails lint."
-        }
-      },
       "run": [
         {
           "id": "lint",
@@ -129,11 +122,6 @@
           "dependsOn": [
             "^lint"
           ]
-        },
-        {
-          "id": "docs",
-          "task": "lint-docs",
-          "if": "params.docs-links"
         }
       ]
     },
@@ -328,7 +316,8 @@
           "from": "project",
           "files": [
             "java:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -399,7 +388,7 @@
       }
     },
     "test-run": {
-      "description": "Run the test steps of the component's variant on one Gradle project or Maven module in its directory, after the Java toolchain check (for Maven, clean of the module, then verify); with the test flag passed to Gradle or Maven as its test filter; then copy its JUnit and JaCoCo reports into the command output and read them. A failed case, a step that exits non-zero, or a missing report fails the task, except in a filtered run that selects no test, which reads zero tests.",
+      "description": "Run the test steps of the component's variant on one Gradle project or Maven module in its directory, after the Java toolchain check (for Maven, clean of the module, then verify); with the test flag passed to Gradle or Maven as its test filter; then copy its JUnit and JaCoCo reports into the command output and read them. A failed case, a step that exits non-zero, or a missing report fails the task, except in a filtered run that selects no test, which reads zero tests. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -414,7 +403,8 @@
           "from": "project",
           "files": [
             "java:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -458,6 +448,13 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
         }
       },
       "outputs": {
@@ -476,6 +473,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: a copy of each JUnit and JaCoCo report of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [
@@ -500,7 +503,8 @@
           "from": "project",
           "files": [
             "java:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -566,50 +570,6 @@
           "toolchain-cache"
         ]
       }
-    },
-    "lint-docs": {
-      "extensionPins": "none",
-      "description": "Documentation link check: every relative link and anchor in the project's README.md files and doc/ trees must resolve, with the exact case of the file's name. The task body is the SDK's docslinks.Job, shared with every language extension. A link may name any file of the workspace, so the check reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the workspace input `git:**`, which holds that cut: deleting or renaming a link target, or editing a heading an anchor names, moves the key, and an ignored file is neither read nor keyed. The project input names the README.md the check starts from, so the key does not fold the project's ignored build output. Outside a Git work tree the check reads the disk and the task has no key. It needs no JDK, Gradle or Maven.",
-      "kind": "command",
-      "command": "{extensionRuntime}",
-      "args": [
-        "lint-docs"
-      ],
-      "cwd": "{projectRoot}",
-      "timeoutMs": 120000,
-      "inputs": {
-        "workspaceCandidateFiles": {
-          "from": "runtime"
-        },
-        "readme": {
-          "from": "project",
-          "files": [
-            "README.md"
-          ]
-        },
-        "repository": {
-          "from": "workspace",
-          "files": [
-            "git:**"
-          ]
-        },
-        "docs-links": {
-          "from": "params"
-        }
-      },
-      "outputs": {
-        "data": {
-          "description": "Documentation link result with diagnostics"
-        }
-      },
-      "reads": [
-        "sources"
-      ],
-      "cache": {
-        "noOutput": true,
-        "enabled": true
-      },
-      "declares": {}
     },
     "workspace-install-exec": {
       "description": "At each stack root of the workspace's Gradle and Maven builds, except the projects disable.tags excludes: install the Temurin JDK .java-version accepts and the pinned JDKs the build's Gradle toolchains ask for; install its Gradle, the wrapper's distribution through gradlew --version or the pinned Gradle of a build without a wrapper, or its Maven, the release its Maven wrapper states, else the mvn on PATH, else the pinned Maven; then fill the dependency cache: Gradle with an init script that resolves every resolvable configuration of every project, a configuration it cannot resolve whole being a warning, and Maven with dependency:go-offline, best effort, with a warning that names what it misses. A Gradle build that applies the Android plugin gets the Android SDK command-line tools and their accepted licenses when options[\"@putnami/java\"].android.acceptSdkLicenses is true, and fails naming that option when the machine has no SDK. The force flag refreshes the dependencies. With offline dependencies it installs nothing: a stack root whose JDK, Gradle or Maven is missing is left out with a warning, and the resolution runs offline.",
@@ -797,6 +757,199 @@
         "publishChannels": [
           "docker"
         ]
+      }
+    }
+  },
+  "environment": {
+    "variables": {
+      "MAVEN_OPTS": {
+        "class": "machine"
+      },
+      "MAVEN_ARGS": {
+        "class": "setting",
+        "file": ".mvn/maven.config",
+        "entry": "one Maven option per line"
+      },
+      "GRADLE_OPTS": {
+        "class": "machine"
+      },
+      "JAVA_OPTS": {
+        "class": "machine"
+      },
+      "JAVA_TOOL_OPTIONS": {
+        "class": "machine"
+      },
+      "JDK_JAVA_OPTIONS": {
+        "class": "machine"
+      },
+      "_JAVA_OPTIONS": {
+        "class": "machine"
+      },
+      "JAVA_HOME": {
+        "class": "machine"
+      },
+      "MAVEN_HOME": {
+        "class": "machine"
+      },
+      "M2_HOME": {
+        "class": "machine"
+      },
+      "ANDROID_HOME": {
+        "class": "machine"
+      },
+      "ANDROID_SDK_ROOT": {
+        "class": "machine"
+      },
+      "ANDROID_NDK_HOME": {
+        "class": "machine"
+      },
+      "SDKMAN_DIR": {
+        "class": "machine"
+      },
+      "JENV_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_*_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_DATA_DIR": {
+        "class": "machine"
+      },
+      "ASDF_DIR": {
+        "class": "machine"
+      },
+      "MISE_*": {
+        "class": "machine"
+      },
+      "MAVEN_REPO_LOCAL": {
+        "class": "location",
+        "evidence": "Maven's local repository holds artifacts by coordinate; the registry configuration that fills it is keyed."
+      },
+      "ORG_GRADLE_PROJECT_*Username": {
+        "class": "credential"
+      },
+      "ORG_GRADLE_PROJECT_*Password": {
+        "class": "credential"
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      },
+      "GIT_ASKPASS": {
+        "class": "credential"
+      },
+      "DOCKER_HOST": {
+        "class": "machine"
+      },
+      "DOCKER_CONTEXT": {
+        "class": "machine"
+      },
+      "DOCKER_CERT_PATH": {
+        "class": "machine"
+      },
+      "DOCKER_TLS_VERIFY": {
+        "class": "machine"
+      },
+      "TESTCONTAINERS_*": {
+        "class": "machine"
+      },
+      "DOCKER_CONFIG": {
+        "class": "credential"
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{home}/.m2/settings.xml",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "settings/servers"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{env:MAVEN_HOME}/conf/settings.xml",
+        "default": "/usr/share/maven/conf/settings.xml",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "settings/servers"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "/etc/maven/settings.xml",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "settings/servers"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{home}/.m2/toolchains.xml"
+      },
+      {
+        "path": "{env:MAVEN_HOME}/conf/toolchains.xml",
+        "default": "/usr/share/maven/conf/toolchains.xml"
+      },
+      {
+        "path": "{home}/.m2/extensions.xml"
+      },
+      {
+        "path": "{ancestors}/.mvn/maven.config"
+      },
+      {
+        "path": "{ancestors}/.mvn/jvm.config"
+      },
+      {
+        "path": "{ancestors}/.mvn/extensions.xml"
+      },
+      {
+        "path": "{ancestors}/settings.gradle"
+      },
+      {
+        "path": "{ancestors}/settings.gradle.kts"
+      },
+      {
+        "path": "{ancestors}/.editorconfig"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.tool-versions"
+      },
+      {
+        "path": "{ancestors}/.java-version"
+      }
+    ],
+    "fixed": {
+      "MAVEN_SKIP_RC": "1",
+      "GRADLE_USER_HOME": "{workspaceRoot}/.putnami/gradle"
+    },
+    "pathTools": [
+      "javac",
+      "java",
+      "mvn",
+      "git"
+    ],
+    "sources": {
+      "maven": {
+        "verifies": "none"
+      },
+      "gradle": {
+        "lockfiles": [
+          "gradle.lockfile",
+          "settings-gradle.lockfile",
+          "gradle/dependency-locks/*.lockfile"
+        ],
+        "verifies": "none"
       }
     }
   }

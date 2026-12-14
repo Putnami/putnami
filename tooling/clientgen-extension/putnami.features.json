@@ -399,6 +399,19 @@
               "typescript-code-declarations-name-no-target"
             ]
           }
+        },
+        {
+          "id": "the-generator-declares-its-environment",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-manifest-declares-the-generator-environment"
+            ]
+          }
         }
       ]
     }

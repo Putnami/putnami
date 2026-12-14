@@ -9,7 +9,6 @@ import (
 
 	dart "go.putnami.dev/dart/extension"
 	"go.putnami.dev/sdk/extension/cli"
-	"go.putnami.dev/sdk/extension/docslinks"
 )
 
 func main() {
@@ -24,7 +23,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 	stack, err := dart.Stack()
 	if err == nil {
 		err = stack.Entrypoint(args, stdin, stdout, func(jobs map[string]cli.JobFunc) {
-			jobs["lint-docs"] = docslinks.Job("pubspec.yaml")
 			jobs[dart.InstallJobName] = dart.InstallJob(stack)
 			jobs[dart.WorkspaceFetchJobName] = dart.WorkspaceFetchJob(stack)
 			jobs[dart.WorkspaceInstallJobName] = dart.WorkspaceInstallJob(stack)

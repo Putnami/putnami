@@ -3,6 +3,7 @@ package cachekey
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -45,7 +46,7 @@ func candidateIdentity(t *testing.T, ws *workspace.Workspace, job *jobmodel.Sche
 	if err != nil || !found {
 		t.Fatalf("context cut: %v, found %v", err, found)
 	}
-	return keyed, extproto.RuntimeInputCandidateFiles + "=" + candidatesDigest(directories, files)
+	return keyed, extproto.RuntimeInputCandidateFiles + "=" + candidatesDigest(directories, files, facts.contextCut(job.Key()).diskFacts(facts.root))
 }
 
 // The key holds exactly the cut the context carries: a change of the index
@@ -73,6 +74,20 @@ func TestTheKeyHoldsTheCutTheContextCarries(t *testing.T) {
 		{"the index mode alone", func() { treeKeyedGit(t, root, "update-index", "--chmod=+x", "app/main.go") }},
 		{"an untracked candidate of a closure member", func() { writeFileAt(t, filepath.Join(root, "lib", "new.go"), "package lib\n") }},
 		{"staging it", func() { treeKeyedGit(t, root, "add", "lib/new.go") }},
+		{"a directory link", func() { linkAt(t, "../lib", filepath.Join(root, "app", "assets")) }},
+		// The same path and mode, another target: a task that follows the
+		// link reads another tree.
+		{"retargeting the untracked link", func() { linkAt(t, "../other", filepath.Join(root, "app", "assets")) }},
+		{"staging the link", func() { treeKeyedGit(t, root, "add", "app/assets") }},
+		{"retargeting the tracked link", func() { linkAt(t, "../lib", filepath.Join(root, "app", "assets")) }},
+		// The index still lists a regular file the work tree replaced by a
+		// link, or no longer holds: a task that reads the disk sees either.
+		{"replacing a tracked file by a link", func() { linkAt(t, "new.go", filepath.Join(root, "lib", "lib.go")) }},
+		{"deleting a tracked file without staging", func() {
+			if err := os.Remove(filepath.Join(root, "lib", "lib.go")); err != nil {
+				t.Fatal(err)
+			}
+		}},
 	} {
 		step.edit()
 		after, carriedAfter := candidateIdentity(t, ws, job, fresh())
@@ -470,5 +485,19 @@ func TestAWriteMovesTheRulesOnlyWhereTheyMayHaveChanged(t *testing.T) {
 	}
 	if !facts.aboveAnOutput(filepath.Join(root, "lib")) {
 		t.Fatal("a write above a newly declared output, whose rules Git was not asked with, did not count")
+	}
+}
+
+// linkAt makes path a symbolic link to target, replacing what is there.
+func linkAt(t *testing.T, target, path string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need privileges on Windows")
+	}
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
 	}
 }

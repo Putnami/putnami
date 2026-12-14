@@ -1,5 +1,5 @@
 // Command putnami-python is the unified entry point for all Python extension jobs.
-// It dispatches to subcommands: workspace-install, lint-format, lint-check, lint-docs, test, serve.
+// It dispatches to subcommands: workspace-install, lint-format, lint-check, test, serve.
 //
 // Usage:
 //
@@ -11,7 +11,6 @@
 //	workspace-sync     Align pyproject.toml identities with resolved project names
 //	lint-format        Format Python code with ruff
 //	lint-check         Check Python code with ruff
-//	lint-docs          Check the links in README.md files and doc/ trees
 //	test               Run Python tests with pytest
 //	serve              Serve a Python application with hot-reload
 //	run                Run a Python workload once and forward its exit code
@@ -26,7 +25,6 @@ import (
 
 	"go.putnami.dev/python/extension/internal/jobs"
 	"go.putnami.dev/sdk/extension/cli"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 )
 
@@ -37,7 +35,6 @@ func commandHandlers() map[string]cli.JobFunc {
 		"deps-upgrade":      jobs.DepsUpgrade,
 		"lint-format":       jobs.LintFormat,
 		"lint-check":        jobs.LintCheck,
-		"lint-docs":         docslinks.Job(),
 		"test":              jobs.Test,
 		"serve":             jobs.Serve,
 		"run":               jobs.Run,

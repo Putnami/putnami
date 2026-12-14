@@ -160,6 +160,34 @@ type MemoryDecision struct {
 	// from its record, and FilesRead the files it read.
 	DigestsAnswered int `json:"digestsAnswered,omitempty"`
 	FilesRead       int `json:"filesRead,omitempty"`
+	// WorkspaceLoads counts the workspace loads the run computed: App.Run's
+	// load before it dispatched a job command, and the load of each engine
+	// run that computed its phases 1 to 3. PlansComputed counts those engine
+	// runs, which planned too; an engine run that took what the held run
+	// computed counts in neither.
+	WorkspaceLoads int `json:"workspaceLoads,omitempty"`
+	PlansComputed  int `json:"plansComputed,omitempty"`
+	// Replanned says why an engine run offered the held run on a changed
+	// tree loaded and planned: a changed path reached what its phases read.
+	Replanned string `json:"replanned,omitempty"`
+	// Reprobed names the providers the probe asked again, on a changed tree
+	// whose changed paths include a metadata input of theirs, before an
+	// engine run took what the held run loaded and planned.
+	Reprobed []string `json:"reprobed,omitempty"`
+	// ProjectsReloaded counts the project configurations an engine run read
+	// again on a changed tree where only project configurations moved what
+	// its phases read; it took the rest of what the held run loaded, and
+	// counts in neither WorkspaceLoads nor PlansComputed. UnitsComputed counts
+	// the per-project units its plan computed again, for the projects
+	// ProjectsReplanned names, and UnitsReused those it took from the held
+	// run.
+	ProjectsReloaded  int      `json:"projectsReloaded,omitempty"`
+	ProjectsReplanned []string `json:"projectsReplanned,omitempty"`
+	UnitsComputed     int      `json:"unitsComputed,omitempty"`
+	UnitsReused       int      `json:"unitsReused,omitempty"`
+	// CacheLookups counts the tasks whose entry the run's plans looked up in
+	// the store; a task answered from memory is not looked up.
+	CacheLookups int `json:"cacheLookups,omitempty"`
 }
 
 // Reply answers a request.

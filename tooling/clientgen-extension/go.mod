@@ -53,20 +53,15 @@ replace (
 	go.putnami.dev/protocol/contracts => ../../protocols/contracts
 	go.putnami.dev/protocol/database => ../../protocols/database
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
-	go.putnami.dev/protocol/distribution => ../../protocols/distribution
 	go.putnami.dev/protocol/events => ../../protocols/events
 	go.putnami.dev/protocol/extension => ../../protocols/extension
 	go.putnami.dev/protocol/features => ../../protocols/features
-	go.putnami.dev/protocol/gomod => ../../protocols/gomod
 	go.putnami.dev/protocol/http-routes => ../../protocols/http-routes
 	go.putnami.dev/protocol/identity => ../../protocols/identity
 	go.putnami.dev/protocol/infra => ../../protocols/infra
 	go.putnami.dev/protocol/job => ../../protocols/job
 	go.putnami.dev/protocol/migration => ../../protocols/migration
-	go.putnami.dev/protocol/oci => ../../protocols/oci
 	go.putnami.dev/protocol/platform => ../../protocols/platform
-	go.putnami.dev/protocol/put => ../../protocols/put
-	go.putnami.dev/protocol/registry => ../../protocols/registry
 	go.putnami.dev/protocol/runtime => ../../protocols/runtime
 	go.putnami.dev/protocol/storage => ../../protocols/storage
 	go.putnami.dev/schema => ../../go/framework/schema
@@ -74,7 +69,5 @@ replace (
 )
 
 replace go.putnami.dev/protocol/capabilities => ../../protocols/capabilities
-
-replace go.putnami.dev/protocol/architecture => ../../protocols/architecture
 
 replace go.putnami.dev/protocol/workspace => ../../protocols/workspace

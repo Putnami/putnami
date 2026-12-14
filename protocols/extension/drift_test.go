@@ -553,6 +553,7 @@ func TestDrift_TaskInputSourceVocabulary(t *testing.T) {
 	goSources := []string{
 		TaskInputFromProject, TaskInputFromWorkspace, TaskInputFromClosure,
 		TaskInputFromTask, TaskInputFromParams, TaskInputFromEnv, TaskInputFromRuntime,
+		TaskInputFromSetting, TaskInputFromRegistries,
 	}
 	sort.Strings(goSources)
 	if !reflect.DeepEqual(schemaSources, goSources) {
@@ -597,6 +598,29 @@ func TestDrift_TaskDeclaration(t *testing.T) {
 	schemaFields := schemaDefProperties(t, "taskDeclaration")
 	goFields := goTypeJSONFields(t, TaskDeclaration{})
 	assertFieldParity(t, "TaskDeclaration", schemaFields, goFields)
+}
+
+func TestDrift_DeclaredDependency(t *testing.T) {
+	spectest.Proves(t, "extension/manifest-contract", "the-schema-and-the-go-types-agree", "every-wire-struct-matches-the-schema")
+	schemaFields := schemaDefProperties(t, "declaredDependency")
+	goFields := goTypeJSONFields(t, DeclaredDependency{})
+	assertFieldParity(t, "DeclaredDependency", schemaFields, goFields)
+}
+
+func TestDrift_EnvironmentCatalog(t *testing.T) {
+	spectest.Proves(t, "extension/manifest-contract", "the-schema-and-the-go-types-agree", "every-wire-struct-matches-the-schema")
+	for _, pair := range []struct {
+		def   string
+		value any
+	}{
+		{"environmentCatalog", EnvironmentCatalog{}},
+		{"environmentVariable", EnvironmentVariable{}},
+		{"machineFile", MachineFile{}},
+		{"machineFileExclude", MachineFileExclude{}},
+		{"environmentSource", EnvironmentSource{}},
+	} {
+		assertFieldParity(t, pair.def, schemaDefProperties(t, pair.def), goTypeJSONFields(t, pair.value))
+	}
 }
 
 func TestDrift_DeclaredOutput(t *testing.T) {

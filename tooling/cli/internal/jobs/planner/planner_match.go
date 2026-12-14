@@ -11,7 +11,26 @@ import (
 
 const workspaceOnceActivation = "workspace-once"
 
+// matchJobs is the job definitions proj plans for cmdName, in the order it
+// plans them: a unit, which a plan that keeps its units takes from the held
+// ones when its key holds (unitMemo.matched).
 func matchJobs(
+	cmdName string,
+	proj *workspace.Project,
+	jobMap map[string][]*extension.JobDefinition,
+	disabledJobs, disabledExts map[string]bool,
+	workspaceRoot string,
+	cache *planCache,
+) []*extension.JobDefinition {
+	if cache == nil || cache.units == nil || len(jobMap[cmdName]) == 0 {
+		return matchProjectJobs(cmdName, proj, jobMap, disabledJobs, disabledExts, workspaceRoot, cache)
+	}
+	return cache.units.matched(cmdName, proj, func() []*extension.JobDefinition {
+		return matchProjectJobs(cmdName, proj, jobMap, disabledJobs, disabledExts, workspaceRoot, cache)
+	})
+}
+
+func matchProjectJobs(
 	cmdName string,
 	proj *workspace.Project,
 	jobMap map[string][]*extension.JobDefinition,

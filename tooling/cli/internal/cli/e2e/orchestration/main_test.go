@@ -69,9 +69,19 @@
 //     repeats per task or per pending candidate is done once per run, or once
 //     per job. The race detector multiplies the CPU, so a run with -race
 //     skips that test.
+//   - Work of the run after a cold run: without the machine process, the
+//     plans, task keys, file reads and ledger of the Go case's test,build over
+//     a cold run and two unchanged runs. The run right after the cold run
+//     keys every task again and reads what afterColdRunLedger lists, each with
+//     its reason; the run after it keys no task and looks each up at the key
+//     the run before kept (.putnami/kept-keys). Work the first does that the
+//     second does not is state the cold run leaves, or a cost the ledger lists
+//     with the correctness reason that requires it.
 //
-// The tests swap the process streams and the working directory, so they run
-// in their own test binary, one after another.
+// The tests swap the process streams and the working directory, and set the
+// environment of the runs they count, so no two of them share a test binary
+// at once: within a binary they run one after another, and the repository
+// suite runs each in a process of its own (markedrun's processPerTest).
 package orchestration
 
 import (
@@ -82,11 +92,18 @@ import (
 
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
+	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
 // repoRoot is the root of this repository, absolute, since the CLI runs change
 // the working directory.
 var repoRoot string
+
+// sharedGoCache and sharedArtifacts are the Go cache root and the artifact
+// store the runner of the marked tests shares (repotest.SharedGoCacheEnv),
+// read before a test unsets the PUTNAMI_* variables of the host
+// (clitest.UnsetHostRunEnvironment).
+var sharedGoCache, sharedArtifacts string
 
 func TestMain(m *testing.M) {
 	// Started as go, the binary is the fake go command of the cold-run test
@@ -95,11 +112,16 @@ func TestMain(m *testing.M) {
 		return
 	}
 	clitest.AnswerRegistryTokenSeam()
+	// Started by the machine process's supervisor, the binary is its
+	// supervisor or a worker (warm_change_test.go).
+	clitest.ServeMachineRole()
 	abs, err := filepath.Abs("../../../../../..")
 	if err != nil {
 		panic(err)
 	}
 	repoRoot = abs
+	sharedGoCache = os.Getenv(repotest.SharedGoCacheEnv)
+	sharedArtifacts = os.Getenv(repotest.SharedArtifactDirEnv)
 	// The first run of a process reports the process since it started; this
 	// clock takes that place, so every run a test counts reports its own share.
 	scheduler.NewOrchestrationClock()

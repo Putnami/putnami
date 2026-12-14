@@ -1,0 +1,108 @@
+{
+  "description": "A proof of a check the criterion does not declare grants nothing.",
+  "at": "2026-12-13T10:00:00Z",
+  "selection": {
+    "scoped": false
+  },
+  "tasks": [
+    {
+      "task": "/billing:test~test",
+      "project": "/billing",
+      "fragments": [
+        {
+          "protocolVersion": 1,
+          "kind": "proof",
+          "source": {
+            "format": "putnami-spectest"
+          },
+          "subject": {
+            "path": "invoice_test.go",
+            "symbol": "TestIssue"
+          },
+          "feature": "billing/invoicing",
+          "requirement": "issue",
+          "check": "issues-an-invoice",
+          "status": "passed"
+        },
+        {
+          "protocolVersion": 1,
+          "kind": "proof",
+          "source": {
+            "format": "putnami-spectest"
+          },
+          "subject": {
+            "path": "invoice_test.go",
+            "symbol": "TestVoid"
+          },
+          "feature": "billing/invoicing",
+          "requirement": "issue",
+          "check": "voids-an-invoice",
+          "status": "passed"
+        },
+        {
+          "protocolVersion": 1,
+          "kind": "proof",
+          "source": {
+            "format": "putnami-spectest"
+          },
+          "subject": {
+            "path": "refund_test.go",
+            "symbol": "TestCredit"
+          },
+          "feature": "billing/invoicing",
+          "requirement": "refund",
+          "check": "credits-an-invoice",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "criteria": [
+    {
+      "project": "/billing",
+      "feature": "billing/invoicing",
+      "requirements": [
+        {
+          "id": "issue",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "issues-an-invoice",
+              "voids-an-invoice"
+            ]
+          }
+        },
+        {
+          "id": "refund",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "refunds-an-invoice"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "states": {
+      "/billing": {
+        "billing/invoicing#issue": "verified",
+        "billing/invoicing#refund": "missing"
+      }
+    },
+    "sanctions": {},
+    "warnings": [],
+    "gaps": [
+      "/billing billing/invoicing#refund"
+    ]
+  }
+}

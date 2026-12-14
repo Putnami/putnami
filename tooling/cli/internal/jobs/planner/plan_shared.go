@@ -134,8 +134,11 @@ func attachSharedExecutions(
 // what the leader wrote.
 //
 // Write serialization orders each resource on its own, so these edges can
-// close a cycle across two resources that no single group predicts. When the
-// ordering cannot be scheduled, the plan keeps no shared execution and is
+// close a cycle across two resources that no single group predicts, or leave
+// a writer between two members of a group, whose follower would then capture
+// a tree its leader did not (doc/adr/a-forced-write-order-splits-no-unit.md).
+// When the ordering cannot be scheduled or splits a group, the plan keeps no
+// shared execution and is
 // serialized as if none had been found: sharing never stops a plan from
 // scheduling. The plan then records a plan.shared_executions_dropped warning
 // on the workspace, which the run reports with the warnings of its load: the
@@ -150,9 +153,9 @@ func serializeWithSharedExecutions(ws *workspace.Workspace, jobs []*jobmodel.Sch
 		}
 	}
 	leaders := orderSharedExecutions(jobs, groups)
-	serializeWriteResources(jobs, leaders, ordered)
+	unsplit := serializeWriteResources(jobs, leaders, ordered)
 	orderDependentReaders(jobs, ws)
-	if len(groups) == 0 || ValidatePlanDAG(jobs) == nil {
+	if len(groups) == 0 || (unsplit && ValidatePlanDAG(jobs) == nil) {
 		return
 	}
 	for i, job := range jobs {

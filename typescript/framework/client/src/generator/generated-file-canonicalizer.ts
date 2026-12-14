@@ -51,7 +51,7 @@ export function canonicalizeGeneratedFiles(
   const canonicalProjectRoot = realpathSync(resolvedProjectRoot);
   const canonicalOutputDir = resolve(canonicalProjectRoot, relative(resolvedProjectRoot, resolve(outputDir)));
   const configPath = resolveBiomeConfig(canonicalProjectRoot);
-  const biome = biomeCommand(resolveBiomeCli(canonicalProjectRoot), process.env);
+  const biome = biomeCommand(resolveBiomeCli(canonicalProjectRoot));
 
   return files.map((file) => {
     const finalPath = resolve(canonicalOutputDir, file.path);
@@ -120,19 +120,17 @@ const BIOME_NATIVE_BINARIES: Readonly<Record<string, Readonly<Record<string, str
 /**
  * The command that runs Biome: the native binary its launcher would run, when
  * that binary resolves from the launcher and is executable; otherwise the
- * launcher itself under this runtime, which decides as before. `BIOME_BINARY`
- * keeps the launcher, which honours it. On Linux the C library is told apart
- * as the launcher does, once per process instead of once per call.
+ * launcher itself under this runtime, which decides as before. On Linux the C
+ * library is told apart as the launcher does, once per process instead of once
+ * per call.
  */
 export function biomeCommand(
   biomeCli: string,
-  environment: ProcessEnvironment,
   platform: string = process.platform,
   arch: string = process.arch,
   musl: () => boolean | undefined = isMusl,
 ): string[] {
   const launcher = [process.execPath, biomeCli];
-  if (environment['BIOME_BINARY']) return launcher;
   const libc = platform === 'linux' ? musl() : false;
   // A host whose C library cannot be told leaves the choice to the launcher.
   if (libc === undefined) return launcher;
@@ -165,8 +163,13 @@ function isMusl(): boolean | undefined {
   return muslHost ?? undefined;
 }
 
-/** Apply the scheduler's CPU budget exactly as the TypeScript lint extension does. */
-export function resolveBiomeEnvironment(environment: ProcessEnvironment): ProcessEnvironment {
+/**
+ * The environment Biome runs with: the scheduler's CPU budget applied exactly as
+ * the TypeScript lint extension applies it, and without `BIOME_BINARY`, so the
+ * launcher runs the Biome it ships beside.
+ */
+export function resolveBiomeEnvironment(inherited: ProcessEnvironment): ProcessEnvironment {
+  const { BIOME_BINARY: _ignored, ...environment } = inherited;
   if (environment.RAYON_NUM_THREADS !== undefined) return environment;
   const rawBudget = environment.PUTNAMI_CPU_BUDGET;
   if (!rawBudget || !/^[+-]?\d+$/.test(rawBudget)) return environment;

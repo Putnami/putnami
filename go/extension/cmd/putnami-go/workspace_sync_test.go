@@ -22,10 +22,9 @@ import (
 // These cases moved here verbatim in intent from
 // tooling/cli/internal/workspace/gomod_closure_test.go. They are the reason the
 // codemod exists: module-mode `go mod tidy` ignores go.work, so every workspace
-// module in a member's TRANSITIVE require graph needs that member's own
-// relative replace, and a missing one rots in silently until an offline build
-// fails with a proxy 404 for a version that only ever existed in this
-// repository.
+// module tidy reads needs that member's own relative replace, and a missing one
+// rots in silently until an offline build fails with a proxy 404 for a version
+// that only ever existed in this repository.
 //
 // Retained, one test each: transitive requires, mixed local/module replace
 // forms, deterministic byte-exact output, existing directives preserved
@@ -82,7 +81,32 @@ replace example.com/protocol/config => ../../../protocols/config
 go 1.26
 `)
 
+	// The import graph follows the require graph: app's packages reach the
+	// protocol through config's.
+	writeGoSource(t, filepath.Join(ws, "go", "framework", "app"), "example.com/config")
+	writeGoSource(t, filepath.Join(ws, "go", "framework", "config"), "example.com/protocol/config")
+	writeGoSource(t, filepath.Join(ws, "protocols", "config"))
+
 	return ws
+}
+
+// writeGoSource writes a Go file in the package at dir that imports the given
+// package paths.
+func writeGoSource(t *testing.T, dir string, imports ...string) {
+	t.Helper()
+	writeGoFile(t, filepath.Join(dir, "source.go"), imports...)
+}
+
+// writeGoFile writes the Go file at path, in the package its directory names,
+// importing the given package paths.
+func writeGoFile(t *testing.T, path string, imports ...string) {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString("package " + strings.NewReplacer("-", "", ".", "").Replace(filepath.Base(filepath.Dir(path))) + "\n")
+	for _, imported := range imports {
+		b.WriteString("\nimport _ \"" + imported + "\"\n")
+	}
+	writeProbeFile(t, path, b.String())
 }
 
 func readModFile(t *testing.T, ws string, parts ...string) string {
@@ -206,6 +230,8 @@ func TestSyncGoWorkspace_IsIdempotentOnAnUnterminatedRequireBlock(t *testing.T) 
 	writeProbeFile(t, filepath.Join(ws, "a", "go.mod"),
 		"module example.com/a\n\ngo 1.26\n\nrequire (\n\texample.com/b v0.0.0\n")
 	writeProbeFile(t, filepath.Join(ws, "b", "go.mod"), "module example.com/b\n\ngo 1.26\n")
+	writeGoSource(t, filepath.Join(ws, "a"), "example.com/b")
+	writeGoSource(t, filepath.Join(ws, "b"))
 
 	changes, err := syncGoWorkspace(ws, false)
 	if err != nil {
@@ -254,7 +280,7 @@ func TestSyncGoWorkspace_DryRunWritesNothing(t *testing.T) {
 
 // A replace with no matching require — e.g. a manually added
 // `replace example.com/schema => ../schema` — must be preserved verbatim: the
-// codemod only ever appends, never prunes.
+// codemod removes only the replaces it writes.
 func TestSyncGoWorkspace_PreservesExtraReplace(t *testing.T) {
 	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "an-existing-unrelated-replace-is-preserved")
 	ws := t.TempDir()
@@ -270,6 +296,8 @@ replace (
 )
 `)
 	writeProbeFile(t, filepath.Join(ws, "b", "go.mod"), "module example.com/b\n\ngo 1.26\n")
+	writeGoSource(t, filepath.Join(ws, "a"), "example.com/b")
+	writeGoSource(t, filepath.Join(ws, "b"))
 
 	changes, err := syncGoWorkspace(ws, false)
 	if err != nil {
@@ -320,6 +348,9 @@ require example.com/ctxutil v0.0.0 // indirect
 	writeProbeFile(t, filepath.Join(ws, "app", "go.mod"), "module example.com/app\n\ngo 1.26\n\n"+
 		"require example.com/ctxutil v0.0.0\n\nreplace example.com/ctxutil => ../ctxutil\n")
 	writeProbeFile(t, filepath.Join(ws, "ctxutil", "go.mod"), "module example.com/ctxutil\n\ngo 1.26\n")
+	writeGoSource(t, filepath.Join(ws, "client"), "example.com/app")
+	writeGoSource(t, filepath.Join(ws, "app"), "example.com/ctxutil")
+	writeGoSource(t, filepath.Join(ws, "ctxutil"))
 
 	changes, err := syncGoWorkspace(ws, false)
 	if err != nil {
@@ -369,6 +400,9 @@ replace (
 `)
 	writeProbeFile(t, filepath.Join(ws, "b", "go.mod"), "module example.com/b\n\ngo 1.26\n")
 	writeProbeFile(t, filepath.Join(ws, "c", "go.mod"), "module example.com/c\n\ngo 1.26\n")
+	writeGoSource(t, filepath.Join(ws, "a"), "example.com/b", "example.com/c")
+	writeGoSource(t, filepath.Join(ws, "b"))
+	writeGoSource(t, filepath.Join(ws, "c"))
 
 	changes, err := syncGoWorkspace(ws, false)
 	if err != nil {
@@ -427,7 +461,8 @@ func TestRepoGoModReplaceClosureComplete(t *testing.T) {
 		t.Fatalf("syncGoWorkspace dry-run on repo: %v", err)
 	}
 	for _, change := range changes {
-		t.Errorf("%s is missing workspace replaces for %v — run `putnami projects sync`", change.Path, change.Added)
+		t.Errorf("%s is missing workspace replaces for %v, or carries replaces no import reaches for %v — run `putnami projects sync`",
+			change.Path, change.Added, change.Removed)
 	}
 }
 
@@ -659,8 +694,12 @@ func TestSyncGoWorkspace_ProducesTheCorpusEdits(t *testing.T) {
 				t.Fatalf("syncGoWorkspace: %v", err)
 			}
 			added := make(map[string][]string, len(changes))
+			removed := make(map[string][]string, len(changes))
 			for _, change := range changes {
 				added[strings.TrimSuffix(change.Path, "/go.mod")] = change.Added
+				if len(change.Removed) > 0 {
+					removed[strings.TrimSuffix(change.Path, "/go.mod")] = change.Removed
+				}
 			}
 			if len(added) != len(c.Added) {
 				t.Fatalf("changed modules = %v, want %v", added, c.Added)
@@ -668,6 +707,14 @@ func TestSyncGoWorkspace_ProducesTheCorpusEdits(t *testing.T) {
 			for dir, want := range c.Added {
 				if !slices.Equal(added[dir], want) {
 					t.Errorf("%s added = %v, want %v", dir, added[dir], want)
+				}
+			}
+			if len(removed) != len(c.Removed) {
+				t.Fatalf("modules with removed replaces = %v, want %v", removed, c.Removed)
+			}
+			for dir, want := range c.Removed {
+				if !slices.Equal(removed[dir], want) {
+					t.Errorf("%s removed = %v, want %v", dir, removed[dir], want)
 				}
 			}
 
@@ -681,5 +728,207 @@ func TestSyncGoWorkspace_ProducesTheCorpusEdits(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// reachWorkspace is the measured case of a nested workspace: source-api
+// requires lib directly and core only through lib, and imports one package of
+// lib, b, that imports nothing; lib's other package, a, imports core. b's test
+// imports lib's d, whose test imports extra: tidy loads the tests of b, a
+// package of "all", and not the tests of d, which only a test imports. The
+// client generator writes into gen once it commits clientgen.json, and the
+// runtime that client imports lives under go/framework.
+func reachWorkspace(t *testing.T) string {
+	t.Helper()
+	ws := t.TempDir()
+	writeProbeFile(t, filepath.Join(ws, "go.work"), "go 1.26\n\nuse (\n"+
+		"\t./source/workloads/source-api\n\t./source/libs/lib\n\t./source/libs/lib/nested\n"+
+		"\t./distribution/libs/core\n\t./distribution/libs/extra\n\t./tools/gen\n"+
+		"\t./go/framework/app\n\t./go/framework/client\n\t./go/framework/inject\n)\n")
+	writeProbeFile(t, filepath.Join(ws, "source", "workloads", "source-api", "go.mod"),
+		"module example.com/source-api\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n")
+	writeGoSource(t, filepath.Join(ws, "source", "workloads", "source-api"), "example.com/lib/b")
+	writeProbeFile(t, filepath.Join(ws, "source", "libs", "lib", "go.mod"),
+		"module example.com/lib\n\ngo 1.26\n\nrequire (\n\texample.com/core v0.0.0\n\texample.com/extra v0.0.0\n)\n\n"+
+			"replace example.com/core => ../../../distribution/libs/core\n\n"+
+			"replace example.com/extra => ../../../distribution/libs/extra\n")
+	writeGoSource(t, filepath.Join(ws, "source", "libs", "lib", "a"), "example.com/core")
+	writeGoSource(t, filepath.Join(ws, "source", "libs", "lib", "b"))
+	writeGoFile(t, filepath.Join(ws, "source", "libs", "lib", "b", "b_test.go"), "example.com/lib/d")
+	writeGoSource(t, filepath.Join(ws, "source", "libs", "lib", "d"))
+	writeGoFile(t, filepath.Join(ws, "source", "libs", "lib", "d", "d_test.go"), "example.com/extra")
+	// A module nested in lib's tree is a module of its own.
+	writeProbeFile(t, filepath.Join(ws, "source", "libs", "lib", "nested", "go.mod"),
+		"module example.com/lib/nested\n\ngo 1.26\n")
+	writeGoSource(t, filepath.Join(ws, "source", "libs", "lib", "nested"))
+	for _, leaf := range []string{"core", "extra"} {
+		writeProbeFile(t, filepath.Join(ws, "distribution", "libs", leaf, "go.mod"),
+			"module example.com/"+leaf+"\n\ngo 1.26\n")
+		writeGoSource(t, filepath.Join(ws, "distribution", "libs", leaf))
+	}
+	writeProbeFile(t, filepath.Join(ws, "tools", "gen", "go.mod"), "module example.com/gen\n\ngo 1.26\n")
+	writeGoSource(t, filepath.Join(ws, "tools", "gen", "cmd", "gen"), "example.com/core")
+	for _, runtime := range goGeneratedClientRuntime {
+		dir := filepath.Join(ws, "go", "framework", filepath.Base(runtime))
+		writeProbeFile(t, filepath.Join(dir, "go.mod"), "module "+runtime+"\n\ngo 1.26\n")
+		writeGoSource(t, dir)
+	}
+	return ws
+}
+
+// syncedChange runs sync once and returns the change it reports for one
+// module, the zero change when it reports none.
+func syncedChange(t *testing.T, ws, rel string) workspaceSyncChange {
+	t.Helper()
+	changes, err := syncGoWorkspace(ws, false)
+	if err != nil {
+		t.Fatalf("syncGoWorkspace: %v", err)
+	}
+	for _, change := range changes {
+		if change.Path == rel+"/go.mod" {
+			return change
+		}
+	}
+	return workspaceSyncChange{}
+}
+
+// A module the require graph holds and no package tidy loads belongs to gets
+// no replace: the measured case, where sync wrote a replace of core into
+// source-api, which no package of source-api reaches, and the architecture
+// check read it as an edge. A module required only transitively that an import
+// does reach gets its replace, and so does one no go.mod requires at all.
+func TestSyncGoWorkspace_WritesOnlyTheReplacesTheImportGraphReaches(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "sync-writes-no-replace-the-import-graph-does-not-reach")
+	ws := reachWorkspace(t)
+	api := filepath.Join("source", "workloads", "source-api")
+
+	change := syncedChange(t, ws, "source/workloads/source-api")
+	if want := []string{"example.com/lib"}; !slices.Equal(change.Added, want) {
+		t.Fatalf("source-api added = %v, want %v: core and extra are in its require graph, not in its import graph", change.Added, want)
+	}
+	if got := readModFile(t, ws, api); strings.Contains(got, "example.com/core") || strings.Contains(got, "example.com/extra") {
+		t.Errorf("source-api go.mod replaces a module no import reaches:\n%s", got)
+	}
+
+	// Importing lib's a reaches core through lib, which requires it.
+	writeGoFile(t, filepath.Join(ws, api, "reach.go"), "example.com/lib/a")
+	if change := syncedChange(t, ws, "source/workloads/source-api"); !slices.Equal(change.Added, []string{"example.com/core"}) {
+		t.Errorf("source-api added = %v, want [example.com/core], reached only transitively", change.Added)
+	}
+	// tidy loads the tests of a package of "all" in another module.
+	writeGoFile(t, filepath.Join(ws, "source", "libs", "lib", "b", "extra_test.go"), "example.com/extra")
+	if change := syncedChange(t, ws, "source/workloads/source-api"); !slices.Equal(change.Added, []string{"example.com/extra"}) {
+		t.Errorf("source-api added = %v, want [example.com/extra], imported by a test of lib's b", change.Added)
+	}
+	// A test of the module's own counts like any of its files, and an import
+	// of a module no go.mod requires still needs the replace tidy reads.
+	writeGoFile(t, filepath.Join(ws, api, "reach_test.go"), "example.com/lib/nested")
+	if change := syncedChange(t, ws, "source/workloads/source-api"); !slices.Equal(change.Added, []string{"example.com/lib/nested"}) {
+		t.Errorf("source-api added = %v, want [example.com/lib/nested], imported by its own test and required by no go.mod", change.Added)
+	}
+	if change := syncedChange(t, ws, "source/workloads/source-api"); len(change.Added)+len(change.Removed) != 0 {
+		t.Errorf("a second run changed %+v, want nothing", change)
+	}
+}
+
+// A replace sync wrote goes once no import reaches its module, the blank line
+// that separated it included, and the next run changes nothing.
+func TestSyncGoWorkspace_RemovesAReplaceNoImportReaches(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "sync-removes-a-replace-it-wrote-that-no-import-reaches")
+	ws := reachWorkspace(t)
+	api := filepath.Join("source", "workloads", "source-api")
+	writeProbeFile(t, filepath.Join(ws, api, "go.mod"), "module example.com/source-api\n\ngo 1.26\n\n"+
+		"require example.com/lib v0.0.0\n\n"+
+		"replace example.com/core => ../../../distribution/libs/core\n\n"+
+		"replace example.com/lib => ../../libs/lib\n"+
+		"replace example.com/extra => ../../../somewhere/else\n")
+
+	change := syncedChange(t, ws, "source/workloads/source-api")
+	if len(change.Added) != 0 || !slices.Equal(change.Removed, []string{"example.com/core"}) {
+		t.Fatalf("change = %+v, want core's replace removed and nothing added", change)
+	}
+	// extra's replace points elsewhere than go.work's directory: sync does not
+	// write it, so it does not remove it.
+	want := "module example.com/source-api\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\n" +
+		"replace example.com/lib => ../../libs/lib\n" +
+		"replace example.com/extra => ../../../somewhere/else\n"
+	if got := readModFile(t, ws, api); got != want {
+		t.Errorf("source-api go.mod:\n%s\nwant:\n%s", got, want)
+	}
+	if change := syncedChange(t, ws, "source/workloads/source-api"); len(change.Added)+len(change.Removed) != 0 {
+		t.Errorf("a second run changed %+v, want nothing", change)
+	}
+}
+
+// What the import graph reaches beyond the imports themselves: a tool
+// directive, the runtime of a generated client, and every package of a module
+// whose imported package has no Go file in the tree yet.
+func TestSyncGoWorkspace_ReachesToolsGeneratedClientsAndUnbuiltPackages(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "a-tool-a-generated-client-and-an-unbuilt-package-reach-their-modules")
+	ws := reachWorkspace(t)
+	api := filepath.Join("source", "workloads", "source-api")
+
+	writeProbeFile(t, filepath.Join(ws, api, "go.mod"),
+		"module example.com/source-api\n\ngo 1.26\n\nrequire example.com/lib v0.0.0\n\ntool example.com/gen/cmd/gen\n")
+	if change := syncedChange(t, ws, "source/workloads/source-api"); !slices.Equal(change.Added,
+		[]string{"example.com/core", "example.com/gen", "example.com/lib"}) {
+		t.Errorf("with a tool: added = %v, want the tool's module and what it imports", change.Added)
+	}
+
+	writeProbeFile(t, filepath.Join(ws, "tools", "gen", "clientgen.json"), "{}\n")
+	if change := syncedChange(t, ws, "source/workloads/source-api"); !slices.Equal(change.Added, goGeneratedClientRuntime) {
+		t.Errorf("with a generated client in gen: added = %v, want its runtime %v", change.Added, goGeneratedClientRuntime)
+	}
+
+	// A package of lib not in the tree stands for every package of lib, their
+	// tests included: d's test reaches extra.
+	writeGoFile(t, filepath.Join(ws, api, "client.go"), "example.com/lib/client")
+	if change := syncedChange(t, ws, "source/workloads/source-api"); !slices.Equal(change.Added, []string{"example.com/extra"}) {
+		t.Errorf("an unbuilt package of lib: added = %v, want [example.com/extra]", change.Added)
+	}
+}
+
+// When the reach is unknown, the replaces are the require graph's and none is
+// removed: a file that does not parse, and a go directive older than 1.17,
+// whose module graph Go does not prune.
+func TestSyncGoWorkspace_AnUnknownReachKeepsTheRequireClosure(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "an-unknown-reach-keeps-the-require-closure")
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, ws, api string)
+	}{
+		{"a file that does not parse", func(t *testing.T, ws, api string) {
+			writeProbeFile(t, filepath.Join(ws, api, "broken.go"), "package api\n\nimport (\n")
+		}},
+		{"an unpruned go directive", func(t *testing.T, ws, api string) {
+			writeProbeFile(t, filepath.Join(ws, api, "go.mod"), "module example.com/source-api\n\ngo 1.16\n\n"+
+				"require example.com/lib v0.0.0\n\nreplace example.com/lib => ../../libs/lib\n")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ws := reachWorkspace(t)
+			api := filepath.Join("source", "workloads", "source-api")
+			tc.setup(t, ws, api)
+			change := syncedChange(t, ws, "source/workloads/source-api")
+			if len(change.Removed) != 0 {
+				t.Errorf("removed = %v, want nothing removed on an unknown reach", change.Removed)
+			}
+			got := readModFile(t, ws, api)
+			for _, module := range []string{"example.com/lib", "example.com/core", "example.com/extra"} {
+				if !strings.Contains(got, "replace "+module+" ") {
+					t.Errorf("source-api go.mod misses the replace of %s of its require graph:\n%s", module, got)
+				}
+			}
+		})
+	}
+}
+
+func TestGoPrunesModuleGraph(t *testing.T) {
+	for version, want := range map[string]bool{
+		"": false, "1.16": false, "1.17": true, "1.26": true, "1.21.3": true, "1.22rc1": true, "2.0": true, "x": false,
+	} {
+		if got := goPrunesModuleGraph(version); got != want {
+			t.Errorf("goPrunesModuleGraph(%q) = %v, want %v", version, got, want)
+		}
 	}
 }

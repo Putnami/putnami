@@ -58,6 +58,10 @@ type Job struct {
 	WorkspaceRoot string
 	// ProjectPath is the project the job runs for, or "" for none.
 	ProjectPath string
+	// Registries is the job context's `registries` member, whose `go` entry
+	// routes the job's go commands; without one, they route by the entry the
+	// dispatch recorded (toolchain.UseContextRegistries).
+	Registries []byte
 	// GoBinary is the go command FindGoBinary selected.
 	GoBinary string
 

@@ -76,6 +76,10 @@
     {
       "id": "without-a-database-events-are-counted-in-metrics",
       "text": "Without SQL, views and actions feed OTel counters and histograms with bounded attributes, each view counted once."
+    },
+    {
+      "id": "the-analytics-build-runs-the-current-bun",
+      "text": "The analytics build runs the Bun that runs it; BUN_PATH is not read."
     }
   ],
   "decisions": ["typescript/framework/analytics/doc/adr/cookieless-by-default.md"]

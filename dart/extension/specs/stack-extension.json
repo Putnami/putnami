@@ -56,7 +56,7 @@
     },
     {
       "id": "workspace-commands",
-      "text": "workspace-fetch, workspace-install and deps-upgrade resolve or upgrade each stack root with pub, deps-upgrade failing offline, and lint checks documentation links."
+      "text": "workspace-fetch, workspace-install and deps-upgrade resolve or upgrade each stack root with pub, deps-upgrade failing offline."
     },
     {
       "id": "fetch-reads-the-credential-first",
@@ -85,6 +85,14 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "dart test and flutter test run with the job's CPU budget, unless dart_test.yaml sets concurrency."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
+    },
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes every variable and machine file the tools read as a setting, machine value, source, location or credential."
     }
   ],
   "decisions": [

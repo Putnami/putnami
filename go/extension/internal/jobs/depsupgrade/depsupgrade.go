@@ -80,10 +80,6 @@ var PublishedModules = []string{
 // managedPrefix is the module path prefix of the modules the job pins.
 const managedPrefix = "go.putnami.dev/"
 
-// defaultGoProxy is the GOPROXY SetupGoEnv supplies when the caller named
-// none; only that default gives way to the declared proxy chain.
-const defaultGoProxy = "https://proxy.golang.org,direct"
-
 var (
 	semverPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$`)
 	exactPattern  = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$`)
@@ -98,8 +94,6 @@ type Options struct {
 	// Origin is the module server that answers a channel query, without a
 	// trailing slash, or "".
 	Origin string
-	// Proxy is the declared GOPROXY chain, or "".
-	Proxy string
 	// ReleaseSet is the release the orchestrator resolved, or nil.
 	ReleaseSet *ReleaseSet
 	// ContextFile is the job context document, named by the diagnostics about
@@ -194,65 +188,27 @@ func ParseOptions(j *workspacejob.Job, args []string, params map[string]json.Raw
 	if origin == "null" {
 		origin = ""
 	}
-	if registry := j.Env.Get("GO_REGISTRY_URL"); registry != "" {
-		origin = registry
-	}
 	// The tests point this at a file:// tree or a local HTTP server.
 	if proxy := j.Env.Get("PUTNAMI_GO_MODULE_PROXY"); proxy != "" {
 		origin = proxy
 	}
 	opts.Origin = strings.TrimSuffix(origin, "/")
-	proxy, ok := declaredProxy(params, workspacejob.OriginHost(opts.Origin))
-	if !ok {
-		j.Emit.Diagnostic("error", "registries.go.proxy is neither an array nor an object of proxy URLs", contextFile, 0)
-		return opts, false
+	if raw, _ := workspacejob.Param(params, "registries", "go", "proxy"); raw != nil {
+		if _, ok := workspacejob.IterateOrEmpty(raw); !ok {
+			j.Emit.Diagnostic("error", "registries.go.proxy is neither an array nor an object of proxy URLs", contextFile, 0)
+			return opts, false
+		}
 	}
-	opts.Proxy = proxy
+	if raw, ok := params["registries"]; ok {
+		j.Registries = raw
+	}
 	return opts, true
 }
 
-// declaredProxy is the declared GOPROXY chain without the entries the origin
-// host serves: the origin never leads the chain, because Go asks only the
-// first proxy whether it relays the checksum database and a vanity catch-all
-// answers yes and then serves nothing. GONOPROXY routes the workspace's own
-// modules to the origin instead. It reports false for a declared value that is
-// neither an array nor an object, which has no entries to read.
-func declaredProxy(params map[string]json.RawMessage, originHost string) (string, bool) {
-	raw, _ := workspacejob.Param(params, "registries", "go", "proxy")
-	entries, ok := workspacejob.IterateOrEmpty(raw)
-	if !ok {
-		return "", false
-	}
-	var chain []string
-	for _, entry := range entries {
-		text, isString := workspacejob.JSONString(entry)
-		if !isString {
-			continue
-		}
-		host := strings.TrimPrefix(strings.TrimPrefix(text, "https://"), "http://")
-		// jq's split("/")[0] of an empty string is null, which differs from
-		// every host.
-		if host != "" {
-			host, _, _ = strings.Cut(host, "/")
-			if host == originHost {
-				continue
-			}
-		}
-		chain = append(chain, text)
-	}
-	return strings.Join(chain, ","), true
-}
-
 // SetupModuleEnv exports the environment the job's go commands run in: the
-// one SetupGoEnv exports around the host of the declared module origin, with
-// the declared proxy chain in place of the public default. SetupGoEnv supplies
-// that default when the caller named no chain, and only then does the declared
-// chain replace it: a caller that named its own proxy keeps it.
-func SetupModuleEnv(j *workspacejob.Job, opts Options) {
-	j.SetupGoEnv(workspacejob.OriginHost(opts.Origin))
-	if opts.Proxy != "" && j.Env.Get("GOPROXY") == defaultGoProxy {
-		j.Env.Set("GOPROXY", opts.Proxy)
-	}
+// one SetupGoEnv exports, routed by the job context's registries entry.
+func SetupModuleEnv(j *workspacejob.Job) {
+	j.SetupGoEnv()
 }
 
 // goCommandAuth is the GOAUTH the job's go command applies, from its
@@ -308,7 +264,7 @@ func run(j *workspacejob.Job, opts Options, members []string) string {
 		j.Emit.Diagnostic("error", "deps upgrade: no go command is available; run `putnami install`", "", 0)
 		return statusFailed
 	}
-	SetupModuleEnv(j, opts)
+	SetupModuleEnv(j)
 	u.fetcher.goAuth = func() string { return goCommandAuth(j) }
 
 	j.Emit.PhaseStart("scan")

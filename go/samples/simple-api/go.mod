@@ -37,7 +37,6 @@ replace (
 	go.putnami.dev/inject => ../../framework/inject
 	go.putnami.dev/logger => ../../framework/logger
 	go.putnami.dev/platform => ../../framework/platform
-	go.putnami.dev/schema => ../../framework/schema
 )
 
 replace go.putnami.dev/config => ../../framework/config
@@ -71,5 +70,3 @@ replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 replace go.putnami.dev/protocol/features => ../../../protocols/features
 
 replace go.putnami.dev/protocol/platform => ../../../protocols/platform
-
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture

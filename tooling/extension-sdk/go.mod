@@ -10,6 +10,7 @@ require (
 	go.putnami.dev/protocol/database v0.0.0
 	go.putnami.dev/protocol/diagnostic v0.0.0
 	go.putnami.dev/protocol/distribution v0.0.0
+	go.putnami.dev/protocol/evidence v0.0.0
 	go.putnami.dev/protocol/extension v0.0.0
 	go.putnami.dev/protocol/features v0.0.0
 	go.putnami.dev/protocol/gomod v0.0.0
@@ -35,6 +36,7 @@ require (
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
 	github.com/stretchr/testify v1.11.1 // indirect
+	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/events v0.0.0 // indirect
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
 	gotest.tools/v3 v3.5.2 // indirect
@@ -44,10 +46,12 @@ replace (
 	go.putnami.dev/protocol/architecture => ../../protocols/architecture
 	go.putnami.dev/protocol/capabilities => ../../protocols/capabilities
 	go.putnami.dev/protocol/cli => ../../protocols/cli
+	go.putnami.dev/protocol/codehost => ../../protocols/codehost
 	go.putnami.dev/protocol/database => ../../protocols/database
 	go.putnami.dev/protocol/diagnostic => ../../protocols/diagnostic
 	go.putnami.dev/protocol/distribution => ../../protocols/distribution
 	go.putnami.dev/protocol/events => ../../protocols/events
+	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/extension => ../../protocols/extension
 	go.putnami.dev/protocol/features => ../../protocols/features
 	go.putnami.dev/protocol/gomod => ../../protocols/gomod

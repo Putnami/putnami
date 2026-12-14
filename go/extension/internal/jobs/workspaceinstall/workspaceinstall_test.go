@@ -65,7 +65,7 @@ func newInstallJob(t *testing.T, workspace, proxyURL, cacheRoot string, fakeTool
 // started. The job gets no registry origin from its context.
 func (i *installJob) run(t *testing.T, force bool) string {
 	t.Helper()
-	status := run(i.job, force, "", i.members)
+	status := run(i.job, force, i.members)
 	if i.stdout.Len() > 0 {
 		t.Errorf("a command wrote to the job event stream:\n%s", i.stdout)
 	}
@@ -224,6 +224,63 @@ func TestWorkspaceInstall_DownloadsTheCompleteBuildListWithoutRewritingGoWorkSum
 		if got := jobtest.ReadFile(t, path); got != want {
 			t.Errorf("%s changed during the offline build; the warm-up was incomplete", path)
 		}
+	}
+}
+
+// After install, the offline tidy check resolves from the module cache alone,
+// starting from an empty one. lib's own test imports example.com/check
+// v1.0.0, which tidy loads in app's module graph; the workspace's build list
+// selects v1.1.0, which other requires, so warming the build list alone
+// leaves v1.0.0 out of the cache.
+func TestWorkspaceInstall_FillsTheModuleCacheTheOfflineTidyCheckReads(t *testing.T) {
+	spectest.Proves(t, "go/go-environment", "tidy-check-runs-offline", "the-tidy-check-reaches-no-proxy")
+	t.Parallel()
+	proxy := jobtest.WriteModuleProxy(t,
+		jobtest.ProxyModule{
+			Path: "example.com/check", Version: "v1.0.0",
+			GoMod:  "module example.com/check\n\ngo 1.16\n",
+			Source: "package check\n\nfunc OK() bool { return true }\n",
+		},
+		jobtest.ProxyModule{
+			Path: "example.com/check", Version: "v1.1.0",
+			GoMod:  "module example.com/check\n\ngo 1.16\n",
+			Source: "package check\n\nfunc OK() bool { return true }\n",
+		},
+		jobtest.ProxyModule{
+			Path: "example.com/lib", Version: "v1.0.0",
+			GoMod:  "module example.com/lib\n\ngo 1.16\n\nrequire example.com/check v1.0.0\n",
+			Source: "package lib\n\nfunc Name() string { return \"lib\" }\n",
+			Test:   "package lib\n\nimport (\n\t\"testing\"\n\n\t\"example.com/check\"\n)\n\nfunc TestName(t *testing.T) { _ = check.OK() }\n",
+		},
+	)
+	workspace := jobtest.RealTempDir(t)
+	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"projects":["app","other"]}`+"\n")
+	jobtest.WriteFile(t, workspace, "go.work", "go 1.22\n\nuse (\n\t./app\n\t./other\n)\n")
+	jobtest.WriteFile(t, workspace, "app/putnami.json", `{"name":"app"}`+"\n")
+	jobtest.WriteFile(t, workspace, "app/go.mod", "module example.com/app\n\ngo 1.22\n\nrequire example.com/lib v1.0.0\n")
+	jobtest.WriteFile(t, workspace, "app/main.go",
+		"package main\n\nimport \"example.com/lib\"\n\nfunc main() { _ = lib.Name() }\n")
+	jobtest.WriteFile(t, workspace, "other/putnami.json", `{"name":"other"}`+"\n")
+	jobtest.WriteFile(t, workspace, "other/go.mod", "module example.com/other\n\ngo 1.22\n\nrequire example.com/check v1.1.0\n")
+	jobtest.WriteFile(t, workspace, "other/other.go",
+		"package other\n\nimport \"example.com/check\"\n\nvar OK = check.OK()\n")
+	for _, module := range []string{"app", "other"} {
+		tidy := goCommand(t, proxy, jobtest.CacheRoot(t), "-C", filepath.Join(workspace, module), "mod", "tidy")
+		tidy.Env = append(tidy.Env, "GOWORK=off", "GOFLAGS=")
+		if out, err := tidy.CombinedOutput(); err != nil {
+			t.Fatalf("seed a tidy %s module: %v\n%s", module, err, out)
+		}
+	}
+
+	cacheRoot := jobtest.CacheRoot(t)
+	i := newInstallJob(t, workspace, jobtest.FileURL(proxy), cacheRoot, true)
+	if status := i.run(t, false); status != statusOK {
+		t.Fatalf("workspace-install = %s:\n%s\n%s", status, i.rec.Transcript(), i.stderr)
+	}
+	check := goCommand(t, proxy, cacheRoot, "-C", filepath.Join(workspace, "app"), "mod", "tidy", "-diff")
+	check.Env = append(check.Env, "GOPROXY=off", "GONOPROXY=none", "GOWORK="+filepath.Join(workspace, "go.work"))
+	if out, err := check.CombinedOutput(); err != nil {
+		t.Fatalf("offline go mod tidy -diff after install: %v\n%s", err, out)
 	}
 }
 
@@ -589,6 +646,40 @@ func TestWorkspaceInstall_UnresolvableStandaloneGraphIsAWarning(t *testing.T) {
 	}
 }
 
+// A standalone member whose GOWORK=off graph names a go.work member that no
+// package it builds belongs to is warmed without a warning: workspace sync
+// writes no replace for that member, its placeholder version exists in this
+// repository alone, and its source is in the tree. app imports lib, lib
+// requires core, and no package app loads imports core.
+func TestWorkspaceInstall_WarmsAStandaloneMemberWhoseGraphNamesAnUnreachedMember(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "a-standalone-member-with-an-unreached-workspace-module-is-warmed-without-a-warning")
+	t.Parallel()
+	workspace := jobtest.RealTempDir(t)
+	jobtest.WriteFile(t, workspace, "putnami.workspace.json", `{"projects":["app","lib","core"]}`)
+	jobtest.WriteFile(t, workspace, "go.work", "go 1.22\n\nuse (\n\t./app\n\t./lib\n\t./core\n)\n")
+	jobtest.WriteFile(t, workspace, "app/putnami.json", `{"publish":["go"]}`)
+	jobtest.WriteFile(t, workspace, "app/go.mod", "module example.com/app\n\ngo 1.22\n\n"+
+		"require example.com/lib v0.0.0\n\nreplace example.com/lib => ../lib\n")
+	jobtest.WriteFile(t, workspace, "app/main.go", "package main\n\nimport _ \"example.com/lib/b\"\n\nfunc main() {}\n")
+	jobtest.WriteFile(t, workspace, "lib/go.mod", "module example.com/lib\n\ngo 1.22\n\n"+
+		"require example.com/core v0.0.0\n\nreplace example.com/core => ../core\n")
+	jobtest.WriteFile(t, workspace, "lib/a/a.go", "package a\n\nimport _ \"example.com/core\"\n")
+	jobtest.WriteFile(t, workspace, "lib/b/b.go", "package b\n")
+	jobtest.WriteFile(t, workspace, "core/go.mod", "module example.com/core\n\ngo 1.22\n")
+	jobtest.WriteFile(t, workspace, "core/core.go", "package core\n")
+
+	i := newInstallJob(t, workspace, jobtest.FileURL(t.TempDir()), jobtest.CacheRoot(t), true)
+	if status := i.run(t, false); status != statusOK {
+		t.Fatalf("workspace-install = %s:\n%s", status, i.rec.Transcript())
+	}
+	if i.rec.Contains("Skipping the app build list") {
+		t.Errorf("the standalone member's build list was skipped:\n%s", i.rec.Transcript())
+	}
+	if got := i.rec.PhaseStatus("modules"); got != "success" {
+		t.Errorf("phase modules = %q, want success:\n%s", got, i.rec.Transcript())
+	}
+}
+
 func TestWorkspaceInstall_ForceRemovesTheMachineToolCopy(t *testing.T) {
 	t.Parallel()
 	workspace := jobtest.RealTempDir(t)
@@ -684,7 +775,7 @@ func resolvedTools(t *testing.T, workspace string, extra ...string) (*install, *
 	if !i.job.FindGoBinary() {
 		t.Fatalf("FindGoBinary found no go:\n%s", i.rec.Transcript())
 	}
-	i.job.SetupGoEnv("")
+	i.job.SetupGoEnv()
 	return &install{Job: i.job, goWork: filepath.Join(workspace, "go.work")}, i
 }
 

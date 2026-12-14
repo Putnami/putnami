@@ -1041,9 +1041,9 @@ func TestDepsUpgrade_ChannelResolvesEachModuleIndependently(t *testing.T) {
 
 // The origin a channel is resolved against comes from the workspace
 // `registries` section the job context carries, not from a built-in host.
-// PUTNAMI_GO_MODULE_PROXY and GO_REGISTRY_URL stay overrides on top of it,
-// which is what every other case in this file uses. The declared proxy chain
-// replaces the default GOPROXY without the origin at its head.
+// PUTNAMI_GO_MODULE_PROXY stays an override on top of it, which is what every
+// other case in this file uses. The declared proxy chain is GOPROXY, without
+// the origin at its head.
 func TestDepsUpgrade_OriginComesFromTheRegistriesParam(t *testing.T) {
 	t.Parallel()
 	ws := sandboxWorkspace(t)
@@ -1058,33 +1058,20 @@ func TestDepsUpgrade_OriginComesFromTheRegistriesParam(t *testing.T) {
 	params := `{"putnamiChannel":"next","dryRun":true,"registries":{"go":{"origin":` + strconv.Quote(server.URL+"/") +
 		`,"proxy":["` + server.URL + `/","https://mirror.example.test","direct"]}}}`
 	before := readGoWork(t, ws)
-	// No PUTNAMI_GO_MODULE_PROXY, no GO_REGISTRY_URL and no GOPROXY: the
-	// declared entry is the only source of the origin and of the chain.
+	// No PUTNAMI_GO_MODULE_PROXY and no GOPROXY: the declared entry is the
+	// only source of the origin and of the chain.
 	r := runUpgrade(t, ws, jobtest.CacheRoot(t), params, "")
 	r.requireStatus(t, statusOK)
 	r.requireLogs(t, "go.putnami.dev/*  "+target+"  revision cccc3333")
 	if after := readGoWork(t, ws); after != before {
 		t.Errorf("dry run rewrote go.work:\n%s", after)
 	}
-	host := strings.TrimPrefix(server.URL, "http://")
+	host, _, _ := strings.Cut(strings.TrimPrefix(server.URL, "http://"), ":")
 	if got, want := r.job.Env.Get("GOPROXY"), "https://mirror.example.test,direct"; got != want {
 		t.Errorf("GOPROXY = %q, want the declared chain without the origin %q", got, want)
 	}
 	if got := r.job.Env.Get("GONOPROXY"); got != host+"/*" {
 		t.Errorf("GONOPROXY = %q, want the origin routed around the proxies", got)
-	}
-}
-
-// A caller that named its own GOPROXY keeps it: only the default gives way to
-// the declared chain.
-func TestDepsUpgrade_ACallerProxyWinsOverTheDeclaredChain(t *testing.T) {
-	t.Parallel()
-	ws := sandboxWorkspace(t)
-	params := `{"putnamiVersion":"0.1.0-cccc3333","dryRun":true,"registries":{"go":{"proxy":["https://mirror.example.test"]}}}`
-	r := runUpgrade(t, ws, jobtest.CacheRoot(t), params, "file:///caller-proxy")
-	r.requireStatus(t, statusOK)
-	if got := r.job.Env.Get("GOPROXY"); got != "file:///caller-proxy" {
-		t.Errorf("GOPROXY = %q, want the caller's", got)
 	}
 }
 
@@ -1288,12 +1275,8 @@ func TestParseOptions(t *testing.T) {
 		{"declared origin", nil, `{"registries":{"go":{"origin":"https://go.example.test/"}}}`, nil,
 			Options{Version: "latest", Origin: "https://go.example.test"}},
 		{"null origin", nil, `{"registries":{"go":{"origin":null}}}`, nil, Options{Version: "latest"}},
-		{"registry URL over declared", nil, `{"registries":{"go":{"origin":"https://a.test"}}}`,
-			[]string{"GO_REGISTRY_URL=https://b.test/"}, Options{Version: "latest", Origin: "https://b.test"}},
-		{"module proxy over all", nil, `{"registries":{"go":{"origin":"https://a.test"}}}`,
-			[]string{"GO_REGISTRY_URL=https://b.test", "PUTNAMI_GO_MODULE_PROXY=file:///c"}, Options{Version: "latest", Origin: "file:///c"}},
-		{"declared chain", nil, `{"registries":{"go":{"origin":"https://a.test","proxy":["https://a.test/mod","https://m.test","direct"]}}}`, nil,
-			Options{Version: "latest", Origin: "https://a.test", Proxy: "https://m.test,direct"}},
+		{"module proxy over declared", nil, `{"registries":{"go":{"origin":"https://a.test"}}}`,
+			[]string{"PUTNAMI_GO_MODULE_PROXY=file:///c"}, Options{Version: "latest", Origin: "file:///c"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			j, rec := optionsJob(t, tc.environ...)
@@ -1306,32 +1289,6 @@ func TestParseOptions(t *testing.T) {
 				t.Errorf("ParseOptions = %+v, want %+v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestDeclaredProxy(t *testing.T) {
-	for _, tc := range []struct {
-		proxy, host, want string
-		ok                bool
-	}{
-		{`["https://a.test","direct"]`, "", "https://a.test,direct", true},
-		{`["https://a.test/path","http://b.test","off"]`, "a.test", "http://b.test,off", true},
-		{`["http://b.test/x"]`, "b.test", "", true},
-		{`["",3,null,"direct"]`, "a.test", ",direct", true},
-		{`{"x":"https://a.test","y":"direct"}`, "a.test", "direct", true},
-		{`null`, "", "", true},
-		{`false`, "", "", true},
-		{`"https://a.test"`, "", "", false},
-		{`3`, "", "", false},
-		{`true`, "", "", false},
-	} {
-		params := jobtest.Params(t, `{"registries":{"go":{"proxy":`+tc.proxy+`}}}`)
-		if got, ok := declaredProxy(params, tc.host); got != tc.want || ok != tc.ok {
-			t.Errorf("declaredProxy(%s, %q) = (%q, %v), want (%q, %v)", tc.proxy, tc.host, got, ok, tc.want, tc.ok)
-		}
-	}
-	if got, ok := declaredProxy(map[string]json.RawMessage{}, ""); got != "" || !ok {
-		t.Errorf("declaredProxy(no registries) = (%q, %v)", got, ok)
 	}
 }
 

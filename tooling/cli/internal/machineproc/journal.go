@@ -4,10 +4,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
 
-// skippedDirs are the directories the default walk never enters: no input is selected below them, so they are not watched.
-var skippedDirs = map[string]bool{"node_modules": true, ".git": true, ".putnami": true, "out": true, "dist": true, "vendor": true}
+// skippedDirs are the directories the default walk never enters: no input is
+// selected below them, so they are not watched. A run without the machine
+// process takes no stat below them either (fileindex.TakeTree).
+var skippedDirs = fileindex.UnenteredDirs
 
 // Journal is what changed in one worktree since a reader's sequence number. A path the journal names was written, created, removed
 // or renamed; a broken subtree may have changed in any way, and every path

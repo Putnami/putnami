@@ -66,12 +66,18 @@ func TestAdditiveContractsAreOrdered(t *testing.T) {
 		RuntimeToolchainSettingsContract != VerbSupervisorContract+1 ||
 		ExtensionPinsContract != RuntimeToolchainSettingsContract+1 ||
 		KeyedChangeHistoryContract != ExtensionPinsContract+1 || RecordedSkipContract != KeyedChangeHistoryContract+1 ||
-		LatestContract != RecordedSkipContract {
-		t.Fatalf("additive contract ladder = base %d, agent %d, release baseline %d, dependencies %d, verbs %d, source-bound cache %d, command kinds %d, publish channels %d, provisioned toolchain %d, input selectors %d, default positionals %d, changed files %d, host hooks %d, step dependency %d, providers %d, user-scope skills %d, build-graph edges %d, dependency closure %d, command layer inputs %d, provider members %d, prompt host hooks %d, toolchain probe self %d, emptied file outputs %d, context activation %d, runtime entries %d, selection-free tasks %d, module-graph edges %d, artifact inputs %d, verb supervisor %d, toolchain settings %d, extension pins %d, keyed change history %d, recorded skip %d, latest %d",
+		NestedProjectInputsContract != RecordedSkipContract+1 || DeclaredDependenciesContract != NestedProjectInputsContract+1 ||
+		EnvironmentContract != DeclaredDependenciesContract+1 || LatestContract != EnvironmentContract {
+		t.Fatalf("additive contract ladder = base %d, agent %d, release baseline %d, dependencies %d, verbs %d, source-bound cache %d, command kinds %d, publish channels %d, provisioned toolchain %d, input selectors %d, default positionals %d, changed files %d, host hooks %d, step dependency %d, providers %d, user-scope skills %d, build-graph edges %d, dependency closure %d, command layer inputs %d, provider members %d, prompt host hooks %d, toolchain probe self %d, emptied file outputs %d, context activation %d, runtime entries %d, selection-free tasks %d, module-graph edges %d, artifact inputs %d, verb supervisor %d, toolchain settings %d, extension pins %d, keyed change history %d, recorded skip %d, nested project inputs %d, declared dependencies %d, environment %d, latest %d",
 			CurrentContract, AgentContentContract, ReleaseBaselineInputContract,
 			ExtensionDependenciesContract, VerbVocabularyContract, SourceBoundCacheContract, CommandKindContract,
 			PublishChannelsContract, ProvisionedToolchainContract, InputSelectorsContract, DefaultPositionalsContract,
-			ChangedFilesContract, HostHooksContract, StepDependencyContract, ProviderContract, UserScopeSkillsContract, BuildGraphEdgesContract, DependencyClosureContract, CommandLayerInputsContract, ProviderMembersContract, PromptHostHooksContract, ToolchainProbeSelfContract, EmptiedFileOutputContract, ContextActivationContract, RuntimeEntriesContract, SelectionFreeTaskContract, ModuleGraphEdgesContract, ArtifactInputsContract, VerbSupervisorContract, RuntimeToolchainSettingsContract, ExtensionPinsContract, KeyedChangeHistoryContract, RecordedSkipContract, LatestContract)
+			ChangedFilesContract, HostHooksContract, StepDependencyContract, ProviderContract, UserScopeSkillsContract, BuildGraphEdgesContract, DependencyClosureContract, CommandLayerInputsContract, ProviderMembersContract, PromptHostHooksContract, ToolchainProbeSelfContract, EmptiedFileOutputContract, ContextActivationContract, RuntimeEntriesContract, SelectionFreeTaskContract, ModuleGraphEdgesContract, ArtifactInputsContract, VerbSupervisorContract, RuntimeToolchainSettingsContract, ExtensionPinsContract, KeyedChangeHistoryContract, RecordedSkipContract, NestedProjectInputsContract, DeclaredDependenciesContract, EnvironmentContract, LatestContract)
+	}
+	// Rung 39 names two task-declaration members that one CLI release added
+	// together.
+	if SourceMutationParamContract != DeclaredDependenciesContract || DeclaredRewritesContract != DeclaredDependenciesContract {
+		t.Fatalf("SourceMutationParamContract = %d, DeclaredRewritesContract = %d, want the rung of DeclaredDependenciesContract %d", SourceMutationParamContract, DeclaredRewritesContract, DeclaredDependenciesContract)
 	}
 	// Rung 7 names two meanings that one CLI release added together.
 	if GitInputModeContract != ReleaseBaselineInputContract {

@@ -37,26 +37,12 @@ replace (
 	go.putnami.dev/protocol/evidence => ../../protocols/evidence
 	go.putnami.dev/protocol/extension => ../../protocols/extension
 	go.putnami.dev/protocol/features => ../../protocols/features
-	go.putnami.dev/protocol/gomod => ../../protocols/gomod
 	go.putnami.dev/protocol/job => ../../protocols/job
-	go.putnami.dev/protocol/put => ../../protocols/put
 	go.putnami.dev/protocol/runtime => ../../protocols/runtime
 	go.putnami.dev/protocol/support => ../../protocols/support
 	go.putnami.dev/protocol/workspace => ../../protocols/workspace
 	go.putnami.dev/sdk/extension => ../../tooling/extension-sdk
 )
-
-replace go.putnami.dev/protocol/database => ../../protocols/database
-
-replace go.putnami.dev/protocol/events => ../../protocols/events
-
-replace go.putnami.dev/protocol/infra => ../../protocols/infra
-
-replace go.putnami.dev/protocol/oci => ../../protocols/oci
-
-replace go.putnami.dev/protocol/registry => ../../protocols/registry
-
-replace go.putnami.dev/protocol/storage => ../../protocols/storage
 
 replace go.putnami.dev/protocol/distribution => ../../protocols/distribution
 

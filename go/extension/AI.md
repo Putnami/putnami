@@ -140,9 +140,8 @@ skip with a platform, dependency or `testing.Short()` check. A skip that stays
 on purpose carries `//putnami:allow-skip <reason>` on its line or just above;
 lint reports it as a warning. See [doc/lint.md](doc/lint.md#skip-guard).
 
-Lint also fails on a relative link or an anchor in the project's `README.md`
-files and `doc/` trees that does not resolve, including a path whose case
-differs from the file on disk. Fix the link; do not turn the check off. See
+Lint checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`. See
 [doc/lint.md](doc/lint.md#documentation-links).
 
 ### API compatibility
@@ -203,10 +202,22 @@ clock, no absolute path) because its digest keys the workspace snapshot.
 
 **Sync** (`workspace-sync`, `cmd/putnami-go/workspace_sync.go`). Maintains the
 **workspace-replace closure**: module-mode `go mod tidy` ignores `go.work`, so
-every workspace module in a member's *transitive* require graph needs that
-member's own relative `replace`. Missing directives are appended, sorted, after
-the existing content — existing bytes are never rewritten — and the changed
-modules are then settled with `go mod tidy` (best effort). It runs
+every workspace module that tidy reads needs the member's own relative
+`replace`: each module its `go.mod` requires, and each module that provides a
+package tidy loads (the member's packages and tests, their imports
+recursively, the tests of those packages and what they import, its `tool`
+packages, and the runtime of a client the generator writes). Go 1.17 prunes the
+module graph, so a module of the transitive require graph that tidy reads
+neither way needs no replace, and sync writes none: the replace would be an
+edge no build reads. Missing directives are inserted, sorted, after the last
+replace; a replace sync writes (a workspace module replaced by the directory
+`go.work` uses for it) is removed once tidy no longer reads its module. Every
+other byte is kept. When the reach is unknown (a file that does not parse, a
+`go` directive older than 1.17), the transitive require graph stands for it and
+nothing is removed. The changed modules are then settled with `go mod tidy`
+(best effort). Since a standalone member's `GOWORK=off` graph can then name a
+member it has no replace for, the install warm-up lists that graph with `-e`
+and skips the go.work members it cannot resolve: their source is in the tree. It runs
 `workspace-once` and fails closed when it receives no resolved project
 selection. It also warns when a selected project carries a `go.mod` that
 `go.work` does not list, since the closure cannot see it.

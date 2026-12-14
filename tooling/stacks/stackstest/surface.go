@@ -23,7 +23,6 @@ type Exemption struct {
 
 // The flags each command of the shared surface declares.
 var surfaceFlags = map[string][]string{
-	"lint":    {"docs-links"},
 	"test":    {"test"},
 	"serve":   {"port", "args"},
 	"run":     {"args"},
@@ -36,9 +35,8 @@ var surfaceFlags = map[string][]string{
 // TypeScript extensions, whose default differs, so each stack applies 8080 in
 // code (stacks.ImagePort) and the manifests stay compatible.
 var surfaceDefaults = map[[2]string]any{
-	{"lint", "docs-links"}: true,
-	{"serve", "port"}:      float64(3000),
-	{"package", "port"}:    nil,
+	{"serve", "port"}:   float64(3000),
+	{"package", "port"}: nil,
 }
 
 type surfaceFlag struct {
@@ -53,14 +51,14 @@ type surfaceManifest struct {
 	} `json:"workspace"`
 	Commands map[string]struct {
 		Flags map[string]surfaceFlag `json:"flags"`
-		Run   []commandStep          `json:"run"`
 	} `json:"commands"`
 }
 
 // CheckSurface checks the manifest at path against the command surface every
-// stack extension shares: the flags of lint, test, serve, run, package and
-// publish when it declares them, the documentation link check of lint, and the
-// install inputs of an extension with a workspace-install. An exemption leaves
+// stack extension shares: the flags of test, serve, run, package and publish
+// when it declares them, and the install inputs of an extension with a
+// workspace-install. Lint declares no documentation link check: the
+// workspace's is @putnami/sdd's docs-links-validate. An exemption leaves
 // one convention out; it must state its reason.
 func CheckSurface(t testing.TB, path string, exemptions ...Exemption) {
 	t.Helper()
@@ -101,9 +99,6 @@ func CheckSurface(t testing.TB, path string, exemptions ...Exemption) {
 			}
 		}
 	}
-	if lint, ok := doc.Commands["lint"]; ok && !runsTask(lint.Run, "lint-docs") {
-		t.Errorf("lint runs no lint-docs task")
-	}
 	if _, ok := doc.Commands["workspace-install"]; ok && len(doc.Workspace.InstallInputs) == 0 {
 		t.Errorf("an extension with a workspace-install declares no workspace.installInputs")
 	}
@@ -112,13 +107,4 @@ func CheckSurface(t testing.TB, path string, exemptions ...Exemption) {
 			t.Errorf("the test filter is exempted but declared")
 		}
 	}
-}
-
-func runsTask(steps []commandStep, task string) bool {
-	for _, s := range steps {
-		if s.Task == task {
-			return true
-		}
-	}
-	return false
 }

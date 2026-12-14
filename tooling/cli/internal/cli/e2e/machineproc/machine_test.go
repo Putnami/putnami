@@ -6,7 +6,6 @@
 package machineproc_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -20,35 +19,16 @@ import (
 
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
-	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/hometest"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 func TestMain(m *testing.M) {
 	clitest.AnswerRegistryTokenSeam()
-	if len(os.Args) == 3 && os.Args[1] == "__machine" {
-		switch os.Args[2] {
-		case "supervise":
-			os.Exit(machineproc.Supervise())
-		case "work":
-			engine.ServeHeldRuns(machineproc.RunMemory{})
-			scheduler.ServeHeldRuns(machineproc.RunMemory{})
-			os.Exit(machineproc.Work(func(ctx context.Context, args []string) int {
-				app, err := cli.NewApp()
-				if err != nil {
-					return cli.ExitError
-				}
-				clitest.ForgetProcessMemos()
-				return app.Run(ctx, args)
-			}))
-		}
-	}
+	clitest.ServeMachineRole()
 	if len(os.Args) > 1 {
 		if role, ok := testRoles[os.Args[1]]; ok {
 			os.Exit(role(os.Args[2:]))
@@ -125,57 +105,7 @@ func aHomeOfItsOwn(t *testing.T) {
 
 func startSupervisor(t *testing.T) {
 	t.Helper()
-	// A short home keeps the socket path within the platform's limit.
-	home, err := os.MkdirTemp("", "pm")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PUTNAMI_HOME", home)
-	t.Setenv("XDG_RUNTIME_DIR", "")
-	t.Setenv("TMPDIR", "")
-	// The test's CI does not turn the machine process off for the test, and
-	// a worker, which starts without the runtime's startup variables, serves
-	// a client that has none either.
-	for _, name := range machineproc.CIVariables {
-		t.Setenv(name, "")
-	}
-	for _, name := range []string{"GOMAXPROCS", "GOGC", "GOMEMLIMIT", "GODEBUG", "GOTRACEBACK", "TZ"} {
-		t.Setenv(name, "")
-		if err := os.Unsetenv(name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// A worker settles a run it could not hold once it returned
-	// (machineproc.SettleEnv): a test that serves requests in turn and
-	// decides on each one keeps it off, and a test of the settling turns it
-	// on.
-	t.Setenv(machineproc.SettleEnv, "off")
-	// Registered after the Setenv calls, so it runs before they are undone
-	// and stops this test's supervisor, not the user's.
-	t.Cleanup(func() {
-		_, _ = machineproc.Query("stop")
-		deadline := time.Now().Add(10 * time.Second)
-		for time.Now().Before(deadline) {
-			if _, err := machineproc.Query("status"); err != nil {
-				break
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		_ = os.RemoveAll(home)
-	})
-	if err := machineproc.Start(); err != nil {
-		t.Fatalf("start the supervisor: %v", err)
-	}
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if _, err := machineproc.Query("status"); err == nil {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the supervisor did not answer in time")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	clitest.StartMachineSupervisor(t, false)
 }
 
 // TestARunThroughTheMachineProcessGivesTheSameKeysAndResults runs the same
@@ -642,16 +572,7 @@ func stateFiles(t *testing.T, root string) string {
 // the next run's is not mistaken for it.
 func awaitMemoryDecision(t *testing.T, step string) *machineproc.MemoryDecision {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		if d := machineproc.ReadLastMemory(); d != nil && d.Kept != "" {
-			_ = os.Remove(machineLastMemory(t))
-			return d
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("%s: the worker recorded no decision (last run in its own process: %+v)", step, machineproc.ReadLastLocal())
-	return nil
+	return clitest.AwaitMemoryDecision(t, step)
 }
 
 // machineLastMemory is the path of the worker's last decision.
@@ -943,22 +864,7 @@ func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 // kept. It returns the last settling run's decision.
 func awaitSettled(t *testing.T, step string) *machineproc.MemoryDecision {
 	t.Helper()
-	deadline := time.Now().Add(60 * time.Second)
-	for time.Now().Before(deadline) {
-		if d := machineproc.ReadLastSettle(); d != nil && (d.Answered || d.Kept != "kept") {
-			dir, err := machineproc.Dir(os.Getenv, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_ = os.Remove(filepath.Join(dir, "last-settle.json"))
-			return d
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	dir, _ := machineproc.Dir(os.Getenv, false)
-	logData, _ := os.ReadFile(filepath.Join(dir, "supervisor.log"))
-	t.Fatalf("%s: the worker did not settle the run (last settling run: %+v)\n%s", step, machineproc.ReadLastSettle(), logData)
-	return nil
+	return clitest.AwaitSettled(t, step, 60*time.Second)
 }
 
 // sessionCount is the number of sessions recorded in root.

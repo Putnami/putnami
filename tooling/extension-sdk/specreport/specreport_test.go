@@ -7,10 +7,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -352,7 +354,7 @@ func TestProjectReportKeepsAnUnsupportedHostCheckMissing(t *testing.T) {
 		ID: "terminal", Stage: features.MaturityCoded, EvidenceKinds: []features.EvidenceKind{features.EvidenceKindAttestation},
 		Verification: &features.VerificationCriterion{Kind: features.VerificationKindAcceptance, Checks: []string{"reads-get-eio"}},
 	}
-	evaluation := features.EvaluateRequirement("go/job-control", requirement, report.Observations, time.Time{})
+	evaluation := evidence.EvaluateRequirement("go/job-control", requirement, report.Observations, time.Time{})
 	if evaluation.State != features.RequirementMissing || evaluation.Checks[0].Reason != features.ReasonCheckUnsupportedHost {
 		t.Fatalf("evaluation = %+v, want the check missing as unsupported-host", evaluation)
 	}
@@ -528,5 +530,35 @@ func TestOwnedBy(t *testing.T) {
 	// is never owned: attribution refuses to guess.
 	if OwnedBy(spectest.Fragment{File: filepath.Join(root, "ghost_test.go")}, root) {
 		t.Error("a nonexistent declaration was claimed")
+	}
+}
+
+func TestProofsStateEachObservationOfTheReport(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-report-states-each-observation-as-a-proof")
+	report := &features.VerificationReport{ProtocolVersion: features.VerificationReportProtocolVersion,
+		Observations: []features.VerificationObservation{
+			{Feature: "billing/invoicing", Requirement: "issue", Check: "issue-check", Status: features.ObservationPassed,
+				Provenance: features.ObservationProvenance{Path: "invoice_test.go", Symbol: "TestIssue"}},
+			{Feature: "billing/invoicing", Requirement: "issue", Check: "void-check", Status: features.ObservationFailed,
+				Provenance: features.ObservationProvenance{Path: "void_test.go", Symbol: "TestVoid"}},
+		}}
+	source := evidence.FragmentSource{Format: ProofFormat, Tool: "go test"}
+	proofs := Proofs(report, source)
+	data, err := evidence.EncodeFragments(proofs)
+	if err != nil {
+		t.Fatalf("the proofs do not encode: %v", err)
+	}
+	read, diags := evidence.ParseFragments(data)
+	if diags != nil || len(read) != 2 {
+		t.Fatalf("read = %+v, %v", read, diags)
+	}
+	for index, proof := range read {
+		if proof.Kind != evidence.FragmentKindProof || proof.Source != source ||
+			!reflect.DeepEqual(proof.Observation(), report.Observations[index]) {
+			t.Fatalf("proofs[%d] = %+v, want observation %+v", index, proof, report.Observations[index])
+		}
+	}
+	if Proofs(nil, source) != nil {
+		t.Fatal("a nil report states proofs")
 	}
 }

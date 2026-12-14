@@ -385,8 +385,10 @@ before its handler runs, with no answer.
 
 Each request runs inside an async context (`AsyncLocalStorage`): `useContext()`
 and `tryContext()` find the request from any code the handler calls, however
-deep. `http({ asyncContext: false })` enters no async context, so a request
-costs no `AsyncLocalStorage` entry. Then `useContext()` throws and
+deep. `http({ asyncContext: false })` enters no async context of the
+application, so a request costs no `AsyncLocalStorage` entry for it (a
+generated route whose handler awaits still carries the request to its own
+continuations, below). Then `useContext()` throws and
 `tryContext()` returns `undefined`, and these stop working:
 
 | Reads the async context | With `asyncContext: false` |
@@ -418,7 +420,7 @@ says what still runs or stays.
 | `requestTimeoutMs: 0` | the deadline queue entry, the answer it settles, and their fields on the context | `ctx.deadlineAt`, `undefined`, and one flag read per response |
 | `maxBodySizeBytes: 0` | the `Content-Length` read and the body bound | a few comparisons on a write request |
 | `contentNegotiation: false` | the `Accept` read | nothing |
-| `asyncContext: false` | the `AsyncLocalStorage` entry | nothing |
+| `asyncContext: false` | the `AsyncLocalStorage` entry | on a generated route whose handler awaits, a context the framework keeps for the generated routes' continuations, which only they read, entered while the route attaches them |
 | no `logger()` | the request log middleware | two context fields of the deferred log context |
 | `sql({ requestAbort: false })` | the context read of each query; with `requestTimeoutMs: 0` (`http()` bounds requests by default) and no other plugin that follows the requests, the client sweep entry and its fields on the context | nothing |
 | no request-scoped provider resolved | the request's DI scope, built on the first resolve only | nothing |
@@ -493,10 +495,12 @@ and **−47 B** on health, **+4.8 µs** and **+1239 B** on get, **+19.5 µs** an
   context off, and held its deadline through a promise chain of its own; on,
   it shares them per route and reads the request from the async context: get
   and list allocated less with it. Off, a route held to its deadline now
-  settles it from its continuations, with no chain of its own; those
-  continuations are still two closures built for each request, as on any
-  route whose forms keep more than one passed flag, so get allocates about
-  70 B more than with async context on. On insert, async context adds 126 B,
+  settles it from its continuations, with no chain of its own, and those
+  continuations are shared per route too: the route carries the request for
+  them through `rt.carry`. Measured again at `4b4c60cae` (5 rounds, the
+  allocation pass alone, 4 CPUs, Intel Xeon @ 2.10GHz, Bun 1.4.5), get
+  allocated 4737 B per request off against 4815 B on, lower in every round,
+  and list 15256 B against 15473 B. On insert, async context adds 126 B,
   a cause not identified. `logger()` does not work without it, so
   that row measures the server, not a working request log.
 - **CPU reads.** The bench sends no `Accept` header, so health is answered
@@ -577,14 +581,18 @@ context class, which also holds the server's run, so the shapes the code all
 routes share sees do not grow with the number of routes. A copy of the context (`{ ...ctx }`) keeps the route's fields, as on a
 compiled route. A synchronous
 handler is answered with its `Response` at once, with no promise, forms and
-body bound included. With `asyncContext` on, the answer of an asynchronous
-handler on a route whose forms keep no state past the handler, or only one
-passed flag, goes to continuations the module builds once per route: they read the
-request's context from the async context, so the request builds no closure
-for them. A route whose forms keep more state keeps a closure per request,
-as does every route with `asyncContext` off; on a route held to its
-deadline, those closures settle the held answer themselves, with no promise
-chain of their own.
+body bound included. The answer of an asynchronous handler on a route whose
+forms keep no state past the handler, or only one passed flag, goes to
+continuations the module builds once per route, so the request builds no
+closure for them. With `asyncContext` on, they read the request's context
+from the async context. With it off, the route attaches them through
+`rt.carry`, which enters a context the framework keeps for them while it
+attaches them, and they read the request from it with `rt.carried()`:
+`useContext()` and `tryContext()` still read nothing, in them as in the
+handler. A route whose
+forms keep more state keeps a closure per request. On a route held to its
+deadline, its continuations settle the held answer themselves, with no
+promise chain of their own.
 
 The module carries the fingerprint of the shape it was generated for. A
 server of another shape (another structural option such as `asyncContext`

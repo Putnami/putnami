@@ -94,7 +94,7 @@
     },
     {
       "id": "registries",
-      "text": "The registries give the Go origin and proxies; only workspace-fetch reads their credential; offline runs download nothing."
+      "text": "registries.go gives origin, proxies, private modules and sumdb; only workspace-fetch reads their credential; offline runs download nothing."
     },
     {
       "id": "publication",

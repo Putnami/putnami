@@ -207,6 +207,7 @@ export class HttpDispatcher {
     httpContext: HttpRequestContextInternal,
     continuation: RouteContinuation<A>,
   ): Promise<Awaited<A>> {
+    // exception: an error answer that waits: its continuations carry the request
     return this.handleError(e, httpContext).then(
       (answer) => {
         let flushed: HttpResponse | undefined;
@@ -529,9 +530,7 @@ const flushContext = <R = undefined | HttpResponse | Promise<HttpResponse>>(cont
   const cbs = (context as ContextWithCallback).__callbacks;
   if (cbs && r instanceof HttpResponse) {
     let rh = r as HttpResponse;
-    for (const cb of cbs) {
-      rh = cb(rh);
-    }
+    for (let i = 0; i < cbs.length; i++) rh = cbs[i](rh);
 
     return rh as R;
   }
@@ -553,7 +552,7 @@ function flushRequest(httpContext: HttpRequestContextInternal, r: HttpResponse |
   if (!cbs || !(r instanceof HttpResponse)) return r;
   try {
     let rh = r;
-    for (const cb of cbs) rh = cb(rh);
+    for (let i = 0; i < cbs.length; i++) rh = cbs[i](rh);
     return rh;
   } catch (e) {
     if (e instanceof NotAcceptableException) return undefined;

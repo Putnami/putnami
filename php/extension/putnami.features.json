@@ -234,19 +234,6 @@
           }
         },
         {
-          "id": "checks-documentation-links",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "lint-fails-on-a-broken-documentation-link-unless-docs-links-is-off"
-            ]
-          }
-        },
-        {
           "id": "filters-the-tests",
           "stage": "coded",
           "evidenceKinds": [
@@ -256,6 +243,19 @@
             "kind": "acceptance",
             "checks": [
               "test-passes-the-filter-to-phpunit-and-keys-the-task-on-it"
+            ]
+          }
+        },
+        {
+          "id": "cases-prove-checks-by-name",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-passed-case-named-as-a-check-proves-it"
             ]
           }
         }

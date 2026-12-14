@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { specTest } from '@putnami/runtime/spectest';
 import { buildTrackerBundle } from '../bin/_build';
 
 const packageRoot = join(import.meta.dir, '..');
@@ -117,4 +127,31 @@ describe('bin/generate.ts', () => {
     expect(source).toContain('data-putnami-analytics');
     expect(source).toContain('putnami.analytics.session');
   }, 60_000);
+
+  specTest(
+    'bundles the tracker with the Bun that runs the build, whatever BUN_PATH names',
+    {
+      feature: 'typescript/web-analytics-collection',
+      requirement: 'the-analytics-build-runs-the-current-bun',
+      check: 'the-analytics-build-spawns-process-execpath',
+    },
+    async () => {
+      const { projectRoot } = createProject();
+      const marker = join(projectRoot, 'other-bun-ran');
+      const otherBun = join(projectRoot, 'other-bun');
+      writeFileSync(otherBun, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
+      chmodSync(otherBun, 0o755);
+      const previous = process.env['BUN_PATH'];
+      process.env['BUN_PATH'] = otherBun;
+      try {
+        const scripts = await buildTrackerBundle(join(packageRoot, 'src', 'client', 'entry.ts'), 'public', projectRoot);
+        expect(scripts).toHaveLength(1);
+        expect(existsSync(marker)).toBe(false);
+      } finally {
+        if (previous === undefined) delete process.env['BUN_PATH'];
+        else process.env['BUN_PATH'] = previous;
+      }
+    },
+    60_000,
+  );
 });

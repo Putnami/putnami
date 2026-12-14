@@ -117,14 +117,14 @@ func (s *setup) run(params map[string]json.RawMessage, contextFile string) strin
 		}
 		return statusOK
 	}
-	opts, ok := depsupgrade.ParseOptions(s.Job, nil, params, contextFile)
+	_, ok := depsupgrade.ParseOptions(s.Job, nil, params, contextFile)
 	if !ok {
 		return statusFailed
 	}
 	if !s.ensureGo(goWork, path, goVersion) {
 		return statusFailed
 	}
-	depsupgrade.SetupModuleEnv(s.Job, opts)
+	depsupgrade.SetupModuleEnv(s.Job)
 	pins, ok := s.resolveFramework(goMod, workspacejob.ParamText(params, channelParam))
 	if !ok {
 		return statusFailed

@@ -11,5 +11,3 @@ require google.golang.org/protobuf v1.36.11
 replace go.putnami.dev/protocol/diagnostic => ../diagnostic
 
 replace go.putnami.dev/protocol/features => ../features
-
-replace go.putnami.dev/protocol/capabilities => ../capabilities

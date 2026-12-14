@@ -37,8 +37,9 @@ func (k KeyInputs) reads(job *jobmodel.ScheduledJob, scanner *selectionScanner) 
 		reads = append(reads, scanner.Select(k.Workspace.Root, workspaceFiles, nil))
 	}
 	if patterns := closureKeyPatterns(job); len(patterns) > 0 {
-		for _, root := range ProjectClosureRoots(k.Workspace, job.Project) {
-			reads = append(reads, scanner.Select(root, patterns, nil))
+		for _, member := range ProjectDependencyClosure(k.Workspace, job.Project) {
+			stopped := workspace.StopAtNestedRoots(k.Workspace, member, patterns, job.ReadsNestedProjects())
+			reads = append(reads, scanner.Select(filepath.Join(k.Workspace.Root, member.Path), stopped, nil))
 		}
 	}
 	if assets := GenerateAssetFiles(k.Workspace, job); len(assets) > 0 {
@@ -64,10 +65,14 @@ func (k KeyInputs) writes(job *jobmodel.ScheduledJob, scanner *selectionScanner)
 	for i, output := range writes.outputs {
 		writes.outputs[i] = output.withRegion()
 	}
-	if RewritesSourceTree(job) {
+	switch {
+	case RewritesSourcesAnywhere(job):
 		for _, read := range k.reads(job, scanner) {
 			writes.rewritten = append(writes.rewritten, read.Region())
 		}
+	case len(DeclaredRewrites(job)) > 0:
+		// A task that names the files it rewrites writes those alone.
+		writes.rewritten = append(writes.rewritten, store.PathsRegion(RewrittenFilePaths(k.Workspace.Root, job)))
 	}
 	return writes
 }
@@ -85,6 +90,22 @@ func (k KeyInputs) ReadsAny(job *jobmodel.ScheduledJob, paths []string) bool {
 		writes.outputs = append(writes.outputs, plannedWrite{Path: path}.withRegion())
 	}
 	return reachedBy(widenedFor(k.reads(job, &scanner), []plannedWrites{writes}), writes)
+}
+
+// ReadsWithin reports whether every file job's key reads lies at or under
+// root, through any link on the roots of its selections: a key that reads
+// elsewhere reads files no snapshot of the worktree witnesses.
+func (k KeyInputs) ReadsWithin(job *jobmodel.ScheduledJob, root string) bool {
+	if k.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
+		return false
+	}
+	var scanner selectionScanner
+	for _, read := range k.reads(job, &scanner) {
+		if !read.Region().Within(root) {
+			return false
+		}
+	}
+	return true
 }
 
 // ChangeReach weighs paths changed before a run against the keys of its plan,

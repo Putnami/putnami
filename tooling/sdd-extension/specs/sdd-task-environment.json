@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "tooling/sdd-task-environment",
+  "outcomes": [
+    "The validators of @putnami/sdd produce what their keys read: the manifest classes every environment name they read, and git configuration enters their keys without its credentials"
+  ],
+  "nonGoals": [
+    "Uncached commands such as sdd-architecture-init: they keep the inherited environment"
+  ],
+  "requirements": [
+    {
+      "id": "the-manifest-classes-what-its-cached-tasks-read",
+      "text": "The manifest declares an environment catalog at contract 40: every environment name its cached tasks read is in the machine base, an env port or the catalog, and git's user and system configuration are machine files whose credential sections, extra HTTP headers and URL rewrites stay out of the key."
+    }
+  ]
+}

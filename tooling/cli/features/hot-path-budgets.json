@@ -172,6 +172,19 @@
         }
       },
       {
+        "id": "an-edit-re-keys-only-the-evidence-that-reads-it",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "each-edit-re-keys-only-the-evidence-tasks-that-read-it"
+          ]
+        }
+      },
+      {
         "id": "input-hashing-reads-no-content",
         "stage": "coded",
         "evidenceKinds": [

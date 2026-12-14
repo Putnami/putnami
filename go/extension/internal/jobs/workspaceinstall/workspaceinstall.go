@@ -11,6 +11,7 @@ package workspaceinstall
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -19,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/mod/modfile"
 
 	"go.putnami.dev/go/extension/internal/workspacejob"
 	registry "go.putnami.dev/protocol/registry"
@@ -63,7 +66,16 @@ const (
 // buildListTemplate resolves each module of the build list to the coordinate
 // actually built: a replacement with a version is downloaded at the
 // replacement, and a directory replacement and the main modules print nothing.
-const buildListTemplate = `{{if not .Main}}{{if .Replace}}{{if .Replace.Version}}{{.Replace.Path}}@{{.Replace.Version}}{{end}}{{else if .Version}}{{.Path}}@{{.Version}}{{end}}{{end}}`
+//
+// Listed with -e, a module the go command cannot resolve prints
+// buildListErrorPrefix, its path and its error on a line of its own instead of
+// failing the whole list (unresolvedModules).
+const buildListTemplate = `{{if not .Main}}{{if .Error}}` + buildListErrorPrefix + `{{.Path}}	{{printf "%q" .Error.Err}}{{else if .Replace}}{{if .Replace.Version}}{{.Replace.Path}}@{{.Replace.Version}}{{end}}{{else if .Version}}{{.Path}}@{{.Version}}{{end}}{{end}}`
+
+// buildListErrorPrefix starts the line of a module the build list could not
+// resolve, followed by its path, a tab and its quoted error; no module
+// coordinate starts with it.
+const buildListErrorPrefix = "!error "
 
 // downloadBatch bounds the coordinates one `go mod download` receives, so a
 // large graph cannot overflow the argument list.
@@ -73,8 +85,8 @@ const downloadBatch = 100
 func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
 	j := workspacejob.New(context.Background(), emit, os.Environ(), ctx.WorkspaceRoot, ctx.Project.FullPath)
 	defer j.Trap().Disarm()
-	origin := workspacejob.ParamText(ctx.Params, "registries", "go", "origin")
-	return run(j, parseForce(args), origin, workspacejob.MemberPaths(ctx.WorkspaceProjects)), nil, nil
+	j.Registries = ctx.Params["registries"]
+	return run(j, parseForce(args), workspacejob.MemberPaths(ctx.WorkspaceProjects)), nil, nil
 }
 
 // RunFetch is the workspace-fetch job: it downloads what workspace-install
@@ -92,8 +104,8 @@ func RunFetch(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 		j.Emit.Diagnostic("error", "Cannot read the registry credential the engine handed workspace-fetch: "+err.Error(), "", 0)
 		return statusFailed, nil, nil
 	}
-	origin := workspacejob.ParamText(ctx.Params, "registries", "go", "origin")
-	return fetch(j, parseForce(args), origin, workspacejob.MemberPaths(ctx.WorkspaceProjects), credential), nil, nil
+	j.Registries = ctx.Params["registries"]
+	return fetch(j, parseForce(args), workspacejob.MemberPaths(ctx.WorkspaceProjects), credential), nil, nil
 }
 
 // parseForce reads --force and --no-force; the last one wins.
@@ -132,21 +144,21 @@ type install struct {
 // members are the project paths of the workspace membership. With the
 // offline signal (workspacejob.Job.OfflineDependencies) the run downloads
 // nothing.
-func run(j *workspacejob.Job, force bool, contextOrigin string, members []string) string {
+func run(j *workspacejob.Job, force bool, members []string) string {
 	m := modeInstall
 	if j.OfflineDependencies() {
 		m = modeOffline
 	}
-	return execute(j, force, contextOrigin, members, m, nil)
+	return execute(j, force, members, m, nil)
 }
 
 // fetch executes the workspace-fetch phases and returns the result status.
 // credential is the read credential the engine handed the job, or nil.
-func fetch(j *workspacejob.Job, force bool, contextOrigin string, members []string, credential *registry.Credential) string {
-	return execute(j, force, contextOrigin, members, modeFetch, credential)
+func fetch(j *workspacejob.Job, force bool, members []string, credential *registry.Credential) string {
+	return execute(j, force, members, modeFetch, credential)
 }
 
-func execute(j *workspacejob.Job, force bool, contextOrigin string, members []string, m mode, credential *registry.Credential) string {
+func execute(j *workspacejob.Job, force bool, members []string, m mode, credential *registry.Credential) string {
 	projects, legacy := workspacejob.WorkspaceGoProjects(j.WorkspaceRoot, members)
 	w := &install{
 		Job:        j,
@@ -179,14 +191,10 @@ func execute(j *workspacejob.Job, force bool, contextOrigin string, members []st
 		j.Emit.PhaseEnd("go", "failed")
 		return statusFailed
 	}
-	origin := contextOrigin
-	if registry := j.Env.Get("GO_REGISTRY_URL"); registry != "" {
-		origin = registry
-	}
 	if m == modeFetch {
-		j.SetupFetchGoEnv(workspacejob.OriginHost(origin))
+		j.SetupFetchGoEnv()
 	} else {
-		j.SetupGoEnv(workspacejob.OriginHost(origin))
+		j.SetupGoEnv()
 	}
 	goVersion := j.GoVersion()
 	goWorkVersion := goVersion
@@ -457,6 +465,7 @@ func (w *install) warmModules() bool {
 			}
 			total += count
 		}
+		w.warmTidyModules()
 	} else {
 		w.Emit.Log("info", "No go.work or root go.mod; nothing to pre-download")
 	}
@@ -470,6 +479,139 @@ func (w *install) warmModules() bool {
 	w.Emit.Metric("modules-downloaded", total, "count")
 	w.Emit.PhaseEnd("modules", "success")
 	return true
+}
+
+// warmTidyModules runs `go mod tidy -diff` in each Go project, with module
+// downloads allowed, so the module cache holds every module the offline tidy
+// check reads: tidy loads the tests of the packages its module imports, whose
+// modules the build list leaves out. Tidy reads no go.work, so it runs on a
+// copy of the project's go.mod that replaces each module go.work uses or
+// replaces as go.work does (tidyModFile): no module the workspace provides is
+// downloaded. -diff writes no file, and its exit status is no verdict here:
+// the build's tidy check judges the module. A project whose graph does not
+// resolve is logged; its tidy check names the cause.
+func (w *install) warmTidyModules() {
+	var work workspacejob.WorkFile
+	if workspacejob.FileExists(w.goWork) {
+		parsed, err := w.ReadWorkFile(w.goWork)
+		if err != nil {
+			w.Emit.Log("warn", "Cannot read go.work to fill the module cache the tidy checks read: "+err.Error())
+			return
+		}
+		work = parsed
+	}
+	for _, project := range w.projects {
+		dir := filepath.Join(w.WorkspaceRoot, project)
+		goMod := filepath.Join(dir, "go.mod")
+		if !workspacejob.FileExists(goMod) {
+			continue
+		}
+		modFile, cleanup, err := w.tidyModFile(goMod, work)
+		if err != nil {
+			w.Emit.Log("warn", "Cannot fill the module cache with what the tidy check of "+project+" reads: "+err.Error())
+			continue
+		}
+		w.withCredential([]string{"GOWORK=off"}, func(env []string) bool {
+			if output, err := w.Combined(env, w.GoBinary, "-C", dir, "mod", "tidy", "-diff", "-modfile="+modFile); err != nil && tidyResolutionFailed(output) {
+				w.Emit.Log("warn", "Cannot fill the module cache with what the tidy check of "+project+" reads: "+failureCause(output, err))
+			}
+			return true
+		})
+		cleanup()
+	}
+}
+
+// tidyModFile writes, in a directory of its own, a copy of goMod and of its
+// go.sum whose replace directives add those of work and one for each module
+// work uses, so tidy resolves each module the workspace provides from its
+// directory. A module goMod itself replaces keeps its replacement. It returns
+// the copy's path and the function that removes it.
+func (w *install) tidyModFile(goMod string, work workspacejob.WorkFile) (string, func(), error) {
+	data, err := os.ReadFile(goMod)
+	if err != nil {
+		return "", nil, err
+	}
+	file, err := modfile.Parse(goMod, data, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	replaced := map[string]bool{}
+	if file.Module != nil {
+		replaced[file.Module.Mod.Path] = true
+	}
+	for _, r := range file.Replace {
+		replaced[r.Old.Path] = true
+	}
+	workDir := filepath.Dir(w.goWork)
+	local := func(path string) string {
+		if filepath.IsAbs(path) {
+			return path
+		}
+		return filepath.Join(workDir, filepath.FromSlash(path))
+	}
+	for _, r := range work.Replace {
+		if replaced[r.Old.Path] {
+			continue
+		}
+		newPath := r.New.Path
+		if r.New.Version == "" {
+			newPath = local(newPath)
+		}
+		if err := file.AddReplace(r.Old.Path, r.Old.Version, newPath, r.New.Version); err != nil {
+			return "", nil, err
+		}
+		replaced[r.Old.Path] = true
+	}
+	for _, use := range work.Use {
+		dir := local(use.DiskPath)
+		modulePath := use.ModulePath
+		if modulePath == "" {
+			if used, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
+				modulePath = modfile.ModulePath(used)
+			}
+		}
+		if modulePath == "" || replaced[modulePath] {
+			continue
+		}
+		if err := file.AddReplace(modulePath, "", dir, ""); err != nil {
+			return "", nil, err
+		}
+		replaced[modulePath] = true
+	}
+	out, err := file.Format()
+	if err != nil {
+		return "", nil, err
+	}
+	tmp, err := os.MkdirTemp("", "putnami-tidy-warm-")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { _ = os.RemoveAll(tmp) }
+	copyPath := filepath.Join(tmp, "go.mod")
+	if err := os.WriteFile(copyPath, out, 0o644); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if sum, err := os.ReadFile(strings.TrimSuffix(goMod, ".mod") + ".sum"); err == nil {
+		if err := os.WriteFile(filepath.Join(tmp, "go.sum"), sum, 0o644); err != nil {
+			cleanup()
+			return "", nil, err
+		}
+	}
+	return copyPath, cleanup, nil
+}
+
+// tidyResolutionFailed reports whether `go mod tidy -diff` output shows a
+// module it could not resolve, rather than only the diff it prints when the
+// module is untidy.
+func tidyResolutionFailed(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		if strings.HasPrefix(line, "go: ") && !strings.HasPrefix(line, "go: downloading ") &&
+			!strings.HasPrefix(line, "go: finding ") && !strings.HasPrefix(line, "go: found ") {
+			return true
+		}
+	}
+	return false
 }
 
 // workspaceModuleHint names the cause when the go command failed on a version
@@ -537,7 +679,23 @@ func (w *install) download(label, dir, gowork string, required bool) (count int,
 func (w *install) downloadWith(env []string, label, dir string, required bool) (int, bool) {
 	// Standard output is the coordinate list and standard error the
 	// diagnostics: a notice on standard error must not read as a coordinate.
-	out, errOut, err := w.Split(env, w.GoBinary, "-C", dir, "list", "-m", "-f", buildListTemplate, "all")
+	// The GOWORK=off graph of a standalone member lists with -e, so a go.work
+	// member it cannot resolve is one line, not the whole list's failure
+	// (unresolvedModules). The workspace graph lists without it: there, the go
+	// command fails on a member required at a version no proxy serves, and
+	// -e would keep that failure from any line.
+	args := []string{"-C", dir, "list", "-m", "-f", buildListTemplate}
+	if !required {
+		args = append(args, "-e")
+	}
+	out, errOut, err := w.Split(env, w.GoBinary, append(args, "all")...)
+	if err == nil && !required {
+		var unresolved string
+		out, unresolved = w.unresolvedModules(out)
+		if unresolved != "" {
+			errOut, err = unresolved, errors.New(unresolved)
+		}
+	}
 	if err != nil {
 		if required {
 			w.Emit.Diagnostic("error", "Failed to resolve the "+label+" build list: "+failureCause(errOut, err)+w.workspaceModuleHint(errOut), "", 0)
@@ -573,6 +731,57 @@ func (w *install) downloadWith(env []string, label, dir string, required bool) (
 		}
 	}
 	return len(coordinates), true
+}
+
+// unresolvedModules splits the error lines off a build list and returns the
+// rest, with the errors of the modules that are not go.work members. It reads
+// the GOWORK=off graph of a standalone member.
+//
+// A go.work member is skipped: workspace sync writes a module-local replace
+// only for the members a module-mode build reads, so a member's GOWORK=off
+// graph can name another member, at a version that exists in this repository
+// alone, whose module no package it builds belongs to. Its source is in the
+// tree and no task downloads it, so there is nothing to warm. Any other
+// module that does not resolve still fails the list.
+func (w *install) unresolvedModules(out string) (coordinates, unresolved string) {
+	members := w.workspaceModules()
+	var kept, failed []string
+	for _, line := range strings.Split(out, "\n") {
+		rest, isError := strings.CutPrefix(line, buildListErrorPrefix)
+		if !isError {
+			kept = append(kept, line)
+			continue
+		}
+		module, quoted, _ := strings.Cut(rest, "\t")
+		if members[module] {
+			continue
+		}
+		cause, err := strconv.Unquote(quoted)
+		if err != nil {
+			cause = quoted
+		}
+		failed = append(failed, cause)
+	}
+	return strings.Join(kept, "\n"), strings.Join(failed, "\n")
+}
+
+// workspaceModules is the set of module paths go.work uses.
+func (w *install) workspaceModules() map[string]bool {
+	modules := map[string]bool{}
+	if !workspacejob.FileExists(w.goWork) {
+		return modules
+	}
+	work, err := w.ReadWorkFile(w.goWork)
+	if err != nil {
+		return modules
+	}
+	for _, use := range work.Use {
+		dir := filepath.Join(filepath.Dir(w.goWork), filepath.FromSlash(use.DiskPath))
+		if mod, err := w.ReadModFile(filepath.Join(dir, "go.mod")); err == nil && mod.Module.Path != "" {
+			modules[mod.Module.Path] = true
+		}
+	}
+	return modules
 }
 
 // failureCause is what a failed go command said or, when it said nothing, its

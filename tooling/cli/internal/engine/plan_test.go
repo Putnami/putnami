@@ -482,7 +482,9 @@ func TestReportMissingExtensions_HeadlineTellsTheTwoFailuresApart(t *testing.T) 
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			out := captureStderr(t, func() { reportMissingExtensions(tc.missing, tc.skipped, "") })
+			var written strings.Builder
+			reportMissingExtensions(&written, tc.missing, tc.skipped, "")
+			out := written.String()
 			if !strings.Contains(out, tc.wantHeadl) {
 				t.Errorf("headline missing %q:\n%s", tc.wantHeadl, out)
 			}

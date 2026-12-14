@@ -16,11 +16,15 @@ import (
 
 const offlineSignal = "PUTNAMI_OFFLINE_DEPENDENCIES=1"
 
+// vanityRegistries is a registries member whose go entry declares an origin.
+var vanityRegistries = []byte(`{"go":{"origin":"https://vanity.example.test"}}`)
+
 // setupEnv is the environment SetupGoEnv exports for environ, after setup.
 func setupEnv(t *testing.T, cache string, setup func(*workspacejob.Job), environ ...string) []string {
 	t.Helper()
 	env := append([]string{"PATH=/usr/bin", "PUTNAMI_GO_CACHE_DIR=" + cache, "GOFLAGS=-trimpath"}, environ...)
 	j := workspacejob.New(context.Background(), &jobtest.Recorder{}, env, t.TempDir(), "")
+	j.Registries = vanityRegistries
 	setup(j)
 	return j.Env.Environ()
 }
@@ -41,10 +45,9 @@ func TestSetupGoEnvIsUnchangedWithoutTheOfflineSignal(t *testing.T) {
 		"GOTOOLCHAIN=local",
 		"GOPROXY=https://proxy.golang.org,direct",
 		"GONOPROXY=vanity.example.test/*",
-		"GONOSUMCHECK=vanity.example.test/*",
 		"GONOSUMDB=vanity.example.test/*",
 	}
-	setup := func(j *workspacejob.Job) { j.SetupGoEnv("vanity.example.test") }
+	setup := func(j *workspacejob.Job) { j.SetupGoEnv() }
 	if got := setupEnv(t, cache, setup); !reflect.DeepEqual(got, want) {
 		t.Fatalf("SetupGoEnv without the offline signal =\n%q\nwant\n%q", got, want)
 	}
@@ -69,7 +72,7 @@ func TestSetupGoEnvForbidsModuleDownloadsOffline(t *testing.T) {
 		if !j.OfflineDependencies() {
 			t.Error("OfflineDependencies() = false with the signal set")
 		}
-		j.SetupGoEnv("vanity.example.test")
+		j.SetupGoEnv()
 	}, offlineSignal))
 	for key, want := range map[string]string{
 		"GOPROXY":     "off",
@@ -84,7 +87,7 @@ func TestSetupGoEnvForbidsModuleDownloadsOffline(t *testing.T) {
 	}
 
 	fetch := workspacejob.NewEnv(setupEnv(t, cache, func(j *workspacejob.Job) {
-		j.SetupFetchGoEnv("vanity.example.test")
+		j.SetupFetchGoEnv()
 	}, offlineSignal))
 	for key, want := range map[string]string{
 		"GOPROXY":   "https://proxy.golang.org,direct",

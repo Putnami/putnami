@@ -15,6 +15,7 @@ import (
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -161,7 +162,7 @@ func CollectReads(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results
 // readsClock says whether a group's verdicts depend on the instant of the
 // evaluation: a threshold check over a rolling window is stale once its
 // observation is older than the criterion's freshness bound
-// (features.EvaluateSpecRequirements).
+// (evidence.EvaluateSpecRequirements).
 func readsClock(criteria features.SpecCriteriaGroup) bool {
 	for _, requirement := range criteria.Requirements {
 		if v := requirement.Verification; v != nil && v.Window != nil && v.Window.Kind == features.WindowKindRolling {
@@ -284,7 +285,7 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 // plus what the cache recovered — and both passes must project identically.
 func evaluateVerdicts(criteria features.SpecCriteriaGroup, specRequirements []features.SpecRequirement,
 	observations []features.VerificationObservation, at time.Time) ([]features.SpecRequirementVerdict, []diag.Diagnostic) {
-	evaluations := features.EvaluateSpecRequirements(criteria.Feature, specRequirements,
+	evaluations := evidence.EvaluateSpecRequirements(criteria.Feature, specRequirements,
 		criteria.Requirements, observations, at)
 	verdicts := make([]features.SpecRequirementVerdict, 0, len(evaluations))
 	var unexpected []diag.Diagnostic
@@ -507,7 +508,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 		}
 		result := results[job.Key()]
 		for _, artifact := range jobs.TaskArtifactsOf(result) {
-			if artifact.ID != features.VerificationReportArtifactID {
+			if !observationArtifact(artifact.ID) {
 				continue
 			}
 			resolved, findings := resolveArtifact(wsRoot, job, artifact.Path)
@@ -526,10 +527,10 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 				unread.refuse(job.Project.ID)
 				continue
 			}
-			report, parseFindings := features.ParseAndValidateVerificationReport(data)
-			if report == nil || diag.HasErrors(parseFindings) {
+			observed, parseFindings := readObservations(artifact.ID == evidence.FragmentArtifactID, data)
+			if diag.HasErrors(parseFindings) {
 				diagnostics = append(diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation, artifactField(wsRoot, resolved),
-					"verification report from task %s failed its strict reader", job.Key()))
+					"observations from task %s failed their strict reader", job.Key()))
 				unread.refuse(job.Project.ID)
 				continue
 			}
@@ -540,7 +541,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 				Digest:  digest,
 			}
 			seenFeature := make(map[string]bool)
-			for _, observation := range report.Observations {
+			for _, observation := range observed {
 				if !provenanceIsContained(wsRoot, job.Project.Path, observation.Provenance.Path) {
 					diagnostics = append(diagnostics, diag.Warningf(features.ErrorCodeInvalidPath, reference.Path,
 						"observation (%s, %s, %s) names provenance %q that is not a regular file of project %s; dropped",

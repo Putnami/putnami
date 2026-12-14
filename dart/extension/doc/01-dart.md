@@ -75,6 +75,9 @@ resolved every root from the pub cache before.
 | `test` | `dart test --coverage={output}/coverage --file-reporter=json:{output}/tests.json`, then `format_coverage` into `{output}/lcov.info` and `tojunit` | `flutter test --no-pub --coverage --file-reporter=json:{output}/tests.json`, then `tojunit` |
 | `build` | `dart compile exe bin/<name>.dart -o {output}/<name>` for each `bin/*.dart` | `flutter build <platform>` for each platform of an app |
 
+`lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
+
 A `dart-in-flutter` package runs the Dart package's steps. A step's `dart` is
 the one beside the selected `flutter` for a Flutter or `dart-in-flutter`
 package, whatever comes first on `PATH`.
@@ -172,6 +175,38 @@ The cache key carries the constraints, so two machines with versions inside
 them share entries. A Flutter package that states only `environment.sdk`, as
 `flutter create` writes it, keys and checks its Dart SDK alone.
 
+## Prove a requirement from a test
+
+A passed test case proves a check of the project's own requirements by its
+name: read as words (camelCase, snake_case, kebab-case or spaces, with a
+leading `test` dropped, and a leading qualifier such as a TRX method's
+namespace and class dropped), it equals the check.
+`testIssuesAnInvoice` and `issues an invoice` both prove `issues-an-invoice`.
+The test task writes each proof to `putnami-evidence.jsonl` in its output,
+and the spec gate reads it as it reads any other proof. A name that is a check
+of two requirements proves neither, with a `stacks.ambiguous_check_name`
+warning. The task's key reads `putnami.features.json` and `features/*.json`,
+so a new check reruns it. See
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
+
+## The environment a task runs with
+
+The manifest catalogs every variable and machine file `dart`, `flutter` and
+pub read, and a cached task receives and keys only what it names.
+
+- Machine values, such as `FLUTTER_ROOT`, `JAVA_HOME`, `ANDROID_HOME`,
+  `CHROME_EXECUTABLE` or `DART_VM_OPTIONS`, the VM options a person sets for a
+  machine, reach the task, and their digest is in its key, with
+  the content of `~/.flutter_settings` and the Flutter `settings` file.
+- `PUB_CACHE` and `PUB_ENVIRONMENT` reach the task and stay out of its key.
+  `PUB_HOSTED_URL` reaches the tasks that reach the network: `pubspec.lock`
+  records the sha256 of every hosted package, and the extension resolves with
+  `--enforce-lockfile`.
+- `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and
+  `TESTCONTAINERS_*` reach a task as machine values, so a Testcontainers test or
+  an image step finds the daemon; `DOCKER_CONFIG` reaches only the tasks that
+  reach the network.
+
 ## What reaches the cache key
 
 A task's key covers the package's files its task reads, the workspace-root
@@ -249,7 +284,6 @@ the host system. The design of the stack core is in
 | `putnami deps-upgrade` | `pub upgrade` at each stack root. It needs the network. |
 | `putnami run` | `dart run` in a Dart command-line package, with `--entrypoint` and `--args`, and forwards its exit code. A Flutter app runs on a device with `flutter run`, outside Putnami. |
 | `putnami serve` | A Dart server: `dart run` on `bin/server.dart`, or `--entrypoint`, followed by the words of `--args`, or the package's executable, with `PORT` set. A Flutter app with `web/`: `flutter run -d web-server --web-port <port> --web-hostname 0.0.0.0`. It reports ready once the port accepts connections; `--port 0` picks a free one. |
-| `putnami lint --docs-links` | Checks every relative link and anchor of the package's `README.md` and `doc/`, on by default. |
 
 On a hosted run, the engine hands `workspace-fetch` a read credential on an
 inherited descriptor. The job reads that descriptor and closes it before it

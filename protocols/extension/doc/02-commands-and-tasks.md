@@ -811,6 +811,69 @@ against conflicting jobs:
 }
 ```
 
+A task that rewrites its sources only under a boolean parameter, such as a
+formatter that writes under `fix` and checks otherwise, names it in
+`declares.mutatesSourcesUnder`. The parameter must be a `from: "params"` input
+of the task, so it is in the task's key, and the task must declare
+`mutatesSources`. The CLI still serializes and caches every run of the task as
+a source rewriter, the conservative reading; the member states that a run with
+the parameter false writes no source. CLI contract 39 names it and raises no
+floor.
+
+```json
+"declares": { "mutatesSources": true, "mutatesSourcesUnder": "fix" }
+```
+
+A task that rewrites a few named files of its project, rather than the sources
+the other tasks check, names them in `declares.rewrites`: the `go.mod` and
+`go.sum` a `go mod tidy` rewrites. Each entry is a literal project-relative
+path that a project input of the task lists, so the key holds the file, and the
+member excludes `mutatesSources`. The CLI reuses only a result that left those
+files as it found them, as it does for a source rewriter, and serializes the
+tasks of one project that rewrite the same file, a task of the project that
+mutates its sources included. Unlike `mutatesSources`, it does not order the
+readers of the project's sources against the task, so a task that other steps
+of the same project depend on can declare it without closing a cycle. CLI
+contract 39 names it and raises no floor: a reader below it runs the task as it
+did before the declaration.
+
+```json
+"inputs": { "modules": { "from": "project", "files": ["go.mod", "go.sum"] } },
+"declares": { "rewrites": ["go.mod", "go.sum"] }
+```
+
+#### Lockfile-Verified Dependencies
+
+`declares.dependencies` lists the packages a task reads or fetches whose
+content a lockfile among its inputs verifies: the Go modules a task resolves
+from the module cache or a proxy, which `go.sum` pins, or the `node_modules`
+tree a TypeScript step reads, which `bun.lock` pins. Neither is a file of the
+task's inputs, but the lockfile is. Each entry names:
+
+| Field | Meaning |
+|-------|---------|
+| `ecosystem` | The package ecosystem the lockfile pins, written as an ecosystem profile id: `go`, `npm` |
+| `input` | A `project`, `workspace` or `closure` input port of the task |
+| `lockfile` | The lockfile's literal path, relative to the root that port reads, which the port lists as one of its patterns |
+
+Strict validation refuses an entry whose port does not list the lockfile, so
+the task's key always holds the lockfile's bytes, and a changed lockfile
+re-keys exactly the tasks whose ports key it. Declare every task that reads a
+verified package and key the lockfile only there. The task contract digest
+holds the declaration, so adding one keys the task once anew. CLI contract 39
+names the member and raises no floor: a reader below it keys the same lockfile
+through the same port.
+
+```json
+"inputs": {
+  "modules": { "from": "project", "files": ["go.mod", "go.sum"] }
+},
+"declares": {
+  "effects": ["network", "toolchain-cache"],
+  "dependencies": [{ "ecosystem": "go", "input": "modules", "lockfile": "go.sum" }]
+}
+```
+
 #### One Owner Per Output
 
 No two tasks may declare the same output path, and nesting counts as the same
@@ -982,6 +1045,91 @@ to the producer, consumers, and finalizer of an explicit `finalizes` relation.
 A prepare may use **only** `{extensionRoot}` and `{runtimeOutput}`, because
 preparation is workspace-independent.
 
+### The Environment Catalog (`environment`)
+
+A manifest classes every variable name its tools read in its top-level
+`environment` member (contract 40). The CLI reads the catalog to key the
+extension's cached tasks and to build their environment.
+
+```json nocheck
+"environment": {
+  "variables": {
+    "GOFLAGS": { "class": "setting" },
+    "CARGO_BUILD_TARGET": { "class": "setting", "file": ".cargo/config.toml", "entry": "build.target" },
+    "PKG_CONFIG_PATH": { "class": "machine" },
+    "GOPROXY": { "class": "source", "evidence": "go.sum verifies every module zip and go.mod" },
+    "GOCACHE": { "class": "location", "evidence": "the build cache is addressed by action ID" },
+    "CARGO_REGISTRIES_*_TOKEN": { "class": "credential" }
+  },
+  "machineFiles": [
+    { "path": "{home}/.m2/settings.xml", "exclude": [{ "kind": "xml", "match": ["settings/servers"] }] },
+    { "path": "{env:CARGO_HOME}/config.toml", "default": "{home}/.cargo/config.toml" },
+    { "path": "{ancestors}/.cargo/config.toml" }
+  ],
+  "fixed": { "GOENV": "off", "GRADLE_USER_HOME": "{workspaceRoot}/.putnami/gradle" },
+  "pathTools": ["cc", "pkg-config"],
+  "credentialLocations": { "NETRC": "/dev/null" },
+  "sources": { "go": { "lockfiles": ["go.sum"], "verifies": "bytes" } }
+}
+```
+
+| Class | Reaches a cached task | In its key |
+|-------|----------------------|------------|
+| `setting` | From the configuration only: `options["<extension>"].environment`, or the native `file` | The configured value, for each task with a `setting` port; a native file is a file input |
+| `machine` | Inherited | Its value, for every cached task of the extension |
+| `source` | Inherited, for a task that declares the network effect | No: a lockfile verifies the bytes (`evidence`) |
+| `location` | Inherited | No (`evidence`) |
+| `credential` | Inherited, for a task that declares the network effect | Never |
+
+- A name is exact or a pattern whose only metacharacter is `*`. An exact name
+  classes a variable before any pattern does; of two patterns that match it,
+  the one with more literal characters classes it, and two equally specific
+  patterns that can match one name are refused.
+- `machineFiles` are the files outside the workspace the tools read that no
+  `fixed` value neutralizes. A path is absolute or starts with `{home}`,
+  `{xdgConfig}`, `{env:NAME}` (with `default` when NAME is unset or empty) or
+  `{ancestors}/` (each directory above the workspace root); a `*` in a segment
+  matches every file of that name. Their content, without the parts `exclude`
+  names (xml element paths, json or toml key paths, properties or ini key
+  globs), is in the key of every cached task of the extension, so no
+  credential they hold enters a key.
+- `fixed` values are set on every cached task of the extension, and may name
+  `{workspaceRoot}` or `{projectRoot}`. A fixed name is not cataloged.
+- `pathTools` are the programs the tools find on PATH outside a locked
+  toolchain; the key folds the real path each one resolves to.
+- `credentialLocations` are set on a cached task that does not declare the
+  network effect, and may name `{workspaceRoot}` or `{projectRoot}`, such as
+  an empty directory for a tool that reads its credentials from one.
+- `sources` name, per ecosystem, the lockfiles that pin its packages and
+  whether they verify the bytes (`bytes`) or the versions only (`none`).
+
+A `setting` port names a setting the catalog declares without a native
+file. A `registries` port names its `ecosystem`. An `env` port may not name a
+setting, source, location or credential.
+
+The CLI closes the environment of a cached task of an extension with a
+catalog, of the dependency fetch and install, and of a task that produces an
+invocation-scoped output another task binds. Such a task receives, of what the
+CLI inherits, only:
+
+- the machine base: the user, the home, the temporary and runtime directories,
+  the terminal, `PATH`, the proxies and trust stores and the `PUTNAMI_*`
+  names; a tool's own variables, such as a container engine's address, reach
+  it only when its catalog classes them;
+- the catalog's `machine` and `location` names, and its `source` and
+  `credential` names when the task declares the network effect;
+- the names its `env` ports read and the names the project declares in
+  `envInputs` or `capabilities`.
+
+Then the CLI sets the settings the task reads, the `fixed` values, the empty
+credential locations of a task without the network effect, `TZ=UTC` and
+`LANG=C.UTF-8`. An inherited setting whose value differs from the configured
+one fails the run, naming the line to write instead. A closed task receives
+the project's registry entries only when a `registries` port reads them or
+it declares the network effect, and no flag with a `ciDefault` its key does
+not read. Serve, run and publish keep the inherited environment: no task
+binds what they produce.
+
 ### Input Ports
 
 Tasks declare their inputs explicitly via `inputs`. Each input has a source:
@@ -992,8 +1140,10 @@ Tasks declare their inputs explicitly via `inputs`. Each input has a source:
 | `workspace` | Shared files from the workspace root, such as lockfiles and root compiler config |
 | `task` | Output from another task in the pipeline |
 | `params` | Command parameters |
-| `env` | Environment variables |
+| `env` | A value the caller supplies, or a machine variable of the catalog, read from the environment the task receives |
 | `runtime` | Runtime context the CLI resolves by the port's name (see below) |
+| `setting` | The value the workspace configures for a cataloged setting, in `options["<extension>"].environment` (contract 40) |
+| `registries` | The project's effective `registries.<ecosystem>` entry, named by `ecosystem` (contract 40) |
 
 A `runtime` port's name selects the value the CLI folds into the task's cache
 key. The CLI resolves these names; any other name contributes nothing:
@@ -1045,6 +1195,24 @@ names one declared output of the producer task (see Artifact Inputs in
 [Pipelines](03-pipelines.md)). `fold` is valid only on a `task` port
 (`invalid-value`), and `artifact` is its only value (`invalid-enum`).
 Declaring it requires `cliContract` 32.
+
+A `project` or `closure` port's patterns stop at the root of every workspace
+project nested in the project they read: `**/*.go` in a Go module does not
+read the generated client module nested in it, and an edit there re-keys
+none of the enclosing project's tasks. A pattern whose literal prefix names a
+nested root, such as `clients/ts/src/**`, reads below it. A port that reads
+below every nested root it meets declares `"nestedProjects": true`:
+
+```json
+"inputs": {
+  "decisions": { "from": "project", "files": ["decisions:project"], "nestedProjects": true }
+}
+```
+
+Without it, an input selector that answers a file below a nested root fails
+the task before it runs, naming the file. `nestedProjects` is valid only on a
+`project` or `closure` port (`invalid-value`). Contract 38 names it and raises
+no floor: a reader below 38 stops at no nested root, the wider key.
 
 ### Output Ports
 

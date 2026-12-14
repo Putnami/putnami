@@ -288,23 +288,50 @@ describe('biomeCommand', () => {
   test("runs the native binary the launcher would pick, by the host's C library", () => {
     const launcher = installBiome(both);
     const root = launcher.slice(0, launcher.indexOf('/node_modules/'));
-    expect(biomeCommand(launcher, {}, 'linux', 'x64', () => false)).toEqual([
+    expect(biomeCommand(launcher, 'linux', 'x64', () => false)).toEqual([
       join(root, 'node_modules/@biomejs/cli-linux-x64/biome'),
     ]);
-    expect(biomeCommand(launcher, {}, 'linux', 'x64', () => true)).toEqual([
+    expect(biomeCommand(launcher, 'linux', 'x64', () => true)).toEqual([
       join(root, 'node_modules/@biomejs/cli-linux-x64-musl/biome'),
     ]);
   });
 
-  test('keeps the launcher when BIOME_BINARY is set, the C library cannot be told, or no executable native binary resolves', () => {
+  specTest(
+    'runs the installed Biome whatever BIOME_BINARY names, and the launcher runs without it',
+    {
+      feature: 'typescript/service-clients',
+      requirement: 'the-formatter-ignores-biome-binary',
+      check: 'biome-binary-does-not-choose-the-formatter',
+    },
+    () => {
+      const launcher = installBiome(both);
+      const root = launcher.slice(0, launcher.indexOf('/node_modules/'));
+      const previous = process.env['BIOME_BINARY'];
+      process.env['BIOME_BINARY'] = '/opt/biome';
+      try {
+        expect(biomeCommand(launcher, 'linux', 'x64', () => false)).toEqual([
+          join(root, 'node_modules/@biomejs/cli-linux-x64/biome'),
+        ]);
+        expect(resolveBiomeEnvironment(process.env)['BIOME_BINARY']).toBeUndefined();
+        expect(resolveBiomeEnvironment({ BIOME_BINARY: '/opt/biome', PUTNAMI_CPU_BUDGET: '2' })).toEqual({
+          PUTNAMI_CPU_BUDGET: '2',
+          RAYON_NUM_THREADS: '2',
+        });
+      } finally {
+        if (previous === undefined) delete process.env['BIOME_BINARY'];
+        else process.env['BIOME_BINARY'] = previous;
+      }
+    },
+  );
+
+  test('keeps the launcher when the C library cannot be told, or no executable native binary resolves', () => {
     const launcher = installBiome(both);
     const viaLauncher = [process.execPath, launcher];
-    expect(biomeCommand(launcher, { BIOME_BINARY: '/opt/biome' }, 'linux', 'x64', () => false)).toEqual(viaLauncher);
-    expect(biomeCommand(launcher, {}, 'linux', 'riscv64', () => false)).toEqual(viaLauncher);
-    expect(biomeCommand(launcher, {}, 'darwin', 'arm64', () => false)).toEqual(viaLauncher);
-    expect(biomeCommand(launcher, {}, 'sunos', 'x64', () => false)).toEqual(viaLauncher);
-    expect(biomeCommand(launcher, {}, 'linux', 'x64', () => undefined)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, 'linux', 'riscv64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, 'darwin', 'arm64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, 'sunos', 'x64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, 'linux', 'x64', () => undefined)).toEqual(viaLauncher);
     const notExecutable = installBiome(both, false);
-    expect(biomeCommand(notExecutable, {}, 'linux', 'x64', () => false)).toEqual([process.execPath, notExecutable]);
+    expect(biomeCommand(notExecutable, 'linux', 'x64', () => false)).toEqual([process.execPath, notExecutable]);
   });
 });

@@ -75,8 +75,8 @@ func TestHashEnvVars_Deterministic(t *testing.T) {
 	t.Setenv("TEST_HASH_A", "valueA")
 	t.Setenv("TEST_HASH_B", "valueB")
 
-	h1 := hashEnvVars([]string{"TEST_HASH_A", "TEST_HASH_B"})
-	h2 := hashEnvVars([]string{"TEST_HASH_B", "TEST_HASH_A"}) // reversed order
+	h1 := hashEnvVars([]string{"TEST_HASH_A", "TEST_HASH_B"}, nil)
+	h2 := hashEnvVars([]string{"TEST_HASH_B", "TEST_HASH_A"}, nil) // reversed order
 	if h1 != h2 {
 		t.Error("hashEnvVars should be order-independent (sorted internally)")
 	}
@@ -84,10 +84,10 @@ func TestHashEnvVars_Deterministic(t *testing.T) {
 
 func TestHashEnvVars_ChangesWithValue(t *testing.T) {
 	t.Setenv("TEST_HASH_X", "v1")
-	h1 := hashEnvVars([]string{"TEST_HASH_X"})
+	h1 := hashEnvVars([]string{"TEST_HASH_X"}, nil)
 
 	t.Setenv("TEST_HASH_X", "v2")
-	h2 := hashEnvVars([]string{"TEST_HASH_X"})
+	h2 := hashEnvVars([]string{"TEST_HASH_X"}, nil)
 
 	if h1 == h2 {
 		t.Error("hashEnvVars should change when env var value changes")

@@ -161,7 +161,10 @@ func TestRefusesUnauthorizedPublicationClassifiesByEffects(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var refused bool
-			stderr := captureStderr(t, func() { refused = refusesUnauthorizedPublication(tc.req, tc.options, tc.planned) })
+			stderr := captureStderr(t, func() {
+				tc.req.stageOut = os.Stderr
+				refused = refusesUnauthorizedPublication(tc.req, tc.options, tc.planned)
+			})
 			if tc.names == "" {
 				if refused || stderr != "" {
 					t.Fatalf("refused = %v, stderr %q; want no refusal", refused, stderr)

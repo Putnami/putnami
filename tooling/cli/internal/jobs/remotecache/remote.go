@@ -83,6 +83,8 @@ type RemoteCache struct {
 	// looked up at (SetSourceBoundEntryKey). Nil means negotiation cannot
 	// tell whether such a task hits locally.
 	sourceBoundEntryKey func(job *jobmodel.ScheduledJob, key string) (string, bool)
+	// kept are the keys the run may keep (SetKeptKeys).
+	kept map[string]cachekey.KeptKey
 }
 
 // Stats returns this run's accumulated cache activity, or nil for a nil cache
@@ -118,6 +120,14 @@ func (r *RemoteCache) SetCacheStats(stats *cachekey.CacheStats) {
 func (r *RemoteCache) SetSourceBoundEntryKey(resolve func(job *jobmodel.ScheduledJob, key string) (string, bool)) {
 	if r != nil {
 		r.sourceBoundEntryKey = resolve
+	}
+}
+
+// SetKeptKeys makes negotiation take the kept key of each task of kept whose
+// context holds instead of computing it. A nil cache ignores it.
+func (r *RemoteCache) SetKeptKeys(kept map[string]cachekey.KeptKey) {
+	if r != nil {
+		r.kept = kept
 	}
 }
 
@@ -290,7 +300,7 @@ func (r *RemoteCache) Negotiate(
 		started = time.Since(begin)
 	}
 	keys, err := cachekey.PrecomputeKeys(ws, planned, commandParams, versions, cm, bypass,
-		cachekey.WithCacheStats(r.stats), cachekey.AtEntryKeys(r.sourceBoundEntryKey))
+		cachekey.WithCacheStats(r.stats), cachekey.AtEntryKeys(r.sourceBoundEntryKey), cachekey.WithKeptKeys(r.kept))
 	if err != nil {
 		slog.Warn("remote cache: key precompute failed; skipping remote cache", "error", err)
 		return

@@ -69,7 +69,21 @@ var licenseJava = func(ctx context.Context, info func(string)) (string, error) {
 	return javaHome(javac), nil
 }
 
-// Env sets the Android SDK of a Gradle build that applies the Android plugin:
+// Env sets the environment every step of the extension runs with: the
+// workspace's Gradle user home (gradleEnv), then the Android SDK.
+func Env(ctx context.Context, request stacks.EnvRequest) ([]string, error) {
+	base, err := gradleEnv(request.Root)
+	if err != nil {
+		return nil, err
+	}
+	android, err := androidEnv(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	return append(base, android...), nil
+}
+
+// androidEnv sets the Android SDK of a Gradle build that applies the Android plugin:
 // none when the machine has one, through ANDROID_HOME, ANDROID_SDK_ROOT or
 // sdk.dir in the stack root's local.properties; else, when the workspace's
 // options accept the SDK's licenses, the SDK the extension installs under the
@@ -77,7 +91,7 @@ var licenseJava = func(ctx context.Context, info func(string)) (string, error) {
 // of an Android component and a job at the build's stack root, such as its
 // install, fail with a message that names the way out, and the task of another
 // component of the build is left to Gradle. Offline, it installs nothing.
-func Env(ctx context.Context, request stacks.EnvRequest) ([]string, error) {
+func androidEnv(ctx context.Context, request stacks.EnvRequest) ([]string, error) {
 	root := filepath.Join(request.Root, filepath.FromSlash(request.Meta.Root))
 	component := request.Meta.Variant == VariantAndroid || request.Meta.Variant == VariantAndroidCoverage
 	if !component && !androidBuild(root) {

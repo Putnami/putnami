@@ -30,6 +30,22 @@ const Repository = "1"
 // Framework is the value of Env under @putnami/cli-repository-framework.
 const Framework = "framework"
 
+// SharedGoCacheEnv and SharedArtifactDirEnv name the Go cache root (its build
+// and mod directories) and the artifact store the runner of the marked tests
+// shares with the tests it runs: the machine's own, which the run that starts
+// the suite fills too. The end-to-end tests give each run a Putnami home of
+// its own, and a home places the Go caches and the artifact store that holds
+// the extension runtimes a run prepares; with these set, their runs read and
+// fill the machine's instead, so a package the gate compiled and a runtime it
+// prepared are reused rather than built again under each home. Both are
+// content-addressed and safe under concurrent use: the go command locks its
+// caches, and the artifact store publishes an entry by an atomic rename under
+// its own lock and never rewrites one. Unset, each home keeps its own.
+const (
+	SharedGoCacheEnv     = "PUTNAMI_CLI_REPOSITORY_GO_CACHE"
+	SharedArtifactDirEnv = "PUTNAMI_CLI_REPOSITORY_ARTIFACTS"
+)
+
 // Call is the statement that marks a test; @putnami/cli-repository finds the
 // marked tests by it, so it is the first statement of the test function.
 const Call = "repotest.Require"
@@ -47,6 +63,7 @@ func Require(t testing.TB) {
 	if os.Getenv(Env) != Repository {
 		t.Skip("reads this repository's files: @putnami/cli-repository runs it")
 	}
+	UnsetInjectedGoSettings()
 }
 
 // RequireFramework skips t unless @putnami/cli-repository-framework runs it.
@@ -55,6 +72,37 @@ func RequireFramework(t testing.TB) {
 	t.Helper()
 	if os.Getenv(Env) != Framework {
 		t.Skip("executes the TypeScript framework's sources: @putnami/cli-repository-framework runs it")
+	}
+	UnsetInjectedGoSettings()
+}
+
+// InjectedGoSettings are the Go settings a test process holds that a user's
+// shell does not: those the Go extension sets on it (the module routing of
+// registries.go, the offline GOFLAGS of a hosted run, the go.work it names,
+// CGO_ENABLED under --race), those the go command hands the programs it
+// starts (go test and go tool set the toolchain and target it resolved: AR,
+// CC, CXX, GCCGO, GOOS, GOARCH, the architecture levels and the cgo flags),
+// and the GORACE fixtureproc.QuietRaceExit sets. They are the settings the Go
+// extension's catalog names, and a CLI a test runs refuses a Go setting it
+// inherits that contradicts the workspace configuration.
+var InjectedGoSettings = []string{
+	"GOPROXY", "GOPRIVATE", "GONOPROXY", "GONOSUMDB", "GOSUMDB", "GOWORK",
+	"GOOS", "GOARCH", "CGO_ENABLED",
+	"GOFLAGS", "GOEXPERIMENT", "GOFIPS140", "GO111MODULE", "GO386", "GOAMD64", "GOARM", "GOARM64",
+	"GOMIPS", "GOMIPS64", "GOPPC64", "GORISCV64", "GOWASM", "GO_EXTLINK_ENABLED", "GODEBUG",
+	"GORACE", "GOTRACEBACK", "GOINSECURE", "GOVCS", "GCCGO", "CC", "CXX", "FC", "AR", "PKG_CONFIG",
+	"CGO_CFLAGS", "CGO_CPPFLAGS", "CGO_CXXFLAGS", "CGO_FFLAGS", "CGO_LDFLAGS",
+	"CGO_CFLAGS_ALLOW", "CGO_CFLAGS_DISALLOW", "CGO_CPPFLAGS_ALLOW", "CGO_CPPFLAGS_DISALLOW",
+	"CGO_CXXFLAGS_ALLOW", "CGO_CXXFLAGS_DISALLOW", "CGO_FFLAGS_ALLOW", "CGO_FFLAGS_DISALLOW",
+	"CGO_LDFLAGS_ALLOW", "CGO_LDFLAGS_DISALLOW",
+}
+
+// UnsetInjectedGoSettings removes InjectedGoSettings from the test process,
+// so a CLI a marked test runs, in process or as a child, starts from the
+// environment of a user's shell.
+func UnsetInjectedGoSettings() {
+	for _, name := range InjectedGoSettings {
+		_ = os.Unsetenv(name)
 	}
 }
 

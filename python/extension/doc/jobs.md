@@ -24,12 +24,12 @@ workspace job.
 
 ### `lint`
 
-Runs in three phases:
+Runs in two phases:
 1. **format** — `ruff format` rewrites files in place (or checks with `--no-fix`)
 2. **check** — `ruff check` reports lint violations (and auto-fixes with `--fix`)
-3. **docs** — `lint-docs` fails on a relative link or an anchor in the project's
-   `README.md` files and `doc/` trees that does not resolve (off with
-   `--docs-links=false`; see [Lint Command → Documentation links](./lint.md#documentation-links))
+
+Lint checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate` (see [Lint Command → Documentation links](./lint.md#documentation-links)).
 
 The Ruff phases share the same `--fix` flag. `putnami lint` implicitly triggers `workspace-install` first.
 
@@ -114,7 +114,7 @@ is written.
 The root `pyproject.toml`'s `[tool.uv.workspace]` and `[tool.uv.sources]` tables
 stay with `workspace-install`: splitting one file's tables across two tasks is
 how two writers start flipping it on alternate runs.
-- `lint` and `test` results are cached against source files, `pyproject.toml`, and `uv.lock`. The `lint-docs` phase is cached on the input `git:**`, because a link may name any file of the workspace: it reads the Git candidate cut, and any change to a tracked or unignored file reruns it.
+- `lint` and `test` results are cached against source files, `pyproject.toml`, and `uv.lock`.
 - The Ruff phases are batchable: compatible projects share one Ruff invocation while keeping independent per-project caches.
 - Each Ruff phase is split into a fixing and a read-only task (`lint-format-fix`/`lint-format-readonly`, `lint-check-fix`/`lint-check-readonly`); the pipeline schedules one half based on `--fix`, and only the fixing half declares source mutation.
 - `serve` has no timeout (runs until killed or the process exits).

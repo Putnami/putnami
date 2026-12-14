@@ -60,6 +60,9 @@ type Summary struct {
 	// OtherFiles counts the coverage files of other components, left out of
 	// Coverage.
 	OtherFiles int `json:"otherFiles,omitempty"`
+	// Passed are the passed cases counted in Tests, in report order, which
+	// CaseProofs reads.
+	Passed []PassedCase `json:"-"`
 }
 
 // TestTotals count test cases.
@@ -105,7 +108,8 @@ func ReadReports(r *Reports, paths func(pattern string) ([]string, error), proje
 	testReaders := []struct {
 		patterns []string
 		read     func([]byte) (readers.TestReport, []diag.Diagnostic)
-	}{{r.JUnit, readers.ReadJUnit}, {r.TRX, readers.ReadTRX}}
+		format   string
+	}{{r.JUnit, readers.ReadJUnit, "junit"}, {r.TRX, readers.ReadTRX, "trx"}}
 	read := 0
 	for _, tr := range testReaders {
 		if len(tr.patterns) == 0 {
@@ -139,6 +143,7 @@ func ReadReports(r *Reports, paths func(pattern string) ([]string, error), proje
 					s.Tests.Skipped++
 				default:
 					s.Tests.Passed++
+					s.Passed = append(s.Passed, PassedCase{Format: tr.format, Case: c})
 				}
 			}
 		}

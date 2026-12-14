@@ -235,6 +235,10 @@ manifest that predates the task contract keeps its exact verdict.
 | A task cannot both declare outputs and claim `cache.noOutput` | `effect-conflict` |
 | A task declaring an external effect (`registry`, `cloud`, `process`) must disable caching — a hit would skip the effect | `effect-conflict` |
 | `mutatesSources` and the project-scoped `sources` write resource are declared together or not at all | `effect-conflict` |
+| `mutatesSourcesUnder` qualifies a declared `mutatesSources` | `effect-conflict` |
+| `mutatesSourcesUnder` names a `from: "params"` input of the task | `invalid-mutation-param` |
+| `rewrites` is not empty and excludes `mutatesSources`; each entry is a canonical literal project-relative path, declared once, that a project input of the task lists and no exclusion of it matches | `invalid-rewrite`, `effect-conflict` |
+| Each `dependencies` entry names a canonical ecosystem id, a project, workspace or closure input of the task, and a literal lockfile that input lists and no exclusion of it matches; no entry repeats, and the list is not empty | `invalid-dependency` |
 | No two declared outputs claim the same path, where nesting and portable case aliases count as the same path | `output-overlap` |
 
 ```json
@@ -395,7 +399,7 @@ selection and keys it on no selected project, and an older reader refuses the
 member. `RequiredLoadContract` includes that rung too. A manifest that
 still carries the deleted `tools` section loads leniently with no provider,
 and strict validation refuses the member. The reader loads every stamp from
-the one the manifest's vocabulary requires up to `protocols/cli.LatestContract` (32):
+the one the manifest's vocabulary requires up to `protocols/cli.LatestContract` (39):
 
 | Manifest contract vs CLI | Loader behavior |
 |--------------------------|-----------------|

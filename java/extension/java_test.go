@@ -632,3 +632,15 @@ func TestARootBuildMayListModulesUnderSrc(t *testing.T) {
 		t.Errorf("a project the root includes under src = %+v", got)
 	}
 }
+
+func TestAPassedCaseNamedAsACheckProvesIt(t *testing.T) {
+	spectest.Proves(t, feature, "cases-prove-checks-by-name", "a-passed-case-named-as-a-check-proves-it")
+	g := gradleFixture(t)
+	stubTools(t, g, "21.0.4", junitPass)
+	stackstest.CheckCaseProofs(t, filepath.Join(g, "api"), "quoteLabelsTheTotal()", "anEmptyQuoteIsZero()", func() string {
+		if status, _, err := runJob(t, g, "api", stacks.TaskTest); status != "OK" || err != nil {
+			t.Fatalf("test: %s %v", status, err)
+		}
+		return filepath.Join(g, ".putnami/out", "api", stacks.TaskTest)
+	})
+}

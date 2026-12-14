@@ -3,9 +3,11 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "dotnet/stack-extension#applications-are-told-apart",
-    "dotnet/stack-extension#checks-documentation-links",
+    "dotnet/stack-extension#cases-prove-checks-by-name",
+    "dotnet/stack-extension#environment-catalog",
     "dotnet/stack-extension#fetch-reads-the-credential-first",
     "dotnet/stack-extension#filters-the-tests",
+    "dotnet/stack-extension#inherited-settings-are-refused",
     "dotnet/stack-extension#inputs-stay-narrow",
     "dotnet/stack-extension#manifest-follows-the-profile",
     "dotnet/stack-extension#only-test-projects-test",
@@ -18,8 +20,10 @@
     "dotnet/stack-extension#runs-an-application-once",
     "dotnet/stack-extension#sdk-roll-forward-is-honored",
     "dotnet/stack-extension#serves-an-application",
+    "dotnet/stack-extension#settings-re-key-the-tasks-that-run-them",
     "dotnet/stack-extension#tasks-run-the-profile",
     "dotnet/stack-extension#tools-take-the-cpu-budget",
+    "dotnet/stack-extension#unlocked-sources-are-keyed",
     "dotnet/stack-extension#upgrades-the-packages"
   ]
 }

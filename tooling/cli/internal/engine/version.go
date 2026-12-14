@@ -111,7 +111,7 @@ func reportRepositoryRefusal(req *Request, discovered *internalextension.Discove
 	if discovered != nil && len(missingRegistryExtensions(req.Config, nil)) > 0 {
 		missing := missingRegistryExtensions(req.Config, discovered.Extensions, discovered.MissingDependencies()...)
 		if len(missing) > 0 && len(selectedCommandsWithoutJobs(req.Commands, nil, discovered.Extensions)) > 0 {
-			reportMissingExtensions(missing, discovered.Skipped, "")
+			reportMissingExtensions(os.Stderr, missing, discovered.Skipped, "")
 			return nil
 		}
 	}

@@ -1,7 +1,79 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
-  "cliContract": 7,
+  "cliContract": 40,
   "name": "@putnami/clientgen",
+  "environment": {
+    "variables": {
+      "BUN_INSTALL": {
+        "class": "machine"
+      },
+      "BUN_OPTIONS": {
+        "class": "machine"
+      },
+      "BUN_RUNTIME_TRANSPILER_CACHE_PATH": {
+        "class": "location",
+        "evidence": "Bun's transpiler cache is keyed by source content and Bun version."
+      },
+      "RAYON_NUM_THREADS": {
+        "class": "location",
+        "evidence": "A thread budget of the formatter: Biome writes the same bytes at every thread count."
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{home}/.gitconfig",
+        "exclude": [
+          {
+            "kind": "ini",
+            "match": [
+              "credential*",
+              "http*extraheader",
+              "url*"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{xdgConfig}/git/config",
+        "exclude": [
+          {
+            "kind": "ini",
+            "match": [
+              "credential*",
+              "http*extraheader",
+              "url*"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "/etc/gitconfig",
+        "exclude": [
+          {
+            "kind": "ini",
+            "match": [
+              "credential*",
+              "http*extraheader",
+              "url*"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{xdgConfig}/git/ignore"
+      },
+      {
+        "path": "{home}/.bunfig.toml"
+      },
+      {
+        "path": "{xdgConfig}/.bunfig.toml"
+      }
+    ],
+    "pathTools": [
+      "git",
+      "ldd"
+    ]
+  },
   "runtime": {
     "executable": "compiled/putnami-clientgen",
     "toolchains": {

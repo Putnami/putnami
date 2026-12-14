@@ -45,7 +45,7 @@
     },
     {
       "id": "the-go-test-provider-reads-the-test-binding",
-      "text": "The Go test provider isolates and provisions only the datasources a suite names."
+      "text": "The Go test provider isolates and provisions only the datasources a suite names, and fails a suite only in the require mode PUTNAMI_TEST_DB_MODE or the binding names."
     },
     {
       "id": "the-typescript-adapter-reads-the-binding",

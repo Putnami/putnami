@@ -1296,6 +1296,8 @@
               "a-websocket-stream-endpoint-reads-its-route-params",
               "a-parameter-may-precede-a-literal-suffix",
               "the-most-specific-match-runs-first-and-the-rest-stay-for-fallthrough",
+              "a-catch-all-route-answers-with-the-rest-of-the-path-before-its-plain-match",
+              "a-merged-router-answers-as-one-router-of-the-same-routes",
               "a-route-with-accept-types-matches-only-a-request-that-accepts-them",
               "a-trailing-slash-on-the-request-is-ignored",
               "middleware-wraps-the-handler-in-registration-order"
@@ -1878,6 +1880,15 @@
               "a-compiled-executable-serves-the-generated-routes-it-registered",
               "a-packaged-start-reads-no-routes-module-from-disk"
             ]
+          }
+        },
+        {
+          "id": "path-rules",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-emitted-code-follows-the-rules-for-the-path"]
           }
         }
       ]

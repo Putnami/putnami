@@ -102,6 +102,11 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/tooling/contributor",
+          "producerProject": "/protocols/evidence"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/contributor",
           "producerProject": "/protocols/extension"
         },
         {

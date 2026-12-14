@@ -75,6 +75,9 @@ func (RunMemory) Reused(string, string, bool) {}
 // TakeDispatch offers nothing.
 func TakeDispatch(string) any { return nil }
 
+// TakeChangedDispatch offers nothing.
+func TakeChangedDispatch(string) (any, []string) { return nil, nil }
+
 // KeepsDispatch holds nothing.
 func KeepsDispatch(string) bool { return false }
 

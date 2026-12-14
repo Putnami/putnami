@@ -45,12 +45,6 @@ var ManagedGoDir = managedGoDir
 // releases.
 func (j *Job) WorkspaceGoRoot() string { return j.workspaceGoRoot() }
 
-// AppendCommaValue and RemoveCommaValue edit a comma-separated variable.
-var (
-	AppendCommaValue = appendCommaValue
-	RemoveCommaValue = removeCommaValue
-)
-
 // MapLines and Field are the line filters the job ports from sed and awk.
 var (
 	MapLines = mapLines

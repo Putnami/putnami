@@ -37,9 +37,6 @@
       "lint~staticcheck-check-only": {
         "reason": "The staticcheck check of a run with fix off; the same task as lint~staticcheck in the read-only pipeline."
       },
-      "lint~docs": {
-        "reason": "The links of the project's Markdown files; planned when docs-links is on, every lint tool runs and the project holds a Markdown file."
-      },
       "test~config-merge": {
         "reason": "Merges the test config; planned only when the project's closure holds conf/.env files."
       },
@@ -106,9 +103,6 @@
       },
       "lint~check-only": {
         "reason": "The read-only format and lint check, planned instead of the fixing ones when fix is off, as in CI."
-      },
-      "lint~docs": {
-        "reason": "The links of the project's Markdown files; planned only for a project that holds one."
       },
       "test~generate": {
         "reason": "test reads .gen generated in test mode, which build~generate does not write: the step binds mode test, so it never shares build~generate's execution and runs once per project."

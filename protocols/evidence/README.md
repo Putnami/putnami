@@ -119,19 +119,47 @@ path and applies its policy (the CLI's evidence verdict).
 | Member | Content |
 | --- | --- |
 | `protocolVersion` | `1` |
-| `kind` | `finding`, the only kind of this version; a later one adds kinds by addition |
+| `kind` | `finding`, a problem a check found, or `proof`, a test that observed a requirement check; a later version adds kinds by addition |
 | `source` | `format`, an open lowercase slug naming the shape the producer translated (`putnami-sdd`, `golangci-lint`), and an optional `tool` |
 | `subject` | `path`, a clean slash path relative to the task's project that never leaves it, and an optional `symbol`, `line` and `column` (from 1; a column needs its line) |
 | `rule`, `severity`, `message` | For a finding: the rule as its checker names it, `error`, `warning` or `info`, and what it reports |
+| `feature`, `requirement`, `check`, `status`, `measurement`, `window`, `environment`, `hosts` | For a proof: what a verification observation carries (`go.putnami.dev/protocol/features`), under its rules. `subject` names the test that proved, by path and symbol, with no line; `Fragment.Observation` and `ProofOf` translate between the two |
 
 The reader is strict: a blank or malformed line, another version or kind, an
 undeclared, null or repeated member, or a member of the wrong type fails the
 whole file, naming the line as `fragments[<index>]`. A file holds at most
 50,000 fragments and 16 MiB, and a string at most 4 KiB (`evidence.too_large`;
 the CLI's bounded file reader refuses a larger file before it parses it). A
-value that breaks its kind's rules, such as a line or column of 0, is
-`evidence.invalid_fragment`. `EncodeFragments` reads its own output back, so it
+value that breaks its kind's rules, such as a line or column of 0, or a proof
+that states a rule, is `evidence.invalid_fragment`; a proof whose observation
+breaks the verification report's rules gets that reader's code, such as
+`features.invalid_observation`. `EncodeFragments` reads its own output back, so it
 never writes a file the reader refuses.
+
+## Proof reduction
+
+The reduction of a run's fragments to what it fails is the rule the CLI's
+spec gate and Delivery share, so it lives here (`evidence/proof-reduction`):
+
+- `EvaluateRequirement` and `EvaluateSpecRequirements` reduce the
+  observations of a requirement's checks, proofs among them, to its state: it
+  is verified only when every declared check is satisfied, and two
+  observations of one check, from any two sources, leave it a duplicate that
+  grants nothing. They moved here from `go.putnami.dev/protocol/features`,
+  which keeps the vocabulary they answer in.
+- `FindingVerdict` decides what the findings fail under a run's `Selection`:
+  an error finding fails its project when the selection counts it, a finding
+  no project owns counts under every selection, and a refused fragment file
+  fails the project its task ran for whatever the selection.
+- `UnprovenRequirements` lists the requirements that are not verified: each
+  is an `unproven-requirement` gap.
+
+The CLI evaluates its run and sends `spec-verification`; Delivery derives the
+requirement states from that record. `corpus/*.json` holds cases, each the
+fragment files of a run, the criteria they prove and its selection, with the
+states, sanctions, warnings and gaps they reduce to. `Corpus` reads them and
+`Replay` reduces one; the CLI's spec gate replays every case through its own
+adapters, and Delivery's tests replay the same corpus.
 
 ## Conformance
 

@@ -21,8 +21,8 @@ import (
 // the program under its own arguments and drops the task's; TypeScript
 // reads the shared rule instead.
 var languagePrograms = map[string]map[string][]program{
-	// The Go lint runs golangci-lint with staticcheck and the docs-links
-	// check beside it, and the Rust lint cargo fmt --check before clippy -D
+	// The Go lint runs golangci-lint with staticcheck beside it, and the
+	// Rust lint cargo fmt --check before clippy -D
 	// warnings: a lint task of either moves to no extension, since the
 	// extension's lint checks more than the task did. The Rust test runs
 	// nextest, which runs no doctest, so a cargo test stays on moon too.

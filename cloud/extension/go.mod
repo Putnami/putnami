@@ -124,8 +124,6 @@ replace go.putnami.dev/logger => ../../go/framework/logger
 
 replace go.putnami.dev/migration => ../../go/framework/migration
 
-replace go.putnami.dev/protocol/architecture => ../../protocols/architecture
-
 replace go.putnami.dev/protocol/cache => ../../protocols/cache
 
 replace go.putnami.dev/protocol/capabilities => ../../protocols/capabilities

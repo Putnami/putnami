@@ -213,6 +213,7 @@ func HeldActivation(root, key string) (active, ok bool) {
 		return false, false
 	}
 	activationHolds.Add(1)
+	collectActivationRead(w.paths)
 	return w.active, true
 }
 
@@ -227,19 +228,29 @@ func ActivationHolds() int64 { return activationHolds.Load() }
 // the probe holds it: every path it recorded still has its stat, and lies more
 // than the file index's margin before the probe's start.
 func RecordActivation(root, key string, active bool, probe *ActivationProbe) {
-	if root == "" || probe == nil || !probe.trusted || len(probe.paths) == 0 {
+	if root == "" || probe == nil || !probe.trusted {
+		NoteUnwitnessedActivation()
+		return
+	}
+	// An answer that read nothing of the tree, such as a gate a project's
+	// type answers, has nothing to witness: no change can move it, and it is
+	// computed again, without a read, by every run.
+	if len(probe.paths) == 0 {
 		return
 	}
 	if time.Now().Round(0).Before(probe.start) {
+		NoteUnwitnessedActivation()
 		return
 	}
 	limit := probe.start.Add(-fileindex.Margin).UnixNano()
 	for path, recorded := range probe.paths {
 		now, ok := fileindex.LstatAny(path)
 		if !ok || now != recorded || recorded.ModNano >= limit || recorded.ChangeNano >= limit {
+			NoteUnwitnessedActivation()
 			return
 		}
 	}
+	collectActivationRead(probe.paths)
 	w := &activationWitness{active: active, paths: probe.paths}
 	f := activationFileOf(root)
 	f.mu.Lock()
@@ -345,4 +356,90 @@ func forgetActivationWitnesses() {
 		activationFiles.Delete(key)
 		return true
 	})
+}
+
+// ActivationReads is what the activation answers of the plans of one run read
+// of the tree: the stat of each directory they listed and file they read, as
+// their witnesses hold them, and whether an answer was read without a witness.
+// A machine worker reuses a held plan on a changed tree only when no changed
+// path can move one of these answers (engine.heldRun.answersChanged).
+type ActivationReads struct {
+	mu          sync.Mutex
+	paths       map[string]fileindex.Stat
+	unwitnessed bool
+}
+
+// activationReads is the collection a run that may be held started, nil
+// otherwise: a machine worker serves one run at a time.
+var activationReads atomic.Pointer[ActivationReads]
+
+// CollectActivationReads starts collecting what the activation answers of
+// this process read, and returns the function that stops and returns it.
+func CollectActivationReads() func() *ActivationReads {
+	r := &ActivationReads{paths: map[string]fileindex.Stat{}}
+	activationReads.Store(r)
+	return func() *ActivationReads {
+		activationReads.CompareAndSwap(r, nil)
+		return r
+	}
+}
+
+// collectActivationRead adds an answer's witness to the collection.
+func collectActivationRead(paths map[string]fileindex.Stat) {
+	r := activationReads.Load()
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for path, st := range paths {
+		if _, ok := r.paths[path]; !ok {
+			r.paths[path] = st
+		}
+	}
+}
+
+// NoteUnwitnessedActivation records that an activation answer read the tree
+// with no witness of what it read: a change anywhere may move it.
+func NoteUnwitnessedActivation() {
+	if r := activationReads.Load(); r != nil {
+		r.mu.Lock()
+		r.unwitnessed = true
+		r.mu.Unlock()
+	}
+}
+
+// Unwitnessed says an answer read the tree with no witness.
+func (r *ActivationReads) Unwitnessed() bool {
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.unwitnessed
+}
+
+// Reached names the first of changed, absolute paths, that can move an
+// answer: a file an answer read, or an entry created, removed or renamed in a
+// directory an answer listed, whose stat then moved. A file written in place
+// moves no listing. "" when none can.
+func (r *ActivationReads) Reached(changed []string) string {
+	if r == nil {
+		return "no activation answer was collected"
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, path := range changed {
+		path = filepath.Clean(path)
+		if _, read := r.paths[path]; read {
+			return path
+		}
+		dir := filepath.Dir(path)
+		if recorded, listed := r.paths[dir]; listed {
+			if now, ok := fileindex.LstatAny(dir); !ok || now != recorded {
+				return path
+			}
+		}
+	}
+	return ""
 }

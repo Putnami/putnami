@@ -451,7 +451,8 @@ func TestTwoLanesOnOneTreeShareTheirCacheKeys(t *testing.T) {
 		}
 		planned, edited := dirty.keys(t, exts, treeKeyedCommands, nil, treeKeyedMainBuildTime)
 		// A task that keys on the workspace's Git candidate cut reads the edited
-		// file, whichever project declares it: lint-docs checks links into it.
+		// file, whichever project declares it: specs-validate reads every
+		// Markdown file of the workspace.
 		// One that keys on the cut of its project and closure alone does not.
 		readsTheCut := map[string]bool{}
 		for _, job := range planned {

@@ -8,7 +8,6 @@ import (
 	"os"
 
 	"go.putnami.dev/sdk/extension/cli"
-	"go.putnami.dev/sdk/extension/docslinks"
 	swift "go.putnami.dev/swift/extension"
 	"go.putnami.dev/tooling/stacks"
 )
@@ -26,7 +25,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 	if err == nil {
 		err = stack.Entrypoint(args, stdin, stdout, func(jobs map[string]cli.JobFunc) {
 			jobs[stacks.TaskTest] = swift.TestJob(stack)
-			jobs["lint-docs"] = docslinks.Job("Package.swift")
 			jobs[swift.WorkspaceInstallJobName] = swift.WorkspaceInstallJob(stack)
 			jobs[swift.ServeJobName] = swift.ServeJob(stack)
 			jobs[swift.RunJobName] = swift.RunJob(stack)

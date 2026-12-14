@@ -37,9 +37,9 @@ import (
 //
 // The step judges every member the job wire carries and reads each member's
 // putnami.json from that wire. It reads the manifests and specs through the
-// candidate cut, so the task is cached on the input `git:**`. A key on the
-// cut also holds the workspace membership, configs included, so declaring a
-// featureAuthority moves it.
+// candidate cut, and the task is cached on what the specs:workspace selector
+// lists (spec_inputs.go), the listing of the cut and the workspace
+// membership, configs included, so declaring a featureAuthority moves it.
 
 // FeatureCoverageOption is the key of options.sdd that adopts the gate.
 const FeatureCoverageOption = "featureCoverage"

@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/dotnet",
-  "cliContract": 14,
+  "cliContract": 40,
   "extensionDependencies": {
     "@putnami/dev": ""
   },
@@ -116,20 +116,8 @@
           "dependsOn": [
             "^lint"
           ]
-        },
-        {
-          "id": "docs",
-          "task": "lint-docs",
-          "if": "params.docs-links"
         }
-      ],
-      "flags": {
-        "docs-links": {
-          "type": "boolean",
-          "default": true,
-          "description": "Check every relative link and anchor in the project's README.md files and doc/ trees; a broken one fails lint."
-        }
-      }
+      ]
     },
     "test": {
       "description": "Test the test projects with dotnet test, and read their TRX and Coverlet Cobertura reports.",
@@ -347,7 +335,8 @@
           "from": "project",
           "files": [
             "dotnet:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -370,6 +359,12 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "DOTNET_ROLL_FORWARD": {
+          "from": "setting"
+        },
+        "DOTNET_ROLL_FORWARD_TO_PRERELEASE": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -397,7 +392,7 @@
       }
     },
     "test-run": {
-      "description": "Run the .NET profile's test step, dotnet test with the TRX logger and the XPlat Code Coverage collector, on one test project's file in its directory, after the SDK check; then read the TRX and Cobertura reports it wrote into the command output, even when the step exits non-zero. A project that is no test project runs nothing. A failed case, a step that exits non-zero, or a missing report fails the task.",
+      "description": "Run the .NET profile's test step, dotnet test with the TRX logger and the XPlat Code Coverage collector, on one test project's file in its directory, after the SDK check; then read the TRX and Cobertura reports it wrote into the command output, even when the step exits non-zero. A project that is no test project runs nothing. A failed case, a step that exits non-zero, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -415,7 +410,8 @@
           "from": "project",
           "files": [
             "dotnet:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -438,6 +434,25 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
+          ]
+        },
+        "DOTNET_ROLL_FORWARD": {
+          "from": "setting"
+        },
+        "DOTNET_ROLL_FORWARD_TO_PRERELEASE": {
+          "from": "setting"
+        },
+        "DOTNET_ENVIRONMENT": {
+          "from": "setting"
+        },
+        "ASPNETCORE_ENVIRONMENT": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -456,6 +471,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote: the TRX and Cobertura reports of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [
@@ -480,7 +501,8 @@
           "from": "project",
           "files": [
             "dotnet:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -503,6 +525,12 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "DOTNET_ROLL_FORWARD": {
+          "from": "setting"
+        },
+        "DOTNET_ROLL_FORWARD_TO_PRERELEASE": {
+          "from": "setting"
         }
       },
       "outputs": {
@@ -528,50 +556,6 @@
           "toolchain-cache"
         ]
       }
-    },
-    "lint-docs": {
-      "extensionPins": "none",
-      "description": "Documentation link check: every relative link and anchor in the project's README.md files and doc/ trees must resolve, with the exact case of the file's name. The task body is the SDK's docslinks.Job, shared with every language extension. A link may name any file of the workspace, so the check reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the workspace input `git:**`, which holds that cut: deleting or renaming a link target, or editing a heading an anchor names, moves the key, and an ignored file is neither read nor keyed. The project input names the README.md the check starts from, so the key does not fold the project's ignored build output. Outside a Git work tree the check reads the disk and the task has no key. It needs no .NET SDK.",
-      "kind": "command",
-      "command": "{extensionRuntime}",
-      "args": [
-        "lint-docs"
-      ],
-      "cwd": "{projectRoot}",
-      "timeoutMs": 120000,
-      "inputs": {
-        "workspaceCandidateFiles": {
-          "from": "runtime"
-        },
-        "readme": {
-          "from": "project",
-          "files": [
-            "README.md"
-          ]
-        },
-        "repository": {
-          "from": "workspace",
-          "files": [
-            "git:**"
-          ]
-        },
-        "docs-links": {
-          "from": "params"
-        }
-      },
-      "outputs": {
-        "data": {
-          "description": "Documentation link result with diagnostics"
-        }
-      },
-      "reads": [
-        "sources"
-      ],
-      "cache": {
-        "noOutput": true,
-        "enabled": true
-      },
-      "declares": {}
     },
     "workspace-fetch-exec": {
       "description": "Run dotnet restore on the file of every project of the workspace, in locked mode for a project with a packages.lock.json, which downloads the packages it references into the NuGet global packages folder. A stack root whose SDK the machine lacks installs one global.json accepts, unless the run is offline.",
@@ -738,6 +722,12 @@
         },
         "extensionVersion": {
           "from": "runtime"
+        },
+        "DOTNET_ROLL_FORWARD": {
+          "from": "setting"
+        },
+        "DOTNET_ROLL_FORWARD_TO_PRERELEASE": {
+          "from": "setting"
         }
       },
       "cwd": "{projectRoot}",
@@ -793,5 +783,436 @@
   },
   "uses": [
     "oci"
-  ]
+  ],
+  "environment": {
+    "variables": {
+      "Configuration": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><Configuration>"
+      },
+      "Platform": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><Platform>"
+      },
+      "TreatWarningsAsErrors": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><TreatWarningsAsErrors>"
+      },
+      "WarningsAsErrors": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><WarningsAsErrors>"
+      },
+      "NoWarn": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><NoWarn>"
+      },
+      "WarningLevel": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><WarningLevel>"
+      },
+      "ContinuousIntegrationBuild": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><ContinuousIntegrationBuild>"
+      },
+      "Deterministic": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><Deterministic>"
+      },
+      "Optimize": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><Optimize>"
+      },
+      "DebugType": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><DebugType>"
+      },
+      "DebugSymbols": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><DebugSymbols>"
+      },
+      "DefineConstants": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><DefineConstants>"
+      },
+      "LangVersion": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><LangVersion>"
+      },
+      "Nullable": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><Nullable>"
+      },
+      "TargetFramework": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><TargetFramework>"
+      },
+      "TargetFrameworks": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><TargetFrameworks>"
+      },
+      "RuntimeIdentifier": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><RuntimeIdentifier>"
+      },
+      "RuntimeIdentifiers": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><RuntimeIdentifiers>"
+      },
+      "Version": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><Version>"
+      },
+      "VersionPrefix": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><VersionPrefix>"
+      },
+      "VersionSuffix": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><VersionSuffix>"
+      },
+      "AssemblyVersion": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><AssemblyVersion>"
+      },
+      "FileVersion": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><FileVersion>"
+      },
+      "InformationalVersion": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><InformationalVersion>"
+      },
+      "SourceRevisionId": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><SourceRevisionId>"
+      },
+      "AnalysisLevel": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><AnalysisLevel>"
+      },
+      "AnalysisMode": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><AnalysisMode>"
+      },
+      "EnforceCodeStyleInBuild": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><EnforceCodeStyleInBuild>"
+      },
+      "GenerateDocumentationFile": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><GenerateDocumentationFile>"
+      },
+      "RestoreLockedMode": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><RestoreLockedMode>"
+      },
+      "RestorePackagesWithLockFile": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><RestorePackagesWithLockFile>"
+      },
+      "NuGetLockFilePath": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><NuGetLockFilePath>"
+      },
+      "RestoreSources": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><RestoreSources>"
+      },
+      "RestoreAdditionalProjectSources": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><RestoreAdditionalProjectSources>"
+      },
+      "OutputPath": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><OutputPath>"
+      },
+      "BaseOutputPath": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><BaseOutputPath>"
+      },
+      "BaseIntermediateOutputPath": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><BaseIntermediateOutputPath>"
+      },
+      "IntermediateOutputPath": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><IntermediateOutputPath>"
+      },
+      "MSBuildTreatWarningsAsErrors": {
+        "class": "setting",
+        "file": "Directory.Build.props",
+        "entry": "<PropertyGroup><MSBuildTreatWarningsAsErrors>"
+      },
+      "DOTNET_ROLL_FORWARD": {
+        "class": "setting"
+      },
+      "DOTNET_ROLL_FORWARD_TO_PRERELEASE": {
+        "class": "setting"
+      },
+      "DOTNET_ENVIRONMENT": {
+        "class": "setting"
+      },
+      "ASPNETCORE_ENVIRONMENT": {
+        "class": "setting"
+      },
+      "DOTNET_ROOT": {
+        "class": "machine"
+      },
+      "DOTNET_HOST_PATH": {
+        "class": "machine"
+      },
+      "MSBuildSDKsPath": {
+        "class": "machine"
+      },
+      "MSBuildExtensionsPath": {
+        "class": "machine"
+      },
+      "MSBUILD_EXE_PATH": {
+        "class": "machine"
+      },
+      "DOTNET_MSBUILD_SDK_RESOLVER_*": {
+        "class": "machine"
+      },
+      "NUGET_PLUGIN_PATHS": {
+        "class": "machine"
+      },
+      "ASDF_*_VERSION": {
+        "class": "machine"
+      },
+      "ASDF_DATA_DIR": {
+        "class": "machine"
+      },
+      "ASDF_DIR": {
+        "class": "machine"
+      },
+      "MISE_*": {
+        "class": "machine"
+      },
+      "DOTNET_CLI_TELEMETRY_OPTOUT": {
+        "class": "location",
+        "evidence": "Telemetry only."
+      },
+      "DOTNET_NOLOGO": {
+        "class": "location",
+        "evidence": "Banner text only."
+      },
+      "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": {
+        "class": "location",
+        "evidence": "First-run messages only."
+      },
+      "DOTNET_CLI_UI_LANGUAGE": {
+        "class": "location",
+        "evidence": "Message language only; the extension reads TRX and coverage files."
+      },
+      "DOTNET_CLI_HOME": {
+        "class": "location",
+        "evidence": "Locates the CLI's first-run marker and tool caches."
+      },
+      "DOTNET_PROCESSOR_COUNT": {
+        "class": "location",
+        "evidence": "A CPU budget the stack core sets: timing only."
+      },
+      "DOTNET_GC*": {
+        "class": "machine"
+      },
+      "DOTNET_Tiered*": {
+        "class": "machine"
+      },
+      "NUGET_PACKAGES": {
+        "class": "location",
+        "evidence": "The global packages folder holds packages by id and version; packages.lock.json verifies their content hash, and an unlocked project keys its registry configuration."
+      },
+      "NUGET_HTTP_CACHE_PATH": {
+        "class": "location",
+        "evidence": "An HTTP cache of what the sources serve."
+      },
+      "NUGET_PLUGINS_CACHE_PATH": {
+        "class": "location",
+        "evidence": "A cache of credential plugin answers."
+      },
+      "NUGET_SCRATCH": {
+        "class": "location",
+        "evidence": "Temporary files."
+      },
+      "MSBUILDDISABLENODEREUSE": {
+        "class": "location",
+        "evidence": "Node reuse changes timing only."
+      },
+      "MSBUILDNOINPROCNODE": {
+        "class": "location",
+        "evidence": "Node placement changes timing only."
+      },
+      "NUGET_CERT_REVOCATION_MODE": {
+        "class": "source",
+        "evidence": "packages.lock.json records the content hash of every package and restore refuses a mismatch; a project without it keys its NuGet.Config files."
+      },
+      "NuGetPackageSourceCredentials_*": {
+        "class": "credential"
+      },
+      "VSS_NUGET_EXTERNAL_FEED_ENDPOINTS": {
+        "class": "credential"
+      },
+      "VSS_NUGET_ACCESSTOKEN": {
+        "class": "credential"
+      },
+      "SSH_AUTH_SOCK": {
+        "class": "credential"
+      },
+      "DOTNET_gc*": {
+        "class": "machine"
+      },
+      "DOCKER_HOST": {
+        "class": "machine"
+      },
+      "DOCKER_CONTEXT": {
+        "class": "machine"
+      },
+      "DOCKER_CERT_PATH": {
+        "class": "machine"
+      },
+      "DOCKER_TLS_VERIFY": {
+        "class": "machine"
+      },
+      "TESTCONTAINERS_*": {
+        "class": "machine"
+      },
+      "DOCKER_CONFIG": {
+        "class": "credential"
+      }
+    },
+    "machineFiles": [
+      {
+        "path": "{home}/.nuget/NuGet/NuGet.Config",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "configuration/packageSourceCredentials",
+              "configuration/apikeys"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{env:NUGET_COMMON_APPLICATION_DATA}/NuGet/Config/NuGet.Config",
+        "default": "/etc/opt/NuGet/Config/NuGet.Config",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "configuration/packageSourceCredentials",
+              "configuration/apikeys"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{ancestors}/NuGet.Config",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "configuration/packageSourceCredentials",
+              "configuration/apikeys"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{ancestors}/NuGet.config",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "configuration/packageSourceCredentials",
+              "configuration/apikeys"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{ancestors}/nuget.config",
+        "exclude": [
+          {
+            "kind": "xml",
+            "match": [
+              "configuration/packageSourceCredentials",
+              "configuration/apikeys"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "{ancestors}/Directory.Build.props"
+      },
+      {
+        "path": "{ancestors}/Directory.Build.targets"
+      },
+      {
+        "path": "{ancestors}/Directory.Build.rsp"
+      },
+      {
+        "path": "{ancestors}/Directory.Packages.props"
+      },
+      {
+        "path": "{ancestors}/global.json"
+      },
+      {
+        "path": "{ancestors}/.editorconfig"
+      },
+      {
+        "path": "{home}/.tool-versions"
+      }
+    ],
+    "pathTools": [
+      "dotnet",
+      "git"
+    ],
+    "sources": {
+      "nuget": {
+        "lockfiles": [
+          "packages.lock.json"
+        ],
+        "verifies": "bytes"
+      }
+    }
+  }
 }

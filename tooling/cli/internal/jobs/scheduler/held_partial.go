@@ -1,6 +1,9 @@
 package scheduler
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,8 +14,8 @@ import (
 
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -29,11 +32,15 @@ import (
 //
 //   - the plan is the held one: the same jobs, in the same order, with the
 //     same dependencies, in a workspace of the same identity and membership,
-//     and no remote cache negotiates it, which keys every task;
+//     and no remote cache negotiates it, which keys every task; a plan the
+//     engine planned from the held units after project configurations
+//     changed (ReloadedPlan) is matched to the record by key instead, task by
+//     task (unreached);
 //   - every changed path is one a planned key reads (KeyInputs.ReadsAny), and
 //     none is a Putnami configuration file or a Git ignore or attributes
-//     file: a path no key reads may still move what the run loaded and
-//     planned, so the run then answers nothing from the record;
+//     file, but a project configuration a reloaded plan accounts for: a path
+//     no key reads may still move what the run loaded and planned, so the run
+//     then answers nothing from the record;
 //   - the task was served from the local cache, its entry is still the one it
 //     was served from (store.EntryWitness), and its toolchain field, its
 //     project's metadata digest, the version its key embeds and its
@@ -71,6 +78,24 @@ type changedTreeOffer struct {
 	held             *heldPlan
 	changed, skipped []string
 	memory           ChangedTree
+	// reloaded is the run's request's Reloaded.
+	reloaded *ReloadedPlan
+}
+
+// ReloadedPlan is how a plan was planned from the units of a held run after
+// project configurations changed (engine/held_reload.go).
+type ReloadedPlan struct {
+	// Configurations are the project configurations the engine read again,
+	// absolute: every path of the change the units account for.
+	Configurations []string
+	// Projects are the IDs of the projects whose units the plan computed
+	// again: every project whose configuration, as the plan reads it, moved.
+	Projects []string
+}
+
+// accounts says whether path is a configuration r read again.
+func (r *ReloadedPlan) accounts(path string) bool {
+	return r != nil && slices.Contains(r.Configurations, path)
 }
 
 // partialAnswer is the held result of a task the change does not reach, with
@@ -129,8 +154,18 @@ func (s *Scheduler) answerUnreached() {
 
 // unreached returns the held answer of each task offer's change does not
 // reach, or nil and why the record answers none.
+//
+// A plan the engine planned from the held units after project
+// configurations changed (offer.reloaded) may differ from the held plan in
+// what those configurations reach: its tasks are matched to the held ones by
+// key, the workspace's identity gives way to each task's own (its project's
+// metadata digest, in jobIdentity, and its dependency closure's, in
+// closureIdentity), a moved membership reaches the tasks that fold it, and a
+// configuration the units account for is weighed as any changed path a key
+// may read. Every other change is weighed against the
+// held plan whole.
 func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer, string) {
-	held := offer.held
+	held, reloaded := offer.held, offer.reloaded
 	switch {
 	case s.cache == nil || !s.holdable():
 		return nil, "the run may not be answered"
@@ -139,21 +174,30 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 		return nil, "a remote cache keys the whole plan"
 	case len(offer.changed) > maxChangedPaths:
 		return nil, "the change is wider than the run weighs"
-	case !held.matches(s.planned):
+	case reloaded == nil && !held.matches(s.planned):
 		return nil, "the plan differs from the held one"
 	}
 	identity, membership, ok := workspaceIdentity(s.ws, s.planned)
-	if !ok || identity != held.identity || membership != held.membership {
+	if !ok || (reloaded == nil && (membership != held.membership || identity != held.identity)) {
 		return nil, "the workspace's identity or membership moved"
 	}
 	for _, path := range offer.changed {
-		if planningFile(path) {
+		if planningFile(path) && !reloaded.accounts(path) {
 			return nil, "a configuration file changed: " + path
 		}
 	}
 	reached, reach, reason := s.reachedBy(offer)
 	if reason != "" {
 		return nil, reason
+	}
+	// The membership encodes every project's configuration, and only a task
+	// that keys on the Git candidate cut folds it.
+	if reloaded != nil && membership != held.membership {
+		for _, job := range s.planned {
+			if cachekey.KeysOnCandidateCut(job) {
+				reached[job.Key()] = true
+			}
+		}
 	}
 
 	witnesses := make(map[string]store.EntryWitness, len(held.served))
@@ -165,15 +209,20 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 	// the untracked ones Git does not ignore, those under a directory the
 	// watcher does not enter included.
 	touched := append(slices.Clone(offer.changed), s.unignored(offer.skipped, held)...)
-	// The plan matches the record, so job i is the job the record holds at i.
+	at := held.positions(s.planned, reloaded)
+	closures := map[string]string{}
 	for i, job := range s.planned {
 		key := job.Key()
+		h, found := at[i]
 		heldResult, witness := held.result.Results[key], witnesses[key]
-		if reached[key] || heldResult == nil || heldResult.Reuse != ReuseLocalCache || !witness.Sound() ||
-			!s.answerable(job, touched) || toolchain.CacheToolchainVersion(job) != held.toolchains[i] {
+		if !found || reached[key] || heldResult == nil || heldResult.Reuse != ReuseLocalCache || !witness.Sound() ||
+			!s.answerable(job, touched) || heldWitness(s.ws, job) != held.toolchains[h] {
 			continue
 		}
-		if identity, ok := jobIdentity(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache); !ok || identity != held.meta[i] {
+		if identity, ok := jobIdentity(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache); !ok || identity != held.meta[h] {
+			continue
+		}
+		if reloaded != nil && closureIdentity(s.ws, job, closures) != held.closures[h] {
 			continue
 		}
 		answers[key] = partialAnswer{result: *heldResult, witness: witness, artifacts: held.artifacts[key]}
@@ -185,12 +234,58 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 	return answers, ""
 }
 
+// positions maps the index of each job of planned the record holds the same
+// job of to its index in the record. Without reloaded, the plan matches the
+// record (heldPlan.matches), so job i is the record's job i. With it, a job
+// is the held one when the record holds its key with the same dependencies,
+// baseline and definition (jobDefinition), and its project's units were not
+// computed again; any other job is computed.
+func (h *heldPlan) positions(planned []*ScheduledJob, reloaded *ReloadedPlan) map[int]int {
+	at := make(map[int]int, len(planned))
+	if reloaded == nil {
+		for i := range planned {
+			at[i] = i
+		}
+		return at
+	}
+	index := make(map[string]int, len(h.keys))
+	for i, key := range h.keys {
+		index[key] = i
+	}
+	for i, job := range planned {
+		j, ok := index[job.Key()]
+		if !ok || slices.Contains(reloaded.Projects, job.Project.ID) || !slices.Equal(job.DependsOn, h.deps[j]) ||
+			cachekey.ChangeHistoryBaseline(job) != h.baselines[j] || jobDefinition(job) != h.defs[j] {
+			continue
+		}
+		at[i] = j
+	}
+	return at
+}
+
 // reachedBy returns, by job key, the tasks offer's change reaches: those whose
 // key a changed path, a build stamp the run rewrote or a directory the
 // watcher does not enter can move, or whose declared outputs a changed path
 // can touch. It returns why the run answers nothing when a changed path is
 // one no key reads, which may move what the run loaded and planned instead.
 func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachekey.ChangeReach, string) {
+	reached, reach, claimed := s.reachedByPaths(offer.changed, nil, offer.skipped)
+	for i, path := range offer.changed {
+		// A configuration the units account for moved what the plan read of
+		// it, which the reloaded plan weighs, whether or not a key reads it.
+		if !claimed[i] && !offer.reloaded.accounts(path) {
+			return nil, nil, "a changed path no key reads: " + path
+		}
+	}
+	return reached, reach, ""
+}
+
+// reachedByPaths returns, by job key, the tasks a change of changed, absolute
+// paths, or of links, symbolic links that may have changed with everything
+// they lead to and are weighed as trees whatever stands at their path now,
+// paths, reaches, with skipped the directories no journal or snapshot saw
+// below; and, for each changed path, whether a key reads it.
+func (s *Scheduler) reachedByPaths(changed, links, skipped []string) (map[string]bool, *cachekey.ChangeReach, []bool) {
 	inputs := cachekey.KeyInputs{Workspace: s.ws, CommandParams: s.commandParams, Resolver: s.cache.InputResolver()}
 	// Every path the run weighs: the changed ones, each a tree when it is a
 	// directory or no longer exists, and the build stamps whose tree fields
@@ -198,15 +293,19 @@ func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachek
 	// the watcher does not enter, which no journal names a write below and a
 	// key reads only through a pattern that enters it. A generate asset reads
 	// more of a stamp, so it weighs writtenStamps.
-	weighed := append(slices.Clone(offer.changed), s.movedStamps...)
+	weighed := slices.Concat(changed, links, s.movedStamps)
 	trees := make([]bool, len(weighed))
 	for i, path := range weighed {
+		if i >= len(changed) && i < len(changed)+len(links) {
+			trees[i] = true
+			continue
+		}
 		info, err := os.Lstat(path)
-		trees[i] = err != nil || info.IsDir()
+		trees[i] = err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0
 	}
-	reach := cachekey.NewChangeReach(inputs, weighed, trees, offer.skipped)
+	reach := cachekey.NewChangeReach(inputs, weighed, trees, skipped)
 	roots := s.outputRoots()
-	claimed := make([]bool, len(offer.changed))
+	claimed := make([]bool, len(changed))
 	reached := make(map[string]bool, len(s.planned))
 	for _, job := range s.planned {
 		if job == nil || job.JobDef == nil || job.Project == nil {
@@ -218,17 +317,12 @@ func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachek
 				claimed[i] = true
 			}
 		}
-		if len(indexes) > 0 || cachekey.OutputsReachedBy(roots, job, offer.changed) || s.assetsRead(job, s.writtenStamps) ||
-			s.treeFactReached(job, append(slices.Clone(weighed), offer.skipped...)) {
+		if len(indexes) > 0 || cachekey.OutputsReachedBy(roots, job, changed) || s.assetsRead(job, s.writtenStamps) ||
+			s.treeFactReached(job, append(slices.Clone(weighed), skipped...)) {
 			reached[job.Key()] = true
 		}
 	}
-	for i, path := range offer.changed {
-		if !claimed[i] {
-			return nil, nil, "a changed path no key reads: " + path
-		}
-	}
-	return reached, reach, ""
+	return reached, reach, claimed
 }
 
 // computeDependents removes from answers, until none is left to remove, each
@@ -299,8 +393,9 @@ func (s *Scheduler) projectWriters(ancestors func(string) []string) func(bound *
 		}
 		all = append(all, writes{
 			key:      writer.Key(),
-			anywhere: !usesDeclaredCapture(writer) || cachekey.RewritesSourceTree(writer),
-			paths:    cachekey.DeclaredOutputPaths(roots, writer, &JobResult{}),
+			anywhere: !usesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer),
+			paths: append(cachekey.DeclaredOutputPaths(roots, writer, &JobResult{}),
+				cachekey.RewrittenFilePaths(s.ws.Root, writer)...),
 		})
 	}
 	byProject := map[string][]string{}
@@ -513,6 +608,45 @@ func workspaceIdentity(ws *workspace.Workspace, planned []*ScheduledJob) (identi
 		membership = digest
 	}
 	return ws.IdentityDigest(), membership, true
+}
+
+// jobDefinition is the digest of what job's key folds of its plan besides
+// its dependencies' keys: its definition, its step and its artifact inputs.
+// "" when it cannot be encoded, which no record holds.
+func jobDefinition(job *ScheduledJob) string {
+	encoded, err := json.Marshal(struct {
+		Def, Step, Inputs any
+	}{job.JobDef, job.Step, job.ArtifactInputs})
+	if err != nil {
+		return "unencodable: " + err.Error()
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}
+
+// closureIdentity is the identity of job's project's dependency closure: each
+// project it depends on, transitively, by ID, path and metadata digest. A
+// task's context names its closure, and its key reads the closure's files,
+// so a task whose closure moved is computed. memo keeps it by project ID.
+func closureIdentity(ws *workspace.Workspace, job *ScheduledJob, memo map[string]string) string {
+	if ws == nil || job.Project == nil || ws.Graph == nil {
+		return ""
+	}
+	if identity, ok := memo[job.Project.ID]; ok {
+		return identity
+	}
+	h := sha256.New()
+	for _, id := range ws.Graph.TransitiveDependenciesOf([]string{job.Project.ID}) {
+		project := ws.ProjectByID(id)
+		if project == nil {
+			iox.Fprint(h, id+"\x00missing\x01")
+			continue
+		}
+		iox.Fprint(h, id+"\x00"+project.Path+"\x00"+ws.MetadataDigestFor(project)+"\x01")
+	}
+	identity := hex.EncodeToString(h.Sum(nil))
+	memo[job.Project.ID] = identity
+	return identity
 }
 
 // jobIdentity is what job's key folds of the run that the changed paths do

@@ -59,8 +59,6 @@ replace (
 
 replace go.putnami.dev/protocol/features => ../../../protocols/features
 
-replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
-
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 
 replace go.putnami.dev/ctxutil => ../../framework/ctxutil

@@ -27,6 +27,7 @@ import { DeferredWork } from './deferred-work';
 import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
 import { inputChecksOf } from './route-checks';
+import { carried, carry } from './route-continuations';
 import {
   DEFAULT_MAX_BODY_SIZE_BYTES,
   endRequestScope,
@@ -746,6 +747,7 @@ export class HttpPlugin implements Plugin {
       // A request that ended (its timeout fired or its client left)
       // answers 408. Its stopped work unwinds quietly; any other
       // error is logged as it would be during the request.
+      // exception: an error's answer builds its body and its init for that error
       if (requestTimedOut(context) || requestEnded(context)) {
         const loggedLive = e instanceof HttpResponse || e instanceof HttpException;
         if (!loggedLive && !isRequestStop(e, context) && !context.__requestErrorLogged) {
@@ -789,6 +791,7 @@ export class HttpPlugin implements Plugin {
     // The request failed outside the chain's own answer: its scope closes, then the error goes on.
     const failResponse = (context: HttpRequestContextInternal, error: unknown): Promise<never> => {
       const closed = endRequestScope(context, deferredWork);
+      // exception: a request that deferred work: its scope closes first, then the error goes on
       return closed === undefined ? Promise.reject(error) : closed.then(() => Promise.reject(error));
     };
 
@@ -809,9 +812,11 @@ export class HttpPlugin implements Plugin {
           const timedOut = requestTimedOut(context);
           if (context.__rawHttpStreamResponse && response.body && !timedOut) {
             // The stream owns the scope from here, and closes it.
+            // exception: a raw HTTP stream: the function closes the request's scope once the stream ends
             return retainRawHttpStreamScope(response, context, () => endRequestScope(context, deferredWork));
           }
           if (timedOut && response.body) {
+            // exception: an answer past its deadline: its body is cancelled before the scope closes
             const answered = response;
             return response.body
               .cancel()
@@ -936,6 +941,7 @@ export class HttpPlugin implements Plugin {
           return failResponse(context, thrown);
         }
         if (!(answer instanceof Promise)) return finishResponse(context, answer);
+        // exception: an error answer that waits: its continuations carry the request
         return answer.then(
           (res) => finishResponse(context, res),
           (thrown: unknown) => failResponse(context, thrown),
@@ -966,6 +972,8 @@ export class HttpPlugin implements Plugin {
         settleServed(context, sameResponse, response);
         return held;
       }
+      // exception: an answer that waits, which no continuation of the route settles (no deadline, or
+      // a form's state, or an error): its continuations carry the request, outside its async context
       if (deadlines === undefined) {
         return answered.then(
           (res) => finishResponse(context, res),
@@ -1224,6 +1232,17 @@ export class HttpPlugin implements Plugin {
         ];
         if (native !== undefined) nativeOf.set(g, native);
       }
+      // A held request's answer, settled in its async context: `settled` is called inside the
+      // continuations a generated route attached in `inContext`, so the request is the current context.
+      const settledInContext = (res: RouteResponse): void =>
+        finishServed(tryContext() as HttpRequestContextInternal, finishResponse, res);
+      const failedInContext = (error: unknown): void =>
+        failServed(tryContext() as HttpRequestContextInternal, failResponse, error);
+      // The same, without async context: the request is the context `carry` carried for them.
+      const settledCarried = (res: RouteResponse): void =>
+        finishServed(carried<HttpRequestContextInternal>(), finishResponse, res);
+      const failedCarried = (error: unknown): void =>
+        failServed(carried<HttpRequestContextInternal>(), failResponse, error);
       const runtime: RouteRuntime = {
         route: (method, route) => {
           const found = byKey.get(`${method} ${route}`);
@@ -1300,10 +1319,13 @@ export class HttpPlugin implements Plugin {
         refusal: (context) => (context as HttpRequestContextInternal).__bodyRefusal,
         inContext: <T>(context: RouteContext, action: () => T): T => {
           pendingContext = context as HttpRequestContextInternal;
+          // exception: runInContext's rest arguments: called without one, the JIT builds no array for them
           return runInContext(context, action) as T;
         },
         taken: takeContext,
         current: () => tryContext() as RouteContext,
+        carry,
+        carried,
         isThenable: (value): value is PromiseLike<unknown> =>
           value instanceof Promise ||
           (typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function'),
@@ -1340,10 +1362,13 @@ export class HttpPlugin implements Plugin {
             finishServed(served, finishResponse, answer);
             return;
           }
-          answer.then(
-            (res) => finishServed(served, finishResponse, res),
-            (error: unknown) => failServed(served, failResponse, error),
-          );
+          // In the request's async context, the continuations read the request there: built once, they capture nothing.
+          if (asyncContext) {
+            answer.then(settledInContext, failedInContext);
+            return;
+          }
+          // Without it, the request is carried for them: built once, they capture nothing either.
+          carry(served, answer, settledCarried, failedCarried);
         },
       };
       this.serveGeneratedRoutes(generatedRoutes, runtime, nativeRoutes, shape);

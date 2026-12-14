@@ -653,6 +653,15 @@
               "the-published-package-types-css-imports"
             ]
           }
+        },
+        {
+          "id": "the-client-build-runs-the-current-bun",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-client-build-spawns-process-execpath"]
+          }
         }
       ]
     },

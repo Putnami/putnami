@@ -164,13 +164,25 @@ func JobWritesSourceTree(job *jobmodel.ScheduledJob) bool {
 }
 
 // DeclaredSourceRewriter identifies tasks whose successful result needs the
-// clean-only cache rule. Check both signals so an invalid contract still fails
-// safe before manifest validation reports the missing half of the pair.
+// clean-only cache rule: a task that declares it mutates its sources, or that
+// rewrites named files of its project. Check both signals of the source
+// mutation so an invalid contract still fails safe before manifest validation
+// reports the missing half of the pair.
 func DeclaredSourceRewriter(job *jobmodel.ScheduledJob) bool {
-	return jobmodel.TaskDeclarationOf(job) != nil && (taskMutatesSources(job) || JobWritesSourceTree(job))
+	return jobmodel.TaskDeclarationOf(job) != nil && (RewritesSourcesAnywhere(job) || len(DeclaredRewrites(job)) > 0)
 }
 
+// RewritesSourceTree reports whether the job may rewrite files of the source
+// tree: anywhere it reads (RewritesSourcesAnywhere) or the files its
+// declaration names (DeclaredRewrites).
 func RewritesSourceTree(job *jobmodel.ScheduledJob) bool {
+	return RewritesSourcesAnywhere(job) || len(DeclaredRewrites(job)) > 0
+}
+
+// RewritesSourcesAnywhere reports whether the job may rewrite any source file
+// its key reads: it declares mutatesSources or writes the sources resource. A
+// job that declares only rewrites writes the files it names and no other.
+func RewritesSourcesAnywhere(job *jobmodel.ScheduledJob) bool {
 	return taskMutatesSources(job) || JobWritesSourceTree(job)
 }
 
@@ -574,7 +586,8 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 
 // ProjectEnvInputs returns the environment-variable NAMES a project declares as
 // cache-key inputs in its option layers for this job, under the `envInputs`
-// key — the env-var sibling of filePatterns, read from the same layers. An
+// key — the env-var sibling of filePatterns, read from the same layers of the
+// workspace and of the project. An
 // env-gated task (e.g. a suite that runs against a live target only when
 // PUTNAMI_E2E_TARGET is set and skips-with-reason otherwise) declares the
 // selecting vars here so a run WITH the env set keys differently from a run
@@ -593,16 +606,7 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 // a glob that also matches it — must collapse here, or the duplicate would
 // destabilize the key relative to declaring it once.
 func ProjectEnvInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
-	proj := job.Project
-	if proj == nil || proj.Config == nil || proj.Config.Options == nil {
-		return nil
-	}
-	var decls []string
-	for _, layer := range projectOptionLayers(ws, job) {
-		if opts, ok := proj.Config.Options[layer]; ok {
-			decls = append(decls, ParamStrings(opts, "envInputs")...)
-		}
-	}
+	decls := optionLayerStrings(ws, job, "envInputs")
 	if len(decls) == 0 {
 		return nil
 	}
@@ -733,7 +737,7 @@ func KeyFilePatterns(
 	}
 	files = append(files, ParamStrings(commandParams, "filePatterns")...)
 	files = append(files, ProjectFilePatterns(ws, job)...)
-	return files, workspaceFiles
+	return workspace.StopAtNestedRoots(ws, job.Project, files, job.ReadsNestedProjects()), workspaceFiles
 }
 
 // ValidateUnkeyedInputSelectors keeps the input selectors a task names
@@ -812,6 +816,42 @@ func ComputeJobCacheHashWith(
 	hashes map[string]string,
 	selection bool,
 ) (string, error) {
+	keysComputed.Add(1)
+	return computeJobKey(ws, job, commandParams, versions, cache, hashes, selection, false)
+}
+
+// ComputeJobContextKey is the context of job's execution key: the same
+// derivation as ComputeJobCacheHash, with the contents of the files its key
+// reads (its patterns, its closure, its generate assets) folded as the names
+// that select them, so it reads none of them. Two runs whose job has the same
+// context and reads the same files have the same key. It is "" for a job that
+// consumes an invocation-scoped resource, whose key folds its producer's
+// files.
+func ComputeJobContextKey(
+	ws *workspace.Workspace,
+	job *jobmodel.ScheduledJob,
+	commandParams extension.ParamMap,
+	versions RunVersions,
+	cache *store.CacheManager,
+	hashes map[string]string,
+) (string, error) {
+	if job == nil || job.InvocationProducer != nil {
+		return "", nil
+	}
+	return computeJobKey(ws, job, commandParams, versions, cache, hashes, false, true)
+}
+
+// computeJobKey is the derivation of ComputeJobCacheHashWith, and of the
+// context ComputeJobContextKey returns when contextOnly is set.
+func computeJobKey(
+	ws *workspace.Workspace,
+	job *jobmodel.ScheduledJob,
+	commandParams extension.ParamMap,
+	versions RunVersions,
+	cache *store.CacheManager,
+	hashes map[string]string,
+	selection, contextOnly bool,
+) (string, error) {
 	cacheParams := TaskCacheParamsWith(ws, job, commandParams, selection)
 
 	// Build cache key policy from task cache config
@@ -830,6 +870,11 @@ func ComputeJobCacheHashWith(
 	// the key via hashEnvVars.
 	if extra := ProjectEnvInputs(ws, job); len(extra) > 0 {
 		policy.Env = append(policy.Env, extra...)
+	}
+	// An env input reads the value the task's process receives.
+	env := JobBaseEnv(ws, job)
+	if len(policy.Env) > 0 {
+		policy.EnvValues = env
 	}
 
 	// A project config is addressed to several extensions at once, so the key
@@ -873,6 +918,16 @@ func ComputeJobCacheHashWith(
 		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
 	}
 	policy.RuntimeIdentity = append(policy.RuntimeIdentity, facts...)
+
+	// The settings, registry entries, machine values and capabilities the
+	// task's environment catalog and option layers name.
+	environment, err := EnvironmentIdentity(ws, job, env)
+	if err != nil {
+		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
+	}
+	if environment != "" {
+		policy.RuntimeIdentity = append(policy.RuntimeIdentity, environment)
+	}
 
 	// Collect upstream hashes for dependencies. An edge to a producer whose
 	// artifact the job binds (an artifact input) folds the artifact's digest
@@ -927,7 +982,12 @@ func ComputeJobCacheHashWith(
 	// runtime walks the closure's infra/requirements.json — kept one key while
 	// the environment it provisions changed, and the consumer that folds its
 	// action digest served a stored verdict against a different world.
-	digest, err := closureInputsDigest(ws, job, cache, policy.InputExpander)
+	var digest string
+	if contextOnly {
+		digest = closureInputsContext(ws, job)
+	} else {
+		digest, err = closureInputsDigest(ws, job, cache, policy.InputExpander)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -1027,6 +1087,7 @@ func ComputeJobCacheHashWith(
 		// publication, which a root without a repository never reaches.
 		cacheKey.SourceState = WorkspaceSourceState(cache, ws.Root)
 	}
+	cacheKey.ContextOnly = contextOnly
 
 	hash, err := cacheKey.ComputeHashUsing(cache)
 	if err != nil {
@@ -1138,7 +1199,11 @@ func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 	// anyway: the digest must not depend on the graph walk's ordering.
 	parts := make([]string, 0, len(members))
 	for _, member := range members {
-		digest, err := cache.HashFiles(filepath.Join(ws.Root, member.Path), patterns, expander, JobConfigScope(ws, job))
+		// Each member stops at its own nested roots, as the seed does in
+		// KeyFilePatterns: a nested project that is a member of the closure
+		// contributes its own digest.
+		memberPatterns := workspace.StopAtNestedRoots(ws, member, patterns, job.ReadsNestedProjects())
+		digest, err := cache.HashFiles(filepath.Join(ws.Root, member.Path), memberPatterns, expander, JobConfigScope(ws, job))
 		if err != nil {
 			return "", fmt.Errorf("closure inputs for %s: %w", member.ID, err)
 		}
@@ -1147,6 +1212,28 @@ func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 	sort.Strings(parts)
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x01")))
 	return "closureFiles:" + hex.EncodeToString(sum[:]), nil
+}
+
+// closureInputsContext is what closureInputsDigest folds, but the contents of
+// the files it reads: the closure's patterns and the directories of its
+// members.
+func closureInputsContext(ws *workspace.Workspace, job *jobmodel.ScheduledJob) string {
+	patterns := closureKeyPatterns(job)
+	if len(patterns) == 0 || ws == nil || job == nil || job.Project == nil {
+		return ""
+	}
+	members := ProjectDependencyClosure(ws, job.Project)
+	if len(members) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(members)+len(patterns))
+	for _, member := range members {
+		parts = append(parts, member.Path)
+	}
+	sort.Strings(parts)
+	parts = append(parts, patterns...)
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x01")))
+	return "closureContext:" + hex.EncodeToString(sum[:])
 }
 
 // invocationProducerDigest returns the action digest of the producer whose

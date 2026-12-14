@@ -19,7 +19,6 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/sdk/extension/docslinks"
 	"go.putnami.dev/sdk/extension/infraagg"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"gopkg.in/yaml.v3"
@@ -253,6 +252,14 @@ func TestCoverageScopeKeysTheTestTask(t *testing.T) {
 func TestModuleAwareCachedTasksKeyWorkspaceGraphFiles(t *testing.T) {
 	m := loadExtensionManifest(t)
 	wantFiles := []string{"go.work", "go.work.sum"}
+	// The lint tools read their configuration files anywhere between the
+	// project and the workspace root.
+	golangci := []string{"**/.golangci.yml", "**/.golangci.yaml"}
+	configFiles := map[string][]string{
+		"lint-golangci-fix":      golangci,
+		"lint-golangci-readonly": golangci,
+		"lint-staticcheck":       {"**/staticcheck.conf"},
+	}
 	for _, taskName := range []string{
 		"test-exec", "test-race-exec", "build-tidy", "build-generate", "build-describe",
 		"build-compile", "build-cross-compile", "lint-golangci-fix",
@@ -273,11 +280,12 @@ func TestModuleAwareCachedTasksKeyWorkspaceGraphFiles(t *testing.T) {
 			continue
 		}
 		key := proto.DeriveTaskCacheKey(task.Inputs)
-		if len(key.WorkspaceFiles) != len(wantFiles) {
-			t.Errorf("%s workspace cache files = %v, want %v", taskName, key.WorkspaceFiles, wantFiles)
+		want := append(append([]string(nil), wantFiles...), configFiles[taskName]...)
+		if len(key.WorkspaceFiles) != len(want) {
+			t.Errorf("%s workspace cache files = %v, want %v", taskName, key.WorkspaceFiles, want)
 			continue
 		}
-		for _, file := range wantFiles {
+		for _, file := range want {
 			if !containsString(key.WorkspaceFiles, file) {
 				t.Errorf("%s workspace cache files = %v, missing %q", taskName, key.WorkspaceFiles, file)
 			}
@@ -313,17 +321,18 @@ func TestTidyKeysOnTheProxyAndCachesNoFailedRun(t *testing.T) {
 	if !ok {
 		t.Fatal("build-tidy is missing")
 	}
-	// The offline signal turns GOPROXY off in every go command
-	// (toolchain.OfflineDependencies) whatever the inherited GOPROXY says, so
-	// it decides the no-op as much as GOPROXY does.
+	// GOPROXY comes from registries.go, and the offline signal turns it off
+	// in every go command (toolchain.OfflineDependencies), so both decide the
+	// no-op.
 	key := proto.DeriveTaskCacheKey(task.Inputs)
-	for _, name := range []string{"GOPROXY", proto.OfflineDependenciesEnv} {
-		if input, found := task.Inputs[name]; !found || input.From != proto.TaskInputFromEnv {
-			t.Errorf("build-tidy %s input = %+v, present=%t; want an env-scoped input", name, input, found)
-		}
-		if !containsString(key.Env, name) {
-			t.Errorf("build-tidy env cache inputs = %v, missing %s: an offline no-op would answer an online run", key.Env, name)
-		}
+	if !slices.Equal(key.Registries, []string{"go"}) {
+		t.Errorf("build-tidy registries = %v, want [go]: the proxy chain decides what tidy resolves", key.Registries)
+	}
+	if input, found := task.Inputs[proto.OfflineDependenciesEnv]; !found || input.From != proto.TaskInputFromEnv {
+		t.Errorf("build-tidy %s input = %+v, present=%t; want an env-scoped input", proto.OfflineDependenciesEnv, input, found)
+	}
+	if !containsString(key.Env, proto.OfflineDependenciesEnv) {
+		t.Errorf("build-tidy env cache inputs = %v, missing %s: an offline no-op would answer an online run", key.Env, proto.OfflineDependenciesEnv)
 	}
 	if task.Cache == nil || !task.Cache.IsEnabled() {
 		t.Fatalf("build-tidy cache = %+v, want enabled: the offline no-op has nowhere to land", task.Cache)
@@ -1529,7 +1538,7 @@ func TestTaskEffectTable(t *testing.T) {
 		"build-cross-compile":    {"network", "toolchain-cache"},
 		"build-describe":         {"network", "toolchain-cache"},
 		"build-tidy":             {"network", "toolchain-cache"},
-		"build-tidy-check":       {"network", "toolchain-cache"},
+		"build-tidy-check":       {"toolchain-cache"},
 		"deps-upgrade-exec":      {"network", "toolchain-cache", "workspace-files"},
 		"deps-edit-exec":         {"network", "toolchain-cache", "workspace-files"},
 		"project-setup-exec":     {"network", "toolchain-cache", "workspace-files"},
@@ -1643,22 +1652,38 @@ func TestServeDeclaresTheProcessEffect(t *testing.T) {
 	}
 }
 
-// TestOnlyTheGolangciFixTaskMutatesSources pins the check/fix split. The lint
+// TestOnlyTheFixingTasksMutateSources pins the check/fix split. The lint
 // pipeline runs `lint-golangci-fix` when params.fix is true and
 // `lint-golangci-readonly` when it is false; only the first passes --fix to
-// golangci-lint, so only it declares source mutation — together with the
-// project-scoped "sources" write resource, because that resource, not the flag,
-// is what the planner serializes conflicting jobs on. staticcheck has no fix
-// mode at all, so its single task serves both pipelines read-only.
-func TestOnlyTheGolangciFixTaskMutatesSources(t *testing.T) {
+// golangci-lint, so only it declares source mutation, under fix — together
+// with the project-scoped "sources" write resource, because that resource, not
+// the flag, is what the planner serializes conflicting jobs on. staticcheck
+// has no fix mode at all, so its single task serves both pipelines read-only.
+// build-tidy rewrites go.mod and go.sum alone, so it names them in
+// declares.rewrites instead of declaring source mutation: the "sources"
+// resource would order the readers of the project's sources against it.
+func TestOnlyTheFixingTasksMutateSources(t *testing.T) {
 	m := loadExtensionManifest(t)
+	mutatingTasks := map[string]bool{"lint-golangci-fix": true}
 	fixTasks := map[string]bool{"lint-golangci-fix": true}
+	rewrites := map[string][]string{"build-tidy": {"go.mod", "go.sum"}}
+	underFix := map[string]string{"lint-golangci-fix": "fix"}
 
 	for _, name := range sortedTaskNames(m) {
 		task := m.Tasks[name]
 		mutates := task.Declares != nil && task.Declares.MutatesSources
-		if mutates != fixTasks[name] {
-			t.Errorf("task %q mutatesSources = %t, want %t", name, mutates, fixTasks[name])
+		if mutates != mutatingTasks[name] {
+			t.Errorf("task %q mutatesSources = %t, want %t", name, mutates, mutatingTasks[name])
+		}
+		under := ""
+		if task.Declares != nil {
+			under = task.Declares.MutatesSourcesUnder
+		}
+		if under != underFix[name] {
+			t.Errorf("task %q mutatesSourcesUnder = %q, want %q", name, under, underFix[name])
+		}
+		if got := task.DeclaredRewrites(); !slices.Equal(got, rewrites[name]) {
+			t.Errorf("task %q rewrites = %v, want %v", name, got, rewrites[name])
 		}
 		if mutates != declaresSourceWrite(task) {
 			t.Errorf("task %q mutatesSources = %t but sources write resource = %t; the two must agree",
@@ -2722,28 +2747,21 @@ func TestWorkspaceAdapterDeclaresEdgeAttribution(t *testing.T) {
 	}
 }
 
-// TestLintDocsIsKeyedOnTheCandidateCut holds the lint-docs declaration to the
-// one the SDK's docslinks.Job reads, so every language extension caches the
-// check on the same key. The check reads the workspace's Git candidate cut,
-// which the workspace input `git:**` holds: a deleted or renamed link target
-// moves the key, and an ignored file does not. It writes nothing, so it
-// declares no output, no effect and no source rewrite.
-func TestLintDocsIsKeyedOnTheCandidateCut(t *testing.T) {
-	task, ok := loadExtensionManifest(t).Tasks["lint-docs"]
-	if !ok {
-		t.Fatal("manifest task \"lint-docs\" is missing")
+// TestLintRunsNoDocumentationLinkCheck holds the language extension to the
+// owner's decision that it keeps no link check: the workspace's check is
+// @putnami/sdd's docs-links-validate, keyed on the documents it reads.
+func TestLintRunsNoDocumentationLinkCheck(t *testing.T) {
+	manifest := loadExtensionManifest(t)
+	if _, ok := manifest.Tasks["lint-docs"]; ok {
+		t.Error("the manifest declares a lint-docs task")
 	}
-	if !reflect.DeepEqual(task.Inputs, docslinks.Inputs()) {
-		t.Errorf("lint-docs inputs = %+v, want docslinks.Inputs() = %+v", task.Inputs, docslinks.Inputs())
+	if _, ok := manifest.Commands["lint"].Flags["docs-links"]; ok {
+		t.Error("lint declares a docs-links flag")
 	}
-	if got := task.ExtensionPins; got != docslinks.ExtensionPins {
-		t.Errorf("lint-docs extensionPins = %q, want %q: the check reads no extension pin", got, docslinks.ExtensionPins)
-	}
-	if !task.Cache.IsEnabled() || !task.Cache.NoOutput {
-		t.Errorf("lint-docs cache = %+v, want enabled with noOutput", task.Cache)
-	}
-	if task.Declares == nil || len(task.Declares.Outputs) > 0 || len(task.Declares.Effects) > 0 || task.Declares.MutatesSources {
-		t.Errorf("lint-docs declares %+v, want no output, no effect and no source rewrite", task.Declares)
+	for _, step := range manifest.Commands["lint"].Run {
+		if step.Task == "lint-docs" {
+			t.Errorf("the lint pipeline runs %+v", step)
+		}
 	}
 }
 
@@ -3069,6 +3087,47 @@ func TestLifecycleCommandsWaitForClientGeneration(t *testing.T) {
 		}
 		if !slices.Contains(command.DependsOn, "client-generate") {
 			t.Errorf("command %q dependsOn = %v, want it to include client-generate", name, command.DependsOn)
+		}
+	}
+}
+
+// TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies pins the
+// declared dependencies: every task that keys go.sum or go.work.sum declares
+// the modules that lockfile verifies, through the port that keys it, and every
+// cached task that reaches the network and keys a lockfile declares one. A
+// changed lockfile then re-keys exactly the tasks that declare it, and none
+// hides the modules it reads from its contract.
+func TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies(t *testing.T) {
+	m := loadExtensionManifest(t)
+	lockfiles := []string{"go.sum", "go.work.sum"}
+	for _, name := range sortedTaskNames(m) {
+		task := m.Tasks[name]
+		declared := map[string]bool{}
+		if task.Declares != nil {
+			for _, dependency := range task.Declares.Dependencies {
+				if dependency.Ecosystem != "go" {
+					t.Errorf("task %q declares a dependency of ecosystem %q, want go", name, dependency.Ecosystem)
+				}
+				declared[dependency.Input+" "+dependency.Lockfile] = true
+			}
+		}
+		for portName, port := range task.Inputs {
+			if port.From != proto.TaskInputFromProject && port.From != proto.TaskInputFromWorkspace && port.From != proto.TaskInputFromClosure {
+				continue
+			}
+			for _, lockfile := range lockfiles {
+				if slices.Contains(port.Files, lockfile) && !declared[portName+" "+lockfile] {
+					t.Errorf("task %q keys %s through input %q but does not declare the modules it verifies", name, lockfile, portName)
+				}
+			}
+		}
+		network := task.Declares != nil && slices.Contains(task.Declares.Effects, proto.EffectNetwork)
+		keyed := false
+		for _, port := range task.Inputs {
+			keyed = keyed || port.From != proto.TaskInputFromSetting
+		}
+		if network && task.Cache.IsEnabled() && keyed && len(declared) == 0 {
+			t.Errorf("cached task %q reaches the network and keys its inputs, but declares no lockfile-verified dependency", name)
 		}
 	}
 }

@@ -248,11 +248,11 @@ func TestCommittedTemplatePlaceholdersOnlyAppearInTemplateFiles(t *testing.T) {
 
 // TestCommittedTemplatesShipAReadmeWhoseLinksResolve is the template half of
 // the README requirement: a scaffolded project starts with a README that states its purpose, its
-// commands and where its docs live, and whose links pass the lint check the
-// project's first `putnami lint` runs. The template is rendered into a
+// commands and where its docs live, and whose links pass the documentation link check
+// the workspace's first `putnami validate` runs. The template is rendered into a
 // scratch workspace the way the engine renders it — the .template suffix
 // dropped and every placeholder substituted — and checked with the same SDK
-// rule the language extensions' lint-docs task applies.
+// rule `@putnami/sdd`'s docs-links-validate applies.
 func TestCommittedTemplatesShipAReadmeWhoseLinksResolve(t *testing.T) {
 	spectest.Proves(t, "tooling/project-scaffolding", "templates-ship-a-readme", "every-template-renders-a-readme-whose-links-resolve")
 	for _, template := range discoverCommittedTemplates(t) {

@@ -119,6 +119,9 @@ type Toolchain struct {
 	// Home names the environment variable a task sets to the home of the
 	// pinned toolchain when it runs it: the parent of the directory that holds
 	// its command, such as JAVA_HOME. Build tools read the home before PATH.
+	// When the environment gives it a value whose bin directory holds the
+	// toolchain command, the check runs that command, with that bin first on
+	// the task's PATH: the toolchain checked is the one the build tools run.
 	Home string `json:"home,omitempty"`
 	// Path lists directories, relative to the component's stack root, that
 	// a task puts first on PATH, in this order, before its toolchain check:

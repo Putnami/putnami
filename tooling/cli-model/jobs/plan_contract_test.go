@@ -286,3 +286,24 @@ func TestCommandWorkloadFollowsTheResolvedTraits(t *testing.T) {
 		t.Errorf("CommandWorkload(nil, serve) = %q, want none", got)
 	}
 }
+
+// TestProducesVerificationReportCountsAProofFragmentFile pins that a
+// verification task stating its observations as proofs, in the evidence
+// fragment file of its command output, is a producer as a report writer is,
+// and that a validation task declaring the same file for its findings is not.
+func TestProducesVerificationReportCountsAProofFragmentFile(t *testing.T) {
+	spectest.Proves(t, "cli/job-model", "declared-verification-producers",
+		"a-verification-task-that-declares-the-fragment-file-is-a-producer")
+	t.Parallel()
+	fragments := map[string]extension.DeclaredOutput{"evidence": {Kind: extension.OutputKindFile,
+		Root: extension.OutputRootCommandOutput, Path: ProofFragmentFilename}}
+	if !ProducesVerificationReport(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test-run", fragments))) {
+		t.Fatal("a verification task that declares the fragment file is no producer")
+	}
+	if ProducesVerificationReport(ofKind(extension.CommandKindCriteria, declaredCaptureJob("validate", "features", fragments))) {
+		t.Fatal("a criteria task that declares the fragment file is a producer")
+	}
+	if ProducesVerificationReport(declaredCaptureJob("lint", "lint", fragments)) {
+		t.Fatal("a task of a command without the verification kind is a producer")
+	}
+}

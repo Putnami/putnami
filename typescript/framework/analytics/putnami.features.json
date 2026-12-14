@@ -226,6 +226,15 @@
               "timings-are-histograms-by-route"
             ]
           }
+        },
+        {
+          "id": "the-analytics-build-runs-the-current-bun",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-analytics-build-spawns-process-execpath"]
+          }
         }
       ]
     }

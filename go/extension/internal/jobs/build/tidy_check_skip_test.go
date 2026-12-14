@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.putnami.dev/go/extension/internal/toolchain"
@@ -21,13 +22,20 @@ const tidySkipRequirement = "a-tidy-check-records-a-skip-its-inputs-explain"
 // event the emitter writes for it.
 func resultErrorCode(t *testing.T, dir, goproxy string) (string, string) {
 	t.Helper()
+	status, code, _ := runTidyCheckPhase(t, dir, goproxy)
+	return status, code
+}
+
+// runTidyCheckPhase is resultErrorCode, with the messages of the diagnostics
+// the phase emitted.
+func runTidyCheckPhase(t *testing.T, dir, goproxy string) (string, string, []string) {
+	t.Helper()
 	if _, err := toolchain.ResolveGo(); err != nil {
 		t.Skipf("go toolchain unavailable: %v", err)
 	}
 	t.Setenv("GOWORK", "off")
 	t.Setenv("GOFLAGS", "-modcacherw")
-	t.Setenv("GOPROXY", goproxy)
-	t.Setenv("GOSUMDB", "off")
+	useGoProxy(t, goproxy)
 	t.Setenv("GONOSUMDB", "")
 	t.Setenv("GOPRIVATE", "")
 	t.Setenv("GONOPROXY", "")
@@ -47,17 +55,22 @@ func resultErrorCode(t *testing.T, dir, goproxy string) (string, string) {
 		}
 		emit.Result(status, nil)
 	})
+	var diagnostics []string
 	for _, ev := range events {
+		if ev["type"] == "diagnostic" {
+			message, _ := ev["message"].(string)
+			diagnostics = append(diagnostics, message)
+		}
 		if ev["type"] != "result" {
 			continue
 		}
 		data, _ := ev["data"].(map[string]any)
 		failure, _ := data["error"].(map[string]any)
 		code, _ := failure["code"].(string)
-		return status, code
+		return status, code, diagnostics
 	}
 	t.Fatalf("no result event in %+v", events)
-	return "", ""
+	return "", "", nil
 }
 
 // writeImportingModule writes, in a workspace of its own, a module that
@@ -83,49 +96,56 @@ func writeImportingModule(t *testing.T, replaced bool) string {
 	return dir
 }
 
-// absentProxy is a module proxy that answers 404 to every request.
-func absentProxy(t *testing.T) string {
+// forbiddenProxy is a module proxy that fails the test on any request: the
+// tidy check reaches no proxy.
+func forbiddenProxy(t *testing.T) string {
 	t.Helper()
-	server := httptest.NewServer(http.NotFoundHandler())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("the tidy check reached the module proxy: %s %s", r.Method, r.URL.Path)
+		http.NotFound(w, r)
+	}))
 	t.Cleanup(server.Close)
 	return server.URL
 }
 
-func TestRunTidyCheck_AnAbsentVersionGoWorkProvidesSkipsWithoutHostUnsupported(t *testing.T) {
+func TestRunTidyCheck_AModuleGoWorkProvidesSkipsWithoutHostUnsupported(t *testing.T) {
 	spectest.Proves(t, "go/unchanged-run-keys", tidySkipRequirement, "a-not-found-version-skips-without-host-unsupported")
+	spectest.Proves(t, "go/go-environment", "tidy-check-runs-offline", "the-tidy-check-reaches-no-proxy")
 	dir := writeImportingModule(t, true)
-	status, code := resultErrorCode(t, dir, absentProxy(t))
+	status, code, diagnostics := runTidyCheckPhase(t, dir, forbiddenProxy(t))
 	if status != "SKIP" || code != "" {
-		t.Fatalf("status %q, error code %q; want a SKIP without host-unsupported: go.work, which the key holds, provides the module the proxy answers absent", status, code)
+		t.Fatalf("status %q, error code %q, diagnostics %q; want a SKIP without host-unsupported: go.work, which the key holds, provides the module the offline check cannot look up", status, code, diagnostics)
 	}
 }
 
-func TestRunTidyCheck_AFailureTheKeyDoesNotExplainSkipsHostUnsupported(t *testing.T) {
-	spectest.Proves(t, "go/unchanged-run-keys", tidySkipRequirement, "a-transient-failure-skips-host-unsupported")
-	for name, tc := range map[string]struct {
-		replaced bool
-		proxy    func(t *testing.T) string
-	}{
-		// A proxy nothing listens on refuses the connection.
-		"a refused connection": {true, func(*testing.T) string { return "http://127.0.0.1:1" }},
-		// A file:// proxy that is not there answers no version at all.
-		"a missing file:// proxy": {true, func(t *testing.T) string { return "file://" + filepath.ToSlash(filepath.Join(t.TempDir(), "absent")) }},
-		// A later publication or another host's module cache may resolve a
-		// version of a module go.work does not provide.
-		"an absent version go.work does not provide": {false, absentProxy},
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir := writeImportingModule(t, tc.replaced)
-			status, code := resultErrorCode(t, dir, tc.proxy(t))
-			if status != "SKIP" || code != "host-unsupported" {
-				t.Fatalf("status %q, error code %q; want a SKIP marked host-unsupported, which is never recorded", status, code)
-			}
-		})
+func TestRunTidyCheck_ATidyModulePassesWithoutAProxy(t *testing.T) {
+	spectest.Proves(t, "go/go-environment", "tidy-check-runs-offline", "the-tidy-check-reaches-no-proxy")
+	dir := filepath.Join(t.TempDir(), "app")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTidyFile(t, dir, "go.mod", "module example.com/app\n\ngo 1.24\n")
+	writeTidyFile(t, dir, "main.go", "package main\n\nfunc main() {}\n")
+	if status, code := resultErrorCode(t, dir, forbiddenProxy(t)); status != "OK" || code != "" {
+		t.Fatalf("status %q, error code %q; want OK for a tidy module", status, code)
+	}
+}
+
+func TestRunTidyCheck_AModuleTheCacheLacksFailsNamingInstall(t *testing.T) {
+	spectest.Proves(t, "go/unchanged-run-keys", tidySkipRequirement, "any-other-lookup-failure-fails-naming-putnami-install")
+	dir := writeImportingModule(t, false)
+	status, _, diagnostics := runTidyCheckPhase(t, dir, forbiddenProxy(t))
+	if status != "FAILED" {
+		t.Fatalf("status %q; want FAILED for a module go.work does not provide and the module cache lacks", status)
+	}
+	joined := strings.Join(diagnostics, "\n")
+	if !strings.Contains(joined, "example.com/dep") || !strings.Contains(joined, "putnami install") {
+		t.Fatalf("diagnostics %q; want the module and putnami install named", diagnostics)
 	}
 }
 
 func TestTidyFailureFromInputs(t *testing.T) {
-	spectest.Proves(t, "go/unchanged-run-keys", tidySkipRequirement, "any-other-lookup-failure-is-host-unsupported")
+	spectest.Proves(t, "go/unchanged-run-keys", tidySkipRequirement, "any-other-lookup-failure-fails-naming-putnami-install")
 	absent := "go: downloading go.putnami.dev/app v0.0.1\n" +
 		"go: example.com/workspace/workloads/api/clients/go imports\n" +
 		"\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading https://go.putnami.dev/go.putnami.dev/app/@v/v0.0.1.zip: 404 Not Found\n" +
@@ -141,13 +161,15 @@ func TestTidyFailureFromInputs(t *testing.T) {
 	}{
 		"absent versions of modules go.work provides":            {absent, provided, true},
 		"an absent version of a module go.work does not provide": {absent, map[string]bool{"go.putnami.dev/app": true}, false},
-		"no go.work":                    {absent, nil, false},
-		"a forbidden lookup":            {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading https://go.putnami.dev/go.putnami.dev/app/@v/v0.0.1.zip: 403 Forbidden\n", provided, false},
-		"a server error":                {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading https://go.putnami.dev/x: 502 Bad Gateway\n", provided, false},
-		"a missing file:// proxy":       {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading file:///proxy/go.putnami.dev/app/@v/v0.0.1.zip: open /proxy/x: no such file or directory\n", provided, false},
-		"a refused connection":          {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: Get \"http://127.0.0.1:1/x\": dial tcp 127.0.0.1:1: connect: connection refused\n", provided, false},
-		"no failure statement":          {"go: downloading example.com/dep v1.0.0\n", provided, false},
-		"a version without the package": {"go: x imports\n\texample.com/lib/sub: module example.com/lib@latest found (v0.2.0), but does not contain package example.com/lib/sub\n", map[string]bool{"example.com/lib": true}, false},
+		"no go.work":                                {absent, nil, false},
+		"lookups GOPROXY=off refused":               {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: module lookup disabled by GOPROXY=off\n", provided, true},
+		"a refused lookup go.work does not provide": {"go: x imports\n\texample.com/other: example.com/other@v0.0.1: module lookup disabled by GOPROXY=off\n", provided, false},
+		"a forbidden lookup":                        {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading https://go.putnami.dev/go.putnami.dev/app/@v/v0.0.1.zip: 403 Forbidden\n", provided, false},
+		"a server error":                            {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading https://go.putnami.dev/x: 502 Bad Gateway\n", provided, false},
+		"a missing file:// proxy":                   {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: reading file:///proxy/go.putnami.dev/app/@v/v0.0.1.zip: open /proxy/x: no such file or directory\n", provided, false},
+		"a refused connection":                      {"go: x imports\n\tgo.putnami.dev/app: go.putnami.dev/app@v0.0.1: Get \"http://127.0.0.1:1/x\": dial tcp 127.0.0.1:1: connect: connection refused\n", provided, false},
+		"no failure statement":                      {"go: downloading example.com/dep v1.0.0\n", provided, false},
+		"a version without the package":             {"go: x imports\n\texample.com/lib/sub: module example.com/lib@latest found (v0.2.0), but does not contain package example.com/lib/sub\n", map[string]bool{"example.com/lib": true}, false},
 	} {
 		if got := tidyFailureFromInputs(tc.output, tc.provided); got != tc.want {
 			t.Errorf("%s: tidyFailureFromInputs = %t, want %t", name, got, tc.want)

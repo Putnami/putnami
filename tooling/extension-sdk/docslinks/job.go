@@ -14,8 +14,9 @@ import (
 // Param is the lint flag that turns the check off for a project when false.
 const Param = "docs-links"
 
-// Job is the lint task body every language extension registers, so a broken
-// link fails the same way in a Go, a TypeScript and a Python project:
+// Job is a lint task body an extension may register to check one project's
+// documents; the shipped language extensions register none, since the
+// workspace's link check is the SDD extension's docs-links-validate:
 //
 //	"lint-docs": docslinks.Job(),
 //

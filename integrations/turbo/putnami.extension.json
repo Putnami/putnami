@@ -204,7 +204,8 @@
           "from": "project",
           "files": [
             "turbo:test"
-          ]
+          ],
+          "nestedProjects": true
         }
       },
       "cache": {
@@ -227,7 +228,8 @@
           "from": "project",
           "files": [
             "turbo:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -283,7 +285,8 @@
           "from": "project",
           "files": [
             "turbo:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -339,7 +342,8 @@
           "from": "project",
           "files": [
             "turbo:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

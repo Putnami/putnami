@@ -90,8 +90,7 @@ func proxyTidyFixture(t *testing.T, required string) (root, appDir string) {
 	writeTidyFile(t, appDir, "main.go", "package main\n\nimport _ \""+proxyLib+"/sub\"\n\nfunc main() {}\n")
 
 	t.Setenv("GOWORK", "off")
-	t.Setenv("GOPROXY", "file://"+filepath.ToSlash(proxyDir))
-	t.Setenv("GOSUMDB", "off")
+	useGoProxy(t, "file://"+filepath.ToSlash(proxyDir))
 	t.Setenv("GONOSUMDB", "")
 	t.Setenv("GOPRIVATE", "")
 	t.Setenv("GOTOOLCHAIN", "local")

@@ -16,24 +16,23 @@ import (
 
 // The documentation link gate of `validate-workspace`.
 //
-// Each language extension's `lint-docs` task checks the README.md files and
-// doc/ trees inside its project, which is the feedback a contributor gets
-// while working on it. This gate checks every document of the workspace with
-// the same rule, once per run whatever the selection: the documents no
-// project owns (the workspace README, scope directories, projects without a
-// language extension), and a link from one project into another that a change
-// to the other breaks, which no per-project task of that change would run
-// for. A link broken inside a selected project is reported by both.
+// This gate is the one link check of the workspace: no language extension
+// repeats it. It checks every document of the workspace with the SDK's
+// docslinks rule, once per run whatever the selection: the documents of every
+// project, the documents no project owns (the workspace README, scope
+// directories), and a link from one project into another that a change to
+// the other breaks.
 //
-// It lists the workspace once. Inside a project it reads what that project's
-// lint-docs reads, and it honors the project's opt-out: `docs-links: false`
+// It lists the workspace once. Inside a project it reads the README.md files
+// and doc/ trees, and it honors the project's opt-out: `docs-links: false`
 // under `options.lint`, or under the key of one of the project's own
 // extensions or its `<extension>:lint` key, in putnami.json, or those keys
 // and `*` in putnami.workspace.json. A link may name any file of the
 // workspace, so every read, the documents, the link targets, each putnami.json
 // and each extension manifest, goes through one docslinks.Reader: inside a Git
-// work tree it reads the candidate cut and nothing else, and the task is
-// cached on the input `git:**`, which holds that cut.
+// work tree it reads the candidate cut and nothing else. The task is cached
+// on what it reads (docs_inputs.go): the documents, the files their anchors
+// name and the listing of the cut.
 //
 // A workspace that lists docs entries in options.evidence.documents names its
 // documents instead: the gate reads exactly the files their patterns select,

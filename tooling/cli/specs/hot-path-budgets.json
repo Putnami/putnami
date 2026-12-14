@@ -55,6 +55,10 @@
       "text": "A run of an unchanged workspace computes its cache keys and serves its entries with at most 870 heap objects per task."
     },
     {
+      "id": "an-edit-re-keys-only-the-evidence-that-reads-it",
+      "text": "A README edit, a spec edit and a code edit each re-key only the evidence tasks whose inputs they touch; only specs-validate, features-validate and architecture-validate keep the whole repository in their key."
+    },
+    {
       "id": "input-hashing-reads-no-content",
       "text": "A run of an unchanged workspace hashes its inputs without reading any file content."
     },

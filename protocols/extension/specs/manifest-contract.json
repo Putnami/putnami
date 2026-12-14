@@ -17,15 +17,15 @@
     },
     {
       "id": "strict-manifests-and-a-fixture-corpus",
-      "text": "The strict validators accept every valid fixture and refuse every invalid one with the codes consumers key on."
+      "text": "Strict validators accept every valid fixture and refuse every invalid one with the codes consumers key on."
     },
     {
       "id": "a-contract-matches-or-the-manifest-does-not-load",
-      "text": "A manifest whose contract stamp is outside what the CLI reads does not load, with the fix."
+      "text": "A manifest stamped outside what the CLI reads does not load, with the fix."
     },
     {
       "id": "an-additive-vocabulary-raises-the-contract-floor",
-      "text": "Each additive vocabulary raises the required contract when used, and a manifest stamped below its rung does not load."
+      "text": "An additive vocabulary in use raises the required contract; a manifest stamped below its rung does not load."
     },
     {
       "id": "a-registry-extension-dependency-requires-rung-8",
@@ -93,7 +93,7 @@
     },
     {
       "id": "later-rungs-raise-the-contract-floor",
-      "text": "Each later rung binds only manifests that use its vocabulary, and a manifest stamped below it does not load."
+      "text": "A later rung binds only manifests using its vocabulary; one stamped below it does not load."
     },
     {
       "id": "host-hooks-are-closed-and-bounded",
@@ -117,7 +117,7 @@
     },
     {
       "id": "a-task-may-read-no-extension-pin",
-      "text": "A task declaring extensionPins none keys the root workspace config and lock without the extension pins, with no contract floor."
+      "text": "A task declaring extensionPins none keys the root workspace config and lock without extension pins, with no contract floor."
     },
     {
       "id": "a-subcommand-declares-the-workspace-state-it-reads",
@@ -125,11 +125,11 @@
     },
     {
       "id": "a-tree-fact-input-binds-its-task",
-      "text": "A task reading workspace candidate files keys the whole candidate cut, and a cached task reading change history requires contract 36."
+      "text": "A task reading workspace candidate files keys the whole cut; a cached task reading change history requires contract 36."
     },
     {
       "id": "a-toolchain-probe-may-name-its-own-executable",
-      "text": "A toolchain probe may name its own executable through a validated second probe, which raises no contract floor."
+      "text": "A toolchain probe may name its own executable through a validated second probe, raising no floor."
     },
     {
       "id": "a-verb-names-its-supervisor",
@@ -142,6 +142,18 @@
     {
       "id": "a-task-that-records-its-skips-requires-rung-37",
       "text": "A task that declares cache.recordsSkips requires contract 37, whose reader never records a skip marked host-unsupported."
+    },
+    {
+      "id": "a-task-may-read-below-nested-projects",
+      "text": "Only project or closure ports may declare nestedProjects; contract 38 raises no floor."
+    },
+    {
+      "id": "a-task-declares-its-dependencies-and-writes",
+      "text": "Contract 39 adds lockfile-verified dependencies, parameter-gated mutation and file rewrites, raising no floor."
+    },
+    {
+      "id": "the-environment-catalog-requires-rung-40",
+      "text": "Contract 40 adds the environment catalog, setting and registries ports, raising the floor."
     }
   ],
   "decisions": [

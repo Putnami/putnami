@@ -1,0 +1,39 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/task-environment",
+  "outcomes": [
+    "A setting that changes what a tool produces is written in the workspace configuration, the keys of the tasks that run the tool read it, and the CLI hands it to the tool",
+    "No cached task's output depends on an environment value its key does not read, because it receives no other"
+  ],
+  "nonGoals": [
+    "Which variables each language's tools read, which its extension's catalog declares"
+  ],
+  "requirements": [
+    {
+      "id": "a-key-reads-the-environment-its-catalog-names",
+      "text": "A key folds each setting and registry entry its task reads, and no other key moves with them; a cached task of an extension with a catalog keys its catalog, machine variables, machine files without credentials, and PATH programs' real paths; a capability keys by presence; an unconfigurable setting fails the key; a task with none of these keys as before; kept and held keys read the same environment."
+    },
+    {
+      "id": "a-closed-task-receives-only-what-its-key-reads",
+      "text": "A cached task of an extension with a catalog, a dependency fetch or install, and a producer another task binds receive the machine base, their catalog's machine and location names, sources and credentials only with the network effect, empty credential locations without it, declared env inputs and capabilities, configured settings, fixed values, TZ=UTC and LANG=C.UTF-8. Serve, run and publish keep the inherited environment. The key and the process read the same environment."
+    },
+    {
+      "id": "an-inherited-setting-that-contradicts-the-configuration-fails",
+      "text": "An inherited setting whose value differs from the configured one fails the key with the line to write instead; an equal value passes; a setting its tool reads from a native file is refused with that file and entry; a machine variable is never refused."
+    },
+    {
+      "id": "a-toolchain-probe-and-runtime-build-read-no-setting",
+      "text": "A toolchain's settings probe of an extension with a catalog runs with what a closed task receives that names no task or project; an extension runtime is built without the Go settings that change a binary, and with GOENV=off."
+    },
+    {
+      "id": "an-unchanged-go-workspace-with-settings-executes-no-task",
+      "text": "An unchanged run of a Go workspace that configures Go settings and a module proxy executes no task."
+    },
+    {
+      "id": "an-unchanged-typescript-workspace-with-settings-executes-no-task",
+      "text": "A run of an unchanged TypeScript workspace that configures a setting of its extension executes no task."
+    }
+  ],
+  "decisions": []
+}

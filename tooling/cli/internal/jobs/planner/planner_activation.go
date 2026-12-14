@@ -68,6 +68,9 @@ func pipelineExpansionOptions(
 		if cache == nil {
 			return cachekey.ProjectClosureRoots(ws, proj)
 		}
+		// A unit that read the closure keeps it, and is taken again only while
+		// the closure is the same (unitMemo.expanded).
+		cache.closureAsks++
 		if roots, ok := cache.closureRoots[proj.ID]; ok {
 			return roots
 		}
@@ -147,6 +150,8 @@ func stepIsActive(act *extension.StepActivation, scope activationScope) bool {
 		active = treeGateHolds(act, scope, probe)
 		if witnessed {
 			workspace.RecordActivation(scope.wsRoot, key, active, probe)
+		} else {
+			workspace.NoteUnwitnessedActivation()
 		}
 	}
 	if scope.cache != nil {

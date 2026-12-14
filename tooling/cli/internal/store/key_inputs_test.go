@@ -42,8 +42,10 @@ var keyInputWitnesses = map[string]string{
 	"WorkspaceFilePatterns":         "recorded: the workspace files' digest, under its witness",
 	"WorkspaceRoot":                 "recorded: part of the digest's memo key",
 	"EnvVars":                       "computed: the run's environment",
+	"EnvValues":                     "computed: the environment the task receives, from the run's environment",
 	"ExtraFiles":                    "computed: collected every run, with no witness",
 	"UpstreamHashes":                "computed: the dependencies' keys, composed by the run",
+	"ContextOnly":                   "computed: the caller, which derives a key's context apart from the key",
 }
 
 func TestEveryKeyInputHasAWitness(t *testing.T) {

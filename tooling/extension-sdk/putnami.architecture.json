@@ -84,6 +84,11 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/tooling/extension-sdk",
+          "producerProject": "/protocols/evidence"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/extension-sdk",
           "producerProject": "/protocols/extension"
         },
         {

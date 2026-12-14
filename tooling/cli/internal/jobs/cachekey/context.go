@@ -9,6 +9,7 @@ import (
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionmodel "go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -176,6 +177,45 @@ func ResolvedJobParams(
 	return params
 }
 
+// readsRegistries reports whether job's task reads a registry entry through
+// a registries input port.
+func readsRegistries(job *jobmodel.ScheduledJob) bool {
+	policy := job.JobDef.TaskCachePolicy
+	return policy != nil && policy.Key != nil && len(policy.Key.Registries) > 0
+}
+
+// unkeyedCIDefaultFlags returns the flags of job's command that declare a
+// ciDefault and that its key does not read.
+func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
+	keyed := map[string]bool{}
+	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
+		for _, name := range policy.Key.Params {
+			keyed[name] = true
+		}
+	}
+	for name := range job.JobDef.BoundParams {
+		keyed[name] = true
+	}
+	var names []string
+	add := func(name string, def extensionmodel.FlagDefinition) {
+		if def.CIDefault != nil && !keyed[name] {
+			names = append(names, name)
+		}
+	}
+	for name, def := range job.JobDef.Flags {
+		add(name, def)
+	}
+	if job.Extension != nil {
+		if command := job.Extension.Jobs[jobmodel.JobCommandName(job)]; command != nil {
+			for name, def := range command.Flags {
+				add(name, def)
+			}
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
 // DeliveredJobParams is the parameter bag BuildJobContext hands a task as
 // ctx.Params. The batch key and the plan-time batch cap check read it through
 // this one function, so neither can resolve a parameter differently from what
@@ -195,8 +235,17 @@ func DeliveredJobParams(
 	// ResolvedJobParams is the exact projection the cache-key builder hashes, so
 	// routing the endpoints through it would make a mirror change every task's
 	// key and evict a store that holds the same bytes.
-	if len(job.Project.Registries) > 0 {
+	if len(job.Project.Registries) > 0 && (!toolchain.ClosesTaskEnvironment(job) || readsRegistries(job) || toolchain.TaskReachesNetwork(job)) {
 		params["registries"] = job.Project.Registries
+	}
+	// A closed task receives no parameter whose value follows the CI
+	// variable (a flag with a ciDefault) unless its key reads it, as it
+	// receives no CI variable.
+	if toolchain.ClosesTaskEnvironment(job) {
+		for _, name := range unkeyedCIDefaultFlags(job) {
+			delete(params, name)
+			delete(params, KebabToCamel(name))
+		}
 	}
 	return params
 }

@@ -103,7 +103,7 @@ func run(j *workspacejob.Job, params map[string]json.RawMessage, contextFile str
 		j.Emit.Diagnostic("error", "deps "+action+": no go command is available; run `putnami install`", "", 0)
 		return statusFailed
 	}
-	depsupgrade.SetupModuleEnv(j, opts)
+	depsupgrade.SetupModuleEnv(j)
 
 	// A dry run (the param dry-run) makes each edit on a copy of go.mod and
 	// go.sum and reports what would change, so it writes no file of the

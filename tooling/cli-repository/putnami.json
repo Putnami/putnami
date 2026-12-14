@@ -7,6 +7,9 @@
   "extensions": [
     "/go/extension"
   ],
+  "dependencies": [
+    "/protocols/collaboration"
+  ],
   "disable": {
     "jobs": [
       "serve"
@@ -104,6 +107,12 @@
         "../../typescript/extension/bin/**",
         "../../rust/extension/bin/**",
         "../../rust/extension/profile.json",
+        "../../java/extension/*.go",
+        "../../java/extension/cmd/**",
+        "../../java/extension/go.mod",
+        "../../java/extension/go.sum",
+        "../../java/extension/bin/**",
+        "../../java/extension/profile.json",
         "../sdd-extension/bin/**",
         "../clientgen-extension/bin/**",
         "../clientgen-extension/tools.go",
@@ -154,6 +163,7 @@
         "git:../../protocols/**/*.syso",
         "git:../../protocols/*/schemas/**",
         "git:../../protocols/*/fixtures/**",
+        "git:../../protocols/*/corpus/**",
         "git:../../protocols/features/gherkin/locales/**",
         "git:../../protocols/features/unicode/**",
         "git:../../protocols/telemetry/cliusage/*.json",

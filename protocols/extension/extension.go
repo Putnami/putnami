@@ -5,6 +5,7 @@ package extension
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -95,6 +96,11 @@ type Manifest struct {
 	Ecosystems []EcosystemProfile `json:"ecosystems,omitempty"`
 	// Uses lists ecosystem ids another extension owns and this extension publishes to.
 	Uses []string `json:"uses,omitempty"`
+	// Environment is the catalog of what the extension's tools read from the
+	// process environment and from machine files (environment.go). Nil means
+	// the extension declares none. Declaring it requires cliContract
+	// EnvironmentContract.
+	Environment *EnvironmentCatalog `json:"environment,omitempty"`
 	// OptionNamespaces lists the BARE `options.<name>` blocks of a project
 	// config this extension reads for itself — `sdd`, `agent-artifact` — as
 	// opposed to the two spellings the CLI already attributes to an extension
@@ -804,7 +810,7 @@ var ValidTaskInputFolds = []string{TaskInputFoldArtifact}
 
 // TaskInputPort declares a task input source.
 type TaskInputPort struct {
-	From     string   `json:"from"`               // "project", "workspace", "closure", "task", "params", "env", "runtime"
+	From     string   `json:"from"`               // "project", "workspace", "closure", "task", "params", "env", "runtime", "setting", "registries"
 	Files    []string `json:"files,omitempty"`    // file globs (for "project", "workspace" or "closure")
 	Optional bool     `json:"optional,omitempty"` // only for "task" inputs
 	// Fold is how a `from: "task"` port's producer enters the consumer's
@@ -814,6 +820,18 @@ type TaskInputPort struct {
 	// the consumer's key. Valid only on a task port. Declaring it requires
 	// protocolcli.ArtifactInputsContract.
 	Fold string `json:"fold,omitempty"`
+	// NestedProjects states that a `project` or `closure` port reads below the
+	// root of every workspace project nested in the project it reads. Without
+	// it, the task's project patterns stop at each nested root no pattern
+	// names, and an input selector that answers a file below one fails the
+	// task. Valid only on a project or closure port. CLI contract
+	// protocolcli.NestedProjectInputsContract names it and raises no floor: an
+	// older reader stops at no nested root, the wider key.
+	NestedProjects bool `json:"nestedProjects,omitempty"`
+	// Ecosystem names the registry entry a `from: "registries"` port reads:
+	// the project's effective `registries.<ecosystem>`. Valid and required
+	// only on that port.
+	Ecosystem string `json:"ecosystem,omitempty"`
 }
 
 // FoldsArtifact reports whether the port keys its consumer on the digest of
@@ -930,10 +948,20 @@ type TaskCacheKey struct {
 	// dependencies' committed manifests keys on them here; a `files` entry would
 	// cover only the task's own project and leave the key blind to the rest.
 	ClosureFiles []string `json:"closureFiles,omitempty"`
-	Inputs       []string `json:"inputs,omitempty"`
-	Params       []string `json:"params,omitempty"`
-	Env          []string `json:"env,omitempty"`
-	Runtime      []string `json:"runtime,omitempty"`
+	// NestedProjects says Files and ClosureFiles read below the roots of the
+	// workspace projects nested in the project they read: a project or
+	// closure input port declares it (TaskInputPort.NestedProjects).
+	NestedProjects bool     `json:"nestedProjects,omitempty"`
+	Inputs         []string `json:"inputs,omitempty"`
+	Params         []string `json:"params,omitempty"`
+	Env            []string `json:"env,omitempty"`
+	Runtime        []string `json:"runtime,omitempty"`
+	// Settings are the cataloged settings the task reads through
+	// `from: "setting"` ports.
+	Settings []string `json:"settings,omitempty"`
+	// Registries are the ecosystems whose registry entry the task reads
+	// through `from: "registries"` ports.
+	Registries []string `json:"registries,omitempty"`
 }
 
 // TaskOutputArtifact describes an output produced by a task.
@@ -955,9 +983,13 @@ func DeriveTaskCacheKey(inputs map[string]TaskInputPort) TaskCacheKey {
 	}
 	sort.Strings(names)
 
-	var files, workspaceFiles, closureFiles, params, env, runtime []string
+	var files, workspaceFiles, closureFiles, params, env, runtime, settings, registries []string
+	nested := false
 	for _, name := range names {
 		input := inputs[name]
+		if input.NestedProjects && (input.From == TaskInputFromProject || input.From == TaskInputFromClosure) {
+			nested = true
+		}
 		switch input.From {
 		case TaskInputFromProject:
 			files = append(files, input.Files...)
@@ -971,6 +1003,12 @@ func DeriveTaskCacheKey(inputs map[string]TaskInputPort) TaskCacheKey {
 			env = append(env, name)
 		case TaskInputFromRuntime:
 			runtime = append(runtime, name)
+		case TaskInputFromSetting:
+			settings = append(settings, name)
+		case TaskInputFromRegistries:
+			if input.Ecosystem != "" && !slices.Contains(registries, input.Ecosystem) {
+				registries = append(registries, input.Ecosystem)
+			}
 		case TaskInputFromTask:
 			// Task inputs contribute via dependency hashes
 		}
@@ -982,14 +1020,19 @@ func DeriveTaskCacheKey(inputs map[string]TaskInputPort) TaskCacheKey {
 	sort.Strings(params)
 	sort.Strings(env)
 	sort.Strings(runtime)
+	sort.Strings(settings)
+	sort.Strings(registries)
 
 	return TaskCacheKey{
 		Files:          files,
 		WorkspaceFiles: workspaceFiles,
 		ClosureFiles:   closureFiles,
+		NestedProjects: nested,
 		Params:         params,
 		Env:            env,
 		Runtime:        runtime,
+		Settings:       settings,
+		Registries:     registries,
 	}
 }
 

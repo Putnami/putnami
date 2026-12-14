@@ -103,13 +103,6 @@
   "commands": {
     "lint": {
       "description": "Lint the crates with cargo fmt and cargo clippy.",
-      "flags": {
-        "docs-links": {
-          "type": "boolean",
-          "default": true,
-          "description": "Check every relative link and anchor in the project's README.md files and doc/ trees; a broken one fails lint."
-        }
-      },
       "run": [
         {
           "id": "lint",
@@ -117,11 +110,6 @@
           "dependsOn": [
             "^lint"
           ]
-        },
-        {
-          "id": "docs",
-          "task": "lint-docs",
-          "if": "params.docs-links"
         }
       ]
     },
@@ -413,50 +401,6 @@
         ]
       }
     },
-    "lint-docs": {
-      "extensionPins": "none",
-      "description": "Documentation link check: every relative link and anchor in the project's README.md files and doc/ trees must resolve, with the exact case of the file's name. The task body is the SDK's docslinks.Job, shared with every language extension. A link may name any file of the workspace, so the check reads the workspace's Git candidate cut (the tracked files and the untracked files no ignore rule excludes) and its key is the workspace input `git:**`, which holds that cut: deleting or renaming a link target, or editing a heading an anchor names, moves the key, and an ignored file is neither read nor keyed. The project input names the README.md the check starts from, so the key does not fold the project's ignored build output. Outside a Git work tree the check reads the disk and the task has no key. It needs no Rust toolchain.",
-      "kind": "command",
-      "command": "{extensionRuntime}",
-      "args": [
-        "lint-docs"
-      ],
-      "cwd": "{projectRoot}",
-      "timeoutMs": 120000,
-      "inputs": {
-        "workspaceCandidateFiles": {
-          "from": "runtime"
-        },
-        "readme": {
-          "from": "project",
-          "files": [
-            "README.md"
-          ]
-        },
-        "repository": {
-          "from": "workspace",
-          "files": [
-            "git:**"
-          ]
-        },
-        "docs-links": {
-          "from": "params"
-        }
-      },
-      "outputs": {
-        "data": {
-          "description": "Documentation link result with diagnostics"
-        }
-      },
-      "reads": [
-        "sources"
-      ],
-      "cache": {
-        "noOutput": true,
-        "enabled": true
-      },
-      "declares": {}
-    },
     "run-exec": {
       "description": "Run the crate's binary once with cargo run, after the toolchain check, and forward its exit code. It declares no output: a run produces only the program's exit status and streams.",
       "kind": "command",
@@ -497,7 +441,8 @@
           "from": "project",
           "files": [
             "rust:lint"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -542,7 +487,7 @@
       }
     },
     "test-run": {
-      "description": "Run the Rust profile's test steps, cargo llvm-cov nextest, on one crate in its directory, after the toolchain check, with the test flag passed to nextest as a filterset and --no-tests=pass; then copy the nextest JUnit report and the LCOV report into the command output and read them. A failed case, a step that exits non-zero, or a missing report fails the task.",
+      "description": "Run the Rust profile's test steps, cargo llvm-cov nextest, on one crate in its directory, after the toolchain check, with the test flag passed to nextest as a filterset and --no-tests=pass; then copy the nextest JUnit report and the LCOV report into the command output and read them. A failed case, a step that exits non-zero, or a missing report fails the task. Each passed case whose name, read as words, is a check of the project's own requirements proves it, in putnami-evidence.jsonl.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -560,7 +505,8 @@
           "from": "project",
           "files": [
             "rust:test"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -572,6 +518,13 @@
             "Cargo.toml",
             "rust-toolchain",
             "rust-toolchain.toml"
+          ]
+        },
+        "features": {
+          "from": "project",
+          "files": [
+            "putnami.features.json",
+            "features/*.json"
           ]
         },
         "extensionVersion": {
@@ -594,6 +547,12 @@
             "path": "test",
             "optionalEmpty": true,
             "description": "The reports the task wrote or copied: the LCOV report and a copy of each JUnit report of a test task."
+          },
+          "evidence": {
+            "kind": "file",
+            "root": "command-output",
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of the project's own requirements that a passed JUnit or TRX case names, read as words. Empty when no case names one."
           }
         },
         "effects": [
@@ -618,7 +577,8 @@
           "from": "project",
           "files": [
             "rust:build"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",
@@ -673,7 +633,8 @@
           "from": "project",
           "files": [
             "rust:package"
-          ]
+          ],
+          "nestedProjects": true
         },
         "stackRoot": {
           "from": "workspace",

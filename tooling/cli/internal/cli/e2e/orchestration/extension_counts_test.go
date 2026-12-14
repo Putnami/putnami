@@ -81,12 +81,28 @@ type extensionCase struct {
 	// unchanged workspace, each named with the reason it is never served from
 	// the cache.
 	everyRun []string
+	// edits are the changes the case makes after its unchanged runs, in
+	// order, each followed by a run that must pass.
+	edits []caseEdit
+	// proves are the spec checks the case proves, each as feature,
+	// requirement and check.
+	proves [][3]string
 	// framework is whether a run of the case executes the TypeScript
 	// framework's sources, which its links name: an extension of the framework
 	// or a package of it the workspace installs. TestTheFrameworkExtensionCounts
 	// holds such a case, keyed on those sources, and TestTheExtensionCounts the
 	// others, so an edit of the framework runs only the cases it can reach.
 	framework bool
+}
+
+// caseEdit is one change to an extension case's workspace or environment,
+// and the keys of the tasks the run after it must execute.
+type caseEdit struct {
+	// files are written, by their path in the workspace.
+	files map[string]string
+	// env are set in the environment the runs inherit.
+	env     map[string]string
+	reKeyed []string
 }
 
 // registries are the registries of this repository's workspace, so a job
@@ -96,8 +112,11 @@ const registries = `{"npm": {"scopes": {"@putnami": "https://npm.putnami.dev"}},
 
 var goFiles = map[string]string{
 	".gitignore": ".putnami\n.gen\n",
+	// The workspace configures Go settings, which key the Go tasks: an
+	// unchanged run still executes no task.
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/go", "/.ext/dev"], "includes": ["lib"],` +
-		` "registries": ` + registries + `}` + "\n",
+		` "registries": ` + registries + `,` +
+		` "options": {"@putnami/go": {"environment": {"GOFLAGS": "-tags=counts", "CGO_CFLAGS": "-O2"}}}}` + "\n",
 	"lib/putnami.json": `{"name": "lib", "extensions": ["@putnami/go"]}` + "\n",
 	"lib/go.mod":       "module example.com/lib\n\ngo 1.26\n",
 	"lib/lib.go":       "// Package lib adds.\npackage lib\n\n// Add returns a plus b.\nfunc Add(a, b int) int { return a + b }\n",
@@ -106,10 +125,13 @@ var goFiles = map[string]string{
 }
 
 var typescriptFiles = map[string]string{
-	".gitignore":   ".putnami\n.gen\nnode_modules\ndist\n*.tsbuildinfo\n",
+	".gitignore":   ".putnami\n.gen\nnode_modules\ndist\n*.tsbuildinfo\n.env.local\n",
 	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["lib"]}` + "\n",
+	// The workspace configures a setting of the extension, which the key of
+	// every task that starts Bun or Node reads.
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/typescript", "/.ext/dev"], "includes": ["lib"],` +
-		` "registries": ` + registries + `}` + "\n",
+		` "registries": ` + registries + `,` +
+		` "options": {"@putnami/typescript": {"environment": {"ESLINT_USE_FLAT_CONFIG": "true"}}}}` + "\n",
 	// The project's files are written as its lint formats them, so the first
 	// run rewrites no source and the next run finds the tree it left.
 	"lib/putnami.json": `{ "name": "lib", "extensions": ["@putnami/typescript"] }` + "\n",
@@ -193,6 +215,16 @@ var extensionCases = []extensionCase{
 		cold:    "engine job 8 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:    "engine git 1 | engine git status 1 | jobs none | jobs git none",
 		settles: true,
+		edits: []caseEdit{
+			// Bun loads the project's .env files, ignored ones included.
+			{files: map[string]string{"lib/.env.local": "GREETING=hello\n"}, reKeyed: []string{"/lib:build~generate"}},
+			// NODE_OPTIONS is a machine value: another one re-keys the
+			// extension's tasks and never stops the plan.
+			{env: map[string]string{"NODE_OPTIONS": "--max-old-space-size=1536"}, reKeyed: []string{"/lib:build~generate"}},
+		},
+		proves: [][3]string{
+			{"cli/task-environment", "an-unchanged-typescript-workspace-with-settings-executes-no-task", "an-unchanged-typescript-run-with-a-setting-executes-no-task"},
+		},
 	},
 	{
 		name:       "sdd",
@@ -244,6 +276,19 @@ var extensionCases = []extensionCase{
 		// (cargo-nextest absent), so their count keeps its ceiling.
 		cold: "engine job 4 · git 18 | engine git check-ignore 1 · config 1 · diff 1 · for-each-ref 1 · ls-files 4 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan: "engine git 9 | engine git diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+	},
+	{
+		name:       "java",
+		extensions: []string{"@putnami/java"},
+		links:      map[string]string{".ext/java": "java/extension", ".ext/dev": "tooling/dev"},
+		tools:      []string{"javac", "mvn"},
+		toolchains: []string{"go"},
+		files:      javaFiles,
+		setup:      [][]string{{"projects", "sync"}},
+		command:    []string{"lint,test,build", "--all", "--max-parallel", "1"},
+		cold:       "engine job 3 · git 13 | engine git diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine git 2 | engine git diff 1 · status 1 | jobs none | jobs git none",
+		settles:    true,
 	},
 	{
 		name:       "shell",
@@ -412,7 +457,7 @@ var extensionCases = []extensionCase{
 func TestTheExtensionCounts(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
-	held, unwritten := holdExtensionCounts(t, false)
+	held, unwritten, goSettled := holdExtensionCounts(t, false)
 	// Each extension's plan holds its git calls alone: the handshakes, the
 	// toolchain probes and the workspace probe are read from what the runs
 	// before recorded. The proof needs a case that ran.
@@ -426,6 +471,11 @@ func TestTheExtensionCounts(t *testing.T) {
 		spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty",
 			"an-unchanged-run-writes-no-file-in-the-work-tree")
 	}
+	// The go case's workspace configures Go settings and a module proxy.
+	if goSettled {
+		spectest.Proves(t, "cli/task-environment", "an-unchanged-go-workspace-with-settings-executes-no-task",
+			"the-go-case-with-settings-settles")
+	}
 }
 
 // TestTheFrameworkExtensionCounts is TestTheExtensionCounts for the cases that
@@ -435,15 +485,20 @@ func TestTheExtensionCounts(t *testing.T) {
 func TestTheFrameworkExtensionCounts(t *testing.T) {
 	repotest.RequireFramework(t)
 	clitest.RequireShell(t)
-	holdExtensionCounts(t, true)
+	_, _, _ = holdExtensionCounts(t, true)
 }
 
 // holdExtensionCounts runs each extension case whose framework field is
 // framework as a subtest, and returns how many cases planned the unchanged
 // workspace with git calls alone and how many settling cases wrote nothing.
-func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
+// It also reports whether the go case, whose workspace configures Go
+// settings, executed no task in its unchanged run.
+func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int, goSettled bool) {
 	t.Helper()
-	// The cases share one Putnami home, so its copies are made once.
+	// The cases share one Putnami home, so its copies are made once. They run
+	// one after another: each sets the process environment of its runs with
+	// t.Setenv, and each run swaps the process streams and the working
+	// directory.
 	home := t.TempDir()
 	ran := 0
 	for _, tc := range extensionCases {
@@ -452,6 +507,9 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 		}
 		ran++
 		t.Run(tc.name, func(t *testing.T) {
+			for _, proof := range tc.proves {
+				spectest.Proves(t, proof[0], proof[1], proof[2])
+			}
 			root := prepareExtensionCase(t, home, tc)
 			// The first run prepares the extension runtimes, so the runs counted
 			// build none. It runs on every worker, in the order its tasks take
@@ -483,9 +541,28 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 				}
 				if !slices.Equal(sorted(executed), sorted(tc.everyRun)) {
 					t.Errorf("a run after a run of the unchanged workspace executed %v, want only %v", executed, tc.everyRun)
+				} else if tc.name == "go" {
+					goSettled = true
 				}
 				if unchangedRunWritesNothing(t, root, tc.command) {
 					unwritten++
+				}
+			}
+			for _, edit := range tc.edits {
+				for rel, content := range edit.files {
+					if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(content), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for name, value := range edit.env {
+					t.Setenv(name, value)
+				}
+				executed, _ := clitest.ExecutedTasks(t, root, tc.command...)
+				for _, key := range edit.reKeyed {
+					if !slices.Contains(executed, key) {
+						t.Errorf("after the edit of %v and %v, the run executed %v, not %s",
+							slices.Sorted(maps.Keys(edit.files)), slices.Sorted(maps.Keys(edit.env)), executed, key)
+					}
 				}
 			}
 			holdCeiling(t, "a run with every task executed", cold.Ledger(), tc.cold)
@@ -501,7 +578,7 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 	if ran == 0 {
 		t.Fatalf("no extension case has framework %v", framework)
 	}
-	return held, unwritten
+	return held, unwritten, goSettled
 }
 
 // startsOnlyGit reports whether a plan's ledger names no process but the
@@ -953,6 +1030,17 @@ func putnamiHome(t *testing.T, home string) {
 	}
 	t.Setenv("PUTNAMI_HOME", home)
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(home, "artifacts"))
+	// The Go caches and the artifact store live under the home unless the run
+	// of the suite shares the machine's (repotest.SharedGoCacheEnv): the tests
+	// then compile a package and build an extension runtime once, or reuse
+	// what the run that started the suite built. A test that needs the Go
+	// caches cold sets its own.
+	if sharedGoCache != "" {
+		t.Setenv("PUTNAMI_GO_CACHE_DIR", sharedGoCache)
+	}
+	if sharedArtifacts != "" {
+		t.Setenv("PUTNAMI_ARTIFACT_DIR", sharedArtifacts)
+	}
 }
 
 // linkOnce links path to target unless path exists.

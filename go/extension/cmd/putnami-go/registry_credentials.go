@@ -122,11 +122,9 @@ func refreshModuleOriginCredential(ctx *pctx.Context, emit *jsonl.Emitter) {
 	if registrycred.OfflineDependencies() {
 		return
 	}
-	// os.Environ() carries the same declaration inputs GoCommandEnv reads
-	// (GO_REGISTRY_URL, PUTNAMI_WORKSPACE_ROOT), and GoCommandEnv rewrites
-	// neither, so the host derived here is the host the built environment
-	// resolves to. The job context supplies the workspace root when the
-	// environment does not.
+	// The host is registries.go.origin, the entry GoCommandEnv routes with, so
+	// it is the host the built environment resolves to. The job context
+	// supplies the workspace root when the environment does not.
 	host := toolchain.RegistryCredentialHost(os.Environ(), ctx.WorkspaceRoot)
 	if host == "" {
 		return

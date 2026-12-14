@@ -65,6 +65,7 @@ func authoredExtensionSDKDomain() *arch.Builder {
 				arch.Bind("/tooling/extension-sdk", "/protocols/database"),
 				arch.Bind("/tooling/extension-sdk", "/protocols/diagnostic"),
 				arch.Bind("/tooling/extension-sdk", "/protocols/distribution"),
+				arch.Bind("/tooling/extension-sdk", "/protocols/evidence"),
 				arch.Bind("/tooling/extension-sdk", "/protocols/extension"),
 				arch.Bind("/tooling/extension-sdk", "/protocols/features"),
 				arch.Bind("/tooling/extension-sdk", "/protocols/gomod"),

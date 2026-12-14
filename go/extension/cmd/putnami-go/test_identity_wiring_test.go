@@ -95,7 +95,8 @@ func TestTestExecKeysOnNoGoSourceOutsideItsProject(t *testing.T) {
 	for _, name := range sortedInputNames(task) {
 		input := task.Inputs[name]
 		switch input.From {
-		case proto.TaskInputFromProject, proto.TaskInputFromParams, proto.TaskInputFromEnv, proto.TaskInputFromRuntime:
+		case proto.TaskInputFromProject, proto.TaskInputFromParams, proto.TaskInputFromEnv, proto.TaskInputFromRuntime,
+			proto.TaskInputFromSetting:
 		case proto.TaskInputFromWorkspace:
 			if !slices.Equal(input.Files, []string{"go.work", "go.work.sum"}) {
 				t.Errorf("test-exec workspace input %s = %v, want the workspace module files alone", name, input.Files)

@@ -592,6 +592,94 @@
           }
         }
       ]
+    },
+    {
+      "id": "typescript/typescript-environment",
+      "type": "feature",
+      "name": "TypeScript task environment",
+      "outcome": "A TypeScript task's output depends only on what its key reads: the settings the workspace configures, the machine values and files the catalog names, and the project's own files.",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "environment-catalog",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-catalog-matches-the-inventory"
+            ]
+          }
+        },
+        {
+          "id": "settings-re-key-the-tasks-that-run-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-setting-re-keys-exactly-its-tasks"
+            ]
+          }
+        },
+        {
+          "id": "per-machine-options-key-every-task",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-node-options-moves-the-key-and-passes"
+            ]
+          }
+        },
+        {
+          "id": "hooks-run-in-a-fixed-environment",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-inherited-node-env-does-not-reach-a-hook"
+            ]
+          }
+        },
+        {
+          "id": "dotenv-files-key-the-bun-tasks",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-dotenv-change-re-keys-the-bun-tasks"
+            ]
+          }
+        },
+        {
+          "id": "test-database-mode-is-a-parameter",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-infra-mode-re-keys-test-run"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

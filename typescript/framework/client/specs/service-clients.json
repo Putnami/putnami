@@ -98,7 +98,7 @@
     },
     {
       "id": "declared-sse-continuation",
-      "text": "An SSE continuation reopens at most five times, never after refusal."
+      "text": "An SSE continuation reopens at most five times, each on its own connection, never after refusal."
     },
     {
       "id": "declared-stream-resume",
@@ -163,6 +163,10 @@
     {
       "id": "declared-error-statuses",
       "text": "A declared error status generates a guard narrowing to its schema."
+    },
+    {
+      "id": "the-formatter-ignores-biome-binary",
+      "text": "The generated-file formatter runs the installed Biome; BIOME_BINARY is not read and does not reach it."
     }
   ],
   "decisions": [

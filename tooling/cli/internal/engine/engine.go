@@ -38,6 +38,8 @@
 package engine
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,6 +47,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -508,6 +511,19 @@ type Request struct {
 	// UNEXPORTED for the same reason preparation is: the engine arms it, and
 	// nothing an adapter can set replaces it.
 	hold *heldRun
+	// reload is, on a tree where only project configurations changed since
+	// the run a machine worker holds, what the held run computed and the
+	// workspace with those configurations read again (held_reload.go): phase
+	// 1 takes them, and phase 3 plans from the held run's units. Nil
+	// otherwise.
+	reload *reloadedRun
+	// planUnits are the units phase 3's plan used, which the hold keeps for a
+	// later run on a changed tree. Nil when the run may not be held.
+	planUnits *planner.Units
+	// probeSnapshot is the snapshot of the probe's metadata inputs phase 1d
+	// synchronized, empty when no provider binds: what a held run's phases
+	// read of the worktree through the probe (heldRun.answersChanged).
+	probeSnapshot *workspace.Snapshot
 	// settling says the run is a machine worker's settling run (HeldSettling):
 	// Run sets it before anything else.
 	settling bool
@@ -535,6 +551,10 @@ type Request struct {
 	// Every other diagnostic stays on os.Stderr. Run fills a nil value in
 	// before any write, so a helper called outside Run needs a writer.
 	ErrorOut io.Writer
+	// stageOut receives the diagnostics of the planning stages: os.Stderr,
+	// which lifecycle tees into the cause of the stage that runs, so a stop
+	// before execution reports what the stage wrote (stopBeforeExecution).
+	stageOut io.Writer
 }
 
 // CacheVerificationRequest contains the one execution override the verifier
@@ -680,6 +700,9 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	req.settling = isSettling && req.WorkspaceRoot != "" && settling.Settling(req.WorkspaceRoot)
 	if req.ErrorOut == nil {
 		req.ErrorOut = os.Stderr
+	}
+	if req.stageOut == nil {
+		req.stageOut = os.Stderr
 	}
 	// A version 2 bound request names the selection this engine resolves; it
 	// binds onto the selection flags before any stage reads them.
@@ -894,6 +917,10 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	if code != ExitSuccess {
 		return SessionResult{ExitCode: code}, err
 	}
+	// cause holds what the planning stage that runs wrote to stderr, and is
+	// emptied before each stage, so a stop reports its own stage's words.
+	var cause bytes.Buffer
+	req.stageOut = io.MultiWriter(req.stageOut, &cause)
 	// The dependency fetch of a hosted install sees only the extensions
 	// installed from the artifact store: no path extension starts beside the
 	// job credential.
@@ -903,7 +930,8 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// Phase 1b: the command-scoped half of the single parse-and-validation pass.
 	if req.ValidateCommandFlags != nil {
 		if err := req.ValidateCommandFlags(discovered, req.Global); err != nil {
-			return SessionResult{ExitCode: protocolcli.ExitCodeForError(err)}, err
+			return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+				nil, protocolcli.ExitCodeForError(err), err.Error()), err
 		}
 	}
 	// The renamed params are a new map: an adapter's own map stays as it was.
@@ -927,7 +955,8 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// exists, which makes the committed spelling the only one).
 	if err := specgate.ValidatePolicy(ws); err != nil {
 		iox.Fprintf(req.ErrorOut, "putnami: %v\n", err)
-		return SessionResult{ExitCode: protocolcli.ExitCodeForError(err)}, err
+		return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+			nil, protocolcli.ExitCodeForError(err), "putnami: "+err.Error()), err
 	}
 
 	// Phase 1c: synchronize extension runtimes before project selection,
@@ -950,11 +979,19 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	req.preparation, req.synchronizedExtensions = &scheduler.PreparationReport{}, planningExtensions
 	clock.Phase(protocolcli.OrchestrationPhaseWorkspaceLoad, phaseStarted)
 	phaseStarted = time.Now()
-	err = scheduler.SynchronizeExtensionRuntimesForCommands(ctx, ws, planningExtensions, req.Commands, req.preparation)
+	if req.reload != nil {
+		// The held run synchronized these runtimes, and no changed path is
+		// an extension's source: they are the ones it planned with.
+		planningExtensions = req.reload.held.run.extensions
+		req.synchronizedExtensions = planningExtensions
+	} else {
+		err = scheduler.SynchronizeExtensionRuntimesForCommands(ctx, ws, planningExtensions, req.Commands, req.preparation)
+	}
 	clock.Phase(protocolcli.OrchestrationPhaseRuntimeSync, phaseStarted)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: synchronize extension runtimes: %v\n", err)
-		return SessionResult{ExitCode: ExitError}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+			nil, ExitError, "putnami: synchronize extension runtimes: "+err.Error()), nil
 	}
 
 	// Phase 1d: synchronize the workspace probe — SNAPSHOT FIRST. When the
@@ -965,10 +1002,12 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// command is already resolved, and before selection so the provider view is
 	// in place for everything that reads the workspace.
 	phaseStarted = time.Now()
+	cause.Reset()
 	code = synchronizeWorkspaceProbe(ctx, req, ws, discovered)
 	clock.Phase(protocolcli.OrchestrationPhaseProbe, phaseStarted)
 	if code != ExitSuccess {
-		return SessionResult{ExitCode: code}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+			nil, code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "the workspace probe", code))), nil
 	}
 	phaseStarted = time.Now()
 	// One resolver answers the run's input selectors from here on. The
@@ -989,23 +1028,29 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// COORDINATOR decide which projects the run PUBLISHES, and only that: the
 	// commands sharing the session keep the selection the caller asked for.
 	// Both selections are resolved here, before the coordinator's override.
+	cause.Reset()
 	if code := applyStandaloneBaseline(req, ws); code != ExitSuccess {
-		return SessionResult{ExitCode: code}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+			nil, code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "the baseline", code))), nil
 	}
 	// Both selections below may compare extension runtimes: they
 	// stop with the run.
 	req.selectionCtx = ctx
+	cause.Reset()
 	releaseSetOptions, verification, verificationEvidence, code := resolveReleaseSetSelections(req, ws, extensions...)
 	if code != ExitSuccess {
-		return SessionResult{ExitCode: code}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+			publication.ReleaseSetCoordinatorJob(), code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "the release-set selection", code))), nil
 	}
 	if deployNarrowsToChannelMembers(req, releaseSetOptions) {
 		req.Global.ImpactedStrict = true
 	}
+	cause.Reset()
 	selectedProjects, code := selectProjects(req, ws, extensions...)
 	clock.Phase(protocolcli.OrchestrationPhaseSelection, phaseStarted)
 	if code != ExitSuccess {
-		return SessionResult{ExitCode: code}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, nil, nil, sink,
+			nil, code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "project selection", code))), nil
 	}
 	phaseStarted = time.Now()
 
@@ -1028,9 +1073,14 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// and the run's own plan is rebuilt below from the projects and extensions
 	// the coordinator leaves. It is never filtered in place: a narrowed plan
 	// would key a different task graph than it measured.
-	planned, code := keyingPlan(req, ws, selectedProjects, planningExtensions, discovered, releaseSetOptions)
+	cause.Reset()
+	planned, code := buildPlan(req, ws, selectedProjects, planningExtensions, discovered)
+	if code == ExitSuccess && refusesUnauthorizedPublication(req, releaseSetOptions, planned) {
+		code = ExitError
+	}
 	if code != ExitSuccess {
-		return SessionResult{ExitCode: code}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
+			nil, code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "planning", code))), nil
 	}
 
 	// Every release-set publish resolves every listed channel exactly once
@@ -1044,7 +1094,8 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: release-set publish: %v\n", err)
-		return SessionResult{ExitCode: protocolcli.ExitCodeForError(err), Projects: selectedProjects}, nil
+		return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
+			publication.ReleaseSetCoordinatorJob(), protocolcli.ExitCodeForError(err), "putnami: release-set publish: "+err.Error()), nil
 	}
 	// sessionProjects is the selection as the SESSION made it, bound before the
 	// next statement narrows selectedProjects to the owners of the release-set
@@ -1058,9 +1109,11 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 		selectedProjects, planningExtensions = preparation.Projects, preparation.Extensions
 		req.selection, req.confirmsReleaseSetHead = preparation.Selection, preparation.ConfirmsHead
 		adoptVerificationEvidence(req, preparation, verificationEvidence)
+		cause.Reset()
 		planned, code = buildPlan(req, ws, selectedProjects, planningExtensions, discovered)
 		if code != ExitSuccess {
-			return SessionResult{ExitCode: code}, nil
+			return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
+				nil, code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "planning", code))), nil
 		}
 	}
 
@@ -1083,13 +1136,19 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 		publication.BuildDeployOptions(releaseSetOptions.ConsumesReleaseSet, req.WorkspaceRoot, req.CommandParams), ws, planned, discovered)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: %v\n", err)
-		return SessionResult{ExitCode: protocolcli.ExitCodeForError(err), Plan: planned, Projects: selectedProjects}, nil
+		result := e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
+			publication.ReleaseSetCoordinatorJob(), protocolcli.ExitCodeForError(err), "putnami: "+err.Error())
+		result.Plan = planned
+		return result, nil
 	}
 	if releaseSetRun != nil {
 		planned, req.internalJobs, err = attachReleaseSet(req, releaseSetRun, planned)
 		if err != nil {
 			iox.Fprintf(os.Stderr, "putnami: release-set publish: %v\n", err)
-			return SessionResult{ExitCode: ExitError, Plan: planned, Projects: selectedProjects}, nil
+			result := e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
+				publication.ReleaseSetCoordinatorJob(), ExitError, "putnami: release-set publish: "+err.Error())
+			result.Plan = planned
+			return result, nil
 		}
 	}
 	if req.WorkspaceLifecycle {
@@ -1111,8 +1170,12 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 
 	// A supervisor's environment must reach a serve-workload step of this plan,
 	// and nothing it declares may silently replace it (refuseInvalidServeEnv).
-	if refuseInvalidServeEnv(req, planned, serveWorkloadSteps(planned, selectedProjects), os.Stderr) {
-		return SessionResult{ExitCode: ExitUsage, Plan: planned, Projects: selectedProjects}, nil
+	cause.Reset()
+	if refuseInvalidServeEnv(req, planned, serveWorkloadSteps(planned, selectedProjects), req.stageOut) {
+		result := e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
+			nil, ExitUsage, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "the serve environment", ExitUsage)))
+		result.Plan = planned
+		return result, nil
 	}
 
 	// A repository can declare side-effect traits and dependency edges, so the
@@ -1179,6 +1242,9 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 		releaseSet: releaseSetRun, options: releaseSetOptions, unpublished: unpublished, unannounced: unannounced,
 	}
 	req.holdPlanned(computed)
+	if req.reload != nil {
+		req.reload.run = computed
+	}
 	return e.executePlanned(ctx, req, computed, cacheManager, sink), nil
 }
 
@@ -1271,7 +1337,10 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 	ctx, finalizers, closeOutboxes, err := releaseSetExecution(ctx, req, run.releaseSet, run.options.Publishes, finalizers)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: release-set publish: %v\n", err)
-		return SessionResult{ExitCode: ExitError, Plan: run.planned, Projects: run.projects}
+		result := e.stopBeforeExecution(ctx, req, run.ws, run.discovered, run.projects, cacheManager, sink,
+			publication.ReleaseSetCoordinatorJob(), ExitError, "putnami: release-set publish: "+err.Error())
+		result.Plan = run.planned
+		return result
 	}
 	defer closeOutboxes()
 	// In a machine worker, what the finalizers did is held with what phases 1
@@ -1403,24 +1472,6 @@ func buildReleaseSetOptions(
 	})
 }
 
-// keyingPlan builds the run's first plan, the keying plan, and refuses it
-// with ExitError when it belongs to a bound request that may publish without
-// invocation.publication (refusesUnauthorizedPublication).
-func keyingPlan(
-	req *Request,
-	ws *workspace.Workspace,
-	selectedProjects []*workspace.Project,
-	planningExtensions []*extension.ExtensionDescription,
-	discovered *extension.DiscoveryResult,
-	options publication.ReleaseSetOptions,
-) ([]*scheduler.ScheduledJob, int) {
-	planned, code := buildPlan(req, ws, selectedProjects, planningExtensions, discovered)
-	if code == ExitSuccess && refusesUnauthorizedPublication(req, options, planned) {
-		return planned, ExitError
-	}
-	return planned, code
-}
-
 // refusesUnauthorizedPublication refuses a bound request that carries no
 // invocation.publication when its keying plan may publish: a planned task with
 // declared registry or cloud effects (scheduler.HasExternalEffects), or a
@@ -1428,6 +1479,9 @@ func keyingPlan(
 // preparation and every later stage that can start a provider, so a gate-only
 // request starts none. It prints the refusal and reports whether it refused.
 func refusesUnauthorizedPublication(req *Request, options publication.ReleaseSetOptions, planned []*scheduler.ScheduledJob) bool {
+	if req.stageOut == nil {
+		req.stageOut = os.Stderr
+	}
 	if invocation := req.Portable.invocation(); invocation == nil || invocation.Publication != nil {
 		return false
 	}
@@ -1444,7 +1498,7 @@ func refusesUnauthorizedPublication(req *Request, options publication.ReleaseSet
 	if err == nil {
 		return false
 	}
-	iox.Fprintf(os.Stderr, "putnami: portable execution refused: %v\n", err)
+	iox.Fprintf(req.stageOut, "putnami: portable execution refused: %v\n", err)
 	return true
 }
 

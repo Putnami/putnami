@@ -112,6 +112,10 @@
     {
       "id": "contract-carries-attribution",
       "text": "The provider's contract carries client attribution for each operation, and no build stages a client."
+    },
+    {
+      "id": "the-generator-declares-its-environment",
+      "text": "The client generator's manifest classes the environment its tools read: Bun's install root, options and caches, Biome's thread budget, the Git and Bun configuration files and the programs it finds on PATH."
     }
   ],
   "decisions": [

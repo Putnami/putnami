@@ -176,15 +176,6 @@ func jsonMembers(typ reflect.Type) map[string]reflect.Type {
 	return members
 }
 
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
 // objectType unwraps pointers and slices to the struct a member carries, or nil
 // for a scalar or a slice of scalars.
 func objectType(typ reflect.Type) reflect.Type {

@@ -116,9 +116,8 @@ selected ones depend on. The extension adds
 `--do-not-fail-on-empty-test-suite` when the help of the last step's program
 lists the option; an older PHPUnit keeps its own default for such a project.
 
-`putnami lint` also checks every relative link and anchor of the project's
-`README.md` files and `doc/` trees, and a broken one fails it. `--docs-links=false`
-turns the check off.
+`putnami lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 ## Run an application
 
@@ -227,6 +226,20 @@ range, `=8.3` means 8.3.0, as in Composer. To key one
 PHP version, state it in `.php-version`. The `config.platform.php` of
 `composer.json` is the version Composer resolves dependencies for, often the
 lowest one supported, and is not read.
+
+## Prove a requirement from a test
+
+A passed test case proves a check of the project's own requirements by its
+name: read as words (camelCase, snake_case, kebab-case or spaces, with a
+leading `test` dropped, and a leading qualifier such as a TRX method's
+namespace and class dropped), it equals the check.
+`testIssuesAnInvoice` and `issues an invoice` both prove `issues-an-invoice`.
+The test task writes each proof to `putnami-evidence.jsonl` in its output,
+and the spec gate reads it as it reads any other proof. A name that is a check
+of two requirements proves neither, with a `stacks.ambiguous_check_name`
+warning. The task's key reads `putnami.features.json` and `features/*.json`,
+so a new check reruns it. See
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
 ## What reaches the cache key
 

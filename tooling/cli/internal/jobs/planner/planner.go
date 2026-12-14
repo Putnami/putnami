@@ -33,6 +33,44 @@ func Plan(
 	disabledExtensions []string,
 	changedFiles []string,
 ) ([]*jobmodel.ScheduledJob, error) {
+	planned, _, err := plan(nil, false, ws, commands, projects, extensions, commandParams, disabledJobs, disabledExtensions, changedFiles)
+	return planned, err
+}
+
+// PlanWithUnits is Plan, which takes each unit whose key holds from held and
+// computes the others, and returns with the plan the units it used, which a
+// later plan of the same request may be given. held may be nil. The plan is
+// the one Plan computes: assembly runs whole over the units, held or computed.
+//
+// The caller vouches for the activation answers of the held units: no path
+// they read changed since held was computed (Units).
+func PlanWithUnits(
+	held *Units,
+	ws *workspace.Workspace,
+	commands []string,
+	projects []*workspace.Project,
+	extensions []*extension.ExtensionDescription,
+	commandParams extension.ParamMap,
+	disabledJobs []string,
+	disabledExtensions []string,
+	changedFiles []string,
+) ([]*jobmodel.ScheduledJob, *Units, error) {
+	return plan(held, true, ws, commands, projects, extensions, commandParams, disabledJobs, disabledExtensions, changedFiles)
+}
+
+func plan(
+	held *Units,
+	keepUnits bool,
+	ws *workspace.Workspace,
+	commands []string,
+	projects []*workspace.Project,
+	extensions []*extension.ExtensionDescription,
+	commandParams extension.ParamMap,
+	disabledJobs []string,
+	disabledExtensions []string,
+	changedFiles []string,
+) ([]*jobmodel.ScheduledJob, *Units, error) {
+	plansComputed.Add(1)
 	jobMap := extension.BuildJobMap(extensions)
 	commands = extension.ExpandAlsoRunCommands(commands, jobMap)
 	explicitCommands := toSet(commands)
@@ -44,6 +82,30 @@ func Plan(
 	// computed once per Plan invocation.
 	cache := newPlanCache(ws)
 	cache.ownedChangedFiles = workspace.OwnedChangedFiles(ws, changedFiles)
+	if keepUnits {
+		cache.units = newUnitMemo(held, ws, extensions, commandParams, disabledJobs, disabledExtensions, cache.rootsDigest)
+	}
+	planned, err := assemble(ws, commands, explicitCommands, projects, extensions, jobMap, commandParams, disabledJobSet, disabledExtSet, cache)
+	if err != nil || cache.units == nil || cache.units.next.global == "" {
+		return planned, nil, err
+	}
+	return planned, cache.units.next, nil
+}
+
+// assemble is the plan over its units: it asks each unit of the selection and
+// of the fixpoint's emitters, in the cold order, and orders, joins and numbers
+// what they planned.
+func assemble(
+	ws *workspace.Workspace,
+	commands []string,
+	explicitCommands map[string]bool,
+	projects []*workspace.Project,
+	extensions []*extension.ExtensionDescription,
+	jobMap map[string][]*extension.JobDefinition,
+	commandParams extension.ParamMap,
+	disabledJobSet, disabledExtSet map[string]bool,
+	cache *planCache,
+) ([]*jobmodel.ScheduledJob, error) {
 	// Resolve command availability and params before expanding any pipeline so
 	// conditions are independent of command order. Scope the facts by provider
 	// and selected project: a disabled or unmatched test, another provider's
@@ -283,7 +345,7 @@ func expandJob(
 	ext *extension.ExtensionDescription,
 	cmdName string,
 	jobDef *extension.JobDefinition,
-	commandParams map[string]any,
+	commandParams extension.ParamMap,
 	namespace bool,
 	cache *planCache,
 ) ([]*jobmodel.ScheduledJob, error) {
@@ -301,13 +363,7 @@ func expandJob(
 		}}, nil
 	}
 
-	// Merge params: workspace config defaults → manifest flag defaults →
-	// project options → CLI flags. This matches the TS SDK's evalJobOptions
-	// so plan-time `if` conditions see the full resolved params.
-	mergedParams := mergeCommandParams(ws, proj, ext, cmdName, jobDef, commandParams)
-	mergedParams, _ = cachekey.ProjectParamAliases(mergedParams)
-	opts := pipelineExpansionOptions(ws, proj, ext, namespace, cache)
-	expanded, err := extension.ExpandPipelineWithOptions(cmdName, jobDef, jobDef.PipelineSteps, ext, mergedParams, opts)
+	expanded, err := expandSteps(ws, proj, ext, cmdName, jobDef, nil, commandParams, namespace, cache)
 	if err != nil {
 		return nil, fmt.Errorf("expand pipeline for %s/%s: %w", proj.Name, cmdName, err)
 	}
@@ -323,6 +379,43 @@ func expandJob(
 		})
 	}
 	return planned, nil
+}
+
+// expandSteps expands steps of jobDef's pipeline for proj, or the whole
+// pipeline when steps is nil: a unit, which a plan that keeps its units takes
+// from the held ones when its key holds (unitMemo.expanded).
+//
+// Its params are merged in the order of the TS SDK's evalJobOptions, so
+// plan-time `if` conditions see the full resolved params: workspace config
+// defaults, manifest flag defaults, project options, CLI flags. A whole
+// pipeline's params also answer under their aliases
+// (cachekey.ProjectParamAliases); a subset, which an upstream reference
+// emits, answers under its names alone.
+func expandSteps(
+	ws *workspace.Workspace,
+	proj *workspace.Project,
+	ext *extension.ExtensionDescription,
+	cmdName string,
+	jobDef *extension.JobDefinition,
+	steps []extension.PipelineStep,
+	commandParams extension.ParamMap,
+	namespace bool,
+	cache *planCache,
+) ([]extension.ExpandedStep, error) {
+	compute := func() ([]extension.ExpandedStep, error) {
+		mergedParams := mergeCommandParams(ws, proj, ext, cmdName, jobDef, commandParams)
+		expandSteps := steps
+		if steps == nil {
+			mergedParams, _ = cachekey.ProjectParamAliases(mergedParams)
+			expandSteps = jobDef.PipelineSteps
+		}
+		opts := pipelineExpansionOptions(ws, proj, ext, namespace, cache)
+		return extension.ExpandPipelineWithOptions(cmdName, jobDef, expandSteps, ext, mergedParams, opts)
+	}
+	if cache == nil || cache.units == nil {
+		return compute()
+	}
+	return cache.units.expanded(cache, proj, ext, cmdName, jobDef, steps, commandParams, namespace, compute)
 }
 
 func excludeWorkspaceOnceJobs(jobDefs []*extension.JobDefinition) []*extension.JobDefinition {

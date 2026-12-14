@@ -215,3 +215,42 @@ describe('RouteController.findFirst', () => {
     expect(controller.findFirst(buildContext('/nope'))).toBeUndefined();
   });
 });
+
+describe('RouteController.merge', () => {
+  const POST = 'POST' as HttpRequestContext['method'];
+  const handlerOf = (name: string) => (() => name) as any;
+  const routesOf = (controller: RouteController, path: string) =>
+    controller.find(buildContext(path, 'POST')).map((match) => match.route);
+
+  for (const order of ['source first', 'source second'] as const) {
+    it(`shares no router with a source for a method only that source routes (${order})`, () => {
+      const source = new RouteController();
+      source.route(POST, '/source', handlerOf('source'));
+      const other = new RouteController();
+      other.route('GET' as HttpRequestContext['method'], '/other', handlerOf('other'));
+      const merged = order === 'source first' ? source.merge(other) : other.merge(source);
+
+      source.route(POST, '/source-later', handlerOf('source-later'));
+      merged.route(POST, '/merged-later', handlerOf('merged-later'));
+      other.route(POST, '/other-later', handlerOf('other-later'));
+
+      expect(routesOf(merged, '/source')).toEqual(['/source']);
+      expect(routesOf(merged, '/merged-later')).toEqual(['/merged-later']);
+      expect(routesOf(merged, '/source-later')).toEqual([]);
+      expect(routesOf(merged, '/other-later')).toEqual([]);
+      expect(routesOf(source, '/source-later')).toEqual(['/source-later']);
+      expect(routesOf(source, '/merged-later')).toEqual([]);
+      expect(routesOf(other, '/merged-later')).toEqual([]);
+    });
+  }
+
+  it('takes the content negotiation of the controller it is called on', () => {
+    const on = new RouteController();
+    const off = new RouteController();
+    off.contentNegotiation = false;
+
+    expect(on.merge(off).contentNegotiation).toBe(true);
+    expect(off.merge(on).contentNegotiation).toBe(false);
+    expect(off.merge(off).contentNegotiation).toBe(false);
+  });
+});

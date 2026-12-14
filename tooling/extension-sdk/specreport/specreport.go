@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -540,4 +541,21 @@ func MergeSoloObserving(emit *jsonl.Emitter, directory, projectRoot, outDir stri
 		emit.Diagnostic("warning", warning, "", 0)
 	}
 	return ObservingTests(fragments, projectRoot)
+}
+
+// ProofFormat is the source format of the proofs a spectest binding states.
+const ProofFormat = "putnami-spectest"
+
+// Proofs states each observation of report as a proof fragment of source,
+// in the report's order, so a task can write them in its evidence fragment
+// file with evidence.EncodeFragments. A nil report states none.
+func Proofs(report *features.VerificationReport, source evidence.FragmentSource) []evidence.Fragment {
+	if report == nil {
+		return nil
+	}
+	proofs := make([]evidence.Fragment, 0, len(report.Observations))
+	for _, observation := range report.Observations {
+		proofs = append(proofs, evidence.ProofOf(source, observation))
+	}
+	return proofs
 }

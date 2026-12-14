@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "project-patterns-stop-at-nested-project-roots",
+  "statement": "a project or closure file pattern stops at every nested project root it does not name; a task that reads below one declares nestedProjects on its input, and a selector answer below an undeclared root fails the task",
+  "settled": "2026-12-12",
+  "settledBy": "fdumay",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "protocols/extension/schemas/extension.json"
+    ],
+    "pointer": "/$defs/taskInputPort/properties/nestedProjects/default",
+    "rule": "equals",
+    "value": false,
+    "whenMissing": "violated"
+  }
+}

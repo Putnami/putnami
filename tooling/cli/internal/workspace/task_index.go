@@ -203,6 +203,9 @@ type indexedTask struct {
 	// project's command option layers: every step but one that declares
 	// commandLayerInputs false (layerTasks).
 	readsCommandLayer bool
+	// readsNested is set when a command's declaration of the task reads
+	// below the roots of the projects nested in its project.
+	readsNested bool
 }
 
 // indexedPatterns is the file patterns one command's step declares for a task
@@ -212,6 +215,9 @@ type indexedPatterns struct {
 	files          []string
 	closureFiles   []string
 	workspaceFiles []string
+	// nested says files and closureFiles read below the roots of the
+	// projects nested in the project they read.
+	nested bool
 }
 
 // workspaceOnceActivation is the command activation the planner plans once
@@ -224,6 +230,9 @@ type indexedSelector struct {
 	extension string
 	job       *extension.JobDefinition
 	input     extproto.SelectorInput
+	// nested says the task reads below the roots of the projects nested in
+	// its project; otherwise its query stops there (StopAtNestedRoots).
+	nested bool
 }
 
 // NewTaskIndex builds the index from the extensions a run loaded. inputs
@@ -500,15 +509,15 @@ func (idx *taskIndex) addCommand(
 	if len(job.PipelineSteps) == 0 {
 		// A command with no pipeline is one job named after the command.
 		scope := command
-		idx.mergeTask(scope, command, job, job.FilePatterns, nil, nil, nil)
+		idx.mergeTask(scope, command, job, job.FilePatterns, nil, nil, nil, job.TaskCachePolicy != nil && job.TaskCachePolicy.Key != nil && job.TaskCachePolicy.Key.NestedProjects)
 		idx.tasks[scope].readsCommandLayer = true
 		return []string{scope}
 	}
 	scopes := make([]string, 0, len(job.PipelineSteps))
 	for _, step := range job.PipelineSteps {
 		scope := taskScope(command, step.ID)
-		files, closureFiles, workspaceFiles := stepKeyPatterns(ext, step.Task)
-		idx.mergeTask(scope, command, job, append(files, job.FilePatterns...), closureFiles, workspaceFiles, stepSelectors(ext, job, step.Task))
+		files, closureFiles, workspaceFiles, nested := stepKeyPatterns(ext, step.Task)
+		idx.mergeTask(scope, command, job, append(files, job.FilePatterns...), closureFiles, workspaceFiles, stepSelectors(ext, job, step.Task), nested)
 		if step.ReadsCommandLayer() {
 			idx.tasks[scope].readsCommandLayer = true
 		}
@@ -544,22 +553,24 @@ func (idx *taskIndex) addCommand(
 //
 // files carries the closure ports' patterns too — the closure covers the seed
 // project — and closureFiles repeats them alone, because a file one of them
-// selects is also read by every dependent that runs the task.
-func stepKeyPatterns(ext *extension.ExtensionDescription, taskName string) (files, closureFiles, workspaceFiles []string) {
+// selects is also read by every dependent that runs the task. nested reports
+// whether those patterns read below the roots of the projects nested in the
+// project they read (TaskInputPort.NestedProjects).
+func stepKeyPatterns(ext *extension.ExtensionDescription, taskName string) (files, closureFiles, workspaceFiles []string, nested bool) {
 	task, ok := ext.Tasks[taskName]
 	if !ok {
-		return nil, nil, nil
+		return nil, nil, nil, false
 	}
 	if len(task.Inputs) > 0 {
 		key := extension.DeriveTaskCacheKey(task.Inputs)
 		return append(append([]string(nil), key.Files...), key.ClosureFiles...),
-			append([]string(nil), key.ClosureFiles...), key.WorkspaceFiles
+			append([]string(nil), key.ClosureFiles...), key.WorkspaceFiles, key.NestedProjects
 	}
 	if task.Cache != nil && task.Cache.Key != nil {
 		return append(append([]string(nil), task.Cache.Key.Files...), task.Cache.Key.ClosureFiles...),
-			append([]string(nil), task.Cache.Key.ClosureFiles...), task.Cache.Key.WorkspaceFiles
+			append([]string(nil), task.Cache.Key.ClosureFiles...), task.Cache.Key.WorkspaceFiles, task.Cache.Key.NestedProjects
 	}
-	return nil, nil, nil
+	return nil, nil, nil, false
 }
 
 // stepSelectors lists the input selectors a step's task names in its project
@@ -571,8 +582,10 @@ func stepSelectors(ext *extension.ExtensionDescription, job *extension.JobDefini
 		return nil
 	}
 	var selectors []indexedSelector
+	nested := len(task.Inputs) > 0 && extension.DeriveTaskCacheKey(task.Inputs).NestedProjects ||
+		len(task.Inputs) == 0 && task.Cache != nil && task.Cache.Key != nil && task.Cache.Key.NestedProjects
 	for _, input := range extproto.TaskSelectorInputs(task) {
-		selectors = append(selectors, indexedSelector{extension: ext.Name, job: job, input: input})
+		selectors = append(selectors, indexedSelector{extension: ext.Name, job: job, input: input, nested: nested})
 	}
 	return selectors
 }
@@ -584,6 +597,7 @@ func (idx *taskIndex) mergeTask(
 	job *extension.JobDefinition,
 	files, closureFiles, workspaceFiles []string,
 	selectors []indexedSelector,
+	nested bool,
 ) {
 	task, known := idx.tasks[scope]
 	if !known {
@@ -597,12 +611,14 @@ func (idx *taskIndex) mergeTask(
 	task.closureFiles = mergePatterns(task.closureFiles, closureFiles)
 	task.workspaceFiles = mergePatterns(task.workspaceFiles, workspaceFiles)
 	task.selectors = append(task.selectors, selectors...)
+	task.readsNested = task.readsNested || nested
 	if len(files) > 0 || len(closureFiles) > 0 || len(workspaceFiles) > 0 {
 		task.declarations = append(task.declarations, indexedPatterns{
 			job:            job,
 			files:          mergePatterns(nil, files),
 			closureFiles:   mergePatterns(nil, closureFiles),
 			workspaceFiles: mergePatterns(nil, workspaceFiles),
+			nested:         nested,
 		})
 	}
 }
@@ -782,6 +798,27 @@ func (idx *taskIndex) TasksReadingPath(projectID, path string) []string {
 	reading := make(map[string]bool)
 	carried := make(map[string]bool)
 	dir := filepath.Join(idx.ws.Root, project.Path)
+	layers := declaredLayerPatterns(project)
+	// stopped reports whether a declaration's patterns stop before rel: rel
+	// lies below the root of a project nested in this one, and neither the
+	// declaration, which does not declare nestedProjects, nor any option layer
+	// of the project names that root. The key stops there by the same rule
+	// (cachekey.KeyFilePatterns); a layer that names the root is counted for
+	// every task, the wider answer.
+	nestedRoot, belowNested := "", false
+	if inProject {
+		nestedRoot, belowNested = UnderNestedRoot(NestedProjectRoots(idx.ws, project), rel)
+	}
+	var layerPatterns []string
+	for _, patterns := range layers {
+		layerPatterns = append(layerPatterns, patterns...)
+	}
+	stopped := func(nested bool, patterns []string) bool {
+		if !belowNested || nested {
+			return false
+		}
+		return len(NestedProjectStops([]string{nestedRoot}, append(slices.Clip(patterns), layerPatterns...))) > 0
+	}
 	for _, scope := range idx.every {
 		task := idx.tasks[scope]
 		if inProject && idx.selectorsRead(task, project, dir, rel) {
@@ -791,7 +828,7 @@ func (idx *taskIndex) TasksReadingPath(projectID, path string) []string {
 			if !answersForProjects(declared.job) {
 				continue
 			}
-			if inProject && wsproto.SelectsPath(rel, declared.files) {
+			if inProject && !stopped(declared.nested, declared.files) && wsproto.SelectsPath(rel, declared.files) {
 				idx.credit(scope, declared.job, project, reading, carried)
 				if wsproto.SelectsPath(rel, declared.closureFiles) && idx.mayPlanInClosureOf(declared.job, project) {
 					reading[closureScopePrefix+scope] = true
@@ -803,11 +840,14 @@ func (idx *taskIndex) TasksReadingPath(projectID, path string) []string {
 			}
 		}
 	}
-	for layer, patterns := range declaredLayerPatterns(project) {
+	for layer, patterns := range layers {
 		if !relative || !wsproto.SelectsPath(rel, patterns) {
 			continue
 		}
 		for _, scope := range idx.layerTasks(layer) {
+			if stopped(idx.tasks[scope].readsNested, idx.tasks[scope].files) {
+				continue
+			}
 			if idx.plannedFor(scope, project) {
 				reading[scope] = true
 			}
@@ -855,7 +895,7 @@ func (idx *taskIndex) selectorsRead(task *indexedTask, project *Project, dir, re
 			}
 			continue
 		}
-		if idx.inputs.SelectsInput(selectorQuery(selector, dir), rel) {
+		if idx.inputs.SelectsInput(idx.selectorQuery(selector, project, dir), rel) {
 			return true
 		}
 	}
@@ -956,7 +996,7 @@ func (idx *taskIndex) PrimeChangedPaths(paths []string) {
 		for _, scope := range idx.every {
 			for _, selector := range idx.tasks[scope].selectors {
 				if answersForProjects(selector.job) && idx.mayPlan(selector.job, projects[id]) {
-					queries = append(queries, selectorQuery(selector, dir))
+					queries = append(queries, idx.selectorQuery(selector, projects[id], dir))
 				}
 			}
 		}
@@ -966,12 +1006,15 @@ func (idx *taskIndex) PrimeChangedPaths(paths []string) {
 	}
 }
 
-func selectorQuery(selector indexedSelector, dir string) InputSelectorQuery {
+// selectorQuery is the query the key sends for selector in project, whose
+// directory is dir: its patterns stop at the project's nested roots as
+// cachekey.JobInputQueries stops them (StopAtNestedRoots).
+func (idx *taskIndex) selectorQuery(selector indexedSelector, project *Project, dir string) InputSelectorQuery {
 	return InputSelectorQuery{
 		Extension: selector.extension,
 		Dir:       dir,
 		Selector:  selector.input.Selector,
-		Patterns:  selector.input.Patterns,
+		Patterns:  StopAtNestedRoots(idx.ws, project, selector.input.Patterns, selector.nested),
 	}
 }
 

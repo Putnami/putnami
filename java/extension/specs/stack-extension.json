@@ -92,10 +92,6 @@
       "text": "publish pushes the packaged image through the shared publisher, and an application that publishes an image is a release-set member."
     },
     {
-      "id": "checks-documentation-links",
-      "text": "lint checks the relative links and anchors of the component's documentation with no JDK, unless docs-links is off."
-    },
-    {
       "id": "overrides-are-honored",
       "text": "A component's putnami.json overrides its profile, and an invalid override fails the task."
     },
@@ -106,6 +102,10 @@
     {
       "id": "tools-take-the-cpu-budget",
       "text": "Gradle steps run within the job's CPU budget unless the build sets org.gradle.workers.max."
+    },
+    {
+      "id": "cases-prove-checks-by-name",
+      "text": "A passed case named after a check of the project's own requirements, read as words, proves it; a shared check proves none."
     }
   ],
   "decisions": [

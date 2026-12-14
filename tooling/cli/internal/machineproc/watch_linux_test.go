@@ -235,3 +235,49 @@ func TestWatcherAReaderBehindTheJournalsFloorReadsTheWorktreeBroken(t *testing.T
 		t.Errorf("a reader within the journal reads the worktree broken")
 	}
 }
+
+// A directory the watcher does not enter, such as a build's dist, holds no
+// watch: its removal breaks it in the journal of the run that removed it,
+// and in no later read, whether it was created again, moved in again or not.
+func TestWatcherARemovedUnenteredDirectoryBreaksOnlyTheReadThatSeesItGo(t *testing.T) {
+	for _, after := range []string{"created again", "moved in again", "gone"} {
+		t.Run(after, func(t *testing.T) {
+			w, root := watchedTree(t, 0)
+			dist := filepath.Join(root, "c", "dist")
+			if err := os.MkdirAll(dist, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(dist, "index.js"), "one")
+			syncPoint(t, w, root)
+			seq := w.Since(root, 0).Seq
+			if err := os.RemoveAll(dist); err != nil {
+				t.Fatal(err)
+			}
+			switch after {
+			case "created again":
+				if err := os.MkdirAll(dist, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				write(t, filepath.Join(dist, "index.js"), "two")
+			case "moved in again":
+				staged := filepath.Join(t.TempDir(), "dist")
+				if err := os.MkdirAll(staged, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				write(t, filepath.Join(staged, "index.js"), "two")
+				if err := os.Rename(staged, dist); err != nil {
+					t.Fatal(err)
+				}
+			}
+			syncPoint(t, w, root)
+			j := w.Since(root, seq)
+			if j.Holds(filepath.Join(dist, "index.js")) {
+				t.Errorf("a file of the removed directory holds in the read that saw it go: %+v", j)
+			}
+			syncPoint(t, w, root)
+			if later := w.Since(root, j.Seq); len(later.Broken) != 0 || !later.Holds(filepath.Join(dist, "index.js")) {
+				t.Errorf("a later read still breaks the removed directory: %+v", later)
+			}
+		})
+	}
+}

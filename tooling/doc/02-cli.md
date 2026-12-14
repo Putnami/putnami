@@ -117,7 +117,7 @@ These built-in commands manage workspace infrastructure. `putnami help <command>
 - `putnami config` merges three scopes, a later one overriding an earlier one: `~/.putnami/config.json` (user-wide), `putnami.workspace.json` at the workspace root, and the `putnami.json` of the current directory when it is not the root. `PUTNAMI_REGISTRY_URL` overrides the registry the CLI updates from (default `https://put.putnami.dev`).
 - `putnami cache clean` deletes this repository's shared build cache, `--all` every repository's store; `cache verify` runs the workspace gate twice and fails on a cache key or restore that differs.
 - `putnami report` exits 1 when the run recorded no report under `.putnami/reports/<session-id>.json`; `putnami migrate vnext --check` exits 2 when a `putnami.lock.json` migration is pending.
-- `putnami machine`: the machine process keeps the engine warm between runs, with the same results and exit code. It is on by default on Linux and macOS; `PUTNAMI_MACHINE=off` turns it off.
+- `putnami machine`: the machine process keeps the engine warm between runs, with the same results and exit code. It is on by default on Linux and macOS; `PUTNAMI_MACHINE=off` turns it off. `putnami machine status` shows what the last run answered, keyed and looked up, and why it loaded and planned again.
 - `putnami context pack --task <name>` prints the page `doc/build-a-<name>.md` of a `@putnami` package the project depends on.
 - `putnami pin <version>` records the per-platform digest of the CLI in `putnami.lock.json`; `putnami cli use <name>` switches the active CLI to an installed `putnami-<name>`.
 - `putnami telemetry off` also deletes the local buffer. See [CLI telemetry](/docs/concepts/cli-telemetry).

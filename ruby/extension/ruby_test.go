@@ -435,3 +435,16 @@ func TestTheManifestConformsToTheStackCore(t *testing.T) {
 		t.Errorf("selectors = %v", got)
 	}
 }
+
+func TestAPassedCaseNamedAsACheckProvesIt(t *testing.T) {
+	spectest.Proves(t, feature, "cases-prove-checks-by-name", "a-passed-case-named-as-a-check-proves-it")
+	root := fixture(t)
+	stubTools(t, "3.3.6", "2.5.22", 0)
+	stackstest.CheckCaseProofs(t, filepath.Join(root, "packs/pricing"), "sums the lines", "totals no line as zero", func() string {
+		r := runJob(t, root, "packs/pricing", stacks.TaskTest)
+		if r.status != "OK" || r.err != nil {
+			t.Fatalf("test: %+v", r)
+		}
+		return r.out
+	})
+}

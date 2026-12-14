@@ -4,13 +4,13 @@
   "bandPercent": 8,
   "allocMode": "pinned-1-cpu",
   "bun": "1.4.5",
-  "hostClass": "linux x64, 4 CPUs (Intel(R) Xeon(R) Processor @ 2.30GHz)",
+  "hostClass": "linux x64, 4 CPUs (Intel(R) Xeon(R) Processor @ 2.10GHz)",
   "recorded": {
-    "commit": "66ccb87780",
-    "date": "2026-12-10",
+    "commit": "b61d77cddb",
+    "date": "2026-12-12",
     "cpus": 4,
-    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
-    "load1": 4.27
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "load1": 4.16
   },
   "settings": {
     "rounds": 3,
@@ -23,119 +23,119 @@
     {
       "bytes": {
         "bare": {
-          "health": 1331,
-          "get": 5199,
-          "list": 20810,
-          "insert": 7479,
-          "check": 2977
+          "health": 963,
+          "get": 4355,
+          "list": 15033,
+          "insert": 7208,
+          "check": 2729
         },
         "matched": {
-          "health": 1541,
-          "get": 5700,
-          "list": 24842,
-          "insert": 8006,
-          "check": 3585
+          "health": 966,
+          "get": 4711,
+          "list": 15479,
+          "insert": 7564,
+          "check": 3132
         }
       },
       "windows": {
         "bare": {
           "health": [
             {
-              "raw": 1331,
-              "corrected": 1331,
-              "collections": 106,
+              "raw": 969,
+              "corrected": 969,
+              "collections": 68,
               "unlogged": 0
             },
             {
-              "raw": 1341,
-              "corrected": 1341,
-              "collections": 99,
+              "raw": 963,
+              "corrected": 963,
+              "collections": 84,
               "unlogged": 0
             },
             {
-              "raw": 1323,
-              "corrected": 1323,
-              "collections": 128,
+              "raw": 959,
+              "corrected": 959,
+              "collections": 87,
               "unlogged": 0
             }
           ],
           "get": [
             {
-              "raw": 5199,
-              "corrected": 5199,
-              "collections": 139,
+              "raw": 4348,
+              "corrected": 4348,
+              "collections": 108,
               "unlogged": 0
             },
             {
-              "raw": 5182,
-              "corrected": 5182,
-              "collections": 132,
+              "raw": 4355,
+              "corrected": 4355,
+              "collections": 117,
               "unlogged": 0
             },
             {
-              "raw": 5208,
-              "corrected": 5208,
-              "collections": 170,
+              "raw": 4356,
+              "corrected": 4356,
+              "collections": 134,
               "unlogged": 0
             }
           ],
           "list": [
             {
-              "raw": 20810,
-              "corrected": 20810,
-              "collections": 49,
+              "raw": 15033,
+              "corrected": 15033,
+              "collections": 27,
               "unlogged": 0
             },
             {
-              "raw": 20819,
-              "corrected": 20819,
-              "collections": 148,
+              "raw": 15144,
+              "corrected": 15144,
+              "collections": 128,
               "unlogged": 0
             },
             {
-              "raw": 20795,
-              "corrected": 20795,
-              "collections": 193,
+              "raw": 15012,
+              "corrected": 15012,
+              "collections": 159,
               "unlogged": 0
             }
           ],
           "insert": [
             {
-              "raw": 7489,
-              "corrected": 7489,
-              "collections": 181,
+              "raw": 7267,
+              "corrected": 7267,
+              "collections": 144,
               "unlogged": 0
             },
             {
-              "raw": 7479,
-              "corrected": 7479,
-              "collections": 195,
+              "raw": 7190,
+              "corrected": 7190,
+              "collections": 163,
               "unlogged": 0
             },
             {
-              "raw": 7454,
-              "corrected": 7454,
-              "collections": 207,
+              "raw": 7208,
+              "corrected": 7208,
+              "collections": 164,
               "unlogged": 0
             }
           ],
           "check": [
             {
-              "raw": 2977,
-              "corrected": 2977,
-              "collections": 218,
+              "raw": 2715,
+              "corrected": 2715,
+              "collections": 182,
               "unlogged": 0
             },
             {
-              "raw": 2983,
-              "corrected": 2983,
-              "collections": 240,
+              "raw": 2733,
+              "corrected": 2733,
+              "collections": 183,
               "unlogged": 0
             },
             {
-              "raw": 2972,
-              "corrected": 2972,
-              "collections": 275,
+              "raw": 2729,
+              "corrected": 2729,
+              "collections": 201,
               "unlogged": 0
             }
           ]
@@ -143,101 +143,101 @@
         "matched": {
           "health": [
             {
-              "raw": 1528,
-              "corrected": 1528,
-              "collections": 106,
+              "raw": 966,
+              "corrected": 966,
+              "collections": 77,
               "unlogged": 0
             },
             {
-              "raw": 1569,
-              "corrected": 1569,
-              "collections": 114,
+              "raw": 967,
+              "corrected": 967,
+              "collections": 77,
               "unlogged": 0
             },
             {
-              "raw": 1541,
-              "corrected": 1541,
-              "collections": 126,
+              "raw": 958,
+              "corrected": 958,
+              "collections": 77,
               "unlogged": 0
             }
           ],
           "get": [
             {
-              "raw": 5680,
-              "corrected": 5680,
-              "collections": 123,
+              "raw": 4702,
+              "corrected": 4702,
+              "collections": 108,
               "unlogged": 0
             },
             {
-              "raw": 5700,
-              "corrected": 5700,
-              "collections": 153,
+              "raw": 4711,
+              "corrected": 4711,
+              "collections": 122,
               "unlogged": 0
             },
             {
-              "raw": 5724,
-              "corrected": 5724,
-              "collections": 170,
+              "raw": 4720,
+              "corrected": 4720,
+              "collections": 114,
               "unlogged": 0
             }
           ],
           "list": [
             {
-              "raw": 24750,
-              "corrected": 24750,
-              "collections": 146,
+              "raw": 15549,
+              "corrected": 15549,
+              "collections": 105,
               "unlogged": 0
             },
             {
-              "raw": 24996,
-              "corrected": 24996,
-              "collections": 180,
+              "raw": 15479,
+              "corrected": 15479,
+              "collections": 115,
               "unlogged": 0
             },
             {
-              "raw": 24842,
-              "corrected": 24842,
-              "collections": 198,
+              "raw": 15286,
+              "corrected": 15286,
+              "collections": 134,
               "unlogged": 0
             }
           ],
           "insert": [
             {
-              "raw": 7959,
-              "corrected": 7959,
-              "collections": 145,
+              "raw": 7564,
+              "corrected": 7564,
+              "collections": 133,
               "unlogged": 0
             },
             {
-              "raw": 8032,
-              "corrected": 8032,
-              "collections": 164,
+              "raw": 7558,
+              "corrected": 7558,
+              "collections": 146,
               "unlogged": 0
             },
             {
-              "raw": 8006,
-              "corrected": 8006,
-              "collections": 219,
+              "raw": 7582,
+              "corrected": 7582,
+              "collections": 162,
               "unlogged": 0
             }
           ],
           "check": [
             {
-              "raw": 3576,
-              "corrected": 3576,
-              "collections": 241,
+              "raw": 3120,
+              "corrected": 3120,
+              "collections": 177,
               "unlogged": 0
             },
             {
-              "raw": 3600,
-              "corrected": 3600,
-              "collections": 251,
+              "raw": 3132,
+              "corrected": 3132,
+              "collections": 190,
               "unlogged": 0
             },
             {
-              "raw": 3585,
-              "corrected": 3585,
-              "collections": 239,
+              "raw": 3144,
+              "corrected": 3144,
+              "collections": 191,
               "unlogged": 0
             }
           ]
@@ -247,119 +247,119 @@
     {
       "bytes": {
         "bare": {
-          "health": 1333,
-          "get": 5211,
-          "list": 20779,
-          "insert": 7480,
-          "check": 2977
+          "health": 964,
+          "get": 4343,
+          "list": 15151,
+          "insert": 7207,
+          "check": 2712
         },
         "matched": {
-          "health": 1512,
-          "get": 5694,
-          "list": 24863,
-          "insert": 8084,
-          "check": 3590
+          "health": 962,
+          "get": 4704,
+          "list": 15385,
+          "insert": 7531,
+          "check": 3137
         }
       },
       "windows": {
         "bare": {
           "health": [
             {
-              "raw": 1333,
-              "corrected": 1333,
-              "collections": 116,
+              "raw": 964,
+              "corrected": 964,
+              "collections": 82,
               "unlogged": 0
             },
             {
-              "raw": 1329,
-              "corrected": 1329,
-              "collections": 122,
+              "raw": 962,
+              "corrected": 962,
+              "collections": 81,
               "unlogged": 0
             },
             {
-              "raw": 1335,
-              "corrected": 1335,
-              "collections": 108,
+              "raw": 970,
+              "corrected": 970,
+              "collections": 83,
               "unlogged": 0
             }
           ],
           "get": [
             {
-              "raw": 5222,
-              "corrected": 5222,
-              "collections": 139,
+              "raw": 4343,
+              "corrected": 4343,
+              "collections": 112,
               "unlogged": 0
             },
             {
-              "raw": 5199,
-              "corrected": 5199,
-              "collections": 130,
+              "raw": 4371,
+              "corrected": 4371,
+              "collections": 99,
               "unlogged": 0
             },
             {
-              "raw": 5211,
-              "corrected": 5211,
-              "collections": 124,
+              "raw": 4343,
+              "corrected": 4343,
+              "collections": 114,
               "unlogged": 0
             }
           ],
           "list": [
             {
-              "raw": 20773,
-              "corrected": 20773,
-              "collections": 166,
+              "raw": 15229,
+              "corrected": 15229,
+              "collections": 130,
               "unlogged": 0
             },
             {
-              "raw": 20855,
-              "corrected": 20855,
-              "collections": 175,
+              "raw": 15151,
+              "corrected": 15151,
+              "collections": 127,
               "unlogged": 0
             },
             {
-              "raw": 20779,
-              "corrected": 20779,
-              "collections": 230,
+              "raw": 15131,
+              "corrected": 15131,
+              "collections": 157,
               "unlogged": 0
             }
           ],
           "insert": [
             {
-              "raw": 7542,
-              "corrected": 7542,
-              "collections": 226,
+              "raw": 7207,
+              "corrected": 7207,
+              "collections": 163,
               "unlogged": 0
             },
             {
-              "raw": 7438,
-              "corrected": 7438,
-              "collections": 195,
+              "raw": 7219,
+              "corrected": 7219,
+              "collections": 156,
               "unlogged": 0
             },
             {
-              "raw": 7480,
-              "corrected": 7480,
-              "collections": 173,
+              "raw": 7189,
+              "corrected": 7189,
+              "collections": 154,
               "unlogged": 0
             }
           ],
           "check": [
             {
-              "raw": 2977,
-              "corrected": 2977,
-              "collections": 304,
+              "raw": 2711,
+              "corrected": 2711,
+              "collections": 183,
               "unlogged": 0
             },
             {
-              "raw": 2984,
-              "corrected": 2984,
-              "collections": 283,
+              "raw": 2712,
+              "corrected": 2712,
+              "collections": 175,
               "unlogged": 0
             },
             {
-              "raw": 2969,
-              "corrected": 2969,
-              "collections": 250,
+              "raw": 2723,
+              "corrected": 2723,
+              "collections": 175,
               "unlogged": 0
             }
           ]
@@ -367,101 +367,101 @@
         "matched": {
           "health": [
             {
-              "raw": 1512,
-              "corrected": 1512,
-              "collections": 166,
+              "raw": 962,
+              "corrected": 962,
+              "collections": 76,
               "unlogged": 0
             },
             {
-              "raw": 1508,
-              "corrected": 1508,
-              "collections": 146,
+              "raw": 966,
+              "corrected": 966,
+              "collections": 74,
               "unlogged": 0
             },
             {
-              "raw": 1522,
-              "corrected": 1522,
-              "collections": 129,
+              "raw": 958,
+              "corrected": 958,
+              "collections": 71,
               "unlogged": 0
             }
           ],
           "get": [
             {
-              "raw": 5694,
-              "corrected": 5694,
-              "collections": 166,
-              "unlogged": 0
-            },
-            {
-              "raw": 5697,
-              "corrected": 5697,
-              "collections": 139,
-              "unlogged": 0
-            },
-            {
-              "raw": 5648,
-              "corrected": 5648,
+              "raw": 4641,
+              "corrected": 4641,
               "collections": 102,
+              "unlogged": 0
+            },
+            {
+              "raw": 4719,
+              "corrected": 4719,
+              "collections": 111,
+              "unlogged": 0
+            },
+            {
+              "raw": 4704,
+              "corrected": 4704,
+              "collections": 111,
               "unlogged": 0
             }
           ],
           "list": [
             {
-              "raw": 24849,
-              "corrected": 24849,
-              "collections": 215,
+              "raw": 15385,
+              "corrected": 15385,
+              "collections": 107,
               "unlogged": 0
             },
             {
-              "raw": 24863,
-              "corrected": 24863,
-              "collections": 203,
+              "raw": 15412,
+              "corrected": 15412,
+              "collections": 113,
               "unlogged": 0
             },
             {
-              "raw": 25005,
-              "corrected": 25005,
-              "collections": 193,
+              "raw": 15359,
+              "corrected": 15359,
+              "collections": 119,
               "unlogged": 0
             }
           ],
           "insert": [
             {
-              "raw": 8084,
-              "corrected": 8084,
-              "collections": 171,
+              "raw": 7538,
+              "corrected": 7538,
+              "collections": 133,
               "unlogged": 0
             },
             {
-              "raw": 8092,
-              "corrected": 8092,
-              "collections": 192,
+              "raw": 7519,
+              "corrected": 7519,
+              "collections": 142,
               "unlogged": 0
             },
             {
-              "raw": 8081,
-              "corrected": 8081,
+              "raw": 7531,
+              "corrected": 7531,
               "collections": 147,
               "unlogged": 0
             }
           ],
           "check": [
             {
-              "raw": 3590,
-              "corrected": 3590,
-              "collections": 290,
+              "raw": 3137,
+              "corrected": 3137,
+              "collections": 159,
               "unlogged": 0
             },
             {
-              "raw": 3599,
-              "corrected": 3599,
-              "collections": 286,
+              "raw": 3148,
+              "corrected": 3148,
+              "collections": 167,
               "unlogged": 0
             },
             {
-              "raw": 3588,
-              "corrected": 3588,
-              "collections": 244,
+              "raw": 3128,
+              "corrected": 3128,
+              "collections": 154,
               "unlogged": 0
             }
           ]
@@ -471,669 +471,669 @@
     {
       "bytes": {
         "bare": {
-          "health": 1321,
-          "get": 5189,
-          "list": 20692,
-          "insert": 7461,
-          "check": 2967
+          "health": 963,
+          "get": 4366,
+          "list": 15088,
+          "insert": 7203,
+          "check": 2727
         },
         "matched": {
-          "health": 1512,
-          "get": 5677,
-          "list": 24779,
-          "insert": 8033,
-          "check": 3587
+          "health": 962,
+          "get": 4707,
+          "list": 15362,
+          "insert": 7548,
+          "check": 3135
         }
       },
       "windows": {
         "bare": {
           "health": [
             {
-              "raw": 1319,
-              "corrected": 1319,
-              "collections": 122,
+              "raw": 963,
+              "corrected": 963,
+              "collections": 82,
               "unlogged": 0
             },
             {
-              "raw": 1321,
-              "corrected": 1321,
-              "collections": 125,
+              "raw": 958,
+              "corrected": 958,
+              "collections": 78,
               "unlogged": 0
             },
             {
-              "raw": 1325,
-              "corrected": 1325,
-              "collections": 133,
+              "raw": 966,
+              "corrected": 966,
+              "collections": 83,
               "unlogged": 0
             }
           ],
           "get": [
             {
-              "raw": 5201,
-              "corrected": 5201,
-              "collections": 131,
+              "raw": 4366,
+              "corrected": 4366,
+              "collections": 101,
               "unlogged": 0
             },
             {
-              "raw": 5189,
-              "corrected": 5189,
-              "collections": 131,
+              "raw": 4389,
+              "corrected": 4389,
+              "collections": 92,
               "unlogged": 0
             },
             {
-              "raw": 5176,
-              "corrected": 5176,
-              "collections": 123,
+              "raw": 4364,
+              "corrected": 4364,
+              "collections": 109,
               "unlogged": 0
             }
           ],
           "list": [
             {
-              "raw": 20653,
-              "corrected": 20653,
-              "collections": 183,
+              "raw": 15159,
+              "corrected": 15159,
+              "collections": 118,
               "unlogged": 0
             },
             {
-              "raw": 20806,
-              "corrected": 20806,
-              "collections": 173,
+              "raw": 15088,
+              "corrected": 15088,
+              "collections": 129,
               "unlogged": 0
             },
             {
-              "raw": 20692,
-              "corrected": 20692,
-              "collections": 128,
-              "unlogged": 0
-            }
-          ],
-          "insert": [
-            {
-              "raw": 7470,
-              "corrected": 7470,
-              "collections": 151,
-              "unlogged": 0
-            },
-            {
-              "raw": 7461,
-              "corrected": 7461,
-              "collections": 144,
-              "unlogged": 0
-            },
-            {
-              "raw": 7453,
-              "corrected": 7453,
-              "collections": 109,
-              "unlogged": 0
-            }
-          ],
-          "check": [
-            {
-              "raw": 2967,
-              "corrected": 2967,
-              "collections": 222,
-              "unlogged": 0
-            },
-            {
-              "raw": 2980,
-              "corrected": 2980,
-              "collections": 278,
-              "unlogged": 0
-            },
-            {
-              "raw": 2963,
-              "corrected": 2963,
-              "collections": 208,
-              "unlogged": 0
-            }
-          ]
-        },
-        "matched": {
-          "health": [
-            {
-              "raw": 1512,
-              "corrected": 1512,
-              "collections": 143,
-              "unlogged": 0
-            },
-            {
-              "raw": 1505,
-              "corrected": 1505,
-              "collections": 138,
-              "unlogged": 0
-            },
-            {
-              "raw": 1524,
-              "corrected": 1524,
-              "collections": 111,
-              "unlogged": 0
-            }
-          ],
-          "get": [
-            {
-              "raw": 5677,
-              "corrected": 5677,
-              "collections": 121,
-              "unlogged": 0
-            },
-            {
-              "raw": 5672,
-              "corrected": 5672,
-              "collections": 115,
-              "unlogged": 0
-            },
-            {
-              "raw": 5706,
-              "corrected": 5706,
+              "raw": 15064,
+              "corrected": 15064,
               "collections": 145,
               "unlogged": 0
             }
           ],
-          "list": [
-            {
-              "raw": 24720,
-              "corrected": 24720,
-              "collections": 151,
-              "unlogged": 0
-            },
-            {
-              "raw": 24779,
-              "corrected": 24779,
-              "collections": 221,
-              "unlogged": 0
-            },
-            {
-              "raw": 24890,
-              "corrected": 24890,
-              "collections": 165,
-              "unlogged": 0
-            }
-          ],
           "insert": [
             {
-              "raw": 8033,
-              "corrected": 8033,
-              "collections": 136,
-              "unlogged": 0
-            },
-            {
-              "raw": 8055,
-              "corrected": 8055,
-              "collections": 129,
-              "unlogged": 0
-            },
-            {
-              "raw": 8001,
-              "corrected": 8001,
-              "collections": 158,
-              "unlogged": 0
-            }
-          ],
-          "check": [
-            {
-              "raw": 3598,
-              "corrected": 3598,
-              "collections": 206,
-              "unlogged": 0
-            },
-            {
-              "raw": 3587,
-              "corrected": 3587,
-              "collections": 209,
-              "unlogged": 0
-            },
-            {
-              "raw": 3578,
-              "corrected": 3578,
-              "collections": 226,
-              "unlogged": 0
-            }
-          ]
-        }
-      }
-    },
-    {
-      "bytes": {
-        "bare": {
-          "health": 1323,
-          "get": 5193,
-          "list": 20758,
-          "insert": 7447,
-          "check": 2971
-        },
-        "matched": {
-          "health": 1518,
-          "get": 5698,
-          "list": 24797,
-          "insert": 8008,
-          "check": 3579
-        }
-      },
-      "windows": {
-        "bare": {
-          "health": [
-            {
-              "raw": 1323,
-              "corrected": 1323,
-              "collections": 119,
-              "unlogged": 0
-            },
-            {
-              "raw": 1325,
-              "corrected": 1325,
-              "collections": 121,
-              "unlogged": 0
-            },
-            {
-              "raw": 1315,
-              "corrected": 1315,
-              "collections": 125,
-              "unlogged": 0
-            }
-          ],
-          "get": [
-            {
-              "raw": 5193,
-              "corrected": 5193,
-              "collections": 126,
-              "unlogged": 0
-            },
-            {
-              "raw": 5199,
-              "corrected": 5199,
-              "collections": 112,
-              "unlogged": 0
-            },
-            {
-              "raw": 5170,
-              "corrected": 5170,
-              "collections": 155,
-              "unlogged": 0
-            }
-          ],
-          "list": [
-            {
-              "raw": 20852,
-              "corrected": 20852,
-              "collections": 186,
-              "unlogged": 0
-            },
-            {
-              "raw": 20758,
-              "corrected": 20758,
-              "collections": 149,
-              "unlogged": 0
-            },
-            {
-              "raw": 20667,
-              "corrected": 20667,
-              "collections": 207,
-              "unlogged": 0
-            }
-          ],
-          "insert": [
-            {
-              "raw": 7444,
-              "corrected": 7444,
-              "collections": 212,
-              "unlogged": 0
-            },
-            {
-              "raw": 7447,
-              "corrected": 7447,
-              "collections": 197,
-              "unlogged": 0
-            },
-            {
-              "raw": 7475,
-              "corrected": 7475,
-              "collections": 183,
-              "unlogged": 0
-            }
-          ],
-          "check": [
-            {
-              "raw": 2971,
-              "corrected": 2971,
-              "collections": 223,
-              "unlogged": 0
-            },
-            {
-              "raw": 2979,
-              "corrected": 2979,
-              "collections": 268,
-              "unlogged": 0
-            },
-            {
-              "raw": 2967,
-              "corrected": 2967,
-              "collections": 238,
-              "unlogged": 0
-            }
-          ]
-        },
-        "matched": {
-          "health": [
-            {
-              "raw": 1516,
-              "corrected": 1516,
-              "collections": 142,
-              "unlogged": 0
-            },
-            {
-              "raw": 1525,
-              "corrected": 1525,
-              "collections": 136,
-              "unlogged": 0
-            },
-            {
-              "raw": 1518,
-              "corrected": 1518,
-              "collections": 137,
-              "unlogged": 0
-            }
-          ],
-          "get": [
-            {
-              "raw": 5714,
-              "corrected": 5714,
-              "collections": 134,
-              "unlogged": 0
-            },
-            {
-              "raw": 5695,
-              "corrected": 5695,
-              "collections": 152,
-              "unlogged": 0
-            },
-            {
-              "raw": 5698,
-              "corrected": 5698,
-              "collections": 129,
-              "unlogged": 0
-            }
-          ],
-          "list": [
-            {
-              "raw": 24750,
-              "corrected": 24750,
-              "collections": 223,
-              "unlogged": 0
-            },
-            {
-              "raw": 24797,
-              "corrected": 24797,
-              "collections": 229,
-              "unlogged": 0
-            },
-            {
-              "raw": 24907,
-              "corrected": 24907,
-              "collections": 165,
-              "unlogged": 0
-            }
-          ],
-          "insert": [
-            {
-              "raw": 8008,
-              "corrected": 8008,
-              "collections": 184,
-              "unlogged": 0
-            },
-            {
-              "raw": 8004,
-              "corrected": 8004,
-              "collections": 207,
-              "unlogged": 0
-            },
-            {
-              "raw": 8012,
-              "corrected": 8012,
-              "collections": 158,
-              "unlogged": 0
-            }
-          ],
-          "check": [
-            {
-              "raw": 3572,
-              "corrected": 3572,
-              "collections": 248,
-              "unlogged": 0
-            },
-            {
-              "raw": 3588,
-              "corrected": 3588,
-              "collections": 269,
-              "unlogged": 0
-            },
-            {
-              "raw": 3579,
-              "corrected": 3579,
-              "collections": 224,
-              "unlogged": 0
-            }
-          ]
-        }
-      }
-    },
-    {
-      "bytes": {
-        "bare": {
-          "health": 1322,
-          "get": 5189,
-          "list": 20757,
-          "insert": 7442,
-          "check": 2976
-        },
-        "matched": {
-          "health": 1522,
-          "get": 5706,
-          "list": 24873,
-          "insert": 7983,
-          "check": 3587
-        }
-      },
-      "windows": {
-        "bare": {
-          "health": [
-            {
-              "raw": 1322,
-              "corrected": 1322,
-              "collections": 107,
-              "unlogged": 0
-            },
-            {
-              "raw": 1331,
-              "corrected": 1331,
-              "collections": 114,
-              "unlogged": 0
-            },
-            {
-              "raw": 1310,
-              "corrected": 1310,
-              "collections": 109,
-              "unlogged": 0
-            }
-          ],
-          "get": [
-            {
-              "raw": 5193,
-              "corrected": 5193,
-              "collections": 123,
-              "unlogged": 0
-            },
-            {
-              "raw": 5187,
-              "corrected": 5187,
-              "collections": 133,
-              "unlogged": 0
-            },
-            {
-              "raw": 5189,
-              "corrected": 5189,
-              "collections": 153,
-              "unlogged": 0
-            }
-          ],
-          "list": [
-            {
-              "raw": 20757,
-              "corrected": 20757,
-              "collections": 180,
-              "unlogged": 0
-            },
-            {
-              "raw": 20748,
-              "corrected": 20748,
-              "collections": 185,
-              "unlogged": 0
-            },
-            {
-              "raw": 20773,
-              "corrected": 20773,
-              "collections": 192,
-              "unlogged": 0
-            }
-          ],
-          "insert": [
-            {
-              "raw": 7442,
-              "corrected": 7442,
-              "collections": 199,
-              "unlogged": 0
-            },
-            {
-              "raw": 7442,
-              "corrected": 7442,
-              "collections": 161,
-              "unlogged": 0
-            },
-            {
-              "raw": 7460,
-              "corrected": 7460,
-              "collections": 157,
-              "unlogged": 0
-            }
-          ],
-          "check": [
-            {
-              "raw": 2980,
-              "corrected": 2980,
-              "collections": 235,
-              "unlogged": 0
-            },
-            {
-              "raw": 2976,
-              "corrected": 2976,
-              "collections": 219,
-              "unlogged": 0
-            },
-            {
-              "raw": 2959,
-              "corrected": 2959,
-              "collections": 192,
-              "unlogged": 0
-            }
-          ]
-        },
-        "matched": {
-          "health": [
-            {
-              "raw": 1522,
-              "corrected": 1522,
-              "collections": 114,
-              "unlogged": 0
-            },
-            {
-              "raw": 1522,
-              "corrected": 1522,
-              "collections": 138,
-              "unlogged": 0
-            },
-            {
-              "raw": 1515,
-              "corrected": 1515,
-              "collections": 119,
-              "unlogged": 0
-            }
-          ],
-          "get": [
-            {
-              "raw": 5654,
-              "corrected": 5654,
-              "collections": 128,
-              "unlogged": 0
-            },
-            {
-              "raw": 5706,
-              "corrected": 5706,
-              "collections": 157,
-              "unlogged": 0
-            },
-            {
-              "raw": 5717,
-              "corrected": 5717,
-              "collections": 148,
-              "unlogged": 0
-            }
-          ],
-          "list": [
-            {
-              "raw": 24731,
-              "corrected": 24731,
-              "collections": 163,
-              "unlogged": 0
-            },
-            {
-              "raw": 24889,
-              "corrected": 24889,
-              "collections": 187,
-              "unlogged": 0
-            },
-            {
-              "raw": 24873,
-              "corrected": 24873,
-              "collections": 188,
-              "unlogged": 0
-            }
-          ],
-          "insert": [
-            {
-              "raw": 7983,
-              "corrected": 7983,
-              "collections": 161,
-              "unlogged": 0
-            },
-            {
-              "raw": 7960,
-              "corrected": 7960,
+              "raw": 7203,
+              "corrected": 7203,
               "collections": 156,
               "unlogged": 0
             },
             {
-              "raw": 7992,
-              "corrected": 7992,
-              "collections": 151,
+              "raw": 7205,
+              "corrected": 7205,
+              "collections": 158,
+              "unlogged": 0
+            },
+            {
+              "raw": 7198,
+              "corrected": 7198,
+              "collections": 143,
               "unlogged": 0
             }
           ],
           "check": [
             {
-              "raw": 3587,
-              "corrected": 3587,
-              "collections": 213,
+              "raw": 2710,
+              "corrected": 2710,
+              "collections": 186,
               "unlogged": 0
             },
             {
-              "raw": 3586,
-              "corrected": 3586,
-              "collections": 248,
-              "unlogged": 0
-            },
-            {
-              "raw": 3588,
-              "corrected": 3588,
+              "raw": 2728,
+              "corrected": 2728,
               "collections": 183,
+              "unlogged": 0
+            },
+            {
+              "raw": 2727,
+              "corrected": 2727,
+              "collections": 168,
+              "unlogged": 0
+            }
+          ]
+        },
+        "matched": {
+          "health": [
+            {
+              "raw": 962,
+              "corrected": 962,
+              "collections": 75,
+              "unlogged": 0
+            },
+            {
+              "raw": 965,
+              "corrected": 965,
+              "collections": 63,
+              "unlogged": 0
+            },
+            {
+              "raw": 962,
+              "corrected": 962,
+              "collections": 72,
+              "unlogged": 0
+            }
+          ],
+          "get": [
+            {
+              "raw": 4651,
+              "corrected": 4651,
+              "collections": 111,
+              "unlogged": 0
+            },
+            {
+              "raw": 4707,
+              "corrected": 4707,
+              "collections": 123,
+              "unlogged": 0
+            },
+            {
+              "raw": 4717,
+              "corrected": 4717,
+              "collections": 107,
+              "unlogged": 0
+            }
+          ],
+          "list": [
+            {
+              "raw": 15362,
+              "corrected": 15362,
+              "collections": 119,
+              "unlogged": 0
+            },
+            {
+              "raw": 15485,
+              "corrected": 15485,
+              "collections": 140,
+              "unlogged": 0
+            },
+            {
+              "raw": 15314,
+              "corrected": 15314,
+              "collections": 107,
+              "unlogged": 0
+            }
+          ],
+          "insert": [
+            {
+              "raw": 7551,
+              "corrected": 7551,
+              "collections": 161,
+              "unlogged": 0
+            },
+            {
+              "raw": 7548,
+              "corrected": 7548,
+              "collections": 149,
+              "unlogged": 0
+            },
+            {
+              "raw": 7542,
+              "corrected": 7542,
+              "collections": 135,
+              "unlogged": 0
+            }
+          ],
+          "check": [
+            {
+              "raw": 3130,
+              "corrected": 3130,
+              "collections": 178,
+              "unlogged": 0
+            },
+            {
+              "raw": 3135,
+              "corrected": 3135,
+              "collections": 175,
+              "unlogged": 0
+            },
+            {
+              "raw": 3136,
+              "corrected": 3136,
+              "collections": 142,
+              "unlogged": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "bytes": {
+        "bare": {
+          "health": 958,
+          "get": 4328,
+          "list": 15042,
+          "insert": 7236,
+          "check": 2708
+        },
+        "matched": {
+          "health": 968,
+          "get": 4652,
+          "list": 15315,
+          "insert": 7528,
+          "check": 3128
+        }
+      },
+      "windows": {
+        "bare": {
+          "health": [
+            {
+              "raw": 954,
+              "corrected": 954,
+              "collections": 84,
+              "unlogged": 0
+            },
+            {
+              "raw": 962,
+              "corrected": 962,
+              "collections": 83,
+              "unlogged": 0
+            },
+            {
+              "raw": 958,
+              "corrected": 958,
+              "collections": 82,
+              "unlogged": 0
+            }
+          ],
+          "get": [
+            {
+              "raw": 4319,
+              "corrected": 4319,
+              "collections": 101,
+              "unlogged": 0
+            },
+            {
+              "raw": 4390,
+              "corrected": 4390,
+              "collections": 98,
+              "unlogged": 0
+            },
+            {
+              "raw": 4328,
+              "corrected": 4328,
+              "collections": 111,
+              "unlogged": 0
+            }
+          ],
+          "list": [
+            {
+              "raw": 15069,
+              "corrected": 15069,
+              "collections": 118,
+              "unlogged": 0
+            },
+            {
+              "raw": 15026,
+              "corrected": 15026,
+              "collections": 120,
+              "unlogged": 0
+            },
+            {
+              "raw": 15042,
+              "corrected": 15042,
+              "collections": 151,
+              "unlogged": 0
+            }
+          ],
+          "insert": [
+            {
+              "raw": 7236,
+              "corrected": 7236,
+              "collections": 156,
+              "unlogged": 0
+            },
+            {
+              "raw": 7190,
+              "corrected": 7190,
+              "collections": 144,
+              "unlogged": 0
+            },
+            {
+              "raw": 7246,
+              "corrected": 7246,
+              "collections": 147,
+              "unlogged": 0
+            }
+          ],
+          "check": [
+            {
+              "raw": 2706,
+              "corrected": 2706,
+              "collections": 174,
+              "unlogged": 0
+            },
+            {
+              "raw": 2708,
+              "corrected": 2708,
+              "collections": 171,
+              "unlogged": 0
+            },
+            {
+              "raw": 2725,
+              "corrected": 2725,
+              "collections": 178,
+              "unlogged": 0
+            }
+          ]
+        },
+        "matched": {
+          "health": [
+            {
+              "raw": 968,
+              "corrected": 968,
+              "collections": 75,
+              "unlogged": 0
+            },
+            {
+              "raw": 965,
+              "corrected": 965,
+              "collections": 77,
+              "unlogged": 0
+            },
+            {
+              "raw": 969,
+              "corrected": 969,
+              "collections": 71,
+              "unlogged": 0
+            }
+          ],
+          "get": [
+            {
+              "raw": 4652,
+              "corrected": 4652,
+              "collections": 103,
+              "unlogged": 0
+            },
+            {
+              "raw": 4612,
+              "corrected": 4612,
+              "collections": 112,
+              "unlogged": 0
+            },
+            {
+              "raw": 4714,
+              "corrected": 4714,
+              "collections": 109,
+              "unlogged": 0
+            }
+          ],
+          "list": [
+            {
+              "raw": 15315,
+              "corrected": 15315,
+              "collections": 113,
+              "unlogged": 0
+            },
+            {
+              "raw": 15310,
+              "corrected": 15310,
+              "collections": 132,
+              "unlogged": 0
+            },
+            {
+              "raw": 15329,
+              "corrected": 15329,
+              "collections": 107,
+              "unlogged": 0
+            }
+          ],
+          "insert": [
+            {
+              "raw": 7579,
+              "corrected": 7579,
+              "collections": 145,
+              "unlogged": 0
+            },
+            {
+              "raw": 7528,
+              "corrected": 7528,
+              "collections": 144,
+              "unlogged": 0
+            },
+            {
+              "raw": 7523,
+              "corrected": 7523,
+              "collections": 129,
+              "unlogged": 0
+            }
+          ],
+          "check": [
+            {
+              "raw": 3128,
+              "corrected": 3128,
+              "collections": 160,
+              "unlogged": 0
+            },
+            {
+              "raw": 3123,
+              "corrected": 3123,
+              "collections": 181,
+              "unlogged": 0
+            },
+            {
+              "raw": 3137,
+              "corrected": 3137,
+              "collections": 145,
+              "unlogged": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "bytes": {
+        "bare": {
+          "health": 965,
+          "get": 4361,
+          "list": 15119,
+          "insert": 7211,
+          "check": 2719
+        },
+        "matched": {
+          "health": 964,
+          "get": 4705,
+          "list": 15395,
+          "insert": 7551,
+          "check": 3134
+        }
+      },
+      "windows": {
+        "bare": {
+          "health": [
+            {
+              "raw": 962,
+              "corrected": 962,
+              "collections": 81,
+              "unlogged": 0
+            },
+            {
+              "raw": 965,
+              "corrected": 965,
+              "collections": 68,
+              "unlogged": 0
+            },
+            {
+              "raw": 965,
+              "corrected": 965,
+              "collections": 63,
+              "unlogged": 0
+            }
+          ],
+          "get": [
+            {
+              "raw": 4328,
+              "corrected": 4328,
+              "collections": 93,
+              "unlogged": 0
+            },
+            {
+              "raw": 4361,
+              "corrected": 4361,
+              "collections": 84,
+              "unlogged": 0
+            },
+            {
+              "raw": 4367,
+              "corrected": 4367,
+              "collections": 112,
+              "unlogged": 0
+            }
+          ],
+          "list": [
+            {
+              "raw": 15129,
+              "corrected": 15129,
+              "collections": 118,
+              "unlogged": 0
+            },
+            {
+              "raw": 14968,
+              "corrected": 14968,
+              "collections": 103,
+              "unlogged": 0
+            },
+            {
+              "raw": 15119,
+              "corrected": 15119,
+              "collections": 127,
+              "unlogged": 0
+            }
+          ],
+          "insert": [
+            {
+              "raw": 7195,
+              "corrected": 7195,
+              "collections": 140,
+              "unlogged": 0
+            },
+            {
+              "raw": 7211,
+              "corrected": 7211,
+              "collections": 130,
+              "unlogged": 0
+            },
+            {
+              "raw": 7242,
+              "corrected": 7242,
+              "collections": 126,
+              "unlogged": 0
+            }
+          ],
+          "check": [
+            {
+              "raw": 2719,
+              "corrected": 2719,
+              "collections": 149,
+              "unlogged": 0
+            },
+            {
+              "raw": 2724,
+              "corrected": 2724,
+              "collections": 148,
+              "unlogged": 0
+            },
+            {
+              "raw": 2717,
+              "corrected": 2717,
+              "collections": 130,
+              "unlogged": 0
+            }
+          ]
+        },
+        "matched": {
+          "health": [
+            {
+              "raw": 958,
+              "corrected": 958,
+              "collections": 74,
+              "unlogged": 0
+            },
+            {
+              "raw": 964,
+              "corrected": 964,
+              "collections": 70,
+              "unlogged": 0
+            },
+            {
+              "raw": 970,
+              "corrected": 970,
+              "collections": 69,
+              "unlogged": 0
+            }
+          ],
+          "get": [
+            {
+              "raw": 4705,
+              "corrected": 4705,
+              "collections": 97,
+              "unlogged": 0
+            },
+            {
+              "raw": 4715,
+              "corrected": 4715,
+              "collections": 102,
+              "unlogged": 0
+            },
+            {
+              "raw": 4688,
+              "corrected": 4688,
+              "collections": 98,
+              "unlogged": 0
+            }
+          ],
+          "list": [
+            {
+              "raw": 15469,
+              "corrected": 15469,
+              "collections": 116,
+              "unlogged": 0
+            },
+            {
+              "raw": 15357,
+              "corrected": 15357,
+              "collections": 114,
+              "unlogged": 0
+            },
+            {
+              "raw": 15395,
+              "corrected": 15395,
+              "collections": 95,
+              "unlogged": 0
+            }
+          ],
+          "insert": [
+            {
+              "raw": 7526,
+              "corrected": 7526,
+              "collections": 133,
+              "unlogged": 0
+            },
+            {
+              "raw": 7551,
+              "corrected": 7551,
+              "collections": 116,
+              "unlogged": 0
+            },
+            {
+              "raw": 7570,
+              "corrected": 7570,
+              "collections": 127,
+              "unlogged": 0
+            }
+          ],
+          "check": [
+            {
+              "raw": 3134,
+              "corrected": 3134,
+              "collections": 150,
+              "unlogged": 0
+            },
+            {
+              "raw": 3131,
+              "corrected": 3131,
+              "collections": 148,
+              "unlogged": 0
+            },
+            {
+              "raw": 3136,
+              "corrected": 3136,
+              "collections": 135,
               "unlogged": 0
             }
           ]
@@ -1143,35 +1143,36 @@
   ],
   "measured": {
     "bare": {
-      "health": 1333,
-      "get": 5211,
-      "list": 20810,
-      "insert": 7480,
-      "check": 2977
+      "health": 965,
+      "get": 4366,
+      "list": 15151,
+      "insert": 7236,
+      "check": 2729
     },
     "matched": {
-      "health": 1541,
-      "get": 5706,
-      "list": 24873,
-      "insert": 8084,
-      "check": 3590
+      "health": 968,
+      "get": 4711,
+      "list": 15479,
+      "insert": 7564,
+      "check": 3137
     }
   },
   "budgets": {
     "bare": {
-      "health": 1440,
-      "get": 5628,
-      "list": 22475,
-      "insert": 8079,
-      "check": 3216
+      "health": 1043,
+      "get": 4716,
+      "list": 16364,
+      "insert": 7815,
+      "check": 2948
     },
     "matched": {
-      "health": 1665,
-      "get": 6163,
-      "list": 26863,
-      "insert": 8731,
-      "check": 3878
+      "health": 1046,
+      "get": 5088,
+      "list": 16718,
+      "insert": 8170,
+      "check": 3388
     }
   },
-  "budgetsDigest": "sha256:5e60059f57cb0c8cff2aa43b85d2e4648a1b5e568fe5c3193440f4b57967c91d"
+  "budgetsDigest": "sha256:4edeea8b34ba9d06cc2676d7aeff72fb3cfafb10eb04ae8e75376626702a9788",
+  "routes": "generated"
 }

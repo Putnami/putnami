@@ -151,11 +151,8 @@ directory.
 | `test` | `cargo llvm-cov nextest --package {component} --profile ci --lcov --output-path {output}/lcov.info` |
 | `build` | `cargo build --package {component} --locked` |
 
-`lint` also checks every relative link and anchor of the crate's `README.md`
-files and `doc/` tree, with the documentation link check every Putnami
-extension shares: a broken one fails lint, and `--docs-links=false` turns the
-check off. A crate below the project, marked by its `Cargo.toml`, answers for
-its own documents. The check needs no Rust.
+`lint` checks no documentation link; the workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`.
 
 Before its steps, `build` removes `{root}/target/debug/{component}`, and after
 them copies the crate's binary from there into its output when cargo wrote
@@ -280,6 +277,20 @@ crate's directory, then at its stack root.
 | They differ | The task fails with `stacks.toolchain_mismatch`; set `toolchain.check` to `warn` to run anyway |
 | `rustc` is not on `PATH` | The task fails with `stacks.toolchain_missing` |
 | No file states an exact version, such as `channel = "stable"` | The warning `stacks.toolchain_unpinned`: the cache key carries no toolchain version |
+
+## Prove a requirement from a test
+
+A passed test case proves a check of the project's own requirements by its
+name: read as words (camelCase, snake_case, kebab-case or spaces, with a
+leading `test` dropped, and a leading qualifier such as a TRX method's
+namespace and class dropped), it equals the check.
+`testIssuesAnInvoice` and `issues an invoice` both prove `issues-an-invoice`.
+The test task writes each proof to `putnami-evidence.jsonl` in its output,
+and the spec gate reads it as it reads any other proof. A name that is a check
+of two requirements proves neither, with a `stacks.ambiguous_check_name`
+warning. The task's key reads `putnami.features.json` and `features/*.json`,
+so a new check reruns it. See
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).
 
 ## What reaches the cache key
 

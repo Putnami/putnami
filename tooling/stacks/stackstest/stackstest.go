@@ -7,6 +7,7 @@ package stackstest
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,7 +16,9 @@ import (
 	"testing"
 
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	proto "go.putnami.dev/protocol/extension"
+	features "go.putnami.dev/protocol/features"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/stacks"
 )
@@ -80,6 +83,19 @@ func CheckManifest(t testing.TB, path string, s stacks.Stack) {
 	}
 	if got, want := sorted(doc.Runtime.InputSelectors), s.Selectors(); !reflect.DeepEqual(got, want) {
 		t.Errorf("runtime.inputSelectors = %v, want %v", got, want)
+	}
+	// A stack's answer reads no stop of the query and does not skip a
+	// component nested in the asked one: its tools may read below that root
+	// (an MSBuild glob, a linter run on the directory), so every project
+	// port that names one of its selectors declares nestedProjects, which
+	// keys and selects what the answer lists below a nested root.
+	for name, task := range m.Tasks {
+		for port, input := range task.Inputs {
+			if (input.From == proto.TaskInputFromProject || input.From == proto.TaskInputFromClosure) &&
+				slices.ContainsFunc(input.Files, func(f string) bool { return slices.Contains(s.Selectors(), f) }) && !input.NestedProjects {
+				t.Errorf("task %s input %s names a stack selector without nestedProjects", name, port)
+			}
+		}
 	}
 	for name := range doc.Commands {
 		if !s.Profile.HasTask(name) && slices.Contains(stacks.TaskNames, name) {
@@ -222,6 +238,27 @@ func checkTask(t testing.TB, doc manifest, s stacks.Stack, task string) {
 	if !ok || out.Kind != "directory" || out.Root != "command-output" || out.Path != task {
 		t.Errorf("task %s declares no command-output directory %q for its reports: %+v", step.Task, task, out)
 	}
+	if task == stacks.TaskTest && !s.Profile.Delegated {
+		checkCaseProofs(t, decl.Inputs, decl.Declares.Outputs["evidence"], step.Task)
+	}
+}
+
+// checkCaseProofs checks that a test task states the checks its passed cases
+// prove by name: it declares the evidence fragment file as a required
+// command-output file, and its key reads the project's feature declarations,
+// whose checks the names are read against.
+func checkCaseProofs(t testing.TB, inputs map[string]taskInput, out declaredOutput, task string) {
+	t.Helper()
+	if out.Kind != "file" || out.Root != "command-output" || out.Path != evidence.FragmentFilename || out.OptionalEmpty {
+		t.Errorf("task %s declares no required command-output file %s for the proofs of its cases: %+v", task, evidence.FragmentFilename, out)
+	}
+	for _, want := range []string{features.ManifestFilename, features.FeatureDirectory + "/*.json"} {
+		if !slices.ContainsFunc(slices.Collect(maps.Values(inputs)), func(in taskInput) bool {
+			return in.From == "project" && slices.Contains(in.Files, want)
+		}) {
+			t.Errorf("task %s reads no project input %s, whose checks its cases prove", task, want)
+		}
+	}
 }
 
 // cacheEnabled reads a task's cache member the way the protocol does: a
@@ -276,27 +313,34 @@ type manifest struct {
 		Run []commandStep `json:"run"`
 	} `json:"commands"`
 	Tasks map[string]struct {
-		Command string   `json:"command"`
-		Args    []string `json:"args"`
-		Cwd     string   `json:"cwd"`
-		Inputs  map[string]struct {
-			From  string   `json:"from"`
-			Files []string `json:"files"`
-		} `json:"inputs"`
-		Cache     json.RawMessage `json:"cache"`
+		Command   string               `json:"command"`
+		Args      []string             `json:"args"`
+		Cwd       string               `json:"cwd"`
+		Inputs    map[string]taskInput `json:"inputs"`
+		Cache     json.RawMessage      `json:"cache"`
 		Batchable *struct {
 			Tool        string `json:"tool"`
 			MaxProjects int    `json:"maxProjects"`
 			MaxWorkers  int    `json:"maxWorkers"`
 		} `json:"batchable"`
 		Declares struct {
-			Outputs map[string]struct {
-				Kind string `json:"kind"`
-				Root string `json:"root"`
-				Path string `json:"path"`
-			} `json:"outputs"`
+			Outputs map[string]declaredOutput `json:"outputs"`
 		} `json:"declares"`
 	} `json:"tasks"`
+}
+
+// taskInput is one input port of a manifest task.
+type taskInput struct {
+	From  string   `json:"from"`
+	Files []string `json:"files"`
+}
+
+// declaredOutput is one output a manifest task declares.
+type declaredOutput struct {
+	Kind          string `json:"kind"`
+	Root          string `json:"root"`
+	Path          string `json:"path"`
+	OptionalEmpty bool   `json:"optionalEmpty"`
 }
 
 // commandStep is one step of a manifest command.

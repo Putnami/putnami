@@ -33,27 +33,11 @@ const maxListedFindings = 5
 
 // Finding is one finding fragment a task of the session wrote, located in the
 // workspace and stamped with the project that owns its path.
-type Finding struct {
-	// Project is the canonical id of the project that owns Path, or "" when
-	// no project does.
-	Project string
-	// Path is the workspace-relative slash path of the subject.
-	Path string
-	// Task is the key of the job whose output held the fragment.
-	Task string
-	// Fragment is the fragment as its reader decoded it.
-	Fragment evidence.Fragment
-}
+type Finding = evidence.LocatedFinding
 
 // Refusal is a fragment file the reader refused: the task that wrote it, the
 // project it ran for, and why.
-type Refusal struct {
-	Project string
-	Task    string
-	// File is the workspace-relative slash path of the refused file.
-	File        string
-	Diagnostics []diag.Diagnostic
-}
+type Refusal = evidence.RefusedFile
 
 // CollectFindings reads the fragment file of every task of the session that
 // declares one and succeeded, whether it ran or was restored from the cache,
@@ -187,71 +171,52 @@ type EvidenceSanction struct {
 // failing project, keyed by its id ("" for findings no project owns), and the
 // warning findings of the counted projects, in the order of findings.
 func EvidenceVerdict(findings []Finding, refusals []Refusal, selection *protocoljob.Selection) (map[string]EvidenceSanction, []Finding) {
-	counts := func(project string) bool {
-		if project == "" || selection == nil || !selection.Scoped {
-			return true
-		}
-		for _, id := range selection.ProjectIDs {
-			if id == project {
-				return true
-			}
-		}
-		return false
+	counted := evidence.Selection{}
+	if selection != nil {
+		counted = evidence.Selection{Scoped: selection.Scoped, Projects: selection.ProjectIDs}
 	}
-	errorsByProject := map[string][]Finding{}
-	var warnings []Finding
-	for _, finding := range findings {
-		if !counts(finding.Project) {
-			continue
-		}
-		switch finding.Fragment.Severity {
-		case evidence.FindingError:
-			errorsByProject[finding.Project] = append(errorsByProject[finding.Project], finding)
-		case evidence.FindingWarning:
-			warnings = append(warnings, finding)
-		}
-	}
+	failing, warnings := evidence.FindingVerdict(findings, refusals, counted)
 	sanctions := map[string]EvidenceSanction{}
-	for project, list := range errorsByProject {
+	for project, failed := range failing {
 		sanction := EvidenceSanction{}
-		lines := make([]string, 0, maxListedFindings)
-		for index, finding := range list {
-			if index < maxListedFindings {
-				lines = append(lines, fmt.Sprintf("%s: %s (%s)", location(finding), finding.Fragment.Message, finding.Fragment.Rule))
+		if list := failed.Errors; len(list) > 0 {
+			lines := make([]string, 0, maxListedFindings)
+			for index, finding := range list {
+				if index < maxListedFindings {
+					lines = append(lines, fmt.Sprintf("%s: %s (%s)", location(finding), finding.Fragment.Message, finding.Fragment.Rule))
+				}
+				sanction.Diagnostics = append(sanction.Diagnostics, jobs.TaskDiagnostic{
+					Project:  project,
+					Job:      finding.Task,
+					Severity: "error",
+					Code:     finding.Fragment.Rule,
+					Message:  finding.Fragment.Message,
+					File:     finding.Path,
+					Line:     finding.Fragment.Subject.Line,
+					Column:   finding.Fragment.Subject.Column,
+				})
 			}
-			sanction.Diagnostics = append(sanction.Diagnostics, jobs.TaskDiagnostic{
-				Project:  project,
-				Job:      finding.Task,
-				Severity: "error",
-				Code:     finding.Fragment.Rule,
-				Message:  finding.Fragment.Message,
-				File:     finding.Path,
-				Line:     finding.Fragment.Subject.Line,
-				Column:   finding.Fragment.Subject.Column,
-			})
+			if len(list) > maxListedFindings {
+				lines = append(lines, fmt.Sprintf("and %d more", len(list)-maxListedFindings))
+			}
+			sanction.Message = fmt.Sprintf("%d error finding(s): %s", len(list), strings.Join(lines, "; "))
 		}
-		if len(list) > maxListedFindings {
-			lines = append(lines, fmt.Sprintf("and %d more", len(list)-maxListedFindings))
+		// A refused file fails whatever the selection: it may hold any
+		// project's findings, so no selection can say it is not concerned.
+		for _, refusal := range failed.Refused {
+			for _, d := range refusal.Diagnostics {
+				sanction.Diagnostics = append(sanction.Diagnostics, jobs.TaskDiagnostic{
+					Project: refusal.Project, Job: refusal.Task, Severity: "error", Code: d.Code, Message: d.Field + ": " + d.Message, File: refusal.File,
+				})
+			}
+			refused := fmt.Sprintf("the evidence of %s was refused: %s", refusal.Task, refusal.Diagnostics[0].Message)
+			if sanction.Message == "" {
+				sanction.Message = refused
+			} else {
+				sanction.Message += "; " + refused
+			}
 		}
-		sanction.Message = fmt.Sprintf("%d error finding(s): %s", len(list), strings.Join(lines, "; "))
 		sanctions[project] = sanction
-	}
-	// A refused file fails whatever the selection: it may hold any project's
-	// findings, so no selection can say it is not concerned.
-	for _, refusal := range refusals {
-		sanction := sanctions[refusal.Project]
-		for _, d := range refusal.Diagnostics {
-			sanction.Diagnostics = append(sanction.Diagnostics, jobs.TaskDiagnostic{
-				Project: refusal.Project, Job: refusal.Task, Severity: "error", Code: d.Code, Message: d.Field + ": " + d.Message, File: refusal.File,
-			})
-		}
-		refused := fmt.Sprintf("the evidence of %s was refused: %s", refusal.Task, refusal.Diagnostics[0].Message)
-		if sanction.Message == "" {
-			sanction.Message = refused
-		} else {
-			sanction.Message += "; " + refused
-		}
-		sanctions[refusal.Project] = sanction
 	}
 	return sanctions, warnings
 }

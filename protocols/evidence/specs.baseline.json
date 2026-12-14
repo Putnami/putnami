@@ -30,8 +30,14 @@
     "evidence/change-evidence-document#version-1-and-closed-vocabularies",
     "evidence/change-evidence-document#version-1-changes-only-by-addition",
     "evidence/evidence-fragment#a-finding-names-its-rule-and-location",
+    "evidence/evidence-fragment#a-proof-carries-an-observation",
     "evidence/evidence-fragment#fragment-lines-are-strict",
     "evidence/evidence-fragment#fragments-are-bounded",
-    "evidence/evidence-fragment#the-fragment-artifact-is-reserved"
+    "evidence/evidence-fragment#the-fragment-artifact-is-reserved",
+    "evidence/proof-reduction#a-requirement-is-verified-when-every-check-holds",
+    "evidence/proof-reduction#findings-fail-the-selected-projects",
+    "evidence/proof-reduction#one-corpus-of-cases",
+    "evidence/proof-reduction#two-observations-of-one-check-block",
+    "evidence/proof-reduction#unproven-requirements-are-gaps"
   ]
 }

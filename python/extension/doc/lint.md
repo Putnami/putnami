@@ -21,9 +21,6 @@ putnami lint <project> [options]
 ## Options
 
 - `--fix` / `--no-fix`: Enable or disable auto-fixes (default: `--fix`).
-- `--docs-links` / `--docs-links=false`: Check every relative link and anchor in
-  the project's documentation (default: on). See
-  [Documentation links](#documentation-links).
 
 ## Examples
 
@@ -32,23 +29,29 @@ putnami lint api-server
 putnami lint api-server --no-fix
 ```
 
+## Pinned Ruff
+
+The lint runs Ruff 0.17.6, the release the extension pins. Each lint job
+writes `ruff==0.17.6` with the sha256 of each of its wheels (Linux x86_64 and
+aarch64, manylinux and musllinux; macOS x86_64 and arm64; Windows x86_64) to
+`ruff-requirements.txt` in its output directory, and installs it there with
+`uv pip install --require-hashes --no-deps --only-binary :all:`. uv refuses a
+wheel whose digest is not listed. The job then runs that Ruff with
+`uv run --package <project> --directory <dir>`.
+
+The uv configuration the lint reads is the workspace's alone: see
+[uv Configuration](./configuration.md#uv-configuration). The workspace
+`uv.toml` and `.python-version`, and `ruff.toml` and `.ruff.toml` in the
+project and at the workspace root, are inputs of every lint task.
+
 ## Documentation links
 
-`lint` checks every relative link and anchor in the project's `README.md`
-files and `doc/` trees. A link to a file that does not exist, a path whose case
-differs from the name on disk, or an anchor that names no heading of its
-Markdown target is an `error` diagnostic coded `docs-links`, and it fails the
-task. Links to web pages and site routes are not checked. Inside a Git work
-tree the step reads the repository's candidate cut, so a link to a file Git
-ignores is broken, as it is in a clone. A link may name any file of the
-workspace, so the step is cached on the input `git:**`: any change to a tracked
-or unignored file reruns it, and an unchanged tree replays it whatever the
-commit or the branch.
-
-Turn it off for one run with `--docs-links=false`, or for a project with
-`"options": { "lint": { "docs-links": false } }` in `putnami.json`, which
-also takes the project out of the link check `validate-workspace` runs. The rule
-itself, shared by every language extension, is documented in the
+`lint` checks no documentation link. The workspace's link check is
+`@putnami/sdd`'s `docs-links-validate`, one task for the whole workspace, run
+by `putnami validate`; it is keyed on the documents it reads, so an edit to a
+source file does not rerun it. See
+[Validation jobs](../../../tooling/sdd-extension/doc/02-validation-jobs.md).
+The rule itself is documented in the
 [extension SDK](../../../tooling/extension-sdk/docslinks/README.md).
 
 ## Multi-project batching

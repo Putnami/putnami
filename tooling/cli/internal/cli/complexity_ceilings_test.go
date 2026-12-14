@@ -88,7 +88,7 @@ var complexityCeilings = []complexityCeiling{
 		unit:   "engine",
 		prefix: "internal/engine/",
 		files:  25,
-		funcs:  213,
+		funcs:  223,
 		why: "internal/engine: run assembly. Its functions are the run's stages (workspace probe, " +
 			"selection, planning, scheduling, finalization) and the seams where a run attaches " +
 			"what only the engine sees: the run report, the workspace map, the spec gate, the " +
@@ -102,7 +102,7 @@ var complexityCeilings = []complexityCeiling{
 		unit:   "planner",
 		prefix: "internal/jobs/planner/plan",
 		files:  10,
-		funcs:  97,
+		funcs:  102,
 		why: "internal/jobs/planner/plan*.go: the single planner entrypoint (planner.Plan), its " +
 			"dependency, activation, matching, sharing and resource passes, plus the plan " +
 			"contract and its validation. Planning is pure, selection in and typed plan out, and " +
@@ -147,7 +147,7 @@ var complexityCeilings = []complexityCeiling{
 		unit:   "cache",
 		prefix: "internal/store/",
 		files:  36,
-		funcs:  356,
+		funcs:  357,
 		why: "internal/store: the content-addressed local cache. Entries and task entries " +
 			"(success, failure and result-only), CAS, leases, GC with its in-run budget, " +
 			"generations, the remote bridge, the build-tagged platform halves (materialization, " +

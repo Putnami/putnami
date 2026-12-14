@@ -44,15 +44,16 @@ export function runInContext<C extends Context, R>(
   ...args: unknown[]
 ): R | Promise<R> {
   // Without arguments, the call AsyncLocalStorage optimizes best: no spread.
+  // exception: the rest arguments of a caller that passes some; called without one, the JIT builds no array for them
   return args.length === 0 ? getAsyncStorage().run(context, action) : getAsyncStorage().run(context, action, ...args);
 }
 
 export function tryContext<C = unknown>(): C | undefined {
-  return getAsyncStorage()?.getStore() as C | undefined;
+  return getAsyncStorage<C>().getStore();
 }
 
 export function useContext<C = unknown>(): C {
-  const store = getAsyncStorage()?.getStore();
+  const store = getAsyncStorage().getStore();
   if (!store) {
     throw new Error('useContext() called outside of runInContext(). Wrap your execution in runInContext().');
   }

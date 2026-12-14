@@ -11,8 +11,6 @@ require (
 // requirements of contracts/contract-ir.
 require go.putnami.dev/protocol/features v0.0.0
 
-replace go.putnami.dev/protocol/capabilities => ../capabilities
-
 replace go.putnami.dev/protocol/config => ../config
 
 replace go.putnami.dev/protocol/diagnostic => ../diagnostic

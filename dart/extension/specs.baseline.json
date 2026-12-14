@@ -2,7 +2,9 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "dart/stack-extension#cases-prove-checks-by-name",
     "dart/stack-extension#chooses-the-entrypoint",
+    "dart/stack-extension#environment-catalog",
     "dart/stack-extension#fetch-reads-the-credential-first",
     "dart/stack-extension#installs-the-sdk",
     "dart/stack-extension#installs-the-test-tools",

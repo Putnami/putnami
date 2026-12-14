@@ -23,6 +23,9 @@
       "verification": {
         "specs": "enforce"
       }
+    },
+    "test": {
+      "capabilities": ["CI"]
     }
   }
 }

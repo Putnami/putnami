@@ -1,0 +1,35 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "java/java-environment",
+  "outcomes": [
+    "A Java task receives and keys only the environment its catalog names: a setting is written in the workspace, a machine value is passed and keyed, and a credential reaches only a task that reaches the network."
+  ],
+  "nonGoals": [],
+  "requirements": [
+    {
+      "id": "environment-catalog",
+      "text": "The manifest classes each variable and machine file its tools read."
+    },
+    {
+      "id": "settings-re-key-the-tasks-that-run-them",
+      "text": "A setting re-keys exactly the tasks running its tool."
+    },
+    {
+      "id": "unlocked-sources-are-keyed",
+      "text": "Maven and Gradle tasks key their registry configuration, settings.xml without servers."
+    },
+    {
+      "id": "the-jdk-check-reads-java-home",
+      "text": "The toolchain check runs the javac of JAVA_HOME when set."
+    },
+    {
+      "id": "gradle-reads-a-workspace-user-home",
+      "text": "Gradle runs with a workspace user home, JDK detection off."
+    },
+    {
+      "id": "inherited-settings-are-refused",
+      "text": "A shell MAVEN_ARGS is refused, naming .mvn/maven.config; a machine value passes."
+    }
+  ]
+}

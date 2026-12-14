@@ -318,3 +318,13 @@ func (s *ScheduledJob) StepID() string {
 	_, step := JobCommandAndStep(s.JobDef.Name)
 	return step
 }
+
+// ReadsNestedProjects reports whether the job's task declares that its
+// project and closure patterns read below the roots of the projects nested
+// in the project they read (TaskInputPort.NestedProjects). Without it, the
+// key stops those patterns at every nested root none of them names, and an
+// input selector that answers a file below a stopped root fails the key.
+func (s *ScheduledJob) ReadsNestedProjects() bool {
+	return s != nil && s.JobDef != nil && s.JobDef.TaskCachePolicy != nil &&
+		s.JobDef.TaskCachePolicy.Key != nil && s.JobDef.TaskCachePolicy.Key.NestedProjects
+}

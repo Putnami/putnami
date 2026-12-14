@@ -20,9 +20,10 @@ import (
 // extension's test job holds the same text; keep the two equal.
 const SkipMarker = "[putnami: no test database]"
 
-// envCI is the CI marker: on CI a suite whose database does not answer always
-// fails.
-const envCI = "CI"
+// envTestDBMode names the test database mode of the run, which `putnami test`
+// resolves from its infra option and sets on every test process: in the
+// require mode a suite whose database does not answer fails.
+const envTestDBMode = "PUTNAMI_TEST_DB_MODE"
 
 // ForTest provisions the suite's test databases as Provision does, registers
 // their teardown with t.Cleanup, and returns them.
@@ -35,8 +36,8 @@ const envCI = "CI"
 // other failure fails the suite: an invalid binding, a server that answers but
 // refuses the role or lacks the database, or a migration that does not apply.
 //
-// `putnami test` sets the binding's mode: require under --require-test-db and
-// on CI, auto on a developer run.
+// `putnami test` sets both from its infra option, require by default on CI and
+// auto elsewhere, and from --require-test-db.
 func ForTest(t testing.TB, opts Options) *Result {
 	t.Helper()
 	if opts.Binding == nil {
@@ -65,7 +66,7 @@ func ForTest(t testing.TB, opts Options) *Result {
 	if required(opts.Binding) {
 		t.Fatalf("test database %s did not answer: %v", what, err)
 	}
-	t.Skipf("%s %s did not answer, so this suite did not run; --require-test-db or CI fails it instead: %v", SkipMarker, what, err)
+	t.Skipf("%s %s did not answer, so this suite did not run; --require-test-db or a run whose test database mode is require fails it instead: %v", SkipMarker, what, err)
 	return nil
 }
 
@@ -86,11 +87,11 @@ func unavailable(tb *pdb.TestBinding, err error) bool {
 }
 
 // required reports whether a suite whose database does not answer must fail:
-// the binding's mode is require, or the run is on CI. A binding that states no
-// mode is required, as Provision reads it; no binding at all is required on
-// CI only.
+// the run's test database mode or the binding's mode is require. A binding
+// that states no mode is required, as Provision reads it; no binding at all is
+// required in the require mode of the run only.
 func required(tb *pdb.TestBinding) bool {
-	if os.Getenv(envCI) != "" {
+	if os.Getenv(envTestDBMode) == string(pdb.TestModeRequire) {
 		return true
 	}
 	return tb != nil && effectiveMode(tb) == pdb.TestModeRequire
