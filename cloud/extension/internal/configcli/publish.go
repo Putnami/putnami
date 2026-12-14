@@ -358,7 +358,7 @@ func newPublishCtxForApp(params map[string]any, workspaceRoot string, env map[st
 	if err != nil {
 		return nil, err
 	}
-	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), publishDefaultEnvironment))
+	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), publishDefaultEnvironment))
 	workspaceID := clicore.StringValue(link["workspace_id"])
 	authToken := clicore.NewBearer("")
 	if !clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {

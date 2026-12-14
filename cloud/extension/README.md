@@ -15,7 +15,7 @@ A workload can publish both Config and migration members in one release set.
 Migration selection binds its exact Put coordinate as well as its project,
 so the workload's Config member cannot be mistaken for its migration bundle.
 Declare `@putnami/cloud:publish-migration.namespace` explicitly in the workload's
-project options. Its migration member uses the Go `package` command's `describe`
+project options. Its migration member uses the Go `build` command's `describe`
 step or the TypeScript `generate` step, which emit `.gen/migration-bundle`.
 Acceptance compares the bundle's bare hexadecimal semantic digest separately
 from the `sha256:` blob and manifest digests returned by Data.
@@ -919,7 +919,7 @@ continuous deploy, where Data's migration job applies them.
 
 `publish` depends on `build~generate`, `build~describe` and `package`.
 Its steps read the config schema that `generate` or `describe` writes, the
-migration bundle that `describe` stages, and the deployment declaration,
+migration bundle that `describe` writes to `.gen/migration-bundle`, and the deployment declaration,
 archives and site-content bundles that `package` assembles. No step reads the
 executable that `build~compile` writes. The planner still plans the whole
 build and runs `publish` after it, but in a `minimal` cache session a

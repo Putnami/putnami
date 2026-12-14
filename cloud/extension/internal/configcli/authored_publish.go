@@ -156,7 +156,6 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 	}
 	environment := configEnvironment(clicore.FirstString(
 		clicore.StringParam(params, "env", "environment"),
-		clicore.StringValue(link["environment"]),
 		publishDefaultEnvironment,
 	))
 	// The prod member never reads putnami.ci.json: every project with a

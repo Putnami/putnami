@@ -104,7 +104,7 @@ func newDeployCtx(params map[string]any, workspaceRoot string, env map[string]st
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), deployDefaultEnvironment)
+	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), deployDefaultEnvironment)
 	wctx, err := clicore.ResolveWorkspaceContextFromLink(params, link, env, ioctx)
 	if err != nil {
 		return nil, err

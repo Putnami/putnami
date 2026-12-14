@@ -885,3 +885,31 @@ func TestEnvDoctorDegradedDefinitionNamesEnableAndFailsOnlyUnderStrict(t *testin
 		t.Fatalf("strict exit = %d (%v), want %d", clicore.ExitCode(err), err, clicore.ExitFailure)
 	}
 }
+
+// TestEnvDoctorIgnoresAnEnvironmentHandWrittenIntoTheLink: `putnami cloud
+// setup` commits no environment to the manifest link, so env doctor, like env
+// status, checks prod when nothing names an environment, even when one was
+// written into the link by hand.
+func TestEnvDoctorIgnoresAnEnvironmentHandWrittenIntoTheLink(t *testing.T) {
+	server := &doctorServer{status: http.StatusOK, body: serverRowsJSON(t, EnvDoctorOK, nil)}
+	srv := httptest.NewServer(server)
+	defer srv.Close()
+	root := doctorWorkspace(t)
+	writeDoctorFile(t, filepath.Join(root, "putnami.workspace.json"), map[string]any{
+		"registries": map[string]any{"oci": map[string]any{"publish": "oci.putnami.dev/acme"}},
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
+			"workspace_id": doctorWorkspaceID, "control_plane_url": "https://control.invalid", "environment": "staging",
+		}}},
+	})
+
+	if _, err := runEnvDoctor(t, root, srv, map[string]any{"output": "json"}, nil, (&okPublish{}).publish); err != nil {
+		t.Fatalf("env doctor: %v", err)
+	}
+	requests := server.seen()
+	if len(requests) != 1 {
+		t.Fatalf("requests = %d, want one readiness read", len(requests))
+	}
+	if want := "/v1/workspaces/" + doctorWorkspaceID + "/environments/prod/readiness"; requests[0].URL.Path != want {
+		t.Fatalf("path = %s, want %s", requests[0].URL.Path, want)
+	}
+}

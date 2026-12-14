@@ -200,8 +200,7 @@ func collectEnvDoctor(params map[string]any, positional, workspaceRoot string, e
 	if err != nil {
 		return envDoctorResult{}, err
 	}
-	environment := clicore.FirstString(positional, clicore.StringParam(params, "env", "environment"),
-		clicore.StringValue(link["environment"]), envDoctorDefaultEnvironment)
+	environment := clicore.FirstString(positional, clicore.StringParam(params, "env", "environment"), envDoctorDefaultEnvironment)
 	if !envDoctorEnvironmentPattern.MatchString(environment) {
 		return envDoctorResult{}, clicore.NewError(fmt.Sprintf("environment %q must be 1-64 letters, digits, '.', '_' or '-'", environment), clicore.ExitUsage)
 	}
