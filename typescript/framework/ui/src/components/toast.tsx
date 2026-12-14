@@ -2,7 +2,7 @@
 
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 import { css, keyframes, styled } from '../emotion';
-import type { Theme } from '../theme/theme';
+import { toneProperties } from './tone';
 
 type ToastStatus = 'info' | 'success' | 'warning' | 'error';
 type ToastPosition = 'top' | 'top-right' | 'top-left' | 'bottom' | 'bottom-right' | 'bottom-left';
@@ -59,8 +59,6 @@ const slideOut = keyframes`
     opacity: 0;
   }
 `;
-
-const getStatusColor = (theme: Theme, status: ToastStatus) => theme.colors[status];
 
 const ToastContainer = styled.div<{ $position: ToastPosition }>`
   position: fixed;
@@ -120,7 +118,8 @@ const ToastContainer = styled.div<{ $position: ToastPosition }>`
   }}
 `;
 
-const ToastItem = styled.div<{ $status: ToastStatus; $isExiting?: boolean }>`
+const ToastItem = styled.div<{ $isExiting?: boolean }>`
+  ${toneProperties}
   display: flex;
   align-items: flex-start;
   gap: var(--space-md);
@@ -132,9 +131,7 @@ const ToastItem = styled.div<{ $status: ToastStatus; $isExiting?: boolean }>`
   max-width: 100%;
   animation: ${slideIn} 0.3s ease-out;
 
-  ${({ theme, $status }) => css`
-    border-left: 4px solid ${getStatusColor(theme, $status).main};
-  `}
+  border-left: 4px solid var(--ui-tone);
 
   ${({ $isExiting }) =>
     $isExiting &&
@@ -143,7 +140,7 @@ const ToastItem = styled.div<{ $status: ToastStatus; $isExiting?: boolean }>`
     `}
 `;
 
-const IconWrapper = styled.span<{ $status: ToastStatus }>`
+const IconWrapper = styled.span`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -151,9 +148,7 @@ const IconWrapper = styled.span<{ $status: ToastStatus }>`
   width: 20px;
   height: 20px;
 
-  ${({ theme, $status }) => css`
-    color: ${getStatusColor(theme, $status).main};
-  `}
+  color: var(--ui-tone);
 
   svg {
     width: 100%;
@@ -318,8 +313,8 @@ export function ToastProvider({ children, defaultPosition = 'top-right' }: Toast
       {Object.entries(toastsByPosition).map(([position, positionToasts]) => (
         <ToastContainer key={position} $position={position as ToastPosition}>
           {positionToasts.map((t) => (
-            <ToastItem key={t.id} $status={t.status || 'info'} $isExiting={exitingIds.has(t.id)} role='alert'>
-              <IconWrapper $status={t.status || 'info'}>{statusIcons[t.status || 'info']}</IconWrapper>
+            <ToastItem key={t.id} data-tone={t.status || 'info'} $isExiting={exitingIds.has(t.id)} role='alert'>
+              <IconWrapper>{statusIcons[t.status || 'info']}</IconWrapper>
               <Content>
                 {!!t.title && <Title>{t.title}</Title>}
                 {!!t.description && <Description>{t.description}</Description>}

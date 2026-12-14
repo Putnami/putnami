@@ -14,7 +14,6 @@ import {
 } from 'react';
 import { css, styled } from '../emotion';
 import { Box, type BoxProps } from '../layout';
-import type { SemanticColor } from '../theme/theme';
 
 // Flatten React children so that Fragments, arrays, and `.map(...)` outputs are
 // walked as a single sequence. Children.toArray normalizes arrays/iterables but
@@ -163,10 +162,23 @@ const StyledTabList = styled(Box)<{ $variant: TabsVariant }>`
 const StyledTab = styled.button<{
   $variant: TabsVariant;
   $size: TabsSize;
-  $colorScheme: TabsColorScheme;
   $isActive: boolean;
   $isDisabled: boolean;
 }>`
+  /* The active tab's text and underline, per color scheme, from the theme's properties. */
+  --ui-tab-ink: var(--color-text);
+  --ui-tab-line: var(--color-text);
+
+  &[data-tone='primary'] {
+    --ui-tab-ink: var(--color-primary-text);
+    --ui-tab-line: var(--color-primary);
+  }
+
+  &[data-tone='secondary'] {
+    --ui-tab-ink: var(--color-secondary-text);
+    --ui-tab-line: var(--color-secondary);
+  }
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -197,7 +209,7 @@ const StyledTab = styled.button<{
     `}
 
   /* Variant: line */
-  ${({ $variant, $isActive, theme, $colorScheme }) =>
+  ${({ $variant, $isActive }) =>
     $variant === 'line' &&
     css`
       margin-bottom: -2px;
@@ -206,13 +218,13 @@ const StyledTab = styled.button<{
       ${
         $isActive &&
         css`
-        color: ${$colorScheme === 'gray' ? 'var(--color-text)' : (theme.colors[$colorScheme] as SemanticColor).main};
-        border-bottom-color: ${$colorScheme === 'gray' ? 'var(--color-text)' : (theme.colors[$colorScheme] as SemanticColor).main};
+        color: var(--ui-tab-ink);
+        border-bottom-color: var(--ui-tab-line);
       `
       }
 
       &:hover:not(:disabled) {
-        color: ${$colorScheme === 'gray' ? 'var(--color-text)' : (theme.colors[$colorScheme] as SemanticColor).main};
+        color: var(--ui-tab-ink);
       }
     `}
 
@@ -240,7 +252,7 @@ const StyledTab = styled.button<{
     `}
 
   /* Variant: soft-rounded */
-  ${({ $variant, $isActive, theme, $colorScheme }) =>
+  ${({ $variant, $isActive }) =>
     $variant === 'soft-rounded' &&
     css`
       border-radius: var(--radius-md);
@@ -248,14 +260,14 @@ const StyledTab = styled.button<{
       ${
         $isActive &&
         css`
-        color: ${$colorScheme === 'gray' ? 'var(--color-text)' : (theme.colors[$colorScheme] as SemanticColor).main};
+        color: var(--ui-tab-ink);
         background: var(--color-bg);
         box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
       `
       }
 
       &:hover:not(:disabled) {
-        color: ${$isActive ? ($colorScheme === 'gray' ? 'var(--color-text)' : (theme.colors[$colorScheme] as SemanticColor).main) : 'var(--color-text)'};
+        color: ${$isActive ? 'var(--ui-tab-ink)' : 'var(--color-text)'};
       }
     `}
 `;
@@ -350,7 +362,7 @@ export function Tab({ children, isDisabled = false, index = 0 }: TabProps) {
     <StyledTab
       $variant={variant}
       $size={size}
-      $colorScheme={colorScheme}
+      data-tone={colorScheme}
       $isActive={isActive}
       $isDisabled={isDisabled}
       disabled={isDisabled}

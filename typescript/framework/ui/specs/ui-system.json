@@ -21,7 +21,11 @@
     },
     {
       "id": "mode-reactive-colors",
-      "text": "Mode-dependent component colors use semantic CSS custom properties, so server and browser emit the same class and changing data-color-mode updates already-rendered components without a class rewrite."
+      "text": "Every component color, status tints included, comes from semantic CSS custom properties, so server and browser emit the same class, changing data-color-mode updates already-rendered components without a class rewrite, and a palette that redefines those properties on the root element, or a surface that rebinds them, recolors every component inside it."
+    },
+    {
+      "id": "script-free-rendering",
+      "text": "Loading placeholders, empty states, visually hidden text, alerts with actions, link buttons, and tables render their content and semantics from server markup alone, without a script, while decorative placeholders stay hidden from assistive technology and stop moving under reduced motion."
     },
     {
       "id": "responsive-layout",

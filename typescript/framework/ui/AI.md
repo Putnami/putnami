@@ -10,9 +10,10 @@ React component library with Emotion, theming, dark mode, and SSR support.
 | Layout | `Box`, `Flex`, `Grid`, `Container`, `VStack`, `HStack`, `Page` |
 | Typography | `Heading`, `Text` |
 | Data display | `Card`, `CardBody`, `Badge`, `Table` |
-| Form controls | `Button`, `Input` |
+| Form controls | `Button`, `ButtonLink`, `Input` |
 | Navigation | `Link` (`to`, `prefetch`, as `@putnami/web`), `Tabs`, `Breadcrumb` |
-| Feedback | `Alert`, `Spinner`, `Progress`, `useToast` |
+| Feedback | `Alert`, `Spinner`, `Progress`, `Skeleton`, `SkeletonText`, `EmptyState`, `useToast` |
+| Accessibility | `VisuallyHidden` |
 | Overlays | `Modal`, `Drawer`, `Tooltip`, `Popover` |
 | Icons | `ClockIcon`, `ShieldIcon`, `WalletIcon`, …, `createIcon(name, nodes)`, `Icon` |
 
@@ -163,7 +164,7 @@ See `doc/` folder:
 - `03-layout.md` — layout primitives
 - `04-data-display.md` — cards, tables, badges
 - `05-form-components.md` — inputs, buttons, copy button
-- `06-feedback.md` — alerts, toasts, spinners
+- `06-feedback.md` — alerts, skeletons, empty states, toasts, spinners
 - `07-overlay.md` — modals, drawers, tooltips
 - `08-navigation.md` — links, tabs, breadcrumbs
 - `09-markdown.md` — markdown renderer

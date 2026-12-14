@@ -66,7 +66,7 @@ const PageButton = styled.button<{
     $isActive &&
     css`
       background: var(--color-primary);
-      color: white;
+      color: var(--color-on-primary);
       border-color: var(--color-primary);
 
       &:hover:not(:disabled) {

@@ -2,8 +2,8 @@
 
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { css, styled } from '../emotion';
-import type { Theme } from '../theme/theme';
+import { styled } from '../emotion';
+import { toneProperties } from './tone';
 
 type AlertStatus = 'info' | 'success' | 'warning' | 'error';
 type AlertVariant = 'subtle' | 'solid' | 'left-accent' | 'top-accent';
@@ -15,15 +15,13 @@ export interface AlertProps extends Omit<ComponentPropsWithoutRef<'div'>, 'title
   title?: ReactNode;
   icon?: ReactNode;
   children?: ReactNode;
+  /** Next steps under the message, such as links or buttons: they render in server markup, with no script. */
+  actions?: ReactNode;
   onClose?: () => void;
 }
 
-const getStatusColor = (theme: Theme, status: AlertStatus) => theme.colors[status];
-
-const StyledAlert = styled.div<{
-  $status: AlertStatus;
-  $variant: AlertVariant;
-}>`
+const StyledAlert = styled.div`
+  ${toneProperties}
   display: flex;
   align-items: flex-start;
   gap: var(--space-md);
@@ -31,45 +29,32 @@ const StyledAlert = styled.div<{
   border-radius: var(--radius-md);
   font-family: var(--font-sans);
   position: relative;
+  --ui-alert-icon: var(--ui-tone);
+  --ui-alert-ink: var(--ui-tone-text);
+  background: var(--ui-tone-soft);
+  color: var(--color-text);
+  border: 1px solid var(--ui-tone-line);
 
-  /* Variant: subtle */
-  ${({ theme, $status, $variant }) =>
-    $variant === 'subtle' &&
-    css`
-      background: ${getStatusColor(theme, $status)[50]};
-      color: ${getStatusColor(theme, $status)[800]};
-    `}
+  &[data-variant='solid'] {
+    --ui-alert-icon: var(--ui-tone-contrast);
+    --ui-alert-ink: var(--ui-tone-contrast);
+    background: var(--ui-tone);
+    color: var(--ui-tone-contrast);
+    border-color: transparent;
+  }
 
-  /* Variant: solid */
-  ${({ theme, $status, $variant }) =>
-    $variant === 'solid' &&
-    css`
-      background: ${getStatusColor(theme, $status).main};
-      color: ${getStatusColor(theme, $status).contrastText};
-    `}
+  &[data-variant='left-accent'] {
+    border-left: 4px solid var(--ui-tone);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
 
-  /* Variant: left-accent */
-  ${({ theme, $status, $variant }) =>
-    $variant === 'left-accent' &&
-    css`
-      background: ${getStatusColor(theme, $status)[50]};
-      color: ${getStatusColor(theme, $status)[800]};
-      border-left: 4px solid ${getStatusColor(theme, $status).main};
-      border-radius: 0 var(--radius-md) var(--radius-md) 0;
-    `}
-
-  /* Variant: top-accent */
-  ${({ theme, $status, $variant }) =>
-    $variant === 'top-accent' &&
-    css`
-      background: ${getStatusColor(theme, $status)[50]};
-      color: ${getStatusColor(theme, $status)[800]};
-      border-top: 4px solid ${getStatusColor(theme, $status).main};
-      border-radius: 0 0 var(--radius-md) var(--radius-md);
-    `}
+  &[data-variant='top-accent'] {
+    border-top: 4px solid var(--ui-tone);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
 `;
 
-const IconWrapper = styled.span<{ $status: AlertStatus; $variant: AlertVariant }>`
+const IconWrapper = styled.span`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -77,15 +62,7 @@ const IconWrapper = styled.span<{ $status: AlertStatus; $variant: AlertVariant }
   width: 20px;
   height: 20px;
   margin-top: 2px;
-
-  ${({ theme, $status, $variant }) =>
-    $variant === 'solid'
-      ? css`
-          color: ${getStatusColor(theme, $status).contrastText};
-        `
-      : css`
-          color: ${getStatusColor(theme, $status).main};
-        `}
+  color: var(--ui-alert-icon);
 
   svg {
     width: 100%;
@@ -101,6 +78,7 @@ const Content = styled.div`
 const Title = styled.div`
   font-weight: 600;
   margin-bottom: var(--space-xs);
+  color: var(--ui-alert-ink);
 `;
 
 const Description = styled.div`
@@ -108,7 +86,15 @@ const Description = styled.div`
   line-height: 1.5;
 `;
 
-const CloseButton = styled.button<{ $status: AlertStatus; $variant: AlertVariant }>`
+const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  margin-top: var(--space-sm);
+`;
+
+const CloseButton = styled.button`
   position: absolute;
   top: var(--space-sm);
   right: var(--space-sm);
@@ -123,25 +109,16 @@ const CloseButton = styled.button<{ $status: AlertStatus; $variant: AlertVariant
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all var(--transition-fast);
+  color: var(--ui-alert-ink);
 
-  ${({ theme, $status, $variant }) =>
-    $variant === 'solid'
-      ? css`
-          color: ${getStatusColor(theme, $status).contrastText};
-          opacity: 0.8;
+  &:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
 
-          &:hover {
-            opacity: 1;
-            background: rgba(255, 255, 255, 0.1);
-          }
-        `
-      : css`
-          color: ${getStatusColor(theme, $status)[600]};
-
-          &:hover {
-            background: ${getStatusColor(theme, $status)[100]};
-          }
-        `}
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
 
   svg {
     width: 14px;
@@ -194,24 +171,21 @@ const closeIcon = (
 
 /** Renders a contextual alert message with status icon, title, description, and optional close button. */
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
-  { status = 'info', variant = 'subtle', title, icon, children, onClose, ...rest },
+  { status = 'info', variant = 'subtle', title, icon, children, actions, onClose, ...rest },
   ref,
 ) {
   const displayIcon = icon === undefined ? defaultIcons[status] : icon;
 
   return (
-    <StyledAlert ref={ref} $status={status} $variant={variant} role='alert' {...rest}>
-      {!!displayIcon && (
-        <IconWrapper $status={status} $variant={variant}>
-          {displayIcon}
-        </IconWrapper>
-      )}
+    <StyledAlert ref={ref} role='alert' {...rest} data-tone={status} data-variant={variant}>
+      {!!displayIcon && <IconWrapper>{displayIcon}</IconWrapper>}
       <Content>
         {!!title && <Title>{title}</Title>}
         {!!children && <Description>{children}</Description>}
+        {!!actions && <Actions>{actions}</Actions>}
       </Content>
       {!!onClose && (
-        <CloseButton $status={status} $variant={variant} onClick={onClose} aria-label='Close alert' type='button'>
+        <CloseButton onClick={onClose} aria-label='Close alert' type='button'>
           {closeIcon}
         </CloseButton>
       )}

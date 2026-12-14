@@ -1,7 +1,7 @@
 'use client';
 
-import { css, keyframes, styled } from '../emotion';
-import type { Theme } from '../theme/theme';
+import { keyframes, styled } from '../emotion';
+import { toneProperties } from './tone';
 
 type ProgressSize = 'sm' | 'md' | 'lg';
 type ProgressColorScheme = 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info';
@@ -18,12 +18,6 @@ export interface ProgressProps {
   className?: string;
   'aria-label'?: string;
 }
-
-const sizeStyles: Record<ProgressSize, string> = {
-  sm: '4px',
-  md: '8px',
-  lg: '12px',
-};
 
 const indeterminateAnimation = keyframes`
   0% {
@@ -43,71 +37,62 @@ const stripeAnimation = keyframes`
   }
 `;
 
-const getColorScheme = (theme: Theme, scheme: ProgressColorScheme) => theme.colors[scheme];
-
-const ProgressTrack = styled.div<{
-  $size: ProgressSize;
-}>`
+const ProgressTrack = styled.div`
+  ${toneProperties}
   width: 100%;
+  height: 8px;
   background: var(--color-surface-hover);
   border-radius: var(--radius-full);
   overflow: hidden;
   position: relative;
 
-  ${({ $size }) => css`
-    height: ${sizeStyles[$size]};
-  `}
+  &[data-size='sm'] {
+    height: 4px;
+  }
+
+  &[data-size='lg'] {
+    height: 12px;
+  }
 `;
 
-const ProgressBar = styled.div<{
-  $value: number;
-  $colorScheme: ProgressColorScheme;
-  $isIndeterminate?: boolean;
-  $hasStripe?: boolean;
-  $isAnimated?: boolean;
-}>`
+/** The bar's width is the one value that varies per render: it comes as an inline style. */
+const ProgressBar = styled.div`
   height: 100%;
   border-radius: inherit;
   transition: width 0.3s ease;
+  background: var(--ui-tone);
 
-  ${({ theme, $colorScheme }) => css`
-    background: ${getColorScheme(theme, $colorScheme).main};
-  `}
+  &[data-indeterminate] {
+    position: absolute;
+    width: 40%;
+    animation: ${indeterminateAnimation} 1.2s ease-in-out infinite;
+  }
 
-  ${({ $value, $isIndeterminate }) =>
-    $isIndeterminate
-      ? css`
-          position: absolute;
-          width: 40%;
-          animation: ${indeterminateAnimation} 1.2s ease-in-out infinite;
-        `
-      : css`
-          width: ${Math.min(100, Math.max(0, $value))}%;
-        `}
+  &[data-stripe] {
+    background-image: linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--ui-tone-contrast) 20%, transparent) 25%,
+      transparent 25%,
+      transparent 50%,
+      color-mix(in srgb, var(--ui-tone-contrast) 20%, transparent) 50%,
+      color-mix(in srgb, var(--ui-tone-contrast) 20%, transparent) 75%,
+      transparent 75%,
+      transparent
+    );
+    background-size: 1rem 1rem;
+  }
 
-  ${({ $hasStripe }) =>
-    $hasStripe &&
-    css`
-      background-image: linear-gradient(
-        45deg,
-        rgba(255, 255, 255, 0.15) 25%,
-        transparent 25%,
-        transparent 50%,
-        rgba(255, 255, 255, 0.15) 50%,
-        rgba(255, 255, 255, 0.15) 75%,
-        transparent 75%,
-        transparent
-      );
-      background-size: 1rem 1rem;
-    `}
+  &[data-stripe][data-animated]:not([data-indeterminate]) {
+    animation: ${stripeAnimation} 1s linear infinite;
+  }
 
-  ${({ $hasStripe, $isAnimated, $isIndeterminate }) =>
-    $hasStripe &&
-    $isAnimated &&
-    !$isIndeterminate &&
-    css`
-      animation: ${stripeAnimation} 1s linear infinite;
-    `}
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &[data-stripe][data-animated]:not([data-indeterminate]) {
+      animation: none;
+    }
+  }
 `;
 
 /** Renders a horizontal progress bar with optional stripe pattern and indeterminate animation. */
@@ -122,24 +107,24 @@ export function Progress({
   className,
   'aria-label': ariaLabel,
 }: ProgressProps) {
-  const percentage = (value / max) * 100;
+  const percentage = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
 
   return (
     <ProgressTrack
-      $size={size}
       className={className}
+      data-tone={colorScheme}
+      data-size={size}
       role='progressbar'
       aria-valuenow={isIndeterminate ? undefined : Math.round(percentage)}
       aria-valuemin={0}
-      aria-valuemax={max}
+      aria-valuemax={100}
       aria-label={ariaLabel}
     >
       <ProgressBar
-        $value={percentage}
-        $colorScheme={colorScheme}
-        $isIndeterminate={isIndeterminate}
-        $hasStripe={hasStripe}
-        $isAnimated={isAnimated}
+        style={isIndeterminate ? undefined : { width: `${percentage}%` }}
+        data-indeterminate={isIndeterminate || undefined}
+        data-stripe={hasStripe || undefined}
+        data-animated={isAnimated || undefined}
       />
     </ProgressTrack>
   );

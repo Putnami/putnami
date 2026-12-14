@@ -1,7 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import type { Interpolation, Theme } from '@emotion/react';
 import { styled } from '../emotion';
-import { getColor, getSpacing, getThemeValue } from '../theme';
+import { getColorStyle, getSpacing, getThemeValue } from '../theme';
 import { responsiveCss } from './responsive';
 
 /** Style props for the Box component supporting responsive values for margin, padding, sizing, positioning, and colors. */
@@ -86,8 +86,8 @@ export const Box = styled.div<BoxProps>`
   ${({ theme, left }: BoxProps & { theme: Theme }) => left && responsiveCss(theme, 'left', left)}
   ${({ zIndex }: BoxProps) => zIndex !== undefined && `z-index: ${zIndex};`}
 
-  ${({ theme, bg }: BoxProps & { theme: Theme }) => bg && `background-color: ${getColor(theme, bg)};`}
-  ${({ theme, color }: BoxProps & { theme: Theme }) => color && `color: ${getColor(theme, color)};`}
+  ${({ theme, bg }: BoxProps & { theme: Theme }) => bg && `background-color: ${getColorStyle(theme, bg)};`}
+  ${({ theme, color }: BoxProps & { theme: Theme }) => color && `color: ${getColorStyle(theme, color)};`}
 
   ${({ border }: BoxProps) => border && `border: ${border};`}
   ${({ theme, borderRadius }: BoxProps & { theme: Theme }) => borderRadius && `border-radius: ${getThemeValue(theme.radii, String(borderRadius)) || borderRadius};`}

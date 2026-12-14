@@ -77,7 +77,7 @@ const slideIn = keyframes`
 const Overlay = styled.div`
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--color-overlay);
   z-index: 1000;
   animation: ${fadeIn} 0.2s ease-out;
 `;

@@ -56,3 +56,33 @@ export const getSpacing = (theme: Theme, value: string | number): string | numbe
   }
   return value;
 };
+
+/** The CSS custom property `GlobalStyles` emits for each semantic color token. */
+const COLOR_VARIABLES: Record<string, string> = {
+  background: '--color-bg',
+  surface: '--color-surface',
+  surfaceHover: '--color-surface-hover',
+  border: '--color-border',
+  'text.primary': '--color-text',
+  'text.secondary': '--color-text-muted',
+  'text.disabled': '--color-text-dim',
+  'primary.light': '--color-primary-light',
+  'primary.dark': '--color-primary-dark',
+  'info.dark': '--color-info-dark',
+};
+for (const tone of ['primary', 'secondary', 'error', 'success', 'warning', 'info']) {
+  COLOR_VARIABLES[tone] = `--color-${tone}`;
+  COLOR_VARIABLES[`${tone}.main`] = `--color-${tone}`;
+  COLOR_VARIABLES[`${tone}.contrastText`] = `--color-on-${tone}`;
+}
+
+/**
+ * Resolves a color for a style: a semantic token becomes the custom property the
+ * theme emits for it, such as `var(--color-surface-hover)` for `surfaceHover`, so
+ * the style follows the color mode and any palette that redefines the property.
+ * Any other value resolves as `getColor` does.
+ */
+export const getColorStyle = (theme: Theme, value: string): string => {
+  const variable = COLOR_VARIABLES[value];
+  return variable ? `var(${variable})` : getColor(theme, value);
+};
