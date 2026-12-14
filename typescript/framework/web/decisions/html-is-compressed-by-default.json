@@ -1,10 +1,10 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-decision.json",
   "protocolVersion": 1,
-  "id": "minimal-sends-html-uncompressed",
+  "id": "html-is-compressed-by-default",
   "statement": "@putnami/web compresses page HTML by default, Brotli then gzip; a profile that passes react({ compression: false }) sends it plain, as the minimal profile of test/fixtures/html-compression-profiles.json does and its test holds",
   "settled": "2026-12-09",
-  "settledBy": "a build session, for the owner to review on its proposal",
+  "settledBy": "fdumay",
   "check": {
     "kind": "json-value",
     "files": ["test/fixtures/html-compression-profiles.json"],
