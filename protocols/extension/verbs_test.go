@@ -48,7 +48,7 @@ func TestConformance_WellKnownVerbs(t *testing.T) {
 		if spec.Description == "" {
 			t.Errorf("verb %q requires a description", name)
 		}
-		if spec.LongRunning || spec.Traits != (CommandTraits{}) {
+		if spec.Traits != (CommandTraits{}) {
 			t.Errorf("verb %q carries a default: %+v", name, spec)
 		}
 	}

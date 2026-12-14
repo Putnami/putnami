@@ -300,9 +300,9 @@ Snapshot and diff `data` are deliberately **provisional** until a separate
 compatibility decision freezes them. `--output=json` uses the stable CLI
 ResultV2 envelope while data carries `compatibility: "provisional"`; human
 output also labels these views provisional and is not a parsing surface. See the
-[feature evidence and Capability Manifest v2 RFC](../../../protocols/features/design.md)
-for discovery, maturity, diagnostics, determinism, containment, redaction, and
-migration rules.
+[feature evidence and Capability Manifest v2 reference](../../../protocols/features/design.md)
+for discovery, maturity, diagnostics, determinism, containment and redaction
+rules.
 
 ## `specs`
 

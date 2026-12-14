@@ -14,7 +14,7 @@ table there describes what an emitter STAMPS.
 - Go types: [`event_v2.go`](../event_v2.go), rules in
   [`validate_v2.go`](../validate_v2.go)
 - Corpus: [`fixtures/v2/{valid,invalid}`](../fixtures/v2)
-- v1 remains documented in [`02-event-format.md`](02-event-format.md)
+- The envelope and the other nine event types: [`02-event-format.md`](02-event-format.md)
 
 ## Who owns what
 

@@ -30,14 +30,14 @@ Use this package when implementing a job runner, reading extension output, or bu
 
 ## Versions
 
-- **v1** (`v: 1`) — parsed and validated here; no emitter writes it.
-  [`doc/02-event-format.md`](doc/02-event-format.md),
-  [`schemas/event.json`](schemas/event.json), corpus `fixtures/{valid,invalid}`.
-- **v2** (`v: 2`, `ProtocolVersion`) — v1 plus the typed `ready` event, which
-  replaces the watcher's `"listening http(s)://"` log-substring probe; every
-  emitter writes it, and CLI contract 3 requires it.
-  [`doc/05-event-v2.md`](doc/05-event-v2.md),
+- **v2** (`v: 2`, `ProtocolVersion`) — the nine event types plus the typed
+  `ready` event; every emitter writes it, and CLI contract 3 requires it.
+  [`doc/02-event-format.md`](doc/02-event-format.md) (envelope and event types),
+  [`doc/05-event-v2.md`](doc/05-event-v2.md) (`ready` and negotiation),
   [`schemas/event-v2.json`](schemas/event-v2.json), corpus `fixtures/v2/`.
+- **v1** (`v: 1`) — the nine event types without `ready`; parsed and validated
+  here, written by no emitter. [`schemas/event.json`](schemas/event.json),
+  corpus `fixtures/{valid,invalid}`.
 
 The protocol package parses both versions and emits v2 only; the CLI advertises
 v2 in `PUTNAMI_RUNTIME_EVENTS` and accepts only events at that version. A stream

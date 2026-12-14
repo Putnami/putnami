@@ -136,13 +136,14 @@ func qualifiedSelectors(fset *token.FileSet, file *ast.File, path, defaultName s
 
 // --- Ratchet 1: nothing can emit a versionless machine document ---
 
-// deletedV1ResultSymbols are the protocols/cli exports B1b left unreachable and
-// B7a deleted. Naming one from production code is a versionless document being
-// built or read where every machine surface must speak protocolVersion 2.
+// deletedV1ResultSymbols are the protocols/cli version-1 result symbols.
+// Naming one from production code is a versionless document being built or
+// read where every machine surface must speak protocolVersion 2.
 var deletedV1ResultSymbols = map[string]string{
-	"NewResult":   "the v1 envelope constructor, deleted by B7a; build NewResultV2",
-	"WriteResult": "the v1 envelope writer, deleted by B7a; write WriteResultV2",
-	"Result":      "the v1 envelope type, retained in protocols/cli as a READ shape for old documents only — the CLI writes ResultV2 and reads its own recorded sessions through internal/commands' projections",
+	"NewResult":   "the v1 envelope constructor, deleted; build NewResultV2",
+	"WriteResult": "the v1 envelope writer, deleted; write WriteResultV2",
+	"Result":      "the v1 envelope type, renamed ResultV1; the CLI writes ResultV2",
+	"ResultV1":    "the v1 envelope type, retained in protocols/cli as a READ shape for old documents only — the CLI writes ResultV2 and reads its own recorded sessions through internal/commands' projections",
 }
 
 // TestV1Ratchet_NoVersionlessMachineDocument fails if production code reaches

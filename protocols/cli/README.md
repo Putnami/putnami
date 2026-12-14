@@ -22,14 +22,14 @@ import protocolcli "go.putnami.dev/protocol/cli"
 |--------|---------|
 | `ExitSuccess/Failure/Usage/Auth/API/Signal` | Exit-code taxonomy (`0/1/2/3/4/130`) |
 | `OutputMode` + `ResolveOutputMode` | `text \| json \| jsonl \| cloud-logging`; `--json` = `--output=json`; `IsStructured` is json and jsonl, `IsMachineReadable` adds cloud-logging |
-| `ResultV2` / `NewResultV2` / `WriteResultV2` | The `--output=json` envelope — the one every command emits |
+| `ResultV2` / `NewResultV2` / `WriteResultV2` / `ResultError` | The `--output=json` envelope — the one every command emits |
 | `WithResultData` / `ResultData` | Attach a payload to a failure, so its envelope reports what the command found beside the error |
 | `SessionStreamRecord`, `BoundedSessionEndRecord`, `SessionFile`, `SessionPlanFile` | The other version-2 machine documents, including JSONL `plan:end` previews and the opt-in bounded session terminal |
 | `ReportFile` + `ReportMax*` | The run's bounded synthesis document (`report.json`) and the caps that bound it |
 | `TaskIdentity` / `RunSummary` / `TaskRecord` | The typed task identity and the one run verdict every v2 surface reports |
 | `TestCase` + `TestCaseMax*`, `TestCaseQuickDurationMs`, `BoundTestCases`, `BoundTestCasesWithin`, `SelectTestCases` / `TestCaseSelection`, `TestCaseBatchMemberBytes`, `TruncateTestCaseOutput` | The `test:case` stream record's payload, its bounds, and the helpers a test producer bounds it with — [doc/02-result-v2.md](doc/02-result-v2.md#test-case-records) |
 | `ValidateDocument`, `ValidateSessionStream` / `Violation` | Per-document and whole bounded-stream validation, mirrored in TypeScript and pinned by the cross-language corpus |
-| `Result` / `ResultError` | The version-1 envelope, retained as a READ-ONLY shape for documents recorded by builds published before its removal — its constructor and writer are deleted |
+| `ResultV1` / `ResultV1SchemaID` | The version-1 envelope, retained as a READ-ONLY shape for documents recorded by builds published before its removal — its constructor and writer are deleted |
 | `Err*` sentinels, `Classify`, `ExitCodeForError`, `ErrorCode` | Error classification → exit code |
 | `SessionReporterCommand`, `LogReporterCommand` and their `*Env`/`*TokenEnv`, `SessionReportingArtifacts`, `SessionReportingPlanBytes`, `SessionReportingSpecVerificationBytes`, `SessionReportingChunk`, `SessionReportingAck`, `SessionReportingHandshake`, `SessionReportingHandshakeResult` | The native reporting capabilities (session reporter, log reporter), their chunk/ACK wire, and the v2 handshake that hands a reporter the run credential of a hosted run — [doc/04-session-reporting.md](doc/04-session-reporting.md) |
 | `SessionSubscribersFile`, `NewSessionSubscriberEvidence`, `ParseSessionSubscribersFile` | Per-subscriber delivery evidence (`subscribers.json`) for a session's event stream — [doc/05-session-subscribers.md](doc/05-session-subscribers.md) |

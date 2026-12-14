@@ -1,16 +1,10 @@
-# JSONL Event Format (v1)
+# JSONL Event Format
 
 Putnami jobs communicate with the orchestrator through structured JSONL on stdout. Each line is a self-contained JSON object conforming to the event protocol.
 
-The Putnami CLI reads lines of at most 16 MiB. It reads a longer line to its end, discards it, and reports an `error` log in its place. A task that discarded a line and reported no `result` fails, since its result may have been the discarded line. The same framing holds at v2.
+The Putnami CLI reads lines of at most 16 MiB. It reads a longer line to its end, discards it, and reports an `error` log in its place. A task that discarded a line and reported no `result` fails, since its result may have been the discarded line.
 
-> Version 2 is documented in [`05-event-v2.md`](05-event-v2.md): the same
-> envelope plus the typed `ready` event. Everything below stays true for both —
-> only the `v` stamp and the extra type differ. **No emitter writes `v: 1`**:
-> every emitter writes `v: 2`, also when nothing advertises a version, and the
-> CLI rejects a `v: 1` line. This package still parses and validates `v: 1`.
-> The negotiation rule and its alternatives are recorded in
-> [`adr/one-stream-one-negotiated-version.md`](adr/one-stream-one-negotiated-version.md).
+Every emitter writes version 2, stamped `"v": 2`, and the CLI rejects a `"v": 2` line from a job stream. Version 2 admits the nine event types below plus the typed `ready` event, which [`05-event-v2.md`](05-event-v2.md) documents with the version negotiation. This package still parses and validates version 1, whose types and shapes are the nine below. The negotiation rule is recorded in [`adr/one-stream-one-negotiated-version.md`](adr/one-stream-one-negotiated-version.md).
 
 ## Envelope
 
@@ -18,7 +12,7 @@ Every event has the same envelope:
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "type": "<event-type>",
   "time": "2024-01-15T10:30:00.000Z",
   "level": "info",
@@ -28,14 +22,14 @@ Every event has the same envelope:
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `v` | yes | Protocol version. Must be `1`. |
+| `v` | yes | Protocol version: `2`. |
 | `type` | yes | Event type (see below). |
 | `time` | no | ISO 8601 UTC timestamp. |
 | `level` | no | Log level (`debug`, `info`, `warn`, `error`). |
 | `message` | no | Human-readable message. |
 | `data` | no | Type-specific structured payload. |
 
-Lines that don't parse as JSON or lack `v=1` and a `type` field are silently ignored by the orchestrator.
+Lines that don't parse as JSON or lack `v` and a `type` field are silently ignored by the orchestrator.
 
 ## Event Types
 
@@ -45,7 +39,7 @@ Emitted once at the start of job execution. Identifies the extension and job.
 
 ```json
 {
-  "v": 1, "type": "meta", "time": "...", "level": "info",
+  "v": 2, "type": "meta", "time": "...", "level": "info",
   "message": "Starting build",
   "data": { "extension": "@putnami/typescript", "job": "build" }
 }
@@ -57,7 +51,7 @@ Freeform log output.
 
 ```json
 {
-  "v": 1, "type": "log", "time": "...", "level": "info",
+  "v": 2, "type": "log", "time": "...", "level": "info",
   "message": "Compiling 42 files..."
 }
 ```
@@ -69,8 +63,8 @@ Optional fields: `context` (structured key-value data), `error` (with `message` 
 Marks the start or end of a named execution phase within a job.
 
 ```json
-{ "v": 1, "type": "phase", "time": "...", "name": "compile", "action": "start" }
-{ "v": 1, "type": "phase", "time": "...", "name": "compile", "action": "end", "status": "success" }
+{ "v": 2, "type": "phase", "time": "...", "name": "compile", "action": "start" }
+{ "v": 2, "type": "phase", "time": "...", "name": "compile", "action": "end", "status": "success" }
 ```
 
 `action` is `"start"` or `"end"`. `status` is only present on `action=end` and is one of `"success"`, `"failed"`, or `"skipped"`.
@@ -81,7 +75,7 @@ Progress indicator for operations with known bounds.
 
 ```json
 {
-  "v": 1, "type": "progress", "time": "...",
+  "v": 2, "type": "progress", "time": "...",
   "current": 15, "total": 42, "message": "Compiling files..."
 }
 ```
@@ -92,7 +86,7 @@ Structured warning or error with optional source location. Used by linters, comp
 
 ```json
 {
-  "v": 1, "type": "diagnostic", "time": "...",
+  "v": 2, "type": "diagnostic", "time": "...",
   "severity": "error",
   "message": "Cannot find name 'foo'",
   "code": "TS2304",
@@ -108,7 +102,7 @@ Named measurement.
 
 ```json
 {
-  "v": 1, "type": "metric", "time": "...",
+  "v": 2, "type": "metric", "time": "...",
   "name": "binary-size", "value": 4096, "unit": "bytes"
 }
 ```
@@ -119,7 +113,7 @@ Output file or directory produced by the job.
 
 ```json
 {
-  "v": 1, "type": "artifact", "time": "...",
+  "v": 2, "type": "artifact", "time": "...",
   "id": "bundle", "name": "app.js", "kind": "bundle", "path": "dist/app.js"
 }
 ```
@@ -129,7 +123,7 @@ Output file or directory produced by the job.
 Human-readable summary label shown in the job recap.
 
 ```json
-{ "v": 1, "type": "summary", "time": "...", "message": "42 tests passed" }
+{ "v": 2, "type": "summary", "time": "...", "message": "42 tests passed" }
 ```
 
 ### `result`
@@ -138,7 +132,7 @@ Final result event. Exactly one must be emitted per job execution. The orchestra
 
 ```json
 {
-  "v": 1, "type": "result", "time": "...",
+  "v": 2, "type": "result", "time": "...",
   "level": "info", "message": "Job OK",
   "data": {
     "status": "OK",
@@ -190,4 +184,4 @@ Job subprocesses may use flat top-level fields (e.g., `"severity"`, `"location"`
 
 ## Schema
 
-The formal definition is in [`schemas/event.json`](../schemas/event.json).
+The formal definition is in [`schemas/event-v2.json`](../schemas/event-v2.json); [`schemas/event.json`](../schemas/event.json) defines version 1.

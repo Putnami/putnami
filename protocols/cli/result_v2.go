@@ -4,7 +4,7 @@ package cli
 // version-1 emitters are deleted. See doc/02-result-v2.md.
 //
 // Version 1 had four machine surfaces and none of them said which contract it
-// spoke: the --output=json envelope (Result), the --output=jsonl session stream
+// spoke: the --output=json envelope (ResultV1), the --output=jsonl session stream
 // (protocols/runtime's job:*/session:end envelopes), the MCP run_jobs/plan_jobs
 // results (since removed), and the recorded session files. Version 2 stamps every one of them
 // with ProtocolVersion, so a consumer reads the contract off the document
@@ -21,8 +21,8 @@ package cli
 //   - UNIFIED SUCCESS is strict. A run succeeds only when every selected task
 //     succeeded, reuse included: a cache hit carries the verdict it stored, so
 //     a reused success counts as a success and a reused failure fails the run.
-//     v1's lenient accounting (jobs.SessionResult.SuccessIgnoringReuse, which
-//     the JSONL session summary read) has no v2 spelling.
+//     v1's lenient accounting, which the JSONL session summary read, has no
+//     v2 spelling.
 //   - ABORT WINS over failure, and the envelope agrees with the process. v1's
 //     JSON envelope ordered failure first while the process exit code ordered
 //     abort first; v2 reports "aborted" on every surface with exit code 130 and

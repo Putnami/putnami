@@ -21,13 +21,13 @@ every v1 field onto its v2 spelling and states the rollback.
 
 ## Why version 2
 
-Version 1 has four machine surfaces and none of them says which contract it
-speaks:
+Version 1 had four machine surfaces and none of them said which contract it
+spoke:
 
 | Surface | Version 1 shape |
 |---------|-----------------|
-| `--output=json` | `Result` — `command` / `status` / `data` / `error` / `exitCode` ([`result.go`](../result.go)); the `$id` exists but is never emitted |
-| `--output=jsonl` | `job:start` / `job:event` / `job:end` / `session:end` (declared by `protocols/runtime/stream.go`, deleted with its last producer at B7a — see below) |
+| `--output=json` | `ResultV1` — `command` / `status` / `data` / `error` / `exitCode` ([`result.go`](../result.go)); the `$id` exists but is never emitted |
+| `--output=jsonl` | `job:start` / `job:event` / `job:end` / `session:end`, unversioned; no CLI writes them and their declaration is deleted |
 | MCP `run_jobs` / `plan_jobs` | `runResult` / `planResult` (the MCP server and its results are gone; no version-2 document replaces them) |
 | session files | `SessionMetadata` / `PlanSnapshot` / `SessionEvent` (`tooling/cli/internal/workspace_state/session.go`) |
 
@@ -43,22 +43,21 @@ shipped wire — see
 
 ## Decision 1 — unified success is STRICT
 
-Version 1 ships two success predicates
-(`tooling/cli-model/jobs/result_reduce.go`):
+Version 1 had two success predicates:
 
-- `Success` — strict: a task whose **failed** result was reused still fails the
-  run. The process exit code, the recorded session verdict and `--output=json`
-  read this one.
-- `SuccessIgnoringReuse` — lenient: a reused failure is invisible. The
-  `--output=jsonl` `session:end` summary read this one, because its tally
-  `continue`d on any cache hit before reaching the failure branch.
+- strict: a task whose **failed** result was reused still fails the run. The
+  process exit code, the recorded session verdict and `--output=json` read
+  this one.
+- lenient: a reused failure is invisible. The `--output=jsonl` `session:end`
+  summary read this one, because its tally skipped every cache hit before
+  reaching the failure branch.
 
 They disagree on exactly one input: a reused failure.
 
 > **Version 2 keeps the strict rule and deletes the lenient one.** A run
 > succeeds only when every selected task succeeded, reuse included. A cache hit
 > carries the verdict it stored: a reused success counts as a success, a reused
-> failure fails the run. `SuccessIgnoringReuse` has no v2 spelling.
+> failure fails the run. The lenient predicate has no v2 spelling.
 
 The rationale is the cache invariant, not a preference between two tallies: a
 cache hit is a claim that re-running the task would produce the same result, so
@@ -91,13 +90,12 @@ Machine-checked rules:
 
 ## Decision 2 — abort wins, and every surface agrees
 
-Version 1 orders abort against failure **two different ways** on purpose:
+Version 1 ordered abort against failure **two different ways** on purpose:
 
 - the process exit code puts abort first — an interrupted run returns `130`,
   even with failures (`tooling/cli/internal/engine/execute.go`, `sessionExitCode`);
 - the `--output=json` envelope puts failure first, so an interrupted run with
-  failures reported `status: "failure"` and `exitCode: 1`
-  (`tooling/cli/internal/output/json.go`). The stated reason: "an envelope that
+  failures reported `status: "failure"` and `exitCode: 1`. The stated reason: "an envelope that
   said 'interrupted' while jobs were failing would hide the actionable half of
   the run".
 
@@ -188,7 +186,7 @@ Version 2 carries one structured identity everywhere a task is named:
 
 | Field | Meaning |
 |-------|---------|
-| `key` | **Derived**, exactly `project.id + ":" + task.name`. It exists so consumers keep one stable join string (and so B2a can keep it byte-identical to the v1 plan key) — never an independent value. |
+| `key` | **Derived**, exactly `project.id + ":" + task.name`. It exists so consumers keep one stable join string, byte-identical to the v1 plan key — never an independent value. |
 | `scope` | `project` for a per-project task, `workspace` for a task that runs once for the whole workspace. Version 1 expressed this as a synthetic project a reader had to recognize. |
 | `project.id` / `project.name` | The workspace project id and its declared name, apart. |
 | `task.name` | The canonical **plan** name (the scheduler/DAG name), never a display name. |
@@ -1043,7 +1041,7 @@ many — fails that runtime's tests against a corpus the other still passes. See
 ## Migrating from version 1
 
 Version 1 was emitted by CLI builds published before the v2 cutover. It is gone
-from every emitter; the Go type [`Result`](../result.go) and
+from every emitter; the Go type [`ResultV1`](../result.go) and
 [`schemas/result.json`](../schemas/result.json) are retained so a consumer can
 still READ documents it recorded earlier. Reading is all they support: the v1
 `NewResult` constructor and `WriteResult` writer are deleted, so no surface —

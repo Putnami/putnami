@@ -350,12 +350,6 @@ client and server so they agree:
 - `SideEffectingTask(task)` — excludes commands with external effects (e.g.
   `publish`) that must always run and must never be served from cache.
 
-`EligibleForRemote(key, params)` returns `!SideEffectingTask(key.Task)` and
-`WorthRemoteCaching(durationMs, sizeBytes, params)` returns `true`. Both are
-deprecated, as are `BreakEvenParams` and `DefaultBreakEven`: they remain so
-existing callers compile, and the duration, size and parameter inputs are
-ignored.
-
 ## Usage
 
 ```go

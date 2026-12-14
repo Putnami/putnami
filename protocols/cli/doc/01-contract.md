@@ -152,7 +152,7 @@ link.
 
 The shape is published as [`schemas/result-v2.json`](../schemas/result-v2.json)
 (`$id` `https://putnami.dev/schemas/putnami-cli-result-v2.json`) for non-Go
-surfaces. The version-1 envelope — [`Result`](../result.go) and
+surfaces. The version-1 envelope — [`ResultV1`](../result.go) and
 [`schemas/result.json`](../schemas/result.json) — is retained as a READ-ONLY
 shape for documents produced by CLI builds published before the removal: its
 constructor and writer are deleted, so nothing in this repository can emit one.

@@ -71,23 +71,23 @@ func keys(m map[string]json.RawMessage) []string {
 	return out
 }
 
-// TestSchemaIDMatchesConstant keeps ResultSchemaID and the schema's $id in
+// TestSchemaIDMatchesConstant keeps ResultV1SchemaID and the schema's $id in
 // lock-step.
 func TestSchemaIDMatchesConstant(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-1-schema-matches-its-go-type")
-	if got := loadResultSchema(t).ID; got != ResultSchemaID {
-		t.Errorf("schema $id = %q, ResultSchemaID = %q", got, ResultSchemaID)
+	if got := loadResultSchema(t).ID; got != ResultV1SchemaID {
+		t.Errorf("schema $id = %q, ResultV1SchemaID = %q", got, ResultV1SchemaID)
 	}
 }
 
-// TestResultSchemaDrift fails if the Result / ResultError structs and the JSON
+// TestResultSchemaDrift fails if the ResultV1 / ResultError structs and the JSON
 // schema disagree on their field sets — the two must be edited together.
 func TestResultSchemaDrift(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-1-schema-matches-its-go-type")
 	s := loadResultSchema(t)
 
-	if got, want := keys(s.Properties), jsonFieldNames(t, Result{}); !reflect.DeepEqual(got, want) {
-		t.Errorf("Result fields drift:\n schema: %v\n struct: %v", got, want)
+	if got, want := keys(s.Properties), jsonFieldNames(t, ResultV1{}); !reflect.DeepEqual(got, want) {
+		t.Errorf("ResultV1 fields drift:\n schema: %v\n struct: %v", got, want)
 	}
 
 	errDef, ok := s.Defs["resultError"]

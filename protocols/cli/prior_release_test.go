@@ -193,7 +193,7 @@ func TestRecordedV1DocumentsStillDecodeAgainstTheReleasedSchema(t *testing.T) {
 
 	// The retained Go type must still round-trip every member the schema
 	// requires, or "you can still decode it" is only true of the schema.
-	var decoded Result
+	var decoded ResultV1
 	if err := json.Unmarshal([]byte(v1FailureDocument), &decoded); err != nil {
 		t.Fatalf("decode recorded v1 document: %v", err)
 	}
@@ -201,15 +201,15 @@ func TestRecordedV1DocumentsStillDecodeAgainstTheReleasedSchema(t *testing.T) {
 		switch required {
 		case "command":
 			if decoded.Command == "" {
-				t.Error("the retained Result type dropped `command`")
+				t.Error("the retained ResultV1 type dropped `command`")
 			}
 		case "status":
 			if decoded.Status == "" {
-				t.Error("the retained Result type dropped `status`")
+				t.Error("the retained ResultV1 type dropped `status`")
 			}
 		case "exitCode":
 			if decoded.ExitCode == 0 {
-				t.Error("the retained Result type dropped `exitCode`")
+				t.Error("the retained ResultV1 type dropped `exitCode`")
 			}
 		default:
 			t.Errorf("the released v1 schema requires %q, which this test does not check", required)

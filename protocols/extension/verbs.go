@@ -144,12 +144,6 @@ const (
 // by default.
 type VerbSpec struct {
 	Description string
-	// LongRunning marks a verb that applies only to workloads with a
-	// run-forever lifecycle.
-	//
-	// Deprecated: no lifecycle verb sets it. A command declares
-	// `workload: "serve"` instead (CommandTraits.Workload).
-	LongRunning bool
 	Traits      CommandTraits
 }
 

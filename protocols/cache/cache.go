@@ -39,10 +39,7 @@
 // The remote cache admits every key whose task is not side-effecting, whatever
 // its build duration or output size. SideEffectingTask names the commands with
 // external effects (e.g. publish) that must always run; their keys never
-// participate. Client and server share this helper so they agree. The
-// deprecated WorthRemoteCaching and EligibleForRemote, with BreakEvenParams and
-// DefaultBreakEven, remain for existing callers; they read no duration, size or
-// parameter.
+// participate. Client and server share this helper so they agree.
 package cache
 
 import (

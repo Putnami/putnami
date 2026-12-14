@@ -71,8 +71,8 @@ Who implements or consumes each protocol today, and how conformance is verified.
 | `template` | ✅ scaffolding | — | — | — | — |
 | `ci` | ✅ reader (`publish`, `deploy --env`, generated guidance); producer of `impact-plan` | — | — | — | — *(the execution plane reads the document; it never widens it. Putnami Cloud's CI plane produces the verdict and stores one per change at its head)* |
 | `job` | ✅ producer (round-trip conformance test) | ✅ type aliases | — | — | — |
-| `cli` | ✅ producer of all four machine surfaces + exit codes | ✅ exit codes + reserved flags | — | ✅ `@putnami/cli-protocol` (shared conformance corpus) | — |
-| `clientcontract` | — | — | — *(defined, not yet adopted)* | — *(defined, not yet adopted)* | — |
+| `cli` | ✅ producer of all three machine surfaces + exit codes | ✅ exit codes + reserved flags | — | ✅ `@putnami/cli-protocol` (shared conformance corpus) | — |
+| `clientcontract` | — | — | ✅ `go.putnami.dev/api`, `client`, `grpc`, `openapi`, `proto` | ✅ `@putnami/application` OpenAPI + `@putnami/client` runtime (shared fixture corpus) | — |
 | `codehost` | — | — | — | ✅ `@putnami/codehost-protocol` (shared vocabulary and fixtures) | — *(the `evidence` slugs and the `@putnami/observe` publisher take it)* |
 | `runtime` | ✅ session stream emitter + event constants | ✅ delegating emitter + drift test | — | ✅ `@putnami/runtime/jobs` (shared fixture conformance) | — |
 | `cache` | ✅ provider-RPC client (`internal/cacheprovider` session + scheduler) | — | — | — | — *(the HTTP wire is served by the cache-provider extension and the cache server)* |
@@ -96,9 +96,9 @@ Who implements or consumes each protocol today, and how conformance is verified.
 | `sitecontent` | — | — | — | — | — *(consumed by the `sites/putnami.dev` content pipeline)* |
 | `diagnostic` | ✅ | ✅ | ✅ | — | ✅ |
 | `capabilities` | ✅ feature aggregation, `context pack` references, doctor checks | — | ✅ v2 emitter (`go/framework/app`) | ✅ v2 producer + cross-language golden | — |
-| `contracts` | ✅ `contracts generate` / `contracts check` builtins | — | ✅ OpenAPI component projection (`openapi.Options.Contract`) | ✅ `@putnami/application/contracts` + JSON Schema byte parity | — |
+| `contracts` | — *(`contracts generate` / `contracts check` belong to the `@putnami/sdd` extension)* | — | ✅ OpenAPI component projection (`openapi.Options.Contract`) | ✅ `@putnami/application/contracts` + JSON Schema byte parity | — |
 | `transaction` | — | — | ✅ database adapter (CAS / consume-once / rotate → typed Outcome) + behavioral conformance corpus | ✅ database adapter (hand-mirrored Outcome + CAS helpers) + behavioral conformance corpus | — |
-| `identity` | ✅ authored manifest generated + checked by the `contracts` builtins | — | ✅ `go.putnami.dev/security` + `go.putnami.dev/http` use the generated twin | ⚠️ `@putnami/application` mirrors the constants, pinned to the committed twin by a byte-identity test | — |
+| `identity` | — *(the `@putnami/sdd` extension's `contracts` commands generate and check the authored manifest)* | — | ✅ `go.putnami.dev/security` + `go.putnami.dev/http` use the generated twin | ⚠️ `@putnami/application` mirrors the constants, pinned to the committed twin by a byte-identity test | — |
 | `doctor` | ✅ `putnami doctor` engine: profile resolution, checks, committed-waiver evaluation, and the gate | — | — | — | — |
 | `keyring` | — | — | ✅ `go.putnami.dev/security` + `go.putnami.dev/keyringstore` (states, JWKS projection, digests) | ⚠️ `@putnami/application` re-implements the state machine and PHC grammar, pinned by the shared vectors | — |
 | `agentcontext` | ✅ `context pack` aggregator + publish-safety gate | — | — | — | — |

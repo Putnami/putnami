@@ -16,7 +16,7 @@ canonical emission drops content instead of enriching it, is recorded in
 [`doc/adr/committed-manifest-scope.md`](doc/adr/committed-manifest-scope.md).
 The longer design record it came from — including the feature-evidence work that
 shares its identity model — is
-[`protocols/features/design.md`](../features/design.md#1-capability-manifest-v2).
+[`protocols/features/design.md`](../features/design.md#capability-manifest-v2).
 
 ## Why
 
@@ -280,7 +280,7 @@ and its rejected alternatives are in
 Its read-before-write migration order, v1 normalization limits (notably
 migrations, whose kind is absent in v1), owner-scoped identity/copy convergence,
 self-reference-free `source-v1` binding, and compatibility tests are recorded in
-the [design record](../features/design.md#1-capability-manifest-v2). Readers
+the [design record](../features/design.md#capability-manifest-v2). Readers
 accept v1 and v2 without rewriting one into the other, and the legacy v1
 aggregation boundary recognizes a valid v2 input and reports an explicit
 no-lossy-projection compatibility error rather than downgrading it.
