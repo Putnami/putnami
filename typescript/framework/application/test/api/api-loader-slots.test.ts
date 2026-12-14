@@ -1,13 +1,16 @@
 import { afterAll, describe, expect } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import type { GenerateResult } from '../../src/application';
+import { generate } from '../../src/generate/runner';
+import { HttpPlugin } from '../../src/http/http.plugin';
 
 /**
  * A workload with several api() plugins: one that only registers routes, one
- * that names a second scan root, and the default one next to its entry point.
+ * that names a second scan root, one that mounts a workspace library's route
+ * folder outside the project, and the default one next to its entry point.
  *
  * The packaged serve entrypoint registers every generated loader under its
  * export key and each plugin looks its own up. Inside the package there is no
@@ -24,8 +27,14 @@ const REPORT_MARKER = 'api-loader-slots-report:';
 const originalProjectRoot = process.env['PUTNAMI_PROJECT_ROOT'];
 const temporaryRoots: string[] = [];
 
+/** A workspace library that exports its route folder, the way a library names one. */
+const LIBRARY = `import { resolve } from 'node:path';
+export const apiRoutes = resolve(import.meta.dir, 'api');
+`;
+
 const MAIN = `import { resolve } from 'node:path';
 import { api, application, endpoint, http } from '@putnami/application';
+import { apiRoutes } from '../../../lib/src/index';
 
 export const app = () =>
   application()
@@ -34,11 +43,14 @@ export const app = () =>
     .use(api({ autoScan: false }).register('/jwks', endpoint(() => ({ keys: [] })), 'GET'))
     // A second scan root, named the way a workload names one.
     .use(api({ scanPath: resolve(import.meta.dir, 'internal-api') }))
+    // A scan root outside the project: a workspace library's route folder.
+    .use(api({ scanPath: apiRoutes, prefix: '/lib' }))
     // The default scan root, found next to this file.
     .use(api());
 `;
 
 interface BuiltWorkload {
+  workspaceRoot: string;
   projectRoot: string;
   mainPath: string;
   loaders: Record<string, string>;
@@ -86,13 +98,27 @@ let built: Promise<BuiltWorkload> | undefined;
  */
 function builtWorkload(): Promise<BuiltWorkload> {
   built ??= (async () => {
-    const projectRoot = temporaryRoot('putnami-api-loader-slots-');
+    // The workspace holds the project and a library beside it, each with its
+    // own node_modules: a loader written anywhere but under the project
+    // cannot resolve the framework.
+    const workspaceRoot = temporaryRoot('putnami-api-loader-slots-');
+    const projectRoot = join(workspaceRoot, 'apps', 'app');
+    const libraryRoot = join(workspaceRoot, 'lib');
     const mainPath = join(projectRoot, 'src', 'main.ts');
-    mkdirSync(join(projectRoot, 'node_modules', '@putnami'), { recursive: true });
-    symlinkSync(PACKAGE_ROOT, join(projectRoot, 'node_modules', '@putnami', 'application'), 'dir');
+    for (const root of [projectRoot, libraryRoot]) {
+      mkdirSync(join(root, 'node_modules', '@putnami'), { recursive: true });
+      symlinkSync(PACKAGE_ROOT, join(root, 'node_modules', '@putnami', 'application'), 'dir');
+    }
+    mkdirSync(join(libraryRoot, 'src', 'api', 'items'), { recursive: true });
+    writeFileSync(join(libraryRoot, 'src', 'index.ts'), LIBRARY);
+    writeFileSync(join(libraryRoot, 'src', 'api', 'items', 'get.ts'), routeModule('library'));
     mkdirSync(join(projectRoot, 'src', 'internal-api', 'revocations'), { recursive: true });
     mkdirSync(join(projectRoot, 'src', 'api', 'tokens'), { recursive: true });
     writeFileSync(mainPath, MAIN);
+    writeFileSync(
+      join(projectRoot, 'package.json'),
+      JSON.stringify({ name: 'app', main: 'src/main.ts', dependencies: { '@putnami/application': 'workspace:*' } }),
+    );
     writeFileSync(join(projectRoot, 'src', 'internal-api', 'revocations', 'get.ts'), routeModule('internal'));
     writeFileSync(join(projectRoot, 'src', 'api', 'tokens', 'get.ts'), routeModule('public'));
 
@@ -101,7 +127,7 @@ function builtWorkload(): Promise<BuiltWorkload> {
       app: () => { build(options?: object): Promise<GenerateResult> };
     };
     const result = await app().build({ publishCapabilityManifest: false, publishDesignGraph: false });
-    return { projectRoot, mainPath, loaders: loaderExports(result) };
+    return { workspaceRoot, projectRoot, mainPath, loaders: loaderExports(result) };
   })();
   return built;
 }
@@ -130,7 +156,7 @@ function packagedEntrypoint(entryDir: string, mainPath: string, loaders: Record<
     'try {',
     '  const port = workload.getPlugin(HttpPlugin).getServer()?.port;',
     '  const status: Record<string, number> = {};',
-    "  for (const path of ['/jwks', '/revocations', '/tokens']) {",
+    "  for (const path of ['/jwks', '/revocations', '/lib/items', '/tokens']) {",
     "    const response = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { accept: 'application/json' } });",
     '    status[path] = response.status;',
     '  }',
@@ -199,7 +225,9 @@ describe('api() route loaders in a packaged workload', () => {
       // Slots follow registration order among the plugins that scan; the
       // registered-only plugin exports nothing and takes no slot.
       expect(loaders).toEqual({
-        'api-1-loader': join(projectRoot, '.gen', 'src', 'api', '.api-application.gen.ts'),
+        // Outside the project: two levels up, then the library's path.
+        'api-1-loader': join(projectRoot, '.gen', '@external', '2', 'lib', 'src', 'api', '.api-application.gen.ts'),
+        'api-2-loader': join(projectRoot, '.gen', 'src', 'api', '.api-application.gen.ts'),
         'api-loader': join(projectRoot, '.gen', 'src', 'internal-api', '.api-application.gen.ts'),
         // The generated routes module, which a built application serves by default.
         'routes-loader': join(projectRoot, '.gen', 'src', 'http', 'routes.gen.ts'),
@@ -218,12 +246,13 @@ describe('api() route loaders in a packaged workload', () => {
     async () => {
       const report = await packagedReport();
 
-      expect(report.status).toEqual({ '/jwks': 200, '/revocations': 200, '/tokens': 200 });
+      expect(report.status).toEqual({ '/jwks': 200, '/revocations': 200, '/lib/items': 200, '/tokens': 200 });
       // Inside the package the explicit scan root names the bundle's directory
       // and the default api() finds no folder at all: neither could key a
       // loader, which is why the slot does.
       expect(report.plugins.slice(1)).toEqual([
         { scanPath: join(report.packagedRoot, 'internal-api'), routes: ['GET /revocations'] },
+        { scanPath: join(report.packagedRoot, 'api'), routes: ['GET /lib/items'] },
         { scanPath: null, routes: ['GET /tokens'] },
       ]);
     },
@@ -243,6 +272,56 @@ describe('api() route loaders in a packaged workload', () => {
       // `api-loader` is registered, but it belongs to the first scanning
       // plugin: the registered-only plugin keeps exactly what it registered.
       expect(report.plugins[0]).toEqual({ scanPath: null, routes: ['GET /jwks'] });
+    },
+    PACKAGED_TIMEOUT_MS,
+  );
+
+  specTest(
+    'an api() scan root outside the project keeps its loader under .gen and is served by the package',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'route-loader-activation',
+      check: 'a-scan-root-outside-the-project-is-served-from-a-loader-under-gen',
+    },
+    async () => {
+      const { workspaceRoot, projectRoot, mainPath, loaders } = await builtWorkload();
+      const loader = loaders['api-1-loader']!;
+
+      // The generate step `putnami test` and `putnami build` run writes the
+      // same loader, and the route inventory it validates holds the route.
+      const generated = await generate({ workspaceRoot, projectRoot, projectName: 'app', mode: 'build' });
+      expect(generated.exports['api-1-loader']).toBe(loader);
+      expect(readFileSync(generated.httpRoutes!, 'utf8')).toContain('/lib/items');
+
+      // Nothing generated leaves the project's .gen: the library and the
+      // workspace beside the project hold only what the test wrote.
+      expect(relative(join(projectRoot, '.gen'), loader).startsWith('..')).toBe(false);
+      expect(await Bun.file(join(workspaceRoot, 'apps', 'lib')).exists()).toBe(false);
+      expect(await new Bun.Glob('**/*.gen.ts').scan({ cwd: join(workspaceRoot, 'lib'), dot: true }).next()).toEqual({
+        done: true,
+        value: undefined,
+      });
+      // The loader's imports of the route files stay relative to the loader.
+      const routeFile = join(workspaceRoot, 'lib', 'src', 'api', 'items', 'get');
+      expect(await Bun.file(loader).text()).toContain(`from '${relative(dirname(loader), routeFile)}'`);
+
+      // Served in process from the generated loader, as `putnami test` serves it.
+      const { app } = (await import(mainPath)) as {
+        app: () => { start(): Promise<void>; stop(): Promise<void>; getPlugin(type: typeof HttpPlugin): HttpPlugin };
+      };
+      const workload = app();
+      await workload.start();
+      try {
+        const port = workload.getPlugin(HttpPlugin).getServer()?.port;
+        const response = await fetch(`http://127.0.0.1:${port}/lib/items`, { headers: { accept: 'application/json' } });
+        expect(await response.json()).toEqual({ scope: 'library' });
+      } finally {
+        await workload.stop();
+      }
+
+      // And from the packaged entrypoint, as the built executable serves it.
+      const report = await packagedReport();
+      expect(report.status['/lib/items']).toBe(200);
     },
     PACKAGED_TIMEOUT_MS,
   );

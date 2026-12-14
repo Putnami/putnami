@@ -344,6 +344,7 @@
               "every-scanning-api-plugin-exports-its-own-route-loader",
               "each-api-plugin-resolves-only-its-own-route-loader-in-a-package",
               "a-plugin-that-does-not-scan-resolves-no-route-loader",
+              "a-scan-root-outside-the-project-is-served-from-a-loader-under-gen",
               "every-loading-static-plugin-exports-its-own-route-loader",
               "a-single-static-plugin-keeps-its-historical-loader",
               "each-static-plugin-serves-its-own-files-in-a-package"

@@ -51,6 +51,38 @@ export const FILE_METHOD_MAP: Record<string, HttpMethod | 'ws' | 'multi'> = {
  */
 const API_LOADER_KEY = 'api-loader';
 
+/** Folder under `.gen/` that holds the loaders of scan roots outside the project. */
+const EXTERNAL_SCAN_ROOTS = '@external';
+
+/**
+ * The generated route loader of an absolute scan root: the generate step writes
+ * it there and the runtime looks it up there, so both derive it here. A scan
+ * root inside the project keeps its path under `.gen/`, but a first folder
+ * whose name starts with `@` takes one more, so no project folder lands in
+ * `@external`. A root outside the project, such as a workspace library's
+ * `src/api`, goes under `.gen/@external/<n>/`, `n` being the count of `..` of
+ * its project-relative path, followed by the rest of that path; a root on
+ * another drive, which has no relative path, under `.gen/@external/drive/`
+ * followed by its absolute path without the drive's colon. Distinct scan roots
+ * get distinct loaders, and no loader leaves `.gen/`.
+ */
+export function apiLoaderPathOf(scanPath: string): string {
+  const root = getProjectRoot();
+  const relative = toPosixPath(relativePath(root, scanPath));
+  const segments = relative.split('/').filter((segment) => segment !== '' && segment !== '.');
+  let key: string[];
+  if (isAbsolute(relative)) {
+    key = [EXTERNAL_SCAN_ROOTS, 'drive', ...segments.map((segment) => segment.replace(/:$/, ''))];
+  } else if (segments[0] === '..') {
+    const ups = segments.findIndex((segment) => segment !== '..');
+    const count = ups === -1 ? segments.length : ups;
+    key = [EXTERNAL_SCAN_ROOTS, String(count), ...segments.slice(count)];
+  } else {
+    key = segments[0]?.startsWith('@') ? [`@${segments[0]}`, ...segments.slice(1)] : segments;
+  }
+  return joinPath(root, '.gen', ...key, '.api-application.gen.ts');
+}
+
 /**
  * Generate the API route loader file by scanning the filesystem.
  * Returns the generated loader path and an export map for the build.
@@ -82,8 +114,8 @@ async function writeApiLoader(
   // project being built rather than the CLI/agent process working directory.
   scanPath = isAbsolute(scanPath) ? scanPath : joinPath(getProjectRoot(), scanPath);
   const relativeScanPath = relativePath(getProjectRoot(), scanPath);
-  const genDirPath = joinPath(getProjectRoot(), '.gen', relativeScanPath);
-  const apiLoaderPath = joinPath(genDirPath, '.api-application.gen.ts');
+  const apiLoaderPath = apiLoaderPathOf(scanPath);
+  const genDirPath = getDirectoryName(apiLoaderPath);
 
   // A misnamed route file is a hint, never a failure: warned once per generation.
   const misnamed = misnamedApiRoutes(scanPath);
@@ -137,7 +169,10 @@ async function writeApiLoader(
         provenance: {
           package: '@putnami/application',
           sourceKind: 'typed-api',
-          evidencePath,
+          // The route inventory names evidence inside the project only: a
+          // route file of a scan root outside it, such as a workspace
+          // library's, is reported without one.
+          ...(evidencePath.startsWith('../') ? {} : { evidencePath }),
         },
       });
     }
@@ -344,11 +379,7 @@ export async function resolveApiModule(
 
   // Determine loader path (set eagerly in the constructor, or inferred at runtime)
   let loaderPath = apiLoaderPath;
-  if (!loaderPath && scanPath) {
-    const relativeScanPath = relativePath(getProjectRoot(), scanPath);
-    const genDirPath = joinPath(getProjectRoot(), '.gen', relativeScanPath);
-    loaderPath = joinPath(genDirPath, '.api-application.gen.ts');
-  }
+  if (!loaderPath && scanPath) loaderPath = apiLoaderPathOf(scanPath);
 
   if (loaderPath && fileExists(loaderPath)) {
     return import(loaderPath);

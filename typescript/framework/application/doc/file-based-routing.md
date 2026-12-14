@@ -289,6 +289,17 @@ Each scanning plugin gets its own generated route loader, so the packaged worklo
 scan root. Routes are relative to their own scan root: `src/internal-api/revocations/post.ts` serves
 `POST /revocations`. Use `prefix` to mount a root under a path.
 
+A scan root can lie outside the project, such as the `src/api` folder a workspace library exports:
+
+```typescript
+import { apiRoutes } from '@acme/api'; // resolve(import.meta.dir, 'api') in the library
+
+application().use(api({ scanPath: apiRoutes, prefix: '/api' }));
+```
+
+Its loader is still generated under the project's `.gen/`, in `.gen/@external/`, so `putnami test`
+and the built workload serve its routes.
+
 ## WebSocket Routes
 
 Create WebSocket handlers with `ws.ts` using the `endpoint()` builder with `Stream()`:

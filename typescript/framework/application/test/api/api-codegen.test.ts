@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generateApiLoader } from '../../src/api/api-codegen';
+import { apiLoaderPathOf, generateApiLoader } from '../../src/api/api-codegen';
 import { asRoute } from '../../src/api/api.utils';
 
 const originalProjectRoot = process.env['PUTNAMI_PROJECT_ROOT'];
@@ -17,6 +17,36 @@ afterEach(() => {
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true });
   }
+});
+
+describe('apiLoaderPathOf', () => {
+  it('gives distinct scan roots distinct loaders, all under the project .gen', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'putnami-api-loader-key-'));
+    tempDirs.push(workspace);
+    const projectRoot = join(workspace, 'apps', 'app');
+    process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
+    const loader = (...path: string[]) => join(projectRoot, '.gen', ...path, '.api-application.gen.ts');
+
+    // Inside the project the path is kept, a first folder starting with @ taking one more.
+    expect(apiLoaderPathOf(join(projectRoot, 'src', 'api'))).toBe(loader('src', 'api'));
+    expect(apiLoaderPathOf(join(projectRoot, '@external', '2', 'x'))).toBe(loader('@@external', '2', 'x'));
+    // Outside it: the count of levels up, then the rest of the path.
+    expect(apiLoaderPathOf(join(workspace, 'x'))).toBe(loader('@external', '2', 'x'));
+    expect(apiLoaderPathOf(join(workspace, 'apps', '@up', 'x'))).toBe(loader('@external', '1', '@up', 'x'));
+
+    const roots = [
+      join(projectRoot, 'x'),
+      join(projectRoot, '@external', '2', 'x'),
+      join(projectRoot, '@@external', '2', 'x'),
+      join(workspace, 'x'),
+      join(workspace, 'apps', 'x'),
+      join(workspace, 'apps', '@up', 'x'),
+      join(workspace, 'apps', '2', 'x'),
+    ];
+    const loaders = roots.map(apiLoaderPathOf);
+    expect(new Set(loaders).size).toBe(roots.length);
+    for (const path of loaders) expect(path.startsWith(join(projectRoot, '.gen') + '/')).toBe(true);
+  });
 });
 
 describe('generateApiLoader', () => {

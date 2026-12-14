@@ -27,7 +27,7 @@ import {
 import { clientOperationId } from './client-operation-id';
 import { ApiConfig, type ApiConfigExtras } from './api.config';
 import { applyPrefix } from './api.utils';
-import { generateApiLoader, resolveApiModule, servesRouteFile } from './api-codegen';
+import { apiLoaderPathOf, generateApiLoader, resolveApiModule, servesRouteFile } from './api-codegen';
 import { generatedLoaderKey, generatedLoaderSlot } from '../bundled/loader-slot';
 import { API_ROUTE_FILES, holdsRouteFile, MissingGeneratedRoutesError } from '../bundled/missing-routes';
 import { registerWsHandlers, upgradeToWebSocket } from './api-ws.utils';
@@ -131,11 +131,7 @@ export class ApiPlugin implements Plugin {
 
     // Eagerly compute the gen file path so warmup() can find it even when
     // generate() ran in a different process (e.g. pre-build hook subprocess).
-    if (this._scanPath) {
-      const relativeScanPath = relativePath(getProjectRoot(), this._scanPath);
-      const genDirPath = joinPath(getProjectRoot(), '.gen', relativeScanPath);
-      this.apiLoaderPath = joinPath(genDirPath, '.api-application.gen.ts');
-    }
+    if (this._scanPath) this.apiLoaderPath = apiLoaderPathOf(this._scanPath);
   }
 
   /**
