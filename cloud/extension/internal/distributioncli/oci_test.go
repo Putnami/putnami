@@ -3,10 +3,8 @@ package distributioncli
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 
@@ -20,11 +18,7 @@ const testManifestPayload = `{"schemaVersion":2,"mediaType":"application/vnd.oci
 	`"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":"sha256:` +
 	"2222222222222222222222222222222222222222222222222222222222222222" + `","size":3}]}`
 
-var (
-	testConfigDigest   = "sha256:" + strings.Repeat("1", 64)
-	testLayerDigest    = "sha256:" + strings.Repeat("2", 64)
-	testManifestDigest = "sha256:" + strings.Repeat("d", 64)
-)
+var testManifestDigest = "sha256:" + strings.Repeat("d", 64)
 
 // testRepo is the single OCI repository every test in this file exercises.
 const testRepo = "ns/app"
@@ -101,105 +95,6 @@ func TestOCICopyImageFastPath(t *testing.T) {
 	}
 }
 
-// TestOCICopyImageFallback: a registry without the capability route (probe
-// 404s) is driven through the standard API — one cross-repo mount per
-// referenced blob plus a manifest PUT, no fast-path calls.
-func TestOCICopyImageFallback(t *testing.T) {
-	var mounted []string
-	var mountFrom string
-	var putBody []byte
-	var putCT string
-	var fastPathCalls int
-
-	mux := http.NewServeMux()
-	// No capabilities route: the probe 404s → baseline-only.
-	serveManifest(mux)
-	mux.HandleFunc("POST /v2/_putnami/copy", func(w http.ResponseWriter, _ *http.Request) {
-		fastPathCalls++
-		w.WriteHeader(200)
-	})
-	mux.HandleFunc("POST /v2/ns2/app2/blobs/uploads", func(w http.ResponseWriter, r *http.Request) {
-		mounted = append(mounted, r.URL.Query().Get("mount"))
-		mountFrom = r.URL.Query().Get("from")
-		w.WriteHeader(201)
-	})
-	mux.HandleFunc("PUT /v2/ns2/app2/manifests/{reference}", func(w http.ResponseWriter, r *http.Request) {
-		if r.PathValue("reference") != "stable" {
-			t.Errorf("manifest PUT reference = %q, want stable", r.PathValue("reference"))
-		}
-		putCT = r.Header.Get("Content-Type")
-		putBody, _ = io.ReadAll(r.Body)
-		w.WriteHeader(201)
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	res, err := ociCopyImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
-		ociRef{Repo: "ns/app", Tag: "latest"}, ociRef{Repo: "ns2/app2", Tag: "stable"}, "")
-	if err != nil {
-		t.Fatalf("copy: %v", err)
-	}
-	if res.FastPath {
-		t.Error("fallback copy reported fast_path=true")
-	}
-	if fastPathCalls != 0 {
-		t.Errorf("fallback still called the fast path %d times", fastPathCalls)
-	}
-	if !slices.Equal(mounted, []string{testConfigDigest, testLayerDigest}) {
-		t.Errorf("mounted = %v, want [config layer]", mounted)
-	}
-	if mountFrom != "ns/app" {
-		t.Errorf("mount from = %q, want ns/app", mountFrom)
-	}
-	if string(putBody) != testManifestPayload {
-		t.Errorf("manifest PUT body = %q, want the source payload verbatim", string(putBody))
-	}
-	if putCT != "application/vnd.oci.image.manifest.v1+json" {
-		t.Errorf("manifest PUT Content-Type = %q", putCT)
-	}
-}
-
-// TestOCICopyImageFallbackMountRefused: when the registry refuses a mount
-// (202 upload session), the blob is pulled from the source repo and re-pushed
-// monolithically — the only leg that moves bytes.
-func TestOCICopyImageFallbackMountRefused(t *testing.T) {
-	blobBytes := []byte("layer-bytes")
-	var uploaded [][]byte
-
-	mux := http.NewServeMux()
-	serveManifest(mux)
-	mux.HandleFunc("POST /v2/ns2/app2/blobs/uploads", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("mount") != "" {
-			w.WriteHeader(202) // mount refused → upload session fallback
-			return
-		}
-		body, _ := io.ReadAll(r.Body)
-		uploaded = append(uploaded, body)
-		w.WriteHeader(201)
-	})
-	mux.HandleFunc("GET /v2/ns/app/blobs/{digest}", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write(blobBytes)
-	})
-	mux.HandleFunc("PUT /v2/ns2/app2/manifests/{reference}", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(201)
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	if _, err := ociCopyImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
-		ociRef{Repo: "ns/app", Digest: testManifestDigest}, ociRef{Repo: "ns2/app2", Tag: "stable"}, ""); err != nil {
-		t.Fatalf("copy: %v", err)
-	}
-	if len(uploaded) != 2 { // config + layer, both refused mounts
-		t.Fatalf("uploads = %d, want 2", len(uploaded))
-	}
-	for _, body := range uploaded {
-		if string(body) != string(blobBytes) {
-			t.Errorf("uploaded blob = %q, want the pulled source bytes", string(body))
-		}
-	}
-}
-
 // TestOCIRetagImageFastPath: with tag-digest/v1 advertised and a digest-pinned
 // ref, retag is a single fast-path POST — no manifest round trips at all.
 func TestOCIRetagImageFastPath(t *testing.T) {
@@ -231,33 +126,6 @@ func TestOCIRetagImageFastPath(t *testing.T) {
 	}
 	if *manifestGets != 0 {
 		t.Errorf("digest-pinned fast-path retag fetched the manifest %d times, want 0", *manifestGets)
-	}
-}
-
-// TestOCIRetagImageFallback: a non-2xx probe falls back to one manifest GET by
-// digest plus a manifest PUT per tag.
-func TestOCIRetagImageFallback(t *testing.T) {
-	var putRefs []string
-	mux := http.NewServeMux()
-	// No capabilities route: probe 404s.
-	serveManifest(mux)
-	mux.HandleFunc("PUT /v2/ns/app/manifests/{reference}", func(w http.ResponseWriter, r *http.Request) {
-		putRefs = append(putRefs, r.PathValue("reference"))
-		w.WriteHeader(201)
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	res, err := ociRetagImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
-		ociRef{Repo: "ns/app", Digest: testManifestDigest}, []string{"stable", "v2"}, "")
-	if err != nil {
-		t.Fatalf("retag: %v", err)
-	}
-	if res.FastPath {
-		t.Error("fallback retag reported fast_path=true")
-	}
-	if !slices.Equal(putRefs, []string{"stable", "v2"}) {
-		t.Errorf("manifest PUT refs = %v, want [stable v2]", putRefs)
 	}
 }
 
@@ -322,39 +190,85 @@ func TestOCICommandUsage(t *testing.T) {
 	}
 }
 
-// TestOCICopyImageFallbackRejectsIndex: against a registry without copy/v1, a
-// multi-arch image index is refused up front rather than copied into a broken
-// destination — the fallback cannot chase the index's child manifests.
-func TestOCICopyImageFallbackRejectsIndex(t *testing.T) {
-	indexPayload := `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json",` +
-		`"manifests":[{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"sha256:` +
-		strings.Repeat("1", 64) + `","size":1}]}`
-	var manifestPuts int
-
-	mux := http.NewServeMux()
-	// No capabilities route → the probe 404s and the fallback runs.
-	mux.HandleFunc("GET /v2/ns/app/manifests/{reference}", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Docker-Content-Digest", testManifestDigest)
-		w.Header().Set("Content-Type", "application/vnd.oci.image.index.v1+json")
-		_, _ = w.Write([]byte(indexPayload))
-	})
-	mux.HandleFunc("PUT /v2/ns2/app2/manifests/{reference}", func(w http.ResponseWriter, _ *http.Request) {
-		manifestPuts++
-		w.WriteHeader(201)
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	_, err := ociCopyImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
-		ociRef{Repo: "ns/app", Tag: "latest"}, ociRef{Repo: "ns2/app2", Tag: "stable"}, "")
-	if err == nil {
-		t.Fatal("expected a multi-arch index copy to be refused in the fallback")
+// TestOCICopyRetagRefuseUnadvertisedCapability: a registry that does not
+// advertise the fast path (capabilities route missing, or advertising other
+// APIs only) is refused with a message naming the missing capability, and
+// receives no write request — no fast-path POST, no blob mount, no manifest PUT.
+func TestOCICopyRetagRefuseUnadvertisedCapability(t *testing.T) {
+	cases := []struct {
+		name       string
+		advertise  func(mux *http.ServeMux)
+		run        func(srv *httptest.Server) error
+		capability string
+	}{
+		{
+			name:       "copy without a capabilities route",
+			advertise:  func(*http.ServeMux) {},
+			capability: "copy/v1",
+			run: func(srv *httptest.Server) error {
+				_, err := ociCopyImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
+					ociRef{Repo: "ns/app", Tag: "latest"}, ociRef{Repo: "ns2/app2", Tag: "stable"}, "")
+				return err
+			},
+		},
+		{
+			name:       "copy advertising only tag-digest/v1",
+			advertise:  func(mux *http.ServeMux) { serveCapabilities(mux, "tag-digest/v1") },
+			capability: "copy/v1",
+			run: func(srv *httptest.Server) error {
+				_, err := ociCopyImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
+					ociRef{Repo: "ns/app", Digest: testManifestDigest}, ociRef{Repo: "ns2/app2", Tag: "stable"}, "")
+				return err
+			},
+		},
+		{
+			name:       "retag without a capabilities route",
+			advertise:  func(*http.ServeMux) {},
+			capability: "tag-digest/v1",
+			run: func(srv *httptest.Server) error {
+				_, err := ociRetagImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
+					ociRef{Repo: "ns/app", Digest: testManifestDigest}, []string{"stable", "v2"}, "")
+				return err
+			},
+		},
+		{
+			name:       "retag advertising only copy/v1",
+			advertise:  func(mux *http.ServeMux) { serveCapabilities(mux, "copy/v1") },
+			capability: "tag-digest/v1",
+			run: func(srv *httptest.Server) error {
+				_, err := ociRetagImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
+					ociRef{Repo: "ns/app", Tag: "latest"}, []string{"stable"}, "")
+				return err
+			},
+		},
 	}
-	if !strings.Contains(err.Error(), "multi-arch") {
-		t.Errorf("error = %q, want it to mention multi-arch", err.Error())
-	}
-	if manifestPuts != 0 {
-		t.Errorf("fallback wrote %d manifests for a refused index, want 0", manifestPuts)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var writes []string
+			mux := http.NewServeMux()
+			tc.advertise(mux)
+			serveManifest(mux)
+			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet && r.Method != http.MethodHead {
+					writes = append(writes, r.Method+" "+r.URL.Path)
+				}
+				w.WriteHeader(404)
+			})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			err := tc.run(srv)
+			if err == nil {
+				t.Fatal("expected the registry to be refused")
+			}
+			want := "this registry does not advertise " + tc.capability
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %q, want it to contain %q", err.Error(), want)
+			}
+			if len(writes) != 0 {
+				t.Errorf("refused registry received write requests: %v", writes)
+			}
+		})
 	}
 }
 
@@ -449,50 +363,26 @@ func TestOCIUnknownSubcommandNamesRevert(t *testing.T) {
 	}
 }
 
-// TestOCIRetagCarriesSourceRef proves the provenance header reaches both the
-// fast path and the manifest-PUT fallback, so a move is attributable regardless
-// of which path the registry drives.
+// TestOCIRetagCarriesSourceRef proves the provenance header reaches the fast
+// path, so a move is attributable.
 func TestOCIRetagCarriesSourceRef(t *testing.T) {
-	t.Run("fast path", func(t *testing.T) {
-		var got string
-		mux := http.NewServeMux()
-		serveCapabilities(mux, "tag-digest/v1")
-		mux.HandleFunc("POST /v2/_putnami/tag-digest", func(w http.ResponseWriter, r *http.Request) {
-			got = r.Header.Get(ociSourceRefHeader)
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
-		})
-		srv := httptest.NewServer(mux)
-		defer srv.Close()
-
-		if _, err := ociRetagImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
-			ociRef{Repo: "ns/app", Digest: testManifestDigest}, []string{"stable"}, "sha/abc"); err != nil {
-			t.Fatalf("retag: %v", err)
-		}
-		if got != "sha/abc" {
-			t.Errorf("%s = %q, want sha/abc", ociSourceRefHeader, got)
-		}
+	var got string
+	mux := http.NewServeMux()
+	serveCapabilities(mux, "tag-digest/v1")
+	mux.HandleFunc("POST /v2/_putnami/tag-digest", func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get(ociSourceRefHeader)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
 
-	t.Run("manifest put fallback", func(t *testing.T) {
-		var got string
-		mux := http.NewServeMux()
-		serveCapabilities(mux)
-		serveManifest(mux)
-		mux.HandleFunc("PUT /v2/{ns}/{name}/manifests/{reference}", func(w http.ResponseWriter, r *http.Request) {
-			got = r.Header.Get(ociSourceRefHeader)
-			w.WriteHeader(201)
-		})
-		srv := httptest.NewServer(mux)
-		defer srv.Close()
-
-		if _, err := ociRetagImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
-			ociRef{Repo: "ns/app", Digest: testManifestDigest}, []string{"stable"}, "sha/abc"); err != nil {
-			t.Fatalf("retag: %v", err)
-		}
-		if got != "sha/abc" {
-			t.Errorf("%s = %q, want sha/abc", ociSourceRefHeader, got)
-		}
-	})
+	if _, err := ociRetagImage(context.Background(), srv.Client(), srv.URL, "jwt-token",
+		ociRef{Repo: "ns/app", Digest: testManifestDigest}, []string{"stable"}, "sha/abc"); err != nil {
+		t.Fatalf("retag: %v", err)
+	}
+	if got != "sha/abc" {
+		t.Errorf("%s = %q, want sha/abc", ociSourceRefHeader, got)
+	}
 }
 
 // TestResolveOCICredentialsUsesMaterializedLeaseDirectly: a short-lived
@@ -577,9 +467,8 @@ func TestOCIServerAdvertisesProbesWithoutCredential(t *testing.T) {
 }
 
 // TestOCIServerAdvertisesDegradesToBaseline pins the probe's fail-safe
-// direction: every answer it cannot trust reads as baseline-only, so the caller
-// drives the standard distribution API instead of a fast path the registry
-// never promised.
+// direction: every answer it cannot trust reads as not advertised, so the caller
+// refuses the verb instead of calling a fast path the registry never promised.
 func TestOCIServerAdvertisesDegradesToBaseline(t *testing.T) {
 	cases := []struct {
 		name   string

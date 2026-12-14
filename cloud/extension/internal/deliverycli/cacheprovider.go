@@ -65,7 +65,7 @@ type providerSession struct {
 	workspaceRoot string
 	logw          io.Writer
 	// managedCacheURL is the cache URL a linked workspace with no
-	// .putnami/cache.json reads (see linkedCacheDefault): DefaultCacheURL,
+	// .putnami/cache.json reads (see linkedCacheDefault): defaultCacheURL,
 	// which a test replaces with its own server.
 	managedCacheURL string
 
@@ -216,7 +216,7 @@ func newProviderSession(workspaceRoot string, logw io.Writer) *providerSession {
 	s := &providerSession{
 		workspaceRoot:   workspaceRoot,
 		logw:            logw,
-		managedCacheURL: DefaultCacheURL,
+		managedCacheURL: defaultCacheURL,
 		ctx:             ctx,
 		cancel:          cancel,
 		known:           make(map[string]bool),
@@ -770,7 +770,7 @@ func sessionModeLine(mode, intent, configured cache.Mode, hosted bool) string {
 	case intent.Valid():
 		source = "requested by the run"
 	case configured.Valid():
-		source = "configured in " + CacheFileRelative + " or " + remotecache.ModeEnv
+		source = "configured in " + cacheFileRelative + " or " + remotecache.ModeEnv
 	case hosted:
 		source = "the hosted run default"
 	}
@@ -967,9 +967,7 @@ func buildCacheConfig(workspaceRoot, managedURL string) builtCacheConfig {
 // cache write never happens, and remote caching stays dark until a later
 // install re-writes the file. Rather than depend on that fragile write, resolve
 // the same managed endpoint + token source the writer would have persisted, so
-// a linked worktree caches from its first build. This mirrors how
-// clicore.ReadCloudLink treats the committed manifest link as primary and
-// .putnami/cloud-link.json as a regenerable cache.
+// a linked worktree caches from its first build.
 //
 // It only fills a genuinely empty URL, so an explicit config (including a
 // `cloud cache disable` that sets enabled:false with the URL kept) and the
@@ -985,9 +983,8 @@ func linkedCacheDefault(cfg *remotecache.Config, workspaceRoot, managedURL strin
 	}
 }
 
-// workspaceLinked reports whether this workspace is bound to a Cloud workspace,
-// resolving the committed manifest link (primary) then the local
-// cloud-link.json cache. It uses the same resolver `cloud token --for cache`
+// workspaceLinked reports whether this workspace is bound to a Cloud workspace
+// by its committed manifest link. It uses the same resolver `cloud token --for cache`
 // relies on, so a synthesized cache config is only ever handed a token source
 // that can actually mint a bearer.
 func workspaceLinked(workspaceRoot string) bool {

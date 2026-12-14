@@ -115,15 +115,10 @@ tokens are stored in the standard Putnami CLI credential file:
 
 The cloud workspace config is persisted in the root Putnami manifest under
 `options["@putnami/cloud"].workspace` (`putnami.workspace.json` for monorepos,
-or root `putnami.json` for single-project workspaces). The CLI also writes the
-legacy local cache for compatibility:
+or root `putnami.json` for single-project workspaces). That committed link is
+the only one the CLI reads.
 
-```text
-.putnami/cloud-link.json
-```
-
-The root manifest is the source-controlled workspace binding. The local cache
-exists only for older tooling and for faster workspace-root discovery. Setup
+The root manifest is the source-controlled workspace binding. Setup
 updates are surgical: the CLI inserts or replaces only
 `options["@putnami/cloud"].workspace` and preserves the existing manifest key
 order and formatting outside that object.
@@ -131,7 +126,7 @@ order and formatting outside that object.
 ## Auth and workspace model
 
 `putnami cloud login` creates one global CLI session for the user. It does not
-select a workspace, and it ignores a legacy `--workspace` flag.
+select a workspace.
 Repository targeting is explicit:
 
 ```bash
@@ -765,7 +760,7 @@ input it reads changes:
   `conf/env.prod.yaml`, `conf/.env.prod.yaml`, and the same two production
   files under `.gen/conf/`
 - the workspace Cloud link: `putnami.workspace.json` without its extension
-  pins, the root `putnami.json` and `.putnami/cloud-link.json`. The step
+  pins and the root `putnami.json`. The step
   declares `extensionPins: none`, so moving another extension's pin alone does
   not run it again; moving the pin of `@putnami/cloud` runs it again when the
   build it installs is another, through the extension's code below
@@ -1480,8 +1475,7 @@ that reported test cases is partial.
 
 1. First positional after the verb (for example `putnami cloud config apps/auth-server`). This matches the native `putnami build <app>` convention. For `secrets`, project-wide commands use the positional after the subverb (`putnami cloud secrets list apps/auth-server`), and key commands use `<app> <key>` (`putnami cloud secrets set apps/auth-server database.password --from-stdin`).
 2. Walked up from the current directory until the nearest workload project (the same resolution the native CLI uses). `cd apps/auth-server && putnami cloud config` resolves `apps/auth-server` automatically.
-3. Legacy fallback: a top-level `putnami.json` at the workspace root (for single-project workspaces).
-4. Error: `could not determine app; pass it as the first positional or cd into a workload directory`.
+3. Error: `could not determine app; pass it as the first positional or cd into a workload directory`.
 
 A project answers to the name the workspace gives it: the `name` of its
 `putnami.json`, else its provider's name (a Composer package, for example),
@@ -1516,9 +1510,8 @@ the root manifest name. Only the data needed to connect this repository to its
 workspace is committed to the root manifest: the workspace id, plus the
 control-plane URL when it differs from the public default
 (`https://api.putnami.cloud`). The full resolved set (workspace id, control-plane
-URL, default environment, display name, and repository) is mirrored to
-`.putnami/cloud-link.json` for the legacy read path and faster workspace-root
-discovery. Setup is the one-stop "configure this repository for Cloud"
+URL, default environment, display name, and repository) is what setup reports.
+Setup is the one-stop "configure this repository for Cloud"
 entrypoint: it also provisions every workspace-local feature, the remote build
 cache included (see [Build cache](#build-cache)). Pass `--no-cache` to skip
 cache provisioning and leave any existing `.putnami/cache.json` untouched.
@@ -1546,7 +1539,7 @@ note and exits `0`.
 `putnami install` also runs the Cloud extension's workspace installer. When the
 root manifest already records `options["@putnami/cloud"].workspace`, the
 installer restores workspace-local Cloud state without a control-plane call:
-`.putnami/cloud-link.json`, `.putnami/cache.json` when missing, and the
+`.putnami/cache.json` when missing, and the
 non-secret registry endpoint index in `~/.putnami/registries.json`. It cannot
 write a registry token source until an exact owner and package target is known.
 If the root manifest is not linked, installation returns a successful skip even
@@ -1615,7 +1608,7 @@ one, switch its consumers to it, verify them, then revoke the old one.
 
 `putnami cloud packages` administers the linked workspace's namespace
 bindings and release-history grants. It never accepts an owner override:
-`.putnami/cloud-link.json` selects the owner, and the serving domain verifies
+the workspace link selects the owner, and the serving domain verifies
 the signed-in user's authority.
 
 - `packages status [<protocol>]` checks each npm, go, oci and put namespace
@@ -1692,9 +1685,9 @@ destination is `<repo>[:tag]` (the manifest keeps its digest). Both verbs probe
 (`/v2/_putnami/copy` and `/v2/_putnami/tag-digest`) when advertised. That is a
 pure metadata operation within the shared content-addressed store, so no blob
 bytes move and a multi-arch image index is copied whole (every child platform
-manifest comes along). Against a registry that does not advertise the
-capability they fall back to the standard distribution API (cross-repository
-blob mount and manifest PUT; a multi-arch index is refused there). Credentials
+manifest comes along). A registry that does not advertise the capability is
+refused with `this registry does not advertise copy/v1` (or `tag-digest/v1`),
+and nothing is written to it. Credentials
 flow through the same registry token seam as `cloud token --for oci`, never
 provider credentials.
 

@@ -14,14 +14,13 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 )
 
-// CacheFileRelative is the workspace-root-relative path to the remote build
-// cache config the native CLI reads. It sits next to the workspace link so a
-// single `.putnami/` directory holds all workspace-local Cloud state.
-const CacheFileRelative = ".putnami/cache.json"
+// cacheFileRelative is the workspace-root-relative path to the remote build
+// cache config the native CLI reads.
+const cacheFileRelative = ".putnami/cache.json"
 
-// DefaultCacheURL is the managed remote build cache endpoint. It matches the
+// defaultCacheURL is the managed remote build cache endpoint. It matches the
 // cache-server's configured JWT audience host (cache.putnami.cloud).
-const DefaultCacheURL = "https://cache.putnami.cloud"
+const defaultCacheURL = "https://cache.putnami.cloud"
 
 // CacheConfig is the on-disk shape of .putnami/cache.json. It carries no
 // secret — only a token *source* the native CLI runs to obtain a bearer. The
@@ -82,7 +81,7 @@ func requestedCacheMode(params map[string]any, env map[string]string) (string, e
 // the managed default, trimming a trailing slash so the stored base URL is
 // canonical.
 func cacheURLOrDefault(params map[string]any, env map[string]string) string {
-	return clicore.TrimURL(clicore.FirstString(clicore.StringParam(params, "cache-url", "cacheUrl"), clicore.EnvGet(env, "PUTNAMI_CACHE_URL"), DefaultCacheURL))
+	return clicore.TrimURL(clicore.FirstString(clicore.StringParam(params, "cache-url", "cacheUrl"), clicore.EnvGet(env, "PUTNAMI_CACHE_URL"), defaultCacheURL))
 }
 
 // BuildCacheConfig assembles the cache config `cloud setup` persists. The
@@ -150,7 +149,7 @@ func (c *CacheConfig) tokenSourceText() string {
 // CachePath resolves the workspace-local cache config path. Exported because the
 // retained aggregator summarizes the persisted config across the domain boundary.
 func CachePath(workspaceRoot string) string {
-	return filepath.Join(workspaceRoot, CacheFileRelative)
+	return filepath.Join(workspaceRoot, cacheFileRelative)
 }
 
 // ReadCacheConfig loads .putnami/cache.json. A missing file is not an error —

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.putnami.dev/app"
+	configloader "go.putnami.dev/config"
 	putnami_http "go.putnami.dev/http"
 	"go.putnami.dev/logger"
 
@@ -57,7 +58,7 @@ func TestActivatedTelemetryPresentsTheBootTokenOnEverySignal(t *testing.T) {
 	}
 	t.Cleanup(func() { collectorBearer = previous })
 
-	if _, err := cloudruntime.DiscoverPreparedBootSource().Load(); err != nil {
+	if _, err := configloader.Load(configloader.Config[struct{}]("boot")); err != nil {
 		t.Fatalf("boot: %v", err)
 	}
 
@@ -128,7 +129,7 @@ func TestActivatedTelemetryKeepsTheTokenFromOtherCollectors(t *testing.T) {
 		} {
 			t.Setenv(name, value)
 		}
-		if _, err := cloudruntime.DiscoverPreparedBootSource().Load(); err != nil {
+		if _, err := configloader.Load(configloader.Config[struct{}]("boot")); err != nil {
 			t.Fatalf("boot: %v", err)
 		}
 		if _, held := cloudruntime.DefaultWorkloadTokens().Token(); !held {

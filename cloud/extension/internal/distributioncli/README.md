@@ -51,7 +51,7 @@ The package has no sub-packages. Files group by concern:
 - **Release sets:** `release_set.go`, `archive_release_plan.go`, and `channels.go` (`channels set`).
 - **Status:** `registries_status.go`, `channels_status.go` and `packages_status.go` build the status node of `registries status`, `channels status` and `packages status`. Each has a pure `...StatusNodeFrom` fold that its tests drive.
 - **Publishing:** `publish_archives.go`, `publish_migration.go` (Config member publication), `publish_deployment_member.go` (deployment member publication), `publish_site_content.go`, `publish_site_content_member.go`, `put_publish_client.go` (blob upload, atomic publish, channel move and manifest readback through put-server's generated client), `publication_outbox.go` (publication-v1 outbox packing), `validate_site_content.go`, `site_content_source.go` (the tree a site's sections are read from), and `site_content_generated.go` (the generated-section declaration and `generate-site-content`).
-- **OCI:** `oci.go` probes the registry's `/v2/_putnami/capabilities`. `copy` and `retag` fall back to the standard distribution API when the registry does not advertise a fast path. `revert` has no fallback, because it needs the registry's recorded tag-move history.
+- **OCI:** `oci.go` probes the registry's `/v2/_putnami/capabilities`. `copy`, `retag` and `revert` each require the registry to advertise their capability (`copy/v1`, `tag-digest/v1`, `revert/v1`) and refuse a registry that does not, before any write.
 
 ## Dependencies
 
@@ -64,8 +64,9 @@ hand-written HTTP: the `_putnami` fast paths of oci-server in `oci.go`
 (`copy`, `tag-digest` and `revert`). oci-server's contract does not yet
 describe them fully, so
 [`clientgen.framework.json`](../../clientgen.framework.json) claims that call
-site as `pending-provider-contract`. The standard OCI distribution fallback is
-listed in [`clientgen.external.json`](../../clientgen.external.json).
+site as `pending-provider-contract`. The standard OCI manifest read that
+resolves a tag to its digest is listed in
+[`clientgen.external.json`](../../clientgen.external.json).
 
 Shared IO, auth, and flag handling come from `internal/clicore`.
 

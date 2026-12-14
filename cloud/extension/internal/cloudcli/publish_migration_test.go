@@ -229,7 +229,8 @@ func TestMigrationSelectionFailsClosedOnMissingOrMismatchedPlan(t *testing.T) {
 
 func TestEmitMigrationPublishedMemberUsesNativeArtifactEnvelope(t *testing.T) {
 	digest := "sha256:" + strings.Repeat("a", 64)
-	accepted := &datacli.PublishedMigration{Member: datacli.MigrationMember{Ecosystem: "put", Coordinate: "owner/app", Version: "1", ArtifactDigest: digest}}
+	accepted := &datacli.PublishedMigration{}
+	accepted.Member.Ecosystem, accepted.Member.Coordinate, accepted.Member.Version, accepted.Member.ArtifactDigest = "put", "owner/app", "1", digest
 	var event map[string]any
 	err := emitMigrationPublishedMember(clicore.IO{Artifact: func(id, name, kind, _ string, data map[string]any) error {
 		if id != "migration-owner-app" || name != "owner/app" || kind != extensionproto.PublishedMemberEventKind {

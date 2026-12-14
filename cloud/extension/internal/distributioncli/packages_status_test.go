@@ -57,7 +57,8 @@ func TestPackagesStatusNodeFromMapsEveryProtocol(t *testing.T) {
 
 // packagesFixture is a linked workspace. Its putnami.ci.json declares the
 // namespace acme, an environment and the npm registry, and
-// putnami.workspace.json publishes images under oci.putnami.dev/images.
+// putnami.workspace.json publishes images under oci.putnami.dev/images and
+// carries the workspace link.
 func packagesFixture(t *testing.T) (string, map[string]string, clicore.IO) {
 	t.Helper()
 	root, env, ioctx := distributionWorkflowFixture(t)
@@ -65,7 +66,8 @@ func packagesFixture(t *testing.T) (string, map[string]string, clicore.IO) {
 		ciproto.Filename: `{"version": 3, "commands": ["lint"],
   "distribution": {"namespace": "acme", "registries": {"npm": {}}},
   "envs": {"prod": {"channel": "stable"}}}`,
-		"putnami.workspace.json": `{"name": "acme", "registries": {"oci": {"publish": "oci.putnami.dev/images"}}}`,
+		"putnami.workspace.json": `{"name": "acme", "registries": {"oci": {"publish": "oci.putnami.dev/images"}},
+  "options": {"@putnami/cloud": {"workspace": {"workspace_id": "ws-consumer", "control_plane_url": "https://control.example"}}}}`,
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {

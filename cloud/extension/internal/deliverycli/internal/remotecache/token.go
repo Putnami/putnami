@@ -77,12 +77,12 @@ const (
 	TokenClassCloudEnv TokenClass = "cloud-env"
 )
 
-// Renewable reports whether a REFUSED bearer of this class can be replaced by
+// renewable reports whether a REFUSED bearer of this class can be replaced by
 // re-invoking its source. Only sources the runner can re-run qualify. A static
 // env token and an opaque resolver cannot be re-minted, so "refreshing" one
 // would resend the same rejected bytes — a fake refresh that costs a round trip
 // and proves nothing.
-func (c TokenClass) Renewable() bool {
+func (c TokenClass) renewable() bool {
 	switch c {
 	case TokenClassCommand, TokenClassURL, TokenClassMetadata:
 		return true

@@ -36,24 +36,24 @@ func storeFreshAuth(t *testing.T, home, issuer string) {
 	})
 }
 
-// linkWorkspace writes the .putnami/cloud-link.json `putnami cloud setup`
-// leaves in a repository linked to workspace ws-acme, and returns the
+// linkWorkspace commits the workspace link `putnami cloud setup` leaves in the
+// manifest of a repository linked to workspace ws-acme, and returns the
 // repository root.
 func linkWorkspace(t *testing.T, name string) string {
 	t.Helper()
 	root := t.TempDir()
 	data, err := json.Marshal(map[string]any{
-		"workspace_id": "ws-acme", "workspace_name": name,
-		"control_plane_url": "https://api.example.test", "environment": "prod", "version": 1,
+		"name": "test-workspace",
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
+			"workspace_id": "ws-acme", "workspace_name": name,
+			"control_plane_url": "https://api.example.test", "environment": "prod", "version": 1,
+		}}},
 	})
 	if err != nil {
-		t.Fatalf("marshal link: %v", err)
+		t.Fatalf("marshal manifest: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(root, ".putnami", "cloud-link.json"), data, 0o600); err != nil {
-		t.Fatalf("write link: %v", err)
+	if err := os.WriteFile(filepath.Join(root, "putnami.workspace.json"), data, 0o600); err != nil {
+		t.Fatalf("write manifest: %v", err)
 	}
 	return root
 }

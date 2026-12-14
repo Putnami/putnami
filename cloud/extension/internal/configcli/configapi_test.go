@@ -70,7 +70,7 @@ func TestConfigAPI_SchemaInvalidEnvelopeSurfacesMessageAndDetails(t *testing.T) 
 	ioctx, _, _ := commonIO(t, home, &http.Client{Transport: fake})
 	ioctx.Env["PUTNAMI_WORKSPACE_ROOT"] = workspaceRoot
 
-	err := runPublishConfig(ioctx, nil)
+	err := runPublishConfig(ioctx, []string{"my-app"})
 	if err == nil {
 		t.Fatal("expected schema error")
 	}
@@ -100,7 +100,7 @@ func TestConfigAPI_SchemaNotRegisteredCodeDrivesPublishHint(t *testing.T) {
 	ioctx, _, _ := commonIO(t, home, &http.Client{Transport: fake})
 	ioctx.Env["PUTNAMI_WORKSPACE_ROOT"] = workspaceRoot
 
-	err := runPublishConfig(ioctx, nil)
+	err := runPublishConfig(ioctx, []string{"my-app"})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -128,7 +128,7 @@ func TestConfigAPI_OtherRefusalCarriesNoSchemaHint(t *testing.T) {
 	ioctx, _, _ := commonIO(t, home, &http.Client{Transport: fake})
 	ioctx.Env["PUTNAMI_WORKSPACE_ROOT"] = workspaceRoot
 
-	err := runPublishConfig(ioctx, nil)
+	err := runPublishConfig(ioctx, []string{"my-app"})
 	if err == nil {
 		t.Fatal("expected error")
 	}

@@ -204,38 +204,14 @@
           "path": "cloud/extension/internal/distributioncli/oci.go",
           "transport": "http",
           "symbol": "http.NewRequestWithContext",
-          "fingerprint": "109fbe31674a3e82b1ac70835fe41c1027ec31848ac93164e00ee59147fbe0cc"
-        },
-        {
-          "path": "cloud/extension/internal/distributioncli/oci.go",
-          "transport": "http",
-          "symbol": "http.NewRequestWithContext",
-          "fingerprint": "33e76c0473ff9037e4e71accf326140f0d148f96e9216921258d1bebb84a010d"
-        },
-        {
-          "path": "cloud/extension/internal/distributioncli/oci.go",
-          "transport": "http",
-          "symbol": "http.NewRequestWithContext",
-          "fingerprint": "54d425abd69c945ef2aa4fe09eeb37172bdc215f288ddc1a3ecf82877357096f"
-        },
-        {
-          "path": "cloud/extension/internal/distributioncli/oci.go",
-          "transport": "http",
-          "symbol": "http.NewRequestWithContext",
-          "fingerprint": "d7f4c7e258e35032e04c86a67e3f4a21766aaedf90d7ee09b3b7cfc3a35ed901"
-        },
-        {
-          "path": "cloud/extension/internal/distributioncli/oci.go",
-          "transport": "http",
-          "symbol": "http.NewRequestWithContext",
-          "fingerprint": "dcb7cf6a783bfeb1f261e86af5ca34205604ab9102ae75b6e0809e2f21faae68"
+          "fingerprint": "78914739d5f196b50138cb94322ab26ad76de2881b454b456ad798b53c437c95"
         }
       ],
       "owner": "@putnami/cloud-extension",
       "tests": [
         "cloud/extension/internal/distributioncli/oci_test.go"
       ],
-      "reason": "Standard OCI distribution leg (manifests, blobs, uploads, mounts) against the configured registry; the standard is the authority even when a Putnami registry serves it."
+      "reason": "Standard OCI distribution manifest read that resolves a tag to its digest against the configured registry; the standard is the authority even when a Putnami registry serves it."
     },
     {
       "authority": "OpenID Connect Core 1.0 section 5.3 (UserInfo endpoint)",

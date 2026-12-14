@@ -93,10 +93,10 @@ var delegatedReadTools = map[string]string{
 	"db":      "list_databases",
 }
 
-// DelegatedReadTool is the MCP read tool for what a command or status entry
+// delegatedReadTool is the MCP read tool for what a command or status entry
 // reads, "" when none reads it. name is the command (`logs`, `ci`) or the
 // status entry id (`ci`, `env.production`); a dotted id is read by its root.
-func DelegatedReadTool(name string) string {
+func delegatedReadTool(name string) string {
 	root, _, _ := strings.Cut(strings.TrimSpace(name), ".")
 	return delegatedReadTools[root]
 }
@@ -139,7 +139,7 @@ func DelegatedRefusal(err error, name string) error {
 	if status == 0 {
 		return err
 	}
-	tool := DelegatedReadTool(name)
+	tool := delegatedReadTool(name)
 	message := fmt.Sprintf("refused (%s): this session is delegated through an MCP connection (%s) for workspace %s, and its token admits only the routes delegated to that connection",
 		StatusLine(status), delegation.Actor, delegation.WorkspaceID)
 	if cred := usedCredential.Load(); cred != nil && cred.TokenSet && cred.Stored {

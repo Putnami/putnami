@@ -25,22 +25,6 @@ func TestReleaseTable_ShowsAction(t *testing.T) {
 	}
 }
 
-// TestDeployReleaseMessage_SkipVsRoll pins that the single-project line tells the
-// truth: a digest-travel skip says "Unchanged", a real rollout says "Deployed".
-func TestDeployReleaseMessage_SkipVsRoll(t *testing.T) {
-	roll := deployReleaseMessage("ws-acme", "accounts/workloads/auth-server", "prod", "Ready", "rel_x",
-		map[string]any{"url": "https://a.example", "revision": "rev-2", "action": "roll"})
-	if !strings.Contains(roll, "Deployed") {
-		t.Errorf("roll message = %q, want it to say Deployed", roll)
-	}
-
-	skip := deployReleaseMessage("ws-acme", "accounts/workloads/auth-server", "prod", "Ready", "rel_x",
-		map[string]any{"url": "https://a.example", "revision": "rev-1", "action": "skip"})
-	if !strings.Contains(skip, "Unchanged") {
-		t.Errorf("skip message = %q, want it to say Unchanged", skip)
-	}
-}
-
 // TestReleaseFollowUp_NamesCommandsOnFailure pins that a Partial/Failed release's
 // human output names both follow-up commands (per failed project): the logs
 // `--since deploy:last --level error` line and the `deploy status <release-id>`
@@ -52,7 +36,7 @@ func TestReleaseFollowUp_NamesCommandsOnFailure(t *testing.T) {
 		{Name: "config/server", Status: "Failed", Action: "roll"},
 	}
 
-	failed := releaseFollowUp(ctx, "Partial", "rel_x", results, "", false)
+	failed := releaseFollowUp(ctx, "Partial", "rel_x", results, nil, false)
 	for _, want := range []string{
 		"putnami cloud logs config/server --env prod --since deploy:last --level error",
 		"putnami cloud deploy status rel_x",
@@ -66,16 +50,16 @@ func TestReleaseFollowUp_NamesCommandsOnFailure(t *testing.T) {
 		t.Errorf("follow-up should not name the Ready project:\n%s", failed)
 	}
 
-	if got := releaseFollowUp(ctx, "Ready", "rel_x", results, "", false); got != "" {
+	if got := releaseFollowUp(ctx, "Ready", "rel_x", results, nil, false); got != "" {
 		t.Errorf("Ready release must add no follow-up, got %q", got)
 	}
 }
 
-// TestReleaseFollowUp_SingleTargetFallbackApp: a Failed single-target release with
-// no per-project row still names the logs follow-up using the release's own app.
+// TestReleaseFollowUp_SingleTargetFallbackApp: a Failed release with no
+// per-project row still names the logs follow-up using the release's own apps.
 func TestReleaseFollowUp_SingleTargetFallbackApp(t *testing.T) {
 	ctx := &deployCtx{WorkspaceContext: &clicore.WorkspaceContext{WorkspaceID: "ws-acme"}, environment: "staging"}
-	got := releaseFollowUp(ctx, "Failed", "rel_y", nil, "payments/workloads/api", false)
+	got := releaseFollowUp(ctx, "Failed", "rel_y", nil, []string{"payments/workloads/api"}, false)
 	if !strings.Contains(got, "putnami cloud logs payments/workloads/api --env staging --since deploy:last --level error") {
 		t.Errorf("fallback-app logs line missing:\n%s", got)
 	}
@@ -91,7 +75,7 @@ func TestReleaseFollowUp_SingleTargetFallbackApp(t *testing.T) {
 // failed yet). Ready still adds nothing.
 func TestReleaseFollowUp_ProvisioningNamesStatusCommand(t *testing.T) {
 	ctx := &deployCtx{WorkspaceContext: &clicore.WorkspaceContext{WorkspaceID: "ws-acme"}, environment: "prod"}
-	got := releaseFollowUp(ctx, "Provisioning", "rel_x", nil, "payments/workloads/api", false)
+	got := releaseFollowUp(ctx, "Provisioning", "rel_x", nil, []string{"payments/workloads/api"}, false)
 	if !strings.Contains(got, "putnami cloud deploy status rel_x") {
 		t.Errorf("Provisioning follow-up must name the status command:\n%s", got)
 	}
@@ -101,7 +85,7 @@ func TestReleaseFollowUp_ProvisioningNamesStatusCommand(t *testing.T) {
 	if strings.Contains(got, "--since deploy:last") {
 		t.Errorf("Provisioning follow-up must not emit failure-logs guidance:\n%s", got)
 	}
-	if empty := releaseFollowUp(ctx, "Ready", "rel_x", nil, "", false); empty != "" {
+	if empty := releaseFollowUp(ctx, "Ready", "rel_x", nil, nil, false); empty != "" {
 		t.Errorf("Ready release must add no follow-up, got %q", empty)
 	}
 }
@@ -113,7 +97,7 @@ func TestReleaseFollowUp_ProvisioningNamesStatusCommand(t *testing.T) {
 // solely to `deploy status <release-id>`.
 func TestReleaseFollowUp_TimedOutWaitOmitsRerun(t *testing.T) {
 	ctx := &deployCtx{WorkspaceContext: &clicore.WorkspaceContext{WorkspaceID: "ws-acme"}, environment: "prod"}
-	got := releaseFollowUp(ctx, "Provisioning", "rel_x", nil, "payments/workloads/api", true)
+	got := releaseFollowUp(ctx, "Provisioning", "rel_x", nil, []string{"payments/workloads/api"}, true)
 	if !strings.Contains(got, "putnami cloud deploy status rel_x") {
 		t.Errorf("timed-out --wait follow-up must still name the status command:\n%s", got)
 	}
@@ -122,12 +106,12 @@ func TestReleaseFollowUp_TimedOutWaitOmitsRerun(t *testing.T) {
 	}
 }
 
-// TestDeployReleaseMessage_ProvisioningNotYetApplied pins that the single-target
-// Provisioning line labels the outcome accepted-but-not-applied rather than
-// reading as a completed deploy, and keeps the "still provisioning" phrase the
-// wait-timeout render asserts on.
-func TestDeployReleaseMessage_ProvisioningNotYetApplied(t *testing.T) {
-	msg := deployReleaseMessage("ws-acme", "payments/workloads/api", "prod", "Provisioning", "rel_x", map[string]any{})
+// TestReleaseAcceptedLine_ProvisioningNotYetApplied pins that a Provisioning
+// release is labeled accepted-but-not-applied rather than reading as a
+// completed deploy, keeps the "still provisioning" phrase the wait-timeout
+// render asserts on, and that a settled release gets no such line.
+func TestReleaseAcceptedLine_ProvisioningNotYetApplied(t *testing.T) {
+	msg := releaseAcceptedLine("Provisioning")
 	if !strings.Contains(msg, "not yet applied") {
 		t.Errorf("Provisioning message must label the outcome not-yet-applied:\n%s", msg)
 	}
@@ -136,6 +120,9 @@ func TestDeployReleaseMessage_ProvisioningNotYetApplied(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToLower(msg), "still provisioning") {
 		t.Errorf("Provisioning message should still say 'still provisioning':\n%s", msg)
+	}
+	if got := releaseAcceptedLine("Ready"); got != "" {
+		t.Errorf("Ready release must add no accepted line, got %q", got)
 	}
 }
 

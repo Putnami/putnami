@@ -1061,7 +1061,7 @@
         },
         "app": {
           "type": "string",
-          "description": "For `db migrations publish`: app name; defaults to the workspace-root putnami.json name."
+          "description": "For `db migrations publish`: app name; defaults to the project of the working directory."
         },
         "bundle-from": {
           "type": "string",
@@ -1223,7 +1223,7 @@
         },
         "app": {
           "type": "string",
-          "description": "App name; defaults to the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "archives-from": {
           "type": "string",
@@ -2080,7 +2080,7 @@
       "flags": {
         "app": {
           "type": "string",
-          "description": "App name; defaults to the cwd project or the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "auth-url": {
           "type": "string",
@@ -2142,7 +2142,7 @@
       "flags": {
         "app": {
           "type": "string",
-          "description": "App name; defaults to the cwd project or the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "auth-url": {
           "type": "string",
@@ -2207,7 +2207,7 @@
       "flags": {
         "app": {
           "type": "string",
-          "description": "App name; defaults to the cwd project or the workspace-root putnami.json name."
+          "description": "App name; defaults to the project of the working directory."
         },
         "auth-url": {
           "type": "string",
@@ -2483,7 +2483,7 @@
         },
         "app": {
           "type": "string",
-          "description": "For `config publish`: app name; defaults to the workspace-root putnami.json name."
+          "description": "For `config publish`: app name; defaults to the project of the working directory."
         }
       },
       "run": [
@@ -3141,7 +3141,7 @@
         "manifest": {"from": "project", "files": ["putnami.jso[n]"]},
         "schema": {"from": "project", "files": ["schema/config.json", "schema/config-authored-fields.json", ".gen/config-schema.json"]},
         "values": {"from": "project", "files": ["conf/env.yaml", "conf/.env.yaml", "conf/env.prod.yaml", "conf/.env.prod.yaml", ".gen/conf/env.prod.yaml", ".gen/conf/.env.prod.yaml"]},
-        "cloud-link": {"from": "workspace", "files": ["putnami.workspace.json", "putnami.json", ".putnami/cloud-link.json"]},
+        "cloud-link": {"from": "workspace", "files": ["putnami.workspace.json", "putnami.json"]},
         "app": {"from": "params"},
         "appName": {"from": "params"},
         "schema-from": {"from": "params"},

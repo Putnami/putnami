@@ -33,7 +33,7 @@ func TestPreparedBootSourcePinsOriginPathTokenAndExactIntegers(t *testing.T) {
 	}))
 	defer server.Close()
 
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL + "/caller/path?redirect=https://attacker.invalid",
 		Audience:  "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: -1,
@@ -67,7 +67,7 @@ func TestPreparedBootSourceDoesNotRedirectCredentials(t *testing.T) {
 	}))
 	defer origin.Close()
 
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: origin.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: -1,
 	})
@@ -86,7 +86,7 @@ func TestPreparedBootSourceBoundsAndHidesResponseFailures(t *testing.T) {
 		_, _ = w.Write(append(bytes.Repeat([]byte("x"), maxPreparedBootBody), []byte(secret)...))
 	}))
 	defer server.Close()
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: -1,
 	})
@@ -107,7 +107,7 @@ func TestPreparedBootSourceRetriesOnlyOutageClassFailure(t *testing.T) {
 		_, _ = w.Write([]byte(`{"config":{"ready":true}}`))
 	}))
 	defer server.Close()
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: time.Second,
 	})
@@ -125,7 +125,7 @@ func TestPreparedBootDiscoveryIsExclusiveAndPinsMetadataAudience(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_URL", "https://config.example.test/untrusted/path")
 	t.Setenv("CONFIG_SERVER_AUDIENCE", "https://config-audience.example.test")
 	t.Setenv("CONFIG_SERVER_TOKEN", "signed-workload-token")
-	if DiscoverRemoteSource() != nil || DiscoverRemoteSecretsSource() != nil {
+	if discoverRemoteSource() != nil || discoverRemoteSecretsSource() != nil {
 		t.Fatal("ordinary remote sources remained active with a prepared boot binding")
 	}
 	sources := collectViaRegister()
@@ -138,7 +138,7 @@ func TestPreparedBootDiscoveryIsExclusiveAndPinsMetadataAudience(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_URL", "https://config.example.test")
 	t.Setenv("CONFIG_SERVER_AUDIENCE", "https://fixed-audience.example.test")
 	t.Setenv("K_SERVICE", "orders")
-	source := DiscoverPreparedBootSource()
+	source := discoverPreparedBootSource()
 	metadata, ok := source.config.TokenSource.(*GcpMetadataTokenSource)
 	if !ok || metadata.Audience != "https://fixed-audience.example.test" {
 		t.Fatalf("token source=%T audience=%q", source.config.TokenSource, metadata.Audience)
@@ -153,7 +153,7 @@ func TestPreparedBootSourceFailsClosedWhenFixedConfigurationIsMissing(t *testing
 		{ServerURL: "https://config.example.test", Audience: "https://config.example.test", Reference: "opaque://caller", Token: "token", RetryBudget: -1},
 		{ServerURL: "https://user:password@config.example.test", Audience: "https://config.example.test", Reference: testPreparedBootReference, Token: "token", RetryBudget: -1},
 	} {
-		if tree, err := NewPreparedBootSource(cfg).Load(); tree != nil || err == nil {
+		if tree, err := newPreparedBootSource(cfg).Load(); tree != nil || err == nil {
 			t.Fatalf("cfg=%+v tree=%#v err=%v", cfg, tree, err)
 		}
 	}
@@ -167,7 +167,7 @@ func TestPreparedBootSourceSendsNothingWithoutToken(t *testing.T) {
 	}))
 	defer server.Close()
 
-	source := NewPreparedBootSource(PreparedBootSourceConfig{
+	source := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Timeout: time.Second, RetryBudget: -1,
 	})
@@ -187,7 +187,7 @@ func bootAnswer(t *testing.T, body string) (map[string]any, error) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer server.Close()
-	return NewPreparedBootSource(PreparedBootSourceConfig{
+	return newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: -1,
 	}).Load()

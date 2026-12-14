@@ -350,7 +350,7 @@ func statusSentence(text string) string {
 // CI run is read from the ci status; that read is best effort, and an unknown
 // check says when it failed. No endpoint serves the cache size yet.
 func CacheStatusNode(params map[string]any, workspaceRoot string, env map[string]string, ioctx clicore.IO) clicore.StatusNode {
-	built := buildCacheConfig(workspaceRoot, DefaultCacheURL)
+	built := buildCacheConfig(workspaceRoot, defaultCacheURL)
 	cfg, cfgErr := statusCacheConfig(built)
 	identity := cacheIdentity(built, env)
 	var lastRun *CIStatusResponse
@@ -466,12 +466,12 @@ func cacheStatusNodeFrom(cfg *CacheConfig, cfgErr error, identity map[string]any
 		node.Detail = "config not read"
 	case cfg == nil:
 		config.State = clicore.StatusDegraded
-		config.Detail = "not configured: no " + CacheFileRelative
+		config.Detail = "not configured: no " + cacheFileRelative
 		config.Fix = "putnami cloud setup"
 		node.Detail = "not configured"
 	case !cfg.Enabled:
 		config.State = clicore.StatusOK
-		config.Detail = "disabled in " + CacheFileRelative
+		config.Detail = "disabled in " + cacheFileRelative
 		if cfg.URL != "" {
 			config.Detail += ", " + cfg.URL
 		}
@@ -479,14 +479,14 @@ func cacheStatusNodeFrom(cfg *CacheConfig, cfgErr error, identity map[string]any
 		node.Detail = "disabled"
 	case cfg.URL == "":
 		config.State = clicore.StatusDegraded
-		config.Detail = "not configured: no cache URL in " + CacheFileRelative
+		config.Detail = "not configured: no cache URL in " + cacheFileRelative
 		config.Fix = "putnami cloud setup"
 		node.Detail = "not configured"
 	case cfg.urlOrigin == cacheURLFromLink:
 		config.State = clicore.StatusOK
 		config.Detail = "enabled from the workspace link, " + cfg.URL
 		if cfg.noFile {
-			config.Detail += "; no " + CacheFileRelative
+			config.Detail += "; no " + cacheFileRelative
 		}
 		node.Detail = "enabled"
 	case cfg.urlOrigin == cacheURLFromEnv:
@@ -495,7 +495,7 @@ func cacheStatusNodeFrom(cfg *CacheConfig, cfgErr error, identity map[string]any
 		node.Detail = "enabled"
 	default:
 		config.State = clicore.StatusOK
-		config.Detail = "enabled in " + CacheFileRelative + ", " + cfg.URL + cacheModeText(cfg.Mode)
+		config.Detail = "enabled in " + cacheFileRelative + ", " + cfg.URL + cacheModeText(cfg.Mode)
 		node.Detail = "enabled"
 	}
 	node.Children = append(node.Children, config, cacheIdentityNode(cfg, identity))
@@ -546,9 +546,9 @@ func cacheIdentityNode(cfg *CacheConfig, identity map[string]any) clicore.Status
 		node.Fix = "putnami cloud login"
 	case cfg != nil && cfg.Enabled && source == "":
 		node.State = clicore.StatusDegraded
-		node.Detail = who + ", no token source in " + CacheFileRelative
+		node.Detail = who + ", no token source in " + cacheFileRelative
 		if cfg.noFile {
-			node.Detail = who + ", no token source: " + CacheFileRelative + " does not exist"
+			node.Detail = who + ", no token source: " + cacheFileRelative + " does not exist"
 		}
 		node.Fix = "putnami cloud setup"
 	case source != "":

@@ -204,11 +204,11 @@ func writeLocalLogin(t *testing.T, home, issuer string, fresh bool) {
 // `putnami cloud setup` does.
 func writeLocalLink(t *testing.T, workspaceRoot, controlPlane string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(workspaceRoot, ".putnami"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeReportJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), map[string]any{
-		"version": 1, "control_plane_url": controlPlane, "workspace_id": localWorkspaceID,
+	writeReportJSONFile(t, filepath.Join(workspaceRoot, "putnami.workspace.json"), map[string]any{
+		"name": "test-workspace",
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
+			"version": 1, "control_plane_url": controlPlane, "workspace_id": localWorkspaceID,
+		}}},
 	})
 }
 

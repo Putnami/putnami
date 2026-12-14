@@ -40,7 +40,7 @@ type whoamiSession struct {
 }
 
 // whoamiLink is the workspace link of the repository: the id and name
-// .putnami/cloud-link.json records. Err is the error reading it.
+// the committed manifest link records. Err is the error reading it.
 type whoamiLink struct {
 	WorkspaceID   string
 	WorkspaceName string

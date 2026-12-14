@@ -59,11 +59,14 @@ func distributionWorkflowFixture(t *testing.T) (string, map[string]string, clico
 	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	link, _ := json.Marshal(map[string]any{
-		"workspace_id":      "ws-consumer",
-		"control_plane_url": "https://control.example",
+	manifest, _ := json.Marshal(map[string]any{
+		"name": "consumer",
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
+			"workspace_id":      "ws-consumer",
+			"control_plane_url": "https://control.example",
+		}}},
 	})
-	if err := os.WriteFile(filepath.Join(root, clicore.LinkFileRelative), link, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "putnami.workspace.json"), manifest, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, time.August, 22, 12, 0, 0, 0, time.UTC)

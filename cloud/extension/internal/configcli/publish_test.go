@@ -192,6 +192,7 @@ func TestNewPublishCtxHonorsControlPlaneURLOverride(t *testing.T) {
 	ioctx, _, _ := commonIO(t, home, http.DefaultClient)
 	ioctx.Env["PUTNAMI_WORKSPACE_ROOT"] = workspaceRoot
 	ctx, err := newPublishCtx(map[string]any{
+		"app":               "my-app",
 		"dry-run":           true,
 		"control-plane-url": "https://override.example.test/",
 	}, workspaceRoot, ioctx.Env, ioctx)

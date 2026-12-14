@@ -374,19 +374,19 @@ func VerifyPackagedAuthoredConfig(ctx context.Context, prepared *PreparedAuthore
 	return nil
 }
 
-// AuthoredConfigMemberPath is the deterministic package artifact location of
+// authoredConfigMemberPath is the deterministic package artifact location of
 // the prod member.
-func AuthoredConfigMemberPath(workspaceRoot, project string) string {
+func authoredConfigMemberPath(workspaceRoot, project string) string {
 	return filepath.Join(workspaceRoot, ".putnami", "out", filepath.FromSlash(strings.TrimPrefix(project, "/")), configMemberDirectory, configMemberFilename)
 }
 
 // authoredConfigEnvironmentMemberPath is the package artifact location of one
-// environment's member: the prod member keeps AuthoredConfigMemberPath, and
+// environment's member: the prod member keeps authoredConfigMemberPath, and
 // another environment's lives under config-member/<env>/.
 func authoredConfigEnvironmentMemberPath(workspaceRoot, project, environment string) string {
 	environment = configEnvironment(environment)
 	if environment == AuthoredConfigEnvironment {
-		return AuthoredConfigMemberPath(workspaceRoot, project)
+		return authoredConfigMemberPath(workspaceRoot, project)
 	}
 	return filepath.Join(workspaceRoot, ".putnami", "out", filepath.FromSlash(strings.TrimPrefix(project, "/")), configMemberDirectory, environment, configMemberFilename)
 }

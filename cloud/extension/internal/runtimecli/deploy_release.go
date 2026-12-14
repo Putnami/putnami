@@ -38,9 +38,9 @@ type deployTarget struct {
 }
 
 // renderRelease writes the deploy result and returns a non-zero exit when the
-// release settled Partial or Failed. A single-target release keeps the legacy
-// single-line message + flat result shape; a multi-target release renders a
-// per-project table and carries the projects array in the JSON result.
+// release settled Partial or Failed. It renders a per-project table and
+// carries the projects array in the JSON result, whatever the number of
+// targets.
 func renderRelease(params map[string]any, ctx *deployCtx, ioctx clicore.IO, releaseID string, targets []deployTarget, resp *deployResponse) error {
 	now := time.Now()
 	if ioctx.Now != nil {
@@ -53,43 +53,6 @@ func renderRelease(params map[string]any, ctx *deployCtx, ioctx clicore.IO, rele
 	// "re-run with --wait" hint in that case (it would start a second rollout).
 	wait := clicore.Truthy(clicore.Param(params, "wait"))
 
-	if len(targets) == 1 {
-		tgt := targets[0]
-		var project releaseProject
-		if len(results) > 0 {
-			project = results[0]
-		}
-		out := map[string]any{
-			"status":       strings.ToLower(state),
-			"workspace":    ctx.WorkspaceID,
-			"app":          tgt.app,
-			"environment":  ctx.environment,
-			"release_id":   resp.ReleaseID,
-			"image":        tgt.version,
-			"image_digest": tgt.digest,
-			"url":          project.URL,
-			"revision":     project.Revision,
-			"action":       project.Action,
-		}
-		if project.ImageDigest != "" {
-			out["image_digest"] = project.ImageDigest
-		}
-		out["candidate_revision"] = project.CandidateRevision
-		out["ready"] = project.Ready
-		out["serving_revision"] = project.ServingRevision
-		out["traffic_percent"] = project.TrafficPercent
-		out["hold_reason"] = project.HoldReason
-		addReleaseObservationOutput(out, ctx, targets, resp)
-		if project.Detail != "" {
-			out["detail"] = project.Detail
-		}
-		message := deployReleaseMessage(ctx.WorkspaceID, tgt.app, ctx.environment, state, releaseID, out)
-		message += releasePostObservationHuman(resp)
-		message += releaseFollowUp(ctx, state, releaseID, results, tgt.app, wait)
-		clicore.WriteResult(out, params, ioctx, message)
-		return releaseExit(state, releaseID)
-	}
-
 	out := map[string]any{
 		"status":      strings.ToLower(state),
 		"workspace":   ctx.WorkspaceID,
@@ -98,7 +61,7 @@ func renderRelease(params map[string]any, ctx *deployCtx, ioctx clicore.IO, rele
 		"projects":    resp.Projects,
 	}
 	addReleaseObservationOutput(out, ctx, targets, resp)
-	message := releaseTablePostResponse(ctx, resp) + releaseFollowUp(ctx, state, releaseID, results, "", wait)
+	message := releaseAcceptedLine(state) + releaseTablePostResponse(ctx, resp) + releaseFollowUp(ctx, state, releaseID, results, targetApps(targets), wait)
 	clicore.WriteResult(out, params, ioctx, message)
 	return releaseExit(state, releaseID)
 }
@@ -221,9 +184,8 @@ func cloudRunRevisionLeafForOutput(revision string) string {
 }
 
 // addReleaseObservationOutput makes the JSON/JSONL terminal object explicit
-// about execution, counts, and timing while retaining its pre-existing flat
-// result fields. The current API response is copied wholesale only for
-// `deploy status`; deploy itself preserves the long-standing result-map shape.
+// about execution, counts, and timing. The current API response is copied
+// wholesale only for `deploy status`.
 func addReleaseObservationOutput(out map[string]any, ctx *deployCtx, targets []deployTarget, resp *deployResponse) {
 	if out == nil || resp == nil {
 		return
@@ -263,14 +225,6 @@ func releaseTablePostResponse(ctx *deployCtx, resp *deployResponse) string {
 	counts := releaseCountsForOutput(resp.State, resp.Projects, resp.RequestedWorkloadCount, resp.ServingNewRevisionCount, resp.ReusedWorkloadCount, resp.HeldWorkloadCount, resp.TerminalClassification)
 	return releaseTableTyped(ctx, resp.State, resp.ReleaseID, resp.Projects) +
 		releaseObservationHuman(resp.ExecutionBackend, resp.WorkerService, resp.WorkerRevision, resp.AttemptNumber, resp.AttemptStatus, counts, resp.Timings)
-}
-
-func releasePostObservationHuman(resp *deployResponse) string {
-	if resp == nil {
-		return ""
-	}
-	counts := releaseCountsForOutput(resp.State, resp.Projects, resp.RequestedWorkloadCount, resp.ServingNewRevisionCount, resp.ReusedWorkloadCount, resp.HeldWorkloadCount, resp.TerminalClassification)
-	return releaseObservationHuman(resp.ExecutionBackend, resp.WorkerService, resp.WorkerRevision, resp.AttemptNumber, resp.AttemptStatus, counts, resp.Timings)
 }
 
 func releaseObservationHuman(backend, workerService, workerRevision string, attemptNumber int64, attemptStatus string, counts releaseOutputCounts, timings *releaseTimings) string {
@@ -337,10 +291,10 @@ func formatReleaseTiming(value *int64) string {
 // yet applied — it names only the release-status command that surfaces the
 // terminal verdict, so a deploy that later fails the migrate gate server-side is
 // not left reading as a completed rollout. Ready releases add nothing. A
-// single-target release with no per-project row falls back to the release's own
-// app for the logs line. wait is whether the operator passed --wait, so a
+// release with no failed per-project row falls back to its targets
+// for the logs lines. wait is whether the operator passed --wait, so a
 // timed-out --wait (which also renders Provisioning) is not told to re-run.
-func releaseFollowUp(ctx *deployCtx, state, releaseID string, results []releaseProject, fallbackApp string, wait bool) string {
+func releaseFollowUp(ctx *deployCtx, state, releaseID string, results []releaseProject, fallbackApps []string, wait bool) string {
 	if state == "Provisioning" {
 		// A non-wait deploy exits 0 on this 202, so the handoff line is what keeps
 		// the outcome from being mistaken for a completed deploy: name the status
@@ -365,8 +319,8 @@ func releaseFollowUp(ctx *deployCtx, state, releaseID string, results []releaseP
 	var b strings.Builder
 	b.WriteString("\n\nNext steps:")
 	apps := failedProjectApps(results)
-	if len(apps) == 0 && fallbackApp != "" {
-		apps = []string{fallbackApp}
+	if len(apps) == 0 {
+		apps = fallbackApps
 	}
 	for _, app := range apps {
 		fmt.Fprintf(&b, "\n  putnami cloud logs %s --env %s --since deploy:last --level error", app, ctx.environment)
@@ -425,32 +379,24 @@ func releaseExitStrict(state, releaseID string) error {
 	}
 }
 
-// deployReleaseMessage formats the single-project human line shown when --json
-// is off. Mirrors deployMessage but includes the release_id so operators can
-// correlate against the deployments table without grepping the JSON.
-func deployReleaseMessage(workspaceID, app, environment, state, releaseID string, out map[string]any) string {
-	switch state {
-	case "Ready":
-		if clicore.ValueString(out, "action") == "skip" {
-			// Digest travel: nothing rolled — the existing revision already serves
-			// this content. Say so rather than implying a fresh deploy.
-			return fmt.Sprintf("Unchanged: %s/%s on workspace %s already serves %s (revision %s; release %s).",
-				app, environment, workspaceID,
-				clicore.ValueString(out, "url"), clicore.ValueString(out, "revision"), releaseID)
-		}
-		return fmt.Sprintf("Deployed %s/%s for workspace %s — %s (revision %s; release %s).",
-			app, environment, workspaceID,
-			clicore.ValueString(out, "url"), clicore.ValueString(out, "revision"), releaseID)
-	case "Provisioning":
-		// Accepted, NOT applied: the control plane still has to clear the migrate
-		// gate, provision, and promote server-side — any of which can fail with no
-		// revision rolled while the CLI has already exited 0 (a successful async
-		// submit). Label it so a non-wait deploy is never misread as a completed
-		// rollout; the follow-up block names the confirm command.
-		return fmt.Sprintf("Accepted (not yet applied): %s/%s on workspace %s (release %s) — still provisioning server-side; the release may still fail with no revision rolled.",
-			app, environment, workspaceID, releaseID)
-	default:
-		return fmt.Sprintf("Deploy completed for %s/%s on workspace %s (state=%s; release %s).",
-			app, environment, workspaceID, state, releaseID)
+// releaseAcceptedLine labels a Provisioning release accepted, not applied:
+// the control plane still has to clear the migrate gate, provision and promote
+// server-side, any of which can fail with no revision rolled while a non-wait
+// submit has already exited 0. Any other state adds nothing.
+func releaseAcceptedLine(state string) string {
+	if state != "Provisioning" {
+		return ""
 	}
+	return "Accepted (not yet applied): still provisioning server-side; the release may still fail with no revision rolled.\n"
+}
+
+// targetApps names the projects of a release's targets, in order.
+func targetApps(targets []deployTarget) []string {
+	apps := make([]string, 0, len(targets))
+	for _, target := range targets {
+		if target.app != "" {
+			apps = append(apps, target.app)
+		}
+	}
+	return apps
 }

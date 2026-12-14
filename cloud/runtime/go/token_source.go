@@ -31,8 +31,8 @@ type EnvVarTokenSource struct {
 	Name string
 }
 
-// NewEnvVarTokenSource returns a TokenSource that reads from the given env var.
-func NewEnvVarTokenSource(name string) *EnvVarTokenSource {
+// newEnvVarTokenSource returns a TokenSource that reads from the given env var.
+func newEnvVarTokenSource(name string) *EnvVarTokenSource {
 	return &EnvVarTokenSource{Name: name}
 }
 
@@ -60,9 +60,9 @@ type GcpMetadataTokenSource struct {
 	expiry time.Time
 }
 
-// NewGcpMetadataTokenSource returns a TokenSource that fetches GCP ID
+// newGcpMetadataTokenSource returns a TokenSource that fetches GCP ID
 // tokens from the metadata server bound to the given audience.
-func NewGcpMetadataTokenSource(audience string) *GcpMetadataTokenSource {
+func newGcpMetadataTokenSource(audience string) *GcpMetadataTokenSource {
 	return &GcpMetadataTokenSource{
 		Audience: audience,
 		Client:   &http.Client{Timeout: metadataDefaultTimeout},
@@ -180,7 +180,7 @@ func parseJWTExpiry(token string) time.Time {
 }
 
 // MetadataServerReachable returns true when the GCP metadata server
-// answers a TCP probe within `timeout`. Used by DiscoverRemoteSource to
+// answers a TCP probe within `timeout`. Used by discoverRemoteSource to
 // pick between env-var and metadata-server token paths.
 func MetadataServerReachable(timeout time.Duration) bool {
 	d := net.Dialer{Timeout: timeout}

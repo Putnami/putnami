@@ -110,8 +110,8 @@ func TestDelegatedReadTool(t *testing.T) {
 		"ci": "list_runs or get_run", "env": "list_environments or list_releases", "env.production": "list_environments or list_releases",
 		"config": "get_configuration", "db": "list_databases", "secrets": "", "": "",
 	} {
-		if got := DelegatedReadTool(name); got != want {
-			t.Fatalf("DelegatedReadTool(%q) = %q, want %q", name, got, want)
+		if got := delegatedReadTool(name); got != want {
+			t.Fatalf("delegatedReadTool(%q) = %q, want %q", name, got, want)
 		}
 	}
 }

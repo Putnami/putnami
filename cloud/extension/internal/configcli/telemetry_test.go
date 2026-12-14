@@ -140,7 +140,7 @@ func telemetryIO(t *testing.T, fake *telemetryFake) (clicore.IO, *[]string) {
 }
 
 func runTelemetry(ioctx clicore.IO, args ...string) error {
-	return runDomain(Telemetry, ioctx, args)
+	return runDomain(Telemetry, ioctx, args, false)
 }
 
 func TestTelemetryShow_PrintsWorkspaceAndServices(t *testing.T) {

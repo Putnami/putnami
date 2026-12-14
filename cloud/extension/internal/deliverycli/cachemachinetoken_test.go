@@ -712,7 +712,7 @@ func TestCacheStatusFollowsTheLinkedWorkspaceDefault(t *testing.T) {
 
 // statusBuild is the cache config the cache status builds for root.
 func statusBuild(root string) builtCacheConfig {
-	return buildCacheConfig(root, DefaultCacheURL)
+	return buildCacheConfig(root, defaultCacheURL)
 }
 
 // runCacheStatus runs `putnami cloud cache status` and returns its output.
@@ -738,7 +738,7 @@ func TestCacheStatusOfALinkedWorkspaceWithoutACacheConfig(t *testing.T) {
 	text := runCacheStatus(t, root, ioctx)
 	for _, want := range []string{
 		"cache  ok  enabled; last run reused 3 of 4 tasks",
-		"ok     config    enabled from the workspace link, " + DefaultCacheURL + "; no " + CacheFileRelative,
+		"ok     config    enabled from the workspace link, " + defaultCacheURL + "; no " + cacheFileRelative,
 		"token from `putnami cloud token --for cache`",
 	} {
 		if !strings.Contains(text, want) {
@@ -746,7 +746,7 @@ func TestCacheStatusOfALinkedWorkspaceWithoutACacheConfig(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(CachePath(root)); !os.IsNotExist(err) {
-		t.Fatalf("the cache status wrote %s (stat error %v)", CacheFileRelative, err)
+		t.Fatalf("the cache status wrote %s (stat error %v)", cacheFileRelative, err)
 	}
 }
 
@@ -768,7 +768,7 @@ func TestMachineTokenCacheStatusIsTruthful(t *testing.T) {
 		"cache  ok  enabled",
 		"",
 		"  STATE  CHECK     DETAIL",
-		"  ok     config    enabled from the workspace link, " + DefaultCacheURL + "; no " + CacheFileRelative,
+		"  ok     config    enabled from the workspace link, " + defaultCacheURL + "; no " + cacheFileRelative,
 		"  ok     identity  workspace machine token from PUTNAMI_CLOUD_TOKEN, no signed-in user",
 	}, "\n")
 	if text != want {
@@ -798,7 +798,7 @@ func TestCacheTokenOverrideCacheStatusIsTruthful(t *testing.T) {
 		"cache  ok  enabled",
 		"",
 		"  STATE  CHECK     DETAIL",
-		"  ok     config    enabled from the workspace link, " + DefaultCacheURL + "; no " + CacheFileRelative,
+		"  ok     config    enabled from the workspace link, " + defaultCacheURL + "; no " + cacheFileRelative,
 		"  ok     identity  cache token from " + remotecache.TokenEnv,
 	}, "\n")
 	if text != want {
@@ -889,7 +889,7 @@ func TestCacheStatusReportsAConfigWithNoURL(t *testing.T) {
 	node := cacheStatusNodeFrom(cfg, nil, nil, nil, nil)
 	config := node.Children[0]
 	if node.Detail != "not configured" || config.State != clicore.StatusDegraded ||
-		config.Detail != "not configured: no cache URL in "+CacheFileRelative || config.Fix != "putnami cloud setup" {
+		config.Detail != "not configured: no cache URL in "+cacheFileRelative || config.Fix != "putnami cloud setup" {
 		t.Fatalf("cache status = %+v, config check %+v; want not configured, naming the missing URL", node, config)
 	}
 }

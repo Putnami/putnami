@@ -57,8 +57,8 @@ type MigrationSelection struct {
 	SelectionFingerprint string
 }
 
-// MigrationMember is Data's exact native member for release-set emission.
-type MigrationMember struct {
+// migrationMember is Data's exact native member for release-set emission.
+type migrationMember struct {
 	Ecosystem            string `json:"ecosystem"`
 	Coordinate           string `json:"coordinate"`
 	Version              string `json:"version"`
@@ -73,7 +73,7 @@ type PublishedMigration struct {
 	BundleDigest   string          `json:"bundle_digest"`
 	BlobDigest     string          `json:"blob_digest"`
 	ArtifactDigest string          `json:"artifact_digest"`
-	Member         MigrationMember `json:"member"`
+	Member         migrationMember `json:"member"`
 }
 
 // MigrationTarget is the workspace project a migration publication addresses.
@@ -364,7 +364,7 @@ func PublishPreparedMigration(params map[string]any, workspaceRoot string, env m
 }
 
 // publishedMigrationFrom projects the generated client's pointer-shaped
-// AcceptedMigration onto the stable PublishedMigration/MigrationMember value
+// AcceptedMigration onto the stable PublishedMigration/migrationMember value
 // shape --output and validateAcceptedMigration already share.
 func publishedMigrationFrom(remote *dataapiclient.AcceptedMigration) PublishedMigration {
 	member := clicore.Deref(remote.Member)
@@ -373,7 +373,7 @@ func publishedMigrationFrom(remote *dataapiclient.AcceptedMigration) PublishedMi
 		BundleDigest:   clicore.Deref(remote.BundleDigest),
 		BlobDigest:     clicore.Deref(remote.BlobDigest),
 		ArtifactDigest: clicore.Deref(remote.ArtifactDigest),
-		Member: MigrationMember{
+		Member: migrationMember{
 			Ecosystem:            clicore.Deref(member.Ecosystem),
 			Coordinate:           clicore.Deref(member.Coordinate),
 			Version:              clicore.Deref(member.Version),
